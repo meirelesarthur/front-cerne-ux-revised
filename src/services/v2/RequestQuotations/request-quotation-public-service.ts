@@ -115,6 +115,10 @@ function buildPublicSubmissionFormData(payload: PublicRequestQuotationSubmission
     fd.append(`payments[${index}][payment_method]`, String(paymentRow.payment_method));
     fd.append(`payments[${index}][installments]`, String(paymentRow.installments));
     fd.append(`payments[${index}][interval]`, String(paymentRow.interval));
+    // Juros opcional (30/11/2026): só vai quando informado.
+    if (paymentRow.interest !== null) {
+      fd.append(`payments[${index}][interest]`, String(paymentRow.interest));
+    }
     fd.append(`payments[${index}][amount]`, String(paymentRow.amount));
     fd.append(`payments[${index}][total]`, String(paymentRow.total));
   });

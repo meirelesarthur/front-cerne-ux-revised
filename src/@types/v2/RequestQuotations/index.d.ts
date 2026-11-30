@@ -380,6 +380,9 @@ export interface PublicRequestQuotationPaymentPayload {
   payment_method: number;
   installments: number;
   interval: number;
+  /** Juros OPCIONAL em % sobre o total (30/11/2026) — campo novo, API a fazer.
+   *  `null` = sem juros (não vai no envio). `total`/`amount` já incluem os juros. */
+  interest: number | null;
   amount: number;
   total: number;
 }
@@ -433,6 +436,8 @@ export interface PublicRequestQuotationPaymentFormRow {
   payment_method: Option<number> | null;
   installments: number | null;
   interval: number | null;
+  /** Juros OPCIONAL em % sobre o total (30/11/2026); `null` = sem juros. */
+  interest: number | null;
   total: number | null;
   amount: number | null;
 }

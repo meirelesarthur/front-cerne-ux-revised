@@ -9,11 +9,14 @@ const schema = requestQuotationPublicSchema(languageGB, false);
 const messages = languageGB.requestQuotations.requestQuotation.publicForm.validation;
 
 const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+const inTwoDays = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
 
-function base(unitary: number | null) {
+function base(unitary: number | null, interest: number | null = null) {
   return {
     reponsible: 'Fornecedor',
     expiration_date: tomorrow,
+    // Previsão de entrega é obrigatória desde 27/11/2026 (o dado de teste não tinha).
+    delivery_date: inTwoDays,
     file: null,
     items: [
       {
@@ -31,6 +34,7 @@ function base(unitary: number | null) {
         payment_method: { label: 'Boleto', value: 1 },
         installments: 2,
         interval: 30,
+        interest,
         total: null,
         amount: null,
       },
@@ -58,6 +62,15 @@ describe('request-quotation-public-schema — paridade com o legado', () => {
 
   it('não impõe mínimo ao preço (o total geral > 0 é validado no submit)', async () => {
     expect(await errorsOf(base(0))).toEqual([]);
+  });
+
+  it('juros da condição é opcional (vazio ou percentual)', async () => {
+    expect(await errorsOf(base(10, null))).toEqual([]);
+    expect(await errorsOf(base(10, 2.5))).toEqual([]);
+  });
+
+  it('juros acima de 100% é recusado', async () => {
+    expect((await errorsOf(base(10, 150))).length).toBeGreaterThan(0);
   });
 
   it('mensagem de total geral igual à do legado', () => {

@@ -24,7 +24,9 @@
 //                              `requestQuotationPaymentMethod`)
 //   payments.*.installments   required|integer|min:1
 //   payments.*.interval       required|integer|min:0
-//   payments.*.total           numeric — SOMENTE LEITURA, igual ao total geral
+//   payments.*.interest       nullable|numeric|min:0|max:100 — juros OPCIONAL em %
+//                               sobre o total (30/11/2026; campo novo, API a fazer)
+//   payments.*.total           numeric — SOMENTE LEITURA, total geral + juros
 //                               (legado `tt_value`); `amount` = total/parcelas
 //   file               requiredIf(requires_file)|file|mimes:pdf|max:20240KB
 //
@@ -155,7 +157,9 @@ export const requestQuotationPublicSchema = (languageGB: LanguageDate, requiresF
             .required(messages.installmentsRequired)
             .min(1, messages.installmentsMin),
           interval: v.number().required(messages.intervalRequired).min(0, messages.intervalMin),
-          // `total` e `amount` são DERIVADOS (total geral e total/parcelas) e somente leitura.
+          // Juros é OPCIONAL (vazio = sem juros); o campo já limita a 0–100%.
+          interest: yup.number().nullable().min(0).max(100),
+          // `total` e `amount` são DERIVADOS (total geral + juros e total/parcelas) e somente leitura.
           total: yup.number().nullable(),
           amount: yup.number().nullable(),
         })

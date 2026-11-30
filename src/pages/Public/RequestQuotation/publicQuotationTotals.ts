@@ -7,6 +7,8 @@
 //   - total geral    = soma das linhas;
 //   - condição de pagamento: "Valor Total" = total geral (somente leitura) e
 //     "Valor/Parcela" = total / parcelas, em 2 casas;
+//   - juros da condição (OPCIONAL, 30/11/2026): percentual sobre o total geral;
+//     o "Valor Total" da condição vira total + juros e a parcela sai desse total;
 //   - "Adicionar" condição exige a linha anterior completa.
 // O servidor recalcula tudo (T-081-API-08); aqui é só a exibição e o payload.
 // -----------------------------------------------------------------------------
@@ -32,6 +34,21 @@ export function totalAmount(
 export function installmentAmount(total: number, installments: number | null | undefined): number {
   if (!installments || installments <= 0) return 0;
   return round2(total / installments);
+}
+
+// Juros da condição em R$: percentual (opcional) sobre o total, em 2 casas.
+// Sem juros (vazio, 0 ou negativo) vale 0.
+export function interestAmount(total: number, interestPercent: number | null | undefined): number {
+  if (!interestPercent || interestPercent <= 0) return 0;
+  return round2((total * interestPercent) / 100);
+}
+
+// "Valor Total" da condição: total geral + juros (quando houver), em 2 casas.
+export function totalWithInterest(
+  total: number,
+  interestPercent: number | null | undefined
+): number {
+  return round2(total + interestAmount(total, interestPercent));
 }
 
 interface PaymentRowLike {

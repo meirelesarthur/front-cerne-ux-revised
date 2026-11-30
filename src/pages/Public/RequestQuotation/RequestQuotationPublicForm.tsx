@@ -49,7 +49,7 @@ import {
   countAnsweredItems,
   countUnavailableItems,
 } from './publicQuotationProgress';
-import { installmentAmount, totalAmount } from './publicQuotationTotals';
+import { installmentAmount, totalAmount, totalWithInterest } from './publicQuotationTotals';
 import { RequestQuotationPublicItems } from './RequestQuotationPublicItems';
 import { RequestQuotationPublicPaymentRow } from './RequestQuotationPublicPaymentRow';
 import { RequestQuotationPublicSubmitBar } from './RequestQuotationPublicSubmitBar';
@@ -86,7 +86,14 @@ function buildDefaultValues(quotation: PublicRequestQuotationData): PublicReques
     // guarda "não remover a última linha" também vale para o estado
     // inicial).
     payments: [
-      { payment_method: null, installments: null, interval: null, total: null, amount: null },
+      {
+        payment_method: null,
+        installments: null,
+        interval: null,
+        interest: null,
+        total: null,
+        amount: null,
+      },
     ],
   };
 }
@@ -212,14 +219,19 @@ export function RequestQuotationPublicForm({
         brand: item.available === false ? '' : (item.brand ?? ''),
         observation: item.observation || null,
       })),
-      payments: data.payments.map((paymentRow) => ({
-        payment_method: paymentRow.payment_method?.value ?? 0,
-        installments: paymentRow.installments ?? 0,
-        interval: paymentRow.interval ?? 0,
-        // "Valor Total" da condição = total geral; parcela = total / parcelas.
-        amount: installmentAmount(totalValue, paymentRow.installments),
-        total: totalValue,
-      })),
+      payments: data.payments.map((paymentRow) => {
+        // "Valor Total" da condição = total geral + juros (opcional); parcela = esse total / parcelas.
+        const interest = paymentRow.interest && paymentRow.interest > 0 ? paymentRow.interest : null;
+        const conditionTotal = totalWithInterest(totalValue, interest);
+        return {
+          payment_method: paymentRow.payment_method?.value ?? 0,
+          installments: paymentRow.installments ?? 0,
+          interval: paymentRow.interval ?? 0,
+          interest,
+          amount: installmentAmount(conditionTotal, paymentRow.installments),
+          total: conditionTotal,
+        };
+      }),
       file: data.file,
     };
 

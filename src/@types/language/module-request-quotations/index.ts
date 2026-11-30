@@ -504,12 +504,18 @@ export interface ModuleRequestQuotations {
           paymentMethod: string;
           installments: string;
           interval: string;
+          /** "Juros (%)" — opcional (30/11/2026). */
+          interest: string;
           total: string;
           amount: string;
         };
         placeholders: {
           paymentMethod: string;
+          /** "Opcional" no campo de juros vazio. */
+          interest: string;
         };
+        /** "+ {value} de juros" — abaixo do Valor Total quando há juros. */
+        interestNote: string;
       };
       fileUpload: {
         dropzoneTitle: string;

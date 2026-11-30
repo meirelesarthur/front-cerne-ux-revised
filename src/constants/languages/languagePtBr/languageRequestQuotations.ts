@@ -346,12 +346,15 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
           paymentMethod: 'Forma de Pagamento',
           installments: 'Parcelas',
           interval: 'Intervalo (dias)',
+          interest: 'Juros (%)',
           total: 'Valor Total',
           amount: 'Valor/Parcela',
         },
         placeholders: {
           paymentMethod: 'Selecione a forma de pagamento',
+          interest: 'Opcional',
         },
+        interestNote: '+ {value} de juros',
       },
       fileUpload: {
         dropzoneTitle: 'Arraste um arquivo ou clique para selecionar',
@@ -431,7 +434,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         unavailableTag: 'Sem estoque',
       },
       paymentsExtra: {
-        subtitle: 'Informe pelo menos uma forma de pagamento. Você pode adicionar mais de uma.',
+        subtitle:
+          'Informe pelo menos uma forma de pagamento. Você pode adicionar mais de uma. Juros é opcional: o percentual é somado ao valor total da condição.',
         conditionNumber: 'Condição {n}',
       },
       respondentSection: {

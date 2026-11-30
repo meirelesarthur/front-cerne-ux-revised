@@ -1,6 +1,6 @@
 # Cotação pública do fornecedor (link sem login)
 
-Atualizado em 27/11/2026 · Status: feito (tela) + protótipo (dados de demonstração, não portar)
+Atualizado em 30/11/2026 · Status: feito (tela) + protótipo (dados de demonstração, não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (aba
 Cotações, mapa de cotações e Solicitação × Ordem)
@@ -33,6 +33,11 @@ Cotações, mapa de cotações e Solicitação × Ordem)
   intervalo editáveis; valor total e valor da parcela calculados; remover (lixeira) no fim da linha e "Adicionar
   condição" embaixo. Regras de antes mantidas: adicionar só com a condição anterior completa, confirmação ao remover e
   nunca remover a última. ~~Uma condição por cartão numerado (`RepeaterList`, 27/11)~~ — substituída no mesmo dia.
+- **30/11 — Juros opcional por condição de pagamento.** Coluna **"Juros (%)"** entre Intervalo e Valor Total, vazia
+  com a dica "Opcional" (apagar ou 0 = sem juros; até 100%). O percentual incide sobre o **total da cotação**: o
+  **Valor Total da condição** passa a ser total + juros, com a linha "+ R$ X de juros" logo abaixo, e o **Valor/Parcela**
+  sai desse total. Não é obrigatório para adicionar outra condição. Vai no envio como `payments[i][interest]` só quando
+  informado; `total` e `amount` da condição já saem com os juros. A dica da seção explica a regra.
 - **27/11 — Uma única barra de rolagem lateral** nas tabelas (a do `SimpleTable`); a duplicada que apareceu nos itens
   saiu.
 - **27/11 — O cabeçalho usa a logo oficial do CERNE** (a mesma da barra lateral, versão clara ou escura conforme o
@@ -72,6 +77,12 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 - **`index.tsx`:** logo oficial (`assets/Logo.svg` e `Logo-white.svg`) no cabeçalho.
 - **`RequestQuotationPublicPaymentRow.tsx`:** `RepeaterList` do kit, um cartão numerado por condição; mantidas a
   confirmação de remoção, a trava de última condição e "adicionar só com a anterior completa".
+- **Juros (30/11):** coluna em `RequestQuotationPublicPaymentRow.tsx` com o `PercentInput` do kit; `TotalCell` mostra o
+  total com juros e a linha "+ R$ X de juros"; `publicQuotationTotals.ts` ganhou `interestAmount` e
+  `totalWithInterest` (com teste); campo `interest` no formulário, no schema (opcional, 0–100), no tipo
+  `PublicRequestQuotationPaymentPayload` e no envio (`request-quotation-public-service.ts`). Textos `fields.interest`,
+  `placeholders.interest`, `interestNote` e a dica da seção nos 3 idiomas e no tipo. O teste do schema ganhou a
+  `delivery_date` que faltava no dado de teste.
 - **`RequestQuotationPublicSubmitBar.tsx` (novo):** total com `aria-live`, "N de M itens preenchidos" e botão
   **Enviar** grande, desabilitado enquanto faltar preço.
 - **`RequestQuotationPublicSuccess.tsx` (novo):** cartão com ícone, total e aviso de que o comprador foi notificado; o
@@ -95,8 +106,11 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
    aviso ao comprador.
 4. Em qualquer largura: tabela de itens (no celular rola dentro do quadro, sem rolar a página de lado) e barra fixa;
    no valor unitário do item 1 digitar e apertar Enter leva o cursor ao valor do item 2.
-5. Testes: `npx vitest run src/pages/Public` (inclui `publicQuotationProgress.test.ts` e `publicQuotationTotals.test.ts`)
-   e `npx tsc --noEmit -p .`.
+5. Juros: com o item 1 a R$ 100,0000 (total R$ 4.500,00), na condição 1 digitar 12 parcelas e 3,00% de juros: Valor
+   Total R$ 4.635,00 com "+ R$ 135,00 de juros" e Valor/Parcela R$ 386,25. Apagar os juros volta a R$ 4.500,00 e
+   mostra "Opcional".
+6. Testes: `npx vitest run src/pages/Public src/validations/schemas/RequestQuotations` (inclui
+   `publicQuotationProgress.test.ts`, `publicQuotationTotals.test.ts` e o teste do schema) e `npx tsc --noEmit -p .`.
 
 ## A fazer
 
@@ -121,9 +135,14 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 - [ ] **Backend:** gravar `items[].available` e `delivery_date` na cotação pública e expor `unavailable_items_count` e
   a lista de itens sem estoque ao comprador (hoje só o simulador faz isso).
 
+- [ ] **Backend:** aceitar e gravar `payments[].interest` (nullable, 0–100) na cotação pública e devolvê-lo na leitura
+  das condições (`RequestQuotationPaymentResource`); `total`/`amount` já chegam com os juros.
+- [ ] **Front:** mostrar os juros da condição ao comprador (detalhe da cotação e mapa) quando a API devolver o campo.
+
 ### Pendências de decisão
 
-—
+- **Produto:** juros é percentual **sobre o total** (escolha desta entrega, 30/11). Se o negócio preferir **% ao mês**
+  (parcela com juros compostos), muda só o cálculo em `publicQuotationTotals.ts` e o rótulo.
 
 ## Registro de edições
 
@@ -133,3 +152,4 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 | 27/11/2026 | `946814c` | Itens sempre em tabela com edição na linha e Enter descendo de linha (o cartão do celular saiu); logo oficial do CERNE no cabeçalho |
 | 27/11/2026 | (este commit) | Coluna Qtde ofertada editável (vem com o total, marca "Parcial", total usa a ofertada); condições de pagamento em tabela com edição na linha; Enter desce de linha nas duas tabelas; uma só barra de rolagem |
 | 27/11/2026 | (este commit) | Sem estoque por item (formulário, mapa de cotações e aba Cotações) e campo Previsão de entrega após a validade |
+| 30/11/2026 | (este commit) | Coluna Juros (%) opcional nas condições de pagamento: soma ao Valor Total da condição e recalcula a parcela |

@@ -346,12 +346,15 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
           paymentMethod: 'Payment Method',
           installments: 'Installments',
           interval: 'Interval (days)',
+          interest: 'Interest (%)',
           total: 'Total Value',
           amount: 'Amount/Installment',
         },
         placeholders: {
           paymentMethod: 'Select the payment method',
+          interest: 'Optional',
         },
+        interestNote: '+ {value} interest',
       },
       fileUpload: {
         dropzoneTitle: 'Drag a file or click to select',
@@ -430,7 +433,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         unavailableTag: 'Out of stock',
       },
       paymentsExtra: {
-        subtitle: 'Enter at least one payment method. You can add more than one.',
+        subtitle:
+          'Enter at least one payment method. You can add more than one. Interest is optional: the percentage is added to the total value of the condition.',
         conditionNumber: 'Condition {n}',
       },
       respondentSection: {

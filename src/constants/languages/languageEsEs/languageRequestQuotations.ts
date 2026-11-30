@@ -348,12 +348,15 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
           paymentMethod: 'Forma de Pago',
           installments: 'Cuotas',
           interval: 'Intervalo (días)',
+          interest: 'Interés (%)',
           total: 'Valor Total',
           amount: 'Valor/Cuota',
         },
         placeholders: {
           paymentMethod: 'Seleccione la forma de pago',
+          interest: 'Opcional',
         },
+        interestNote: '+ {value} de interés',
       },
       fileUpload: {
         dropzoneTitle: 'Arrastre un archivo o haga clic para seleccionar',
@@ -434,7 +437,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         unavailableTag: 'Sin stock',
       },
       paymentsExtra: {
-        subtitle: 'Informe al menos una forma de pago. Puede agregar más de una.',
+        subtitle:
+          'Informe al menos una forma de pago. Puede agregar más de una. El interés es opcional: el porcentaje se suma al valor total de la condición.',
         conditionNumber: 'Condición {n}',
       },
       respondentSection: {

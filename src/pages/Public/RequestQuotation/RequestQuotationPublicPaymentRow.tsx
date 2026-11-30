@@ -8,7 +8,9 @@
 //
 // Campos por linha (Form Request real, `RequestQuotationPublicSubmissionRequest
 // ::rules()`): payment_method (enum) · installments (integer >=1) · interval
-// (integer >=0, dias) · total · amount.
+// (integer >=0, dias) · total · amount. 30/11/2026: + interest (% OPCIONAL
+// sobre o total; vazio = sem juros) — o "Valor Total" da condição passa a ser
+// total geral + juros e a parcela sai desse total (campo novo, API a fazer).
 //
 // Igual ao legado (T-081-FE-03, Q30/Q32/Q35/Q36): "Valor Total" é SOMENTE
 // LEITURA e igual ao total geral da cotação (`tt_value`); "Valor/Parcela" =
@@ -31,6 +33,7 @@ import { Controller, useFieldArray, useWatch } from 'react-hook-form';
 import { Button } from '@/components/Button';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { NumberInput } from '@/components/Form/NumberInput';
+import { PercentInput } from '@/components/Form/PercentInput';
 import { Select } from '@/components/Form/Select';
 import { Icon } from '@/components/ui/Icon';
 import { SimpleTable, type SimpleTableRow } from '@/components/ui/SimpleTable';
@@ -43,7 +46,12 @@ import { requestQuotationPaymentMethodOptions } from '@/constants/RequestQuotati
 import type { PublicRequestQuotationForm } from '@/@types/v2/RequestQuotations';
 
 import { formatCurrency } from './publicQuotationProgress';
-import { canAddPaymentRow, installmentAmount } from './publicQuotationTotals';
+import {
+  canAddPaymentRow,
+  installmentAmount,
+  interestAmount,
+  totalWithInterest,
+} from './publicQuotationTotals';
 import { handleEnterMovesDown } from './tableKeyboard';
 
 import type { Control, FieldErrors, UseFormWatch } from 'react-hook-form';
@@ -62,25 +70,48 @@ function emptyPaymentRow() {
     payment_method: null,
     installments: null,
     interval: null,
+    interest: null,
     total: null,
     amount: null,
   };
 }
 
-/** Valor da parcela da linha, reativo às parcelas digitadas. */
-function InstallmentCell({
-  control,
-  index,
-  grandTotal,
-}: {
+interface CellProps {
   control: Control<PublicRequestQuotationForm>;
   index: number;
   grandTotal: number;
-}) {
+}
+
+/** "Valor Total" da condição: total geral + juros (opcional); com juros, mostra quanto foi somado. */
+function TotalCell({
+  control,
+  index,
+  grandTotal,
+  interestNote,
+}: CellProps & { interestNote: string }) {
+  const interest = useWatch({ control, name: `payments.${index}.interest` });
+  const interestValue = interestAmount(grandTotal, interest);
+  return (
+    <Flex direction="column" align="flex-end" gap={0.5}>
+      <Text as="span" fontSize="inherit" fontWeight="semibold" color="cardTextPrimary">
+        {formatCurrency(totalWithInterest(grandTotal, interest))}
+      </Text>
+      {interestValue > 0 && (
+        <Text as="span" fontSize="xs" color="cardTextSecondary" whiteSpace="nowrap">
+          {interestNote.replace('{value}', formatCurrency(interestValue))}
+        </Text>
+      )}
+    </Flex>
+  );
+}
+
+/** Valor da parcela da linha, reativo às parcelas e aos juros digitados. */
+function InstallmentCell({ control, index, grandTotal }: CellProps) {
   const installments = useWatch({ control, name: `payments.${index}.installments` });
+  const interest = useWatch({ control, name: `payments.${index}.interest` });
   return (
     <Text as="span" fontSize="inherit" fontWeight="semibold" color="cardTextPrimary">
-      {formatCurrency(installmentAmount(grandTotal, installments))}
+      {formatCurrency(installmentAmount(totalWithInterest(grandTotal, interest), installments))}
     </Text>
   );
 }
@@ -199,10 +230,34 @@ export function RequestQuotationPublicPaymentRow({
             />
           </Box>
         ),
+        interest: (
+          <Box minW="110px">
+            <Controller
+              name={`payments.${index}.interest`}
+              control={control}
+              render={({ field: rowField }) => (
+                <PercentInput
+                  name={rowField.name}
+                  aria-label={`${paymentsText.fields.interest} ${index + 1}`}
+                  placeholder={paymentsText.placeholders.interest}
+                  value={rowField.value}
+                  // Opcional: apagar (ou 0) volta a "sem juros" e mostra o placeholder.
+                  onValueChange={(value) => rowField.onChange(value > 0 ? value : null)}
+                  maxValue={100}
+                  error={rowErrors?.interest?.message as string | undefined}
+                  disabled={disabled}
+                />
+              )}
+            />
+          </Box>
+        ),
         total: (
-          <Text as="span" fontSize="inherit" fontWeight="semibold" color="cardTextPrimary">
-            {formatCurrency(grandTotal)}
-          </Text>
+          <TotalCell
+            control={control}
+            index={index}
+            grandTotal={grandTotal}
+            interestNote={paymentsText.interestNote}
+          />
         ),
         amount: <InstallmentCell control={control} index={index} grandTotal={grandTotal} />,
         remove: (
@@ -240,6 +295,7 @@ export function RequestQuotationPublicPaymentRow({
             { key: 'method', header: paymentsText.fields.paymentMethod },
             { key: 'installments', header: paymentsText.fields.installments },
             { key: 'interval', header: paymentsText.fields.interval },
+            { key: 'interest', header: paymentsText.fields.interest },
             { key: 'total', header: paymentsText.fields.total, align: 'right' },
             { key: 'amount', header: paymentsText.fields.amount, align: 'right' },
             { key: 'remove', header: '', align: 'right' },
