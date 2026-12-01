@@ -287,6 +287,9 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
 
     whatsApp: {
       buttonLabel: 'Enviar mensagem via WhatsApp',
+      copyLinkLabel: 'Copiar link público da cotação',
+      copyLinkSuccess: 'Link copiado. Envie ao fornecedor por onde preferir.',
+      copyLinkError: 'Não foi possível copiar o link. Copie pelo endereço da cotação.',
       messageTitle: 'Solicitação de orçamento',
       farmLabel: 'Fazenda',
       purchaseCodeLabel: 'Código da solicitação:',

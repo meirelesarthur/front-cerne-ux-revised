@@ -10,6 +10,9 @@ Cotações, mapa de cotações e Solicitação × Ordem)
 - **Acesso:** a página `/orcamento/:hash` abre **sem login**; quem tem o link é quem pode responder (a posse do hash é
   a única autorização). A pasta `src/pages/Public/**` não importa sessão, contexto de autenticação, lojas de fazenda
   nem o cliente autenticado da API.
+- **Copiar o link (01/12/2026):** na aba Cotações da Solicitação, cada fornecedor tem o botão "Copiar link público da
+  cotação" (ícone de corrente, ao lado do WhatsApp). Copia `<endereço do sistema>/orcamento/<hash>` para enviar por
+  qualquer canal, sem depender do WhatsApp. Se o navegador não deixar copiar, mostra um aviso de erro.
 - **Estados:** carregando; não encontrado (**404 nunca diferencia** "não existe" de outro erro); limite de tentativas
   (**429 sem tentativa automática**); erro com "tentar de novo"; já enviada; formulário.
 - **O que o fornecedor preenche, por item:** marca e valor unitário (obrigatórios) e uma observação de até 60
@@ -109,7 +112,9 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 5. Juros: com o item 1 a R$ 100,0000 (total R$ 4.500,00), na condição 1 digitar 12 parcelas e 3,00% de juros: Valor
    Total R$ 4.635,00 com "+ R$ 135,00 de juros" e Valor/Parcela R$ 386,25. Apagar os juros volta a R$ 4.500,00 e
    mostra "Opcional".
-6. Testes: `npx vitest run src/pages/Public src/validations/schemas/RequestQuotations` (inclui
+6. Copiar o link: na Solicitação 0022, aba Cotações, clicar no ícone de corrente da linha da AgroVale; aparece "Link
+   copiado" e o texto copiado termina em `/orcamento/demo-22-4`.
+7. Testes: `npx vitest run src/pages/Public src/validations/schemas/RequestQuotations` (inclui
    `publicQuotationProgress.test.ts`, `publicQuotationTotals.test.ts` e o teste do schema) e `npx tsc --noEmit -p .`.
 
 ## A fazer
@@ -153,3 +158,4 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 | 27/11/2026 | (este commit) | Coluna Qtde ofertada editável (vem com o total, marca "Parcial", total usa a ofertada); condições de pagamento em tabela com edição na linha; Enter desce de linha nas duas tabelas; uma só barra de rolagem |
 | 27/11/2026 | (este commit) | Sem estoque por item (formulário, mapa de cotações e aba Cotações) e campo Previsão de entrega após a validade |
 | 30/11/2026 | (este commit) | Coluna Juros (%) opcional nas condições de pagamento: soma ao Valor Total da condição e recalcula a parcela |
+| 01/12/2026 | (este commit) | Botão "Copiar link público da cotação" por fornecedor na aba Cotações da Solicitação (`RequestQuotationTab.tsx`; textos nos 3 idiomas), para enviar o link sem depender do WhatsApp |

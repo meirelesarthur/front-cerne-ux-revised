@@ -422,6 +422,12 @@ export interface ModuleRequestQuotations {
     whatsApp: {
       /** Tooltip/aria-label do botão-ícone no card (mirror `.btn-whatsapp`). */
       buttonLabel: string;
+      /** Tooltip/aria-label do botão-ícone que copia o link público do fornecedor. */
+      copyLinkLabel: string;
+      /** Aviso ao copiar o link com sucesso. */
+      copyLinkSuccess: string;
+      /** Aviso quando o navegador não deixa copiar (sem permissão/HTTP não seguro). */
+      copyLinkError: string;
       /** Primeira linha da mensagem ("Solicitação de orçamento"). */
       messageTitle: string;
       /** Rótulo dentro do bloco "#Fazenda {farm}#". */

@@ -287,6 +287,9 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
 
     whatsApp: {
       buttonLabel: 'Send message via WhatsApp',
+      copyLinkLabel: 'Copy public quotation link',
+      copyLinkSuccess: 'Link copied. Send it to the supplier any way you prefer.',
+      copyLinkError: 'Could not copy the link. Copy it from the quotation address instead.',
       messageTitle: 'Quotation request',
       farmLabel: 'Farm',
       purchaseCodeLabel: 'Request code:',

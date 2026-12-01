@@ -100,7 +100,7 @@ import {
 } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FaWhatsapp } from 'react-icons/fa';
-import { FiDollarSign, FiEdit, FiEye, FiTrash2, FiUsers } from 'react-icons/fi';
+import { FiDollarSign, FiEdit, FiEye, FiLink, FiTrash2, FiUsers } from 'react-icons/fi';
 
 import { Actions } from '@/components/Action';
 import { Button } from '@/components/Button';
@@ -144,6 +144,8 @@ import { RequestQuotationEmailBatchModal } from './RequestQuotationEmailBatchMod
 import { RequestQuotationFormDialog } from './RequestQuotationFormDialog';
 import { RequestQuotationItemsPanel } from './RequestQuotationItemsPanel';
 import { RequestQuotationSavingDialog } from './RequestQuotationSavingDialog';
+import { buildRequestQuotationPublicFormUrl } from '@/utils/requestQuotationWhatsApp';
+
 import { RequestQuotationWhatsAppModal } from './RequestQuotationWhatsAppModal';
 
 export interface RequestQuotationTabProps {
@@ -366,6 +368,17 @@ export function RequestQuotationTab({
     whatsAppDisclosure.onOpen();
   }
 
+  // Copia o link público do fornecedor (`/orcamento/{hash}`) para enviar por qualquer canal.
+  async function handleCopyPublicLink(quotation: RequestQuotationData) {
+    const link = buildRequestQuotationPublicFormUrl(quotation.hash, window.location.origin);
+    try {
+      await navigator.clipboard.writeText(link);
+      toaster.success({ title: whatsAppText.copyLinkSuccess });
+    } catch {
+      toaster.error({ title: whatsAppText.copyLinkError });
+    }
+  }
+
   function handleCloseWhatsApp() {
     whatsAppDisclosure.onClose();
     setWhatsAppQuotation(null);
@@ -499,6 +512,14 @@ export function RequestQuotationTab({
             onClick={() => handleWhatsAppClick(quotation)}
           >
             <Icon as={FaWhatsapp} />
+          </IconButtonTable>
+          <IconButtonTable
+            aria-label={whatsAppText.copyLinkLabel}
+            mensegerTooltip={whatsAppText.copyLinkLabel}
+            variant="ghost"
+            onClick={() => handleCopyPublicLink(quotation)}
+          >
+            <Icon as={FiLink} />
           </IconButtonTable>
           {(canView || canEdit || canDelete) && (
             <Actions size="sm">
