@@ -725,9 +725,9 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
 
     // Pantalla única "Órdenes de compra": las listas de Suministros pasan a ser vistas (pestañas).
     hub: {
-      pageTitle: 'Órdenes de compra',
-      pageSubtitle: 'Todas las órdenes de compra, del pedido a la recepción. Elija la vista.',
-      viewsAriaLabel: 'Vista de las órdenes de compra',
+      pageTitle: 'Solicitudes de compra',
+      pageSubtitle: 'Todas las solicitudes de compra, del pedido a la recepción. Elija la vista.',
+      viewsAriaLabel: 'Vista de las solicitudes de compra',
       views: {
         todas: 'Todas',
         minhas: 'Creadas por mí',

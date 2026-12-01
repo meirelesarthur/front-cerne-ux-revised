@@ -722,9 +722,9 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
 
     // Single "Purchase orders" screen: the Supplies lists become views (tabs).
     hub: {
-      pageTitle: 'Purchase orders',
-      pageSubtitle: 'Every purchase order, from request to receipt. Pick a view.',
-      viewsAriaLabel: 'Purchase order view',
+      pageTitle: 'Purchase requests',
+      pageSubtitle: 'Every purchase request, from the request to receipt. Pick a view.',
+      viewsAriaLabel: 'Purchase request view',
       views: {
         todas: 'All',
         minhas: 'Created by me',

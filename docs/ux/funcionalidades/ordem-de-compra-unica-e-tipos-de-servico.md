@@ -472,6 +472,7 @@ o "Receber" original (API real) fica escondido.
 | 26/11/2026 | `91bd88c` | Doc consolidado: conceito Solicitação × Ordem nas regras vigentes, seções novas, validação, "A fazer" e pendências |
 | 26/11/2026 | `38f101a` | Aprovação automática por Valor, Prazo e Contagem (no lugar de valor por ordem, limite diário e transações); Operação é da Ordem de compra |
 | 27/11/2026 | (este commit) | Etapas da Solicitação por perfil terminando na Ordem de compra, com Ciência no Completo; previsão da Ordem só leitura; mapa de cotações em pop-up; 0022 com 5 itens e 4 cotações |
+| 01/12/2026 | (este commit) | Título, subtítulo e rótulo de acessibilidade da tela única (`hub`) passam de "Ordens de compra" para "Solicitações de compra" nos 3 idiomas; a Ordem de compra é entidade própria e pode nascer sem Solicitação |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

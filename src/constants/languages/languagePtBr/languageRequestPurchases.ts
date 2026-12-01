@@ -724,9 +724,9 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
 
     // Tela única "Ordens de compra": as listas de Suprimentos viram visões (abas).
     hub: {
-      pageTitle: 'Ordens de compra',
-      pageSubtitle: 'Todas as ordens de compra, do pedido ao recebimento. Escolha a visão.',
-      viewsAriaLabel: 'Visão das ordens de compra',
+      pageTitle: 'Solicitações de compra',
+      pageSubtitle: 'Todas as solicitações de compra, do pedido ao recebimento. Escolha a visão.',
+      viewsAriaLabel: 'Visão das solicitações de compra',
       views: {
         todas: 'Todas',
         minhas: 'Criadas por mim',
