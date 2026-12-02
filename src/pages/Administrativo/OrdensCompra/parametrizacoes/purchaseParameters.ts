@@ -213,16 +213,27 @@ export interface MissingSupervisor {
  * aprovações, uma cadeia de N − 1 encarregados acima dele. Sem isso, a Alçada não salva.
  */
 export function tiersMissingSupervisor(rules: ApprovalRule[], approvers: Approver[]): MissingSupervisor[] {
-  const active = new Set(approvers.filter((a) => a.active).map((a) => a.user_uuid));
   return rules.flatMap((rule, ruleIndex) =>
-    rule.tiers.flatMap((tier, tierIndex) => {
-      const required = requiredApprovers(tier);
-      if (required < 2) return [];
-      return tier.approver_uuids
-        .filter((uuid) => active.has(uuid) && !hasSupervisorChain(approvers, uuid, required - 1))
-        .map((user_uuid) => ({ rule: ruleIndex, tier: tierIndex, user_uuid, required }));
-    })
+    rule.tiers.flatMap((tier, tierIndex) =>
+      tierMissingSupervisor(tier, approvers).map((user_uuid) => ({
+        rule: ruleIndex,
+        tier: tierIndex,
+        user_uuid,
+        required: requiredApprovers(tier),
+      }))
+    )
   );
+}
+
+/**
+ * Os aprovadores ativos de UMA faixa sem a cadeia de encarregados que ela exige (mesma regra de
+ * `tiersMissingSupervisor`; usada também no aviso da linha da tabela de níveis, 02/12/2026).
+ */
+export function tierMissingSupervisor(tier: ApprovalTier, approvers: Approver[]): string[] {
+  const required = requiredApprovers(tier);
+  if (required < 2) return [];
+  const active = new Set(approvers.filter((a) => a.active).map((a) => a.user_uuid));
+  return tier.approver_uuids.filter((uuid) => active.has(uuid) && !hasSupervisorChain(approvers, uuid, required - 1));
 }
 
 /** Alçada que aprova um valor de um tipo de operação; `null` quando o tipo não tem alçada. */

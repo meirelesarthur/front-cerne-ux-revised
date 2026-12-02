@@ -52,6 +52,15 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   aprovação automática são decididas pelo **total das escolhas** do "Finalizar e gerar ordens" (o fornecedor de cada
   item, o que vira Ordem). ~~O melhor preço de cada item~~ fica só como estimativa no detalhe da Cotação. Ex.: menor
   preço soma R$ 48 mil, mas o comprador escolhe um fornecedor mais caro e o total vai a R$ 55 mil → vale R$ 55 mil.
+- **02/12 — Níveis da alçada como cadastro + tabela** (pedido do dono: "Deixaria um modelo tabela dentro de cada nível
+  com os campos acima da tabela; cadastrou, cai pra tabela o valor e a pessoa (pode selecionar múltiplos; o sistema se
+  resolve por trás e dá liberdade ao usuário)"). Interpretação do Atlas, aplicada no protótipo: dentro de cada alçada,
+  uma **linha de cadastro** (Até (valor) · Aprovadores, seleção múltipla · Aprovadores necessários, padrão 1 ·
+  "Adicionar") **acima da tabela dos níveis**. "Até" vazio = nível **sem limite** (o de cima); só existe um. Ao
+  adicionar, o sistema **ordena pelo valor e recalcula as faixas**; valor que **já tem nível junta** os aprovadores
+  nele (sem repetir pessoa) e fica com o "necessários" informado por último; sem nível sem limite, o de cima continua
+  aberto (como antes). Editar carrega o nível nos campos ("Salvar nível" + "Cancelar"); remover recalcula as faixas.
+  ~~Um cartão por nível com os três campos editáveis em linha e a lixeira~~.
 - **01/12 — Na Cotação:** dentro da aprovação automática, as Ordens nascem direto; acima dela, a Cotação fica
   **"Aguardando aprovação"** com os aprovadores da alçada (tipo da Operação da Cotação + faixa do valor) e as Ordens só
   nascem quando o número necessário aprovar. Detalhe em [cotacao-de-compra.md](cotacao-de-compra.md).
@@ -165,6 +174,43 @@ Proposta (a tela de produção **não foi apagada**):
 - Bloco "De onde vêm os aprovadores" abre a tela **Aprovadores** (02/12; ~~Autorizadores~~).
 - **02/12 (decisão do dono):** a dica e o vazio dizem que a alçada vale também para a **ordem avulsa** ("Sem alçada, a
   cotação acima da aprovação automática não finaliza e a ordem avulsa não é criada."). 3 idiomas.
+- **02/12 — Níveis como cadastro + tabela** (pedido do dono; `ApprovalRuleLevels.tsx`, regras puras em
+  `approvalTierLevels.ts` com teste). ~~Cada nível era um cartão (`RepeaterList`) com Até (valor), Aprovadores e
+  Aprovadores necessários editáveis em linha e a lixeira; a última faixa dizia "Última faixa: sem teto"~~. Agora, em
+  cada alçada:
+  - **Linha de cadastro** em cima: **Até (valor)** (`MaskedInput` moeda; vazio = "Sem limite"; dica no ícone do rótulo:
+    "Deixe vazio para o nível sem limite (o de cima; só existe um).") · **Aprovadores** (`Select` múltiplo, só os ativos;
+    várias pessoas de uma vez) · **Aprovadores necessários** (`MaskedInput` inteiro, padrão 1; a dica de antes foi para o
+    ícone do rótulo) · **"Adicionar"**. Linha inválida não entra e diz por quê ("Escolha ao menos um aprovador.", "Informe
+    quantos precisam aprovar (1 ou mais).", "O limite precisa ser maior que zero (ou deixe vazio para sem limite).").
+    Frase fixa embaixo: "Cadastrou, cai na tabela: os níveis se ordenam pelo valor e as faixas se recalculam…".
+  - **"O sistema se resolve por trás":** ordena os níveis pelo valor (sem limite por último) e recalcula as faixas
+    ("Até R$ 10.000,00" / "De R$ 10.000,00 a R$ 50.000,00" / "Acima de R$ 50.000,00"); valor que já tem nível
+    (inclusive "sem limite") **junta** os aprovadores nele, sem repetir pessoa, e fica com o "necessários" informado
+    agora — a tela avisa "Esse valor já tinha nível: os aprovadores foram juntados no nível N.". Sem nível sem limite, o
+    de cima continua aberto (modelo de `normalizeBands`, inalterado para `finishDecision`, Cotação e Ordem avulsa); a
+    tela avisa "O nível de cima fica sempre aberto: o limite de R$ X do nível N só passa a valer quando houver um nível sem
+    limite" e o salvar grava o de cima aberto (como o servidor).
+  - **Tabela dos níveis** (`SimpleTable` do kit, coluna Nível fixa e larguras mínimas, rola na horizontal no celular):
+    **Nível** · **Faixa** · **Aprovadores** (um nome por linha; inativo "(inativo)"; sem etiquetas) · **Necessários** ·
+    **Ações** (`IconButtonTable` do kit com os ícones `edit` e `delete` e dica). Alçada sem nível: "Nenhum nível nesta
+    alçada. Cadastre o primeiro nos campos acima." (o salvar acusa "A alçada N precisa de ao menos uma faixa.").
+    "Adicionar alçada" nasce sem nível (~~com uma faixa aberta sem aprovador~~).
+  - **Editar** carrega o nível nos campos de cima (o botão vira **"Salvar nível"** + **"Cancelar"**; a linha mostra "em
+    edição"). Salvar a edição = tirar o nível e adicionar de novo: mesmo valor troca aprovadores e necessários; valor de
+    outro nível junta com ele; valor novo muda o nível de lugar. Com um nível em edição, o "Salvar" da tela não grava
+    ("Alçada N: salve ou cancele a edição do nível antes de salvar."). **Remover** tira da tabela e recalcula as faixas.
+  - **Avisos na linha do nível**, embaixo do nome da pessoa, com o link **"Abrir a ficha"**: falta de encarregado na
+    dupla aprovação ("Precisa de um encarregado vinculado: este nível exige dupla aprovação."; com 3 ou mais, "Precisa de
+    N encarregados em cadeia…") — **bloqueia o Salvar** da tela, como antes (mensagem do rodapé igual à de antes);
+    aprovador **inativo** ("Inativo: não aprova enquanto estiver inativo.") e **sem fazenda** ("Sem fazenda: não vale em
+    nenhuma cotação.") — só avisam. ~~Quadro amarelo embaixo da tela, depois de tentar salvar, uma linha por pessoa com o
+    botão "Abrir a ficha de <pessoa>"~~.
+  - "Necessários" segue a validação de hoje: inteiro de 1 ou mais e, com 2 ou mais, todo aprovador do nível precisa da
+    cadeia de encarregados (`tierMissingSupervisor`, a mesma regra de `tiersMissingSupervisor` e do servidor simulado).
+  - Textos novos nos 3 idiomas + tipo (`approvalTiers`: `noLimitPlaceholder`, `limitTooltip`, `addLevel`, `saveLevel`,
+    `entryHint`, `columns`, `levelsAriaLabel`, `editing`, `editLevel`, `removeLevel`, `noLevels`, `merged`,
+    `openTopHint`, `openFile`, `draftErrors`, `issues`, `errors.editing`).
 
 ### Ajuste visual (sobra da Onda 5)
 
@@ -177,13 +223,14 @@ Proposta (a tela de produção **não foi apagada**):
 |---|---|
 | Regras puras (faixa de um valor, validação das faixas, adicionar/remover, mínimo de cotações, alçada de um valor, quantos aprovam, decisão ao finalizar, progresso da aprovação; 02/12: plano pelo total escolhido, faixas sem encarregado, vez de aprovar, ciência, transições) | `src/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.ts` (com teste) |
 | Cadastro de Aprovadores (02/12) | `parametrizacoes/approvers.ts` (com teste), `ApproversList.tsx`, `ApproverForm.tsx` |
+| Níveis da alçada como cadastro + tabela (02/12): adicionar/juntar/ordenar/remover/editar, faixas recalculadas, avisos por nível | `parametrizacoes/approvalTierLevels.ts` (com teste), `parametrizacoes/ApprovalRuleLevels.tsx`; `tierMissingSupervisor` em `purchaseParameters.ts` |
 | Caminhos, chaves e chamadas; texto de uma faixa | `OrdensCompra/parametrizacoes/purchaseParametersService.ts` |
-| Telas | `OrdensCompra/PurchaseOrderFlowSettings.tsx` (Fluxo de compra), `parametrizacoes/QuoteBandsSettings.tsx`, `parametrizacoes/ApprovalTiersSettings.tsx` |
+| Telas | `OrdensCompra/PurchaseOrderFlowSettings.tsx` (Fluxo de compra), `parametrizacoes/QuoteBandsSettings.tsx`, `parametrizacoes/ApprovalTiersSettings.tsx` (+ `ApprovalRuleLevels.tsx`) |
 | Na Cotação | `Cotacoes/prototype/QuotationApprovalPanel.tsx`, `QuotationEntityDetail.tsx`, `FinishQuotationDialog.tsx`, `quotationEntity.ts`, `quotationEntityRules.ts`; etapas em `Solicitacao/prototype/purchaseOrderSteps.ts` |
 | Dados de demonstração | `src/mocks/dev-api/handlers/purchaseParametersDemo.ts` (novo: parâmetros, pessoas e rotas), `purchaseOrdersDemo.ts` (Cotação: valor, faixa, alçada, rodada de aprovação, `approve`/`reject`), `fiscalOperationsDemo.ts` (`DEMO_OPERATION_TYPE`, `demoOperationTypeOf`) |
 | Menu, permissão, rotas | `config/v2/navigationTree.ts`, `navigationPermissions.ts`, `router/index.tsx` |
 | i18n | `languageRequestPurchases.ts` (3 idiomas: `settings`, `parameters`, `quotationEntity`) + tipo `module-request-purchases`; `languageSidebar*.ts` (3 idiomas) |
-| Kit | `FormContainer`, `RepeaterList`, `SimpleTable`, `StatusTag`, `Badge`, `MaskedInput`, `Select` (múltiplo), `StepTrack` |
+| Kit | `FormContainer`, `RepeaterList` (Faixas de cotação), `SimpleTable` (02/12: também os níveis das Alçadas), `IconButtonTable` + `Icon` (`edit`, `delete`, `warning`), `StatusTag`, `Badge`, `MaskedInput`, `Select` (múltiplo), `StepTrack` |
 
 ### Dados de demonstração
 
@@ -204,18 +251,39 @@ Proposta (a tela de produção **não foi apagada**):
 2. **Faixas de cotação:** as 3 faixas; "Adicionar faixa" cria "De R$ 50.000 a R$ 100.000" e a última vira "Acima de R$
    100.000"; remover a última volta a 3 (a 3ª fica "Acima de R$ 50.000"); limite da faixa 2 menor que o da 1 → "O
    limite da faixa 2 precisa ser maior que o da faixa anterior."; corrigir e salvar → "Parâmetros salvos".
-3. **Alçadas:** as 3 alçadas; "Adicionar alçada" (Compra de imobilizado) e salvar sem aprovador → "Alçada 4, nível 1:
-   escolha ao menos um aprovador."; escolher Marina e salvar → "Parâmetros salvos". (02/12) Compra para consumo, nível 2
-   → necessários 2 → Salvar: "Marina Duarte precisa de um encarregado vinculado…" e "Abrir a ficha de Marina Duarte".
-4. **Fluxo de compra:** "Quem aprova" mostra as 4 alçadas nível por nível (inclusive a nova); escolher "Completo" mostra
+3. **Alçadas:** as 3 alçadas, cada uma com a linha de cadastro e a tabela dos níveis (Compra de insumos: "Até R$
+   10.000,00" João; "De R$ 10.000,00 a R$ 50.000,00" João e Marina; "Acima de R$ 50.000,00" João, Carlos e Beatriz, 2).
+   "Adicionar alçada" (Compra de imobilizado) nasce sem nível ("Nenhum nível nesta alçada…") e salvar → "A alçada 4
+   precisa de ao menos uma faixa."; "Adicionar" sem aprovador → "Escolha ao menos um aprovador."; escolher Marina, "Até"
+   vazio, "Adicionar" → nível 1 "Qualquer valor"; salvar → "Parâmetros salvos". ~~"Alçada 4, nível 1: escolha ao menos um
+   aprovador."~~ (02/12, níveis em tabela) Compra para consumo, editar o nível 2 → necessários 2 → "Salvar nível": a linha
+   mostra, embaixo de Marina Duarte, "Precisa de um encarregado vinculado…" e "Abrir a ficha"; Salvar → "Marina Duarte
+   precisa de um encarregado vinculado…" no rodapé e não grava.
+4. **Alçadas — cadastro + tabela (02/12):** em Compra de insumos, "Até" R$ 20.000 com Ana e Beatriz de uma vez →
+   "Adicionar": entra como nível 2 ("De R$ 10.000,00 a R$ 20.000,00") e o antigo nível 2 vira "De R$ 20.000,00 a R$
+   50.000,00"; "Até" R$ 50.000 com Marina e Ana → "Esse valor já tinha nível: os aprovadores foram juntados no nível 3."
+   (Marina não repete; Ana entra); editar o nível 2 (os campos de cima carregam; "Salvar nível" + "Cancelar"; a linha diz
+   "em edição"); com o nível em edição, Salvar → "Alçada 1: salve ou cancele a edição do nível antes de salvar."; trocar
+   para R$ 30.000 → "Salvar nível" → "De R$ 10.000,00 a R$ 30.000,00" e o seguinte "De R$ 30.000,00 a R$ 50.000,00";
+   editar de novo para R$ 80.000 → o nível muda de lugar (vira o 3, "De R$ 50.000,00 a R$ 80.000,00", e o de cima "Acima
+   de R$ 80.000,00"); remover esse nível → o de cima volta a "Acima de R$ 50.000,00". Serviço tomado: "Até" R$ 5.000
+   com João → "Adicionar" (nível 1 "Até R$ 5.000,00", nível 2 "Acima de R$ 5.000,00" Ana); remover o nível 2 → o nível 1
+   vira "Qualquer valor" e aparece "O nível de cima fica sempre aberto: o limite de R$ 5.000,00 do nível 1 só passa a
+   valer quando houver um nível sem limite…"; Salvar → "Parâmetros salvos" e o aviso some (gravado aberto).
+5. **Fluxo de compra:** "Quem aprova" mostra as 4 alçadas nível por nível (inclusive a nova); escolher "Completo" mostra
    o aviso "o que está pendente segue no fluxo novo"; sem as seções de cotação por faixa e de níveis fixos. (02/12) O
    Completo diz "Ciência do encarregado do solicitante depois da cotação".
-5. **Na Cotação:** ver os passos 12 a 14 de [cotacao-de-compra.md](cotacao-de-compra.md) (COT-0002 bloqueada no diálogo;
+6. **Na Cotação:** ver os passos 12 a 14 de [cotacao-de-compra.md](cotacao-de-compra.md) (COT-0002 bloqueada no diálogo;
    COT-0004 gera direto; COT-0005 da 0022 com ciência, dupla aprovação pelo encarregado e recusa).
-6. **OC-0030:** a etiqueta "Bonificação" em azul claro.
-7. Passos 2 a 6 conferidos no navegador em 02/12/2026 (a troca de perfil foi conferida só até o aviso, sem salvar). Em
-   02/12 (fusão): o bloqueio do passo 3, o texto do Completo e o passo 14 da Cotação conferidos de novo.
-8. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao/prototype`.
+7. **OC-0030:** a etiqueta "Bonificação" em azul claro.
+8. Passos 2, 3 e 5 a 7 conferidos no navegador em 02/12/2026 (a troca de perfil foi conferida só até o aviso, sem
+   salvar). Em 02/12 (fusão): o bloqueio do passo 3, o texto do Completo e o passo 14 da Cotação conferidos de novo. Em
+   02/12 (níveis em tabela): o passo 4 inteiro e, do passo 3, a alçada nova sem nível, o "Adicionar" sem aprovador e o
+   aviso de encarregado na linha + bloqueio do Salvar (Compra para consumo, nível 2 com 2 necessários); em 1280px a
+   tabela cabe sem rolar e o botão "Adicionar" desce para a linha de baixo (numa linha só a partir de ~1330px). Os avisos
+   "inativo" e "sem fazenda" ficaram só no teste (os dados de demonstração não têm esse caso numa alçada).
+9. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao/prototype src/mocks`
+   (02/12: `approvalTierLevels.test.ts`, os níveis da alçada).
 
 ## A fazer
 
@@ -263,3 +331,4 @@ Proposta (a tela de produção **não foi apagada**):
 | 02/12/2026 | (commit da Onda 6) | Doc criado: grupo Parametrizações (Fluxo de compra, Faixas de cotação, Alçadas de aprovação), regras ligadas na Cotação, junção com Autorizadores, premissas P6-1 a P6-10 |
 | 02/12/2026 | (commit da fusão) | Fusão com Autorizadores: tela Aprovadores, aprovadores do cadastro (só ativos, só nas fazendas que controlam), Ciência como etapa do Completo (não aprova), dupla aprovação = aprovador + encarregado (validação nas Alçadas), valor pelo total escolhido ao finalizar; P6-4, P6-5 e P6-10 substituídas; pendências 3 a 5 decididas |
 | 02/12/2026 | (commit das decisões de 02/12) | Decisões do dono: perfil do fluxo por contratante (pendência 1 decidida; textos da tela de Fluxo nos 3 idiomas); Ordem avulsa acima da aprovação automática passa pela alçada (pendência 6 decidida; textos das Alçadas e do "Quem aprova") |
+| 02/12/2026 | (commit dos níveis em tabela) | Pedido do dono: níveis de cada alçada como linha de cadastro (Até · Aprovadores múltiplos · Necessários · Adicionar) acima de uma tabela (`SimpleTable`); o sistema ordena, recalcula as faixas e junta valor repetido; editar carrega nos campos ("Salvar nível"/"Cancelar"); avisos de encarregado (bloqueia), inativo e sem fazenda na linha do nível com "Abrir a ficha"; `approvalTierLevels.ts` com teste; `tierMissingSupervisor` em `purchaseParameters.ts`; textos nos 3 idiomas + tipo. ~~Cartão por nível com campos em linha (`RepeaterList`) e quadro de avisos embaixo~~ |

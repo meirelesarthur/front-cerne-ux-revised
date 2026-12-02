@@ -714,7 +714,42 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             openAuthorizers: 'Abrir Aprobadores',
             inactiveApprover: '{name} (inactivo)',
             openApproverFile: 'Abrir la ficha de {name}',
+            // 02/12/2026 (pedido del dueño): tramos como registro (campos arriba) + tabla.
+            noLimitPlaceholder: 'Sin límite',
+            limitTooltip: 'Déjelo vacío para el tramo sin límite (el de arriba; solo existe uno).',
+            addLevel: 'Agregar',
+            saveLevel: 'Guardar tramo',
+            entryHint:
+              'Al registrar, pasa a la tabla: los tramos se ordenan por valor y los rangos se recalculan. Un valor que ya tiene tramo junta los aprobadores en él, con los necesarios informados ahora.',
+            columns: {
+              level: 'Tramo',
+              range: 'Rango',
+              approvers: 'Aprobadores',
+              required: 'Necesarios',
+              actions: 'Acciones',
+            },
+            levelsAriaLabel: 'Tramos del nivel {n}',
+            editing: 'en edición',
+            editLevel: 'Editar el tramo {t}',
+            removeLevel: 'Quitar el tramo {t}',
+            noLevels: 'Ningún tramo en este nivel. Registre el primero en los campos de arriba.',
+            merged: 'Ese valor ya tenía tramo: los aprobadores se juntaron en el tramo {t}.',
+            openTopHint:
+              'El tramo de arriba queda siempre abierto: el límite de {value} del tramo {t} solo vale cuando haya un tramo sin límite (deje "Hasta" vacío).',
+            openFile: 'Abrir la ficha',
+            draftErrors: {
+              limit: 'El límite debe ser mayor que cero (o déjelo vacío para sin límite).',
+              approvers: 'Elija al menos un aprobador.',
+              required: 'Informe cuántos deben aprobar (1 o más).',
+            },
+            issues: {
+              supervisor: 'Necesita un encargado vinculado: este tramo exige doble aprobación.',
+              supervisorChain: 'Necesita {levels} encargados en cadena por encima de él: este tramo exige {required} aprobaciones.',
+              inactive: 'Inactivo: no aprueba mientras esté inactivo.',
+              noFarm: 'Sin finca: no vale en ninguna cotización.',
+            },
             errors: {
+              editing: 'Nivel {n}: guarde o cancele la edición del tramo antes de guardar.',
               type: 'Elija el tipo de operación del nivel {n}.',
               duplicate: 'El tipo de operación del nivel {n} ya tiene otro nivel.',
               empty: 'El nivel {n} necesita al menos un rango.',

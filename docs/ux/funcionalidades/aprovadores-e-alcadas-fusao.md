@@ -200,8 +200,10 @@ Protótipo (02/12/2026; só com `PURCHASE_ORDER_PROTOTYPE` e os dados de demonst
   aparece "(inativo)" para poder ser tirado). ~~Lista fixa "Nome — papel"~~.
 - "Aprovadores necessários" aceita qualquer inteiro de 1 ou mais (a 2ª em diante é do encarregado, mesmo fora da
   faixa). ~~De 1 ao nº de aprovadores da faixa~~; ~~"2 = dupla ciência"~~.
-- Salvar é bloqueado quando uma faixa de dupla aprovação tem aprovador sem encarregado vinculado (mensagem por pessoa,
-  botão "Abrir a ficha de <pessoa>"). O bloco "De onde vêm os aprovadores" abre a tela Aprovadores.
+- Salvar é bloqueado quando uma faixa de dupla aprovação tem aprovador sem encarregado vinculado. 02/12 (níveis em
+  tabela, ver [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md)): o aviso fica na linha do nível, embaixo do
+  nome da pessoa, com o link "Abrir a ficha"; o rodapé repete a mensagem ao salvar. ~~Mensagem por pessoa num quadro
+  embaixo da tela, botão "Abrir a ficha de <pessoa>"~~. O bloco "De onde vêm os aprovadores" abre a tela Aprovadores.
 
 ### Na Cotação
 
@@ -273,9 +275,11 @@ Recarregue a página antes (os dados de demonstração voltam ao inicial).
    encarregado…" (não salvar).
 4. **Ficha da Marina:** desmarcar o João em "É encarregado de" avisa que o João fica sem encarregado numa faixa de dupla
    aprovação.
-5. **Alçadas:** Compra para consumo, nível 2 (Ana ou Marina) → "Aprovadores necessários" 2 → Salvar: "Marina Duarte
-   precisa de um encarregado vinculado: esta faixa (alçada 2, nível 2) exige dupla aprovação." e o botão "Abrir a ficha
-   de Marina Duarte" (não salva).
+5. **Alçadas:** Compra para consumo, editar o nível 2 (Ana ou Marina) → "Aprovadores necessários" 2 → "Salvar nível": a
+   linha mostra, embaixo de Marina Duarte, "Precisa de um encarregado vinculado: este nível exige dupla aprovação." e o
+   link "Abrir a ficha"; Salvar → "Marina Duarte precisa de um encarregado vinculado: esta faixa (alçada 2, nível 2)
+   exige dupla aprovação." (não salva). ~~Botão "Abrir a ficha de Marina Duarte" embaixo da tela~~ (02/12, níveis em
+   tabela).
 6. **Roteiro da Cotação (Completo):** Solicitação **0022** → "Aceitar e cotar" (Compra de sementes) → COT-0005, bloco
    com "Valor da cotação (estimativa)", Ciência do João, aprovadores João e Carlos e "Não aprovam nesta fazenda: Beatriz
    Lemos" → "Finalizar e gerar ordens": total R$ 82.270,50, faixa "Acima de R$ 50.000,00 — exige 3" e "vai primeiro

@@ -713,7 +713,42 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             openAuthorizers: 'Abrir Aprovadores',
             inactiveApprover: '{name} (inativo)',
             openApproverFile: 'Abrir a ficha de {name}',
+            // 02/12/2026 (pedido do dono): níveis como cadastro (campos acima) + tabela.
+            noLimitPlaceholder: 'Sem limite',
+            limitTooltip: 'Deixe vazio para o nível sem limite (o de cima; só existe um).',
+            addLevel: 'Adicionar',
+            saveLevel: 'Salvar nível',
+            entryHint:
+              'Cadastrou, cai na tabela: os níveis se ordenam pelo valor e as faixas se recalculam. Valor que já tem nível junta os aprovadores nele, com os necessários informados agora.',
+            columns: {
+              level: 'Nível',
+              range: 'Faixa',
+              approvers: 'Aprovadores',
+              required: 'Necessários',
+              actions: 'Ações',
+            },
+            levelsAriaLabel: 'Níveis da alçada {n}',
+            editing: 'em edição',
+            editLevel: 'Editar o nível {t}',
+            removeLevel: 'Remover o nível {t}',
+            noLevels: 'Nenhum nível nesta alçada. Cadastre o primeiro nos campos acima.',
+            merged: 'Esse valor já tinha nível: os aprovadores foram juntados no nível {t}.',
+            openTopHint:
+              'O nível de cima fica sempre aberto: o limite de {value} do nível {t} só passa a valer quando houver um nível sem limite (deixe "Até" vazio).',
+            openFile: 'Abrir a ficha',
+            draftErrors: {
+              limit: 'O limite precisa ser maior que zero (ou deixe vazio para sem limite).',
+              approvers: 'Escolha ao menos um aprovador.',
+              required: 'Informe quantos precisam aprovar (1 ou mais).',
+            },
+            issues: {
+              supervisor: 'Precisa de um encarregado vinculado: este nível exige dupla aprovação.',
+              supervisorChain: 'Precisa de {levels} encarregados em cadeia acima dele: este nível exige {required} aprovações.',
+              inactive: 'Inativo: não aprova enquanto estiver inativo.',
+              noFarm: 'Sem fazenda: não vale em nenhuma cotação.',
+            },
             errors: {
+              editing: 'Alçada {n}: salve ou cancele a edição do nível antes de salvar.',
               type: 'Escolha o tipo de operação da alçada {n}.',
               duplicate: 'O tipo de operação da alçada {n} já tem outra alçada.',
               empty: 'A alçada {n} precisa de ao menos uma faixa.',

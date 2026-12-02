@@ -706,7 +706,26 @@ export interface ModuleRequestPurchases {
             inactiveApprover: string;
             /** 02/12/2026: dupla aprovação exige encarregado vinculado (link para a ficha). */
             openApproverFile: string;
+            /** 02/12/2026 (pedido do dono): níveis como linha de cadastro (campos acima) + tabela. */
+            noLimitPlaceholder: string;
+            limitTooltip: string;
+            addLevel: string;
+            saveLevel: string;
+            entryHint: string;
+            columns: { level: string; range: string; approvers: string; required: string; actions: string };
+            levelsAriaLabel: string;
+            editing: string;
+            editLevel: string;
+            removeLevel: string;
+            noLevels: string;
+            merged: string;
+            openTopHint: string;
+            openFile: string;
+            draftErrors: { limit: string; approvers: string; required: string };
+            /** Avisos na linha do nível (só `supervisor`/`supervisorChain` bloqueiam o salvar). */
+            issues: { supervisor: string; supervisorChain: string; inactive: string; noFarm: string };
             errors: {
+              editing: string;
               type: string;
               duplicate: string;
               empty: string;

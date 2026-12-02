@@ -12,55 +12,55 @@
 // tirado) e só valem nas fazendas que controlam. ~~Autorizadores
 // (`cad-pes-aut`) e "2 = dupla ciência"~~. Detalhe em
 // `docs/ux/funcionalidades/aprovadores-e-alcadas-fusao.md`.
+// Níveis como cadastro + tabela (pedido do dono de 02/12/2026): dentro de cada
+// alçada, a linha de cadastro acima da tabela dos níveis (`ApprovalRuleLevels`);
+// os avisos de encarregado aparecem na linha do nível. ~~Um cartão por nível
+// com os campos editáveis em linha e o quadro de avisos embaixo da tela~~.
 // Grava nos dados de demonstração (`/prototype/purchase-parameters/approval-rules`).
 // Rota `/administrativo/ordens-de-compra/parametros/alcadas`.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { Box, Flex, SimpleGrid, Spinner, Text } from '@chakra-ui/react';
+import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
-import { MaskedInput } from '@/components/Form/MaskedInput';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { Icon } from '@/components/ui/Icon';
-import { RepeaterList } from '@/components/ui/RepeaterList';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
-import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 
 import { listOperationTypeOptions, operationTypeQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
 import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 
+import { ApprovalRuleLevels, type LevelEntry, NEW_LEVEL_ENTRY } from './ApprovalRuleLevels';
 import {
-  addBand,
   type ApprovalRule,
-  type ApprovalTier,
-  bandRange,
   type MissingSupervisor,
-  removeBand,
-  setBandLimit,
+  normalizeBands,
   tiersMissingSupervisor,
   validateApprovalRules,
 } from './purchaseParameters';
 import {
-  approverPath,
   APPROVERS_PATH,
-  bandLabel,
   fetchApprovalRules,
   fetchApprovers,
   purchaseParametersQueryKey,
   saveApprovalRules,
 } from './purchaseParametersService';
 
-const NEW_TIER: ApprovalTier = { up_to: null, approver_uuids: [], required: 1 };
+/** Alçada na tela, com uma chave estável (a linha de cadastro de cada uma não se perde ao trocar o tipo). */
+interface RuleRow {
+  key: string;
+  rule: ApprovalRule;
+}
 
 export default function ApprovalTiersSettings() {
   const { languageGB } = useLanguage();
@@ -82,12 +82,16 @@ export default function ApprovalTiersSettings() {
     queryKey: [operationTypeQueryKey.options],
     queryFn: listOperationTypeOptions,
   });
-  const [rules, setRules] = useState<ApprovalRule[]>([]);
+  const nextKey = useRef(0);
+  const [rows, setRows] = useState<RuleRow[]>([]);
+  const [entries, setEntries] = useState<Record<string, LevelEntry>>({});
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (saved) setRules(saved);
+    if (!saved) return;
+    setRows(saved.map((rule) => ({ key: `r${nextKey.current++}`, rule })));
+    setEntries({});
   }, [saved]);
 
   if (isLoading || !saved) {
@@ -98,20 +102,12 @@ export default function ApprovalTiersSettings() {
     );
   }
 
+  const rules = rows.map((row) => row.rule);
   // Tipos que pedem alçada: os de ENTRADA que geram financeiro (bonificação não passa por aprovação).
   const entryTypes = types.filter((t) => t.direction === 'entrada' && t.generates_financial);
-  // 02/12: só os aprovadores ativos entram para escolha; o inativo que já está na faixa aparece
-  // marcado, para dar para tirar (ele não aprova enquanto estiver inativo).
-  const approverOptionsFor = (selected: string[]) =>
-    approvers
-      .filter((a) => a.active || selected.includes(a.user_uuid))
-      .map((a) => ({
-        value: a.user_uuid,
-        label: a.active ? a.name : text.inactiveApprover.replace('{name}', a.name),
-      }));
-  const money = (value: number) => formatCurrencyBRL(value);
-  const templates = { ...shared, any: shared.anyValue };
 
+  // Alçada com um nível em edição: o salvar da tela espera o "Salvar nível" ou o "Cancelar".
+  const editingRule = rows.findIndex((row) => (entries[row.key]?.editing ?? null) !== null);
   const error = validateApprovalRules(rules);
   const errorText = error
     ? (text.errors[error.code] ?? '').replace('{n}', String(error.rule + 1)).replace('{t}', String(error.tier + 1))
@@ -126,27 +122,39 @@ export default function ApprovalTiersSettings() {
       .replace('{t}', String(item.tier + 1))
       .replace('{levels}', String(item.required - 1))
       .replace('{required}', String(item.required));
+  const footerError =
+    editingRule >= 0
+      ? text.errors.editing.replace('{n}', String(editingRule + 1))
+      : error
+        ? errorText
+        : missing.length
+          ? missingText(missing[0])
+          : '';
 
   const setRule = (index: number, change: (rule: ApprovalRule) => ApprovalRule) =>
-    setRules((current) => current.map((rule, i) => (i === index ? change(rule) : rule)));
-  const setTier = (ruleIndex: number, tierIndex: number, change: Partial<ApprovalTier>) =>
-    setRule(ruleIndex, (rule) => ({
-      ...rule,
-      tiers: rule.tiers.map((tier, i) => (i === tierIndex ? { ...tier, ...change } : tier)),
-    }));
+    setRows((current) => current.map((row, i) => (i === index ? { ...row, rule: change(row.rule) } : row)));
+  const setEntry = (key: string, entry: LevelEntry) => setEntries((current) => ({ ...current, [key]: entry }));
 
   function addRule() {
     const used = new Set(rules.map((r) => r.operation_type_uuid));
     const free = entryTypes.find((t) => !used.has(t.uuid));
-    setRules((current) => [...current, { operation_type_uuid: free?.uuid ?? '', tiers: [NEW_TIER] }]);
+    const key = `r${nextKey.current++}`;
+    setRows((current) => [...current, { key, rule: { operation_type_uuid: free?.uuid ?? '', tiers: [] } }]);
+  }
+
+  function removeRule(index: number) {
+    const key = rows[index]?.key;
+    setRows((current) => current.filter((_row, i) => i !== index));
+    if (key) setEntries(({ [key]: _removed, ...rest }) => rest);
   }
 
   async function save() {
     setTried(true);
-    if (error || missing.length) return;
+    if (footerError) return;
     setBusy(true);
     try {
-      await saveApprovalRules(rules);
+      // O nível de cima vai aberto, como o servidor grava (o "até" dele só vale com um nível sem limite).
+      await saveApprovalRules(rules.map((rule) => ({ ...rule, tiers: normalizeBands(rule.tiers) })));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: purchaseParametersQueryKey.approvalRules }),
         queryClient.invalidateQueries({ queryKey: ['prototype-quotations'] }),
@@ -165,14 +173,9 @@ export default function ApprovalTiersSettings() {
       subtitle={text.pageSubtitle}
       footer={
         <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
-          {tried && error && (
+          {tried && footerError && (
             <Text fontSize="sm" color="fg.error" mr="auto">
-              {errorText}
-            </Text>
-          )}
-          {tried && !error && missing.length > 0 && (
-            <Text fontSize="sm" color="fg.error" mr="auto">
-              {missingText(missing[0])}
+              {footerError}
             </Text>
           )}
           <Button title={shared.cancel} variant="secondary" type="button" onClick={() => navigate(-1)} />
@@ -193,20 +196,13 @@ export default function ApprovalTiersSettings() {
       </Text>
 
       <Flex direction="column" gap={5} maxW="1040px">
-        {rules.length === 0 && <RequestTabEmpty>{text.empty}</RequestTabEmpty>}
-        {rules.map((rule, ruleIndex) => {
+        {rows.length === 0 && <RequestTabEmpty>{text.empty}</RequestTabEmpty>}
+        {rows.map(({ key, rule }, ruleIndex) => {
           const typeOptions = entryTypes
             .filter((t) => t.uuid === rule.operation_type_uuid || !rules.some((r) => r.operation_type_uuid === t.uuid))
             .map((t) => ({ value: t.uuid, label: t.name }));
           return (
-            <Box
-              key={`${rule.operation_type_uuid}-${ruleIndex}`}
-              borderWidth="1px"
-              borderColor="semanticNeutral.200"
-              borderRadius="xl"
-              px={4}
-              py={4}
-            >
+            <Box key={key} borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="xl" px={4} py={4}>
               <Flex align="flex-end" gap={3} mb={4} wrap="wrap">
                 <Box flex="1" minW="260px" maxW="420px">
                   <Select
@@ -224,73 +220,16 @@ export default function ApprovalTiersSettings() {
                   variant="outline"
                   size="sm"
                   type="button"
-                  onClick={() => setRules((current) => current.filter((_r, i) => i !== ruleIndex))}
+                  onClick={() => removeRule(ruleIndex)}
                 />
               </Flex>
-              <RepeaterList
-                count={rule.tiers.length}
-                rowKey={(index) => String(index)}
-                onAdd={() => setRule(ruleIndex, (r) => ({ ...r, tiers: addBand(r.tiers, NEW_TIER) }))}
-                onRemove={(index) => setRule(ruleIndex, (r) => ({ ...r, tiers: removeBand(r.tiers, index) }))}
-                addLabel={shared.addBand}
-                removeLabel={shared.removeBand}
-                align="start"
-                renderRow={(tierIndex) => {
-                  const tier = rule.tiers[tierIndex];
-                  const last = tierIndex === rule.tiers.length - 1;
-                  const approverOptions = approverOptionsFor(tier.approver_uuids);
-                  return (
-                    <Box borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="lg" px={4} py={3}>
-                      <Text fontWeight="semibold" mb={3}>
-                        {text.level.replace('{n}', String(tierIndex + 1))} ·{' '}
-                        {bandLabel(bandRange(rule.tiers, tierIndex), templates, money)}
-                      </Text>
-                      <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
-                        {last ? (
-                          <Box>
-                            <Text fontSize="sm" fontWeight="medium" mb={2}>
-                              {shared.limitLabel}
-                            </Text>
-                            <Text fontSize="sm" color="fg.muted">
-                              {shared.lastBandHint}
-                            </Text>
-                          </Box>
-                        ) : (
-                          <MaskedInput
-                            kind="currency"
-                            name={`tier_limit_${ruleIndex}_${tierIndex}`}
-                            label={shared.limitLabel}
-                            value={tier.up_to}
-                            onValueChange={(value) =>
-                              setRule(ruleIndex, (r) => ({ ...r, tiers: setBandLimit(r.tiers, tierIndex, value) }))
-                            }
-                            min={0}
-                          />
-                        )}
-                        <Select
-                          name={`tier_approvers_${ruleIndex}_${tierIndex}`}
-                          label={text.approvers}
-                          placeholder={text.approversPlaceholder}
-                          options={approverOptions}
-                          multiple
-                          value={approverOptions.filter((o) => tier.approver_uuids.includes(o.value))}
-                          onChange={(options: { value: string }[] | null) =>
-                            setTier(ruleIndex, tierIndex, { approver_uuids: (options ?? []).map((o) => o.value) })
-                          }
-                        />
-                        <MaskedInput
-                          kind="integer"
-                          name={`tier_required_${ruleIndex}_${tierIndex}`}
-                          label={text.required}
-                          helperText={text.requiredHint}
-                          value={tier.required}
-                          onValueChange={(value) => setTier(ruleIndex, tierIndex, { required: value })}
-                          min={1}
-                        />
-                      </SimpleGrid>
-                    </Box>
-                  );
-                }}
+              <ApprovalRuleLevels
+                ruleIndex={ruleIndex}
+                tiers={rule.tiers}
+                entry={entries[key] ?? NEW_LEVEL_ENTRY}
+                approvers={approvers}
+                onTiersChange={(tiers) => setRule(ruleIndex, (r) => ({ ...r, tiers }))}
+                onEntryChange={(entry) => setEntry(key, entry)}
               />
             </Box>
           );
@@ -305,27 +244,6 @@ export default function ApprovalTiersSettings() {
           />
         </Flex>
       </Flex>
-
-      {/* 02/12 (regra vigente): dupla aprovação sem encarregado vinculado — bloqueia o salvar; uma linha por
-          pessoa, com o link para a ficha dela em Aprovadores. */}
-      {tried && !error && missing.length > 0 && (
-        <Flex direction="column" gap={2} mt={6} maxW="1040px" px={4} py={3} borderRadius="lg" bg="feedBack.warn" color="feedBack.warnMain">
-          {missing.map((item) => (
-            <Flex key={`${item.rule}-${item.tier}-${item.user_uuid}`} align="center" gap={3} wrap="wrap">
-              <Text fontSize="sm" fontWeight="medium" flex="1" minW="240px">
-                {missingText(item)}
-              </Text>
-              <Button
-                title={text.openApproverFile.replace('{name}', nameOf(item.user_uuid))}
-                variant="outline"
-                size="sm"
-                type="button"
-                onClick={() => navigate(approverPath(item.user_uuid))}
-              />
-            </Flex>
-          ))}
-        </Flex>
-      )}
 
       {/* 02/12: os aprovadores vêm da tela Aprovadores (pessoa, fazendas, encarregado de); a alçada mora aqui. */}
       <Box mt={8} maxW="1040px">

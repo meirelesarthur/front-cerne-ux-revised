@@ -711,7 +711,42 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             openAuthorizers: 'Open Approvers',
             inactiveApprover: '{name} (inactive)',
             openApproverFile: 'Open {name}\'s form',
+            // 12/02/2026 (owner request): tiers as an entry line (fields above) + table.
+            noLimitPlaceholder: 'No limit',
+            limitTooltip: 'Leave empty for the tier with no limit (the top one; there is only one).',
+            addLevel: 'Add',
+            saveLevel: 'Save tier',
+            entryHint:
+              'Once added, it goes to the table: tiers are sorted by value and the ranges are recalculated. A value that already has a tier merges the approvers into it, with the required number entered now.',
+            columns: {
+              level: 'Tier',
+              range: 'Range',
+              approvers: 'Approvers',
+              required: 'Required',
+              actions: 'Actions',
+            },
+            levelsAriaLabel: 'Tiers of level {n}',
+            editing: 'editing',
+            editLevel: 'Edit tier {t}',
+            removeLevel: 'Remove tier {t}',
+            noLevels: 'No tier in this level. Add the first one in the fields above.',
+            merged: 'This value already had a tier: the approvers were merged into tier {t}.',
+            openTopHint:
+              'The top tier is always open: the {value} limit of tier {t} only applies once there is a tier with no limit (leave "Up to" empty).',
+            openFile: 'Open the form',
+            draftErrors: {
+              limit: 'The limit must be greater than zero (or leave it empty for no limit).',
+              approvers: 'Choose at least one approver.',
+              required: 'Enter how many must approve (1 or more).',
+            },
+            issues: {
+              supervisor: 'Needs a linked supervisor: this tier requires double approval.',
+              supervisorChain: 'Needs {levels} chained supervisors above them: this tier requires {required} approvals.',
+              inactive: 'Inactive: does not approve while inactive.',
+              noFarm: 'No farm: never counts on a quotation.',
+            },
             errors: {
+              editing: 'Level {n}: save or cancel the tier being edited before saving.',
               type: 'Choose the operation type of level {n}.',
               duplicate: 'The operation type of level {n} already has another level.',
               empty: 'Level {n} needs at least one range.',
