@@ -11,7 +11,21 @@ export interface SimpleTableColumn {
   key: string;
   header: ReactNode;
   align?: 'left' | 'right' | 'center';
+  /** Coluna fixa à esquerda ao rolar a tabela na horizontal (use só na primeira coluna). */
+  sticky?: boolean;
+  /** Largura mínima (ex.: '160px'): com várias colunas, a tabela rola em vez de espremer. */
+  minWidth?: string;
 }
+
+// Coluna fixa: fica por cima das outras ao rolar e ganha um divisor à direita.
+const stickyCell = (bg: string) => ({
+  position: 'sticky' as const,
+  left: 0,
+  zIndex: 1,
+  bg,
+  borderRightWidth: '1px',
+  borderRightColor: 'semanticNeutral.200',
+});
 
 export type SimpleTableRow =
   | { key: string; kind?: 'row' | 'total'; cells: Record<string, ReactNode> }
@@ -35,7 +49,17 @@ export function SimpleTable({ columns, rows, ariaLabel, onRowClick }: SimpleTabl
         <ChakraTable.Header>
           <ChakraTable.Row bg="semanticNeutral.100">
             {columns.map((col) => (
-              <ChakraTable.ColumnHeader key={col.key} textAlign={col.align ?? 'left'} fontSize="xs" fontWeight="semibold" textTransform="uppercase" letterSpacing="0.06em" color="fg.muted">
+              <ChakraTable.ColumnHeader
+                key={col.key}
+                textAlign={col.align ?? 'left'}
+                fontSize="xs"
+                fontWeight="semibold"
+                textTransform="uppercase"
+                letterSpacing="0.06em"
+                color="fg.muted"
+                minW={col.minWidth}
+                {...(col.sticky ? stickyCell('semanticNeutral.100') : {})}
+              >
                 {col.header}
               </ChakraTable.ColumnHeader>
             ))}
@@ -59,7 +83,16 @@ export function SimpleTable({ columns, rows, ariaLabel, onRowClick }: SimpleTabl
                   : {})}
               >
                 {columns.map((col) => (
-                  <ChakraTable.Cell key={col.key} textAlign={col.align ?? 'left'} fontSize="base" verticalAlign="middle" borderColor="semanticNeutral.200" css={{ fontVariantNumeric: 'tabular-nums' }}>
+                  <ChakraTable.Cell
+                    key={col.key}
+                    textAlign={col.align ?? 'left'}
+                    fontSize="base"
+                    verticalAlign="middle"
+                    borderColor="semanticNeutral.200"
+                    css={{ fontVariantNumeric: 'tabular-nums' }}
+                    minW={col.minWidth}
+                    {...(col.sticky ? stickyCell('cardBG') : {})}
+                  >
                     {row.cells[col.key]}
                   </ChakraTable.Cell>
                 ))}

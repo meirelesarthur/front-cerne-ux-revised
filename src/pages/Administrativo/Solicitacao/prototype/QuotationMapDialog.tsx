@@ -17,7 +17,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
-import { StatusTag } from '@/components/ui/StatusTag';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -80,39 +79,40 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
   const map = data ? buildQuotationMap(data) : null;
   const received = map ? map.suppliers.filter((s) => s.received).length : 0;
 
+  // 02/12 (dono): coluna de produto fixa, fornecedores rolando na horizontal e sem etiquetas —
+  // o estado do fornecedor vira uma linha curta de texto sob o nome; o menor preço fica só em verde.
+  const supplierNote = (s: QuotationMapSupplier) => {
+    if (!s.received) return text.waiting;
+    const notes: string[] = [];
+    if (!s.complete) notes.push(text.partial.replace('{count}', String(s.quotedCount)).replace('{total}', String(map?.items.length ?? 0)));
+    // 27/11: o fornecedor avisou que NÃO TEM estoque de alguns itens (resposta explícita).
+    if (s.unavailableCount > 0) notes.push(text.unavailableCount.replace('{n}', String(s.unavailableCount)));
+    return notes.join(' · ');
+  };
+
   const columns: SimpleTableColumn[] = map
     ? [
-        { key: 'item', header: text.item },
-        ...map.suppliers.map((s, index) => ({
-          key: s.uuid,
-          align: 'right' as const,
-          header: (
-            <Flex direction="column" align="flex-end" gap="2px">
-              <Text as="span" fontWeight="semibold" textTransform="none" lineClamp="1">
-                {s.name}
-              </Text>
-              {!s.received ? (
-                <StatusTag size="sm" label={text.waiting} color="semanticNeutral.400" />
-              ) : index === 0 && s.complete ? (
-                <StatusTag size="sm" label={text.bestTotal} color="green.600" />
-              ) : !s.complete ? (
-                <StatusTag
-                  size="sm"
-                  label={text.partial.replace('{count}', String(s.quotedCount)).replace('{total}', String(map.items.length))}
-                  color="orange.600"
-                />
-              ) : null}
-              {/* 27/11: o fornecedor avisou que NÃO TEM estoque de alguns itens (resposta explícita). */}
-              {s.received && s.unavailableCount > 0 && (
-                <StatusTag
-                  size="sm"
-                  label={text.unavailableCount.replace('{n}', String(s.unavailableCount))}
-                  color="semanticNeutral.500"
-                />
-              )}
-            </Flex>
-          ),
-        })),
+        { key: 'item', header: text.item, sticky: true, minWidth: '220px' },
+        ...map.suppliers.map((s) => {
+          const note = supplierNote(s);
+          return {
+            key: s.uuid,
+            align: 'right' as const,
+            minWidth: '170px',
+            header: (
+              <Flex direction="column" align="flex-end" gap="2px">
+                <Text as="span" fontWeight="semibold" textTransform="none" letterSpacing="normal" lineClamp="1" title={s.name}>
+                  {s.name}
+                </Text>
+                {note && (
+                  <Text as="span" fontWeight="normal" textTransform="none" letterSpacing="normal">
+                    {note}
+                  </Text>
+                )}
+              </Flex>
+            ),
+          };
+        }),
       ]
     : [];
 
@@ -134,19 +134,16 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
               if (price === null || price === undefined) {
                 // "Sem estoque" (resposta explícita do fornecedor) é diferente de "—" (não cotou).
                 return s.received && s.unavailable?.[i]
-                  ? [s.uuid, <StatusTag size="sm" label={text.unavailable} color="semanticNeutral.500" />]
+                  ? [s.uuid, <Text color="fg.muted">{text.unavailable}</Text>]
                   : [s.uuid, <Text color="fg.muted">—</Text>];
               }
               const isCheapest = map.cheapest[item.uuid]?.supplierUuid === s.uuid;
               return [
                 s.uuid,
                 <Flex direction="column" align="flex-end">
-                  <Flex align="center" gap={2}>
-                    {isCheapest && <StatusTag size="sm" label={text.cheapest} color="green.600" />}
-                    <Text fontWeight="semibold" color={isCheapest ? 'green.700' : 'strongText'}>
-                      {formatCurrencyBRL(price)}
-                    </Text>
-                  </Flex>
+                  <Text fontWeight="semibold" color={isCheapest ? 'green.700' : 'strongText'}>
+                    {formatCurrencyBRL(price)}
+                  </Text>
                   <Text fontSize="sm" color="fg.muted">
                     {formatCurrencyBRL(price * item.quantity)}
                   </Text>
@@ -219,9 +216,7 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
               detail={text.answersDetail}
             />
           </SimpleGrid>
-          <Box overflowX="auto">
-            <SimpleTable columns={columns} rows={rows} ariaLabel={text.title} />
-          </Box>
+          <SimpleTable columns={columns} rows={rows} ariaLabel={text.title} />
           <Text fontSize="sm" color="fg.muted" mt={3}>
             {text.footnote}
           </Text>
