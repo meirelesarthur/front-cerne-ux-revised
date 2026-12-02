@@ -14,6 +14,11 @@ describe('slaReport', () => {
     expect(canSlaReport(() => false)).toBe(false);
   });
 
+  it('some com o protótipo de Suprimentos ligado (reunião de 01/12/2026)', () => {
+    expect(canSlaReport(() => true, false)).toBe(true);
+    expect(canSlaReport(() => true, true)).toBe(false);
+  });
+
   it('URL /relatorios/suprimentos?uuid=', () => {
     expect(buildSlaReportUrl('abc-123')).toBe('/relatorios/suprimentos?uuid=abc-123');
   });

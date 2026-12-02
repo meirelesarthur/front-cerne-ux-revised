@@ -1,6 +1,6 @@
 # Suprimentos — alinhamento da reunião de 01/12 e plano em ondas
 
-Atualizado em 01/12/2026 · Status: proposta
+Atualizado em 01/12/2026 · Status: proposta + protótipo (Ondas 0 e 1 feitas; não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (regras de
 26/11 que esta reunião muda), [cotacao-publica-fornecedor.md](cotacao-publica-fornecedor.md) (link público),
@@ -88,8 +88,10 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 
 ## O que mudou
 
-- Este documento (plano). Nenhuma tela mudou por causa dele, exceto a Onda 0 (Operações e Tipos de operação), que
-  tem doc próprio.
+- Este documento (plano). A Onda 0 (Operações e Tipos de operação) tem doc próprio.
+- **Onda 1 (01/12, protótipo):** com `PURCHASE_ORDER_PROTOTYPE`, Parâmetros SLA saem do menu e da rota e o "Relatório
+  SLA" sai das listas; a Marcação sai da Solicitação, da Ordem avulsa, do detalhe da Ordem e do mock; a tela Fluxo
+  perde as seções Categorias e Marcações. Detalhe em "A fazer › Onda 1".
 
 ## Como validar
 
@@ -105,18 +107,24 @@ dependem uma da outra e podem andar juntas.
 
 - [x] **Front:** cadastros simples em Cadastros › Fiscais, com dados de demonstração.
 
-### Onda 1 — Remover o que a reunião matou (pequena, risco baixo)
+### Onda 1 — Remover o que a reunião matou (pequena, risco baixo; feita em 01/12)
 
-- [ ] **Front:** tirar Parâmetros SLA do menu (`adm-sup-sla`) e esconder a rota; tirar a ação "Relatório SLA" das
-      listas.
-- [ ] **Front:** tirar a Marcação (urgência, regularização) da Solicitação, da Ordem avulsa, do detalhe da Ordem e do
-      mock.
-- [ ] **Front:** tirar as seções Categorias e Marcações da tela Fluxo da ordem de compra.
-- [ ] **Front:** voltar o botão "Copiar link" da Cotação (commit `694ba87`) para dar lugar ao envio por e-mail da
-      Onda 3. Recomendação: manter o botão até a Onda 3 entrar, para não ficar sem alternativa ao WhatsApp.
-- [ ] **Front:** atualizar `ordem-de-compra-unica-e-tipos-de-servico.md` e `cotacao-publica-fornecedor.md`, riscando
+- [x] **Front:** tirar Parâmetros SLA do menu (`adm-sup-sla`) e esconder a rota; tirar a ação "Relatório SLA" das
+      listas. Feito **só com `PURCHASE_ORDER_PROTOTYPE` ligado** (premissa: o código de produção não é apagado; sem o
+      protótipo, menu, rota e ação continuam como antes). Menu em `config/v2/navigationTree.ts`, rota em
+      `router/index.tsx` (sem ela, `/administrativo/sla` cai no catch-all de `/administrativo/*`) e a ação em
+      `components/Suprimentos/slaReport.ts` (`canSlaReport` devolve `false` com o protótipo; vale para as 6 listas
+      de uma vez: Solicitações, Meus processos, Cotações, Compras, Recebimentos e Rejeitados).
+- [x] **Front:** tirar a Marcação (urgência, regularização) da Solicitação, da Ordem avulsa, do detalhe da Ordem e do
+      mock. `markOfType`, `PURCHASE_ORDER_MARKS` e as chaves i18n `marks`, `markNone`, `categoryMark` e
+      `settings.markEffects`/`marks*` saíram (3 idiomas + tipo).
+- [x] **Front:** tirar as seções Categorias e Marcações da tela Fluxo da ordem de compra (e as chaves i18n delas).
+- [x] **Front:** botão "Copiar link" da Cotação (commit `694ba87`) **fica** até a Onda 3 (premissa revisável, como a
+      recomendação); a troca por envio por e-mail é da Onda 3.
+- [x] **Front:** atualizar `ordem-de-compra-unica-e-tipos-de-servico.md` e `cotacao-publica-fornecedor.md`, riscando
       as regras substituídas.
-- Conferência: o menu Suprimentos não tem SLA; nenhuma tela mostra "Marcação".
+- Conferência: com o protótipo ligado, o menu Suprimentos não tem SLA, nenhuma lista tem "Relatório SLA" e nenhuma
+  tela mostra "Marcação"; a tela Fluxo vai de Perfil direto para Cotação por faixa de valor.
 
 ### Onda 2 — Operação no lugar de Tipo e Categoria (depende da Onda 0)
 
@@ -203,4 +211,5 @@ dependem uma da outra e podem andar juntas.
 
 | Data | Commit | O que mudou |
 |---|---|---|
-| 01/12/2026 | (este commit) | Plano em ondas a partir da reunião de alinhamento de Suprimentos e Fiscal |
+| 01/12/2026 | `36d29f1` | Plano em ondas a partir da reunião de alinhamento de Suprimentos e Fiscal |
+| 01/12/2026 | (este commit) | Onda 1 feita (SLA escondido com o protótipo, marcação fora de tudo, tela Fluxo sem Categorias e Marcações; botão de copiar link mantido) |

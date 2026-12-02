@@ -1,8 +1,8 @@
 // src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderStandaloneForm.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (26/11/2026) — "Nova ordem de compra" AVULSA (sem Solicitação):
-// fornecedor (um só), fazenda, categoria (as 4 de 25/11) e marcação opcional,
-// previsão de entrega da ordem, os itens (descrição, quantidade inteira e
+// fornecedor (um só), fazenda, categoria (as 4 de 25/11; a marcação saiu em
+// 01/12/2026), previsão de entrega da ordem, os itens (descrição, quantidade inteira e
 // valor unitário) e, opcionais, a ENTREGA (frete, local, transportadora,
 // descarga) e o PAGAMENTO (condição, parcelas iguais a partir do 1º
 // vencimento, despesas de frete/seguro/outras). Regra em `standaloneOrder.ts` (com teste). Ao salvar, abre o
@@ -33,9 +33,7 @@ import { columnsForm } from '@/constants/coluns-form';
 
 import {
   PURCHASE_ORDER_CATEGORIES,
-  PURCHASE_ORDER_MARKS,
   type PurchaseOrderCategoryKey,
-  type PurchaseOrderMarkKey,
 } from '../../Solicitacao/prototype/purchaseOrderCategories';
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 
@@ -58,8 +56,6 @@ import {
   validateStandaloneOrder,
 } from './standaloneOrder';
 
-const NO_MARK = 'nenhuma';
-
 export default function PurchaseOrderStandaloneForm() {
   const { languageGB } = useLanguage();
   const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
@@ -78,10 +74,6 @@ export default function PurchaseOrderStandaloneForm() {
   const providerOptions = (options?.providers ?? []).map((p) => ({ label: p.name, value: p.uuid }));
   const farmOptions = (options?.farms ?? []).map((f) => ({ label: f.description, value: f.uuid }));
   const categoryOptions = PURCHASE_ORDER_CATEGORIES.map((c) => ({ label: proto.categories.names[c.key], value: c.key }));
-  const markOptions = [
-    { label: text.markNone, value: NO_MARK },
-    ...PURCHASE_ORDER_MARKS.map((m) => ({ label: proto.marks.names[m.key], value: m.key })),
-  ];
 
   const freightOptions = [
     { label: proto.delivery.cif, value: 'CIF' },
@@ -173,16 +165,6 @@ export default function PurchaseOrderStandaloneForm() {
           onChange={(option) => set({ category: (option?.value as PurchaseOrderCategoryKey) ?? null })}
           error={fieldError('category')}
           isRequired
-        />
-        <Select
-          name="mark"
-          label={proto.marks.label}
-          options={markOptions}
-          value={markOptions.find((o) => o.value === (form.mark ?? NO_MARK)) ?? null}
-          onChange={(option) =>
-            set({ mark: !option || option.value === NO_MARK ? null : (option.value as PurchaseOrderMarkKey) })
-          }
-          noClearable
         />
       </SimpleGrid>
       <Text fontSize="sm" color="fg.muted" mt={2}>

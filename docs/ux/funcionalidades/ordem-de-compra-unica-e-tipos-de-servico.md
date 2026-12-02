@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 26/11/2026 · Status: feito + protótipo (não portar) + proposta
+Atualizado em 01/12/2026 · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu)
@@ -52,11 +52,14 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
   pagamento, notas fiscais, recebimento e cancelar saldo. Na Solicitação ficam cotação (onde se escolhem os
   fornecedores), autorização, rateio, vínculos, "Gerar ordens", duplicar e reabrir.
 - **26/11 — A previsão de entrega é uma só, da ordem** (o fornecedor é um só), não de cada item.
-- **25/11 (Pietro, decisão 4 do plano) — 4 categorias + 2 marcações no lugar dos 11 tipos:** Produto (Produto);
+- **25/11 (Pietro, decisão 4 do plano) — 4 categorias no lugar dos 11 tipos:** Produto (Produto);
   Serviço (Serviço, Diária, Empreitada, Frete, Manutenção); Reembolso e adiantamento (só financeiro); Despesa fixa.
-  Emergencial vira a marcação **Urgência** (perfil Simples) e Compra efetuada vira **Regularização** (pula a
-  cotação). Manutenção dentro de Serviço é ponto a conferir na F0. **26/11: categoria e marcação aparecem na
-  Solicitação e na Ordem.**
+  Manutenção dentro de Serviço é ponto a conferir na F0. **26/11: a categoria aparece na Solicitação e na Ordem.**
+- ~~**25/11 — 2 marcações:** Emergencial vira a marcação **Urgência** (perfil Simples) e Compra efetuada vira
+  **Regularização** (pula a cotação); 26/11: a marcação aparece na Solicitação e na Ordem.~~ **Substituída em
+  01/12/2026:** a marcação sai de tudo; quem tem pressa abre a Ordem avulsa (ver
+  [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md), Onda 1). Emergencial e Compra efetuada
+  caem em Produto.
 - ~~**Protótipo com 6 categorias** (Insumos, Manutenção, Serviços, Adiantamento e reembolso, Despesas fixas, Frete),
   mantendo Emergencial e Compra efetuada como tipos~~ — **substituída em 26/11** pela regra acima (`9df55f8`).
 - **26/11 — A nova OS entra em Serviço**, pelo "Gera execução" do Tipo de serviço, sem categoria nova.
@@ -122,7 +125,9 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
   onde o `HeaderGrid` manda os botões da lista. Leem o contexto: `ContainerGrid`, `PageHeader`, `HeaderGrid`,
   `ListToolbar`, `Table` e `DeniedRequestsModal`; fora da tela única nada muda.
 - **Menu:** Suprimentos mostra "Solicitações de compra" e "Parâmetros SLA" (com o protótipo ligado, também "Ordens de
-  compra" e "Fluxo da ordem de compra"). Chave `UNIFIED_PURCHASE_ORDERS_ENABLED`
+  compra" e "Fluxo da ordem de compra"). **01/12/2026:** com o protótipo ligado, ~~"Parâmetros SLA"~~ sai do menu, a
+  rota `/administrativo/sla` some e a ação "Relatório SLA" sai das listas (Substituída em 01/12/2026, ver
+  [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md)); sem o protótipo, nada muda. Chave `UNIFIED_PURCHASE_ORDERS_ENABLED`
   (`config/v2/purchaseOrdersFeature.ts`); com `false` volta o menu antigo. As rotas antigas seguem vivas (sino,
   favoritos, links).
 - O que ainda depende da API está em "A fazer".
@@ -209,9 +214,9 @@ feito sobre o plano "Ordem de compra — validação e plano" (fases F0–F6). M
 | 4 | Aba Notas fiscais: NFs com a soma ao lado do total. **26/11:** saiu da Solicitação e está na Ordem | `PrototypeFinancePanels.tsx` | feito |
 | 4 | Registrar recebimento: NF + quantidade (inteira) por item (padrão = saldo); saldo cai e, sem saldo, vira recebida; NF entra na aba. **26/11:** ação da Ordem (`PrototypeReceiptDialog`), não mais da Solicitação | `PrototypeOrderActions.tsx` (rodapé); rota simulada `/prototype/receipt` | feito |
 | 4 | Cancelar saldo, cancelar item e reabrir, com justificativa. **26/11:** Cancelar saldo é da Ordem; "Cancelar item" saiu da Solicitação; Reabrir ficou na Solicitação | `PrototypeOrderActions.tsx`, `PrototypeItemsTable.tsx`; rotas `/prototype/cancel-balance`, `/cancel-item`, `/reopen` | feito |
-| 5 | Tela "Fluxo da ordem de compra" (`/administrativo/ordens-de-compra/parametros`, item de menu `adm-sup-flx` em Suprimentos): perfil Simples/Padrão/Completo, categorias com os tipos atuais, cotação por faixa de valor (editável), aprovação automática por **Valor, Prazo (diário, semanal, mensal, anual) e Contagem (dias corridos ou período fechado)**, com a frase "Hoje entram na soma as ordens de <início> até <hoje>" e níveis de alçada; "Salvar" só avisa (protótipo) | `OrdensCompra/PurchaseOrderFlowSettings.tsx`; regra `Solicitacao/prototype/autoApprovalWindow.ts` (com teste); rota e menu só com `PURCHASE_ORDER_PROTOTYPE`. A regra de redistribuição `autoApprovalLimits.ts` (e seu teste) saiu | feito |
+| 5 | Tela "Fluxo da ordem de compra" (`/administrativo/ordens-de-compra/parametros`, item de menu `adm-sup-flx` em Suprimentos): perfil Simples/Padrão/Completo, ~~categorias com os tipos atuais~~ (saíram em 01/12/2026), cotação por faixa de valor (editável), aprovação automática por **Valor, Prazo (diário, semanal, mensal, anual) e Contagem (dias corridos ou período fechado)**, com a frase "Hoje entram na soma as ordens de <início> até <hoje>" e níveis de alçada; "Salvar" só avisa (protótipo) | `OrdensCompra/PurchaseOrderFlowSettings.tsx`; regra `Solicitacao/prototype/autoApprovalWindow.ts` (com teste); rota e menu só com `PURCHASE_ORDER_PROTOTYPE`. A regra de redistribuição `autoApprovalLimits.ts` (e seu teste) saiu | feito |
 | 5 | Diagrama do fluxo (F0): uma linha de etapas por perfil, só com as etapas que o perfil tem (linhas de tamanhos diferentes), legenda do que muda e as exceções (recusa, recebimento parcial, cancelamento, reabrir) | topo da mesma tela, `StepTrack` | feito |
-| 5 | Categoria no lugar do Tipo: campo somente leitura ao lado de Tipo, derivado dele. ~~6 categorias~~ — **26/11: 4 categorias + 2 marcações** (o campo mostra, por exemplo, "Produto · Urgência"); tabela "Marcações" no "Fluxo da ordem de compra" | `Solicitacao/prototype/purchaseOrderCategories.ts` (`categoryOfType`, `markOfType`, com teste); `CreateOrUpdateSolicitacao.tsx`; `PurchaseOrderFlowSettings.tsx` | feito |
+| 5 | Categoria no lugar do Tipo: campo somente leitura ao lado de Tipo, derivado dele. ~~6 categorias~~ — **26/11: 4 categorias** ~~+ 2 marcações (o campo mostra, por exemplo, "Produto · Urgência"); tabelas "Categorias" e "Marcações" no "Fluxo da ordem de compra"~~ (marcações e as duas tabelas saíram em 01/12/2026) | `Solicitacao/prototype/purchaseOrderCategories.ts` (`categoryOfType`, com teste); `CreateOrUpdateSolicitacao.tsx`; `PurchaseOrderFlowSettings.tsx` | feito |
 
 **Ações simuladas (lote 4):** chamam `/request-purchases/{uuid}/prototype/*` (`prototype/prototypeActions.ts`), rotas
 que só existem nos dados de demonstração. Mudam a ordem na memória do navegador e cada uma vira um evento na linha do
@@ -239,12 +244,12 @@ o "Receber" original (API real) fica escondido.
   fornecedor, solicitação ou fazenda; colunas situação, código (abre o detalhe), fornecedor, solicitação de origem
   (abre a Solicitação) ou "Avulsa", fazenda, previsão de entrega e total. Botão **"Nova ordem avulsa"**.
 - **Detalhe** `/administrativo/ordens-de-compra/ordens/:uuid`: situação no topo; dados da ordem (fornecedor e
-  telefone, fazenda, data, **previsão de entrega da ordem** com "Definir/Alterar previsão", total, **Categoria ·
-  marcação**); **Origem** com link para a Solicitação (abre na aba Vínculos) ou "começou sozinha"; abas **Itens**
+  telefone, fazenda, data, **previsão de entrega da ordem** com "Definir/Alterar previsão", total, **Categoria**
+  (~~· marcação~~, saiu em 01/12/2026)); **Origem** com link para a Solicitação (abre na aba Vínculos) ou "começou sozinha"; abas **Itens**
   (qtde, unitário, total, **Recebido**, **Saldo**), **Entrega**, **Pagamento** e **Notas fiscais**; rodapé
   **Registrar recebimento** (parcial fica "Compra Efetuada", sem saldo vira "Compra Recebida") e **Cancelar saldo**.
 - **Nova ordem avulsa** `/administrativo/ordens-de-compra/ordens/nova`: fornecedor, fazenda, previsão, categoria
-  (obrigatória) e marcação, itens (descrição, quantidade inteira e valor unitário, com total na hora), **Entrega**
+  (obrigatória) ~~e marcação~~ (saiu em 01/12/2026), itens (descrição, quantidade inteira e valor unitário, com total na hora), **Entrega**
   (só grava com o local) e **Pagamento** (só grava com a condição; parcelas iguais sobre itens + despesas, em
   centavos, a última absorve o arredondamento, com prévia "N parcela(s) de R$ X — total R$ Y").
 - Arquivos: `OrdensCompra/prototype/purchaseOrderEntity.ts` (tipos, chamadas e regras de lista e saldo, com teste),
@@ -472,7 +477,8 @@ o "Receber" original (API real) fica escondido.
 | 26/11/2026 | `91bd88c` | Doc consolidado: conceito Solicitação × Ordem nas regras vigentes, seções novas, validação, "A fazer" e pendências |
 | 26/11/2026 | `38f101a` | Aprovação automática por Valor, Prazo e Contagem (no lugar de valor por ordem, limite diário e transações); Operação é da Ordem de compra |
 | 27/11/2026 | (este commit) | Etapas da Solicitação por perfil terminando na Ordem de compra, com Ciência no Completo; previsão da Ordem só leitura; mapa de cotações em pop-up; 0022 com 5 itens e 4 cotações |
-| 01/12/2026 | (este commit) | Título, subtítulo e rótulo de acessibilidade da tela única (`hub`) passam de "Ordens de compra" para "Solicitações de compra" nos 3 idiomas; a Ordem de compra é entidade própria e pode nascer sem Solicitação |
+| 01/12/2026 | `b8c3435` | Título, subtítulo e rótulo de acessibilidade da tela única (`hub`) passam de "Ordens de compra" para "Solicitações de compra" nos 3 idiomas; a Ordem de compra é entidade própria e pode nascer sem Solicitação |
+| 01/12/2026 | (este commit) | Onda 1 da reunião de 01/12: com o protótipo, Parâmetros SLA saem do menu e da rota e "Relatório SLA" sai das listas; marcação sai da Solicitação, da Ordem avulsa, do detalhe e do mock; seções Categorias e Marcações saem da tela Fluxo. Regras antigas riscadas |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

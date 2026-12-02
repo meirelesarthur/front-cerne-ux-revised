@@ -285,12 +285,10 @@ export interface ModuleRequestPurchases {
           newButton: string;
           newTitle: string;
           newSubtitle: string;
-          markNone: string;
           addItem: string;
           removeItem: string;
           create: string;
           created: string;
-          categoryMark: string;
           deliveryHint: string;
           paymentHint: string;
           installmentsCount: string;
@@ -418,10 +416,6 @@ export interface ModuleRequestPurchases {
             despesaFixa: string;
           };
         };
-        marks: {
-          label: string;
-          names: { urgencia: string; regularizacao: string };
-        };
         settings: {
           pageTitle: string;
           pageSubtitle: string;
@@ -435,16 +429,6 @@ export interface ModuleRequestPurchases {
           profileHint: string;
           profiles: { simples: string; padrao: string; completo: string };
           selected: string;
-          categoriesTitle: string;
-          categoriesHint: string;
-          categoryColumn: string;
-          typesColumn: string;
-          marksTitle: string;
-          marksHint: string;
-          markColumn: string;
-          markTypeColumn: string;
-          markEffectColumn: string;
-          markEffects: { urgencia: string; regularizacao: string };
           quotesTitle: string;
           quotesHint: string;
           rangeColumn: string;

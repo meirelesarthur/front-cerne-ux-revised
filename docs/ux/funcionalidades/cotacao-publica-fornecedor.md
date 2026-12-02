@@ -1,6 +1,6 @@
 # Cotação pública do fornecedor (link sem login)
 
-Atualizado em 30/11/2026 · Status: feito (tela) + protótipo (dados de demonstração, não portar)
+Atualizado em 01/12/2026 · Status: feito (tela) + protótipo (dados de demonstração, não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (aba
 Cotações, mapa de cotações e Solicitação × Ordem)
@@ -13,6 +13,10 @@ Cotações, mapa de cotações e Solicitação × Ordem)
 - **Copiar o link (01/12/2026):** na aba Cotações da Solicitação, cada fornecedor tem o botão "Copiar link público da
   cotação" (ícone de corrente, ao lado do WhatsApp). Copia `<endereço do sistema>/orcamento/<hash>` para enviar por
   qualquer canal, sem depender do WhatsApp. Se o navegador não deixar copiar, mostra um aviso de erro.
+  **01/12/2026 — A reunião de Suprimentos decidiu trocar "copiar link" por "enviar por e-mail"** e pôr senha no link
+  (4 primeiros dígitos do CNPJ/CPF); ver [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md),
+  Onda 3. **Premissa revisável (Onda 1):** o botão de copiar **fica** até a Onda 3 entrar, para não ficar sem
+  alternativa ao WhatsApp.
 - **Estados:** carregando; não encontrado (**404 nunca diferencia** "não existe" de outro erro); limite de tentativas
   (**429 sem tentativa automática**); erro com "tentar de novo"; já enviada; formulário.
 - **O que o fornecedor preenche, por item:** marca e valor unitário (obrigatórios) e uma observação de até 60
@@ -158,4 +162,5 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 | 27/11/2026 | (este commit) | Coluna Qtde ofertada editável (vem com o total, marca "Parcial", total usa a ofertada); condições de pagamento em tabela com edição na linha; Enter desce de linha nas duas tabelas; uma só barra de rolagem |
 | 27/11/2026 | (este commit) | Sem estoque por item (formulário, mapa de cotações e aba Cotações) e campo Previsão de entrega após a validade |
 | 30/11/2026 | (este commit) | Coluna Juros (%) opcional nas condições de pagamento: soma ao Valor Total da condição e recalcula a parcela |
-| 01/12/2026 | (este commit) | Botão "Copiar link público da cotação" por fornecedor na aba Cotações da Solicitação (`RequestQuotationTab.tsx`; textos nos 3 idiomas), para enviar o link sem depender do WhatsApp |
+| 01/12/2026 | `694ba87` | Botão "Copiar link público da cotação" por fornecedor na aba Cotações da Solicitação (`RequestQuotationTab.tsx`; textos nos 3 idiomas), para enviar o link sem depender do WhatsApp |
+| 01/12/2026 | (este commit) | Nota da reunião de 01/12: "copiar link" será trocado por envio por e-mail com senha (Onda 3); o botão fica até lá (premissa revisável) |

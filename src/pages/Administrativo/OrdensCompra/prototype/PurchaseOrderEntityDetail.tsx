@@ -155,14 +155,8 @@ export default function PurchaseOrderEntityDetail() {
         />
         <InputReadOnly label={text.total} value={formatCurrencyBRL(data.total)} />
         <InputReadOnly
-          label={text.categoryMark}
-          value={
-            data.category
-              ? [proto.categories.names[data.category], data.mark ? proto.marks.names[data.mark] : null]
-                  .filter(Boolean)
-                  .join(' · ')
-              : '—'
-          }
+          label={proto.categories.label}
+          value={data.category ? proto.categories.names[data.category] : '—'}
         />
       </SimpleGrid>
       <Text fontSize="sm" color="fg.muted" mt={2}>

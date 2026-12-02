@@ -832,7 +832,10 @@ export const menuModules: NavModule[] = [
                     },
                   ]
                 : []),
-              { id: 'adm-sup-sla', label: 'Parâmetros SLA', path: '/administrativo/sla', icon: 'timer' },
+              // Reunião de 01/12/2026 (Onda 1): Parâmetros SLA saem com o protótipo ligado.
+              ...(PURCHASE_ORDER_PROTOTYPE
+                ? []
+                : [{ id: 'adm-sup-sla', label: 'Parâmetros SLA', path: '/administrativo/sla', icon: 'timer' as IconName }]),
             ]
           : [
           { id: 'adm-sup-sla', label: 'Parâmetros SLA', path: '/administrativo/sla', icon: 'timer' },

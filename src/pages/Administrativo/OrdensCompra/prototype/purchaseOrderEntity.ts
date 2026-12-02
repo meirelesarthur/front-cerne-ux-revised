@@ -11,10 +11,7 @@
 import api from '@/services/api';
 
 import type { PrototypeReceiptPayload } from '../../Solicitacao/prototype/prototypeActions';
-import type {
-  PurchaseOrderCategoryKey,
-  PurchaseOrderMarkKey,
-} from '../../Solicitacao/prototype/purchaseOrderCategories';
+import type { PurchaseOrderCategoryKey } from '../../Solicitacao/prototype/purchaseOrderCategories';
 
 import type { StandaloneOrderPayload } from './standaloneOrder';
 import type {
@@ -40,9 +37,8 @@ export interface PurchaseOrderSummary {
   delivery_forecast: string | null;
   /** Solicitação de origem; `null` quando a Ordem começou sozinha. */
   request: { uuid: string; code: string; description: string } | null;
-  /** Categoria (as 4 de 25/11) e marcação; na ordem gerada, vêm do tipo da Solicitação. */
+  /** Categoria (as 4 de 25/11); na ordem gerada, vem do tipo da Solicitação. Marcação saiu em 01/12/2026. */
   category: PurchaseOrderCategoryKey | null;
-  mark: PurchaseOrderMarkKey | null;
   items_count: number;
   total: number;
 }

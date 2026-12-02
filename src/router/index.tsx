@@ -6980,15 +6980,19 @@ export function AppRoutes() {
             existem (DEC-D do contrato de API): a listagem satisfaz sozinha
             "Parâmetros SLA" + "Supply Status Sla View" (leitura) + "Supply
             Status Sla Edit" (edição inline, gate `supply-status-sla_edit`
-            só na coluna de ações, não na rota). */}
-        <Route
-          path="/administrativo/sla"
-          element={
-            <RequirePermission permission="supply-status-sla_view">
-              {lazyRoute(SlaList)}
-            </RequirePermission>
-          }
-        />
+            só na coluna de ações, não na rota).
+            Protótipo de Suprimentos (reunião de 01/12/2026, Onda 1): os
+            Parâmetros SLA saem; com PURCHASE_ORDER_PROTOTYPE a rota some. */}
+        {!PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path="/administrativo/sla"
+            element={
+              <RequirePermission permission="supply-status-sla_view">
+                {lazyRoute(SlaList)}
+              </RequirePermission>
+            }
+          />
+        )}
 
         {/* Administrativo — Fábrica — Formulação (Food, TASK-FOOD-FE-05/06/07):
             3 rotas REAIS (listagem, criar, editar), declaradas ANTES do

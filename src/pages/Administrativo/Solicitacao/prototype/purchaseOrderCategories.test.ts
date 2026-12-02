@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  categoryOfType,
-  markOfType,
-  PURCHASE_ORDER_CATEGORIES,
-  PURCHASE_ORDER_MARKS,
-} from './purchaseOrderCategories';
+import { categoryOfType, PURCHASE_ORDER_CATEGORIES } from './purchaseOrderCategories';
 
 describe('categorias da ordem de compra', () => {
   it('são 4 e cobrem os 11 tipos atuais, cada um em uma categoria só', () => {
@@ -27,18 +22,13 @@ describe('categorias da ordem de compra', () => {
     expect(categoryOfType('B')).toBe('despesaFixa');
   });
 
-  it('Emergencial e Compra efetuada viram marcação, não categoria própria', () => {
-    expect(PURCHASE_ORDER_MARKS).toHaveLength(2);
-    expect(markOfType('U')).toBe('urgencia');
-    expect(markOfType('F')).toBe('regularizacao');
+  it('Emergencial e Compra efetuada caem em Produto (a marcação saiu em 01/12/2026)', () => {
     expect(categoryOfType('U')).toBe('produto');
     expect(categoryOfType('F')).toBe('produto');
-    expect(markOfType('P')).toBeNull();
   });
 
-  it('tipo vazio ou desconhecido não tem categoria nem marcação', () => {
+  it('tipo vazio ou desconhecido não tem categoria', () => {
     expect(categoryOfType(null)).toBeNull();
     expect(categoryOfType('Z')).toBeNull();
-    expect(markOfType(undefined)).toBeNull();
   });
 });

@@ -19,9 +19,7 @@ import type { MockRoute } from '../index';
 
 import {
   categoryOfType,
-  markOfType,
   type PurchaseOrderCategoryKey,
-  type PurchaseOrderMarkKey,
 } from '@/pages/Administrativo/Solicitacao/prototype/purchaseOrderCategories';
 
 const ME = { uuid: '00000000-0000-4000-8000-0000000000aa', name: 'Usuário UX (dev)' };
@@ -970,9 +968,8 @@ interface DemoPurchaseOrder {
   request?: DemoOrder;
   delivery?: DemoDelivery;
   payment?: DemoPayment;
-  /** Categoria (4 de 25/11) e marcação; na ordem gerada vêm do tipo da Solicitação. */
+  /** Categoria (4 de 25/11); na ordem gerada vem do tipo da Solicitação. Marcação saiu em 01/12/2026. */
   category?: PurchaseOrderCategoryKey | null;
-  mark?: PurchaseOrderMarkKey | null;
   items: DemoPurchaseOrderItem[];
 }
 
@@ -1004,7 +1001,6 @@ const STANDALONE_ORDERS: DemoStandaloneOrder[] = [
     date: '2026-11-17',
     farm: BOA_VISTA,
     category: 'produto',
-    mark: 'urgencia',
     forecast: '2026-11-21',
     received: { 0: 4, 1: 4 },
     delivery: { freight_type: 'FOB', place: 'Retirada na TratorMaq (Uberlândia)', needs_unloading: false },
@@ -1042,7 +1038,6 @@ function purchaseOrders(): DemoPurchaseOrder[] {
       delivery: o.delivery,
       payment: index === 0 ? o.payment : undefined,
       category: categoryOfType(o.type),
-      mark: markOfType(o.type),
       items: g.items.map((row) => {
         const item = o.items[row.index];
         return {
@@ -1076,7 +1071,6 @@ function purchaseOrderSummary(po: DemoPurchaseOrder) {
       ? { uuid: uuidOf(po.request.n), code: po.request.code, description: po.request.description }
       : null,
     category: po.category ?? null,
-    mark: po.mark ?? null,
     items_count: po.items.length,
     total: po.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
   };
@@ -1159,7 +1153,6 @@ const purchaseOrderRoutes: MockRoute[] = [
         date: new Date().toISOString().slice(0, 10),
         farm,
         category: input.category ?? null,
-        mark: input.mark ?? null,
         forecast: input.delivery_forecast || undefined,
         // Entrega e pagamento combinados com o fornecedor (opcionais no formulário).
         delivery: input.delivery

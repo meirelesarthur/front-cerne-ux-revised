@@ -37,14 +37,13 @@ describe('ordem de compra avulsa', () => {
     expect(validateStandaloneOrder(form)).toBe('itemIncomplete');
   });
 
-  it('total e envio só com as linhas completas; marcação e previsão opcionais', () => {
-    const form = { ...valid(), mark: 'urgencia' as const };
+  it('total e envio só com as linhas completas; previsão opcional; sem marcação (01/12)', () => {
+    const form = valid();
     expect(standaloneOrderTotal(form)).toBeCloseTo(6200);
     expect(buildStandaloneOrderPayload(form)).toEqual({
       provider_uuid: 'p1',
       farm_uuid: 'f1',
       category: 'produto',
-      mark: 'urgencia',
       delivery_forecast: '2026-12-01',
       items: [{ description: 'Diesel S10 (L)', quantity: 1000, unit_price: 6.2 }],
       delivery: null,

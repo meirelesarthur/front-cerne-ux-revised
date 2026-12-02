@@ -2,15 +2,12 @@
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (26/11/2026) — Ordem de compra AVULSA, que começa sozinha, sem
 // Solicitação. Um fornecedor, uma fazenda, a categoria (as 4 decididas em
-// 25/11) e, se for o caso, a marcação (Urgência ou Regularização), uma
-// previsão de entrega da ordem e os itens com quantidade e valor unitário.
+// 25/11), uma previsão de entrega da ordem e os itens com quantidade e valor
+// unitário. A marcação saiu em 01/12/2026 (reunião de Suprimentos, Onda 1).
 // Regra pura, testada: validação e montagem do envio.
 // -----------------------------------------------------------------------------
 
-import type {
-  PurchaseOrderCategoryKey,
-  PurchaseOrderMarkKey,
-} from '../../Solicitacao/prototype/purchaseOrderCategories';
+import type { PurchaseOrderCategoryKey } from '../../Solicitacao/prototype/purchaseOrderCategories';
 
 export interface StandaloneOrderItemForm {
   key: string;
@@ -43,7 +40,6 @@ export interface StandaloneOrderForm {
   provider_uuid: string | null;
   farm_uuid: string | null;
   category: PurchaseOrderCategoryKey | null;
-  mark: PurchaseOrderMarkKey | null;
   delivery_forecast: string;
   items: StandaloneOrderItemForm[];
   delivery: StandaloneDeliveryForm;
@@ -61,7 +57,6 @@ export interface StandaloneOrderPayload {
   provider_uuid: string;
   farm_uuid: string;
   category: PurchaseOrderCategoryKey;
-  mark: PurchaseOrderMarkKey | null;
   delivery_forecast: string | null;
   items: { description: string; quantity: number; unit_price: number }[];
   delivery: {
@@ -124,7 +119,6 @@ export const emptyStandaloneOrder = (): StandaloneOrderForm => ({
   provider_uuid: null,
   farm_uuid: null,
   category: null,
-  mark: null,
   delivery_forecast: '',
   items: [newStandaloneItem()],
   delivery: { freight_type: 'CIF', place: '', carrier: '', needs_unloading: false, note: '' },
@@ -167,7 +161,6 @@ export function buildStandaloneOrderPayload(form: StandaloneOrderForm): Standalo
     provider_uuid: form.provider_uuid as string,
     farm_uuid: form.farm_uuid as string,
     category: form.category as PurchaseOrderCategoryKey,
-    mark: form.mark,
     delivery_forecast: form.delivery_forecast || null,
     items: form.items.filter(isComplete).map((item) => ({
       description: item.description.trim(),

@@ -5,7 +5,7 @@
 //      etapas que o perfil tem) e as exceções que valem em qualquer perfil (F0);
 //   2. perfil do fluxo (Simples, Padrão, Completo) — o escolhido destaca a
 //      linha do diagrama;
-//   3. categorias no lugar dos 11 tipos e as 2 marcações (`purchaseOrderCategories.ts`);
+//   3. (saiu em 01/12/2026: categorias e marcações — reunião de Suprimentos, Onda 1);
 //   4. cotação por faixa de valor (limites e quantidade, editáveis);
 //   5. aprovação automática por valor, prazo (diário, semanal, mensal, anual) e
 //      contagem (dias corridos ou período fechado), e níveis de alçada.
@@ -34,8 +34,6 @@ import { useLanguage } from '@/hooks/useLanguage';
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import formatDate from '@/utils/formatDate';
 
-import { requestPurchaseTypeOptions } from '@/constants/RequestPurchases/options';
-
 import type { IconName } from '@/design/icons';
 
 import {
@@ -46,10 +44,6 @@ import {
   approvalWindowStart,
   type AutoApprovalRule,
 } from '../Solicitacao/prototype/autoApprovalWindow';
-import {
-  PURCHASE_ORDER_CATEGORIES,
-  PURCHASE_ORDER_MARKS,
-} from '../Solicitacao/prototype/purchaseOrderCategories';
 import {
   type PurchaseOrderFlowProfile,
   profilePath,
@@ -88,8 +82,6 @@ export default function PurchaseOrderFlowSettings() {
   const periodOptions = APPROVAL_PERIODS.map((p) => ({ label: text.autoPeriods[p], value: p }));
   const countingOptions = APPROVAL_COUNTINGS.map((c) => ({ label: text.autoCountings[c], value: c }));
 
-  const typeLabel = new Map(requestPurchaseTypeOptions.options(languageGB).map((o) => [o.value, o.label]));
-
   // ---- 1. diagrama (27/11): o caminho da Solicitação em cada perfil, numerado
   // (todas "a fazer"); termina na Ordem de compra, que segue na tela dela.
   const flow = PROFILES.map((key) => ({
@@ -107,51 +99,6 @@ export default function PurchaseOrderFlowSettings() {
     { icon: 'error', text: text.exceptions.cancel },
     { icon: 'rotate-back', text: text.exceptions.reopen },
   ];
-
-  // ---- 3. categorias
-  const categoryColumns: SimpleTableColumn[] = [
-    { key: 'category', header: text.categoryColumn },
-    { key: 'types', header: text.typesColumn },
-  ];
-  const categoryRows: SimpleTableRow[] = PURCHASE_ORDER_CATEGORIES.map((category) => ({
-    key: category.key,
-    cells: {
-      category: <Text fontWeight="semibold">{proto.categories.names[category.key]}</Text>,
-      types: (
-        <Flex gap={2} wrap="wrap">
-          {category.types.map((type) => (
-            <Box
-              key={type}
-              as="span"
-              px="8px"
-              py="2px"
-              borderRadius="md"
-              bg="semanticNeutral.100"
-              fontSize="sm"
-              color="strongText"
-            >
-              {typeLabel.get(type as never) ?? type}
-            </Box>
-          ))}
-        </Flex>
-      ),
-    },
-  }));
-
-  // ---- 3b. marcações (Emergencial e Compra efetuada deixam de ser tipo)
-  const markColumns: SimpleTableColumn[] = [
-    { key: 'mark', header: text.markColumn },
-    { key: 'type', header: text.markTypeColumn },
-    { key: 'effect', header: text.markEffectColumn },
-  ];
-  const markRows: SimpleTableRow[] = PURCHASE_ORDER_MARKS.map((mark) => ({
-    key: mark.key,
-    cells: {
-      mark: <Text fontWeight="semibold">{proto.marks.names[mark.key]}</Text>,
-      type: typeLabel.get(mark.type as never) ?? mark.type,
-      effect: text.markEffects[mark.key],
-    },
-  }));
 
   // ---- 4. faixas de cotação
   const money = (value: number | null) => formatCurrencyBRL(value ?? 0);
@@ -320,14 +267,6 @@ export default function PurchaseOrderFlowSettings() {
             );
           })}
         </SimpleGrid>
-      </Section>
-
-      <Section title={text.categoriesTitle} hint={text.categoriesHint}>
-        <SimpleTable columns={categoryColumns} rows={categoryRows} ariaLabel={text.categoriesTitle} />
-      </Section>
-
-      <Section title={text.marksTitle} hint={text.marksHint}>
-        <SimpleTable columns={markColumns} rows={markRows} ariaLabel={text.marksTitle} />
       </Section>
 
       <Section title={text.quotesTitle} hint={text.quotesHint}>

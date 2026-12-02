@@ -23,7 +23,6 @@ const base: PurchaseOrderSummary = {
   delivery_forecast: null,
   request: { uuid: 's1', code: '0013', description: 'Semente de soja' },
   category: 'produto',
-  mark: null,
   items_count: 1,
   total: 1000,
 };
