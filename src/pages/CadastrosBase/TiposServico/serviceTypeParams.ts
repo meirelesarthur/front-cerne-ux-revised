@@ -1,27 +1,31 @@
 // src/pages/CadastrosBase/TiposServico/serviceTypeParams.ts
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (27/11/2026, não portar) — regras PURAS dos parâmetros do Tipo de serviço
-// (o antigo cadastro de Operações). Sem React e sem API, para testar fácil.
+// PROTÓTIPO (27/11/2026, revisto em 02/12/2026; não portar) — regras PURAS dos parâmetros do Tipo
+// de serviço (o antigo cadastro de Operações). Sem React e sem API, para testar fácil.
 //
-// O Tipo de serviço guarda tudo o que o Apontamento pede (uso, exige safra, cultura, lote e
-// área utilizada, lançamentos obrigatórios, gera produção, ocorrência, assinatura, aviso,
-// fotos e tamanho do texto) e o "Gera execução". Tabela completa em
-// docs/ux/funcionalidades/ordem-de-compra-unica-e-tipos-de-servico.md.
+// O Tipo de serviço guarda tudo o que o Apontamento pede (exige safra, cultura, lote e área
+// utilizada, lançamentos obrigatórios, gera produção, ocorrência, assinatura, aviso, fotos e tamanho
+// do texto) e o "Gera execução" — decisão do dono de 02/12/2026, que substitui o item 4 da DEC-003
+// ("parâmetros no Serviço"). Esses campos são PROPOSTA para a API: o oficial ainda não os tem.
+//
+// 02/12/2026 (dono): o "Uso" (Agricultura, Pecuária, Ambos) saiu do Tipo de serviço, como na API
+// oficial (que grava `use = 1`, Ambos, e não lê mais o campo). Com isso, as regras "uso × campos"
+// (travar e desligar safra, cultura e área em Pecuária e lote em Agricultura) deixaram de existir:
+// todos os parâmetros ficam livres, como era o "Ambos". Tabela completa em
+// docs/ux/funcionalidades/tipos-de-servico-e-servicos.md.
 // -----------------------------------------------------------------------------
 
-export type ServiceTypeUse = 'agricultura' | 'pecuaria' | 'ambos';
-
-export const SERVICE_TYPE_USES: ServiceTypeUse[] = ['agricultura', 'pecuaria', 'ambos'];
+/** Limites da API oficial (`ServiceTypeRequest`): Nome 30, Descrição 50. */
+export const SERVICE_TYPE_LIMITS = { name: 30, description: 50 } as const;
 
 export interface ServiceTypeParams {
-  use: ServiceTypeUse;
-  /** Safra obrigatória (só agricultura). */
+  /** Safra obrigatória. */
   requires_harvest: boolean;
-  /** Cultura obrigatória (só agricultura). */
+  /** Cultura obrigatória. */
   requires_cultivation: boolean;
-  /** Lote obrigatório (só pecuária). */
+  /** Lote obrigatório (serviços de pecuária). */
   requires_batch: boolean;
-  /** Área utilizada obrigatória (só agricultura); senão o campo some. */
+  /** Área utilizada obrigatória; senão o campo some. */
   requires_used_area: boolean;
   /** Lançamentos obrigatórios: ao menos um item em cada grupo marcado. */
   required_labor: boolean;
@@ -45,7 +49,6 @@ export interface ServiceTypeParams {
 }
 
 export const DEFAULT_SERVICE_TYPE_PARAMS: ServiceTypeParams = {
-  use: 'ambos',
   requires_harvest: false,
   requires_cultivation: false,
   requires_batch: false,
@@ -62,28 +65,6 @@ export const DEFAULT_SERVICE_TYPE_PARAMS: ServiceTypeParams = {
   text_max: 0,
   generates_execution: true,
 };
-
-/** Parâmetros que só fazem sentido para um dos usos. */
-export type UseDependentField =
-  | 'requires_harvest'
-  | 'requires_cultivation'
-  | 'requires_used_area'
-  | 'requires_batch';
-
-/** Agricultura: safra, cultura e área utilizada. Pecuária: lote. Ambos: tudo. */
-export function fieldAppliesToUse(field: UseDependentField, use: ServiceTypeUse): boolean {
-  if (field === 'requires_batch') return use !== 'agricultura';
-  return use !== 'pecuaria';
-}
-
-/** Desliga o que não se aplica ao uso (usado ao trocar o Uso e antes de salvar). */
-export function normalizeParamsForUse(params: ServiceTypeParams): ServiceTypeParams {
-  const next = { ...params };
-  (['requires_harvest', 'requires_cultivation', 'requires_used_area', 'requires_batch'] as const).forEach((field) => {
-    if (!fieldAppliesToUse(field, next.use)) next[field] = false;
-  });
-  return next;
-}
 
 export type ServiceTypeParamsError = 'textMaxLessThanMin' | 'minPhotosNegative' | 'textNegative';
 
@@ -120,12 +101,8 @@ export interface AppointmentPreviewItem {
   max?: number;
 }
 
-/**
- * "Como fica o Apontamento": o que será obrigatório (ou aparecerá) com estes parâmetros.
- * Considera o uso: o que não se aplica a ele não entra.
- */
-export function appointmentPreview(params: ServiceTypeParams): AppointmentPreviewItem[] {
-  const p = normalizeParamsForUse(params);
+/** "Como fica o Apontamento": o que será obrigatório (ou aparecerá) com estes parâmetros. */
+export function appointmentPreview(p: ServiceTypeParams): AppointmentPreviewItem[] {
   const items: AppointmentPreviewItem[] = [];
   if (p.requires_harvest) items.push({ key: 'harvest' });
   if (p.requires_cultivation) items.push({ key: 'cultivation' });
@@ -141,4 +118,12 @@ export function appointmentPreview(params: ServiceTypeParams): AppointmentPrevie
   if (p.text_min > 0 || p.text_max > 0) items.push({ key: 'text', min: p.text_min, max: p.text_max });
   if (p.notify_on_finish) items.push({ key: 'notify' });
   return items;
+}
+
+/**
+ * Tipo de serviço com Serviço ligado não pode ser excluído (API oficial, `DeleteServiceTypeAction`:
+ * serviço vinculado é vínculo ativo). Quem quer excluir muda o tipo desses serviços ou os exclui antes.
+ */
+export function canDeleteServiceType(servicesCount: number | null | undefined): boolean {
+  return (servicesCount ?? 0) === 0;
 }

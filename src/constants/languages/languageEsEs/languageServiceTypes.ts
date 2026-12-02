@@ -1,5 +1,5 @@
 // src/constants/languages/languageEsEs/languageServiceTypes.ts
-// Traducción ES-ES del PROTOTIPO de Tipos de servicio y Servicios (27/11/2026, no portar).
+// Traducción ES-ES del PROTOTIPO de Tipos de servicio y Servicios (27/11/2026, revisado el 02/12/2026; no portar).
 
 import { ModuleServiceTypes } from '@/@types/language/module-service-types';
 
@@ -14,7 +14,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
         name: 'Nombre',
         grouper: 'Agrupador',
         order: 'Orden',
-        use: 'Uso',
+        services: 'Servicios',
         generatesExecution: 'Genera ejecución',
         status: 'Estado',
         active: 'Activo',
@@ -31,6 +31,14 @@ export const languageServiceTypes: ModuleServiceTypes = {
         descriptionFiltered: 'Intente ajustar los filtros o limpiar la búsqueda.',
         cta: 'Nuevo Tipo de Servicio',
       },
+      deleteBlocked: {
+        title: 'No es posible eliminar',
+        description:
+          'El tipo de servicio "{name}" tiene {count} servicios vinculados. Cambie el tipo de esos servicios o elimínelos antes de eliminar este tipo.',
+        descriptionOne:
+          'El tipo de servicio "{name}" tiene 1 servicio vinculado. Cambie el tipo de ese servicio o elimínelo antes de eliminar este tipo.',
+        confirm: 'Entendido',
+      },
     },
     filter: {
       title: 'Filtrar tipos de servicio',
@@ -39,8 +47,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
       isEnabled: 'Estado',
       isEnabledAll: 'Todos',
       enabledOptions: { active: 'Activo', inactive: 'Inactivo' },
-      use: 'Uso',
-      useAll: 'Todos',
       grouper: 'Agrupador',
       grouperAll: 'Todos',
       generatesExecution: 'Genera ejecución',
@@ -48,7 +54,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
       yes: 'Sí',
       no: 'No',
     },
-    useOptions: { both: 'Ambos', agriculture: 'Agricultura', livestock: 'Ganadería' },
     form: {
       title: { create: 'Nuevo Tipo de Servicio', edit: 'Editar Tipo de Servicio' },
       fields: {
@@ -57,7 +62,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
         order: 'Orden',
         isEnabled: 'Estado',
         grouper: 'Agrupador',
-        use: 'Uso',
         minPhotos: 'Mínimo de fotos',
         textMin: 'Texto: mínimo de caracteres',
         textMax: 'Texto: máximo de caracteres',
@@ -75,6 +79,8 @@ export const languageServiceTypes: ModuleServiceTypes = {
         execution: 'Ejecución',
         executionHint: 'Dice qué pasa cuando un servicio de este tipo se compra por Orden de compra.',
         preview: 'Cómo queda el Apunte',
+        services: 'Servicios de este tipo',
+        servicesHint: 'Para vincular o desvincular un servicio, edite el servicio y elija su tipo.',
       },
       params: {
         requiresHarvest: 'Exige cosecha (zafra)',
@@ -91,9 +97,9 @@ export const languageServiceTypes: ModuleServiceTypes = {
         generatesExecution: 'Genera ejecución',
       },
       hints: {
-        requiresHarvest: 'La cosecha pasa a ser obligatoria en el Apunte.',
-        requiresCultivation: 'El cultivo pasa a ser obligatorio en el Apunte.',
-        requiresBatch: 'El lote pasa a ser obligatorio en el Apunte (ganadería).',
+        requiresHarvest: 'La cosecha pasa a ser obligatoria en el Apunte (servicios de cultivo).',
+        requiresCultivation: 'El cultivo pasa a ser obligatorio en el Apunte (servicios de cultivo).',
+        requiresBatch: 'El lote pasa a ser obligatorio en el Apunte (servicios de ganadería).',
         requiresUsedArea: 'El área utilizada pasa a ser obligatoria; si no, el campo desaparece del Apunte.',
         requiredLabor: 'Pide al menos un asiento de mano de obra.',
         requiredMachines: 'Pide al menos un asiento de máquina.',
@@ -104,7 +110,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
         notifyOnFinish: 'Envía un aviso a alguien cuando se concluye el Apunte.',
         generatesExecution: 'Vea el texto abajo: qué cambia con Sí y con No.',
       },
-      notApplicable: 'No se aplica al uso elegido.',
       executionYes:
         'Sí: el servicio comprado por Orden de compra de este tipo genera la ejecución (Apunte) cuando se recibe.',
       executionNo: 'No: la Orden de compra solo registra la compra y el costo; no se crea ninguna ejecución.',
@@ -129,10 +134,16 @@ export const languageServiceTypes: ModuleServiceTypes = {
         textMin: 'Descripción con al menos {min} caracteres',
         textMax: 'Descripción con como máximo {max} caracteres',
       },
+      services: {
+        empty: 'Ningún servicio vinculado a este tipo.',
+        count: '{count} servicios vinculados',
+        countOne: '1 servicio vinculado',
+        deleteNote: 'Mientras haya un servicio vinculado, este tipo no se puede eliminar.',
+      },
       validation: {
         nameRequired: 'El nombre es obligatorio',
-        nameMaxLength: 'El nombre debe tener como máximo 60 caracteres',
-        descriptionMaxLength: 'La descripción debe tener como máximo 120 caracteres',
+        nameMaxLength: 'El nombre debe tener como máximo 30 caracteres',
+        descriptionMaxLength: 'La descripción debe tener como máximo 50 caracteres',
         textMaxLessThanMin: 'El máximo de caracteres no puede ser menor que el mínimo',
         minPhotosNegative: 'El mínimo de fotos no puede ser negativo',
         textNegative: 'El número de caracteres no puede ser negativo',
@@ -141,6 +152,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
   },
   service: {
     singularLabel: 'Servicio',
+    costTypeOptions: { costing: 'Costeo', investment: 'Inversión', undefined: 'Por definir' },
     list: {
       pageTitle: 'Servicios',
       pageSubtitle: 'Administre los servicios usados en la asignación de costos.',
@@ -148,11 +160,13 @@ export const languageServiceTypes: ModuleServiceTypes = {
       table: {
         name: 'Nombre',
         description: 'Descripción',
-        serviceTypes: 'Tipos de servicio',
+        serviceType: 'Tipo de servicio',
+        vlHectare: 'Valor/Hectárea',
+        costType: 'Tipo de costo',
         status: 'Estado',
         active: 'Activo',
         inactive: 'Inactivo',
-        noTypes: 'Ninguno',
+        noType: 'Ninguno',
       },
       actions: { edit: 'Editar', delete: 'Eliminar' },
       emptyState: {
@@ -169,6 +183,8 @@ export const languageServiceTypes: ModuleServiceTypes = {
       searchPlaceholder: 'Buscar por nombre',
       serviceType: 'Tipo de servicio',
       serviceTypeAll: 'Todos',
+      costType: 'Tipo de costo',
+      costTypeAll: 'Todos',
       isEnabled: 'Estado',
       isEnabledAll: 'Todos',
       enabledOptions: { active: 'Activo', inactive: 'Inactivo' },
@@ -179,23 +195,24 @@ export const languageServiceTypes: ModuleServiceTypes = {
         name: 'Nombre',
         description: 'Descripción',
         isEnabled: 'Estado',
-        serviceTypes: 'Tipos de servicio en los que aparece',
+        serviceType: 'Tipo de servicio',
+        vlHectare: 'Valor/Hectárea',
+        costType: 'Tipo de costo',
       },
       placeholders: {
         name: 'Ej.: Aplicación de herbicida',
         description: 'Descripción opcional del servicio',
-        serviceTypesSearch: 'Buscar tipo de servicio',
+        serviceType: 'Elija el tipo de servicio',
       },
-      serviceTypesHint: 'Un servicio puede estar en varios tipos de servicio.',
-      serviceTypesSelected: 'Tipos de servicio seleccionados',
-      selectAll: 'Marcar todos',
-      deselectAll: 'Desmarcar todos',
-      serviceTypesEmpty: 'Ningún tipo de servicio encontrado.',
+      serviceTypeHint: 'Cada servicio tiene un tipo de servicio; lo que pide el Apunte viene de él.',
       validation: {
         nameRequired: 'El nombre es obligatorio',
-        nameMaxLength: 'El nombre debe tener como máximo 60 caracteres',
-        descriptionMaxLength: 'La descripción debe tener como máximo 120 caracteres',
-        serviceTypesRequired: 'Elija al menos un tipo de servicio',
+        nameMaxLength: 'El nombre debe tener como máximo 50 caracteres',
+        descriptionMaxLength: 'La descripción debe tener como máximo 50 caracteres',
+        serviceTypeRequired: 'Elija el tipo de servicio',
+        vlHectareRequired: 'Informe el valor por hectárea',
+        vlHectareNegative: 'El valor por hectárea no puede ser negativo',
+        typeRequired: 'Elija el tipo de costo',
       },
     },
   },

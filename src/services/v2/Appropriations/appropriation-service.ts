@@ -112,8 +112,8 @@ function buildAppropriationFormData(payload: AppropriationPayload): FormData {
 
   fd.append('date', payload.date);
   fd.append('area_uuid', payload.area_uuid);
-  fd.append('activity_uuid', payload.activity_uuid);
-  if (payload.operation_uuid) fd.append('operation_uuid', payload.operation_uuid);
+  fd.append('service_uuid', payload.service_uuid);
+  if (payload.service_type_uuid) fd.append('service_type_uuid', payload.service_type_uuid);
   if (payload.warehouse_production_uuid) {
     fd.append('warehouse_production_uuid', payload.warehouse_production_uuid);
   }
@@ -283,7 +283,7 @@ function hasNewFinishUpload(payload?: FinishAppropriationPayload): boolean {
 //
 // LIMITAÇÃO CONHECIDA (mirror idêntico de `buildAppropriationFormData`):
 // multipart não consegue expressar um `null` explícito para limpar um campo
-// nullable (`description`/`operation_uuid`/`cultivation_uuid`/
+// nullable (`description`/`service_type_uuid`/`cultivation_uuid`/
 // `harvest_uuid`/`used_area`) — só a ausência da chave (que o backend lê como
 // "não enviado, preserva o valor persistido"). Isso só é alcançável quando o
 // MESMO submit tenta LIMPAR um desses campos E anexar uma foto/imagem nova
@@ -297,8 +297,8 @@ function buildFinishAppropriationFormData(payload: FinishAppropriationPayload): 
   if (payload.date) fd.append('date', payload.date);
   if (payload.description) fd.append('description', payload.description);
   if (payload.area_uuid) fd.append('area_uuid', payload.area_uuid);
-  if (payload.operation_uuid) fd.append('operation_uuid', payload.operation_uuid);
-  if (payload.activity_uuid) fd.append('activity_uuid', payload.activity_uuid);
+  if (payload.service_type_uuid) fd.append('service_type_uuid', payload.service_type_uuid);
+  if (payload.service_uuid) fd.append('service_uuid', payload.service_uuid);
   if (payload.used_area !== null && payload.used_area !== undefined) {
     fd.append('used_area', String(payload.used_area));
   }

@@ -1,36 +1,32 @@
 // src/pages/CadastrosBase/ServicosAgricolas/serviceService.ts
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (27/11/2026, não portar) — chamadas do cadastro de Serviços (o antigo
-// cadastro de Atividades). Só existem no simulador (`/prototype/services`).
-// O Serviço é só nome, descrição e situação; os parâmetros ficam no Tipo de serviço.
+// PROTÓTIPO (27/11/2026, revisto em 02/12/2026; não portar) — chamadas do cadastro de Serviços (o antigo
+// cadastro de Atividades). Fala com o simulador (`/prototype/services`), no MESMO contrato da API
+// oficial (`ServiceResource`/`ServiceRequest`, esteira 115): um Tipo de serviço por Serviço
+// (`service_type_uuid`), Valor/Hectare (`vl_hectare`) e Tipo de custo (`type`). Os parâmetros do
+// Apontamento ficam no Tipo de serviço.
 // -----------------------------------------------------------------------------
 
 import api from '@/services/api';
 
 import type { Response, ResponsePagination } from '@/@types/response-api';
+import type { ServiceCostTypeSlug, ServiceFilterForm, ServiceListItem } from '@/@types/v2/Services';
 
-import { type PrototypeOption, toGridResponse } from '../TiposServico/serviceTypeService';
+import { toGridResponse } from '../TiposServico/serviceTypeService';
 
-export interface ServiceListItem {
-  uuid: string;
-  name: string;
-  description: string | null;
-  is_enabled: boolean;
-  /** Um serviço pode estar em vários Tipos de serviço. */
-  service_types: PrototypeOption[];
-}
+export type { ServiceListItem };
 
+/** Mesmo corpo de `POST/PUT /services` da API oficial. */
 export interface ServicePayload {
   name: string;
   description: string | null;
   is_enabled: boolean;
-  service_type_uuids: string[];
+  vl_hectare: number;
+  type: ServiceCostTypeSlug;
+  service_type_uuid: string;
 }
 
-export interface ServiceFilter {
-  search?: string;
-  service_type_uuid?: string;
-  is_enabled?: 'true' | 'false';
+export interface ServiceFilter extends ServiceFilterForm {
   /** Só para mostrar o nome no filtro; nunca vai à API. */
   service_type_label?: string;
 }
@@ -47,6 +43,7 @@ export const SERVICES_PATH = '/prototype/services';
 export const serviceQueryKey = {
   list: 'prototype-services-list',
   detail: 'prototype-services-detail',
+  byType: 'prototype-services-by-type',
 } as const;
 
 export async function listServices(
@@ -56,6 +53,7 @@ export async function listServices(
     page: params.page,
     per_page: params.per_page,
     search: params.search || undefined,
+    type: params.type || undefined,
     service_type_uuid: params.service_type_uuid || undefined,
     is_enabled: params.is_enabled || undefined,
   });
@@ -72,6 +70,7 @@ export async function createService(payload: ServicePayload) {
   return data;
 }
 
+/** Recusada (422 em `service_type_uuid`) ao trocar o tipo de um serviço já usado em lançamentos. */
 export async function updateService(uuid: string, payload: ServicePayload) {
   const { data } = await api.V2.put<Response<ServiceListItem>>(`${SERVICES_PATH}/${uuid}`, payload);
   return data;

@@ -1,12 +1,14 @@
 // src/pages/CadastrosBase/TiposServico/CreateOrUpdateTipoServico.tsx
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (27/11/2026, não portar) — formulário (novo e editar) de TIPO DE SERVIÇO, tela cheia como
-// as demais. Rotas: /cadastros-base/tipos-de-servico/novo e /cadastros-base/tipos-de-servico/:uuid.
+// PROTÓTIPO (27/11/2026, revisto em 02/12/2026; não portar) — formulário (novo e editar) de TIPO DE
+// SERVIÇO, tela cheia como as demais. Rotas: /cadastros-base/tipos-de-servico/novo e
+// /cadastros-base/tipos-de-servico/:uuid. Permissões `service-types_*`, como no front oficial.
 //
-// Linha de cima igual à de Operações (Nome, Descrição, Ordem somente leitura, Status, Agrupador).
+// Linha de cima igual à do oficial (Nome 30, Descrição 50, Ordem somente leitura, Status, Agrupador).
 // Abaixo, seções do kit (`FormSection`) com os parâmetros que montam o Apontamento, o "Gera execução"
-// e a prévia "Como fica o Apontamento". As regras de tela (uso x campos, texto máximo, fotos) vivem em
-// `serviceTypeParams.ts` (lógica pura, com teste).
+// (proposta para a API; decisão do dono de 02/12/2026) e a prévia "Como fica o Apontamento". Na edição,
+// "Serviços deste tipo" lista, só para leitura, os Serviços ligados (um Tipo tem N Serviços).
+// O "Uso" saiu (02/12/2026): todos os parâmetros ficam livres. Regras puras em `serviceTypeParams.ts`.
 // -----------------------------------------------------------------------------
 
 import { useEffect } from 'react';
@@ -25,6 +27,7 @@ import { Select } from '@/components/Form/Select';
 import { SelectCombobox } from '@/components/Form/SelectCombobox';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/Icon';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 
@@ -36,16 +39,13 @@ import { columnsForm } from '@/constants/coluns-form';
 
 import type { Option } from '@/@types/option';
 
-import { serviceQueryKey } from '../ServicosAgricolas/serviceService';
+import { listServices, serviceQueryKey } from '../ServicosAgricolas/serviceService';
 import {
   type AppointmentPreviewItem,
   appointmentPreview,
   DEFAULT_SERVICE_TYPE_PARAMS,
-  fieldAppliesToUse,
-  normalizeParamsForUse,
+  SERVICE_TYPE_LIMITS,
   type ServiceTypeParams,
-  type ServiceTypeUse,
-  type UseDependentField,
   validateServiceTypeParams,
 } from './serviceTypeParams';
 import { SERVICE_TYPES_ROUTE } from './serviceTypeRoutes';
@@ -76,8 +76,22 @@ const DEFAULT_VALUES: FormValues = {
   grouper_uuid: null,
 };
 
-const NAME_MAX = 60;
-const DESCRIPTION_MAX = 120;
+/** Quantos Serviços ligados a tela mostra (o simulador tem bem menos que isso por tipo). */
+const LINKED_SERVICES_PAGE = 100;
+
+type ParamToggle =
+  | 'requires_harvest'
+  | 'requires_cultivation'
+  | 'requires_batch'
+  | 'requires_used_area'
+  | 'required_labor'
+  | 'required_machines'
+  | 'required_inputs'
+  | 'generates_production'
+  | 'requires_occurrence'
+  | 'requires_signature'
+  | 'notify_on_finish'
+  | 'generates_execution';
 
 export default function CreateOrUpdateTipoServico() {
   const { uuid } = useParams<{ uuid: string }>();
@@ -88,7 +102,7 @@ export default function CreateOrUpdateTipoServico() {
   const form = text.form;
 
   const isEditing = !!uuid && uuid !== 'novo';
-  const canSave = isEditing ? can('operations_edit') : can('operations_create');
+  const canSave = isEditing ? can('service-types_edit') : can('service-types_create');
 
   const {
     register,
@@ -114,10 +128,16 @@ export default function CreateOrUpdateTipoServico() {
   useEffect(() => {
     const data = detailQuery.data;
     if (!data) return;
+    const params = (Object.keys(DEFAULT_SERVICE_TYPE_PARAMS) as (keyof ServiceTypeParams)[]).reduce(
+      (acc, key) => ({ ...acc, [key]: data[key] ?? DEFAULT_SERVICE_TYPE_PARAMS[key] }),
+      {} as ServiceTypeParams
+    );
     reset({
-      ...DEFAULT_VALUES,
-      ...data,
+      ...params,
+      name: data.name,
       description: data.description ?? '',
+      order: Number(data.order),
+      is_enabled: data.is_enabled,
       grouper_uuid: data.grouper_uuid ?? null,
     });
   }, [detailQuery.data, reset]);
@@ -144,6 +164,17 @@ export default function CreateOrUpdateTipoServico() {
     label: `${g.code} — ${g.name}`,
   }));
 
+  // Serviços ligados (um Tipo tem N Serviços): só leitura; a ligação se muda no cadastro do Serviço.
+  const linkedServicesQuery = useQuery({
+    queryKey: [serviceQueryKey.byType, uuid],
+    queryFn: async () =>
+      (await listServices({ service_type_uuid: uuid as string, per_page: LINKED_SERVICES_PAGE })).data,
+    enabled: isEditing,
+    refetchOnWindowFocus: false,
+  });
+  const linkedServices = linkedServicesQuery.data?.items ?? [];
+  const linkedCount = linkedServicesQuery.data?.pagination.total ?? linkedServices.length;
+
   const isLoading = isEditing && detailQuery.isLoading;
 
   // ---- salvar ------------------------------------------------------------------
@@ -151,17 +182,16 @@ export default function CreateOrUpdateTipoServico() {
 
   const mutation = useRequest({
     asyncFunction: async (data: FormValues) => {
-      const normalized = normalizeParamsForUse(data);
       const payload: ServiceTypePayload = {
-        ...normalized,
+        ...data,
         name: data.name.trim(),
         description: data.description.trim() || null,
         grouper_uuid: data.grouper_uuid,
         is_enabled: data.is_enabled,
         order: Number(data.order),
-        min_photos: Number(normalized.min_photos) || 0,
-        text_min: Number(normalized.text_min) || 0,
-        text_max: Number(normalized.text_max) || 0,
+        min_photos: Number(data.min_photos) || 0,
+        text_min: Number(data.text_min) || 0,
+        text_max: Number(data.text_max) || 0,
       };
       return isEditing ? updateServiceType(uuid as string, payload) : createServiceType(payload);
     },
@@ -181,49 +211,13 @@ export default function CreateOrUpdateTipoServico() {
     await mutation.mutateAsync(data);
   }
 
-  // ---- uso: desliga o que não se aplica -----------------------------------------
-  function changeUse(next: ServiceTypeUse) {
-    const normalized = normalizeParamsForUse({ ...values, use: next });
-    set('use', next);
-    (['requires_harvest', 'requires_cultivation', 'requires_used_area', 'requires_batch'] as const).forEach((field) => {
-      if (normalized[field] !== values[field]) set(field, normalized[field]);
-    });
-  }
-
-  const useOptions: Option<ServiceTypeUse>[] = [
-    { value: 'agricultura', label: text.useOptions.agriculture },
-    { value: 'pecuaria', label: text.useOptions.livestock },
-    { value: 'ambos', label: text.useOptions.both },
-  ];
   const enabledOptions: Option<boolean>[] = [
     { value: true, label: text.list.table.active },
     { value: false, label: text.list.table.inactive },
   ];
 
   // ---- interruptores ------------------------------------------------------------
-  const usageToggle = (field: UseDependentField, label: string, hint: string) => {
-    const applies = fieldAppliesToUse(field, values.use);
-    return (
-      <ToggleRow
-        label={label}
-        checked={applies && values[field]}
-        onChange={(v) => set(field, v)}
-        hint={applies ? hint : form.notApplicable}
-        disabled={!canSave || !applies}
-      />
-    );
-  };
-
-  type PlainToggle =
-    | 'required_labor'
-    | 'required_machines'
-    | 'required_inputs'
-    | 'generates_production'
-    | 'requires_occurrence'
-    | 'requires_signature'
-    | 'notify_on_finish'
-    | 'generates_execution';
-  const plainToggle = (field: PlainToggle, label: string, hint: string) => (
+  const paramToggle = (field: ParamToggle, label: string, hint: string) => (
     <ToggleRow label={label} checked={values[field]} onChange={(v) => set(field, v)} hint={hint} disabled={!canSave} />
   );
 
@@ -281,10 +275,11 @@ export default function CreateOrUpdateTipoServico() {
           <Input
             label={form.fields.name}
             placeholder={form.placeholders.name}
+            maxLength={SERVICE_TYPE_LIMITS.name}
             {...register('name', {
               required: form.validation.nameRequired,
               validate: (v) => v.trim().length > 0 || form.validation.nameRequired,
-              maxLength: { value: NAME_MAX, message: form.validation.nameMaxLength },
+              maxLength: { value: SERVICE_TYPE_LIMITS.name, message: form.validation.nameMaxLength },
             })}
             error={errors.name?.message}
             isRequired
@@ -295,8 +290,9 @@ export default function CreateOrUpdateTipoServico() {
           <Input
             label={form.fields.description}
             placeholder={form.placeholders.description}
+            maxLength={SERVICE_TYPE_LIMITS.description}
             {...register('description', {
-              maxLength: { value: DESCRIPTION_MAX, message: form.validation.descriptionMaxLength },
+              maxLength: { value: SERVICE_TYPE_LIMITS.description, message: form.validation.descriptionMaxLength },
             })}
             error={errors.description?.message}
             loading={isLoading}
@@ -311,7 +307,7 @@ export default function CreateOrUpdateTipoServico() {
             min={0}
             allowDot={false}
             isRequired
-            // A ordem é automática (o sistema manda nela), como no cadastro de hoje.
+            // A ordem é automática (o sistema manda nela), como no cadastro oficial.
             readOnly
             disabled
           />
@@ -344,18 +340,7 @@ export default function CreateOrUpdateTipoServico() {
         </Box>
 
         <FormSection title={form.sections.appointment} subtitle={form.sections.appointmentHint}>
-          <SimpleGrid columns={columnsForm.fourColumns} gap={4} mb={4}>
-            <Select
-              label={form.fields.use}
-              name="use"
-              value={useOptions.find((o) => o.value === values.use) ?? null}
-              onChange={(opt: Option<ServiceTypeUse> | null) => opt && changeUse(opt.value)}
-              options={useOptions}
-              isRequired
-              noClearable
-              isDisabled={!canSave}
-              loading={isLoading}
-            />
+          <SimpleGrid columns={columnsForm.threeColumns} gap={4} mb={4}>
             <NumberInput
               name="min_photos"
               label={form.fields.minPhotos}
@@ -388,28 +373,28 @@ export default function CreateOrUpdateTipoServico() {
           </SimpleGrid>
 
           <SimpleGrid columns={columnsForm.threeColumns} gap={3}>
-            {usageToggle('requires_harvest', form.params.requiresHarvest, form.hints.requiresHarvest)}
-            {usageToggle('requires_cultivation', form.params.requiresCultivation, form.hints.requiresCultivation)}
-            {usageToggle('requires_batch', form.params.requiresBatch, form.hints.requiresBatch)}
-            {usageToggle('requires_used_area', form.params.requiresUsedArea, form.hints.requiresUsedArea)}
-            {plainToggle('generates_production', form.params.generatesProduction, form.hints.generatesProduction)}
-            {plainToggle('requires_occurrence', form.params.requiresOccurrence, form.hints.requiresOccurrence)}
-            {plainToggle('requires_signature', form.params.requiresSignature, form.hints.requiresSignature)}
-            {plainToggle('notify_on_finish', form.params.notifyOnFinish, form.hints.notifyOnFinish)}
+            {paramToggle('requires_harvest', form.params.requiresHarvest, form.hints.requiresHarvest)}
+            {paramToggle('requires_cultivation', form.params.requiresCultivation, form.hints.requiresCultivation)}
+            {paramToggle('requires_batch', form.params.requiresBatch, form.hints.requiresBatch)}
+            {paramToggle('requires_used_area', form.params.requiresUsedArea, form.hints.requiresUsedArea)}
+            {paramToggle('generates_production', form.params.generatesProduction, form.hints.generatesProduction)}
+            {paramToggle('requires_occurrence', form.params.requiresOccurrence, form.hints.requiresOccurrence)}
+            {paramToggle('requires_signature', form.params.requiresSignature, form.hints.requiresSignature)}
+            {paramToggle('notify_on_finish', form.params.notifyOnFinish, form.hints.notifyOnFinish)}
           </SimpleGrid>
         </FormSection>
 
         <FormSection title={form.sections.entries} subtitle={form.sections.entriesHint}>
           <SimpleGrid columns={columnsForm.threeColumns} gap={3}>
-            {plainToggle('required_labor', form.params.requiredLabor, form.hints.requiredLabor)}
-            {plainToggle('required_machines', form.params.requiredMachines, form.hints.requiredMachines)}
-            {plainToggle('required_inputs', form.params.requiredInputs, form.hints.requiredInputs)}
+            {paramToggle('required_labor', form.params.requiredLabor, form.hints.requiredLabor)}
+            {paramToggle('required_machines', form.params.requiredMachines, form.hints.requiredMachines)}
+            {paramToggle('required_inputs', form.params.requiredInputs, form.hints.requiredInputs)}
           </SimpleGrid>
         </FormSection>
 
         <FormSection title={form.sections.execution} subtitle={form.sections.executionHint}>
           <Box maxW="420px">
-            {plainToggle('generates_execution', form.params.generatesExecution, form.hints.generatesExecution)}
+            {paramToggle('generates_execution', form.params.generatesExecution, form.hints.generatesExecution)}
           </Box>
           <Box mt={3}>
             <Text
@@ -457,6 +442,30 @@ export default function CreateOrUpdateTipoServico() {
             )}
           </Box>
         </FormSection>
+
+        {isEditing && (
+          <FormSection title={form.sections.services} subtitle={form.sections.servicesHint}>
+            {linkedServicesQuery.isLoading ? null : linkedCount === 0 ? (
+              <Text fontSize="sm" color="fg.muted">
+                {form.services.empty}
+              </Text>
+            ) : (
+              <>
+                <Text fontSize="sm" color="strongText" fontWeight="semibold" mb={2}>
+                  {linkedCount === 1 ? form.services.countOne : form.services.count.replace('{count}', String(linkedCount))}
+                </Text>
+                <Flex gap="6px" wrap="wrap" mb={3}>
+                  {linkedServices.map((service) => (
+                    <Badge key={service.uuid} label={service.name} variant="neutral" />
+                  ))}
+                </Flex>
+                <Text fontSize="sm" color="fg.muted">
+                  {form.services.deleteNote}
+                </Text>
+              </>
+            )}
+          </FormSection>
+        )}
       </Form>
     </FormContainer>
   );

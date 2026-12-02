@@ -53,7 +53,7 @@ export const navDescriptions: Record<string, string> = {
   // Registros Base › Agrícolas
   'cad-agr-ope': 'Grupos de servicio del cultivo, como fumigación.',
   'cad-agr-tpserv': 'Lo que el Apunte pide de cada tipo de servicio y si la compra genera ejecución.',
-  'cad-agr-serv': 'Servicios simples, ligados a uno o más tipos de servicio.',
+  'cad-agr-serv': 'Servicios con valor por hectárea y tipo de costo, cada uno de un tipo de servicio.',
   'cad-agr-ati': 'Servicios de cada operación usados en registros.',
   'cad-agr-cul': 'Cultivos y variedades sembrados.',
   'cad-agr-cic': 'Ciclos de producción de cada cultivo.',
@@ -88,7 +88,7 @@ export const navDescriptions: Record<string, string> = {
   // Registros Base › Generales
   'cad-ger-cid': 'Ciudades usadas en direcciones.',
   'cad-ger-est': 'Estados usados en direcciones.',
-  'cad-ger-svc': 'Servicios usados en facturas de servicio.',
+  'cad-ger-svc': 'Gastos de servicio usados en facturas de servicio.',
   'cad-ger-rev': 'Deshacer registros ya guardados.',
   'cad-ger-par': 'Ajustes generales del sistema.',
   // Administrativo › Suministros

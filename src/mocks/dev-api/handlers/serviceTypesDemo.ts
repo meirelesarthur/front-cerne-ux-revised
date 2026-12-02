@@ -1,35 +1,53 @@
 // -----------------------------------------------------------------------------
-// DEV MOCKS — Tipos de serviço e Serviços de DEMONSTRAÇÃO (protótipo, 27/11/2026, não portar).
+// DEV MOCKS — Tipos de serviço e Serviços de DEMONSTRAÇÃO (protótipo, 27/11/2026, revisto em 02/12/2026;
+// não portar).
 //
-// Simula o cadastro novo (decisão do dono, 26/11): o Tipo de serviço (antiga Operação) guarda todos
-// os parâmetros do Apontamento e o "Gera execução"; o Serviço (antiga Atividade) é só nome, descrição
-// e situação, e pode estar em vários Tipos de serviço. Tudo em memória (recarregar a página volta ao
-// início). Caminhos próprios, que não colidem com `/operations` nem `/activities`:
+// Contrato no formato da API oficial (esteira 115 de 25-26/11/2026): `ServiceTypeResource` (id, uuid, name,
+// description, is_enabled, order, grouper_id, grouper_uuid, grouper_name) e `ServiceResource` (uuid, name,
+// description, is_enabled, vl_hectare, type, type_label, service_type_uuid, service_type, created_at,
+// updated_at), com as regras dela:
+//   - um Tipo de serviço por Serviço (`service_type_uuid` obrigatório); um Tipo tem N Serviços;
+//   - Tipo com Serviço ligado não é excluído (422, `DeleteServiceTypeAction`);
+//   - Serviço já usado em lançamentos não troca de Tipo (422 no campo, `AssertServiceTypeChangeAllowedAction`);
+//   - Serviço: Nome até 50 e único, Descrição até 50, Valor/Hectare >= 0, Tipo de custo obrigatório.
+// MAIS os campos do protótipo, que a API ainda não tem (proposta, decisão do dono de 02/12/2026): os
+// parâmetros do Apontamento e o "Gera execução" no Tipo de serviço, e `services_count` na lista de tipos.
+// O "Uso" saiu (02/12/2026).
+//
+// Caminhos:
 //   /prototype/service-types   (lista, detalhe, criar, editar, excluir, /options, /grouper-options, /next-order)
 //   /prototype/services        (lista, detalhe, criar, editar, excluir)
-// Ligado por `PURCHASE_ORDER_PROTOTYPE`, como as Ordens de compra de demonstração. Nomes fictícios.
+// e, só leitura, os caminhos OFICIAIS que o Apontamento usa (`serviceTypesApiReadRoutes`):
+//   GET /service-types e GET /services (filtro `service_type_uuid`), com os mesmos dados.
+// Tudo em memória (recarregar a página volta ao início). Nomes fictícios.
 // -----------------------------------------------------------------------------
 
-import type { MockRoute } from '../index';
+import type { MockResult, MockRoute } from '../index';
 
+import type { ServiceCostTypeSlug } from '@/@types/v2/Services';
+
+import { SERVICE_COST_TYPES, SERVICE_LIMITS } from '@/pages/CadastrosBase/ServicosAgricolas/serviceRules';
 import {
   DEFAULT_SERVICE_TYPE_PARAMS,
+  SERVICE_TYPE_LIMITS,
   type ServiceTypeParams,
 } from '@/pages/CadastrosBase/TiposServico/serviceTypeParams';
 
 interface DemoGrouper {
+  id: number;
   uuid: string;
   code: string;
   name: string;
 }
 
 const GROUPERS: Record<'coe' | 'inv' | 'rb', DemoGrouper> = {
-  coe: { uuid: 'demo-grp-coe', code: '01', name: 'Custo Operacional Efetivo - COE' },
-  inv: { uuid: 'demo-grp-inv', code: '02', name: 'Investimentos - I' },
-  rb: { uuid: 'demo-grp-rb', code: '03', name: 'Receita Bruta - RB' },
+  coe: { id: 1, uuid: 'demo-grp-coe', code: '01', name: 'Custo Operacional Efetivo - COE' },
+  inv: { id: 2, uuid: 'demo-grp-inv', code: '02', name: 'Investimentos - I' },
+  rb: { id: 3, uuid: 'demo-grp-rb', code: '03', name: 'Receita Bruta - RB' },
 };
 
 interface DemoServiceType extends ServiceTypeParams {
+  id: number;
   uuid: string;
   name: string;
   description: string | null;
@@ -43,8 +61,22 @@ interface DemoService {
   name: string;
   description: string | null;
   is_enabled: boolean;
-  service_type_uuids: string[];
+  vl_hectare: number;
+  type: ServiceCostTypeSlug;
+  service_type_uuid: string;
+  /** Já usado em lançamentos (Apontamento, OS, Pastagem…): não troca de Tipo de serviço. Não sai na resposta. */
+  used: boolean;
+  created_at: string;
+  updated_at: string;
 }
+
+const COST_TYPE_LABEL: Record<ServiceCostTypeSlug, string> = {
+  custeio: 'Custeio',
+  investimento: 'Investimento',
+  a_definir: 'À Definir',
+};
+
+const SEED_DATE = '2026-11-27T12:00:00.000Z';
 
 const typeUuid = (n: number) => `demo-st-${String(n).padStart(3, '0')}`;
 const serviceUuid = (n: number) => `demo-sv-${String(n).padStart(3, '0')}`;
@@ -59,27 +91,29 @@ type TypeSeed = Partial<ServiceTypeParams> & {
 };
 
 const TYPE_SEEDS: TypeSeed[] = [
-  { n: 1, name: 'Abertura Áreas de Produção', order: 18, grouper: 'inv', use: 'agricultura', requires_used_area: true, required_machines: true, min_photos: 1, description: 'Limpeza e preparo de áreas novas.' },
-  { n: 2, name: 'Armazenagem', order: 8, grouper: 'coe', use: 'agricultura', requires_harvest: true, requires_cultivation: true, generates_execution: false, description: 'Guarda e secagem da produção.' },
-  { n: 3, name: 'Colheita', order: 6, grouper: 'coe', use: 'agricultura', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_machines: true, generates_production: true },
-  { n: 4, name: 'Conservação do Solo', order: 2, grouper: 'coe', use: 'agricultura', requires_used_area: true, required_machines: true },
-  { n: 5, name: 'Construção Instalações', order: 17, grouper: 'inv', use: 'ambos', min_photos: 2, generates_execution: false, is_enabled: false },
-  { n: 6, name: 'Gradagem', order: 20, grouper: 'rb', use: 'agricultura', requires_used_area: true, required_machines: true },
-  { n: 7, name: 'Identificação Animal', order: 13, grouper: 'coe', use: 'pecuaria', requires_batch: true, required_labor: true },
-  { n: 8, name: 'Manutenção Culturas Perenes', order: 15, grouper: 'coe', use: 'agricultura', requires_cultivation: true, requires_used_area: true, required_labor: true },
-  { n: 9, name: 'Manutenção Instalações', order: 14, grouper: 'coe', use: 'ambos', generates_execution: false },
-  { n: 10, name: 'Plantio', order: 21, grouper: 'coe', use: 'agricultura', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_inputs: true, generates_production: false },
-  { n: 11, name: 'Preparo do Solo', order: 4, grouper: 'coe', use: 'agricultura', requires_harvest: true, requires_used_area: true, required_machines: true },
-  { n: 12, name: 'Pulverização', order: 7, grouper: 'coe', use: 'agricultura', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_inputs: true, required_machines: true, requires_occurrence: true, notify_on_finish: true, text_min: 20 },
-  { n: 13, name: 'Tratos Culturais', order: 5, grouper: 'coe', use: 'agricultura', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, min_photos: 1, text_max: 300 },
-  { n: 14, name: 'Colheita Mecanizada', order: 9, grouper: 'coe', use: 'agricultura', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, required_machines: true, generates_production: true, requires_signature: true },
+  { n: 1, name: 'Abertura Áreas de Produção', order: 18, grouper: 'inv', requires_used_area: true, required_machines: true, min_photos: 1, description: 'Limpeza e preparo de áreas novas.' },
+  { n: 2, name: 'Armazenagem', order: 8, grouper: 'coe', requires_harvest: true, requires_cultivation: true, generates_execution: false, description: 'Guarda e secagem da produção.' },
+  { n: 3, name: 'Colheita', order: 6, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_machines: true, generates_production: true },
+  { n: 4, name: 'Conservação do Solo', order: 2, grouper: 'coe', requires_used_area: true, required_machines: true },
+  { n: 5, name: 'Construção Instalações', order: 17, grouper: 'inv', min_photos: 2, generates_execution: false, is_enabled: false },
+  { n: 6, name: 'Gradagem', order: 20, grouper: 'rb', requires_used_area: true, required_machines: true },
+  { n: 7, name: 'Identificação Animal', order: 13, grouper: 'coe', requires_batch: true, required_labor: true },
+  { n: 8, name: 'Manutenção Culturas Perenes', order: 15, grouper: 'coe', requires_cultivation: true, requires_used_area: true, required_labor: true },
+  { n: 9, name: 'Manutenção Instalações', order: 14, grouper: 'coe', generates_execution: false },
+  { n: 10, name: 'Plantio', order: 21, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_inputs: true },
+  { n: 11, name: 'Preparo do Solo', order: 4, grouper: 'coe', requires_harvest: true, requires_used_area: true, required_machines: true },
+  { n: 12, name: 'Pulverização', order: 7, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_inputs: true, required_machines: true, requires_occurrence: true, notify_on_finish: true, text_min: 20 },
+  { n: 13, name: 'Tratos Culturais', order: 5, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, min_photos: 1, text_max: 300 },
+  { n: 14, name: 'Colheita Mecanizada', order: 9, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, required_machines: true, generates_production: true, requires_signature: true },
+  // Sem serviço ligado: pode ser excluído (mostra a diferença para os demais).
+  { n: 15, name: 'Irrigação', order: 22, grouper: 'coe', requires_used_area: true, required_machines: true, description: 'Tipo novo, ainda sem serviços.' },
 ];
 
 const buildTypes = (): DemoServiceType[] =>
   TYPE_SEEDS.map(({ n, name, order, grouper, description, is_enabled, ...params }) => ({
     ...DEFAULT_SERVICE_TYPE_PARAMS,
-    generates_execution: true,
     ...params,
+    id: n,
     uuid: typeUuid(n),
     name,
     description: description ?? null,
@@ -88,47 +122,52 @@ const buildTypes = (): DemoServiceType[] =>
     is_enabled: is_enabled ?? true,
   }));
 
-// [nome, descrição, números dos tipos de serviço (TYPE_SEEDS.n), inativo?]
-type ServiceSeed = [string, string | null, number[], boolean?];
+// [nome, descrição, nº do Tipo de serviço (TYPE_SEEDS.n), valor/hectare, tipo de custo, usado em lançamentos?, inativo?]
+type ServiceSeed = [string, string | null, number, number, ServiceCostTypeSlug, boolean?, boolean?];
 
 const SERVICE_SEEDS: ServiceSeed[] = [
-  ['Adubação Cobertura Manual', null, [13]],
-  ['Adubação de Cobertura Mecanizada', null, [13]],
-  ['Adubação de Covas Manual', 'Adubação de Covas', [10]],
-  ['Adubação Foliar', null, [13]],
-  ['Adubação Orgânica Manual', null, [10, 11]],
-  ['Adubação Orgânica Mecanizada', null, [10, 11]],
-  ['Aplicação de herbicida', 'Controle de plantas daninhas', [12, 13]],
-  ['Aplicação de fungicida', null, [12]],
-  ['Aplicação de inseticida', null, [12]],
-  ['Calagem', 'Correção da acidez do solo', [11, 4]],
-  ['Gradagem pesada', null, [6, 11]],
-  ['Gradagem leve', null, [6]],
-  ['Plantio mecanizado', null, [10]],
-  ['Plantio manual', null, [10]],
-  ['Capina manual', null, [13]],
-  ['Roçada', 'Corte de mato entre as linhas', [13, 8], true],
-  ['Poda', null, [8]],
-  ['Colheita mecanizada de grãos', null, [3, 14]],
-  ['Colheita manual', null, [3]],
-  ['Transporte interno da produção', null, [2, 3]],
-  ['Secagem e limpeza de grãos', null, [2]],
-  ['Construção de curral', null, [5]],
-  ['Reforma de cerca', 'Troca de mourões e arame', [9, 5]],
-  ['Manutenção de bebedouros', null, [9]],
-  ['Brincagem de animais', 'Colocação de brinco de identificação', [7]],
-  ['Terraceamento', null, [4]],
-  ['Destocamento', null, [1]],
-  ['Enleiramento', null, [1]],
+  ['Adubação Cobertura Manual', null, 13, 95, 'custeio'],
+  ['Adubação de Cobertura Mecanizada', null, 13, 140, 'custeio', true],
+  ['Adubação de Covas Manual', 'Adubação de Covas', 10, 120, 'custeio'],
+  ['Adubação Foliar', null, 13, 85.5, 'custeio'],
+  ['Adubação Orgânica Manual', null, 10, 110, 'custeio'],
+  ['Adubação Orgânica Mecanizada', null, 11, 160, 'custeio'],
+  ['Aplicação de herbicida', 'Controle de plantas daninhas', 12, 75, 'custeio', true],
+  ['Aplicação de fungicida', null, 12, 82, 'custeio', true],
+  ['Aplicação de inseticida', null, 12, 78.9, 'custeio'],
+  ['Calagem', 'Correção da acidez do solo', 11, 210, 'investimento'],
+  ['Gradagem pesada', null, 6, 190, 'custeio'],
+  ['Gradagem leve', null, 6, 130, 'custeio'],
+  ['Plantio mecanizado', null, 10, 230, 'custeio', true],
+  ['Plantio manual', null, 10, 180, 'custeio'],
+  ['Capina manual', null, 13, 60, 'custeio'],
+  ['Roçada', 'Corte de mato entre as linhas', 13, 55, 'custeio', false, true],
+  ['Poda', null, 8, 140, 'custeio'],
+  ['Colheita mecanizada de grãos', null, 14, 310, 'custeio', true],
+  ['Colheita manual', null, 3, 260, 'custeio'],
+  ['Transporte interno da produção', null, 3, 45, 'a_definir'],
+  ['Secagem e limpeza de grãos', null, 2, 38, 'custeio'],
+  ['Construção de curral', null, 5, 0, 'investimento'],
+  ['Reforma de cerca', 'Troca de mourões e arame', 9, 0, 'a_definir'],
+  ['Manutenção de bebedouros', null, 9, 0, 'custeio'],
+  ['Brincagem de animais', 'Colocação de brinco de identificação', 7, 0, 'custeio'],
+  ['Terraceamento', null, 4, 420, 'investimento'],
+  ['Destocamento', null, 1, 950, 'investimento'],
+  ['Enleiramento', null, 1, 380, 'investimento'],
 ];
 
 const buildServices = (): DemoService[] =>
-  SERVICE_SEEDS.map(([name, description, typeNumbers, inactive], index) => ({
+  SERVICE_SEEDS.map(([name, description, typeNumber, vlHectare, type, used, inactive], index) => ({
     uuid: serviceUuid(index + 1),
     name,
     description,
     is_enabled: !inactive,
-    service_type_uuids: typeNumbers.map(typeUuid),
+    vl_hectare: vlHectare,
+    type,
+    service_type_uuid: typeUuid(typeNumber),
+    used: !!used,
+    created_at: SEED_DATE,
+    updated_at: SEED_DATE,
   }));
 
 let types = buildTypes();
@@ -175,27 +214,137 @@ function paginate<T>(rows: T[], params: Record<string, any>) {
   };
 }
 
-const grouperName = (uuid: string | null) => Object.values(GROUPERS).find((g) => g.uuid === uuid)?.name ?? null;
+const grouperOf = (uuid: string | null) => Object.values(GROUPERS).find((g) => g.uuid === uuid) ?? null;
 
-const typeDetail = (t: DemoServiceType) => ({ ...t, grouper_name: grouperName(t.grouper_uuid) });
+const servicesCount = (typeId: string) => services.filter((s) => s.service_type_uuid === typeId).length;
 
-const serviceView = (s: DemoService) => ({
-  uuid: s.uuid,
-  name: s.name,
-  description: s.description,
-  is_enabled: s.is_enabled,
-  service_types: s.service_type_uuids
-    .map((uuid) => types.find((t) => t.uuid === uuid))
-    .filter((t): t is DemoServiceType => !!t)
-    .map((t) => ({ uuid: t.uuid, name: t.name }))
-    .sort(byName),
-});
+/** `ServiceTypeResource` oficial. */
+const typeResource = (t: DemoServiceType) => {
+  const grouper = grouperOf(t.grouper_uuid);
+  return {
+    id: t.id,
+    uuid: t.uuid,
+    name: t.name,
+    description: t.description,
+    is_enabled: t.is_enabled,
+    order: t.order,
+    grouper_id: grouper?.id ?? null,
+    grouper_uuid: grouper?.uuid ?? null,
+    grouper_name: grouper?.name ?? null,
+  };
+};
 
-const matchesFlag = (value: boolean, param: unknown) => param === undefined || param === '' || String(value) === String(param);
+/** Recurso oficial + parâmetros do protótipo (proposta) + quantos Serviços estão ligados. */
+const typeView = (t: DemoServiceType) => {
+  const params = (Object.keys(DEFAULT_SERVICE_TYPE_PARAMS) as (keyof ServiceTypeParams)[]).reduce(
+    (acc, key) => ({ ...acc, [key]: t[key] }),
+    {} as ServiceTypeParams
+  );
+  return { ...typeResource(t), ...params, services_count: servicesCount(t.uuid) };
+};
+
+/** `ServiceResource` oficial (o `used` fica de fora, como na API). */
+const serviceView = (s: DemoService) => {
+  const type = types.find((t) => t.uuid === s.service_type_uuid);
+  return {
+    uuid: s.uuid,
+    name: s.name,
+    description: s.description,
+    is_enabled: s.is_enabled,
+    vl_hectare: s.vl_hectare,
+    type: s.type,
+    type_label: COST_TYPE_LABEL[s.type],
+    service_type_uuid: type?.uuid ?? null,
+    service_type: type ? { uuid: type.uuid, name: type.name } : null,
+    created_at: s.created_at,
+    updated_at: s.updated_at,
+  };
+};
+
+const matchesFlag = (value: boolean, param: unknown) =>
+  param === undefined || param === '' || String(value) === String(param);
 
 const nextOrder = () => types.reduce((max, t) => Math.max(max, t.order), 0) + 1;
 
-const MISSING = { status: 404, body: null };
+const MISSING: MockResult = { status: 404, body: null, asError: true, message: 'Registro não encontrado.' };
+
+const invalid = (errors: Record<string, string[]>): MockResult => ({
+  status: 422,
+  body: null,
+  asError: true,
+  message: Object.values(errors)[0]?.[0] ?? 'Os dados informados são inválidos.',
+  errors,
+});
+
+/** Mesma mensagem da API (`AssertServiceTypeChangeAllowedAction::MESSAGE`). */
+const TYPE_CHANGE_BLOCKED = 'O serviço já foi usado em lançamentos e não pode mudar de tipo de serviço.';
+const TYPE_DELETE_BLOCKED =
+  'Este tipo de serviço tem serviços ligados e não pode ser excluído. Mude o tipo desses serviços ou exclua-os antes.';
+
+const filterTypes = (params: Record<string, any>) => {
+  const search = norm(params.search).trim();
+  return types
+    .filter((t) => !search || norm(`${t.name} ${t.description ?? ''} ${grouperOf(t.grouper_uuid)?.name ?? ''}`).includes(search))
+    .filter((t) => !params.grouper_uuid || t.grouper_uuid === params.grouper_uuid)
+    .filter((t) => matchesFlag(t.is_enabled, params.is_enabled))
+    .filter((t) => matchesFlag(t.generates_execution, params.generates_execution))
+    .sort(byName);
+};
+
+const filterServices = (params: Record<string, any>) => {
+  const search = norm(params.search).trim();
+  return services
+    .map(serviceView)
+    .filter((s) => !search || norm(`${s.name} ${s.description ?? ''} ${s.service_type?.name ?? ''}`).includes(search))
+    .filter((s) => !params.service_type_uuid || s.service_type_uuid === params.service_type_uuid)
+    .filter((s) => !params.type || s.type === params.type)
+    .filter((s) => matchesFlag(s.is_enabled, params.is_enabled))
+    .sort(byName);
+};
+
+/** Regras do `ServiceRequest` oficial; `currentUuid` ignora o próprio registro na checagem de nome único. */
+function validateServiceInput(input: Record<string, any>, currentUuid?: string): Record<string, string[]> {
+  const errors: Record<string, string[]> = {};
+  const name = String(input.name ?? '').trim();
+  if (!name) errors.name = ['O nome é obrigatório.'];
+  else if (name.length > SERVICE_LIMITS.name) errors.name = [`O nome deve ter no máximo ${SERVICE_LIMITS.name} caracteres.`];
+  else if (services.some((s) => s.uuid !== currentUuid && norm(s.name) === norm(name))) {
+    errors.name = ['Já existe um serviço com este nome.'];
+  }
+  if (String(input.description ?? '').length > SERVICE_LIMITS.description) {
+    errors.description = [`A descrição deve ter no máximo ${SERVICE_LIMITS.description} caracteres.`];
+  }
+  const vlHectare = input.vl_hectare;
+  if (vlHectare === null || vlHectare === undefined || vlHectare === '' || Number.isNaN(Number(vlHectare))) {
+    errors.vl_hectare = ['Informe o valor por hectare.'];
+  } else if (Number(vlHectare) < 0) {
+    errors.vl_hectare = ['O valor por hectare não pode ser negativo.'];
+  }
+  if (!SERVICE_COST_TYPES.includes(input.type)) errors.type = ['Escolha o tipo de custo.'];
+  if (!input.service_type_uuid) errors.service_type_uuid = ['Escolha o tipo de serviço.'];
+  else if (!types.some((t) => t.uuid === input.service_type_uuid)) {
+    errors.service_type_uuid = ['O tipo de serviço escolhido não existe.'];
+  }
+  return errors;
+}
+
+function validateTypeInput(input: Record<string, any>): Record<string, string[]> {
+  const errors: Record<string, string[]> = {};
+  const name = String(input.name ?? '').trim();
+  if (!name) errors.name = ['O nome é obrigatório.'];
+  else if (name.length > SERVICE_TYPE_LIMITS.name) errors.name = [`O nome deve ter no máximo ${SERVICE_TYPE_LIMITS.name} caracteres.`];
+  if (String(input.description ?? '').length > SERVICE_TYPE_LIMITS.description) {
+    errors.description = [`A descrição deve ter no máximo ${SERVICE_TYPE_LIMITS.description} caracteres.`];
+  }
+  return errors;
+}
+
+/** Só os parâmetros conhecidos do protótipo entram (o resto do corpo é ignorado, como na API). */
+const pickParams = (input: Record<string, any>, base: ServiceTypeParams): ServiceTypeParams =>
+  (Object.keys(DEFAULT_SERVICE_TYPE_PARAMS) as (keyof ServiceTypeParams)[]).reduce(
+    (acc, key) => ({ ...acc, [key]: input[key] ?? base[key] }),
+    {} as ServiceTypeParams
+  );
 
 // ---- Tipos de serviço ---------------------------------------------------------
 
@@ -208,7 +357,7 @@ const serviceTypeRoutes: MockRoute[] = [
   {
     method: 'get',
     pattern: /^\/prototype\/service-types\/grouper-options$/,
-    handler: () => ({ body: Object.values(GROUPERS) }),
+    handler: () => ({ body: Object.values(GROUPERS).map(({ uuid, code, name }) => ({ uuid, code, name })) }),
   },
   {
     method: 'get',
@@ -218,25 +367,14 @@ const serviceTypeRoutes: MockRoute[] = [
   {
     method: 'get',
     pattern: /^\/prototype\/service-types$/,
-    handler: ({ params }) => {
-      const search = norm(params.search).trim();
-      const rows = types
-        .filter((t) => !search || norm(`${t.name} ${t.description ?? ''} ${grouperName(t.grouper_uuid) ?? ''}`).includes(search))
-        .filter((t) => !params.use || t.use === params.use)
-        .filter((t) => !params.grouper_uuid || t.grouper_uuid === params.grouper_uuid)
-        .filter((t) => matchesFlag(t.is_enabled, params.is_enabled))
-        .filter((t) => matchesFlag(t.generates_execution, params.generates_execution))
-        .sort(byName)
-        .map(typeDetail);
-      return paginate(rows, params);
-    },
+    handler: ({ params }) => paginate(filterTypes(params).map(typeView), params),
   },
   {
     method: 'get',
     pattern: /^\/prototype\/service-types\/([^/]+)$/,
     handler: ({ match }) => {
       const found = types.find((t) => t.uuid === match[1]);
-      return found ? { body: typeDetail(found) } : MISSING;
+      return found ? { body: typeView(found) } : MISSING;
     },
   },
   {
@@ -244,20 +382,21 @@ const serviceTypeRoutes: MockRoute[] = [
     pattern: /^\/prototype\/service-types$/,
     handler: ({ body }) => {
       const input = parseBody(body);
-      if (!String(input.name ?? '').trim()) return { status: 422, body: null };
+      const errors = validateTypeInput(input);
+      if (Object.keys(errors).length) return invalid(errors);
       typeCounter += 1;
       const created: DemoServiceType = {
-        ...DEFAULT_SERVICE_TYPE_PARAMS,
-        ...input,
+        ...pickParams(input, DEFAULT_SERVICE_TYPE_PARAMS),
+        id: typeCounter,
         uuid: `demo-st-new-${typeCounter}`,
         name: String(input.name).trim(),
         description: input.description ?? null,
         grouper_uuid: input.grouper_uuid ?? null,
-        order: nextOrder(), // quem manda na ordem é o sistema, como no cadastro de hoje
+        order: nextOrder(), // quem manda na ordem é o sistema, como na API oficial
         is_enabled: input.is_enabled !== false,
       };
       types = [...types, created];
-      return { status: 201, body: typeDetail(created) };
+      return { status: 201, body: typeView(created) };
     },
   },
   {
@@ -267,17 +406,19 @@ const serviceTypeRoutes: MockRoute[] = [
       const input = parseBody(body);
       const current = types.find((t) => t.uuid === match[1]);
       if (!current) return MISSING;
+      const errors = validateTypeInput({ ...current, ...input });
+      if (Object.keys(errors).length) return invalid(errors);
       const updated: DemoServiceType = {
         ...current,
-        ...input,
-        uuid: current.uuid,
-        order: current.order, // a ordem é preservada na edição
+        ...pickParams(input, current),
         name: String(input.name ?? current.name).trim(),
         description: input.description ?? null,
         grouper_uuid: input.grouper_uuid ?? null,
+        is_enabled: input.is_enabled ?? current.is_enabled,
+        order: current.order, // a ordem é preservada na edição
       };
       types = types.map((t) => (t.uuid === current.uuid ? updated : t));
-      return { body: typeDetail(updated) };
+      return { body: typeView(updated) };
     },
   },
   {
@@ -285,9 +426,9 @@ const serviceTypeRoutes: MockRoute[] = [
     pattern: /^\/prototype\/service-types\/([^/]+)$/,
     handler: ({ match }) => {
       if (!types.some((t) => t.uuid === match[1])) return MISSING;
+      // Como a API oficial: Serviço ligado é vínculo ativo e bloqueia a exclusão.
+      if (servicesCount(match[1]) > 0) return { status: 422, body: null, asError: true, message: TYPE_DELETE_BLOCKED };
       types = types.filter((t) => t.uuid !== match[1]);
-      // o Serviço continua existindo; só perde a ligação com este tipo
-      services = services.map((s) => ({ ...s, service_type_uuids: s.service_type_uuids.filter((u) => u !== match[1]) }));
       return { status: 204, body: null };
     },
   },
@@ -299,16 +440,7 @@ const serviceRoutes: MockRoute[] = [
   {
     method: 'get',
     pattern: /^\/prototype\/services$/,
-    handler: ({ params }) => {
-      const search = norm(params.search).trim();
-      const rows = services
-        .map(serviceView)
-        .filter((s) => !search || norm(`${s.name} ${s.description ?? ''} ${s.service_types.map((t) => t.name).join(' ')}`).includes(search))
-        .filter((s) => !params.service_type_uuid || s.service_types.some((t) => t.uuid === params.service_type_uuid))
-        .filter((s) => matchesFlag(s.is_enabled, params.is_enabled))
-        .sort(byName);
-      return paginate(rows, params);
-    },
+    handler: ({ params }) => paginate(filterServices(params), params),
   },
   {
     method: 'get',
@@ -323,15 +455,21 @@ const serviceRoutes: MockRoute[] = [
     pattern: /^\/prototype\/services$/,
     handler: ({ body }) => {
       const input = parseBody(body);
-      const typeIds: string[] = Array.isArray(input.service_type_uuids) ? input.service_type_uuids : [];
-      if (!String(input.name ?? '').trim() || typeIds.length === 0) return { status: 422, body: null };
+      const errors = validateServiceInput(input);
+      if (Object.keys(errors).length) return invalid(errors);
       serviceCounter += 1;
+      const now = new Date().toISOString();
       const created: DemoService = {
         uuid: `demo-sv-new-${serviceCounter}`,
         name: String(input.name).trim(),
         description: input.description ?? null,
         is_enabled: input.is_enabled !== false,
-        service_type_uuids: typeIds,
+        vl_hectare: Number(input.vl_hectare),
+        type: input.type,
+        service_type_uuid: input.service_type_uuid,
+        used: false,
+        created_at: now,
+        updated_at: now,
       };
       services = [...services, created];
       return { status: 201, body: serviceView(created) };
@@ -344,12 +482,21 @@ const serviceRoutes: MockRoute[] = [
       const input = parseBody(body);
       const current = services.find((s) => s.uuid === match[1]);
       if (!current) return MISSING;
+      const merged = { ...current, ...input };
+      const errors = validateServiceInput(merged, current.uuid);
+      if (!errors.service_type_uuid && current.used && merged.service_type_uuid !== current.service_type_uuid) {
+        errors.service_type_uuid = [TYPE_CHANGE_BLOCKED];
+      }
+      if (Object.keys(errors).length) return invalid(errors);
       const updated: DemoService = {
         ...current,
-        name: String(input.name ?? current.name).trim(),
+        name: String(merged.name).trim(),
         description: input.description ?? null,
-        is_enabled: input.is_enabled !== false,
-        service_type_uuids: Array.isArray(input.service_type_uuids) ? input.service_type_uuids : current.service_type_uuids,
+        is_enabled: merged.is_enabled !== false,
+        vl_hectare: Number(merged.vl_hectare),
+        type: merged.type,
+        service_type_uuid: merged.service_type_uuid,
+        updated_at: new Date().toISOString(),
       };
       services = services.map((s) => (s.uuid === current.uuid ? updated : s));
       return { body: serviceView(updated) };
@@ -367,3 +514,23 @@ const serviceRoutes: MockRoute[] = [
 ];
 
 export const serviceTypesDemoRoutes: MockRoute[] = [...serviceTypeRoutes, ...serviceRoutes];
+
+// ---- Caminhos oficiais, só leitura (seletores do Apontamento) ------------------
+
+/**
+ * `GET /service-types` e `GET /services` da API oficial, com os mesmos dados do cadastro de demonstração e
+ * o recurso oficial (sem os parâmetros do protótipo). Servem o Apontamento quando não há API (no lugar de
+ * `/operations` e `/activities`, que saíram da API). Ligados sempre que os mocks estão ligados.
+ */
+export const serviceTypesApiReadRoutes: MockRoute[] = [
+  {
+    method: 'get',
+    pattern: /^\/service-types$/,
+    handler: ({ params }) => paginate(filterTypes(params).map(typeResource), params),
+  },
+  {
+    method: 'get',
+    pattern: /^\/services$/,
+    handler: ({ params }) => paginate(filterServices(params), params),
+  },
+];

@@ -31,6 +31,12 @@ import { RequirePermission } from '@/components/RequirePermission';
 import { RequireRole } from '@/components/RequireRole';
 
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
+import { SERVICE_EXPENSES_ROUTE } from '@/pages/BaseRegistrations/ServiceExpenses/serviceExpenseRoutes';
+import {
+  LEGACY_SERVICES_ROUTE,
+  SERVICE_TYPES_ROUTE,
+  SERVICES_ROUTE,
+} from '@/pages/CadastrosBase/TiposServico/serviceTypeRoutes';
 import { SERVICE_ORDERS_ENABLED } from '@/config/v2/serviceOrdersFeature';
 import {
   PURCHASE_ORDER_PERMISSIONS,
@@ -2494,7 +2500,8 @@ const CreateOrUpdateOperacao = lazy(
   () => import('@/pages/CadastrosBase/Operacoes/CreateOrUpdateOperacao')
 );
 
-// ---- Protótipo (27/11, não portar): Tipos de serviço e Serviços (ex-Operações e ex-Atividades) ----
+// ---- Protótipo (27/11, revisto em 02/12; não portar): Tipos de serviço e Serviços (ex-Operações e
+// ex-Atividades), nos caminhos do front oficial ----
 const TiposServicoList = lazy(() => import('@/pages/CadastrosBase/TiposServico'));
 const CreateOrUpdateTipoServico = lazy(
   () => import('@/pages/CadastrosBase/TiposServico/CreateOrUpdateTipoServico')
@@ -5329,12 +5336,15 @@ export function AppRoutes() {
           }
         />
 
-        {/* Cadastros Base — Serviços (ServiceExpense): rotas REAIS,
+        {/* Cadastros Base — Despesas de Serviço (ServiceExpense, ex-"Serviços"): rotas REAIS,
             declaradas ANTES do catch-all /cadastros-base/* para vencerem o
             RoutePlaceholder (TASK-FE-133). `/novo` vem ANTES de
-            `/:serviceExpenseId` para não ser capturado como uuid. */}
+            `/:serviceExpenseId` para não ser capturado como uuid.
+            Com o protótipo (02/12/2026), o caminho é `/cadastros-base/despesas-de-servico`, como no
+            front oficial, e `/cadastros-base/servicos` passa a ser o cadastro de Serviços (ex-Atividades);
+            sem ele, segue `/cadastros-base/servicos` (`SERVICE_EXPENSES_ROUTE`). */}
         <Route
-          path="/cadastros-base/servicos"
+          path={SERVICE_EXPENSES_ROUTE}
           element={
             <RequirePermission permission="service_view">
               {lazyRoute(ServicosList)}
@@ -5342,7 +5352,7 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="/cadastros-base/servicos/novo"
+          path={`${SERVICE_EXPENSES_ROUTE}/novo`}
           element={
             <RequirePermission permission="service_view">
               {lazyRoute(CreateOrUpdateServico)}
@@ -5350,7 +5360,7 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="/cadastros-base/servicos/:serviceExpenseId"
+          path={`${SERVICE_EXPENSES_ROUTE}/:serviceExpenseId`}
           element={
             <RequirePermission permission="service_view">
               {lazyRoute(CreateOrUpdateServico)}
@@ -5492,31 +5502,39 @@ export function AppRoutes() {
         {/* Cadastros Base — Atividades (Activity): rotas REAIS, declaradas
             ANTES do catch-all /cadastros-base/* para vencerem o
             RoutePlaceholder (TASK-FE-026/027/028). `/novo` declarada ANTES
-            de `/:activityId` para não ser capturada como se fosse um uuid. */}
-        <Route
-          path="/cadastros-base/atividades"
-          element={
-            <RequirePermission permission="activities_view">
-              {lazyRoute(AtividadesList)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/atividades/novo"
-          element={
-            <RequirePermission permission="activities_view">
-              {lazyRoute(CreateOrUpdateAtividade)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/atividades/:activityId"
-          element={
-            <RequirePermission permission="activities_view">
-              {lazyRoute(CreateOrUpdateAtividade)}
-            </RequirePermission>
-          }
-        />
+            de `/:activityId` para não ser capturada como se fosse um uuid.
+            Protótipo (02/12/2026, não portar): com ele ligado, a tela antiga não abre mais — Atividades
+            virou Serviços (`/cadastros-base/servicos`, como no oficial) e o caminho antigo redireciona. */}
+        {PURCHASE_ORDER_PROTOTYPE ? (
+          <Route path="/cadastros-base/atividades/*" element={<Navigate to={SERVICES_ROUTE} replace />} />
+        ) : (
+          <>
+            <Route
+              path="/cadastros-base/atividades"
+              element={
+                <RequirePermission permission="activities_view">
+                  {lazyRoute(AtividadesList)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/atividades/novo"
+              element={
+                <RequirePermission permission="activities_view">
+                  {lazyRoute(CreateOrUpdateAtividade)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/atividades/:activityId"
+              element={
+                <RequirePermission permission="activities_view">
+                  {lazyRoute(CreateOrUpdateAtividade)}
+                </RequirePermission>
+              }
+            />
+          </>
+        )}
 
         {/* Protótipo (decisão do dono de 02/12/2026; não portar): "Natureza de Operação" passa a se
             chamar "Operações" e as Operações fiscais ficam em `/cadastros-base/operacoes`, com as
@@ -5545,48 +5563,56 @@ export function AppRoutes() {
             RoutePlaceholder (TASK-FE-044). Item de menu JÁ EXISTE
             (navigationTree.ts:168/navigationPermissions.ts:78, cad-agr-ope) —
             esta Tarefa só conecta a rota real. `/novo` declarada ANTES de
-            `/:operationId` para não ser capturada como se fosse um uuid. */}
-        <Route
-          path="/cadastros-base/operacoes"
-          element={
-            <RequirePermission permission="operations_view">
-              {lazyRoute(OperacoesList)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/operacoes/novo"
-          element={
-            <RequirePermission permission="operations_view">
-              {lazyRoute(CreateOrUpdateOperacao)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/operacoes/:operationId"
-          element={
-            <RequirePermission permission="operations_view">
-              {lazyRoute(CreateOrUpdateOperacao)}
-            </RequirePermission>
-          }
-        />
+            `/:operationId` para não ser capturada como se fosse um uuid.
+            Protótipo (02/12/2026, não portar): com ele ligado, a Operação agrícola não abre mais — virou
+            Tipos de serviço (`/cadastros-base/tipos-de-servico`). Sem redirecionamento: o caminho
+            `/cadastros-base/operacoes` fica livre para as Operações fiscais. */}
+        {!PURCHASE_ORDER_PROTOTYPE && (
+          <>
+            <Route
+              path="/cadastros-base/operacoes"
+              element={
+                <RequirePermission permission="operations_view">
+                  {lazyRoute(OperacoesList)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/operacoes/novo"
+              element={
+                <RequirePermission permission="operations_view">
+                  {lazyRoute(CreateOrUpdateOperacao)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/operacoes/:operationId"
+              element={
+                <RequirePermission permission="operations_view">
+                  {lazyRoute(CreateOrUpdateOperacao)}
+                </RequirePermission>
+              }
+            />
+          </>
+        )}
 
-        {/* Protótipo (27/11, não portar): Tipos de serviço (ex-Operações) e Serviços (ex-Atividades).
-            Só com os dados de demonstração. `/novo` vem ANTES de `/:uuid`. O caminho de Serviços é
-            provisório: `/cadastros-base/servicos` já é de outro cadastro (Gerais › Serviços). */}
+        {/* Protótipo (27/11, revisto em 02/12; não portar): Tipos de serviço (ex-Operações) e Serviços
+            (ex-Atividades), nos caminhos e com as permissões do front oficial (`service-types_*`,
+            `services_*`). Só com os dados de demonstração. `/novo` vem ANTES de `/:uuid`. O caminho
+            provisório `/cadastros-base/servicos-agricolas` (27/11 a 02/12) redireciona. */}
         {PURCHASE_ORDER_PROTOTYPE && (
           <Route
-            path="/cadastros-base/tipos-de-servico"
+            path={SERVICE_TYPES_ROUTE}
             element={
-              <RequirePermission permission="operations_view">{lazyRoute(TiposServicoList)}</RequirePermission>
+              <RequirePermission permission="service-types_view">{lazyRoute(TiposServicoList)}</RequirePermission>
             }
           />
         )}
         {PURCHASE_ORDER_PROTOTYPE && (
           <Route
-            path="/cadastros-base/tipos-de-servico/novo"
+            path={`${SERVICE_TYPES_ROUTE}/novo`}
             element={
-              <RequirePermission permission="operations_view">
+              <RequirePermission permission="service-types_view">
                 {lazyRoute(CreateOrUpdateTipoServico)}
               </RequirePermission>
             }
@@ -5594,9 +5620,9 @@ export function AppRoutes() {
         )}
         {PURCHASE_ORDER_PROTOTYPE && (
           <Route
-            path="/cadastros-base/tipos-de-servico/:uuid"
+            path={`${SERVICE_TYPES_ROUTE}/:uuid`}
             element={
-              <RequirePermission permission="operations_view">
+              <RequirePermission permission="service-types_view">
                 {lazyRoute(CreateOrUpdateTipoServico)}
               </RequirePermission>
             }
@@ -5604,21 +5630,24 @@ export function AppRoutes() {
         )}
         {PURCHASE_ORDER_PROTOTYPE && (
           <Route
-            path="/cadastros-base/servicos-agricolas"
+            path={SERVICES_ROUTE}
             element={
-              <RequirePermission permission="activities_view">{lazyRoute(ServicosAgricolasList)}</RequirePermission>
+              <RequirePermission permission="services_view">{lazyRoute(ServicosAgricolasList)}</RequirePermission>
             }
           />
         )}
         {PURCHASE_ORDER_PROTOTYPE && (
           <Route
-            path="/cadastros-base/servicos-agricolas/novo"
+            path={`${SERVICES_ROUTE}/novo`}
             element={
-              <RequirePermission permission="activities_view">
+              <RequirePermission permission="services_view">
                 {lazyRoute(CreateOrUpdateServicoAgricola)}
               </RequirePermission>
             }
           />
+        )}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route path={`${LEGACY_SERVICES_ROUTE}/*`} element={<Navigate to={SERVICES_ROUTE} replace />} />
         )}
         {/* Protótipo (01/12, não portar): Tipos de operação (Cadastros › Fiscais), com as permissões
             da natureza de operação. `/novo` vem ANTES de `/:uuid`. As Operações saíram daqui em
@@ -5638,9 +5667,9 @@ export function AppRoutes() {
           ))}
         {PURCHASE_ORDER_PROTOTYPE && (
           <Route
-            path="/cadastros-base/servicos-agricolas/:uuid"
+            path={`${SERVICES_ROUTE}/:uuid`}
             element={
-              <RequirePermission permission="activities_view">
+              <RequirePermission permission="services_view">
                 {lazyRoute(CreateOrUpdateServicoAgricola)}
               </RequirePermission>
             }

@@ -21,7 +21,7 @@ import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 import { farmRoutes } from './handlers/farms';
 import { purchaseOrderDemoRoutes } from './handlers/purchaseOrdersDemo';
 import { referenceRoutes } from './handlers/reference';
-import { serviceTypesDemoRoutes } from './handlers/serviceTypesDemo';
+import { serviceTypesApiReadRoutes, serviceTypesDemoRoutes } from './handlers/serviceTypesDemo';
 import { fiscalOperationsDemoRoutes } from './handlers/fiscalOperationsDemo';
 import { loadSynthetic, syntheticHandle } from './synthetic';
 
@@ -75,6 +75,9 @@ const routes: MockRoute[] = [
   ...(PURCHASE_ORDER_PROTOTYPE ? purchaseOrderDemoRoutes : []),
   // Tipos de serviço e Serviços de demonstração (27/11): cadastro novo, só com o protótipo ligado.
   ...(PURCHASE_ORDER_PROTOTYPE ? serviceTypesDemoRoutes : []),
+  // `GET /service-types` e `GET /services` (caminhos oficiais desde 25-26/11) para o Apontamento, com os
+  // mesmos dados de demonstração; o mock sintético ainda não conhece esses caminhos (02/12).
+  ...serviceTypesApiReadRoutes,
   // Operações e Tipos de operação de demonstração (01/12): cadastro novo, só com o protótipo ligado.
   ...(PURCHASE_ORDER_PROTOTYPE ? fiscalOperationsDemoRoutes : []),
   ...farmRoutes,

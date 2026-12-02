@@ -1,11 +1,12 @@
 // src/pages/CadastrosBase/ServicosAgricolas/index.tsx
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (27/11/2026, não portar) — lista de SERVIÇOS (o antigo cadastro de Atividades).
-// Rota: /cadastros-base/servicos-agricolas (provisória: `/cadastros-base/servicos` já é de outro
-// cadastro, Gerais › Serviços). Só com `PURCHASE_ORDER_PROTOTYPE`; permissões `activities_*`.
+// PROTÓTIPO (27/11/2026, revisto em 02/12/2026; não portar) — lista de SERVIÇOS (o antigo cadastro de
+// Atividades). Rota: /cadastros-base/servicos, como no front oficial (o antigo Gerais › "Serviços" virou
+// "Despesas de Serviço"; `/cadastros-base/servicos-agricolas` redireciona). Só com
+// `PURCHASE_ORDER_PROTOTYPE`; permissões `services_*`.
 //
-// Colunas: Nome, Descrição, Tipos de serviço (etiquetas; um serviço pode estar em vários) e Status.
-// "Valor/Hectare" e "Tipo (À Definir)" saíram: o Serviço é só descrição e situação (decisão de 26/11).
+// Colunas (decisões do dono de 02/12/2026, alinhadas ao oficial): Nome, Descrição, Tipo de serviço (um só
+// por Serviço), Valor/Hectare, Tipo de custo e Status.
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
@@ -20,7 +21,6 @@ import { ContainerGrid } from '@/components/ContainerGrid';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
-import { Badge } from '@/components/ui/Badge';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusTag } from '@/components/ui/StatusTag';
@@ -35,9 +35,11 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useRequest } from '@/hooks/useRequest';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
+import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import { styleColumTable } from '@/utils/style-colum-table';
 
 import { SERVICES_ROUTE } from '../TiposServico/serviceTypeRoutes';
+import { serviceTypeQueryKey } from '../TiposServico/serviceTypeService';
 import { FilterSideServicos } from './FilterSideServicos';
 import { HeaderTable } from './HeaderTable';
 import {
@@ -54,9 +56,14 @@ export default function ServicosList() {
   const { can } = usePermissions();
   const text = languageGB.serviceTypes.service;
 
-  const canEdit = can('activities_edit');
-  const canDelete = can('activities_delete');
-  const canCreate = can('activities_create');
+  const canEdit = can('services_edit');
+  const canDelete = can('services_delete');
+  const canCreate = can('services_create');
+  const costTypeLabel = {
+    custeio: text.costTypeOptions.costing,
+    investimento: text.costTypeOptions.investment,
+    a_definir: text.costTypeOptions.undefined,
+  } as const;
 
   const defaultQueryOptions = useMemo(
     () => ({ pageSize: 10, storageKey: 'CadastrosBaseServicos' + serviceQueryKey.list }),
@@ -94,6 +101,9 @@ export default function ServicosList() {
     asyncFunction: async ({ uuid }: { uuid: string }) => deleteService(uuid),
     queryKey: serviceQueryKey.list,
     queryKey2: serviceQueryKey.detail,
+    // A contagem de Serviços por tipo muda (lista e formulário do Tipo de serviço).
+    queryKey3: serviceTypeQueryKey.list,
+    queryKey4: serviceQueryKey.byType,
     // `useRequest` não tem variante "delete"; "update" é a convenção das listas atuais.
     typesRequest: 'update',
     entityName: text.singularLabel,
@@ -121,18 +131,25 @@ export default function ServicosList() {
         header: text.list.table.description,
         cell: ({ row }) => <Text lineClamp="1">{row.original.description || '—'}</Text>,
       }),
-      columnHelper.accessor('service_types', {
-        header: text.list.table.serviceTypes,
+      columnHelper.accessor((row) => row.service_type?.name ?? '', {
+        id: 'service_type',
+        header: text.list.table.serviceType,
         cell: ({ row }) =>
-          row.original.service_types.length ? (
-            <Flex gap="6px" wrap="wrap">
-              {row.original.service_types.map((type) => (
-                <Badge key={type.uuid} label={type.name} variant="neutral" />
-              ))}
-            </Flex>
+          row.original.service_type ? (
+            <Text lineClamp="1">{row.original.service_type.name}</Text>
           ) : (
-            <Text color="fg.muted">{text.list.table.noTypes}</Text>
+            <Text color="fg.muted">{text.list.table.noType}</Text>
           ),
+      }),
+      columnHelper.accessor('vl_hectare', {
+        header: text.list.table.vlHectare,
+        cell: ({ row }) => <Text fontWeight="medium">{formatCurrencyBRL(Number(row.original.vl_hectare) || 0)}</Text>,
+        meta: styleColumTable.md,
+      }),
+      columnHelper.accessor('type', {
+        header: text.list.table.costType,
+        cell: ({ row }) => <Text>{costTypeLabel[row.original.type] ?? row.original.type_label}</Text>,
+        meta: styleColumTable.md,
       }),
       columnHelper.accessor('is_enabled', {
         header: text.list.table.status,

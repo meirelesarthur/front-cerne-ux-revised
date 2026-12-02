@@ -53,7 +53,7 @@ export const navDescriptions: Record<string, string> = {
   // Cadastros Base › Agrícolas
   'cad-agr-ope': 'Grupos de serviço da lavoura, como pulverização.',
   'cad-agr-tpserv': 'O que o Apontamento pede de cada tipo de serviço e se a compra gera execução.',
-  'cad-agr-serv': 'Serviços simples, ligados a um ou mais tipos de serviço.',
+  'cad-agr-serv': 'Serviços com valor por hectare e tipo de custo, cada um de um tipo de serviço.',
   'cad-agr-ati': 'Serviços de cada operação usados no apontamento.',
   'cad-agr-cul': 'Culturas e variedades plantadas.',
   'cad-agr-cic': 'Ciclos de produção de cada cultura.',
@@ -88,7 +88,7 @@ export const navDescriptions: Record<string, string> = {
   // Cadastros Base › Gerais
   'cad-ger-cid': 'Cidades usadas nos endereços.',
   'cad-ger-est': 'Estados usados nos endereços.',
-  'cad-ger-svc': 'Serviços usados nas notas de serviço.',
+  'cad-ger-svc': 'Despesas de serviço usadas nas notas de serviço.',
   'cad-ger-rev': 'Desfazer lançamentos já gravados.',
   'cad-ger-par': 'Ajustes gerais de funcionamento do sistema.',
   // Administrativo › Suprimentos

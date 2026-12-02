@@ -83,6 +83,7 @@ export const languageSidebar: Sidebar = {
     'cad-ben-dep': 'Depreciación Mensual',
     'cad-ben-pre': 'Previsión de Depreciación',
     'cad-gerais': 'Generales',
+    'cad-ger-svc': 'Gastos de Servicio',
     'cad-ger-par': 'Parametrizaciones del Sistema',
     administrativo: 'Administrativo',
     'adm-suprimentos': 'Suministros',

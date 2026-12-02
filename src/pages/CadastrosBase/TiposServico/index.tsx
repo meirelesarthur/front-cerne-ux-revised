@@ -1,11 +1,13 @@
 // src/pages/CadastrosBase/TiposServico/index.tsx
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (27/11/2026, não portar) — lista de TIPOS DE SERVIÇO (o antigo cadastro de Operações).
-// Rota: /cadastros-base/tipos-de-servico (só com `PURCHASE_ORDER_PROTOTYPE`; permissões `operations_*`).
+// PROTÓTIPO (27/11/2026, revisto em 02/12/2026; não portar) — lista de TIPOS DE SERVIÇO (o antigo
+// cadastro de Operações). Rota: /cadastros-base/tipos-de-servico (só com `PURCHASE_ORDER_PROTOTYPE`;
+// permissões `service-types_*`, como no front oficial).
 //
-// Mesma estrutura da lista de Operações (CadastrosBase/Operacoes/index.tsx): colunas Nome, Agrupador,
-// Ordem e Status, mais "Uso" e "Gera execução"; busca, Filtros, paginação de 10 em 10 e ações por linha
-// (editar e excluir com confirmação). Os dados vêm do simulador (`/prototype/service-types`).
+// Colunas do oficial (Nome, Agrupador, Ordem, Status) mais "Serviços" (quantos estão ligados ao tipo) e
+// "Gera execução"; o "Uso" saiu (decisão do dono de 02/12/2026). Busca, Filtros, paginação de 10 em 10 e
+// ações por linha. Excluir um tipo com Serviço ligado é bloqueado (aviso na tela e 422 no simulador, como
+// a API oficial). Os dados vêm do simulador (`/prototype/service-types`).
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
@@ -39,6 +41,7 @@ import { styleColumTable } from '@/utils/style-colum-table';
 import { serviceQueryKey } from '../ServicosAgricolas/serviceService';
 import { FilterSideTiposServico } from './FilterSideTiposServico';
 import { HeaderTable } from './HeaderTable';
+import { canDeleteServiceType } from './serviceTypeParams';
 import { SERVICE_TYPES_ROUTE } from './serviceTypeRoutes';
 import {
   deleteServiceType,
@@ -48,7 +51,7 @@ import {
   serviceTypeQueryKey,
 } from './serviceTypeService';
 
-// Colunas curtas (Uso, Gera execução, Status): deixam espaço para Nome e Agrupador.
+// Colunas curtas (Serviços, Gera execução, Status): deixam espaço para Nome e Agrupador.
 const NARROW_COLUMN = { style: { width: 120 } } as const;
 
 export default function TiposServicoList() {
@@ -57,9 +60,9 @@ export default function TiposServicoList() {
   const { can } = usePermissions();
   const text = languageGB.serviceTypes.serviceType;
 
-  const canEdit = can('operations_edit');
-  const canDelete = can('operations_delete');
-  const canCreate = can('operations_create');
+  const canEdit = can('service-types_edit');
+  const canDelete = can('service-types_delete');
+  const canCreate = can('service-types_create');
 
   const defaultQueryOptions = useMemo(
     () => ({ pageSize: 10, storageKey: 'CadastrosBaseTiposServico' + serviceTypeQueryKey.list }),
@@ -83,6 +86,8 @@ export default function TiposServicoList() {
 
   const [toDelete, setToDelete] = useState<ServiceTypeListItem | null>(null);
   const { open: isOpenDelete, onOpen: onOpenDelete, onClose: onCloseDelete } = useDisclosure();
+  // Tipo com Serviço ligado não pode ser excluído: abre o aviso no lugar da confirmação.
+  const [blockedDelete, setBlockedDelete] = useState<ServiceTypeListItem | null>(null);
 
   const typesList = useCustomGridQuery<ServiceTypeListItem, ServiceTypeFilter>({
     asyncFunction: listServiceTypes,
@@ -98,7 +103,8 @@ export default function TiposServicoList() {
     queryKey: serviceTypeQueryKey.list,
     queryKey2: serviceTypeQueryKey.options,
     queryKey3: serviceQueryKey.list,
-    // `useRequest` não tem variante "delete"; "update" é a convenção das listas atuais.
+    // `useRequest` não tem variante "delete"; "update" é a convenção das listas atuais. O 422 de tipo com
+    // Serviço ligado (corrida com outra aba) aparece no aviso de erro padrão.
     typesRequest: 'update',
     entityName: text.singularLabel,
     personalizedMessage: text.list.deletedToast,
@@ -130,17 +136,9 @@ export default function TiposServicoList() {
         cell: ({ row }) => <Text>{row.original.order}</Text>,
         meta: styleColumTable.sm,
       }),
-      columnHelper.accessor('use', {
-        header: text.list.table.use,
-        cell: ({ row }) => (
-          <Text>
-            {row.original.use === 'agricultura'
-              ? text.useOptions.agriculture
-              : row.original.use === 'pecuaria'
-                ? text.useOptions.livestock
-                : text.useOptions.both}
-          </Text>
-        ),
+      columnHelper.accessor('services_count', {
+        header: text.list.table.services,
+        cell: ({ row }) => <Text>{row.original.services_count}</Text>,
         meta: NARROW_COLUMN,
       }),
       columnHelper.accessor('generates_execution', {
@@ -174,6 +172,10 @@ export default function TiposServicoList() {
                 <Actions.Item
                   icon={<Icon as={FiTrash2} />}
                   onClick={() => {
+                    if (!canDeleteServiceType(row.original.services_count)) {
+                      setBlockedDelete(row.original);
+                      return;
+                    }
                     setToDelete(row.original);
                     onOpenDelete();
                   }}
@@ -255,6 +257,26 @@ export default function TiposServicoList() {
         onConfirm={() => toDelete && deleteMutation.mutate({ uuid: toDelete.uuid })}
         isLoading={isDeleting}
         itemName={toDelete?.name}
+      />
+
+      <DeleteConfirmDialog
+        isOpen={!!blockedDelete}
+        onClose={() => setBlockedDelete(null)}
+        onConfirm={() => setBlockedDelete(null)}
+        title={text.list.deleteBlocked.title}
+        description={
+          blockedDelete
+            ? (blockedDelete.services_count === 1
+                ? text.list.deleteBlocked.descriptionOne
+                : text.list.deleteBlocked.description
+              )
+                .replace('{name}', blockedDelete.name)
+                .replace('{count}', String(blockedDelete.services_count))
+            : undefined
+        }
+        confirmButtonText={text.list.deleteBlocked.confirm}
+        hideQuestionMark
+        tone="info"
       />
     </ContainerGrid>
   );

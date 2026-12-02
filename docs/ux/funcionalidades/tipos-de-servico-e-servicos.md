@@ -1,124 +1,226 @@
 # Tipos de serviço e Serviços (cadastros)
 
-Atualizado em 27/11/2026 · Status: protótipo (não portar)
+Atualizado em 02/12/2026 · Status: protótipo (não portar) + Apontamento real (portar)
 
-Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (decisão de
-26/11 e tabela de parâmetros), [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (Apontamento, Web × App)
+Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (decisões
+de 24 e 26/11 e mapa de impacto), [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (Apontamento,
+Web × App), [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano em ondas)
 
-> Tela de apresentação, só com dados de demonstração. Tudo é guardado na memória do navegador: recarregar a página
-> volta ao início. Nada vai para a API e nada disso deve ser portado enquanto o backend não existir.
+> As telas de cadastro são de apresentação, só com dados de demonstração: tudo fica na memória do navegador e
+> recarregar a página volta ao início. O que é **proposta para a API** está marcado. A mudança do **Apontamento**
+> (campos `service_type_uuid` e `service_uuid`) é código real e vale para o front oficial, que já faz o mesmo.
 
 ## Regras vigentes
 
-- **26/11 (dono) — "Tipos de serviço" e "Serviços" nascem de Operações e Atividades.** API, tabelas e permissões
-  seguem com os nomes antigos (`operations_*`, `activities_*`). **Atualizado em 27/11:** a tela de Operação continua
-  existindo, sem alteração (ver abaixo).
-- **26/11 — O Tipo de serviço guarda todos os parâmetros do Apontamento** e o "Gera execução". O **Serviço** é só
-  nome, descrição e situação (ativo ou inativo).
-- **26/11 — Um Serviço pode estar em vários Tipos de serviço** (muitos-para-muitos). Na tela do Serviço, escolher ao
-  menos um tipo é obrigatório.
-- **27/11 — Tela do Tipo de serviço:** a linha de cima é a de hoje (Nome, Descrição, Ordem somente leitura, Status,
-  Agrupador). Abaixo vêm as seções "O que o Apontamento pede", "Lançamentos obrigatórios", "Execução" e a prévia
-  "Como fica o Apontamento".
-- **27/11 — Regras de tela do formulário do Tipo de serviço:**
-  - "Exige lote" só vale quando o Uso é Pecuária ou Ambos; "Exige safra", "Exige cultura" e "Exige área utilizada" só
-    quando o Uso é Agricultura ou Ambos. O que não se aplica fica desligado e travado, com a explicação ao lado.
-  - Ao trocar o Uso, o que deixou de se aplicar é desligado sozinho.
-  - Texto máximo não pode ser menor que o mínimo (máximo 0 quer dizer sem limite). Fotos e textos nunca negativos.
-  - "Salvar" fica travado enquanto houver erro nesses números.
-- **27/11 — "Gera execução" tem Sim e Não explicados na própria tela:** Sim, o serviço comprado por Ordem de compra
-  desse tipo gera a execução (Apontamento) ao ser recebido; Não, a Ordem só registra a compra e o custo.
-- **27/11 — A prévia "Como fica o Apontamento"** lista o que será pedido com os parâmetros marcados (safra, cultura,
-  lote, área, lançamentos, produção, ocorrência, assinatura, fotos, tamanho do texto, aviso). Muda na hora; o que não se
-  aplica ao Uso não aparece. "Gera execução" não muda o Apontamento, só a compra.
-- **27/11 — A lista de Tipos de serviço** mantém as colunas de hoje (Nome, Agrupador, Ordem, Status) e ganha **Uso** e
-  **Gera execução**. Filtros: uso, agrupador, status e Gera execução. A lista de **Serviços** mostra Nome, Descrição,
-  Tipos de serviço (etiquetas) e Status, com filtro por tipo de serviço e status.
-- **27/11 — "Valor/Hectare" e "Tipo (À Definir)" saíram do Serviço** (decisão: só descrição e situação). Ver "A fazer".
-- **27/11 (dono) — "Operação" continua existindo, como era antes** (tela, menu e lógica intactos); será alterada
-  depois. Tipos de serviço e Serviços não a desfazem: com o protótipo ligado, o menu Agrícolas mostra "Operações"
-  junto de "Tipos de Serviço" e "Serviços" ("Serviços" ocupa o lugar de "Atividades"). Sem o protótipo, o menu fica
-  como estava.
-- **27/11 — Caminho provisório dos Serviços:** `/cadastros-base/servicos-agricolas`, porque
-  `/cadastros-base/servicos` já é de outro cadastro (Gerais › Serviços).
-- **Número da Ordem (referência do dono):** automático e somente leitura, como no cadastro de hoje (próximo número
-  livre; na edição mantém o que já tem).
+**Referência oficial (esteira 115, 25-26/11/2026, sem decisão pendente):** a API e o front oficiais renomearam
+`operations` para **Tipos de serviço** (`service_types`, rota `/service-types`, permissões `service-types_*`, tela
+`/cadastros-base/tipos-de-servico`) e `activities` para **Serviços** (`services`, rota `/services`, permissões
+`services_*`, tela `/cadastros-base/servicos`). O antigo Gerais › "Serviços" virou **"Despesas de Serviço"**
+(`/cadastros-base/despesas-de-servico`). As rotas `/operations*` e `/activities*` saíram da API.
+
+**Decisões do dono de 02/12/2026**
+
+- **02/12 — A "Operação" agrícola virou Tipos de serviço e sai do menu.** Com o protótipo ligado, o menu Agrícolas
+  mostra só "Tipos de Serviço" e "Serviços". `/cadastros-base/operacoes` deixa de abrir a tela agrícola antiga e fica
+  **livre** (sem redirecionamento), porque vai ser das Operações fiscais. `/cadastros-base/atividades` redireciona
+  para Serviços. Sem o protótipo, menu e rotas ficam como estavam.
+- **02/12 — Um Tipo de serviço por Serviço; um Tipo tem N Serviços** (1:N, como o oficial). O Serviço tem um
+  `service_type_uuid` único e obrigatório. O Tipo de serviço mostra, só para leitura, quantos e quais Serviços tem
+  (coluna "Serviços" na lista e seção "Serviços deste tipo" na edição). Para ligar ou desligar, edita-se o Serviço.
+- **02/12 — O "Uso" sai do Tipo de serviço** (campo, coluna, filtro, regras e textos), como na API oficial, que grava
+  `use = 1` (Ambos) e não lê mais o campo. As regras que dependiam do Uso **deixam de existir** (ver "O que mudou").
+- **02/12 — Valor/Hectare e Tipo de custo ficam no Serviço**, obrigatórios como no oficial: Valor/Hectare `>= 0`
+  (zero vale) e Tipo de custo **Custeio, Investimento ou À Definir** (padrão À Definir). A lista mostra os dois e
+  filtra por Tipo de custo.
+- **02/12 — Os parâmetros do Apontamento e o "Gera execução" ficam no Tipo de serviço** (como já estavam; a decisão
+  fala em 16; no protótipo, sem o Uso, são 14 parâmetros do Apontamento mais o "Gera execução"). Isso
+  **substitui o item 4 da DEC-003** ("os parâmetros ficam no Serviço", 24/11). Esses campos são **proposta para a
+  API**: o oficial ainda não os tem.
+
+**Alinhamento com o oficial (02/12)**
+
+- **Caminhos:** Tipos de serviço em `/cadastros-base/tipos-de-servico`; Serviços em `/cadastros-base/servicos` (o
+  caminho provisório `/cadastros-base/servicos-agricolas` redireciona). Com o protótipo, o antigo Gerais › "Serviços"
+  passa a **"Despesas de Serviço"** em `/cadastros-base/despesas-de-servico`; o caminho antigo dele
+  (`/cadastros-base/servicos`) colide com o dos Serviços e por isso **não** redireciona. Os textos da tela e do menu
+  já dizem "Despesas de Serviço" com ou sem o protótipo, como no oficial.
+- **Permissões:** `service-types_view/create/edit/delete` e `services_view/create/edit/delete`, como no oficial
+  (`service-types_*` foi acrescentado ao `permissionsCatalog.json`; `services_*` já existia). "Despesas de Serviço"
+  segue com `service_view` (o oficial usa `service-expenses_*`; ver "A fazer").
+- **Limites:** Tipo de serviço Nome 30 e Descrição 50; Serviço Nome 50 e Descrição 50 (`ServiceTypeRequest` e
+  `ServiceRequest`).
+- **Exclusão:** Tipo de serviço com Serviço ligado **não pode ser excluído** (como `DeleteServiceTypeAction`). A
+  lista abre um aviso ("Não é possível excluir…") no lugar da confirmação, e o simulador responde 422 se a exclusão
+  chegar mesmo assim.
+- **Serviço usado em lançamentos não troca de Tipo de serviço** (como `AssertServiceTypeChangeAllowedAction`): o
+  simulador responde 422 no campo `service_type_uuid` com a mensagem da API, e ela aparece no próprio campo.
+- **Contrato do simulador no formato do oficial:** `ServiceTypeResource` (id, uuid, name, description, is_enabled,
+  order, grouper_id, grouper_uuid, grouper_name) e `ServiceResource` (uuid, name, description, is_enabled,
+  vl_hectare, type, type_label, service_type_uuid, service_type, created_at, updated_at); mais, no Tipo, os
+  parâmetros do protótipo e `services_count` (proposta). Caminhos do cadastro: `/prototype/service-types` e
+  `/prototype/services` (não colidem com a API real quando ela atende primeiro).
+- **Apontamento (código real):** envia e lê `service_type_uuid`/`service_uuid` (`service_type`/`service` na
+  resposta) e mostra "Tipo de serviço" e "Serviço", nos 3 idiomas, como o front oficial
+  (`AppropriationHeaderFields.tsx` e `AppropriationRules.php`). O seletor de Serviço filtra pelo
+  `service_type_uuid` do Tipo escolhido (antes, `operation_id` numérico).
+
+**Regras de 27/11 que continuam**
+
+- Tela do Tipo de serviço: linha de cima com Nome, Descrição, Ordem (automática, somente leitura), Status e
+  Agrupador; abaixo, "O que o Apontamento pede", "Lançamentos obrigatórios", "Execução" e a prévia "Como fica o
+  Apontamento".
+- Texto máximo não pode ser menor que o mínimo (máximo 0 = sem limite); fotos e textos nunca negativos; "Salvar"
+  trava enquanto houver erro nesses números.
+- "Gera execução": Sim, o serviço comprado por Ordem de compra desse tipo gera a execução (Apontamento) ao ser
+  recebido; Não, a Ordem só registra a compra e o custo. Não muda o Apontamento.
+- A prévia "Como fica o Apontamento" lista o que será pedido com os parâmetros marcados e muda na hora.
+- Número da Ordem automático e somente leitura (próximo número livre; na edição mantém o que tem).
+
+**Regras substituídas**
+
+- ~~**26/11 — Um Serviço pode estar em vários Tipos de serviço** (muitos-para-muitos).~~ Substituída em 02/12 (1:N).
+- ~~**27/11 — "Exige lote" só com Uso Pecuária ou Ambos; safra, cultura e área só com Agricultura ou Ambos; ao trocar
+  o Uso, o que deixou de se aplicar é desligado sozinho.**~~ Substituída em 02/12 (o Uso saiu).
+- ~~**27/11 — "Valor/Hectare" e "Tipo (À Definir)" saíram do Serviço** (só descrição e situação).~~ Substituída em
+  02/12 (voltam, obrigatórios).
+- ~~**27/11 (dono) — "Operação" continua existindo, ao lado de Tipos de serviço e Serviços.**~~ Substituída em 02/12
+  (sai do menu com o protótipo).
+- ~~**27/11 — Caminho provisório dos Serviços: `/cadastros-base/servicos-agricolas`.**~~ Substituída em 02/12
+  (`/cadastros-base/servicos`, como no oficial).
+- ~~**26/11 — API, tabelas e permissões seguem com os nomes antigos** (`operations_*`, `activities_*`).~~ Superada
+  pela esteira 115 do oficial (25-26/11): tudo foi renomeado.
+- ~~**24/11 — Os parâmetros ficam no Serviço** (DEC-003, item 4).~~ Substituída em 26/11 e confirmada em 02/12.
 
 ## O que mudou
 
-### Telas de cadastro (protótipo, não portar, 27/11)
+### Regras que dependiam do Uso (02/12)
 
-- Lista e formulário de **Tipos de serviço** (`/cadastros-base/tipos-de-servico`, `/novo`, `/:uuid`).
-- Lista e formulário de **Serviços** (`/cadastros-base/servicos-agricolas`, `/novo`, `/:uuid`).
-- Permissões das telas antigas: `operations_view/create/edit/delete` para os Tipos de serviço e
-  `activities_view/create/edit/delete` para os Serviços.
-- Simulador com 14 Tipos de serviço e 28 Serviços de exemplo (nomes fictícios), com criar, editar e excluir em
-  memória (`src/mocks/dev-api/handlers/serviceTypesDemo.ts`, caminhos `/prototype/service-types` e
-  `/prototype/services`).
-- Textos nos três idiomas (`serviceTypes`) e itens de menu `cad-agr-tpserv` e `cad-agr-serv`, com descrição.
-- Lógica pura dos parâmetros, com teste: `src/pages/CadastrosBase/TiposServico/serviceTypeParams.ts` (uso x campos,
-  validação dos números e prévia do Apontamento).
-- As telas antigas de Operações e Atividades **não foram alteradas**, nem a lógica do Apontamento.
+| Regra de 27/11 (com Uso) | Agora (sem Uso) |
+|---|---|
+| Uso Pecuária travava e desligava safra, cultura e área utilizada | Nada é travado: os quatro interruptores ficam livres |
+| Uso Agricultura travava e desligava "Exige lote" | Idem |
+| Trocar o Uso desligava sozinho o que deixava de valer | Não existe mais (não há o que trocar) |
+| A prévia escondia o que não se aplicava ao Uso | A prévia mostra tudo o que está marcado |
+| Lista e filtros tinham "Uso" | Saíram; a lista ganhou a coluna "Serviços" |
+
+O critério passa a ser o **próprio parâmetro**: quem marca "Exige lote" diz que o serviço é de pecuária; quem marca
+safra, cultura ou área, que é de lavoura (os textos de ajuda dizem isso). Equivale ao antigo "Ambos", que é o que a
+API grava. `serviceTypeParams.ts` perdeu `use`, `fieldAppliesToUse` e `normalizeParamsForUse` e ganhou
+`SERVICE_TYPE_LIMITS` e `canDeleteServiceType`.
+
+### Cadastros (protótipo, não portar)
+
+- **Tipos de serviço** (`src/pages/CadastrosBase/TiposServico/**`): sem Uso; limites 30/50; permissões
+  `service-types_*`; coluna "Serviços" (quantos estão ligados); aviso de exclusão bloqueada; seção "Serviços deste
+  tipo" (só leitura) na edição; tipos no formato de `ServiceTypeResource` (`src/@types/v2/ServiceTypes`).
+- **Serviços** (`src/pages/CadastrosBase/ServicosAgricolas/**`, pasta com o nome antigo): rota
+  `/cadastros-base/servicos`; um Tipo de serviço (seleção única, obrigatória; o tipo atual aparece mesmo inativo);
+  Valor/Hectare (campo monetário) e Tipo de custo; limites 50/50; permissões `services_*`; lista com Tipo de serviço,
+  Valor/Hectare e Tipo de custo; filtro por Tipo de custo; 422 do servidor mostrado no campo. Regras puras com teste
+  em `serviceRules.ts`.
+- **Simulador** (`src/mocks/dev-api/handlers/serviceTypesDemo.ts`): 15 Tipos de serviço (o novo "Irrigação" não
+  tem serviço e pode ser excluído) e 28 Serviços, cada um com um tipo, valor por hectare e tipo de custo; 5 deles
+  marcados como já usados em lançamentos (ex.: "Aplicação de herbicida"). Responde também, só leitura, os caminhos
+  oficiais `GET /service-types` e `GET /services` (filtro `service_type_uuid`) para o Apontamento, sempre que os
+  mocks estão ligados (o mock sintético ainda não conhece esses caminhos).
+- **Menu e rotas** (`navigationTree.ts`, `navigationPermissions.ts`, `router/index.tsx`): `cad-agr-ope` e
+  `cad-agr-ati` saem com o protótipo; `cad-agr-tpserv` e `cad-agr-serv` nos caminhos do oficial;
+  `/cadastros-base/atividades/*` e `/cadastros-base/servicos-agricolas/*` redirecionam para Serviços;
+  `/cadastros-base/operacoes` fica sem rota com o protótipo.
+- **Despesas de Serviço** (`src/pages/BaseRegistrations/ServiceExpenses/**`): textos "Despesas de Serviço" nos 3
+  idiomas (como o oficial), item `cad-ger-svc` com rótulo traduzido, e caminho por `serviceExpenseRoutes.ts`
+  (`/cadastros-base/despesas-de-servico` com o protótipo; `/cadastros-base/servicos` sem). Ao portar, use só o
+  caminho do oficial.
+
+### Apontamento (código real, portar)
+
+- `AppropriationHeaderFields.tsx`, `CreateOrUpdateAppropriation.tsx`, `FinishAppropriation.tsx`,
+  `AppropriationDetalhe.tsx`, `appropriation-form-mapper.ts`, `appropriation-service.ts`, `appropriation-schema.ts` e
+  `@types/v2/Appropriations`: `operation_uuid`/`activity_uuid` viram `service_type_uuid`/`service_uuid`;
+  `operation`/`activity` da resposta viram `service_type`/`service`.
+- Seletores lendo a API nova: `src/services/v2/ServiceTypes/service-type-service.ts` (`listServiceTypes`) e
+  `src/services/v2/Services/service-service.ts` (`listServices`), iguais aos do oficial (só a leitura).
+- Rótulos "Tipo de serviço" e "Serviço" (e "Buscar tipo de serviço"/"Buscar serviço") nos 3 idiomas
+  (`languageAppropriations.ts`; chaves `operation`/`activity` mantidas, como no oficial).
+- Teste: `appropriation-service-type-fields.test.ts` (envio, leitura, seletores e textos).
 
 ## Como validar
 
 Subir o front em modo demonstração (`VITE_DEMO_MODE=true` ou `VITE_DEV_MOCKS=true`) e entrar com o login de teste.
 
+**Menu e rotas**
+
+1. Cadastros Base › Agrícolas: só "Tipos de Serviço" e "Serviços" (sem "Operações" nem "Atividades"). Gerais:
+   "Despesas de Serviço".
+2. Abrir `/cadastros-base/operacoes`: não aparece a tela agrícola antiga. `/cadastros-base/atividades` e
+   `/cadastros-base/servicos-agricolas` levam a Serviços. "Despesas de Serviço" abre em
+   `/cadastros-base/despesas-de-servico`, com o título "Despesas de Serviço"; "Novo" e editar ficam nesse caminho.
+
 **Tipos de serviço**
 
-1. Menu Cadastros Base › Agrícolas: aparecem "Operações", "Tipos de Serviço" e "Serviços" (sem "Atividades").
-2. Abrir Tipos de Serviço: 14 linhas, 10 por página, 2 páginas, colunas Nome, Agrupador, Ordem, Uso, Gera execução e
-   Status.
-3. Buscar por "plantio"; abrir Filtros e filtrar por "Gera execução = Não": devem sobrar Armazenagem, Construção
-   Instalações e Manutenção Instalações.
-4. "Novo(a)": Ordem vem preenchida (22) e travada. Escolher Uso = Pecuária: safra, cultura e área ficam travadas e
-   desligadas; lote fica livre. Ligar "Insumos" e ver a prévia mudar.
-5. Texto mínimo 50 e máximo 20: aparece o erro e "Salvar" trava; corrigir e salvar. O tipo novo aparece na lista.
-6. Editar "Pulverização": abre com os parâmetros de exemplo (safra, cultura, área, ocorrência, avisar, máquinas e
-   insumos) e a prévia mostra a lista deles.
-7. Excluir um tipo pelo menu da linha: pede confirmação.
+1. 15 linhas, 10 por página; colunas Nome, Agrupador, Ordem, Serviços, Gera execução e Status. Sem "Uso" na lista
+   nem nos Filtros.
+2. Filtrar "Gera execução = Não": Armazenagem, Construção Instalações e Manutenção Instalações.
+3. "Novo(a)": Ordem 23 e travada; Nome aceita até 30 caracteres. Ligar "Exige lote" e "Exige safra" juntos: nenhum
+   trava; a prévia mostra os dois. Texto mínimo 50 e máximo 20: erro e "Salvar" trava.
+4. Editar "Pulverização": "Serviços deste tipo" mostra 3 serviços (aplicação de herbicida, fungicida e inseticida).
+5. Excluir "Pulverização": aparece "Não é possível excluir" com a contagem. Excluir "Irrigação": pede confirmação e
+   exclui.
 
 **Serviços**
 
-1. Abrir Serviços: Nome, Descrição, Tipos de serviço (etiquetas, alguns com mais de uma) e Status; 28 linhas.
-2. Filtrar por tipo de serviço "Pulverização": só os serviços ligados a ele.
-3. "Novo(a)": digitar o nome e tentar salvar sem tipo: aparece "Escolha ao menos um tipo de serviço". Marcar dois tipos e
-   salvar.
-4. Editar e excluir (com confirmação) pelo menu da linha.
+1. 28 linhas; colunas Nome, Descrição, Tipo de serviço, Valor/Hectare (R$), Tipo de custo e Status.
+2. Filtrar por Tipo de custo "Investimento": Calagem, Construção de curral, Destocamento, Enleiramento e
+   Terraceamento.
+3. "Novo(a)": Tipo de custo vem "À Definir" e Valor/Hectare R$ 0,00. Salvar sem Tipo de serviço: "Escolha o tipo
+   de serviço". Escolher um tipo e salvar; a contagem do tipo sobe na lista de Tipos.
+4. Editar "Aplicação de herbicida" e trocar o Tipo de serviço: ao salvar, o campo mostra "O serviço já foi usado em
+   lançamentos e não pode mudar de tipo de serviço." Trocar o tipo de "Capina manual" funciona.
 
-Teste automático: `npx vitest run src/pages/CadastrosBase/TiposServico src/config`.
+**Apontamento**
+
+1. Novo Apontamento: os campos se chamam "Tipo de serviço" e "Serviço"; escolher "Pulverização" e abrir "Serviço":
+   só os 3 serviços dele. Trocar o tipo limpa o Serviço.
+2. Na rede, o envio leva `service_type_uuid` e `service_uuid` (sem `operation_uuid`/`activity_uuid`).
+
+Testes automáticos: `npx vitest run src/pages/CadastrosBase/TiposServico src/pages/CadastrosBase/ServicosAgricolas
+src/pages/Operacional/Appropriations src/config`.
 
 ## A fazer
 
-- [ ] **Backend:** colunas de parâmetro em `operations` (ou tabela `operation_settings` 1:1), com o "Gera execução";
-  `activities` só com descrição e situação; devolver os parâmetros nas opções e na sincronização do app
-  (`AppropriationsPullResource` e recursos de cadastro). Contrato real no lugar de `/prototype/*`.
-- [ ] **Apontamento (web) lendo os parâmetros** do Tipo de serviço escolhido no par "Tipo de serviço · Serviço", no
-  lugar das regras fixas no código (ex.: área utilizada obrigatória).
+- [ ] **Backend:** parâmetros do Apontamento e "Gera execução" em `service_types` (ou `service_type_settings` 1:1),
+  devolvidos nas opções e na sincronização do app (`AppropriationsPullResource`); `services_count` (ou lista) no
+  recurso do Tipo, se a tela mantiver a coluna. Hoje só existem no simulador.
+- [ ] **Apontamento (web) lendo os parâmetros** do Tipo de serviço escolhido, no lugar das regras fixas no código (ex.:
+  área utilizada obrigatória).
 - [ ] **App lendo os parâmetros:** baixar na sincronização e aplicar a mesma regra offline; validar no
-  `AppropriationRules` e no `AppropriationSyncHandler` para o app não gravar o que a API recusa.
-- [ ] **Ordem de compra do tipo Serviço** usa o campo "Serviço" ("Tipo de serviço · Serviço") e, no recebimento, gera a
-  execução só quando o tipo tiver "Gera execução = Sim" (rever com a despesa que hoje já cria Apontamento, para não
-  gerar em dobro).
-- [ ] **Valor/Hectare e Tipo (À Definir) saíram do Serviço: confirmar.** Hoje o Serviço antigo tem os dois; conferir
-  se algum relatório, custo por hectare ou integração depende deles antes de apagar de vez (backend e dados
-  existentes).
-- [ ] **Nome definitivo do caminho dos Serviços** (hoje provisório `servicos-agricolas`) e conflito do nome
-  "Serviços" com Gerais › Serviços.
-- [ ] **Excluir Tipo de serviço com Serviços ligados:** no protótipo só tira a ligação; definir a regra real (bloquear,
-  como a Operação ligada a Atividade hoje, ou só desligar).
-- [ ] Portar para o front oficial só depois da API (o simulador, as rotas do protótipo e o menu condicional não vão).
+  `AppropriationRules` e no `AppropriationSyncHandler`.
+- [ ] **Ordem de compra do tipo Serviço** com o campo "Serviço" e, no recebimento, execução só quando o tipo tiver "Gera
+  execução = Sim" (rever com a despesa que já cria Apontamento, para não gerar em dobro).
+- [ ] **Portar para o front oficial** só o que é real: o Apontamento já está igual ao oficial; as telas de cadastro, o
+  simulador, as rotas condicionais e o menu condicional não vão. `serviceExpenseRoutes.ts` vira o caminho fixo do
+  oficial.
+- [ ] **Outras telas deste repo ainda com `operation_uuid`/`activity_uuid` e `/operations`/`/activities`** (quebram
+  contra a API atual): Pastagem, Ordem de serviço, Minhas OS, Planejamentos, Rateios, Contas a pagar, Notas de entrada,
+  Áreas e as telas antigas de Operações e Atividades. Fora deste trabalho; alinhar ao oficial em frente própria.
+- [ ] **Despesas de Serviço com `service-expenses_*`**, como no oficial (hoje `service_view`, que o oficial não tem
+  mais no catálogo).
+- [ ] **Mock sintético:** regenerar `generated/schemas.json` (`node scripts/dev-mocks/extract-schemas.mjs`) para conhecer
+  os serviços novos; até lá, o simulador do protótipo atende `/service-types` e `/services`.
 
 ### Pendências de decisão
 
-- Quando um Serviço está em vários Tipos de serviço, vale o parâmetro do tipo escolhido no par "Tipo de serviço ·
-  Serviço" (já decidido); falta decidir o que fazer com apontamentos antigos, que ficam sem esse par.
-- Limites de tamanho de Nome (60) e Descrição (120) no protótipo são maiores que os de hoje (30 e 50): confirmar.
-- "Exige ocorrência ou ação corretiva": confirmar se é um interruptor só ou dois.
+- Com o Uso fora, nada impede marcar "Exige lote" junto de safra, cultura ou área (antes, o Uso "Ambos" também
+  permitia). Decidir se a tela deve avisar ou impedir essa combinação.
+- "Exige ocorrência ou ação corretiva": um interruptor só ou dois.
 - Se o aviso "Avisar ao concluir" precisa dizer para quem (pessoa, e-mail, grupo).
+- Apontamentos antigos sem Tipo de serviço gravado: a API completa com o tipo do Serviço quando não vem (D-N2 da
+  UT-001008); confirmar se a tela deve mostrar esse tipo completado.
 
 ## Registro de edições
 
 | Data | Commit | O que mudou |
 |---|---|---|
-| 27/11/2026 | (este commit) | Protótipo das telas de Tipos de serviço e Serviços, simulador, menu condicional, textos nos 3 idiomas e este doc |
+| 27/11/2026 | `250c2a5` | Protótipo das telas de Tipos de serviço e Serviços, simulador, menu condicional, textos nos 3 idiomas e este doc |
+| 27/11/2026 | `73e8088`, `3ac7720` | Operação continua no menu, ao lado de Tipos de serviço e Serviços |
+| 02/12/2026 | (este commit) | Decisões do dono de 02/12 (Operação agrícola fora do menu e da rota; 1:N; Uso fora; Valor/Hectare e Tipo de custo no Serviço; parâmetros no Tipo substituem o item 4 da DEC-003) e alinhamento com o oficial (caminhos, `service-types_*`/`services_*`, limites, exclusão bloqueada, contrato do simulador, "Despesas de Serviço"); Apontamento enviando e lendo `service_type_uuid`/`service_uuid` |

@@ -234,10 +234,10 @@ export default function AppropriationDetalhe() {
               <InfoField label={text.form.fields.code} value={item?.code ?? noData} />
               <InfoField label={text.form.fields.date} value={item?.date ?? noData} />
               <InfoField label={text.form.fields.area} value={item?.area?.description ?? noData} />
-              <InfoField label={text.form.fields.activity} value={item?.activity?.name ?? noData} />
+              <InfoField label={text.form.fields.activity} value={item?.service?.name ?? noData} />
               <InfoField
                 label={text.form.fields.operation}
-                value={item?.operation?.name ?? noData}
+                value={item?.service_type?.name ?? noData}
               />
               <InfoField
                 label={text.form.fields.cultivation}

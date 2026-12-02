@@ -1829,13 +1829,13 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
     },
   },
   serviceExpense: {
-    singularLabel: 'Servicio',
-    pluralLabel: 'Servicios',
+    singularLabel: 'Gasto de Servicio',
+    pluralLabel: 'Gastos de Servicio',
     list: {
-      pageTitle: 'Servicios',
+      pageTitle: 'Gastos de Servicio',
       pageSubtitle:
-        'Administre los tipos de servicio utilizados para clasificar gastos accesorios de Cobranza y Transferencia.',
-      deletedToast: 'Servicio eliminado con éxito',
+        'Administre los gastos de servicio utilizados para clasificar gastos accesorios de Cobranza y Transferencia.',
+      deletedToast: 'Gasto de servicio eliminado con éxito',
       table: {
         description: 'Descripción',
         useKg: 'Usa Kg',
@@ -1850,15 +1850,15 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       },
       actions: { edit: 'Editar', delete: 'Eliminar' },
       emptyState: {
-        titleEmpty: 'Ningún servicio registrado.',
-        descriptionEmpty: 'Comience agregando el primer servicio.',
-        titleFiltered: 'Ningún servicio encontrado.',
+        titleEmpty: 'Ningún gasto de servicio registrado.',
+        descriptionEmpty: 'Comience agregando el primer gasto de servicio.',
+        titleFiltered: 'Ningún gasto de servicio encontrado.',
         descriptionFiltered: 'Intente ajustar los filtros o borrar la búsqueda.',
-        cta: 'Agregar Servicio',
+        cta: 'Agregar Gasto de Servicio',
       },
     },
     filter: {
-      title: 'Filtrar servicios',
+      title: 'Filtrar gastos de servicio',
       search: 'Buscar',
       searchPlaceholder: 'Buscar por descripción',
       isEnabled: 'Estado',
@@ -1866,10 +1866,10 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       enabledOptions: { active: 'Activo', inactive: 'Inactivo' },
     },
     form: {
-      title: { create: 'Nuevo Servicio', edit: 'Editar Servicio' },
+      title: { create: 'Nuevo Gasto de Servicio', edit: 'Editar Gasto de Servicio' },
       subtitle: {
-        create: 'Registre un nuevo tipo de servicio.',
-        edit: 'Actualice los datos del servicio.',
+        create: 'Registre un nuevo gasto de servicio.',
+        edit: 'Actualice los datos del gasto de servicio.',
       },
       fields: {
         description: 'Descripción',

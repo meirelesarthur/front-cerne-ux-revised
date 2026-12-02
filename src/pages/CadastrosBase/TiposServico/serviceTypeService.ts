@@ -1,30 +1,32 @@
 // src/pages/CadastrosBase/TiposServico/serviceTypeService.ts
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (27/11/2026, não portar) — chamadas do cadastro de Tipos de serviço.
-// Só existem no simulador (`mocks/dev-api/handlers/serviceTypesDemo.ts`, caminhos
-// `/prototype/service-types`); a API de verdade ainda não existe (as telas antigas
-// continuam em `/operations` e `/activities`, que não mudam).
+// PROTÓTIPO (27/11/2026, revisto em 02/12/2026; não portar) — chamadas do cadastro de Tipos de serviço.
+//
+// A API oficial JÁ tem o cadastro (`/service-types`, esteira 115 de 25-26/11/2026; `/operations*` saiu)
+// e o Apontamento deste repo já lê de lá (`src/services/v2/ServiceTypes/service-type-service.ts`). O que
+// a API ainda NÃO tem são os parâmetros do Apontamento e o "Gera execução" (proposta, decisão do dono de
+// 02/12/2026). Por isso este cadastro fala só com o simulador, em caminhos próprios
+// (`mocks/dev-api/handlers/serviceTypesDemo.ts`, `/prototype/service-types`), que não colidem com a API
+// real quando ela atende primeiro (`VITE_DEV_MOCKS_API_FIRST`).
+//
+// Contrato no formato do oficial (`ServiceTypeResource`: id, uuid, name, description, is_enabled, order,
+// grouper_id, grouper_uuid, grouper_name), mais os parâmetros do protótipo e `services_count`.
 // -----------------------------------------------------------------------------
 
 import api from '@/services/api';
 
 import type { Response, ResponsePagination } from '@/@types/response-api';
+import type { ServiceTypeFilterForm, ServiceTypeListItem as ApiServiceTypeListItem } from '@/@types/v2/ServiceTypes';
 
-import type { ServiceTypeParams, ServiceTypeUse } from './serviceTypeParams';
+import type { ServiceTypeParams } from './serviceTypeParams';
 
-export interface ServiceTypeListItem {
-  uuid: string;
-  name: string;
-  description: string | null;
-  grouper_uuid: string | null;
-  grouper_name: string | null;
-  order: number;
-  is_enabled: boolean;
-  use: ServiceTypeUse;
-  generates_execution: boolean;
+/** Item da lista: o recurso oficial + parâmetros (proposta) + quantos Serviços estão ligados. */
+export interface ServiceTypeListItem extends ApiServiceTypeListItem, ServiceTypeParams {
+  /** Proposta do protótipo (a API não devolve): quantos Serviços têm este Tipo. */
+  services_count: number;
 }
 
-export interface ServiceTypeDetail extends ServiceTypeListItem, ServiceTypeParams {}
+export type ServiceTypeDetail = ServiceTypeListItem;
 
 export interface ServiceTypePayload extends ServiceTypeParams {
   name: string;
@@ -34,11 +36,8 @@ export interface ServiceTypePayload extends ServiceTypeParams {
   order: number;
 }
 
-export interface ServiceTypeFilter {
-  search?: string;
-  use?: ServiceTypeUse;
-  grouper_uuid?: string;
-  is_enabled?: 'true' | 'false';
+export interface ServiceTypeFilter extends ServiceTypeFilterForm {
+  /** Proposta do protótipo: filtra pelo "Gera execução". */
   generates_execution?: 'true' | 'false';
   /** Só para mostrar o nome no filtro; nunca vai à API. */
   grouper_label?: string;
@@ -97,7 +96,6 @@ export async function listServiceTypes(
     page: params.page,
     per_page: params.per_page,
     search: params.search || undefined,
-    use: params.use || undefined,
     grouper_uuid: params.grouper_uuid || undefined,
     is_enabled: params.is_enabled || undefined,
     generates_execution: params.generates_execution || undefined,
@@ -125,12 +123,13 @@ export async function updateServiceType(uuid: string, payload: ServiceTypePayloa
   return data;
 }
 
+/** Recusada (422) quando há Serviço ligado ao tipo, como na API oficial. */
 export async function deleteServiceType(uuid: string) {
   const { data } = await api.V2.delete(`${SERVICE_TYPES_PATH}/${uuid}`);
   return data;
 }
 
-/** Tipos de serviço (nome) para filtro e para o formulário de Serviços. */
+/** Tipos de serviço ativos (nome) para o filtro e o formulário de Serviços. */
 export async function listServiceTypeOptions(): Promise<PrototypeOption[]> {
   const { data } = await api.V2.get<Response<PrototypeOption[]>>(`${SERVICE_TYPES_PATH}/options`);
   return data.data;
