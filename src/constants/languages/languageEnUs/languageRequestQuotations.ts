@@ -287,9 +287,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
 
     whatsApp: {
       buttonLabel: 'Send message via WhatsApp',
-      copyLinkLabel: 'Copy public quotation link',
-      copyLinkSuccess: 'Link copied. Send it to the supplier any way you prefer.',
-      copyLinkError: 'Could not copy the link. Copy it from the quotation address instead.',
+      passwordNotice:
+        "To open the form, use the first 4 digits of the supplier's CNPJ or CPF as the password (numbers only).",
       messageTitle: 'Quotation request',
       farmLabel: 'Farm',
       purchaseCodeLabel: 'Request code:',
@@ -303,6 +302,52 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       regardsLabel: 'Regards:',
       formLinkLabel: 'Form link:',
       providerMissingError: 'The provider data could not be found.',
+    },
+
+    send: {
+      buttonLabel: 'Send',
+      buttonTooltip: 'Send the quotation to the supplier by WhatsApp or e-mail',
+      title: 'Send quotation to {provider}',
+      subtitle: 'The link is the same for every contact. Each send is recorded in the history.',
+      passwordCallout:
+        "The link asks for a password: the first 4 digits of the supplier's CNPJ or CPF, numbers only. The message explains the rule without writing the password.",
+      contactsTitle: 'Contacts',
+      columns: {
+        contact: 'Contact',
+        phone: 'Phone',
+        email: 'E-mail',
+        whatsApp: 'WhatsApp',
+      },
+      supplierTag: 'Supplier',
+      sellerTag: 'Seller',
+      noPhone: 'No phone',
+      noEmail: 'No e-mail',
+      selectEmailAriaLabel: 'Select {name} for the e-mail',
+      selectAllAriaLabel: 'Select every contact with e-mail',
+      whatsAppAriaLabel: 'Open WhatsApp for {name}',
+      whatsAppUnavailable: 'No phone for WhatsApp',
+      sendEmailButton: 'Send e-mail to {count} contacts',
+      sendEmailButtonOne: 'Send e-mail to 1 contact',
+      sendEmailButtonNone: 'Select the contacts for the e-mail',
+      emailSentToast: 'E-mail sent to {count} contacts.',
+      emailSentToastOne: 'E-mail sent to 1 contact.',
+      emailErrorToast: 'Could not send the e-mail.',
+      whatsAppLogErrorToast: 'WhatsApp opened, but the send was not recorded in the history.',
+      noContacts: 'This supplier has no registered contacts.',
+      historyTitle: 'Send history',
+      historyEmpty: 'No sends recorded yet.',
+      historyLoadError: 'Could not load the send history.',
+      historyColumns: {
+        when: 'When',
+        who: 'Sent by',
+        channel: 'Channel',
+        destination: 'Destination',
+      },
+      channels: {
+        email: 'E-mail',
+        whatsapp: 'WhatsApp',
+      },
+      close: 'Close',
     },
 
     publicForm: {
@@ -409,6 +454,17 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       },
       rateLimitedError: 'Too many attempts in a short time. Please wait a moment and try again.',
       rateLimitedTitle: 'Too many attempts',
+      passwordGate: {
+        title: 'Enter the password to open the quotation',
+        description: "The password is the first 4 digits of the supplier's CNPJ or CPF, numbers only.",
+        label: 'Password',
+        placeholder: '4 numbers',
+        submit: 'Open quotation',
+        incomplete: 'Type the 4 numbers of the password.',
+        wrong: 'Wrong password. {n} attempts left.',
+        wrongLast: 'Wrong password. 1 attempt left.',
+        error: 'Could not check the password. Please try again.',
+      },
       heading: 'Purchase quotation',
       brandName: 'GB Cerne',
       summary: {

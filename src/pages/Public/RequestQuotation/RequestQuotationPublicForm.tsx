@@ -56,6 +56,8 @@ import { RequestQuotationPublicSubmitBar } from './RequestQuotationPublicSubmitB
 
 export interface RequestQuotationPublicFormProps {
   hash: string;
+  /** PROTÓTIPO (Onda 3): token do desbloqueio por senha; vai no envio. */
+  accessToken?: string | null;
   quotation: PublicRequestQuotationData;
   /** Acionado após POST bem-sucedido OU 409 (`QUOTATION_ALREADY_SUBMITTED`)
    *  — em AMBOS os casos o PAI (`index.tsx`) deve reconsultar o `GET` (a
@@ -100,6 +102,7 @@ function buildDefaultValues(quotation: PublicRequestQuotationData): PublicReques
 
 export function RequestQuotationPublicForm({
   hash,
+  accessToken,
   quotation,
   onSubmittedOrAlreadySubmitted,
 }: RequestQuotationPublicFormProps) {
@@ -120,7 +123,7 @@ export function RequestQuotationPublicForm({
 
   const submitMutation = useMutation({
     mutationFn: (payload: PublicRequestQuotationSubmissionPayload) =>
-      submitPublicRequestQuotation(hash, payload),
+      submitPublicRequestQuotation(hash, payload, accessToken),
     onSuccess: (_data, payload) => {
       toaster.success({ title: text.pageTitle, description: text.submittedToast, duration: 7000 });
       onSubmittedOrAlreadySubmitted({

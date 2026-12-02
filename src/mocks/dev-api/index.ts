@@ -12,7 +12,7 @@
 // e some em `routes` abaixo. Docs: docs/ux/README.md.
 // -----------------------------------------------------------------------------
 
-import axios, { type AxiosAdapter, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosError, type AxiosAdapter, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 
 import { DEMO_MODE } from '@/config/demoMode';
 
@@ -36,12 +36,37 @@ export interface MockRequest {
   params: Record<string, any>;
   body: any;
   match: RegExpMatchArray;
+  /** Lê um cabeçalho da requisição (ex.: `X-Quotation-Access`, Onda 3). */
+  header: (name: string) => string | undefined;
+}
+
+export interface MockResult {
+  status?: number;
+  body?: unknown;
+  meta?: unknown;
+  /** Com status >= 400, a resposta vira ERRO do axios (como a API real), com o
+   *  envelope `{ success: false, message, errors, meta }`. Sem esta marca, os
+   *  handlers antigos seguem respondendo como sucesso (comportamento de antes). */
+  asError?: boolean;
+  message?: string;
+  errors?: Record<string, string[]> | null;
 }
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'patch' | 'delete';
   pattern: RegExp;
-  handler: (req: MockRequest) => { status?: number; body?: unknown; meta?: unknown };
+  handler: (req: MockRequest) => MockResult;
+}
+
+function headerReader(config: InternalAxiosRequestConfig) {
+  return (name: string): string | undefined => {
+    const headers = config.headers as unknown as
+      | { get?: (key: string) => unknown; [key: string]: unknown }
+      | undefined;
+    const value =
+      typeof headers?.get === 'function' ? headers.get(name) : (headers?.[name] ?? headers?.[name.toLowerCase()]);
+    return value === undefined || value === null || value === false ? undefined : String(value);
+  };
 }
 
 // Protótipo da Ordem de compra: dados de demonstração de fazenda nas rotas da OC
@@ -102,9 +127,32 @@ export function installDevMocks(instance: AxiosInstance) {
       const match = path.match(route.pattern);
       if (route.method !== method || !match) continue;
 
-      const out = route.handler({ method, path, params: config.params ?? {}, body: config.data, match });
+      const out = route.handler({
+        method,
+        path,
+        params: config.params ?? {},
+        body: config.data,
+        match,
+        header: headerReader(config),
+      });
       await new Promise((r) => setTimeout(r, LATENCY_MS));
       const status = out.status ?? 200;
+      if (out.asError && status >= 400) {
+        const response = {
+          data: { success: false, message: out.message ?? 'dev-mock error', data: null, errors: out.errors ?? null, meta: out.meta ?? null },
+          status,
+          statusText: 'Error (dev-mock)',
+          headers: {},
+          config,
+        };
+        throw new AxiosError(
+          `Request failed with status code ${status}`,
+          status >= 500 ? AxiosError.ERR_BAD_RESPONSE : AxiosError.ERR_BAD_REQUEST,
+          config,
+          null,
+          response as never
+        );
+      }
       return {
         data: status === 204 ? '' : envelope(out.body, out.meta),
         status,

@@ -289,9 +289,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
 
     whatsApp: {
       buttonLabel: 'Enviar mensaje por WhatsApp',
-      copyLinkLabel: 'Copiar enlace público de la cotización',
-      copyLinkSuccess: 'Enlace copiado. Envíelo al proveedor por donde prefiera.',
-      copyLinkError: 'No fue posible copiar el enlace. Cópielo desde la dirección de la cotización.',
+      passwordNotice:
+        'Para abrir el formulario, use como contraseña los 4 primeros dígitos del CNPJ o CPF del proveedor (solo números).',
       messageTitle: 'Solicitud de cotización',
       farmLabel: 'Finca',
       purchaseCodeLabel: 'Código de la solicitud:',
@@ -305,6 +304,52 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       regardsLabel: 'Atentamente:',
       formLinkLabel: 'Enlace del formulario:',
       providerMissingError: 'No se encontraron los datos del proveedor.',
+    },
+
+    send: {
+      buttonLabel: 'Enviar',
+      buttonTooltip: 'Enviar la cotización al proveedor por WhatsApp o e-mail',
+      title: 'Enviar cotización a {provider}',
+      subtitle: 'El enlace es el mismo para todos los contactos. Cada envío queda registrado en el historial.',
+      passwordCallout:
+        'El enlace pide contraseña: los 4 primeros dígitos del CNPJ o CPF del proveedor, solo números. El mensaje explica la regla sin escribir la contraseña.',
+      contactsTitle: 'Contactos',
+      columns: {
+        contact: 'Contacto',
+        phone: 'Teléfono',
+        email: 'E-mail',
+        whatsApp: 'WhatsApp',
+      },
+      supplierTag: 'Proveedor',
+      sellerTag: 'Vendedor',
+      noPhone: 'Sin teléfono',
+      noEmail: 'Sin e-mail',
+      selectEmailAriaLabel: 'Marcar {name} para el e-mail',
+      selectAllAriaLabel: 'Marcar todos los contactos con e-mail',
+      whatsAppAriaLabel: 'Abrir WhatsApp para {name}',
+      whatsAppUnavailable: 'Sin teléfono para WhatsApp',
+      sendEmailButton: 'Enviar e-mail a {count} contactos',
+      sendEmailButtonOne: 'Enviar e-mail a 1 contacto',
+      sendEmailButtonNone: 'Marque los contactos para el e-mail',
+      emailSentToast: 'E-mail enviado a {count} contactos.',
+      emailSentToastOne: 'E-mail enviado a 1 contacto.',
+      emailErrorToast: 'No fue posible enviar el e-mail.',
+      whatsAppLogErrorToast: 'WhatsApp se abrió, pero el envío no quedó en el historial.',
+      noContacts: 'Este proveedor no tiene contactos registrados.',
+      historyTitle: 'Historial de envíos',
+      historyEmpty: 'Ningún envío registrado todavía.',
+      historyLoadError: 'No fue posible cargar el historial de envíos.',
+      historyColumns: {
+        when: 'Cuándo',
+        who: 'Quién envió',
+        channel: 'Canal',
+        destination: 'Destino',
+      },
+      channels: {
+        email: 'E-mail',
+        whatsapp: 'WhatsApp',
+      },
+      close: 'Cerrar',
     },
 
     publicForm: {
@@ -413,6 +458,17 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       rateLimitedError:
         'Demasiados intentos en poco tiempo. Espere unos instantes e intente de nuevo.',
       rateLimitedTitle: 'Demasiados intentos',
+      passwordGate: {
+        title: 'Informe la contraseña para abrir la cotización',
+        description: 'La contraseña son los 4 primeros dígitos del CNPJ o CPF del proveedor, solo números.',
+        label: 'Contraseña',
+        placeholder: '4 números',
+        submit: 'Abrir cotización',
+        incomplete: 'Escriba los 4 números de la contraseña.',
+        wrong: 'Contraseña incorrecta. Quedan {n} intentos.',
+        wrongLast: 'Contraseña incorrecta. Queda 1 intento.',
+        error: 'No fue posible verificar la contraseña. Intente de nuevo.',
+      },
       heading: 'Cotización de compra',
       brandName: 'GB Cerne',
       summary: {

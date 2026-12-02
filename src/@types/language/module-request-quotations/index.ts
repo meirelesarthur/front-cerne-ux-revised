@@ -422,12 +422,9 @@ export interface ModuleRequestQuotations {
     whatsApp: {
       /** Tooltip/aria-label do botão-ícone no card (mirror `.btn-whatsapp`). */
       buttonLabel: string;
-      /** Tooltip/aria-label do botão-ícone que copia o link público do fornecedor. */
-      copyLinkLabel: string;
-      /** Aviso ao copiar o link com sucesso. */
-      copyLinkSuccess: string;
-      /** Aviso quando o navegador não deixa copiar (sem permissão/HTTP não seguro). */
-      copyLinkError: string;
+      /** Onda 3 (01/12/2026): regra da senha do link (4 primeiros dígitos do
+       *  CNPJ/CPF do fornecedor), no WhatsApp e no e-mail. Nunca a senha em si. */
+      passwordNotice: string;
       /** Primeira linha da mensagem ("Solicitação de orçamento"). */
       messageTitle: string;
       /** Rótulo dentro do bloco "#Fazenda {farm}#". */
@@ -452,6 +449,61 @@ export interface ModuleRequestQuotations {
       /** Cotação sem `provider` carregado (mirror IG-10, fallback "dados do
        *  fornecedor não foram encontrados"). */
       providerMissingError: string;
+    };
+
+    // ============================================
+    // PROTÓTIPO (Onda 3, 01/12/2026) — botão "Enviar" por fornecedor e o modal
+    // "Enviar cotação a <fornecedor>" (`prototype/QuotationSendDialog.tsx`):
+    // contatos, WhatsApp por contato, e-mail para vários e histórico de envios.
+    // ============================================
+    send: {
+      buttonLabel: string;
+      buttonTooltip: string;
+      /** "Enviar cotação a {provider}". */
+      title: string;
+      subtitle: string;
+      passwordCallout: string;
+      contactsTitle: string;
+      columns: {
+        contact: string;
+        phone: string;
+        email: string;
+        whatsApp: string;
+      };
+      supplierTag: string;
+      sellerTag: string;
+      noPhone: string;
+      noEmail: string;
+      /** "Marcar {name} para o e-mail". */
+      selectEmailAriaLabel: string;
+      selectAllAriaLabel: string;
+      /** "Abrir o WhatsApp para {name}". */
+      whatsAppAriaLabel: string;
+      whatsAppUnavailable: string;
+      /** "Enviar e-mail para {count} contatos". */
+      sendEmailButton: string;
+      sendEmailButtonOne: string;
+      sendEmailButtonNone: string;
+      /** "E-mail enviado para {count} contatos." */
+      emailSentToast: string;
+      emailSentToastOne: string;
+      emailErrorToast: string;
+      whatsAppLogErrorToast: string;
+      noContacts: string;
+      historyTitle: string;
+      historyEmpty: string;
+      historyLoadError: string;
+      historyColumns: {
+        when: string;
+        who: string;
+        channel: string;
+        destination: string;
+      };
+      channels: {
+        email: string;
+        whatsapp: string;
+      };
+      close: string;
     };
 
     // ============================================
@@ -582,6 +634,19 @@ export interface ModuleRequestQuotations {
       rateLimitedError: string;
       /** Título do estado de limite de tentativas (429). */
       rateLimitedTitle: string;
+      /** PROTÓTIPO (Onda 3, 01/12/2026) — senha antes de mostrar a cotação. */
+      passwordGate: {
+        title: string;
+        description: string;
+        label: string;
+        placeholder: string;
+        submit: string;
+        incomplete: string;
+        /** "Senha incorreta. Restam {n} tentativas." */
+        wrong: string;
+        wrongLast: string;
+        error: string;
+      };
       /** REPAGINAÇÃO — moldura, resumo e "como preencher". */
       heading: string;
       brandName: string;

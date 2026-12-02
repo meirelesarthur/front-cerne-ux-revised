@@ -78,11 +78,35 @@ const publicApi = axios.create({
 // sessão — `installDevMocks` não faz nada fora desse modo. 27/11/2026.
 installDevMocks(publicApi);
 
+// PROTÓTIPO (Onda 3, 01/12/2026 — senha do link): depois da senha certa, o
+// servidor devolve um token de acesso que vai no cabeçalho `X-Quotation-Access`
+// do GET e do POST. Sem token (fluxo real de hoje), nada muda nas requisições.
+// O contrato real ainda vai ser definido pelo backend (ver doc da funcionalidade).
+const ACCESS_HEADER = 'X-Quotation-Access';
+
+const accessHeaders = (accessToken?: string | null) =>
+  accessToken ? { headers: { [ACCESS_HEADER]: accessToken } } : undefined;
+
 async function getPublicRequestQuotationByHash(
-  hash: string
+  hash: string,
+  accessToken?: string | null
 ): Promise<PublicApiSuccessBody<PublicRequestQuotationData>> {
   const { data } = await publicApi.get<PublicApiSuccessBody<PublicRequestQuotationData>>(
-    `/public/request-quotations/${hash}`
+    `/public/request-quotations/${hash}`,
+    accessHeaders(accessToken)
+  );
+  return data;
+}
+
+/** Confere a senha do link (4 primeiros dígitos do CNPJ/CPF). 200 = token; 422 =
+ *  senha errada (`meta.remaining_attempts`); 429 = bloqueado. */
+async function unlockPublicRequestQuotation(
+  hash: string,
+  password: string
+): Promise<PublicApiSuccessBody<{ access_token: string }>> {
+  const { data } = await publicApi.post<PublicApiSuccessBody<{ access_token: string }>>(
+    `/public/request-quotations/${hash}/unlock`,
+    { password }
   );
   return data;
 }
@@ -130,14 +154,16 @@ function buildPublicSubmissionFormData(payload: PublicRequestQuotationSubmission
 
 async function submitPublicRequestQuotation(
   hash: string,
-  payload: PublicRequestQuotationSubmissionPayload
+  payload: PublicRequestQuotationSubmissionPayload,
+  accessToken?: string | null
 ): Promise<PublicApiSuccessBody<null>> {
   const fd = buildPublicSubmissionFormData(payload);
   const { data } = await publicApi.post<PublicApiSuccessBody<null>>(
     `/public/request-quotations/${hash}`,
-    fd
+    fd,
+    accessHeaders(accessToken)
   );
   return data;
 }
 
-export { getPublicRequestQuotationByHash, submitPublicRequestQuotation };
+export { getPublicRequestQuotationByHash, submitPublicRequestQuotation, unlockPublicRequestQuotation };

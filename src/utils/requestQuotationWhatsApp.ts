@@ -156,6 +156,10 @@ export function buildRequestQuotationWhatsAppMessage(
     creatorName: string | null;
     purchase: RequestQuotationWhatsAppPurchaseContext;
     formUrl: string;
+    /** Onda 3 (01/12/2026, protótipo): aviso de que o link pede senha (4 primeiros
+     *  dígitos do CNPJ/CPF do fornecedor), logo depois do link. Nunca a senha em si.
+     *  Sem o aviso, o texto é o do legado. */
+    passwordNotice?: string | null;
   },
   text: RequestQuotationWhatsAppMessages
 ): string {
@@ -164,6 +168,8 @@ export function buildRequestQuotationWhatsAppMessage(
   const contactName = input.contactName.replace(/&/g, '');
   const contactEmail = (input.contactEmail ?? '').trim();
   const emailLine = contactEmail ? `${text.emailAvailableText} ${contactEmail}.\n\n` : '';
+  const passwordNotice = (input.passwordNotice ?? '').trim();
+  const passwordLine = passwordNotice ? `_${passwordNotice}_\n\n` : '';
 
   return (
     `*${text.messageTitle}*\n` +
@@ -177,7 +183,8 @@ export function buildRequestQuotationWhatsAppMessage(
     `\`\`\`${text.regardsLabel}\`\`\`\n` +
     `\`\`\`${input.creatorName ?? ''}\`\`\`\n\n` +
     `*${text.formLinkLabel}*\n` +
-    `${input.formUrl}\n\n`
+    `${input.formUrl}\n\n` +
+    passwordLine
   );
 }
 
@@ -199,7 +206,8 @@ export function buildRequestQuotationWhatsAppLink(
   purchase: RequestQuotationWhatsAppPurchaseContext,
   formUrl: string,
   text: RequestQuotationWhatsAppMessages,
-  contactOverride?: RequestQuotationWhatsAppContact | null
+  contactOverride?: RequestQuotationWhatsAppContact | null,
+  options?: { passwordNotice?: string | null }
 ): RequestQuotationWhatsAppOutcome {
   const contact = resolveRequestQuotationWhatsAppContact(quotation, contactOverride);
   if (!contact) return { ok: false, error: 'missing-provider' };
@@ -214,6 +222,7 @@ export function buildRequestQuotationWhatsAppLink(
       creatorName: quotation.user?.name ?? null,
       purchase,
       formUrl,
+      passwordNotice: options?.passwordNotice ?? null,
     },
     text
   );

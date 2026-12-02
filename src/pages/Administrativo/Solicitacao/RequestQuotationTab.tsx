@@ -82,6 +82,12 @@
 //     `request-quotation_edit` (P29);
 //   - tipo, itens e responsável vêm do detalhe da solicitação, pela MESMA chave
 //     de cache da tela (uma única requisição).
+//
+// -- Onda 3 (reunião de Suprimentos, 01/12/2026) --
+//   - com `PURCHASE_ORDER_PROTOTYPE`, o botão WhatsApp da linha vira "Enviar"
+//     (`prototype/QuotationSendDialog`: WhatsApp ou e-mail por contato e histórico);
+//     sem o protótipo, o WhatsApp de antes continua;
+//   - o botão "Copiar link público da cotação" saiu (trocado pelo envio por e-mail).
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -100,7 +106,7 @@ import {
 } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FaWhatsapp } from 'react-icons/fa';
-import { FiDollarSign, FiEdit, FiEye, FiLink, FiTrash2, FiUsers } from 'react-icons/fi';
+import { FiDollarSign, FiEdit, FiEye, FiTrash2, FiUsers } from 'react-icons/fi';
 
 import { Actions } from '@/components/Action';
 import { Button } from '@/components/Button';
@@ -110,6 +116,7 @@ import { QuotationsMapButton } from '@/components/Suprimentos/QuotationsMapButto
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import { QuotationMapDialog } from './prototype/QuotationMapDialog';
+import { QuotationSendDialog } from './prototype/QuotationSendDialog';
 import { canSendToAuthorization } from '@/components/Suprimentos/supplyActionRules';
 import { useSupplyActionContext } from '@/components/Suprimentos/useSupplyActionContext';
 import { Badge as UiBadge } from '@/components/ui/Badge';
@@ -144,7 +151,6 @@ import { RequestQuotationEmailBatchModal } from './RequestQuotationEmailBatchMod
 import { RequestQuotationFormDialog } from './RequestQuotationFormDialog';
 import { RequestQuotationItemsPanel } from './RequestQuotationItemsPanel';
 import { RequestQuotationSavingDialog } from './RequestQuotationSavingDialog';
-import { buildRequestQuotationPublicFormUrl } from '@/utils/requestQuotationWhatsApp';
 
 import { RequestQuotationWhatsAppModal } from './RequestQuotationWhatsAppModal';
 
@@ -368,20 +374,24 @@ export function RequestQuotationTab({
     whatsAppDisclosure.onOpen();
   }
 
-  // Copia o link público do fornecedor (`/orcamento/{hash}`) para enviar por qualquer canal.
-  async function handleCopyPublicLink(quotation: RequestQuotationData) {
-    const link = buildRequestQuotationPublicFormUrl(quotation.hash, window.location.origin);
-    try {
-      await navigator.clipboard.writeText(link);
-      toaster.success({ title: whatsAppText.copyLinkSuccess });
-    } catch {
-      toaster.error({ title: whatsAppText.copyLinkError });
-    }
-  }
-
   function handleCloseWhatsApp() {
     whatsAppDisclosure.onClose();
     setWhatsAppQuotation(null);
+  }
+
+  // ---- PROTÓTIPO (Onda 3, 01/12/2026): "Enviar" por fornecedor — WhatsApp ou
+  // e-mail por contato e histórico (`prototype/QuotationSendDialog`). Substitui o
+  // botão WhatsApp com o protótipo ligado; sem ele, o WhatsApp de antes continua.
+  // O "Copiar link" saiu (reunião de 01/12: trocado pelo envio por e-mail). ----
+  const sendText = languageGB.requestQuotations.requestQuotation.send;
+  const [sendQuotation, setSendQuotation] = useState<RequestQuotationData | null>(null);
+
+  function handleSendClick(quotation: RequestQuotationData) {
+    if (!quotation.provider) {
+      toaster.error({ title: whatsAppText.providerMissingError });
+      return;
+    }
+    setSendQuotation(quotation);
   }
 
   const canAddProvider = canAddQuotation(purchaseStatus, can);
@@ -504,23 +514,27 @@ export function RequestQuotationTab({
       ),
       actions: (
         <HStack gap={1} justify="flex-end">
-          <IconButtonTable
-            aria-label={whatsAppText.buttonLabel}
-            mensegerTooltip={whatsAppText.buttonLabel}
-            variant="ghost"
-            colorPalette="green"
-            onClick={() => handleWhatsAppClick(quotation)}
-          >
-            <Icon as={FaWhatsapp} />
-          </IconButtonTable>
-          <IconButtonTable
-            aria-label={whatsAppText.copyLinkLabel}
-            mensegerTooltip={whatsAppText.copyLinkLabel}
-            variant="ghost"
-            onClick={() => handleCopyPublicLink(quotation)}
-          >
-            <Icon as={FiLink} />
-          </IconButtonTable>
+          {PURCHASE_ORDER_PROTOTYPE ? (
+            <Button
+              title={sendText.buttonLabel}
+              tooltip={sendText.buttonTooltip}
+              aria-label={`${sendText.buttonTooltip}: ${quotation.provider?.name ?? ''}`}
+              variant="outline"
+              size="xs"
+              type="button"
+              onClick={() => handleSendClick(quotation)}
+            />
+          ) : (
+            <IconButtonTable
+              aria-label={whatsAppText.buttonLabel}
+              mensegerTooltip={whatsAppText.buttonLabel}
+              variant="ghost"
+              colorPalette="green"
+              onClick={() => handleWhatsAppClick(quotation)}
+            >
+              <Icon as={FaWhatsapp} />
+            </IconButtonTable>
+          )}
           {(canView || canEdit || canDelete) && (
             <Actions size="sm">
               {canView && (
@@ -709,6 +723,19 @@ export function RequestQuotationTab({
           onClose={() => setMapOpen(false)}
           requestPurchaseUuid={requestPurchaseUuid}
           requestCode={requestPurchaseCode}
+        />
+      )}
+
+      {PURCHASE_ORDER_PROTOTYPE && (
+        <QuotationSendDialog
+          isOpen={sendQuotation !== null}
+          onClose={() => setSendQuotation(null)}
+          quotation={sendQuotation}
+          purchase={{
+            code: requestPurchaseCode,
+            description: requestPurchaseDescription,
+            farmDescription: requestPurchaseFarmDescription,
+          }}
         />
       )}
 

@@ -161,6 +161,23 @@ describe('buildRequestQuotationWhatsAppMessage — fidelidade EV-081', () => {
         '*Link do formulário:*\nhttps://app.gbcerne.com.br/orcamento/abc123hash\n\n'
     );
   });
+
+  it('Onda 3: com o aviso de senha, explica a regra logo depois do link, sem escrever a senha', () => {
+    const message = buildRequestQuotationWhatsAppMessage(
+      {
+        contactName: 'Vendedor X',
+        creatorName: 'Maria Solicitante',
+        purchase,
+        formUrl: 'https://app.gbcerne.com.br/orcamento/abc123hash',
+        passwordNotice: text.passwordNotice,
+      },
+      text
+    );
+
+    expect(message.endsWith(`abc123hash\n\n_${text.passwordNotice}_\n\n`)).toBe(true);
+    expect(text.passwordNotice).toMatch(/4 primeiros dígitos/);
+    expect(message).not.toMatch(/\d{4}\D*$/);
+  });
 });
 
 describe('buildRequestQuotationWhatsAppLink', () => {

@@ -1,6 +1,6 @@
 # Suprimentos — alinhamento da reunião de 01/12 e plano em ondas
 
-Atualizado em 01/12/2026 · Status: proposta + protótipo (Ondas 0, 1 e 2 feitas; não portar)
+Atualizado em 01/12/2026 · Status: proposta + protótipo (Ondas 0, 1, 2 e 3 feitas no front; não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (regras de
 26/11 que esta reunião muda), [cotacao-publica-fornecedor.md](cotacao-publica-fornecedor.md) (link público),
@@ -95,6 +95,10 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 - **Onda 2 (01/12, protótipo):** a Ordem de compra (avulsa, detalhe e lista) usa a **Operação** no lugar da
   Categoria; a Solicitação pede **"Produto ou serviço"** no lugar dos 11 tipos (grava P ou S por baixo) e perde
   Categoria e Prioridade (formulário, lista e filtro). Detalhe em "A fazer › Onda 2".
+- **Onda 3 (01/12, protótipo):** botão "Enviar" por fornecedor na aba Cotações (WhatsApp ou e-mail por contato, com
+  histórico de envios); senha no link público (4 primeiros dígitos do CNPJ/CPF, 5 tentativas); aviso da senha nas
+  mensagens; fornecedores de demonstração com CNPJ/CPF e vendedores. "Copiar link" saiu. Detalhe em
+  [cotacao-publica-fornecedor.md](cotacao-publica-fornecedor.md).
 
 ## Como validar
 
@@ -156,16 +160,24 @@ dependem uma da outra e podem andar juntas.
 - Conferência: Nova ordem avulsa pede Operação e não pede Categoria nem Marcação; o seletor não mostra "Venda de soja"
   (saída e inativa); a Solicitação nova pede "Produto ou serviço" e não mostra Prioridade nem Categoria.
 
-### Onda 3 — Envio ao fornecedor e link público com senha (independente)
+### Onda 3 — Envio ao fornecedor e link público com senha (independente; front feito em 01/12)
 
-- [ ] **Front:** botão por fornecedor "Enviar" com a escolha do canal, WhatsApp ou e-mail, listando os contatos (o
-      fornecedor e os vendedores). No e-mail, caixas para marcar vários contatos e mandar de uma vez.
-- [ ] **Front:** página pública pede a senha (4 primeiros dígitos do CNPJ/CPF) antes de mostrar a cotação; a mensagem do
-      WhatsApp e do e-mail explica a regra da senha.
-- [ ] **Front (mock):** fornecedores de demonstração com CNPJ/CPF e mais de um contato.
+- [x] **Front:** botão por fornecedor "Enviar" com a escolha do canal, WhatsApp ou e-mail, listando os contatos (o
+      fornecedor e os vendedores). No e-mail, caixas para marcar vários contatos e mandar de uma vez. Feito **só com
+      `PURCHASE_ORDER_PROTOTYPE`** (`prototype/QuotationSendDialog.tsx`, regra em `quotationSendContacts.ts` com
+      teste); sem o protótipo, o WhatsApp de antes continua. Contato sem e-mail não é marcado; sem telefone, sem
+      WhatsApp. Histórico de envios no próprio modal (quem, quando, canal, destino); o WhatsApp registra ao abrir.
+- [x] **Front:** "Copiar link público" removido (botão e chaves `copyLink*`). O **e-mail em lote do cabeçalho fica**:
+      cobre outro caso (várias cotações de uma vez); registrado em `cotacao-publica-fornecedor.md`.
+- [x] **Front:** página pública pede a senha (4 primeiros dígitos do CNPJ/CPF) antes de mostrar a cotação; a mensagem do
+      WhatsApp e do e-mail explica a regra da senha. Conferência no simulador (`POST .../unlock`), 5 erros = tela de
+      429, desbloqueio guardado só na sessão da aba. Regra em `utils/requestQuotationPassword.ts` (com teste).
+- [x] **Front (mock):** fornecedores de demonstração com CNPJ/CPF fictícios e 1 a 3 vendedores (`.test`). Senhas de
+      demonstração em `cotacao-publica-fornecedor.md` ("Como validar"); AgroVale (`demo-22-4`): **7143**.
 - [ ] **Backend:** validar a senha no servidor. Ver o risco em "Pendências de decisão".
 - [ ] **Backend:** registrar o histórico de envio (quem, quando, canal, destino) e devolvê-lo na Cotação.
-- Conferência: abrir `/orcamento/demo-22-4` pede a senha; com a senha certa, a cotação abre.
+- [ ] **Backend:** e-mail por fornecedor (vários contatos, o mesmo link) e o texto do e-mail com a regra da senha.
+- Conferência: abrir `/orcamento/demo-22-4` pede a senha; com a senha certa (7143), a cotação abre.
 
 ### Onda 4 — Cotação como etapa e tela própria (a maior; depende da Onda 2)
 
@@ -238,3 +250,4 @@ dependem uma da outra e podem andar juntas.
 | 01/12/2026 | `36d29f1` | Plano em ondas a partir da reunião de alinhamento de Suprimentos e Fiscal |
 | 01/12/2026 | `56bef00` | Onda 1 feita (SLA escondido com o protótipo, marcação fora de tudo, tela Fluxo sem Categorias e Marcações; botão de copiar link mantido) |
 | 01/12/2026 | (este commit) | Onda 2 feita (Operação na Ordem avulsa, no detalhe e na lista; "Produto ou serviço" na Solicitação; Categoria e Prioridade fora da Solicitação; `operation_uuid` no mock das Ordens) |
+| 01/12/2026 | (este commit) | Onda 3 feita no front (Enviar por fornecedor com WhatsApp, e-mail e histórico; senha no link público; aviso da senha nas mensagens; CNPJ/CPF e vendedores no mock; "Copiar link" removido) |

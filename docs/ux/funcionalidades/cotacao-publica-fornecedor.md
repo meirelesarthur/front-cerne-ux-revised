@@ -10,13 +10,31 @@ Cotações, mapa de cotações e Solicitação × Ordem)
 - **Acesso:** a página `/orcamento/:hash` abre **sem login**; quem tem o link é quem pode responder (a posse do hash é
   a única autorização). A pasta `src/pages/Public/**` não importa sessão, contexto de autenticação, lojas de fazenda
   nem o cliente autenticado da API.
-- **Copiar o link (01/12/2026):** na aba Cotações da Solicitação, cada fornecedor tem o botão "Copiar link público da
-  cotação" (ícone de corrente, ao lado do WhatsApp). Copia `<endereço do sistema>/orcamento/<hash>` para enviar por
-  qualquer canal, sem depender do WhatsApp. Se o navegador não deixar copiar, mostra um aviso de erro.
-  **01/12/2026 — A reunião de Suprimentos decidiu trocar "copiar link" por "enviar por e-mail"** e pôr senha no link
-  (4 primeiros dígitos do CNPJ/CPF); ver [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md),
-  Onda 3. **Premissa revisável (Onda 1):** o botão de copiar **fica** até a Onda 3 entrar, para não ficar sem
-  alternativa ao WhatsApp.
+- ~~**Copiar o link (01/12/2026):** na aba Cotações da Solicitação, cada fornecedor tem o botão "Copiar link público
+  da cotação" (ícone de corrente, ao lado do WhatsApp).~~ **Substituída em 01/12/2026** pela reunião de Suprimentos:
+  no lugar de "copiar link" entra o envio por fornecedor (abaixo). O botão e as chaves de texto `copyLink*` saíram,
+  com ou sem o protótipo.
+- **01/12/2026 (Onda 3, protótipo) — Enviar por fornecedor, por canal.** Na aba Cotações, a linha do fornecedor tem
+  um botão **"Enviar"** (no lugar do ícone do WhatsApp) que abre **"Enviar cotação a <fornecedor>"**:
+  - lista os contatos: o fornecedor (celular ou, sem ele, telefone) e cada vendedor, com telefone e e-mail;
+  - **WhatsApp por contato:** abre o WhatsApp com a mensagem de sempre, agora com o aviso da senha. Contato sem
+    telefone (com DDD) não tem botão de WhatsApp;
+  - **e-mail para vários:** caixa por contato e o botão **"Enviar e-mail para N contatos"**; o link é o mesmo para
+    todos. Contato sem e-mail válido não pode ser marcado. A caixa do cabeçalho marca todos os que têm e-mail;
+  - **histórico de envios** da cotação no próprio modal: quando, quem enviou, canal e destino (o mais novo primeiro).
+    O WhatsApp entra no histórico ao abrir (o sistema não sabe se a mensagem foi de fato enviada).
+  - Sem o protótipo (`PURCHASE_ORDER_PROTOTYPE` desligado), a linha continua com o botão do WhatsApp de antes
+    (modal "Enviar mensagens"), sem histórico e sem aviso de senha.
+- **01/12/2026 (Onda 3, protótipo) — Senha no link público.** Antes de mostrar a cotação, `/orcamento/:hash` pede a
+  senha: os **4 primeiros dígitos do CNPJ ou CPF do fornecedor, só números**. Quem confere é o servidor (no protótipo,
+  o simulador); a senha certa nunca vai para o navegador antes de ser digitada. Senha errada mostra o erro no campo
+  com as tentativas que restam; **na 5ª errada, a tela de limite de tentativas** (a mesma do 429). O desbloqueio fica
+  só na sessão da aba (recarregar não pede de novo; outra aba ou outro navegador pede).
+- **01/12/2026 (Onda 3) — Mensagens.** O WhatsApp e o e-mail dizem que a senha são os 4 primeiros dígitos do CNPJ/CPF
+  do fornecedor, sem escrever a senha.
+- **01/12/2026 (Onda 3) — E-mail em lote do cabeçalho fica.** "Enviar e-mail" para as cotações selecionadas continua:
+  é outro caso (várias cotações, vários fornecedores de uma vez), e o "Enviar" da linha cobre o envio a um fornecedor.
+  O texto desse e-mail é do servidor; a regra da senha nele é tarefa do backend (ver "A fazer").
 - **Estados:** carregando; não encontrado (**404 nunca diferencia** "não existe" de outro erro); limite de tentativas
   (**429 sem tentativa automática**); erro com "tentar de novo"; já enviada; formulário.
 - **O que o fornecedor preenche, por item:** marca e valor unitário (obrigatórios) e uma observação de até 60
@@ -61,6 +79,35 @@ Cotações, mapa de cotações e Solicitação × Ordem)
 
 ## O que mudou
 
+**Onda 3 (01/12/2026, protótipo — não portar enquanto a API não existir):**
+
+- **`Solicitacao/RequestQuotationTab.tsx`:** com o protótipo, botão "Enviar" por linha (abre o modal novo); sem ele, o
+  WhatsApp de antes. O botão "Copiar link público" (`handleCopyPublicLink`, ícone `FiLink`) saiu.
+- **`Solicitacao/prototype/QuotationSendDialog.tsx` (novo):** o modal "Enviar cotação a <fornecedor>" com `CustomDialog`,
+  `SimpleTable`, `Checkbox`, `IconButtonTable`, `StatusTag` e `toaster` do kit.
+- **`Solicitacao/prototype/quotationSendContacts.ts` (novo, com teste):** monta os contatos, diz quem pode receber
+  e-mail ou WhatsApp, marca/desmarca e monta assunto e corpo do e-mail.
+- **`Solicitacao/prototype/quotationSendService.ts` (novo):** `GET /prototype/request-quotations/{uuid}/send-history` e
+  `POST /prototype/request-quotations/{uuid}/send` (`{ channel: 'email', recipients: [{ name, email }], subject,
+  message }` ou `{ channel: 'whatsapp', recipients: [{ name, phone }] }`; devolve o histórico).
+- **`utils/requestQuotationWhatsApp.ts`:** aviso de senha opcional (`passwordNotice`) logo depois do link; sem ele, o
+  texto é o do legado (com teste).
+- **`utils/requestQuotationPassword.ts` (novo, com teste):** regra da senha (4 primeiros dígitos de CPF/CNPJ, só
+  números), limpeza do campo e a avaliação da tentativa (certa, errada com as que restam, bloqueada na 5ª).
+- **Página pública:** `RequestQuotationPublicPasswordGate.tsx` (novo) pede a senha antes do GET; `publicQuotationAccess.ts`
+  (novo) guarda o token do desbloqueio no `sessionStorage` (com `try/catch`); `index.tsx` mostra a senha, o 429 depois
+  de 5 erros e pede a senha de novo se o token for recusado (401). O token vai no cabeçalho `X-Quotation-Access` do GET
+  e do POST (`request-quotation-public-service.ts`, que ganhou `unlockPublicRequestQuotation`). Sem o protótipo, nada
+  disso aparece e as requisições são as de antes.
+- **Simulador (`mocks/dev-api`):** fornecedores com CNPJ/CPF fictícios (dígitos verificadores válidos, números
+  inventados) e 1 a 3 vendedores (`.test`), há contato sem e-mail e contato sem telefone de propósito; o documento
+  **não sai** em nenhuma resposta. Rotas novas: `POST /public/request-quotations/{hash}/unlock` (200 com token, 422 com
+  `meta.remaining_attempts`, 429 na 5ª), GET/POST público exigem o token (401 sem ele), e as duas rotas de envio acima,
+  com um histórico inicial na 0022 (a AgroVale ainda sem envio). O simulador ganhou a opção `asError` (resposta de
+  erro de verdade do axios, só para quem a usa) e o leitor de cabeçalho `header()`.
+- **Textos:** `requestQuotation.send.*` (modal), `whatsApp.passwordNotice` e `publicForm.passwordGate.*` nos 3 idiomas e
+  no tipo; `whatsApp.copyLinkLabel`, `copyLinkSuccess` e `copyLinkError` saíram.
+
 Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 409/429/422/404, nomes de campo e payload
 **não mudaram**.
 
@@ -104,9 +151,24 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 
 ## Como validar
 
+**Senhas de demonstração** (4 primeiros dígitos do documento fictício; links da Solicitação 0022):
+
+| Fornecedor | Documento (fictício) | Senha | Link da 0022 |
+|---|---|---|---|
+| Sementes Brasil Central | CNPJ 63.510.829/0001-54 | 6351 | `/orcamento/demo-22-0` |
+| Cerrado Agro Comércio | CPF 846.239.170-96 | 8462 | `/orcamento/demo-22-1` |
+| AgroNutri Insumos Ltda | CNPJ 41.827.365/0001-71 | 4182 | `/orcamento/demo-22-2` |
+| Campo Forte Fertilizantes | CNPJ 27.391.486/0001-92 | 2739 | `/orcamento/demo-22-3` |
+| **AgroVale Distribuidora** | CNPJ 71.439.026/0001-89 | **7143** | **`/orcamento/demo-22-4`** (pendente) |
+| Posto Estrada Real | CNPJ 58.204.713/0001-57 | 5820 | (outras solicitações) |
+| TratorMaq Peças Agrícolas | CNPJ 39.061.572/0001-16 | 3906 | (outras solicitações) |
+
+0. Senha (protótipo): abrir `/orcamento/demo-22-4` pede a senha. Digitar `1234` → "Senha incorreta. Restam 4
+   tentativas."; digitar `7143` → a cotação abre. Recarregar a página não pede de novo (a mesma aba). Em outro link
+   (ex.: `demo-22-3`), 5 senhas erradas mostram "Muitas tentativas"; recarregar a página zera o contador (simulador).
 1. Com os dados de demonstração, abrir `/orcamento/demo-22-4` (cotação pendente da AgroVale na Solicitação 0022, 5
-   itens, sem login): resumo, observação do comprador e os 3 passos; barra fixa "0 de 5 itens preenchidos" e Enviar
-   desabilitado.
+   itens, sem login), já com a senha: resumo, observação do comprador e os 3 passos; barra fixa "0 de 5 itens
+   preenchidos" e Enviar desabilitado.
 2. Preencher marca e valor dos 5 itens (ex.: 880, 17.5, 150, 3150, 50): a barra mostra "5 de 5" e o total; o botão
    habilita.
 3. Enviar sem responsável: os erros aparecem nos campos. Preencher tudo e enviar: cartão de sucesso com o total e o
@@ -116,10 +178,18 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 5. Juros: com o item 1 a R$ 100,0000 (total R$ 4.500,00), na condição 1 digitar 12 parcelas e 3,00% de juros: Valor
    Total R$ 4.635,00 com "+ R$ 135,00 de juros" e Valor/Parcela R$ 386,25. Apagar os juros volta a R$ 4.500,00 e
    mostra "Opcional".
-6. Copiar o link: na Solicitação 0022, aba Cotações, clicar no ícone de corrente da linha da AgroVale; aparece "Link
-   copiado" e o texto copiado termina em `/orcamento/demo-22-4`.
-7. Testes: `npx vitest run src/pages/Public src/validations/schemas/RequestQuotations` (inclui
-   `publicQuotationProgress.test.ts`, `publicQuotationTotals.test.ts` e o teste do schema) e `npx tsc --noEmit -p .`.
+6. ~~Copiar o link~~ (substituído em 01/12/2026). **Enviar:** na Solicitação 0022, aba Cotações, a linha da AgroVale
+   tem "Enviar" (sem ícone de corrente). O modal lista AgroVale (Fornecedor), Renata Prado, Otávio Reis (sem e-mail:
+   caixa travada) e Lúcia Moraes (sem telefone: sem WhatsApp); o histórico diz "Nenhum envio registrado ainda". Marcar
+   AgroVale, Renata e Lúcia → "Enviar e-mail para 3 contatos" → aviso "E-mail enviado para 3 contatos." e 3 linhas
+   no histórico. O WhatsApp do Otávio abre a mensagem com o link e o aviso da senha (sem os dígitos) e entra no
+   histórico. Nas outras linhas da 0022 o histórico já vem com envios de 23 e 24/11.
+7. Sem o protótipo (`VITE_PURCHASE_ORDER_PROTOTYPE=false`): a linha volta a ter só o ícone do WhatsApp (modal "Enviar
+   mensagens", sem aviso de senha) e a página pública não pede senha.
+8. Testes: `npx vitest run src/pages/Public src/pages/Administrativo/Solicitacao src/utils
+   src/validations/schemas/RequestQuotations` (inclui `requestQuotationPassword.test.ts`,
+   `quotationSendContacts.test.ts`, `requestQuotationWhatsApp.test.ts`, `publicQuotationProgress.test.ts`,
+   `publicQuotationTotals.test.ts` e o teste do schema) e `npx tsc --noEmit -p .`.
 
 ## A fazer
 
@@ -148,7 +218,26 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
   das condições (`RequestQuotationPaymentResource`); `total`/`amount` já chegam com os juros.
 - [ ] **Front:** mostrar os juros da condição ao comprador (detalhe da cotação e mapa) quando a API devolver o campo.
 
+- [ ] **Backend (Onda 3):** senha do link no servidor: `POST /public/request-quotations/{hash}/unlock` (ou equivalente)
+  conferindo os 4 primeiros dígitos do CNPJ/CPF do fornecedor, com limite de tentativas por hash e por IP (429), e um
+  token de acesso curto exigido no GET e no POST públicos (no protótipo: cabeçalho `X-Quotation-Access`). O documento
+  nunca sai na resposta pública.
+- [ ] **Backend (Onda 3):** envio por fornecedor: e-mail para vários contatos (o mesmo link) e registro do WhatsApp ao
+  abrir; histórico por cotação (quem, quando, canal, destino) devolvido na Cotação. Contrato de referência: rotas
+  `/prototype/request-quotations/{uuid}/send` e `.../send-history` do simulador.
+- [ ] **Backend (Onda 3):** o texto do e-mail (no envio por fornecedor e no e-mail em lote) explica a regra da senha,
+  sem escrever a senha.
+- [ ] **Front (ao portar):** ligar o "Enviar" e a senha às rotas reais e trocar a regra da flag pelo que a API
+  devolver (ex.: a página pública pede senha quando o GET responder 401).
+
 ### Pendências de decisão
+
+- **Onda 3 — senha fraca:** 4 dígitos do CNPJ são fáceis de descobrir; o limite de tentativas no servidor reduz o
+  risco. Avaliar uma senha gerada por envio numa fase seguinte (ver plano, pendência 4).
+- **Onda 3 — o WhatsApp registra ao abrir**, não ao enviar (o sistema não tem como saber se a mensagem saiu). Se o
+  negócio quiser outra regra, muda só o momento do registro.
+- **Onda 3 — contato sem telefone não tem WhatsApp** no modal novo. O legado abria o WhatsApp mesmo sem número (a
+  pessoa escolhia o contato lá); fora do protótipo esse comportamento continua.
 
 - **Produto:** juros é percentual **sobre o total** (escolha desta entrega, 30/11). Se o negócio preferir **% ao mês**
   (parcela com juros compostos), muda só o cálculo em `publicQuotationTotals.ts` e o rótulo.
@@ -164,3 +253,4 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 | 30/11/2026 | (este commit) | Coluna Juros (%) opcional nas condições de pagamento: soma ao Valor Total da condição e recalcula a parcela |
 | 01/12/2026 | `694ba87` | Botão "Copiar link público da cotação" por fornecedor na aba Cotações da Solicitação (`RequestQuotationTab.tsx`; textos nos 3 idiomas), para enviar o link sem depender do WhatsApp |
 | 01/12/2026 | (este commit) | Nota da reunião de 01/12: "copiar link" será trocado por envio por e-mail com senha (Onda 3); o botão fica até lá (premissa revisável) |
+| 01/12/2026 | (este commit) | Onda 3 (protótipo): "Enviar" por fornecedor (WhatsApp ou e-mail por contato, histórico), senha no link público (4 primeiros dígitos do CNPJ/CPF, 5 tentativas), aviso da senha nas mensagens, fornecedores de demonstração com documento e vendedores; "Copiar link" removido |

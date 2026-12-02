@@ -15,7 +15,9 @@
 // `cancelled_at_step`) vêm junto, para o protótipo (ver `purchaseOrderSteps.ts`).
 // -----------------------------------------------------------------------------
 
-import type { MockRoute } from '../index';
+import type { MockResult, MockRoute } from '../index';
+
+import { evaluateQuotationUnlock, onlyDigits } from '@/utils/requestQuotationPassword';
 
 import { DEMO_OPERATION, demoOperationRef } from './fiscalOperationsDemo';
 
@@ -28,15 +30,92 @@ const MARINA = { uuid: 'demo-user-marina', name: 'Marina Duarte' };
 const SANTA_RITA = { uuid: '00000000-0000-4000-8000-000000000001', description: 'Fazenda Santa Rita' };
 const BOA_VISTA = { uuid: 'demo-farm-boa-vista', description: 'Fazenda Boa Vista' };
 
+interface DemoSeller {
+  uuid: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+}
+
+interface DemoProvider {
+  uuid: string;
+  name: string;
+  email: string | null;
+  cellphone: string | null;
+  /** Onda 3 (01/12): CNPJ ou CPF FICTÍCIO (dígitos verificadores válidos, números
+   *  inventados). Os 4 primeiros dígitos são a senha do link público. NUNCA sai
+   *  nas respostas (nem na interna, nem na pública): só o "servidor" confere. */
+  document: string;
+  /** Onda 3: vendedores fictícios (e-mail `.test`). Há contato sem e-mail e
+   *  contato sem telefone de propósito, para mostrar as regras do envio. */
+  sellers: DemoSeller[];
+}
+
 const PROVIDERS = {
-  agronutri: { uuid: 'demo-prov-agronutri', name: 'AgroNutri Insumos Ltda', email: 'vendas@agronutri.test', cellphone: '(34) 99812-4410' },
-  campoforte: { uuid: 'demo-prov-campoforte', name: 'Campo Forte Fertilizantes', email: 'comercial@campoforte.test', cellphone: '(34) 99730-2215' },
-  cerrado: { uuid: 'demo-prov-cerrado', name: 'Cerrado Agro Comércio', email: 'pedidos@cerradoagro.test', cellphone: '(64) 99654-8832' },
-  sementesbrasil: { uuid: 'demo-prov-sementes', name: 'Sementes Brasil Central', email: 'vendas@sementesbc.test', cellphone: '(62) 99421-7790' },
-  postoestrada: { uuid: 'demo-prov-posto', name: 'Posto Estrada Real', email: 'faturamento@postoestrada.test', cellphone: '(34) 99118-3301' },
-  tratormaq: { uuid: 'demo-prov-tratormaq', name: 'TratorMaq Peças Agrícolas', email: 'pecas@tratormaq.test', cellphone: '(34) 99265-0042' },
-  agrovale: { uuid: 'demo-prov-agrovale', name: 'AgroVale Distribuidora', email: 'cotacao@agrovale.test', cellphone: '(34) 99644-1180' },
-};
+  agronutri: {
+    uuid: 'demo-prov-agronutri', name: 'AgroNutri Insumos Ltda', email: 'vendas@agronutri.test', cellphone: '(34) 99812-4410',
+    document: '41.827.365/0001-71',
+    sellers: [
+      { uuid: 'demo-seller-agronutri-1', name: 'Fábio Antunes', email: 'fabio@agronutri.test', phone: '(34) 99812-5501' },
+      { uuid: 'demo-seller-agronutri-2', name: 'Priscila Nogueira', email: 'priscila@agronutri.test', phone: '(34) 99812-5502' },
+    ],
+  },
+  campoforte: {
+    uuid: 'demo-prov-campoforte', name: 'Campo Forte Fertilizantes', email: 'comercial@campoforte.test', cellphone: '(34) 99730-2215',
+    document: '27.391.486/0001-92',
+    sellers: [{ uuid: 'demo-seller-campoforte-1', name: 'Rogério Batista', email: 'rogerio@campoforte.test', phone: '(34) 99730-6610' }],
+  },
+  cerrado: {
+    // Pessoa física (CPF), para mostrar a senha pelo CPF.
+    uuid: 'demo-prov-cerrado', name: 'Cerrado Agro Comércio', email: 'pedidos@cerradoagro.test', cellphone: '(64) 99654-8832',
+    document: '846.239.170-96',
+    sellers: [
+      { uuid: 'demo-seller-cerrado-1', name: 'Juliana Freitas', email: 'juliana@cerradoagro.test', phone: '(64) 99654-7701' },
+      { uuid: 'demo-seller-cerrado-2', name: 'Marcos Tavares', email: null, phone: '(64) 99654-7702' },
+    ],
+  },
+  sementesbrasil: {
+    uuid: 'demo-prov-sementes', name: 'Sementes Brasil Central', email: 'vendas@sementesbc.test', cellphone: '(62) 99421-7790',
+    document: '63.510.829/0001-54',
+    sellers: [
+      { uuid: 'demo-seller-sementes-1', name: 'Helena Campos', email: 'helena@sementesbc.test', phone: '(62) 99421-8801' },
+      { uuid: 'demo-seller-sementes-2', name: 'Diego Martins', email: 'diego@sementesbc.test', phone: null },
+    ],
+  },
+  postoestrada: {
+    uuid: 'demo-prov-posto', name: 'Posto Estrada Real', email: 'faturamento@postoestrada.test', cellphone: '(34) 99118-3301',
+    document: '58.204.713/0001-57',
+    sellers: [{ uuid: 'demo-seller-posto-1', name: 'Sérgio Lopes', email: 'sergio@postoestrada.test', phone: '(34) 99118-4402' }],
+  },
+  tratormaq: {
+    uuid: 'demo-prov-tratormaq', name: 'TratorMaq Peças Agrícolas', email: 'pecas@tratormaq.test', cellphone: '(34) 99265-0042',
+    document: '39.061.572/0001-16',
+    sellers: [
+      { uuid: 'demo-seller-tratormaq-1', name: 'Vinícius Araújo', email: 'vinicius@tratormaq.test', phone: '(34) 99265-1101' },
+      { uuid: 'demo-seller-tratormaq-2', name: 'Camila Rocha', email: 'camila@tratormaq.test', phone: '(34) 99265-1102' },
+    ],
+  },
+  agrovale: {
+    // Exemplo do link público `demo-22-4`: 3 vendedores, um sem e-mail e um sem telefone.
+    uuid: 'demo-prov-agrovale', name: 'AgroVale Distribuidora', email: 'cotacao@agrovale.test', cellphone: '(34) 99644-1180',
+    document: '71.439.026/0001-89',
+    sellers: [
+      { uuid: 'demo-seller-agrovale-1', name: 'Renata Prado', email: 'renata@agrovale.test', phone: '(34) 99644-2201' },
+      { uuid: 'demo-seller-agrovale-2', name: 'Otávio Reis', email: null, phone: '(34) 99644-2202' },
+      { uuid: 'demo-seller-agrovale-3', name: 'Lúcia Moraes', email: 'lucia@agrovale.test', phone: null },
+    ],
+  },
+} satisfies Record<string, DemoProvider>;
+
+/** Fornecedor como a API interna devolve na cotação: contatos, sem o documento. */
+const providerRef = (p: DemoProvider) => ({
+  uuid: p.uuid,
+  name: p.name,
+  email: p.email,
+  cellphone: p.cellphone,
+  phone: null,
+  sellers: p.sellers,
+});
 
 const STATUS_LABEL: Record<number, string> = {
   1: 'Solicitação',
@@ -754,7 +833,7 @@ function quotationsOf(o: DemoOrder) {
       observation: null,
       request_purchase: { uuid: uuidOf(o.n), code: o.code },
       user: CARLOS,
-      provider,
+      provider: providerRef(provider),
       branch: null,
       saving_responsible: null,
       items: [],
@@ -1242,6 +1321,137 @@ const purchaseOrderRoutes: MockRoute[] = [
   },
 ];
 
+// ---------------------------------------------------------------------------
+// ONDA 3 (01/12/2026): senha do link público e envio da cotação ao fornecedor.
+// Tudo na memória do navegador (recarregar a página zera os erros de senha e o
+// histórico volta ao inicial). Rotas só deste simulador; a API real é a fazer.
+// ---------------------------------------------------------------------------
+
+const ACCESS_HEADER = 'X-Quotation-Access';
+
+/** Senhas erradas por hash (zera com a certa; 5 = bloqueado até recarregar). */
+const UNLOCK_FAILURES = new Map<string, number>();
+
+function publicQuotationProvider(n: number, index: number): DemoProvider | null {
+  const q = ORDERS.find((row) => row.n === n)?.quotations?.[index];
+  return q ? PROVIDERS[q.provider] : null;
+}
+
+// Token do desbloqueio: assinatura simples (FNV-1a) do hash com o documento. O
+// simulador recalcula para conferir, então recarregar a página não perde o acesso.
+function fnv1a(text: string) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(36);
+}
+
+const demoAccessToken = (hash: string, document: string) =>
+  `demo.${hash}.${fnv1a(`${hash}|${onlyDigits(document)}|cerne-demo`)}`;
+
+function hasPublicAccess(n: number, index: number, header: (name: string) => string | undefined) {
+  const provider = publicQuotationProvider(n, index);
+  if (!provider) return false;
+  return header(ACCESS_HEADER) === demoAccessToken(`demo-${n}-${index}`, provider.document);
+}
+
+const PASSWORD_REQUIRED: MockResult = {
+  status: 401,
+  body: null,
+  asError: true,
+  message: 'Password required.',
+  errors: { password: ['required'] },
+};
+
+interface DemoSendEntry {
+  uuid: string;
+  channel: 'email' | 'whatsapp';
+  contact_name: string;
+  destination: string;
+  sent_by: { uuid: string; name: string };
+  sent_at: string;
+}
+
+const quotationUuidOf = (n: number, index: number) => `${uuidOf(n)}-q${index}`;
+
+/** Histórico inicial: a 0022 já foi enviada aos 4 primeiros fornecedores; a AgroVale (demo-22-4) ainda não. */
+const SEND_HISTORY = new Map<string, DemoSendEntry[]>([
+  [quotationUuidOf(22, 0), [
+    { uuid: 'demo-send-22-0-1', channel: 'email', contact_name: 'Sementes Brasil Central', destination: 'vendas@sementesbc.test', sent_by: CARLOS, sent_at: '2026-11-23T10:05:00' },
+    { uuid: 'demo-send-22-0-2', channel: 'email', contact_name: 'Helena Campos', destination: 'helena@sementesbc.test', sent_by: CARLOS, sent_at: '2026-11-23T10:05:00' },
+  ]],
+  [quotationUuidOf(22, 1), [
+    { uuid: 'demo-send-22-1-1', channel: 'whatsapp', contact_name: 'Juliana Freitas', destination: '(64) 99654-7701', sent_by: CARLOS, sent_at: '2026-11-23T10:12:00' },
+  ]],
+  [quotationUuidOf(22, 2), [
+    { uuid: 'demo-send-22-2-1', channel: 'email', contact_name: 'AgroNutri Insumos Ltda', destination: 'vendas@agronutri.test', sent_by: CARLOS, sent_at: '2026-11-23T10:20:00' },
+  ]],
+  [quotationUuidOf(22, 3), [
+    { uuid: 'demo-send-22-3-1', channel: 'whatsapp', contact_name: 'Campo Forte Fertilizantes', destination: '(34) 99730-2215', sent_by: ANA, sent_at: '2026-11-24T08:02:00' },
+  ]],
+]);
+
+function quotationExists(uuid: string) {
+  return ORDERS.some((o) => (o.quotations ?? []).some((_q, index) => quotationUuidOf(o.n, index) === uuid));
+}
+
+const historyOf = (uuid: string) =>
+  [...(SEND_HISTORY.get(uuid) ?? [])].sort((a, b) => b.sent_at.localeCompare(a.sent_at));
+
+const quotationSendRoutes: MockRoute[] = [
+  {
+    method: 'get',
+    pattern: /^\/prototype\/request-quotations\/([0-9a-f-]{36}-q\d+)\/send-history$/,
+    handler: ({ match }) =>
+      quotationExists(match[1])
+        ? { body: historyOf(match[1]) }
+        : { status: 404, body: null, asError: true, message: 'Not found' },
+  },
+  {
+    // `{ channel: 'email', recipients: [{ name, email }], subject, message }` ou
+    // `{ channel: 'whatsapp', recipients: [{ name, phone }] }` (registro ao abrir o WhatsApp).
+    method: 'post',
+    pattern: /^\/prototype\/request-quotations\/([0-9a-f-]{36}-q\d+)\/send$/,
+    handler: ({ match, body }) => {
+      if (!quotationExists(match[1])) return { status: 404, body: null, asError: true, message: 'Not found' };
+      const input = parseBody(body);
+      const channel: DemoSendEntry['channel'] | null =
+        input.channel === 'whatsapp' ? 'whatsapp' : input.channel === 'email' ? 'email' : null;
+      const recipients = (Array.isArray(input.recipients) ? input.recipients : [])
+        .map((r: { name?: string; email?: string; phone?: string }) => ({
+          name: String(r?.name ?? '').trim(),
+          destination: String((channel === 'email' ? r?.email : r?.phone) ?? '').trim(),
+        }))
+        .filter((r: { destination: string }) => r.destination !== '');
+      if (!channel || recipients.length === 0) {
+        return {
+          status: 422,
+          body: null,
+          asError: true,
+          message: 'Informe ao menos um destinatário.',
+          errors: { recipients: ['Informe ao menos um destinatário.'] },
+        };
+      }
+      const now = new Date().toISOString();
+      const current = SEND_HISTORY.get(match[1]) ?? [];
+      SEND_HISTORY.set(match[1], [
+        ...current,
+        ...recipients.map((r: { name: string; destination: string }, i: number) => ({
+          uuid: `demo-send-${Date.now()}-${current.length + i}`,
+          channel,
+          contact_name: r.name || r.destination,
+          destination: r.destination,
+          sent_by: ME,
+          sent_at: now,
+        })),
+      ]);
+      return { body: historyOf(match[1]) };
+    },
+  },
+];
+
 export const purchaseOrderDemoRoutes: MockRoute[] = [
   ...purchaseOrderRoutes,
   ...actionRoutes,
@@ -1261,15 +1471,49 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
       return order ? { body: quotationsOf(order) } : { status: 404, body: null };
     },
   },
+  // Envio ao fornecedor (Onda 3, 01/12): e-mail para vários contatos e registro do WhatsApp.
+  ...quotationSendRoutes,
+  // Senha do link público (Onda 3, 01/12): confere os 4 primeiros dígitos do CNPJ/CPF.
+  {
+    method: 'post',
+    pattern: /^\/public\/request-quotations\/(demo-(\d+)-(\d+))\/unlock$/,
+    handler: ({ match, body }) => {
+      const provider = publicQuotationProvider(Number(match[2]), Number(match[3]));
+      if (!provider) return { status: 404, body: null, asError: true, message: 'Not found' };
+      const hash = match[1];
+      const outcome = evaluateQuotationUnlock(
+        String(parseBody(body).password ?? ''),
+        provider.document,
+        UNLOCK_FAILURES.get(hash) ?? 0
+      );
+      UNLOCK_FAILURES.set(hash, outcome.failures);
+      if (outcome.result === 'locked') {
+        return { status: 429, body: null, asError: true, message: 'Too Many Attempts.' };
+      }
+      if (outcome.result === 'wrong') {
+        return {
+          status: 422,
+          body: null,
+          asError: true,
+          message: 'Senha incorreta.',
+          errors: { password: ['Senha incorreta.'] },
+          meta: { remaining_attempts: outcome.remaining },
+        };
+      }
+      return { body: { access_token: demoAccessToken(hash, provider.document) } };
+    },
+  },
   // Formulário PÚBLICO do fornecedor (27/11, demonstração): `/public/request-quotations/{hash}`,
   // com o hash `demo-<n>-<índice da cotação>` (ex.: demo-22-4, a AgroVale na 0022).
+  // Onda 3 (01/12): sem o token do desbloqueio (cabeçalho `X-Quotation-Access`) devolve 401.
   {
     method: 'get',
     pattern: /^\/public\/request-quotations\/demo-(\d+)-(\d+)$/,
-    handler: ({ match }) => {
+    handler: ({ match, header }) => {
       const o = ORDERS.find((row) => row.n === Number(match[1]));
       const q = o?.quotations?.[Number(match[2])];
       if (!o || !q) return { status: 404, body: null };
+      if (!hasPublicAccess(Number(match[1]), Number(match[2]), header)) return PASSWORD_REQUIRED;
       return {
         body: {
           status: q.status,
@@ -1292,10 +1536,11 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
   {
     method: 'post',
     pattern: /^\/public\/request-quotations\/demo-(\d+)-(\d+)$/,
-    handler: ({ match, body }) => {
+    handler: ({ match, body, header }) => {
       const o = ORDERS.find((row) => row.n === Number(match[1]));
       const q = o?.quotations?.[Number(match[2])];
       if (!o || !q) return { status: 404, body: null };
+      if (!hasPublicAccess(Number(match[1]), Number(match[2]), header)) return PASSWORD_REQUIRED;
       // O envio é multipart: lê os preços `items[i][unitary_value]` quando vierem num FormData.
       const prices: (number | null)[] = o.items.map(() => null);
       const quantities: number[] = o.items.map((item) => item.quantity ?? 0);

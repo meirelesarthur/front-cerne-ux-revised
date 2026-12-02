@@ -18,9 +18,15 @@
 // `@/contexts/AuthContext`/`@/hooks/useAuth`/`@/stores/*Farm*`/
 // `@/services/api` neste arquivo. `useLanguage`/`useTheme`/TanStack Query são
 // globais e independentes de sessão (ver `PublicQuotationLayout.tsx`).
+//
+// PROTÓTIPO (Onda 3, 01/12/2026): com `PURCHASE_ORDER_PROTOTYPE`, pede a senha
+// (4 primeiros dígitos do CNPJ/CPF do fornecedor) antes do GET
+// (`RequestQuotationPublicPasswordGate`); o token do desbloqueio fica na sessão
+// da aba (`publicQuotationAccess.ts`) e vai no GET e no POST. 5 senhas erradas =
+// a mesma tela de limite de tentativas (429). Sem o protótipo, nada muda.
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Box, EmptyState, Flex, Image, Spinner, Text, VStack } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
@@ -31,6 +37,7 @@ import logoFull from '@/assets/Logo.svg';
 import logoFullWhite from '@/assets/Logo-white.svg';
 import { Button } from '@/components/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 import { useTheme } from '@/contexts/ThemeContext';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -45,7 +52,9 @@ import {
   RequestQuotationPublicNoticeBar,
   RequestQuotationPublicSummary,
 } from './RequestQuotationPublicIntro';
+import { RequestQuotationPublicPasswordGate } from './RequestQuotationPublicPasswordGate';
 import { RequestQuotationPublicSuccess } from './RequestQuotationPublicSuccess';
+import { clearQuotationAccess, readQuotationAccess, saveQuotationAccess } from './publicQuotationAccess';
 
 function StateCard({
   icon,
@@ -97,10 +106,23 @@ export function RequestQuotationPublicPage() {
   // confirmação mesmo que a reconsulta do `GET` ainda esteja em andamento.
   const [submitted, setSubmitted] = useState<{ total: number; unavailable: number } | null>(null);
 
+  // PROTÓTIPO (Onda 3, 01/12/2026): o link pede senha antes de mostrar a cotação.
+  // O token do desbloqueio fica só na sessão da aba (recarregar não pede de novo).
+  const [accessToken, setAccessToken] = useState<string | null>(() =>
+    PURCHASE_ORDER_PROTOTYPE && hash ? readQuotationAccess(hash) : null
+  );
+  const [locked, setLocked] = useState(false);
+  const needsPassword = PURCHASE_ORDER_PROTOTYPE && !accessToken;
+
+  function handleUnlocked(token: string) {
+    if (hash) saveQuotationAccess(hash, token);
+    setAccessToken(token);
+  }
+
   const query = useQuery({
-    queryKey: ['public-request-quotation', hash],
-    queryFn: () => getPublicRequestQuotationByHash(hash as string),
-    enabled: !!hash,
+    queryKey: ['public-request-quotation', hash, accessToken],
+    queryFn: () => getPublicRequestQuotationByHash(hash as string, accessToken),
+    enabled: !!hash && !needsPassword && !locked,
     // Rate limit dedicado (10 req/min/IP, `throttle:quotation-public`) —
     // retry automático seria contraproducente contra um limiter tão
     // apertado (roteiro API §9/TASK-CQ-API-11).
@@ -114,7 +136,16 @@ export function RequestQuotationPublicPage() {
   }
 
   const statusCode = isAxiosError(query.error) ? query.error.response?.status : undefined;
-  const quotation = query.data?.data;
+
+  // Token vencido ou de outra cotação (401): esquece e pede a senha de novo.
+  useEffect(() => {
+    if (PURCHASE_ORDER_PROTOTYPE && statusCode === 401 && hash) {
+      clearQuotationAccess(hash);
+      setAccessToken(null);
+    }
+  }, [statusCode, hash]);
+
+  const quotation = needsPassword ? undefined : query.data?.data;
   // Resposta 200 sem a lista de itens (corpo inesperado) = mesmo tratamento de "outro erro".
   const isMalformed = query.isSuccess && !Array.isArray(quotation?.items);
 
@@ -167,6 +198,18 @@ export function RequestQuotationPublicPage() {
             />
           ) : submitted !== null ? (
             <RequestQuotationPublicSuccess total={submitted.total} unavailable={submitted.unavailable} />
+          ) : locked ? (
+            <StateCard
+              icon="clock"
+              title={text.rateLimitedTitle}
+              description={text.rateLimitedError}
+            />
+          ) : needsPassword ? (
+            <RequestQuotationPublicPasswordGate
+              hash={hash}
+              onUnlocked={handleUnlocked}
+              onLocked={() => setLocked(true)}
+            />
           ) : query.isPending ? (
             <Flex direction="column" align="center" justify="center" py={12} gap={3} role="status">
               <Spinner size="lg" />
@@ -196,6 +239,7 @@ export function RequestQuotationPublicPage() {
               <RequestQuotationPublicHowTo />
               <RequestQuotationPublicForm
                 hash={hash as string}
+                accessToken={accessToken}
                 quotation={quotation}
                 onSubmittedOrAlreadySubmitted={handleSubmittedOrAlreadySubmitted}
               />
