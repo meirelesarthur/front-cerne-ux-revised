@@ -51,6 +51,11 @@
 
 ## Regras de arquitetura que você deve seguir
 
+- **Alta fidelidade (decisão do dono, 02/12/2026):** protótipo é a tela como vai ser feita de verdade. **Nunca** pôr na
+  tela textos explicativos, avisos de "protótipo", "dados de demonstração", "grava só na memória", "chega na próxima
+  onda" ou explicações de regra por trás. Se uma explicação for mesmo necessária para o usuário final, use **hint**
+  (ícone de ajuda com tooltip, ex.: `ToggleRow`/`Field` com `hint`/`tooltip`). Notas de protótipo vão só nos docs e
+  em comentários de código.
 - **Kit primeiro:** antes de criar componente, procure em `docs/ux/MAPA-DE-MUDANCAS.md` (seção 2). Ex.: título de listagem = `PageHeader`; busca+filtros = `ListToolbar`; seção de formulário = `FormSection`; interruptor em linha = `ToggleRow`; etapa de wizard = `StepBody`/`StepHeader`/`StepFooter`; ícone = `<Icon name="…" />` (papéis em `src/design/icons.ts`, **nunca** importar biblioteca de ícone na tela do menu/kit).
 - **i18n:** todo texto visível vem de `languageGB` (módulos em `src/constants/languages/language{PtBr,EnUs,EsEs}/` + tipo em `src/@types/language/module-*/`). Adicione a chave **nos 3 idiomas e no tipo**. Conteúdo de catálogo de produto (ex.: planos) pode ficar em PT no arquivo do catálogo.
 - **Escala tipográfica (DS):** raiz **16px fixa** (`styles/theme/semantic/*.ts`, `html.fontSize: "100%"`); `base` = 13px (itens de menu/breadcrumb/botão filtro), `md` = 14px, `xl` = 16px (texto de campo), título de página 24px/700. Campo: altura 38px, contorno 1.5px, raio 8, foco verde (`focusGlow`). Controles de listagem (busca e Filtros): **34px** (`ui/listControl.ts`).
