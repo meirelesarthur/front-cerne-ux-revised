@@ -45,7 +45,7 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-reg': 'Tax rules applied to invoices.',
   'cad-fis-cnt': 'Accountant data for tax exports.',
   'cad-fis-nat': 'Operation natures used in invoices.',
-  'cad-fis-ope': 'Operation name on purchase orders and invoices; the rule comes from the type.',
+  'cad-fis-ope': 'Formerly the operation nature: the name on purchase orders and invoices; the rule comes from the type.',
   'cad-fis-tpo': 'Direction, product or service and what each operation generates.',
   'cad-fis-inf': 'Standard texts printed on invoices.',
   'cad-fis-pla': 'Company chart of accounts.',

@@ -375,7 +375,35 @@ export function finishPlan(
   return { value: input.value, quote, decision, science, path };
 }
 
-// ---- aprovação da Cotação -----------------------------------------------------
+// ---- aprovação da Cotação (e, desde 02/12/2026, da Ordem avulsa) ----------------
+
+/** Pessoa como a tela lê (uuid e nome). */
+export interface PersonRef {
+  uuid: string;
+  name: string;
+}
+
+/**
+ * Rodada de aprovação como as telas leem (Cotação e Ordem avulsa, painel comum `ApprovalRoundPanel`):
+ * quem pode aprovar na faixa (que vale na fazenda), quantos precisam e as decisões da rodada.
+ */
+export interface ApprovalRoundView {
+  required: number;
+  approvers: PersonRef[];
+  /** Aprovadores da faixa que não valem na fazenda (outra fazenda ou inativos). */
+  excluded?: PersonRef[];
+  decisions: (Omit<ApprovalDecision, 'decision'> & { decision: 'approved' | 'rejected' })[];
+}
+
+/** Linha do histórico: aprovou, recusou e (Cotação, perfil Completo) deu ciência ou devolveu. */
+export interface ApprovalLogEntryView {
+  user_uuid: string;
+  user: PersonRef;
+  decision: 'approved' | 'rejected' | 'acknowledged' | 'returned';
+  at: string;
+  note?: string | null;
+  via_science?: boolean;
+}
 
 export interface ApprovalDecision {
   user_uuid: string;

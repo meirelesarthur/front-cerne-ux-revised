@@ -503,20 +503,29 @@ export const menuModules: NavModule[] = [
             path: '/cadastros-base/contador',
             icon: 'calculator',
           },
-          {
-            id: 'cad-fis-nat',
-            label: 'Natureza de Operação',
-            path: '/cadastros-base/natureza-operacao',
-            icon: 'git-branch',
-          },
+          // Protótipo (decisão do dono de 02/12/2026; não portar enquanto a API não existir): "Natureza de
+          // Operação" passa a se chamar "Operações" — com ele ligado, `cad-fis-nat` sai do menu e a rota
+          // redireciona para as Operações (`cad-fis-ope`, no mesmo lugar do menu).
+          ...(PURCHASE_ORDER_PROTOTYPE
+            ? []
+            : [
+                {
+                  id: 'cad-fis-nat',
+                  label: 'Natureza de Operação',
+                  path: '/cadastros-base/natureza-operacao',
+                  icon: 'git-branch' as IconName,
+                },
+              ]),
           // Protótipo (01/12, não portar; reunião de Suprimentos): Operação = o nome que a pessoa lê
-          // (sucede a natureza de operação); Tipo de operação = onde mora a regra.
+          // (a antiga natureza de operação); Tipo de operação = onde mora a regra. 02/12/2026: as
+          // Operações ficam em `/cadastros-base/operacoes` (~~`/cadastros-base/operacoes-fiscais`~~, que
+          // redireciona), já que a "Operações" agrícola sai do menu (outra frente).
           ...(PURCHASE_ORDER_PROTOTYPE
             ? [
                 {
                   id: 'cad-fis-ope',
                   label: 'Operações',
-                  path: '/cadastros-base/operacoes-fiscais',
+                  path: '/cadastros-base/operacoes',
                   icon: 'git-branch' as IconName,
                 },
                 {

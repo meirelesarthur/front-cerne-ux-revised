@@ -37,6 +37,7 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import { fetchQuotationMap } from '../../Solicitacao/prototype/QuotationMapDialog';
 import { buildQuotationMap } from '../../Solicitacao/prototype/quotationMap';
 import { purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
+import { ParameterNotice } from '../../OrdensCompra/parametrizacoes/ApprovalRoundPanel';
 import { bandRange, finishPlan } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
 import {
   bandLabel,
@@ -297,22 +298,16 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
             </Text>
           </Flex>
           {routeText && orders.length > 0 && (
-            <Box
-              mt={4}
-              px={4}
-              py={3}
-              borderRadius="lg"
-              bg={blocked ? 'feedBack.warn' : 'secondary'}
-              color={blocked ? 'feedBack.warnMain' : 'green.700'}
-            >
-              {/* 02/12: faixa de cotação e caminho pelo TOTAL ESCOLHIDO (recalcula a cada troca). */}
+            // 02/12: faixa de cotação e caminho pelo TOTAL ESCOLHIDO (recalcula a cada troca). Aviso comum
+            // com a Ordem avulsa (`ParameterNotice`).
+            <ParameterNotice tone={blocked ? 'warn' : 'ok'}>
               <Text fontSize="sm" mb={1}>
                 {quoteBandText}
               </Text>
               <Text fontSize="sm" fontWeight="medium">
                 {routeText}
               </Text>
-            </Box>
+            </ParameterNotice>
           )}
         </>
       )}

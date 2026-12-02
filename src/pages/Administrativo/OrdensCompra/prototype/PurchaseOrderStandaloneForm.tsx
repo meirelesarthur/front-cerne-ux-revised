@@ -12,12 +12,18 @@
 // bonificação" (o mesmo produto em outra linha, com a operação de bonificação:
 // fora do total financeiro e das parcelas); parcelas em TABELA editável com a
 // conferência "soma × total" (`StandaloneInstallmentsTable`), no lugar da frase de prévia.
+// Decisão do dono (02/12/2026): a avulsa acima da aprovação automática passa pela
+// alçada (mesma regra da Cotação). Antes de salvar, o bloco "Caminho da ordem"
+// diz, pelo TOTAL FINANCEIRO (sem a bonificação), se ela nasce ativa (Simples ou
+// dentro da aprovação automática) ou "Aguardando aprovação" (alçada, faixa e
+// aprovadores na fazenda); sem alçada para o tipo ou sem aprovador na fazenda,
+// não cria. Sem ciência: a avulsa não tem cotação.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
 
 import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
@@ -39,13 +45,17 @@ import { columnsForm } from '@/constants/coluns-form';
 
 import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
+import { ExcludedApprovers, ParameterNotice } from '../parametrizacoes/ApprovalRoundPanel';
+import { bandLabel } from '../parametrizacoes/purchaseParametersService';
 
 import {
   createStandaloneOrder,
+  fetchStandaloneApprovalPreview,
   fetchStandaloneOrderOptions,
   PURCHASE_ORDER_ENTITY_PATH,
   purchaseOrderEntityPath,
   purchaseOrderEntityQueryKey,
+  type StandaloneApprovalPreview,
 } from './purchaseOrderEntity';
 import {
   buildStandaloneOrderPayload,
@@ -53,6 +63,8 @@ import {
   type GeneratesFinancial,
   isBonusItem,
   newStandaloneItem,
+  STANDALONE_ORDER_STATUS,
+  standaloneApprovalValue,
   type StandaloneOrderForm,
   type StandaloneOrderItemForm,
   type StandalonePaymentForm,
@@ -63,6 +75,55 @@ import {
   validateStandaloneOrder,
 } from './standaloneOrder';
 import { StandaloneInstallmentsTable } from './StandaloneInstallmentsTable';
+
+/** Caminho bloqueado: sem alçada para o tipo ou sem aprovador da faixa que possa começar na fazenda. */
+const isBlocked = (preview: StandaloneApprovalPreview | undefined) =>
+  preview?.route === 'noRule' || preview?.route === 'noApprover';
+
+/**
+ * "Caminho da ordem" (decisão do dono de 02/12/2026): antes de salvar, pelo total financeiro sem a
+ * bonificação, se a ordem nasce ativa ou vai para a alçada (mesma regra da Cotação), ou se não pode ser
+ * criada. No perfil Completo, lembra que a avulsa não tem a ciência do encarregado.
+ */
+function StandaloneOrderPath({
+  preview,
+  blocked,
+  pathText,
+}: {
+  preview: StandaloneApprovalPreview | undefined;
+  blocked: boolean;
+  pathText: string;
+}) {
+  const { languageGB } = useLanguage();
+  const text = languageGB.requestPurchases.requestPurchase.form.prototype.purchaseOrder;
+  return (
+    <Box mt={8}>
+      <RequestTabHeader title={text.pathTitle} />
+      {preview ? (
+        <>
+          <ParameterNotice tone={blocked ? 'warn' : 'ok'}>
+            <Text fontSize="sm" mb={1}>
+              {text.pathValue.replace('{value}', formatCurrencyBRL(preview.value))}
+            </Text>
+            <Text fontSize="sm" fontWeight="medium">
+              {pathText}
+            </Text>
+          </ParameterNotice>
+          {preview.route === 'approval' && <ExcludedApprovers people={preview.excluded} />}
+          {preview.route === 'approval' && preview.profile === 'completo' && (
+            <Text fontSize="sm" color="fg.muted" mt={2}>
+              {text.pathNoScience}
+            </Text>
+          )}
+        </>
+      ) : (
+        <Text fontSize="sm" color="fg.muted">
+          {text.pathPending}
+        </Text>
+      )}
+    </Box>
+  );
+}
 
 /** Mudar o nº de parcelas, o 1º vencimento, o intervalo ou as despesas gera as parcelas de novo. */
 const INSTALLMENT_GENERATORS: (keyof StandalonePaymentForm)[] = [
@@ -112,6 +173,36 @@ export default function PurchaseOrderStandaloneForm() {
   const installments = standaloneInstallments(form, generatesFinancial);
   const installmentsCheck = standaloneInstallmentsCheck(form, generatesFinancial);
   const bonusTotal = standaloneOrderBonusTotal(form, generatesFinancial);
+
+  // 02/12/2026 (decisão do dono): o caminho pelo total financeiro, a fazenda e o tipo da operação — a
+  // mesma decisão que o servidor aplica ao criar (`finishDecision`, como na Cotação).
+  const approvalValue = standaloneApprovalValue(form, generatesFinancial);
+  const previewReady = !!form.farm_uuid && !!form.operation_uuid && approvalValue > 0;
+  const { data: preview } = useQuery({
+    queryKey: [...purchaseOrderEntityQueryKey.list, 'approval-preview', form.farm_uuid, form.operation_uuid, approvalValue],
+    queryFn: () =>
+      fetchStandaloneApprovalPreview({
+        value: approvalValue,
+        operation_uuid: form.operation_uuid as string,
+        farm_uuid: form.farm_uuid as string,
+      }),
+    enabled: previewReady,
+    placeholderData: keepPreviousData,
+  });
+  const shownPreview = previewReady ? preview : undefined;
+  const blocked = isBlocked(shownPreview);
+  const farmName = farmOptions.find((o) => o.value === form.farm_uuid)?.label ?? '—';
+  const bandTemplates = { ...proto.parameters, any: proto.parameters.anyValue };
+  const pathText = shownPreview
+    ? text.pathRoutes[shownPreview.route]
+        .replace('{limit}', formatCurrencyBRL(shownPreview.auto.value ?? 0))
+        .replace('{used}', formatCurrencyBRL(shownPreview.auto.used))
+        .replace('{type}', shownPreview.operation_type?.name ?? '—')
+        .replace('{band}', shownPreview.band ? bandLabel(shownPreview.band, bandTemplates, formatCurrencyBRL) : '—')
+        .replace('{required}', String(shownPreview.required))
+        .replace('{names}', shownPreview.approvers.map((p) => p.name).join(', ') || '—')
+        .replace('{farm}', farmName)
+    : '';
   const set = (patch: Partial<StandaloneOrderForm>) => setForm((current) => ({ ...current, ...patch }));
   const setDelivery = (patch: Partial<StandaloneOrderForm['delivery']>) =>
     setForm((current) => ({ ...current, delivery: { ...current.delivery, ...patch } }));
@@ -133,12 +224,19 @@ export default function PurchaseOrderStandaloneForm() {
 
   async function save() {
     setTried(true);
-    if (error) return;
+    if (error || blocked) return;
     setBusy(true);
     try {
       const created = await createStandaloneOrder(buildStandaloneOrderPayload(form, generatesFinancial));
       await queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list });
-      toaster.success({ title: text.created.replace('{code}', created.code) });
+      toaster.success({
+        title:
+          created.status === STANDALONE_ORDER_STATUS.awaitingApproval
+            ? text.createdForApproval
+                .replace('{code}', created.code)
+                .replace('{required}', String(created.approval?.required ?? 0))
+            : text.created.replace('{code}', created.code),
+      });
       navigate(purchaseOrderEntityPath(created.uuid));
     } finally {
       setBusy(false);
@@ -160,7 +258,15 @@ export default function PurchaseOrderStandaloneForm() {
             </Text>
           )}
           <Button title={text.cancel} variant="secondary" type="button" onClick={() => navigate(PURCHASE_ORDER_ENTITY_PATH)} />
-          <Button title={text.create} type="button" onClick={save} loading={busy} disabled={busy} />
+          {/* 02/12/2026: acima da aprovação automática, o botão já diz que vai para a aprovação; sem
+              alçada ou sem aprovador na fazenda, não cria (o bloco "Caminho da ordem" explica). */}
+          <Button
+            title={shownPreview?.route === 'approval' ? text.createForApproval : text.create}
+            type="button"
+            onClick={save}
+            loading={busy}
+            disabled={busy || blocked}
+          />
         </>
       }
     >
@@ -278,6 +384,9 @@ export default function PurchaseOrderStandaloneForm() {
           </Flex>
         </Flex>
       </Box>
+
+      {/* Decisão do dono (02/12/2026): o caminho da ordem antes de salvar. */}
+      <StandaloneOrderPath preview={shownPreview} blocked={blocked} pathText={pathText} />
 
       {/* Entrega combinada com o fornecedor (opcional: vai se tiver o local). */}
       <Box mt={8}>

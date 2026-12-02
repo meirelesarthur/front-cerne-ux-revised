@@ -1,6 +1,6 @@
 # Operações e Tipos de operação (cadastros fiscais)
 
-Atualizado em 01/12/2026 · Status: protótipo (não portar)
+Atualizado em 02/12/2026 · Status: protótipo (não portar)
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano em ondas da reunião de
 Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (Ordem de compra)
@@ -20,16 +20,37 @@ Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   item), fiscal (escrituração) e contábil (lançamento). Num tipo novo, a finalidade sugere os efeitos: bonificação não
   gera financeiro; consumo, imobilizado e frete não movimentam estoque. A pessoa pode mudar depois.
 - **01/12 — Tipo em uso não se exclui:** a lista avisa que é preciso trocar o tipo das operações antes.
-- **Provisório:** as telas ficam em Cadastros › Fiscais, ao lado de Natureza de Operação, e usam as permissões dela
+- **02/12 — "Natureza de Operação" passa a se chamar "Operações"** (decisão do dono): é o mesmo conceito — a Operação é a
+  antiga natureza de operação. Com o protótipo ligado, o item **Natureza de Operação (`cad-fis-nat`) sai do menu** e
+  `/cadastros-base/natureza-operacao` (lista, `/novo` e `/:id`) **redireciona para as Operações**. O código de produção
+  da natureza fica (vale sem o protótipo).
+- **02/12 — Caminho:** as Operações ficam em **`/cadastros-base/operacoes`** (a "Operações" agrícola saiu do menu; quem
+  cuida disso é a frente de Tipos de serviço e Serviços). `/cadastros-base/operacoes-fiscais` virou só
+  redirecionamento (mantém o resto do caminho: `/novo` e `/:uuid`).
+- **02/12 — Os campos fiscais da natureza (CFOP, tributação, finalidade da nota e afins) migram para a Operação e o
+  Tipo de operação na frente fiscal.** O protótipo ainda não tem esses campos (ver "A fazer").
+- ~~**Provisório:** as telas ficam em Cadastros › Fiscais, ao lado de Natureza de Operação, e usam as permissões dela
   (`natop_*`). O caminho de Operações é `/cadastros-base/operacoes-fiscais`, porque `/cadastros-base/operacoes` é a
-  operação agrícola.
+  operação agrícola.~~ Substituída em 02/12/2026 pelas três regras acima. As telas continuam em Cadastros › Fiscais e
+  com as permissões da natureza (`natop_*`).
 
 ## O que mudou
 
 **Menu Cadastros › Fiscais:** dois itens novos depois de "Natureza de Operação": "Operações" (`cad-fis-ope`) e "Tipos
 de operação" (`cad-fis-tpo`). Os dois só aparecem com o protótipo ligado (`PURCHASE_ORDER_PROTOTYPE`).
 Arquivos: `src/config/v2/navigationTree.ts`, `src/config/v2/navigationPermissions.ts`, `languageSidebar.ts` e
-`languageSidebarDescriptions.ts` nos 3 idiomas.
+`languageSidebarDescriptions.ts` nos 3 idiomas. **02/12/2026:** com o protótipo, "Natureza de Operação" (`cad-fis-nat`)
+sai do menu e "Operações" fica no lugar dela; a descrição da central diz "A antiga natureza de operação: …" (3 idiomas).
+
+**Rotas (02/12/2026, protótipo):** Operações em `/cadastros-base/operacoes`, `/novo` e `/:uuid` (`natop_view`),
+declaradas **antes** da rota agrícola de mesmo caminho (`/cadastros-base/operacoes`, `cad-agr-ope`): com o mesmo peso, o
+React Router fica com a primeira. `/cadastros-base/operacoes-fiscais/*` redireciona para `/cadastros-base/operacoes/*`
+(`RedirectLegacyFiscalOperations`, mesmo resto do caminho); `/cadastros-base/natureza-operacao`, `/novo`, `/:id` e `/*`
+redirecionam para `/cadastros-base/operacoes` (os ids da natureza não são de Operação). Arquivos:
+`src/router/index.tsx`, `OperacoesFiscais/operationService.ts` (`OPERATIONS_ROUTE`, `LEGACY_OPERATIONS_ROUTE`,
+`NATURE_OPERATION_ROUTE`). **Ponto de merge:** nesta branch a rota agrícola e o item `cad-agr-ope` ainda existem (a
+outra frente os tira); depois do merge sobra só a rota fiscal. Até lá, o item agrícola do menu também abre as
+Operações fiscais.
 
 **Tipos de operação** (`/cadastros-base/tipos-de-operacao`):
 
@@ -39,7 +60,7 @@ Arquivos: `src/config/v2/navigationTree.ts`, `src/config/v2/navigationPermission
   que gera" (4 interruptores `ToggleRow`, cada um com explicação no ícone de ajuda).
 - Arquivos: `src/pages/CadastrosBase/OperacoesFiscais/TiposOperacaoList.tsx`, `CreateOrUpdateTipoOperacao.tsx`.
 
-**Operações** (`/cadastros-base/operacoes-fiscais`):
+**Operações** (`/cadastros-base/operacoes`; ~~`/cadastros-base/operacoes-fiscais`~~ até 02/12):
 
 - Lista com Nome (e descrição), Tipo de operação, Direção, Produto ou serviço e Status. Direção e produto/serviço vêm do
   tipo, só para leitura.
@@ -81,14 +102,25 @@ e das parcelas). O mock ganhou `DEMO_OPERATION.bonificacao` ("Bonificação de f
    lista com a operação nova.
 5. Ordens de compra › Nova ordem avulsa: o seletor Operação lista só as operações ativas de entrada (não aparece
    "Venda de soja").
-6. Testes: `npx vitest run src/pages/CadastrosBase/OperacoesFiscais` e `npx tsc --noEmit -p .`.
+6. (02/12) Cadastros › Fiscais não tem "Natureza de Operação"; "Operações" abre `/cadastros-base/operacoes`. Abrir
+   `/cadastros-base/natureza-operacao` (ou `/natureza-operacao/novo`) leva às Operações; abrir
+   `/cadastros-base/operacoes-fiscais/novo` leva a `/cadastros-base/operacoes/novo`. Conferido no navegador em
+   02/12/2026 (menu Fiscais: Emissores NFe, Sincronização DFe, NFSe Recebidas, Regras Fiscais, Contador, Operações,
+   Tipos de operação, Informações Complementares, Plano de Contas; trilha "Cadastros Base / Operações").
+7. Testes: `npx vitest run src/pages/CadastrosBase/OperacoesFiscais` e `npx tsc --noEmit -p .`.
 
 ## A fazer
 
-- [ ] **Produto:** decidir se "Operações" substitui a "Natureza de Operação" no menu (um cadastro só) ou se as duas
-  convivem até a frente fiscal terminar.
-- [ ] **Produto:** o menu passa a ter duas "Operações" (Agrícolas, que é a operação de campo, e Fiscais). Decidir o nome
-  definitivo de uma delas.
+- [x] ~~**Produto:** decidir se "Operações" substitui a "Natureza de Operação" no menu (um cadastro só) ou se as duas
+  convivem até a frente fiscal terminar.~~ Decidido em 02/12/2026: substitui ("Natureza de Operação" passa a se chamar
+  "Operações"); feito no protótipo (menu, rotas e redirecionamentos).
+- [x] ~~**Produto:** o menu passa a ter duas "Operações" (Agrícolas, que é a operação de campo, e Fiscais). Decidir o nome
+  definitivo de uma delas.~~ Decidido em 02/12/2026: a "Operações" agrícola sai do menu (frente de Tipos de serviço) e
+  "Operações" é a fiscal, em `/cadastros-base/operacoes`.
+- [ ] **Merge (Atlas):** juntar com a branch da frente de serviços — lá sai a rota agrícola de `/cadastros-base/operacoes`
+  e o item `cad-agr-ope`; aqui entra a rota fiscal no mesmo caminho (declarada antes da agrícola, com o protótipo).
+- [ ] **Frente fiscal:** levar os campos da natureza de operação (CFOP, tributação, finalidade da nota e afins) para a
+  Operação e o Tipo de operação; definir permissões próprias no lugar de `natop_*`.
 - [x] **Front:** usar a Operação na Ordem de compra, no lugar de Tipo e Categoria (Onda 2 do plano, 01/12).
 - [ ] **Front:** usar a Operação na Cotação, quando ela virar tela própria (Onda 4 do plano).
 - [ ] **Front:** restringir os tipos de operação pelo tipo de produto do item (Onda 4 do plano).
@@ -96,7 +128,7 @@ e das parcelas). O mock ganhou `DEMO_OPERATION.bonificacao` ("Bonificação de f
   finalidade da nota), conforme o levantamento fiscal.
 - [ ] **Backend:** tabelas, permissões próprias e API dos dois cadastros.
 
-**Pendências de decisão:** as duas primeiras caixas acima.
+**Pendências de decisão:** ~~as duas primeiras caixas acima~~ decididas em 02/12/2026.
 
 ## Registro de edições
 
@@ -105,3 +137,4 @@ e das parcelas). O mock ganhou `DEMO_OPERATION.bonificacao` ("Bonificação de f
 | 01/12/2026 | `36d29f1` | Cadastros simples de Operações e Tipos de operação em Cadastros › Fiscais, com dados de demonstração |
 | 01/12/2026 | (commit da Onda 2) | Onda 2: opções de Operação por direção para a Ordem de compra (`/options?direction=`), 4 operações novas de demonstração |
 | 02/12/2026 | (este commit) | Onda 5: `generates_financial` na opção de Operação (linha de bonificação da Ordem de compra) |
+| 02/12/2026 | (commit das decisões de 02/12) | Decisão do dono: "Natureza de Operação" passa a se chamar "Operações" — `cad-fis-nat` sai do menu com o protótipo e a rota da natureza redireciona; Operações em `/cadastros-base/operacoes` (antes da rota agrícola, ponto de merge), `/operacoes-fiscais` só redireciona; campos fiscais da natureza migram para Operação/Tipo na frente fiscal; pendências de produto decididas |

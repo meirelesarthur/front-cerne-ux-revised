@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 02/12/2026 (Onda 5) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 02/12/2026 (decisões do dono de 02/12) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu)
@@ -59,6 +59,17 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
   cotação (envio, mapa, respostas) e "Gerar ordens" passaram para a tela da Cotação; na Solicitação fica "Aceitar e
   cotar".
 - **26/11 — A previsão de entrega é uma só, da ordem** (o fornecedor é um só), não de cada item.
+- **02/12/2026 — A Ordem avulsa acima da aprovação automática passa pela alçada** (decisão do dono), com a mesma regra
+  da Cotação: tipo de operação da Ordem, faixa pelo **total financeiro da Ordem** (sem a bonificação e sem as despesas),
+  aprovadores da faixa que controlam a fazenda da Ordem, ordem pela hierarquia e 2ª aprovação pelo encarregado de quem
+  aprovou. Nasce **"Aguardando aprovação"** e só fica **ativa ("Aguardando a compra")** quando aprovada; a **recusa**
+  (com motivo) deixa a Ordem **"Recusada"**. **Sem ciência** (a ciência é depois da cotação, e a avulsa não tem
+  cotação). Dentro da aprovação automática (ou no perfil Simples), nasce direto. A criação mostra o caminho (direto ou
+  aprovação) **antes de salvar**. ~~A avulsa não passa por aprovação (26/11)~~.
+- **02/12/2026 — Reembolso, Adiantamento e Despesa fixa saem de vez da Solicitação** (decisão do dono): não só da
+  criação — também do atalho `?tipo=`, da leitura, das listas e dos dados de demonstração. Os "tipos e categorias" de
+  compra deram lugar a **Operação e Tipo de operação**; na Solicitação fica só **"Produto ou serviço"**.
+  ~~R, A e B aparecem com o próprio nome, só leitura (Onda 2)~~.
 - ~~**25/11 (Pietro, decisão 4 do plano) — 4 categorias no lugar dos 11 tipos:** Produto (Produto);
   Serviço (Serviço, Diária, Empreitada, Frete, Manutenção); Reembolso e adiantamento (só financeiro); Despesa fixa.
   Manutenção dentro de Serviço é ponto a conferir na F0. 26/11: a categoria aparece na Solicitação e na Ordem.~~
@@ -364,6 +375,77 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
   "Quem aprova" do Fluxo de compra é lido das Alçadas cadastradas. As aprovações antigas da Solicitação (0012, 0016,
   0018, 0021) seguem como dado histórico de demonstração.
 
+### Decisões do dono de 02/12/2026 (protótipo, não portar)
+
+Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) ("Decisões do dono de 02/12").
+
+**Ordem avulsa com alçada**
+
+- **Nova ordem avulsa:** bloco **"Caminho da ordem"** (depois dos itens), recalculado a cada mudança, pelo **total
+  financeiro** (sem a bonificação): "Perfil Simples: a ordem nasce ativa…", "Dentro da aprovação automática (até R$
+  15.000,00 no prazo; já usado R$ X): a ordem nasce ativa…", "Acima da aprovação automática: a ordem nasce 'Aguardando
+  aprovação' — alçada <tipo> · <faixa>, N aprovação(ões); aprovadores da faixa nesta fazenda: …" (com "Não aprovam nesta
+  fazenda: …" e, no Completo, "a ordem avulsa não passa pela ciência do encarregado"), ou o aviso de bloqueio ("Sem
+  alçada de aprovação para o tipo…" / "Sem aprovadores da alçada… na <fazenda>…"). Sem fazenda, operação ou itens:
+  "Escolha a fazenda e a operação e preencha os itens…". O botão vira **"Criar e enviar para aprovação"** quando vai
+  para a alçada e fica desabilitado quando bloqueado (o servidor simulado também recusa).
+- **Detalhe:** situação **"Aguardando aprovação"** (roxo, a mesma cor da Cotação que aguarda a alçada) e o painel
+  **"Aprovação da alçada"** — o mesmo da Cotação (`ApprovalRoundPanel`): a vez de cada um, "Aguardando <nome>" para o
+  encarregado que espera, "Agora: 2ª aprovação, de <encarregado>…", "Aprovar como <pessoa>" / "Recusar" (motivo) só
+  para quem está na vez e o **"Histórico de aprovações"**. Sem "Registrar recebimento" nem "Cancelar saldo" até
+  aprovar. Completa a aprovação, a Ordem fica **"Aguardando a Compra"**; recusada, **"Recusada"** (vermelho) com o
+  campo **"Motivo da recusa"**.
+- **Lista:** visão nova **"Em aprovação"** (entre Abertas e Recebidas); a recusada só aparece em "Todas". Na coluna
+  "Saldo", a Ordem em aprovação ou recusada mostra "—".
+- **Regras puras** (com teste): `standaloneOrder.ts` — `STANDALONE_ORDER_STATUS` (3 aguardando aprovação, 5 recusada,
+  6 ativa, os números da Solicitação por baixo), `standaloneApprovalValue` (total financeiro) e
+  `nextStandaloneOrderStatus` (criar, aprovar, recusar). A decisão do caminho é a da Cotação (`finishDecision`) e a vez
+  é a mesma (`approvalTurn`, `canDecideApprovalNow`) — fonte única em `parametrizacoes/purchaseParameters.ts`.
+- **Painel comum** (fonte única com a Cotação): `OrdensCompra/parametrizacoes/ApprovalRoundPanel.tsx`
+  (`ApprovalRoundPanel`, `ParameterNotice`, `ExcludedApprovers`), extraído de `Cotacoes/prototype/QuotationApprovalPanel.tsx`;
+  textos comuns em `prototype.approvalRound` (3 idiomas + tipo); os próprios da Ordem em `prototype.purchaseOrder`
+  (`approvalWaiting`, `rejectTitle`, `rejectDescription`, `approvalLogTitle`, `approvalDone`, `rejectionNote`, `path*`,
+  `createForApproval`, `createdForApproval`, `views.aprovacao`).
+- **Dados de demonstração** (`purchaseOrdersDemo.ts`): `GET /prototype/purchase-orders/approval-preview?value=&operation_uuid=&farm_uuid=`
+  (prévia), a criação aplica a mesma decisão (422 sem alçada ou sem aprovador), `POST
+  /prototype/purchase-orders/{uuid}/approve` e `/reject` (`{ approver_uuid, note }`; fora da vez, 422; recusa sem motivo,
+  422). A soma da aprovação automática no prazo passou a contar as Cotações **e** as avulsas que nasceram ativas por ela.
+
+**Premissas (revisáveis, a confirmar com o dono)**
+
+- **PA-1 — Valor da alçada = total financeiro sem as despesas** (frete, seguro, outras), como o "Total" da Ordem (P5-3).
+  A decisão falou em "total financeiro da Ordem (sem bonificação)"; as despesas ficam fora.
+- **PA-2 — Recusada é final** (situação 5 por baixo, rótulo "Recusada"): não volta para aprovação; para comprar, abre
+  outra avulsa. Na Cotação a recusa devolve a "Em análise" porque dá para finalizar de novo; a avulsa não tem esse passo.
+- **PA-3 — Perfil Simples:** a avulsa nasce ativa sem aprovação, como a Cotação no Simples (o perfil é o do contratante).
+- **PA-4 — Sem alçada para o tipo ou sem aprovador da faixa na fazenda, a avulsa não é criada** (como a Cotação não
+  finaliza). Alternativa: criar e deixar parada — não adotada.
+- **PA-5 — Aprovação automática compartilhada:** Cotações e avulsas somam no mesmo limite do prazo.
+
+**Reembolso, Adiantamento e Despesa fixa fora de vez**
+
+- `?tipo=R`, `?tipo=A` e `?tipo=B` são ignorados com o protótipo (o formulário nasce vazio; regra
+  `prototypeInitialRequestType`, com teste). Saiu o campo só leitura que mostrava o nome desses tipos na Solicitação.
+- Coluna/campo Tipo (`requestTypeLabel`): com o protótipo, só "Produto" ou "Serviço"; outro tipo fica sem rótulo (a
+  etiqueta não aparece). Sem o protótipo, o rótulo da API (produção intocada).
+- Dados de demonstração: a **0019** virou "Manutenção elétrica — painéis dos pivôs 1 a 3" (Serviço, cancelada) e a
+  **0020** "Colheita manual de café — equipe temporária" (Serviço, recebida), mantendo as situações; `TYPE_LABEL` do mock
+  sem R, A e B.
+- Conferência de "tipos e categorias": os filtros de Tipo das listas (Solicitação, Autorização, Recebimentos) já
+  oferecem só Produto/Serviço com o protótipo; o seletor dos 11 tipos só aparece sem o protótipo; "categoria" que sobrou
+  no protótipo é a **categoria financeira do rateio** (outra coisa, não a categoria de compra). O cadastro antigo de
+  Autorizadores (que lista os 11 tipos nas regras) está redirecionado com o protótipo.
+
+**Limpezas de 02/12**
+
+- **Menos etiquetas** (pedido do dono): na rodada de aprovação, decisão e "Aguardando" em texto; na lista das Ordens,
+  "Com saldo (n)" em texto laranja (~~etiqueta~~); no detalhe, "Cancelado" do saldo em texto; no diálogo "Enviar" da
+  Cotação, "Fornecedor"/"Vendedor" e o canal do histórico em texto. Continuam etiqueta: situações (Ordem, Cotação,
+  aprovador Ativo/Inativo, parcela Paga/Em aberto) e "Bonificação" (`Badge` `info`, decisão da Onda 6).
+- Histórico da Solicitação **0016**: "Ciência do encarregado do solicitante (perfil Completo)" (~~"Ciência do gestor —
+  depois da cotação"~~).
+- Chave i18n `quotationMap.cheapest` (sem uso) removida nos 3 idiomas e no tipo.
+
 ### Ajustes globais de 26/11
 
 - **Trilha do topo:** `findItemByPath` (`config/v2/navigationTree.ts`) escolhe o item de menu **mais específico**
@@ -433,6 +515,33 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
    descrição) com 2; condição "30/60 dias", 2 parcelas, 1º vencimento → tabela com 2 × R$ 445,00 e "Parcelas conferem
    com o total"; mudar a 1ª para R$ 500,00 → "Parcelado R$ 55,00 a mais" e "Recalcular parcelas"; ajustar a 2ª para
    R$ 390,00 → confere; "Criar ordem" → OC-0032 com as duas linhas e as parcelas R$ 500,00 e R$ 390,00.
+
+**Decisões do dono de 02/12 (recarregue a página antes)**
+
+1. **Avulsa abaixo da aprovação automática:** Nova ordem avulsa, Fazenda Santa Rita, operação "Compra de fertilizantes",
+   1 item de 10 × R$ 500,00 → "Caminho da ordem": dentro da aprovação automática (até R$ 15.000,00) → "Criar ordem" →
+   a Ordem nasce "Aguardando a Compra".
+2. **Avulsa acima, faixa de 1 aprovação com hierarquia:** a mesma, com 40 × R$ 500,00 (R$ 20.000,00) → "Acima da
+   aprovação automática… alçada Compra de insumos · De R$ 10.000,00 a R$ 50.000,00, 1 aprovação(ões); aprovadores da
+   faixa nesta fazenda: João Batista Lima, Marina Duarte" → **"Criar e enviar para aprovação"** → "Aguardando
+   aprovação": só o João com "Aprovar como"; a Marina mostra "Aguardando João Batista Lima" → "Aprovar como João Batista
+   Lima" → "Aguardando a Compra" e o histórico com a aprovação.
+3. **Dupla aprovação pelo encarregado:** 120 × R$ 500,00 (R$ 60.000,00) → alçada acima de R$ 50.000,00, 2
+   aprovação(ões), João e Carlos (e "Não aprovam nesta fazenda: Beatriz Lemos") → aprovar como Carlos → "Agora: 2ª
+   aprovação, de Ana Paula Ribeiro (encarregado de Carlos Menezes)" e o aviso de que a Ana não controla a Santa Rita →
+   aprovar como Ana → "Aguardando a Compra".
+4. **Recusa:** numa avulsa "Aguardando aprovação", "Recusar" com motivo → "Recusada", "Motivo da recusa" e o histórico;
+   a visão "Em aprovação" da lista fica sem ela e "Todas" mostra "Recusada".
+5. **Bloqueio:** operação "Frete de insumos" (tipo Frete sobre compra, sem alçada), 400 × R$ 70,00 → aviso "Sem alçada
+   de aprovação para o tipo Frete sobre compra: cadastre em Alçadas de aprovação antes de criar a ordem." e o botão
+   "Criar ordem" desabilitado.
+6. **Reembolso/Adiantamento/Despesa fixa:** `/administrativo/solicitacao/novo?tipo=R` abre o formulário sem tipo
+   escolhido; a lista de Solicitações não tem nenhum desses tipos (a 0019 e a 0020 aparecem como Serviço).
+7. Conferido no navegador em 02/12/2026: passo 1 até o caminho ("Dentro da aprovação automática… já usado R$ 0,00",
+   sem criar), passos 2 e 3 completos (OC-0032), passo 4 com a recusa da Ana na rodada do passo 3 ("Recusada", motivo e
+   histórico; lista: "Em aprovação 0", "Todas 5" com a recusada e saldo "—"), passos 5 e 6; histórico da 0016 com
+   "Ciência do encarregado do solicitante".
+8. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra src/pages/Administrativo/Solicitacao/prototype`.
 
 **Etapas e mapa de cotações (27/11)**
 
@@ -520,6 +629,14 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
   relatório de Ordens com saldo.
 - [ ] **Front:** Operação por linha também nas Ordens geradas pela Cotação (hoje herdam a da Cotação; só a avulsa
   escolhe por linha).
+- [x] **Front (protótipo, 02/12):** Ordem avulsa acima da aprovação automática pela alçada (caminho na criação, painel
+  comum com a Cotação, "Em aprovação" na lista, recusa com motivo); Reembolso, Adiantamento e Despesa fixa fora de vez
+  da Solicitação.
+- [ ] **Backend (02/12):** rodada de aprovação da Ordem avulsa — situações "Aguardando aprovação" e "Recusada" da Ordem
+  (no protótipo, 3 e 5 por baixo), decisão pela alçada do tipo de operação com o total financeiro, vez pela cadeia de
+  encarregados, motivo da recusa, histórico de decisões e a soma da aprovação automática com as Cotações.
+- [ ] **Backend (02/12):** recusar `type` R, A e B na criação de Solicitação de compra (hoje o enum da API ainda aceita
+  os 11 tipos).
 
 **App**
 
@@ -588,6 +705,7 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
 | 02/12/2026 | (este commit) | Onda 5 da reunião de 01/12: aba "Origem" no fim (Cotação com data e comprador); Operação por linha, compra + bonificação do mesmo produto, total financeiro sem a bonificação; parcelas em tabela editável na avulsa com a conferência; recebimento por linha e "Parcialmente recebida"; coluna "Saldo" na lista; OC-0030 de demonstração. Regras antigas riscadas |
 | 02/12/2026 | (commit da Onda 6) | Onda 6 da reunião de 01/12: "Fluxo da ordem de compra" vira "Fluxo de compra" no grupo Parametrizações, com Faixas de cotação e Alçadas de aprovação (doc próprio); tabela fixa de alçada riscada; etiqueta "Bonificação" no `Badge` `info` do kit |
 | 02/12/2026 | (commit da Onda 4) | Onda 4 da reunião de 01/12: "Solicitação gera N Ordens" riscada (a Cotação gera as Ordens); a Ordem mostra a Cotação de origem (`quotation`, link "Cotação COT-xxxx"; origem "Da cotação" ou "Avulsas"); etapas por perfil com a Cotação também no Simples e a Ciência depois da Cotação; "Em compra" e "Recebimento" fora da tela única com o protótipo |
+| 02/12/2026 | (commit das decisões de 02/12) | Decisões do dono: Ordem avulsa acima da aprovação automática passa pela alçada (caminho na criação, "Aguardando aprovação"/"Recusada", painel comum com a Cotação, visão "Em aprovação"; premissas PA-1 a PA-5); Reembolso, Adiantamento e Despesa fixa fora de vez da Solicitação (`?tipo=`, leitura, mock 0019/0020); limpezas (menos etiquetas, "Ciência do encarregado" na 0016, `cheapest` removida) |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

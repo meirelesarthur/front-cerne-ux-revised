@@ -210,7 +210,13 @@ import { PrototypeApprovalsTable } from './prototype/PrototypeApprovalsTable';
 import { DuplicateOrderDialog } from './prototype/DuplicateOrderDialog';
 import { PrototypeOrderActions } from './prototype/PrototypeOrderActions';
 import { ConvertedQuotationCard } from './prototype/ConvertedQuotationCard';
-import { itemKindOfType, LEGACY_TYPE_OF_KIND, REQUEST_ITEM_KINDS, type RequestItemKind } from './prototype/requestItemKind';
+import {
+  itemKindOfType,
+  LEGACY_TYPE_OF_KIND,
+  prototypeInitialRequestType,
+  REQUEST_ITEM_KINDS,
+  type RequestItemKind,
+} from './prototype/requestItemKind';
 import { isDuplicateOrderState } from './prototype/duplicateOrder';
 import type { PrototypePurchaseOrder } from './prototype/prototypeFields';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
@@ -257,7 +263,10 @@ export default function CreateOrUpdateSolicitacao() {
   // É edição quando existe um GUID válido na rota ("novo" não casa com
   // `/:requestPurchaseId`).
   const isEditing = isValidGuid(requestPurchaseId);
-  const initialRequestType = getInitialRequestType(location.search, isEditing);
+  // Protótipo (decisão do dono de 02/12/2026): `?tipo=` só pré-escolhe produto ou serviço; Reembolso,
+  // Adiantamento e Despesa fixa saíram de vez da Solicitação (o formulário nasce vazio).
+  const urlRequestType = getInitialRequestType(location.search, isEditing);
+  const initialRequestType = PURCHASE_ORDER_PROTOTYPE ? prototypeInitialRequestType(urlRequestType) : urlRequestType;
 
   // Guard de navegação: `requestPurchaseId` presente mas NÃO é um GUID válido
   // (URL adulterada) — redireciona para a listagem (mirror
@@ -831,13 +840,10 @@ export default function CreateOrUpdateSolicitacao() {
                 render={({ field, fieldState }) => {
                   // PROTÓTIPO (reunião de 01/12/2026, Onda 2): no lugar dos 11 tipos, só
                   // "Produto ou serviço". Por baixo grava o tipo legado (P ou S) para não
-                  // quebrar a API; um tipo legado que não é produto nem serviço (R, A, B,
-                  // vindo da API ou de `?tipo=`) aparece com o próprio nome, só leitura.
+                  // quebrar a API. Decisão do dono (02/12/2026): Reembolso, Adiantamento e
+                  // Despesa fixa saíram de vez — ~~apareciam com o próprio nome, só leitura~~.
                   if (PURCHASE_ORDER_PROTOTYPE) {
                     const kind = itemKindOfType(field.value?.value);
-                    if (field.value && !kind) {
-                      return <InputReadOnly label={text.form.fields.type} value={field.value.label} loading={isLoading} />;
-                    }
                     return (
                       <Select
                         label={text.form.prototype.itemKind.label}

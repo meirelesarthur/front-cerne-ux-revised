@@ -320,21 +320,10 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           approvalSimple: 'Perfil Simple: sin aprobación',
           openQuoteBands: 'Rangos de cotización',
           openApprovalTiers: 'Niveles de aprobación',
-          approvalTitle: 'Aprobación del nivel',
           approvalWaiting:
             '{approved} de {required} aprobación(es) — nivel {type} · {band}, valor {value}. Las órdenes de compra nacen cuando aprueba el número necesario.',
-          approver: 'Aprobador',
-          decision: 'Decisión',
-          decidedAt: 'Cuándo',
-          decisionNote: 'Parecer',
-          approveAs: 'Aprobar como {name}',
-          rejectAs: 'Rechazar',
           rejectTitle: 'Rechazar la cotización ({name})',
           rejectDescription: 'La cotización vuelve a "En análisis" y no genera órdenes de compra. Informe el motivo.',
-          decisionApproved: 'Aprobó',
-          decisionRejected: 'Rechazó',
-          decisionPending: 'Esperando',
-          approvedToast: 'Aprobación registrada.',
           finishedToast: 'Aprobación completa: {count} orden(es) de compra generada(s).',
           approvalLogTitle: 'Historial de conocimiento y aprobaciones',
           // Fusión con Autorizadores (02/12/2026): fincas del aprobador y conocimiento del encargado.
@@ -343,7 +332,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishSentToScience: 'Cotización enviada al conocimiento del encargado del solicitante.',
           approvalNoApprover:
             'Sin aprobadores del nivel {type} · {band} en {farm}: ningún aprobador del rango controla la finca (en la doble aprobación, con encargado activo). Ajuste el nivel o los aprobadores antes de finalizar.',
-          approvalExcluded: 'No aprueban en esta finca (no la controlan o están inactivos): {names}.',
           scienceLabel: 'Conocimiento',
           scienceNeeded: '{names} (encargado de {requester}) da conocimiento antes de la aprobación',
           scienceNoSupervisor: 'Omitido: {requester} (solicitante) no tiene encargado',
@@ -353,6 +341,33 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             'La cotización espera el conocimiento de un encargado de {requester} (solicitante). Después, sigue al nivel {type} · {band}: {required} aprobación(es), valor {value}.',
           scienceNotApproval:
             'El conocimiento no aprueba: el encargado que también es aprobador del rango hace clic en "Aprobar" en la etapa de aprobación.',
+          finishQuotes:
+            'Faltan {missing} cotización(es) respondida(s) para el rango del total elegido ({band}: exige {required}). Cambie las elecciones o espere más respuestas para finalizar.',
+          finishChosenBand: 'Rango de cotización del total elegido: {band} — exige {required}, {answered} respondida(s).',
+          supervisor: 'Encargado',
+          acknowledgeAs: 'Dar conocimiento como {name}',
+          returnAs: 'Devolver',
+          returnTitle: 'Devolver la cotización ({name})',
+          returnDescription: 'La cotización vuelve a "En análisis" y no sigue a la aprobación. Informe el motivo.',
+          acknowledgedToast: 'Conocimiento registrado: la cotización sigue a la aprobación.',
+        },
+        // 02/12/2026: painel comum da rodada de aprovação pela alçada (Cotação e Ordem avulsa).
+        approvalRound: {
+          approvalTitle: 'Aprobación del nivel',
+          approver: 'Aprobador',
+          decision: 'Decisión',
+          decidedAt: 'Cuándo',
+          decisionNote: 'Parecer',
+          approveAs: 'Aprobar como {name}',
+          rejectAs: 'Rechazar',
+          decisionApproved: 'Aprobó',
+          decisionRejected: 'Rechazó',
+          decisionPending: 'Esperando',
+          decisionAcknowledged: 'Dio conocimiento',
+          decisionReturned: 'Devolvió',
+          viaScience: 'por el conocimiento',
+          approvedToast: 'Aprobación registrada.',
+          approvalExcluded: 'No aprueban en esta finca (no la controlan o están inactivos): {names}.',
           approvalWaitingFor: 'Esperando a {names}',
           approvalHierarchyHint:
             'Quien es encargado de otro aprobador del rango espera por él. Sin vínculo entre sí, cualquiera aprueba.',
@@ -363,24 +378,12 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             '{of} no tiene encargado activo para dar la {n}ª aprobación. Vincule uno en Aprobadores, en la ficha del encargado ("Es encargado de").',
           approvalSupervisorFarm: '{name} no controla {farm}; la aprobación vale igual.',
           approvalSupervisorOf: 'Encargado de {name}',
-          finishQuotes:
-            'Faltan {missing} cotización(es) respondida(s) para el rango del total elegido ({band}: exige {required}). Cambie las elecciones o espere más respuestas para finalizar.',
-          finishChosenBand: 'Rango de cotización del total elegido: {band} — exige {required}, {answered} respondida(s).',
-          supervisor: 'Encargado',
-          acknowledgeAs: 'Dar conocimiento como {name}',
-          returnAs: 'Devolver',
-          returnTitle: 'Devolver la cotización ({name})',
-          returnDescription: 'La cotización vuelve a "En análisis" y no sigue a la aprobación. Informe el motivo.',
-          acknowledgedToast: 'Conocimiento registrado: la cotización sigue a la aprobación.',
-          decisionAcknowledged: 'Dio conocimiento',
-          decisionReturned: 'Devolvió',
-          viaScience: 'por el conocimiento',
         },
         purchaseOrder: {
           listTitle: 'Órdenes de compra',
           listSubtitle: 'Una orden por proveedor; nace de una cotización o es suelta.',
           viewsAriaLabel: 'Vistas de las órdenes de compra',
-          views: { abertas: 'Abiertas', recebidas: 'Recibidas', todas: 'Todas' },
+          views: { abertas: 'Abiertas', aprovacao: 'En aprobación', recebidas: 'Recibidas', todas: 'Todas' },
           originAriaLabel: 'Origen de las órdenes de compra',
           origins: { todas: 'Cualquier origen', cotacao: 'De la cotización', avulsa: 'Sueltas' },
           searchPlaceholder: 'Buscar por código, proveedor, cotización, finca u operación',
@@ -449,6 +452,31 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           installmentsEdited: 'Cuotas ajustadas a mano. Cambiar el nº, el 1er vencimiento o el intervalo las genera de nuevo.',
           installmentsEmpty: 'Indique el nº de cuotas y el 1er vencimiento para generar las cuotas.',
           recalcInstallments: 'Recalcular cuotas',
+          // Decisión del dueño (02/12/2026): la orden suelta por encima de la aprobación automática pasa por el nivel.
+          approvalWaiting:
+            '{approved} de {required} aprobación(es) — nivel {type} · {band}, total financiero {value}. La orden queda activa (esperando la compra) cuando apruebe el número necesario.',
+          rejectTitle: 'Rechazar la orden ({name})',
+          rejectDescription: 'La orden queda Rechazada y no sigue a la compra. Informe el motivo.',
+          approvalLogTitle: 'Historial de aprobaciones',
+          approvalDone: 'Aprobación completa: la orden {code} está esperando la compra.',
+          rejectionNote: 'Motivo del rechazo',
+          pathTitle: 'Camino de la orden',
+          pathValue: 'Vale el total financiero de la orden, sin la bonificación: {value}.',
+          pathPending:
+            'Elija la finca y la operación y complete los ítems para ver si la orden nace activa o va a aprobación.',
+          pathRoutes: {
+            direct: 'Perfil Simple: la orden nace activa (esperando la compra), sin aprobación.',
+            auto: 'Dentro de la aprobación automática (hasta {limit} en el plazo; ya usado {used}): la orden nace activa (esperando la compra).',
+            approval:
+              'Por encima de la aprobación automática: la orden nace "Esperando aprobación" — nivel {type} · {band}, {required} aprobación(es); aprobadores del rango en esta finca: {names}. Solo queda activa cuando aprueben.',
+            noRule: 'Sin nivel de aprobación para el tipo {type}: regístrelo en Niveles de aprobación antes de crear la orden.',
+            noApprover:
+              'Sin aprobadores del nivel {type} · {band} en {farm}: ningún aprobador del rango controla la finca (en la doble aprobación, con encargado activo). Ajuste el nivel o los aprobadores antes de crear la orden.',
+          },
+          pathNoScience:
+            'Perfil Completo: la orden suelta no pasa por el conocimiento del encargado — el conocimiento viene después de la cotización, y la orden suelta no tiene cotización.',
+          createForApproval: 'Crear y enviar a aprobación',
+          createdForApproval: 'Orden {code} creada: esperando aprobación ({required} aprobación(es)).',
           errors: {
             provider: 'Elija el proveedor.',
             farm: 'Elija la finca.',
@@ -469,7 +497,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           waiting: 'Esperando',
           bestTotal: 'Mejor total',
           partial: '{count} de {total} ítems',
-          cheapest: 'Menor',
           subtotal: 'Subtotal de los ítems',
           freight: 'Flete',
           discount: 'Descuento',
@@ -593,9 +620,10 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             reopen: 'Reabrir: vuelve a la etapa anterior, con justificación.',
           },
           profileTitle: 'Perfil del flujo',
-          profileHint: 'Elija cuánto control quiere la finca en cada compra.',
+          profileHint:
+            'Un perfil por contratante: vale para todas sus fincas. Elija cuánto control quiere la empresa en cada compra.',
           profiles: {
-            simples: 'Sin conocimiento ni aprobación hasta el límite automático; la cotización es automática (un proveedor, sin enlace y sin mínimo) y la orden nace de ella. Para fincas pequeñas y compras del día a día.',
+            simples: 'Sin conocimiento ni aprobación hasta el límite automático; la cotización es automática (un proveedor, sin enlace y sin mínimo) y la orden nace de ella. Para operaciones pequeñas y compras del día a día.',
             padrao: 'Cotización según el rango de valor y aprobación por niveles, sin la etapa de conocimiento.',
             completo:
               'Todas las etapas: cotización y, después de ella, el conocimiento del encargado del solicitante y la aprobación por niveles.',
@@ -617,7 +645,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           autoWindowExample: 'Hoy entran en la suma las órdenes aprobadas sin aprobador del {start} al {today}.',
           whoTitle: 'Quién aprueba',
           whoHint:
-            'Leído de los niveles de aprobación registrados, nivel por nivel. Por encima de la aprobación automática, la cotización va al nivel del tipo de operación y del rango de valor — solo con los aprobadores que controlan la finca de la cotización.',
+            'Leído de los niveles de aprobación registrados, nivel por nivel. Por encima de la aprobación automática, la cotización y la orden suelta van al nivel del tipo de operación y del rango de valor — solo con los aprobadores que controlan su finca.',
           typeColumn: 'Tipo de operación',
           levelColumn: 'Nivel',
           rangeColumn: 'Valor',
@@ -668,7 +696,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             pageSubtitle: 'Por tipo de operación: los rangos de valor, quién aprueba cada rango y cuántos deben aprobar.',
             rulesTitle: 'Niveles por tipo de operación',
             rulesHint:
-              'Por encima de la aprobación automática, la cotización espera a los aprobadores del nivel de su tipo de operación y del rango del valor — solo los que controlan la finca de la cotización. La 1ª aprobación es de un aprobador del rango (quien es encargado de otro aprobador del rango espera por él); en la doble aprobación, la 2ª es del encargado de quien aprobó primero — por eso todo aprobador de rango con 2 o más necesita encargado.',
+              'Por encima de la aprobación automática, la cotización (y la orden suelta) espera a los aprobadores del nivel de su tipo de operación y del rango del valor — solo los que controlan su finca. La 1ª aprobación es de un aprobador del rango (quien es encargado de otro aprobador del rango espera por él); en la doble aprobación, la 2ª es del encargado de quien aprobó primero — por eso todo aprobador de rango con 2 o más necesita encargado.',
             addRule: 'Agregar nivel',
             removeRule: 'Quitar nivel',
             operationType: 'Tipo de operación',
@@ -678,7 +706,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             approversPlaceholder: 'Elija quién aprueba',
             required: 'Aprobadores necesarios',
             requiredHint: 'La 1ª es de un aprobador del rango; la 2ª en adelante, del encargado de quien aprobó',
-            empty: 'Ningún nivel registrado. Sin nivel, la cotización por encima de la aprobación automática no se finaliza.',
+            empty:
+              'Ningún nivel registrado. Sin nivel, la cotización por encima de la aprobación automática no se finaliza y la orden suelta no se crea.',
             authorizersTitle: 'De dónde vienen los aprobadores',
             authorizersText:
               'Los aprobadores vienen de la pantalla Aprobadores (aquí solo entran los activos). Cada aprobador solo vale en las fincas que controla: en una cotización de otra finca, queda fuera. El conocimiento del encargado del solicitante (perfil Completo) es otra etapa, antes de la aprobación.',

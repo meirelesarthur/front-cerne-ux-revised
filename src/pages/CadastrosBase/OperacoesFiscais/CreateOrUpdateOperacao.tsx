@@ -1,7 +1,8 @@
 // src/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateOperacao.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (01/12/2026, não portar) — formulário (novo e editar) de OPERAÇÃO.
-// Rotas: /cadastros-base/operacoes-fiscais/novo e /cadastros-base/operacoes-fiscais/:uuid.
+// Rotas: /cadastros-base/operacoes/novo e /cadastros-base/operacoes/:uuid (02/12/2026;
+// ~~/cadastros-base/operacoes-fiscais/…~~ redireciona).
 //
 // Nome livre, Descrição, Status e Tipo de operação (obrigatório). Abaixo, o quadro "O que esta
 // operação faz" mostra, só para leitura, a regra que vem do tipo escolhido.

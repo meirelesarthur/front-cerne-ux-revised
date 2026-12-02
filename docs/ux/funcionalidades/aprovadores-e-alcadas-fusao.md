@@ -217,6 +217,10 @@ Protótipo (02/12/2026; só com `PURCHASE_ORDER_PROTOTYPE` e os dados de demonst
 - "Aprovação da alçada": a vez de cada um (1ª pela faixa, "Aguardando <nome>" para o encarregado que espera; na dupla
   aprovação, "Agora: 2ª aprovação, de <encarregado> (encarregado de <quem aprovou>)", com o botão só para ele; aviso se
   ele não controla a fazenda). "Histórico de ciência e aprovações": deu ciência, devolveu, aprovou, recusou.
+- **02/12/2026 (decisões do dono):** a rodada é o painel comum `OrdensCompra/parametrizacoes/ApprovalRoundPanel.tsx`,
+  usado também pela **Ordem avulsa** acima da aprovação automática (mesma regra: faixa pelo total financeiro, aprovadores
+  da fazenda, hierarquia e 2ª aprovação pelo encarregado; sem ciência). Menos etiquetas: a decisão e o "Aguardando" de
+  quem ainda não decidiu são texto (~~etiqueta laranja "Aguardando"~~).
 
 ### Fluxo de compra
 
@@ -251,6 +255,7 @@ Protótipo (02/12/2026; só com `PURCHASE_ORDER_PROTOTYPE` e os dados de demonst
 | Regras da alçada (onde aprova, faixas sem encarregado, decisão e plano ao finalizar, ciência, vez de aprovar, transições) | `OrdensCompra/parametrizacoes/purchaseParameters.ts` (com teste) |
 | Telas | `parametrizacoes/ApproversList.tsx`, `ApproverForm.tsx` (novas); `ApprovalTiersSettings.tsx`, `OrdensCompra/PurchaseOrderFlowSettings.tsx` |
 | Cotação | `Cotacoes/prototype/QuotationApprovalPanel.tsx` (+ `QuotationScienceStage`), `QuotationEntityDetail.tsx`, `FinishQuotationDialog.tsx`, `quotationEntity.ts`, `quotationEntityRules.ts`; etapas `Solicitacao/prototype/purchaseOrderSteps.ts` |
+| Rodada de aprovação comum (02/12: Cotação e Ordem avulsa) | `OrdensCompra/parametrizacoes/ApprovalRoundPanel.tsx` (`ApprovalRoundPanel`, `ParameterNotice`, `ExcludedApprovers`); textos `prototype.approvalRound` |
 | Dados de demonstração | `mocks/dev-api/handlers/purchaseParametersDemo.ts` (Aprovadores com CRUD), `purchaseOrdersDemo.ts` (ciência, vez, total escolhido) |
 | Menu, permissão, rotas | `config/v2/navigationTree.ts`, `navigationPermissions.ts`, `router/index.tsx` |
 | i18n | `languageRequestPurchases.ts` (3 idiomas) + tipo `module-request-purchases`; `languageSidebar*.ts` (3 idiomas) |
@@ -325,3 +330,4 @@ aprova, dupla aprovação pelo encarregado, valor pelo total escolhido.
 | 02/12/2026 | `d635e23` | Levantamento de Autorizadores, encarregado e Ciência (API, banco pelo esquema, fronts) e proposta de fusão com as Alçadas |
 | 02/12/2026 | (commit das decisões) | Decisões do dono: menu antigo removido, encarregado na ficha do Aprovador, alçada só por tipo de operação nas fazendas do aprovador, condicional substituído, mínimo só nas faixas, dados apagados sem conversão |
 | 02/12/2026 | (este commit) | Fusão aplicada no protótipo: tela Aprovadores (lista e ficha, CRUD), menu antigo escondido e redirecionado, aprovadores só nas fazendas que controlam, Ciência do encarregado como etapa ("Aguardando ciência"); decisões do dono do mesmo dia: a ciência não aprova, dupla aprovação = aprovador + encarregado dele (com validação nas Alçadas), valor pelo total escolhido ao finalizar |
+| 02/12/2026 | (commit das decisões de 02/12) | Rodada de aprovação extraída para o painel comum `ApprovalRoundPanel` (Cotação e Ordem avulsa, decisão do dono de 02/12); decisão e "Aguardando" em texto, não etiqueta |

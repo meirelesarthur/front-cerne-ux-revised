@@ -13,7 +13,17 @@ import type { Response, ResponsePagination } from '@/@types/response-api';
 import { type PrototypeOption, toGridResponse } from '../TiposServico/serviceTypeService';
 import type { OperationTypeRule } from './operationRules';
 
-export const OPERATIONS_ROUTE = '/cadastros-base/operacoes-fiscais';
+/**
+ * Decisão do dono (02/12/2026): "Natureza de Operação" passa a se chamar "Operações" (Operação = a antiga
+ * natureza de operação). Com a "Operações" agrícola fora do menu (outra frente), as Operações fiscais
+ * ficam em `/cadastros-base/operacoes`; ~~`/cadastros-base/operacoes-fiscais`~~ (provisório de 01/12)
+ * redireciona para cá, e `/cadastros-base/natureza-operacao` também (com o protótipo).
+ */
+export const OPERATIONS_ROUTE = '/cadastros-base/operacoes';
+/** Caminho antigo (01/12), mantido só como redirecionamento para `OPERATIONS_ROUTE`. */
+export const LEGACY_OPERATIONS_ROUTE = '/cadastros-base/operacoes-fiscais';
+/** Cadastro de produção "Natureza de Operação": com o protótipo, redireciona para as Operações. */
+export const NATURE_OPERATION_ROUTE = '/cadastros-base/natureza-operacao';
 export const OPERATION_TYPES_ROUTE = '/cadastros-base/tipos-de-operacao';
 
 export const OPERATION_TYPES_PATH = '/prototype/operation-types';

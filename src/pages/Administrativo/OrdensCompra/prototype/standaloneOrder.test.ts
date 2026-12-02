@@ -8,6 +8,9 @@ import {
   isBonusItem,
   itemOperation,
   newStandaloneItem,
+  nextStandaloneOrderStatus,
+  STANDALONE_ORDER_STATUS,
+  standaloneApprovalValue,
   type StandaloneOrderForm,
   standaloneInstallments,
   standaloneInstallmentsCheck,
@@ -128,6 +131,47 @@ describe('ordem avulsa — compra e bonificação no mesmo produto', () => {
     const payload = buildStandaloneOrderPayload(form, generatesFinancial);
     expect(payload.items.map((i) => i.operation_uuid)).toEqual(['op1', BONUS]);
     expect(payload.payment!.installments.map((p) => p.value)).toEqual([445, 445]);
+  });
+
+  it('decisão do dono (02/12/2026): a alçada olha o total financeiro, sem bonificação nem despesas', () => {
+    const form = withBonus();
+    form.items[1] = { ...form.items[1], unit_price: 89 };
+    form.payment = { ...form.payment, condition: '30 dias', freight: 120, insurance: 30, other: 10 };
+    expect(standaloneApprovalValue(form, generatesFinancial)).toBe(890);
+  });
+});
+
+// Decisão do dono (02/12/2026): avulsa acima da aprovação automática passa pela alçada.
+describe('ordem avulsa — situação na aprovação pela alçada', () => {
+  const { awaitingApproval, rejected, active } = STANDALONE_ORDER_STATUS;
+
+  it('ao criar: direto (Simples ou aprovação automática) nasce ativa; acima, aguardando aprovação', () => {
+    expect(nextStandaloneOrderStatus(null, { type: 'create', route: 'direct' })).toBe(active);
+    expect(nextStandaloneOrderStatus(null, { type: 'create', route: 'auto' })).toBe(active);
+    expect(nextStandaloneOrderStatus(null, { type: 'create', route: 'approval' })).toBe(awaitingApproval);
+  });
+
+  it('sem alçada para o tipo ou sem aprovador que possa começar na fazenda, não cria', () => {
+    expect(nextStandaloneOrderStatus(null, { type: 'create', route: 'noRule' })).toBeNull();
+    expect(nextStandaloneOrderStatus(null, { type: 'create', route: 'noApprover' })).toBeNull();
+    // Criar só vale para a Ordem que ainda não existe.
+    expect(nextStandaloneOrderStatus(active, { type: 'create', route: 'auto' })).toBeNull();
+  });
+
+  it('aprovar: fica aguardando até o número necessário; completa, vira ativa (aguardando a compra)', () => {
+    expect(nextStandaloneOrderStatus(awaitingApproval, { type: 'approve', complete: false })).toBe(awaitingApproval);
+    expect(nextStandaloneOrderStatus(awaitingApproval, { type: 'approve', complete: true })).toBe(active);
+  });
+
+  it('recusar encerra (recusada, não volta); fora da aprovação, aprovar e recusar não valem', () => {
+    expect(nextStandaloneOrderStatus(awaitingApproval, { type: 'reject' })).toBe(rejected);
+    expect(nextStandaloneOrderStatus(active, { type: 'approve', complete: true })).toBeNull();
+    expect(nextStandaloneOrderStatus(active, { type: 'reject' })).toBeNull();
+    expect(nextStandaloneOrderStatus(rejected, { type: 'approve', complete: true })).toBeNull();
+  });
+
+  it('os números são os da Solicitação por baixo: 3, 5 e 6', () => {
+    expect(STANDALONE_ORDER_STATUS).toEqual({ awaitingApproval: 3, rejected: 5, active: 6 });
   });
 });
 

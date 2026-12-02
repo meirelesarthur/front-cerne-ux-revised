@@ -5,11 +5,16 @@
 // gerar ordens") ou é avulsa; ~~nasce de uma Solicitação ("Gerar ordens")~~.
 // Previsão de entrega é uma só, da ordem. Chama rotas `/prototype/purchase-orders*` que só existem nos dados
 // de demonstração (`mocks/dev-api/handlers/purchaseOrdersDemo.ts`).
+// Decisão do dono (02/12/2026): a avulsa acima da aprovação automática passa
+// pela alçada (mesma regra da Cotação) — nasce "Aguardando aprovação" (3) e só
+// fica ativa (6) quando aprovada; recusada (5) com motivo. Prévia do caminho na
+// criação (`fetchStandaloneApprovalPreview`) e "Aprovar como"/"Recusar".
 // Tipos, chamadas e regras puras (testadas).
 // -----------------------------------------------------------------------------
 
 import api from '@/services/api';
 
+import type { AutoApprovalRule } from '../../Solicitacao/prototype/autoApprovalWindow';
 import type { PrototypeReceiptPayload } from '../../Solicitacao/prototype/prototypeActions';
 
 import type { StandaloneOrderPayload } from './standaloneOrder';
@@ -19,6 +24,12 @@ import type {
   PurchaseOrderPayment,
 } from '../../Solicitacao/prototype/prototypeFields';
 import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
+import type {
+  ApprovalLogEntryView,
+  ApprovalRoundView,
+  FinishRoute,
+  PersonRef,
+} from '../parametrizacoes/purchaseParameters';
 import { PURCHASE_ORDERS_PATH } from '../purchaseOrderViews';
 
 import { lineBalance } from './purchaseOrderLines';
@@ -83,6 +94,18 @@ export interface PurchaseOrderEntityItem {
   generates_financial?: boolean;
 }
 
+/**
+ * Rodada de aprovação da avulsa (decisão do dono de 02/12/2026), no mesmo formato da rodada da Cotação:
+ * a alçada (tipo de operação + faixa do total financeiro), quem pode aprovar e as decisões.
+ */
+export interface PurchaseOrderApprovalRound extends ApprovalRoundView {
+  requested_at: string;
+  value: number;
+  operation_type: { uuid: string; name: string } | null;
+  band: { from: number | null; to: number | null };
+  approved: number;
+}
+
 /** Entrega, pagamento, NFs e recebimento são da ORDEM (fornecedor único), 26/11. */
 export interface PurchaseOrderEntity extends PurchaseOrderSummary {
   provider_contact: { email: string; phone: string };
@@ -90,6 +113,29 @@ export interface PurchaseOrderEntity extends PurchaseOrderSummary {
   payment: PurchaseOrderPayment | null;
   invoices: PurchaseOrderInvoice[];
   items: PurchaseOrderEntityItem[];
+  /** 02/12/2026: rodada de aprovação da avulsa ("Aguardando aprovação"); `null` fora dela. */
+  approval?: PurchaseOrderApprovalRound | null;
+  /** 02/12/2026: aprovações e recusas da avulsa (com quem, quando e o parecer). */
+  approval_log?: ApprovalLogEntryView[];
+  /** 02/12/2026: motivo da recusa (avulsa recusada). */
+  rejection_note?: string | null;
+}
+
+/**
+ * Prévia do caminho da avulsa na criação (decisão do dono de 02/12/2026): pelo total financeiro, a
+ * mesma decisão da Cotação (`finishDecision`) — direto (Simples), dentro da aprovação automática, para
+ * a alçada, ou bloqueada (sem alçada para o tipo / sem aprovador da faixa na fazenda).
+ */
+export interface StandaloneApprovalPreview {
+  route: FinishRoute;
+  value: number;
+  profile: PurchaseOrderFlowProfile;
+  auto: AutoApprovalRule & { used: number };
+  operation_type: { uuid: string; name: string } | null;
+  band: { from: number | null; to: number | null } | null;
+  required: number;
+  approvers: PersonRef[];
+  excluded: PersonRef[];
 }
 
 /** Saldo do item: o que falta receber (0 quando cancelado). Regra em `purchaseOrderLines.ts`. */
@@ -148,11 +194,45 @@ export function cancelPurchaseOrderBalance(uuid: string, justify: string) {
   return api.V2.post(`/prototype/purchase-orders/${uuid}/cancel-balance`, { justify });
 }
 
-/** Visões da lista: abertas (aguardando ou compra efetuada), recebidas e todas. */
-export type PurchaseOrderEntityView = 'abertas' | 'recebidas' | 'todas';
+/** Prévia do caminho da avulsa (direto ou alçada) pelo total financeiro, a fazenda e a operação. */
+export async function fetchStandaloneApprovalPreview(params: {
+  value: number;
+  operation_uuid: string;
+  farm_uuid: string;
+}): Promise<StandaloneApprovalPreview> {
+  const { data } = await api.V2.get<{ data: StandaloneApprovalPreview }>(
+    '/prototype/purchase-orders/approval-preview',
+    params
+  );
+  return data.data;
+}
+
+/**
+ * Aprovar ou recusar a avulsa que aguarda a alçada (02/12/2026). No protótipo, quem decide é escolhido
+ * na tela ("Aprovar como <pessoa>"); na API, é quem está logado.
+ */
+export async function decidePurchaseOrderApproval(
+  uuid: string,
+  action: 'approve' | 'reject',
+  approverUuid: string,
+  note?: string
+): Promise<PurchaseOrderEntity> {
+  const { data } = await api.V2.post<{ data: PurchaseOrderEntity }>(`/prototype/purchase-orders/${uuid}/${action}`, {
+    approver_uuid: approverUuid,
+    note: note ?? null,
+  });
+  return data.data;
+}
+
+/**
+ * Visões da lista: abertas (aguardando ou compra efetuada), em aprovação (avulsa acima da aprovação
+ * automática, 02/12/2026), recebidas e todas. A recusada só aparece em "Todas".
+ */
+export type PurchaseOrderEntityView = 'abertas' | 'aprovacao' | 'recebidas' | 'todas';
 
 const VIEW_STATUS: Record<Exclude<PurchaseOrderEntityView, 'todas'>, number[]> = {
   abertas: [6, 7],
+  aprovacao: [3],
   recebidas: [8, 9],
 };
 
@@ -185,14 +265,20 @@ export function filterPurchaseOrders(
 export function countPurchaseOrderViews(orders: PurchaseOrderSummary[]): Record<PurchaseOrderEntityView, number> {
   return {
     abertas: orders.filter((o) => VIEW_STATUS.abertas.includes(o.status)).length,
+    aprovacao: orders.filter((o) => VIEW_STATUS.aprovacao.includes(o.status)).length,
     recebidas: orders.filter((o) => VIEW_STATUS.recebidas.includes(o.status)).length,
     todas: orders.length,
   };
 }
 
-/** Cor da situação (tokens do tema). */
+/**
+ * Cor da situação (tokens do tema). 02/12/2026: "Aguardando aprovação" (3) na mesma cor da Cotação que
+ * aguarda a alçada; recusada (5) em vermelho.
+ */
 export function purchaseOrderStatusColor(status: number): string {
   if (status === 8 || status === 9) return 'green.700';
   if (status === 7) return 'blue.600';
+  if (status === 3) return 'purple.600';
+  if (status === 5) return 'red.600';
   return 'orange.600';
 }

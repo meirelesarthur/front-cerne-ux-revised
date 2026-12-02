@@ -3632,6 +3632,17 @@ function RedirectProductEdit() {
   return <Navigate to={`/cadastros-base/produtos/${productId}`} replace />;
 }
 
+// ---- Protótipo (decisão do dono de 02/12/2026; não portar enquanto a API não existir) ----
+// "Natureza de Operação" passa a se chamar "Operações" e as Operações fiscais vão para
+// `/cadastros-base/operacoes`. Mesmos caminhos de `OPERATIONS_ROUTE`/`LEGACY_OPERATIONS_ROUTE`
+// (`OperacoesFiscais/operationService.ts`), sem carregar o serviço no roteador.
+const FISCAL_OPERATIONS_ROUTE = '/cadastros-base/operacoes';
+/** O caminho provisório de 01/12 (`/cadastros-base/operacoes-fiscais/*`) leva ao mesmo lugar em `/operacoes`. */
+function RedirectLegacyFiscalOperations() {
+  const { '*': rest } = useParams();
+  return <Navigate to={rest ? `${FISCAL_OPERATIONS_ROUTE}/${rest}` : FISCAL_OPERATIONS_ROUTE} replace />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -5507,6 +5518,28 @@ export function AppRoutes() {
           }
         />
 
+        {/* Protótipo (decisão do dono de 02/12/2026; não portar): "Natureza de Operação" passa a se
+            chamar "Operações" e as Operações fiscais ficam em `/cadastros-base/operacoes`, com as
+            permissões da natureza (`natop_view`). Declaradas ANTES da rota agrícola de mesmo caminho
+            (logo abaixo): com o mesmo peso, o React Router fica com a primeira. A outra frente
+            (Tipos de serviço e Serviços) tira a "Operações" agrícola do menu e da rota — no merge,
+            sobra só esta. `/novo` vem ANTES de `/:uuid`. */}
+        {PURCHASE_ORDER_PROTOTYPE &&
+          [
+            { path: FISCAL_OPERATIONS_ROUTE, page: OperacoesFiscaisList },
+            { path: `${FISCAL_OPERATIONS_ROUTE}/novo`, page: CreateOrUpdateOperacaoFiscal },
+            { path: `${FISCAL_OPERATIONS_ROUTE}/:uuid`, page: CreateOrUpdateOperacaoFiscal },
+          ].map(({ path, page }) => (
+            <Route
+              key={path}
+              path={path}
+              element={<RequirePermission permission="natop_view">{lazyRoute(page)}</RequirePermission>}
+            />
+          ))}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route path="/cadastros-base/operacoes-fiscais/*" element={<RedirectLegacyFiscalOperations />} />
+        )}
+
         {/* Cadastros Base — Operações (Operation): rotas REAIS, declaradas
             ANTES do catch-all /cadastros-base/* para vencerem o
             RoutePlaceholder (TASK-FE-044). Item de menu JÁ EXISTE
@@ -5587,14 +5620,12 @@ export function AppRoutes() {
             }
           />
         )}
-        {/* Protótipo (01/12, não portar): Operações e Tipos de operação (Cadastros › Fiscais),
-            com as permissões da natureza de operação. `/novo` vem ANTES de `/:uuid`. O caminho de
-            Operações é provisório: `/cadastros-base/operacoes` é a operação agrícola. */}
+        {/* Protótipo (01/12, não portar): Tipos de operação (Cadastros › Fiscais), com as permissões
+            da natureza de operação. `/novo` vem ANTES de `/:uuid`. As Operações saíram daqui em
+            02/12/2026: ficam em `/cadastros-base/operacoes` (mais acima); o caminho provisório
+            `/cadastros-base/operacoes-fiscais` agora só redireciona. */}
         {PURCHASE_ORDER_PROTOTYPE &&
           [
-            { path: '/cadastros-base/operacoes-fiscais', page: OperacoesFiscaisList },
-            { path: '/cadastros-base/operacoes-fiscais/novo', page: CreateOrUpdateOperacaoFiscal },
-            { path: '/cadastros-base/operacoes-fiscais/:uuid', page: CreateOrUpdateOperacaoFiscal },
             { path: '/cadastros-base/tipos-de-operacao', page: TiposOperacaoList },
             { path: '/cadastros-base/tipos-de-operacao/novo', page: CreateOrUpdateTipoOperacao },
             { path: '/cadastros-base/tipos-de-operacao/:uuid', page: CreateOrUpdateTipoOperacao },
@@ -5816,7 +5847,20 @@ export function AppRoutes() {
             RoutePlaceholder. Item de menu (cad-fis-nat) e permissão
             (natop_view) JÁ EXISTIAM — esta Tarefa destrava o link de menu
             órfão (sem `<Route>` correspondente até aqui), conectando a rota
-            real. */}
+            real.
+            Protótipo (decisão do dono de 02/12/2026; não portar enquanto a API não existir):
+            "Natureza de Operação" passa a se chamar "Operações" — com ele ligado, o item `cad-fis-nat`
+            sai do menu e qualquer rota da natureza redireciona para as Operações. O código de
+            produção fica (as rotas abaixo valem sem o protótipo). Os redirecionamentos repetem os
+            caminhos de produção e vêm ANTES deles: com o mesmo peso, o React Router fica com o
+            primeiro (o `/*` sozinho perderia para `/novo` e `/:natureOperationId`). */}
+        {PURCHASE_ORDER_PROTOTYPE &&
+          [
+            '/cadastros-base/natureza-operacao',
+            '/cadastros-base/natureza-operacao/novo',
+            '/cadastros-base/natureza-operacao/:natureOperationId',
+            '/cadastros-base/natureza-operacao/*',
+          ].map((path) => <Route key={path} path={path} element={<Navigate to={FISCAL_OPERATIONS_ROUTE} replace />} />)}
         <Route
           path="/cadastros-base/natureza-operacao"
           element={

@@ -4,6 +4,7 @@ import {
   itemKindOfType,
   itemKindTypeOptions,
   LEGACY_TYPE_OF_KIND,
+  prototypeInitialRequestType,
   REQUEST_ITEM_KINDS,
   requestTypeLabel,
 } from './requestItemKind';
@@ -41,8 +42,21 @@ describe('produto ou serviço da Solicitação (01/12/2026)', () => {
     const names = { produto: 'Produto', servico: 'Serviço' };
     expect(requestTypeLabel('U', 'Emergencial', names, true)).toBe('Produto');
     expect(requestTypeLabel('M', 'Manutenção', names, true)).toBe('Serviço');
-    expect(requestTypeLabel('R', 'Reembolso', names, true)).toBe('Reembolso');
     expect(requestTypeLabel('U', 'Emergencial', names, false)).toBe('Emergencial');
     expect(requestTypeLabel('Z', null, names, true)).toBe('');
+  });
+
+  it('decisão do dono (02/12/2026): Reembolso, Adiantamento e Despesa fixa saem de vez com o protótipo', () => {
+    const names = { produto: 'Produto', servico: 'Serviço' };
+    // Sem leitura própria (~~mostrava "Reembolso", só leitura~~).
+    for (const [type, label] of [['R', 'Reembolso'], ['A', 'Adiantamento'], ['B', 'Despesas Fixas']]) {
+      expect(requestTypeLabel(type, label, names, true)).toBe('');
+      // Sem o protótipo, a produção segue com o rótulo da API.
+      expect(requestTypeLabel(type, label, names, false)).toBe(label);
+    }
+    // `?tipo=`: só produto ou serviço; R, A e B são ignorados (o formulário nasce vazio).
+    for (const type of ['R', 'A', 'B']) expect(prototypeInitialRequestType(type)).toBeNull();
+    for (const type of ['P', 'S', 'U', 'M']) expect(prototypeInitialRequestType(type)).toBe(type);
+    expect(prototypeInitialRequestType(null)).toBeNull();
   });
 });

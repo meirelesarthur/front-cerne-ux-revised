@@ -1,8 +1,9 @@
 // src/pages/CadastrosBase/OperacoesFiscais/OperacoesList.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (01/12/2026, não portar) — lista de OPERAÇÕES (Cadastros › Fiscais).
-// Rota: /cadastros-base/operacoes-fiscais (provisória: `/cadastros-base/operacoes` é a operação
-// agrícola). Só com `PURCHASE_ORDER_PROTOTYPE`; permissões `natop_*`.
+// Rota: /cadastros-base/operacoes (decisão do dono de 02/12/2026: "Natureza de Operação" passa a se
+// chamar "Operações"; ~~/cadastros-base/operacoes-fiscais~~ e /cadastros-base/natureza-operacao
+// redirecionam para cá). Só com `PURCHASE_ORDER_PROTOTYPE`; permissões `natop_*`.
 //
 // A Operação é o nome que aparece na ordem de compra e nas notas; direção e produto/serviço vêm do
 // Tipo de operação e aparecem aqui só para leitura.

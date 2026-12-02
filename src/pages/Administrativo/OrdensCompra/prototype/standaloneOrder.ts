@@ -14,10 +14,19 @@
 //     a partir do nº de parcelas, do 1º vencimento e do intervalo e podem ser
 //     ajustadas; a conferência "soma das parcelas × total" é a mesma do detalhe
 //     (`paymentCheck`). Mudar nº, 1º vencimento ou intervalo gera de novo.
-// Regra pura, testada: validação, total, parcelas e montagem do envio.
+// Decisão do dono (02/12/2026): a avulsa ACIMA da aprovação automática passa pela
+// alçada, com a mesma regra da Cotação (`finishDecision`: tipo de operação da
+// Ordem, faixa pelo TOTAL FINANCEIRO — sem a bonificação —, aprovadores da faixa
+// que controlam a fazenda, ordem pela hierarquia e 2ª aprovação pelo encarregado
+// de quem aprovou). Nasce "Aguardando aprovação" e só fica ativa ("Aguardando a
+// compra") quando aprovada; a recusa (com motivo) encerra. Sem ciência: a ciência
+// vem depois da cotação, e a avulsa não tem cotação. Dentro da aprovação
+// automática (ou no perfil Simples), nasce direto. Ver `nextStandaloneOrderStatus`.
+// Regra pura, testada: validação, total, parcelas, montagem do envio e situação.
 // -----------------------------------------------------------------------------
 
 import { paymentCheck } from '../../Solicitacao/prototype/prototypeFields';
+import type { FinishRoute } from '../parametrizacoes/purchaseParameters';
 
 export interface StandaloneOrderItemForm {
   key: string;
@@ -284,4 +293,59 @@ export function buildStandaloneOrderPayload(
         }
       : null,
   };
+}
+
+// ---- aprovação da avulsa pela alçada (decisão do dono de 02/12/2026) ------------
+
+/**
+ * Situações da Ordem avulsa na aprovação (os números da Solicitação, por baixo, como as outras
+ * situações da Ordem no protótipo): 3 "Aguardando aprovação", 5 recusada e 6 "Aguardando a compra"
+ * (ativa). A API deve ganhar as situações da Ordem de verdade.
+ */
+export const STANDALONE_ORDER_STATUS = { awaitingApproval: 3, rejected: 5, active: 6 } as const;
+
+/**
+ * Valor que decide o caminho da avulsa (aprovação automática e faixa da alçada): o TOTAL FINANCEIRO
+ * da Ordem — sem a bonificação e sem as despesas (frete, seguro, outras), como o "Total" da Ordem
+ * (premissa P5-3). Mesma conta do formulário (`standaloneOrderTotal`).
+ */
+export function standaloneApprovalValue(
+  form: StandaloneOrderForm,
+  generatesFinancial: GeneratesFinancial = ALWAYS_FINANCIAL
+): number {
+  return standaloneOrderTotal(form, generatesFinancial);
+}
+
+export type StandaloneOrderEvent =
+  /** Criar: o caminho decidido por `finishDecision` (o mesmo da Cotação). */
+  | { type: 'create'; route: FinishRoute }
+  /** Uma aprovação; `complete` = atingiu o número necessário da faixa. */
+  | { type: 'approve'; complete: boolean }
+  /** Recusa (com motivo): encerra, a Ordem não segue para a compra. */
+  | { type: 'reject' };
+
+/**
+ * Situação da avulsa depois do evento; `null` = não vale (não cria ou a ação não cabe agora):
+ *   criar ─direto (Simples) ou dentro da aprovação automática→ 6 (ativa)
+ *         ─acima dela, com alçada e aprovador na fazenda→ 3 (Aguardando aprovação)
+ *         ─sem alçada para o tipo ou sem aprovador que possa começar→ não cria
+ *   3 ─aprovar→ 3 (falta aprovação) ou 6 (completa)
+ *   3 ─recusar→ 5 (recusada; não volta)
+ * Sem ciência: a avulsa não tem cotação.
+ */
+export function nextStandaloneOrderStatus(current: number | null, event: StandaloneOrderEvent): number | null {
+  const { awaitingApproval, rejected, active } = STANDALONE_ORDER_STATUS;
+  switch (event.type) {
+    case 'create':
+      if (current !== null) return null;
+      if (event.route === 'direct' || event.route === 'auto') return active;
+      return event.route === 'approval' ? awaitingApproval : null;
+    case 'approve':
+      if (current !== awaitingApproval) return null;
+      return event.complete ? active : awaitingApproval;
+    case 'reject':
+      return current === awaitingApproval ? rejected : null;
+    default:
+      return null;
+  }
 }

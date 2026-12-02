@@ -320,21 +320,10 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           approvalSimple: 'Simple profile: no approval',
           openQuoteBands: 'Quotation ranges',
           openApprovalTiers: 'Approval levels',
-          approvalTitle: 'Level approval',
           approvalWaiting:
             '{approved} of {required} approval(s) — level {type} · {band}, value {value}. The purchase orders are created when the required number approves.',
-          approver: 'Approver',
-          decision: 'Decision',
-          decidedAt: 'When',
-          decisionNote: 'Note',
-          approveAs: 'Approve as {name}',
-          rejectAs: 'Reject',
           rejectTitle: 'Reject the quotation ({name})',
           rejectDescription: 'The quotation goes back to "Under review" and generates no purchase orders. Enter the reason.',
-          decisionApproved: 'Approved',
-          decisionRejected: 'Rejected',
-          decisionPending: 'Waiting',
-          approvedToast: 'Approval recorded.',
           finishedToast: 'Approval complete: {count} purchase order(s) generated.',
           approvalLogTitle: 'Acknowledgment and approval history',
           // Merge with Authorizers (12/02/2026): approver farms and the supervisor acknowledgment.
@@ -343,7 +332,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishSentToScience: 'Quotation sent for the requester supervisor\'s acknowledgment.',
           approvalNoApprover:
             'No approvers of the {type} · {band} level at {farm}: no approver of the range controls the farm (for double approval, with an active supervisor). Adjust the level or the approvers before finishing.',
-          approvalExcluded: 'Do not approve on this farm (they do not control it or are inactive): {names}.',
           scienceLabel: 'Acknowledgment',
           scienceNeeded: '{names} (supervisor of {requester}) acknowledges before the approval',
           scienceNoSupervisor: 'Skipped: {requester} (requester) has no supervisor',
@@ -353,6 +341,33 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             'The quotation waits for the acknowledgment of a supervisor of {requester} (requester). Then it goes to the {type} · {band} level: {required} approval(s), value {value}.',
           scienceNotApproval:
             'The acknowledgment does not approve: a supervisor who is also an approver of the range clicks "Approve" at the approval step.',
+          finishQuotes:
+            '{missing} answered quote(s) missing for the range of the chosen total ({band}: requires {required}). Change the choices or wait for more answers to finish.',
+          finishChosenBand: 'Quotation range of the chosen total: {band} — requires {required}, {answered} answered.',
+          supervisor: 'Supervisor',
+          acknowledgeAs: 'Acknowledge as {name}',
+          returnAs: 'Send back',
+          returnTitle: 'Send the quotation back ({name})',
+          returnDescription: 'The quotation goes back to "Under review" and does not go on to approval. Enter the reason.',
+          acknowledgedToast: 'Acknowledgment recorded: the quotation goes on to approval.',
+        },
+        // 02/12/2026: painel comum da rodada de aprovação pela alçada (Cotação e Ordem avulsa).
+        approvalRound: {
+          approvalTitle: 'Level approval',
+          approver: 'Approver',
+          decision: 'Decision',
+          decidedAt: 'When',
+          decisionNote: 'Note',
+          approveAs: 'Approve as {name}',
+          rejectAs: 'Reject',
+          decisionApproved: 'Approved',
+          decisionRejected: 'Rejected',
+          decisionPending: 'Waiting',
+          decisionAcknowledged: 'Acknowledged',
+          decisionReturned: 'Sent back',
+          viaScience: 'by acknowledgment',
+          approvedToast: 'Approval recorded.',
+          approvalExcluded: 'Do not approve on this farm (they do not control it or are inactive): {names}.',
           approvalWaitingFor: 'Waiting for {names}',
           approvalHierarchyHint:
             'Whoever supervises another approver of the range waits for them. Without a link between them, anyone approves.',
@@ -363,24 +378,12 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             '{of} has no active supervisor to give approval #{n}. Link one in Approvers, on the supervisor\'s form ("Supervises").',
           approvalSupervisorFarm: '{name} does not control {farm}; the approval counts anyway.',
           approvalSupervisorOf: 'Supervisor of {name}',
-          finishQuotes:
-            '{missing} answered quote(s) missing for the range of the chosen total ({band}: requires {required}). Change the choices or wait for more answers to finish.',
-          finishChosenBand: 'Quotation range of the chosen total: {band} — requires {required}, {answered} answered.',
-          supervisor: 'Supervisor',
-          acknowledgeAs: 'Acknowledge as {name}',
-          returnAs: 'Send back',
-          returnTitle: 'Send the quotation back ({name})',
-          returnDescription: 'The quotation goes back to "Under review" and does not go on to approval. Enter the reason.',
-          acknowledgedToast: 'Acknowledgment recorded: the quotation goes on to approval.',
-          decisionAcknowledged: 'Acknowledged',
-          decisionReturned: 'Sent back',
-          viaScience: 'by acknowledgment',
         },
         purchaseOrder: {
           listTitle: 'Purchase orders',
           listSubtitle: 'One order per supplier; created from a quotation or standalone.',
           viewsAriaLabel: 'Purchase order views',
-          views: { abertas: 'Open', recebidas: 'Received', todas: 'All' },
+          views: { abertas: 'Open', aprovacao: 'In approval', recebidas: 'Received', todas: 'All' },
           originAriaLabel: 'Purchase order origin',
           origins: { todas: 'Any origin', cotacao: 'From a quotation', avulsa: 'Standalone' },
           searchPlaceholder: 'Search by code, supplier, quotation, farm or operation',
@@ -449,6 +452,31 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           installmentsEdited: 'Installments adjusted by hand. Changing the number, first due date or interval generates them again.',
           installmentsEmpty: 'Enter the number of installments and the first due date to generate the installments.',
           recalcInstallments: 'Recalculate installments',
+          // Owner decision (02/12/2026): a standalone order above automatic approval goes through the level.
+          approvalWaiting:
+            '{approved} of {required} approval(s) — {type} · {band} level, financial total {value}. The order becomes active (awaiting purchase) once the required number approve.',
+          rejectTitle: 'Reject the order ({name})',
+          rejectDescription: 'The order is Rejected and does not go on to purchase. Enter the reason.',
+          approvalLogTitle: 'Approval history',
+          approvalDone: 'Approval complete: order {code} is awaiting purchase.',
+          rejectionNote: 'Rejection reason',
+          pathTitle: 'Order path',
+          pathValue: 'The order financial total applies, without bonuses: {value}.',
+          pathPending:
+            'Choose the farm and the operation and fill in the items to see whether the order starts active or goes to approval.',
+          pathRoutes: {
+            direct: 'Simple profile: the order starts active (awaiting purchase), without approval.',
+            auto: 'Within automatic approval (up to {limit} in the period; {used} used): the order starts active (awaiting purchase).',
+            approval:
+              'Above automatic approval: the order starts "Awaiting approval" — {type} · {band} level, {required} approval(s); approvers of the range on this farm: {names}. It only becomes active once they approve.',
+            noRule: 'No approval level for the {type} type: register it in Approval levels before creating the order.',
+            noApprover:
+              'No approvers of the {type} · {band} level at {farm}: no approver of the range controls the farm (for double approval, with an active supervisor). Adjust the level or the approvers before creating the order.',
+          },
+          pathNoScience:
+            'Complete profile: a standalone order skips the supervisor acknowledgment — the acknowledgment comes after the quotation, and a standalone order has no quotation.',
+          createForApproval: 'Create and send for approval',
+          createdForApproval: 'Order {code} created: awaiting approval ({required} approval(s)).',
           errors: {
             provider: 'Choose the supplier.',
             farm: 'Choose the farm.',
@@ -469,7 +497,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           waiting: 'Waiting',
           bestTotal: 'Best total',
           partial: '{count} of {total} items',
-          cheapest: 'Lowest',
           subtotal: 'Items subtotal',
           freight: 'Freight',
           discount: 'Discount',
@@ -591,9 +618,10 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             reopen: 'Reopen: back to the previous step, with a justification.',
           },
           profileTitle: 'Flow profile',
-          profileHint: 'Choose how much control the farm wants on each purchase.',
+          profileHint:
+            'One profile per tenant: it applies to all of its farms. Choose how much control the company wants on each purchase.',
           profiles: {
-            simples: 'No acknowledgment or approval up to the automatic limit; the quotation is automatic (one supplier, no link and no minimum) and the order comes from it. For small farms and everyday purchases.',
+            simples: 'No acknowledgment or approval up to the automatic limit; the quotation is automatic (one supplier, no link and no minimum) and the order comes from it. For small operations and everyday purchases.',
             padrao: 'Quotation by value range and approval by level, without the acknowledgment step.',
             completo:
               'Every step: quotation and, after it, the acknowledgment of the requester\'s supervisor and the approval by level.',
@@ -615,7 +643,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           autoWindowExample: 'Today the sum includes orders approved without an approver from {start} to {today}.',
           whoTitle: 'Who approves',
           whoHint:
-            'Read from the registered approval levels, level by level. Above automatic approval, the quotation goes to the level of its operation type and value range — only with the approvers who control the quotation farm.',
+            'Read from the registered approval levels, level by level. Above automatic approval, the quotation and the standalone order go to the level of the operation type and value range — only with the approvers who control their farm.',
           typeColumn: 'Operation type',
           levelColumn: 'Level',
           rangeColumn: 'Value',
@@ -665,7 +693,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             pageSubtitle: 'By operation type: the value ranges, who approves each range and how many must approve.',
             rulesTitle: 'Levels by operation type',
             rulesHint:
-              'Above automatic approval, the quotation waits for the approvers of the level of its operation type and value range — only those who control the quotation farm. The 1st approval comes from an approver of the range (whoever supervises another approver of the range waits for them); for double approval, the 2nd comes from the supervisor of whoever approved first — so every approver of a range with 2 or more needs a supervisor.',
+              'Above automatic approval, the quotation (and the standalone order) waits for the approvers of the level of its operation type and value range — only those who control its farm. The 1st approval comes from an approver of the range (whoever supervises another approver of the range waits for them); for double approval, the 2nd comes from the supervisor of whoever approved first — so every approver of a range with 2 or more needs a supervisor.',
             addRule: 'Add level',
             removeRule: 'Remove level',
             operationType: 'Operation type',
@@ -675,7 +703,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             approversPlaceholder: 'Choose who approves',
             required: 'Required approvers',
             requiredHint: 'The 1st comes from an approver of the range; the 2nd onwards from the supervisor of whoever approved',
-            empty: 'No approval level registered. Without a level, a quotation above automatic approval cannot be finished.',
+            empty:
+              'No approval level registered. Without a level, a quotation above automatic approval cannot be finished and a standalone order cannot be created.',
             authorizersTitle: 'Where approvers come from',
             authorizersText:
               'Approvers come from the Approvers screen (only active ones are listed here). Each approver only counts on the farms they control: on a quotation from another farm, they are left out. The acknowledgment by the requester\'s supervisor (Complete profile) is a separate step, before the approval.',

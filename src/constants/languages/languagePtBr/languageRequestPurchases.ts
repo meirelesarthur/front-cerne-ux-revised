@@ -320,21 +320,10 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           approvalSimple: 'Perfil Simples: sem aprovação',
           openQuoteBands: 'Faixas de cotação',
           openApprovalTiers: 'Alçadas de aprovação',
-          approvalTitle: 'Aprovação da alçada',
           approvalWaiting:
             '{approved} de {required} aprovação(ões) — alçada {type} · {band}, valor {value}. As ordens de compra nascem quando o número necessário aprovar.',
-          approver: 'Aprovador',
-          decision: 'Decisão',
-          decidedAt: 'Quando',
-          decisionNote: 'Parecer',
-          approveAs: 'Aprovar como {name}',
-          rejectAs: 'Recusar',
           rejectTitle: 'Recusar a cotação ({name})',
           rejectDescription: 'A cotação volta para "Em análise" e não gera ordens de compra. Informe o motivo.',
-          decisionApproved: 'Aprovou',
-          decisionRejected: 'Recusou',
-          decisionPending: 'Aguardando',
-          approvedToast: 'Aprovação registrada.',
           finishedToast: 'Aprovação completa: {count} ordem(ns) de compra gerada(s).',
           approvalLogTitle: 'Histórico de ciência e aprovações',
           // Fusão com Autorizadores (02/12/2026): fazendas do aprovador e ciência do encarregado.
@@ -343,7 +332,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishSentToScience: 'Cotação enviada para a ciência do encarregado do solicitante.',
           approvalNoApprover:
             'Sem aprovadores da alçada {type} · {band} na {farm}: nenhum aprovador da faixa controla a fazenda (na dupla aprovação, com encarregado ativo). Ajuste a alçada ou os aprovadores antes de finalizar.',
-          approvalExcluded: 'Não aprovam nesta fazenda (não a controlam ou estão inativos): {names}.',
           scienceLabel: 'Ciência',
           scienceNeeded: '{names} (encarregado de {requester}) dá ciência antes da aprovação',
           scienceNoSupervisor: 'Pulada: {requester} (solicitante) não tem encarregado',
@@ -353,6 +341,33 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             'A cotação espera a ciência de um encarregado de {requester} (solicitante). Depois, segue para a alçada {type} · {band}: {required} aprovação(ões), valor {value}.',
           scienceNotApproval:
             'A ciência não aprova: o encarregado que também é aprovador da faixa clica "Aprovar" na etapa de aprovação.',
+          finishQuotes:
+            'Faltam {missing} cotação(ões) respondida(s) para a faixa do total escolhido ({band}: exige {required}). Troque as escolhas ou aguarde mais respostas para finalizar.',
+          finishChosenBand: 'Faixa de cotação do total escolhido: {band} — exige {required}, {answered} respondida(s).',
+          supervisor: 'Encarregado',
+          acknowledgeAs: 'Dar ciência como {name}',
+          returnAs: 'Devolver',
+          returnTitle: 'Devolver a cotação ({name})',
+          returnDescription: 'A cotação volta para "Em análise" e não segue para a aprovação. Informe o motivo.',
+          acknowledgedToast: 'Ciência registrada: a cotação segue para a aprovação.',
+        },
+        // 02/12/2026: painel comum da rodada de aprovação pela alçada (Cotação e Ordem avulsa).
+        approvalRound: {
+          approvalTitle: 'Aprovação da alçada',
+          approver: 'Aprovador',
+          decision: 'Decisão',
+          decidedAt: 'Quando',
+          decisionNote: 'Parecer',
+          approveAs: 'Aprovar como {name}',
+          rejectAs: 'Recusar',
+          decisionApproved: 'Aprovou',
+          decisionRejected: 'Recusou',
+          decisionPending: 'Aguardando',
+          decisionAcknowledged: 'Deu ciência',
+          decisionReturned: 'Devolveu',
+          viaScience: 'pela ciência',
+          approvedToast: 'Aprovação registrada.',
+          approvalExcluded: 'Não aprovam nesta fazenda (não a controlam ou estão inativos): {names}.',
           approvalWaitingFor: 'Aguardando {names}',
           approvalHierarchyHint:
             'Quem é encarregado de outro aprovador da faixa espera por ele. Sem vínculo entre si, qualquer um aprova.',
@@ -363,24 +378,12 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             '{of} não tem encarregado ativo para dar a {n}ª aprovação. Vincule um em Aprovadores, na ficha do encarregado ("É encarregado de").',
           approvalSupervisorFarm: '{name} não controla a {farm}; a aprovação vale assim mesmo.',
           approvalSupervisorOf: 'Encarregado de {name}',
-          finishQuotes:
-            'Faltam {missing} cotação(ões) respondida(s) para a faixa do total escolhido ({band}: exige {required}). Troque as escolhas ou aguarde mais respostas para finalizar.',
-          finishChosenBand: 'Faixa de cotação do total escolhido: {band} — exige {required}, {answered} respondida(s).',
-          supervisor: 'Encarregado',
-          acknowledgeAs: 'Dar ciência como {name}',
-          returnAs: 'Devolver',
-          returnTitle: 'Devolver a cotação ({name})',
-          returnDescription: 'A cotação volta para "Em análise" e não segue para a aprovação. Informe o motivo.',
-          acknowledgedToast: 'Ciência registrada: a cotação segue para a aprovação.',
-          decisionAcknowledged: 'Deu ciência',
-          decisionReturned: 'Devolveu',
-          viaScience: 'pela ciência',
         },
         purchaseOrder: {
           listTitle: 'Ordens de compra',
           listSubtitle: 'Uma ordem por fornecedor; nasce de uma cotação ou é avulsa.',
           viewsAriaLabel: 'Visões das ordens de compra',
-          views: { abertas: 'Abertas', recebidas: 'Recebidas', todas: 'Todas' },
+          views: { abertas: 'Abertas', aprovacao: 'Em aprovação', recebidas: 'Recebidas', todas: 'Todas' },
           originAriaLabel: 'Origem das ordens de compra',
           origins: { todas: 'Qualquer origem', cotacao: 'Da cotação', avulsa: 'Avulsas' },
           searchPlaceholder: 'Buscar por código, fornecedor, cotação, fazenda ou operação',
@@ -448,6 +451,31 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           installmentsEdited: 'Parcelas ajustadas à mão. Mudar o nº, o 1º vencimento ou o intervalo gera de novo.',
           installmentsEmpty: 'Informe o nº de parcelas e o 1º vencimento para gerar as parcelas.',
           recalcInstallments: 'Recalcular parcelas',
+          // Decisão do dono (02/12/2026): a avulsa acima da aprovação automática passa pela alçada.
+          approvalWaiting:
+            '{approved} de {required} aprovação(ões) — alçada {type} · {band}, total financeiro {value}. A ordem fica ativa (aguardando a compra) quando o número necessário aprovar.',
+          rejectTitle: 'Recusar a ordem ({name})',
+          rejectDescription: 'A ordem fica Recusada e não segue para a compra. Informe o motivo.',
+          approvalLogTitle: 'Histórico de aprovações',
+          approvalDone: 'Aprovação completa: a ordem {code} está aguardando a compra.',
+          rejectionNote: 'Motivo da recusa',
+          pathTitle: 'Caminho da ordem',
+          pathValue: 'Vale o total financeiro da ordem, sem a bonificação: {value}.',
+          pathPending:
+            'Escolha a fazenda e a operação e preencha os itens para ver se a ordem nasce ativa ou vai para aprovação.',
+          pathRoutes: {
+            direct: 'Perfil Simples: a ordem nasce ativa (aguardando a compra), sem aprovação.',
+            auto: 'Dentro da aprovação automática (até {limit} no prazo; já usado {used}): a ordem nasce ativa (aguardando a compra).',
+            approval:
+              'Acima da aprovação automática: a ordem nasce "Aguardando aprovação" — alçada {type} · {band}, {required} aprovação(ões); aprovadores da faixa nesta fazenda: {names}. Só fica ativa quando aprovarem.',
+            noRule: 'Sem alçada de aprovação para o tipo {type}: cadastre em Alçadas de aprovação antes de criar a ordem.',
+            noApprover:
+              'Sem aprovadores da alçada {type} · {band} na {farm}: nenhum aprovador da faixa controla a fazenda (na dupla aprovação, com encarregado ativo). Ajuste a alçada ou os aprovadores antes de criar a ordem.',
+          },
+          pathNoScience:
+            'Perfil Completo: a ordem avulsa não passa pela ciência do encarregado — a ciência vem depois da cotação, e a avulsa não tem cotação.',
+          createForApproval: 'Criar e enviar para aprovação',
+          createdForApproval: 'Ordem {code} criada: aguardando aprovação ({required} aprovação(ões)).',
           errors: {
             provider: 'Escolha o fornecedor.',
             farm: 'Escolha a fazenda.',
@@ -468,7 +496,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           waiting: 'Aguardando',
           bestTotal: 'Melhor total',
           partial: '{count} de {total} itens',
-          cheapest: 'Menor',
           subtotal: 'Subtotal dos itens',
           freight: 'Frete',
           discount: 'Desconto',
@@ -592,9 +619,10 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             reopen: 'Reabrir: volta à etapa anterior, com justificativa.',
           },
           profileTitle: 'Perfil do fluxo',
-          profileHint: 'Escolha quanto controle a fazenda quer em cada compra.',
+          profileHint:
+            'Um perfil por contratante: vale para todas as fazendas dele. Escolha quanto controle a empresa quer em cada compra.',
           profiles: {
-            simples: 'Sem ciência e aprovação até o limite automático; a cotação é automática (um fornecedor, sem link e sem mínimo) e a ordem nasce dela. Para fazendas pequenas e compras do dia a dia.',
+            simples: 'Sem ciência e aprovação até o limite automático; a cotação é automática (um fornecedor, sem link e sem mínimo) e a ordem nasce dela. Para operações pequenas e compras do dia a dia.',
             padrao: 'Cotação conforme a faixa de valor e aprovação por alçada, sem a etapa de ciência.',
             completo:
               'Todas as etapas: cotação e, depois dela, a ciência do encarregado do solicitante e a aprovação por alçada.',
@@ -616,7 +644,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           autoWindowExample: 'Hoje entram na soma as ordens aprovadas sem aprovador de {start} até {today}.',
           whoTitle: 'Quem aprova',
           whoHint:
-            'Lido das alçadas de aprovação cadastradas, nível por nível. Acima da aprovação automática, a cotação vai para a alçada do tipo de operação e da faixa do valor — só com os aprovadores que controlam a fazenda da cotação.',
+            'Lido das alçadas de aprovação cadastradas, nível por nível. Acima da aprovação automática, a cotação e a ordem avulsa vão para a alçada do tipo de operação e da faixa do valor — só com os aprovadores que controlam a fazenda delas.',
           typeColumn: 'Tipo de operação',
           levelColumn: 'Nível',
           rangeColumn: 'Valor',
@@ -667,7 +695,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             pageSubtitle: 'Por tipo de operação: as faixas de valor, quem aprova cada faixa e quantos precisam aprovar.',
             rulesTitle: 'Alçadas por tipo de operação',
             rulesHint:
-              'Acima da aprovação automática, a cotação espera os aprovadores da alçada do tipo da sua operação e da faixa do valor — só os que controlam a fazenda da cotação. A 1ª aprovação é de um aprovador da faixa (quem é encarregado de outro aprovador da faixa espera por ele); na dupla aprovação, a 2ª é do encarregado de quem aprovou primeiro — por isso todo aprovador de faixa com 2 ou mais precisa ter encarregado.',
+              'Acima da aprovação automática, a cotação (e a ordem avulsa) espera os aprovadores da alçada do tipo da sua operação e da faixa do valor — só os que controlam a fazenda dela. A 1ª aprovação é de um aprovador da faixa (quem é encarregado de outro aprovador da faixa espera por ele); na dupla aprovação, a 2ª é do encarregado de quem aprovou primeiro — por isso todo aprovador de faixa com 2 ou mais precisa ter encarregado.',
             addRule: 'Adicionar alçada',
             removeRule: 'Remover alçada',
             operationType: 'Tipo de operação',
@@ -677,7 +705,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             approversPlaceholder: 'Escolha quem aprova',
             required: 'Aprovadores necessários',
             requiredHint: 'A 1ª é de um aprovador da faixa; a 2ª em diante, do encarregado de quem aprovou',
-            empty: 'Nenhuma alçada cadastrada. Sem alçada, a cotação acima da aprovação automática não finaliza.',
+            empty:
+              'Nenhuma alçada cadastrada. Sem alçada, a cotação acima da aprovação automática não finaliza e a ordem avulsa não é criada.',
             authorizersTitle: 'De onde vêm os aprovadores',
             authorizersText:
               'Os aprovadores vêm da tela Aprovadores (aqui só entram os ativos). Cada aprovador só vale nas fazendas que controla: numa cotação de outra fazenda, ele fica de fora. A ciência do encarregado do solicitante (perfil Completo) é outra etapa, antes da aprovação.',

@@ -60,7 +60,25 @@ describe('ordem de compra (entidade própria)', () => {
   });
 
   it('conta as visões', () => {
-    expect(countPurchaseOrderViews(orders)).toEqual({ abertas: 2, recebidas: 1, todas: 3 });
+    expect(countPurchaseOrderViews(orders)).toEqual({ abertas: 2, aprovacao: 0, recebidas: 1, todas: 3 });
+  });
+
+  it('avulsa em aprovação (02/12/2026): visão própria; a recusada só em "Todas"', () => {
+    const withApproval: PurchaseOrderSummary[] = [
+      ...orders,
+      { ...base, uuid: 'oc4', code: 'OC-0032', status: 3, quotation: null },
+      { ...base, uuid: 'oc5', code: 'OC-0033', status: 5, quotation: null },
+    ];
+    const ids = (view: 'abertas' | 'aprovacao' | 'recebidas' | 'todas') =>
+      filterPurchaseOrders(withApproval, { view, origin: 'todas', search: '' }).map((o) => o.uuid);
+    expect(ids('aprovacao')).toEqual(['oc4']);
+    expect(ids('abertas')).toEqual(['oc1', 'oc2']);
+    expect(ids('todas')).toContain('oc5');
+    expect(countPurchaseOrderViews(withApproval)).toEqual({ abertas: 2, aprovacao: 1, recebidas: 1, todas: 5 });
+    // Sem "Registrar recebimento" enquanto aguarda aprovação ou depois de recusada.
+    const item = { uuid: 'i', description: 'x', product: null, quantity: 10, unit_price: 1, total: 10, received_quantity: 0, cancelled: false, request_item_uuid: null };
+    expect(purchaseOrderHasBalance({ status: 3, items: [item] })).toBe(false);
+    expect(purchaseOrderHasBalance({ status: 5, items: [item] })).toBe(false);
   });
 
   it('saldo do item e se a ordem ainda tem o que receber', () => {
@@ -76,5 +94,7 @@ describe('ordem de compra (entidade própria)', () => {
     expect(purchaseOrderEntityPath('oc1')).toBe('/administrativo/ordens-de-compra/ordens/oc1');
     expect(purchaseOrderStatusColor(8)).toBe('green.700');
     expect(purchaseOrderStatusColor(6)).toBe('orange.600');
+    expect(purchaseOrderStatusColor(3)).toBe('purple.600');
+    expect(purchaseOrderStatusColor(5)).toBe('red.600');
   });
 });

@@ -46,7 +46,7 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-reg': 'Regras de impostos aplicadas nas notas.',
   'cad-fis-cnt': 'Dados do contador para exportações fiscais.',
   'cad-fis-nat': 'Naturezas de operação usadas nas notas fiscais.',
-  'cad-fis-ope': 'Nome da operação na ordem de compra e nas notas; a regra vem do tipo.',
+  'cad-fis-ope': 'A antiga natureza de operação: o nome na ordem de compra e nas notas; a regra vem do tipo.',
   'cad-fis-tpo': 'Direção, produto ou serviço e o que cada operação gera.',
   'cad-fis-inf': 'Textos padrão que saem nas notas fiscais.',
   'cad-fis-pla': 'Plano de contas contábil da empresa.',

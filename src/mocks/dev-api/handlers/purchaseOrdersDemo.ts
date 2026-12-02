@@ -30,6 +30,10 @@ import {
   pendingLines,
   receiptState,
 } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderLines';
+import {
+  nextStandaloneOrderStatus,
+  STANDALONE_ORDER_STATUS,
+} from '@/pages/Administrativo/OrdensCompra/prototype/standaloneOrder';
 
 import { supervisorsOf } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/approvers';
 import {
@@ -165,18 +169,17 @@ const STATUS_LABEL: Record<number, string> = {
 /** Onda 4 (01/12): a Solicitação aceita pelo comprador termina assim (situação 9 por baixo). */
 const CONVERTED_LABEL = 'Convertida em cotação';
 
+// Decisão do dono (02/12/2026): Reembolso (R), Adiantamento (A) e Despesa fixa (B) saem de vez da
+// Solicitação — nenhuma Solicitação de demonstração usa esses tipos (a 0019 e a 0020 viraram Serviço).
 const TYPE_LABEL: Record<string, string> = {
   P: 'Produto',
   S: 'Serviço',
-  A: 'Adiantamento',
-  R: 'Reembolso',
   D: 'Diária',
   C: 'Empreitada',
   F: 'Compra Efetuada',
   E: 'Frete',
   M: 'Manutenção',
   U: 'Emergencial',
-  B: 'Despesas Fixas',
 };
 
 const PRIORITY_LABEL: Record<number, string> = { 0: 'Alta', 1: 'Média', 2: 'Baixa' };
@@ -320,8 +323,8 @@ interface DemoApproval {
 
 const LEVEL_1 = 'Encarregado';
 const LEVEL_2 = 'Diretoria — acima de R$ 100.000';
-const LEVEL_SCIENCE = 'Ciência do gestor — depois da cotação (perfil Completo)';
 // 02/12 (fusão com Autorizadores): a ciência é do encarregado do solicitante (vínculo "É encarregado de").
+// ~~"Ciência do gestor — depois da cotação" (`LEVEL_SCIENCE`, a 0016)~~: o histórico diz "encarregado".
 const LEVEL_SUPERVISOR = 'Ciência do encarregado do solicitante (perfil Completo)';
 
 // A ordem do roteiro é a 0012 (fertilizante, compra efetuada, recebimento em 2 cargas).
@@ -525,7 +528,7 @@ const ORDERS: DemoOrder[] = [
     },
     approvals: [
       { level: 1, label: LEVEL_1, user: JOAO, status: 'approved', at: '2026-11-18T09:00:00', note: 'Melhor preço por hectare.' },
-      { level: 2, label: LEVEL_SCIENCE, user: ME, status: 'approved', at: '2026-11-20T11:00:00', note: 'Ciente; janela de aplicação curta.' },
+      { level: 2, label: LEVEL_SUPERVISOR, user: ME, status: 'approved', at: '2026-11-20T11:00:00', note: 'Ciente; janela de aplicação curta.' },
     ],
   },
   {
@@ -590,23 +593,26 @@ const ORDERS: DemoOrder[] = [
       { level: 1, label: LEVEL_1, user: JOAO, status: 'rejected', at: '2026-11-17T10:00:00', note: 'O agrônomo indicou controle biológico já em estoque.' },
     ],
   },
+  // Decisão do dono (02/12/2026): Reembolso, Adiantamento e Despesa fixa saem de vez da Solicitação.
+  // ~~0019 "Energia elétrica" (Despesa fixa) e 0020 "Adiantamento — equipe de colheita" (Adiantamento)~~:
+  // viraram Serviço, mantendo as situações (cancelada e recebida) para as visões da lista.
   {
     n: 19,
     code: '0019',
-    type: 'B',
+    type: 'S',
     status: 10,
     priority: 2,
     date: '2026-11-01',
-    description: 'Energia elétrica — pivôs 1 a 3 (novembro)',
-    justification: 'Conta mensal da concessionária.',
+    description: 'Manutenção elétrica — painéis dos pivôs 1 a 3',
+    justification: 'Disjuntores desarmando nos picos de irrigação.',
     user: MARINA,
     responsible: MARINA,
     farm: SANTA_RITA,
     duration: '2d',
-    items: [{ description: 'Energia elétrica (mês)', quantity: null, amount: 18400 }],
+    items: [{ description: 'Revisão dos painéis elétricos (pivô)', quantity: 3, amount: 18400 }],
     movements: [
       { status: 1, user: MARINA, at: '2026-11-01T08:00:00', elapsed: '2d' },
-      { status: 10, user: MARINA, at: '2026-11-03T08:00:00', elapsed: '—', justify: 'Cancelada: a conta passou para débito automático.' },
+      { status: 10, user: MARINA, at: '2026-11-03T08:00:00', elapsed: '—', justify: 'Cancelada: a concessionária fez o reparo na garantia.' },
     ],
     profile: 'simples',
     cancelledAt: 'pedido',
@@ -614,18 +620,18 @@ const ORDERS: DemoOrder[] = [
   {
     n: 20,
     code: '0020',
-    type: 'A',
+    type: 'S',
     status: 8,
     priority: 1,
     date: '2026-11-12',
-    description: 'Adiantamento — equipe de colheita de café',
-    justification: 'Pagamento semanal da equipe temporária.',
+    description: 'Colheita manual de café — equipe temporária',
+    justification: 'Mão de obra contratada para a semana de pico da colheita.',
     user: ME,
     responsible: ANA,
     farm: BOA_VISTA,
     duration: '9d',
     forecast: '2026-11-15',
-    items: [{ description: 'Adiantamento de mão de obra', quantity: null, amount: 9600 }],
+    items: [{ description: 'Diárias de colheita (equipe temporária)', quantity: 40, amount: 9600 }],
     movements: [
       { status: 1, user: ME, at: '2026-11-12T08:00:00', elapsed: '1d' },
       { status: 7, user: CARLOS, at: '2026-11-13T08:00:00', elapsed: '5d' },
@@ -1200,6 +1206,15 @@ interface DemoPurchaseOrderState {
   /** Índices dos itens cancelados. */
   cancelled?: number[];
   invoices?: DemoInvoice[];
+  /**
+   * Decisão do dono (02/12/2026): a avulsa acima da aprovação automática passa pela alçada — a rodada
+   * (mesmo formato da Cotação, sem as Ordens), o histórico de decisões, o motivo da recusa e, dentro da
+   * aprovação automática, o valor que entra na soma do prazo.
+   */
+  approval?: Omit<DemoApprovalRound, 'orders'>;
+  approvalLog?: DemoApprovalEntry[];
+  rejectionNote?: string;
+  autoApproved?: { value: number; at: string };
 }
 
 interface DemoPurchaseOrder {
@@ -1226,7 +1241,8 @@ type DemoStandaloneOrder = Omit<DemoPurchaseOrder, 'target'> & DemoPurchaseOrder
 
 /**
  * Operação das Ordens geradas por cada Solicitação de demonstração (Onda 2, 01/12/2026), coerente
- * com o que se compra. A 0020 (adiantamento) não vira Ordem de compra.
+ * com o que se compra. 02/12/2026: a 0019 virou manutenção elétrica por terceiros (~~energia
+ * elétrica~~). A 0020 (colheita por equipe temporária, já recebida) não tem Ordem.
  */
 const REQUEST_OPERATION: Record<string, string> = {
   '0012': DEMO_OPERATION.fertilizantes,
@@ -1236,7 +1252,7 @@ const REQUEST_OPERATION: Record<string, string> = {
   '0016': DEMO_OPERATION.aplicacaoTerceiros,
   '0017': DEMO_OPERATION.freteInsumos,
   '0018': DEMO_OPERATION.defensivos,
-  '0019': DEMO_OPERATION.energia,
+  '0019': DEMO_OPERATION.manutencaoTerceiros,
   '0021': DEMO_OPERATION.manutencaoTerceiros,
   '0022': DEMO_OPERATION.sementes,
 };
@@ -1381,6 +1397,15 @@ const poLines = (po: DemoPurchaseOrder) =>
 
 /** Onda 5: aberta com algo recebido e saldo em alguma linha ⇒ "Parcialmente recebida". */
 const PARTIAL_LABEL = 'Parcialmente recebida';
+/** 02/12/2026: rótulos da avulsa na aprovação pela alçada (situações 3 e 5 por baixo). */
+const ORDER_APPROVAL_LABEL = 'Aguardando aprovação';
+const ORDER_REJECTED_LABEL = 'Recusada';
+
+function purchaseOrderStatusLabel(po: DemoPurchaseOrder, partial: boolean) {
+  if (poStatus(po) === STANDALONE_ORDER_STATUS.awaitingApproval) return ORDER_APPROVAL_LABEL;
+  if (poStatus(po) === STANDALONE_ORDER_STATUS.rejected) return ORDER_REJECTED_LABEL;
+  return partial ? PARTIAL_LABEL : STATUS_LABEL[poStatus(po)];
+}
 
 function purchaseOrderSummary(po: DemoPurchaseOrder) {
   const lines = poLines(po);
@@ -1390,7 +1415,7 @@ function purchaseOrderSummary(po: DemoPurchaseOrder) {
     code: po.code,
     provider: { uuid: PROVIDERS[po.provider].uuid, name: PROVIDERS[po.provider].name },
     status: poStatus(po),
-    status_label: partial ? PARTIAL_LABEL : STATUS_LABEL[poStatus(po)],
+    status_label: purchaseOrderStatusLabel(po, partial),
     date: po.date,
     farm: po.farm,
     delivery_forecast: po.target.forecast ?? null,
@@ -1414,8 +1439,25 @@ function purchaseOrderSummary(po: DemoPurchaseOrder) {
 }
 
 function purchaseOrderDetail(po: DemoPurchaseOrder) {
+  const round = poStatus(po) === STANDALONE_ORDER_STATUS.awaitingApproval ? po.target.approval : undefined;
   return {
     ...purchaseOrderSummary(po),
+    // 02/12/2026 (decisão do dono): rodada de aprovação da avulsa, histórico e motivo da recusa.
+    approval: round
+      ? {
+          requested_at: round.requested_at,
+          value: round.value,
+          operation_type: round.operation_type,
+          band: round.band,
+          required: round.required,
+          approvers: round.approver_uuids.map(personRef),
+          excluded: round.excluded_uuids.map(personRef),
+          decisions: round.decisions.map((d) => ({ ...d, user: personRef(d.user_uuid) })),
+          approved: approvalProgress(round.decisions, round.required).approved,
+        }
+      : null,
+    approval_log: (po.target.approvalLog ?? []).map((d) => ({ ...d, user: personRef(d.user_uuid) })),
+    rejection_note: po.target.rejectionNote ?? null,
     provider_contact: { email: PROVIDERS[po.provider].email, phone: PROVIDERS[po.provider].cellphone },
     delivery: po.delivery
       ? { ...po.delivery, carrier: po.delivery.carrier ?? null, note: po.delivery.note ?? null }
@@ -1448,6 +1490,77 @@ function settlePurchaseOrder(po: DemoPurchaseOrder) {
   if (!open) po.target.status = po.items.some((_, index) => poReceived(po, index) > 0) ? 8 : 10;
 }
 
+// ---- Decisão do dono (02/12/2026): a avulsa acima da aprovação automática passa pela alçada -------
+// Mesma regra da Cotação (`finishDecision`): tipo de operação da Ordem, faixa pelo TOTAL FINANCEIRO (sem
+// a bonificação), aprovadores da faixa que controlam a fazenda, ordem pela hierarquia e a 2ª aprovação
+// pelo encarregado de quem aprovou (`canDecideApprovalNow`). Sem ciência (a avulsa não tem cotação).
+// Situação: `nextStandaloneOrderStatus` (3 aguardando aprovação → 6 ativa, ou 5 recusada).
+
+/** Entrada da decisão da avulsa: o perfil do Fluxo de compra (um por contratante) e a soma do prazo. */
+function standaloneDecisionInput(value: number, operationUuid: string | null | undefined, farmUuid: string): FinishDecisionInput {
+  const flow = purchaseParameters.flow();
+  return {
+    profile: flow.profile,
+    value,
+    approvedInWindow: autoApprovedInWindow(),
+    auto: flow.auto_approval,
+    rules: purchaseParameters.approvalRules(),
+    operationTypeUuid: demoOperationTypeOf(operationUuid)?.uuid,
+    farmUuid,
+    approvers: purchaseParameters.approvers(),
+  };
+}
+
+/** Faixa da alçada do tipo (para mostrar), quando a decisão achou uma. */
+function standaloneBand(operationUuid: string | null | undefined, tierIndex: number) {
+  const type = demoOperationTypeOf(operationUuid);
+  const rule = purchaseParameters.approvalRules().find((r) => r.operation_type_uuid === type?.uuid);
+  return rule && tierIndex >= 0 ? bandRange(rule.tiers, tierIndex) : null;
+}
+
+/** Prévia do caminho (a tela mostra antes de salvar); a criação aplica a mesma decisão. */
+function standalonePreview(value: number, operationUuid: string | null | undefined, farmUuid: string) {
+  const decision = finishDecision(standaloneDecisionInput(value, operationUuid, farmUuid));
+  const flow = purchaseParameters.flow();
+  return {
+    route: decision.route,
+    value,
+    profile: flow.profile,
+    auto: { ...flow.auto_approval, used: autoApprovedInWindow() },
+    operation_type: demoOperationTypeOf(operationUuid),
+    band: standaloneBand(operationUuid, decision.tierIndex),
+    required: decision.required,
+    approvers: decision.approver_uuids.map(personRef),
+    excluded: decision.excluded_uuids.map(personRef),
+  };
+}
+
+/** "Aprovar como" / "Recusar como" na avulsa: só quem está na vez; completa ⇒ ativa; recusa ⇒ recusada. */
+function decideStandaloneApproval(po: DemoPurchaseOrder, userUuid: string, decision: 'approved' | 'rejected', note?: string) {
+  const state = po.target;
+  const round = state.approval;
+  if (
+    poStatus(po) !== STANDALONE_ORDER_STATUS.awaitingApproval ||
+    !round ||
+    !canDecideApprovalNow(round, purchaseParameters.approvers(), userUuid)
+  ) {
+    return false;
+  }
+  const entry = { user_uuid: userUuid, decision, at: new Date().toISOString(), note: note || null };
+  round.decisions.push(entry);
+  state.approvalLog = [...(state.approvalLog ?? []), entry];
+  const progress = approvalProgress(round.decisions, round.required);
+  const next = nextStandaloneOrderStatus(
+    poStatus(po),
+    progress.rejected ? { type: 'reject' } : { type: 'approve', complete: progress.complete }
+  );
+  if (next === null) return false;
+  state.status = next;
+  if (next !== STANDALONE_ORDER_STATUS.awaitingApproval) state.approval = undefined;
+  if (progress.rejected) state.rejectionNote = note;
+  return true;
+}
+
 function purchaseOrderAction(action: string, run: (po: DemoPurchaseOrder, body: Record<string, any>) => void): MockRoute {
   return {
     method: 'post',
@@ -1473,7 +1586,20 @@ const purchaseOrderRoutes: MockRoute[] = [
       },
     }),
   },
-  // Ordem avulsa (26/11): começa sozinha, sem Solicitação; nasce "Aguardando a Compra".
+  // 02/12/2026: prévia do caminho da avulsa (antes do detalhe `/{uuid}`, que também casaria o nome):
+  // `?value=&operation_uuid=&farm_uuid=` → direto, aprovação automática, alçada ou bloqueada.
+  {
+    method: 'get',
+    pattern: /^\/prototype\/purchase-orders\/approval-preview$/,
+    handler: ({ params }) => {
+      const farm = [SANTA_RITA, BOA_VISTA].find((f) => f.uuid === params.farm_uuid);
+      if (!farm || !params.operation_uuid) return { status: 422, body: null, asError: true, message: 'Dados incompletos.' };
+      return { body: standalonePreview(Number(params.value) || 0, String(params.operation_uuid), farm.uuid) };
+    },
+  },
+  // Ordem avulsa (26/11): começa sozinha, sem Solicitação. Decisão do dono (02/12/2026): dentro da
+  // aprovação automática (ou no Simples) nasce "Aguardando a Compra"; acima, "Aguardando aprovação" com a
+  // alçada; sem alçada para o tipo ou sem aprovador que possa começar na fazenda, não cria (como a Cotação).
   {
     method: 'post',
     pattern: /^\/prototype\/purchase-orders$/,
@@ -1489,7 +1615,7 @@ const purchaseOrderRoutes: MockRoute[] = [
         uuid: `demo-oc-nova-${String(next).padStart(4, '0')}`,
         code: `OC-${String(next).padStart(4, '0')}`,
         provider,
-        status: 6,
+        status: STANDALONE_ORDER_STATUS.active,
         date: new Date().toISOString().slice(0, 10),
         farm,
         operation_uuid: input.operation_uuid ?? null,
@@ -1515,10 +1641,65 @@ const purchaseOrderRoutes: MockRoute[] = [
           })
         ),
       };
+      // O valor que vale é o total FINANCEIRO (a bonificação fica fora), como na tela.
+      const value = financialTotal(poLines({ ...order, target: order }));
+      const decision = finishDecision(standaloneDecisionInput(value, order.operation_uuid, farm.uuid));
+      const status = nextStandaloneOrderStatus(null, { type: 'create', route: decision.route });
+      if (status === null) {
+        const type = demoOperationTypeOf(order.operation_uuid);
+        return {
+          status: 422,
+          body: null,
+          asError: true,
+          message:
+            decision.route === 'noRule'
+              ? `Sem alçada de aprovação para o tipo de operação ${type?.name ?? 'da ordem'}.`
+              : `Sem aprovadores da alçada na ${farm.description}: nenhum aprovador da faixa controla a fazenda (na dupla aprovação, com encarregado ativo).`,
+        };
+      }
+      order.status = status;
+      const now = new Date().toISOString();
+      if (decision.route === 'auto') order.autoApproved = { value, at: now };
+      if (decision.route === 'approval') {
+        order.approval = {
+          requested_at: now,
+          value,
+          operation_type: demoOperationTypeOf(order.operation_uuid),
+          band: standaloneBand(order.operation_uuid, decision.tierIndex) ?? { from: null, to: null },
+          required: decision.required,
+          approver_uuids: decision.approver_uuids,
+          excluded_uuids: decision.excluded_uuids,
+          decisions: [],
+        };
+      }
       STANDALONE_ORDERS.push(order);
       return { status: 201, body: purchaseOrderDetail({ ...order, target: order }) };
     },
   },
+  // 02/12/2026: aprovar ou recusar a avulsa que aguarda a alçada: `{ approver_uuid, note? }` (recusa com motivo).
+  ...(['approve', 'reject'] as const).map(
+    (action): MockRoute => ({
+      method: 'post',
+      pattern: new RegExp(`^/prototype/purchase-orders/([^/]+)/${action}$`),
+      handler: ({ match, body }) => {
+        const po = purchaseOrders().find((row) => row.uuid === match[1]);
+        if (!po) return { status: 404, body: null };
+        const input = parseBody(body);
+        const note = String(input.note ?? '').trim() || undefined;
+        if (action === 'reject' && !note) {
+          return { status: 422, body: null, asError: true, message: 'Informe o motivo da recusa.' };
+        }
+        const done = decideStandaloneApproval(
+          po,
+          String(input.approver_uuid ?? ''),
+          action === 'approve' ? 'approved' : 'rejected',
+          note
+        );
+        if (!done) return { status: 422, body: null, asError: true, message: 'Aprovação não disponível para esta pessoa.' };
+        return { body: purchaseOrderDetail(po) };
+      },
+    })
+  ),
   purchaseOrderAction('forecast', (po, body) => {
     po.target.forecast = String(body.date ?? '') || undefined;
   }),
@@ -1747,13 +1928,17 @@ function quotationValue(q: DemoQuotationEntity): number {
 
 const profileOf = (q: DemoQuotationEntity): PurchaseOrderFlowProfile => supportOf(q)?.profile ?? 'padrao';
 
-/** Soma do que foi finalizado na aprovação automática dentro do prazo (valor + prazo + contagem). */
+/**
+ * Soma do que foi aprovado sem aprovador dentro do prazo (valor + prazo + contagem): as Cotações
+ * finalizadas na aprovação automática e, desde 02/12/2026 (decisão do dono), as Ordens avulsas que
+ * nasceram ativas por ela — as duas usam o mesmo limite.
+ */
 function autoApprovedInWindow(): number {
   const { auto_approval: auto } = purchaseParameters.flow();
   const today = new Date().toISOString().slice(0, 10);
   const start = approvalWindowStart(today, auto.period, auto.counting);
-  return QUOTATIONS.reduce(
-    (sum, q) => (q.autoApproved && q.autoApproved.at.slice(0, 10) >= start ? sum + q.autoApproved.value : sum),
+  return [...QUOTATIONS, ...STANDALONE_ORDERS].reduce(
+    (sum, row) => (row.autoApproved && row.autoApproved.at.slice(0, 10) >= start ? sum + row.autoApproved.value : sum),
     0
   );
 }

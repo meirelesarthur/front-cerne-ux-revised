@@ -33,9 +33,13 @@ export function useRequestTypeText() {
 
 export function RequestTypeBadge({ type, typeLabel }: RequestTypeBadgeProps) {
   const typeText = useRequestTypeText();
+  const label = typeText(type, typeLabel);
+  // Protótipo (02/12/2026): tipo fora de "Produto ou serviço" (Reembolso, Adiantamento e Despesa fixa
+  // saíram de vez) não tem rótulo — sem etiqueta vazia.
+  if (!label) return null;
   return (
     <Badge colorPalette="gray" variant="subtle" py={1} px={3}>
-      {typeText(type, typeLabel)}
+      {label}
     </Badge>
   );
 }

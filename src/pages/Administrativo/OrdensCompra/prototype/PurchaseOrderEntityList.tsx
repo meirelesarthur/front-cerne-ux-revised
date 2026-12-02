@@ -1,9 +1,10 @@
 // src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderEntityList.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (26/11/2026) — lista das ORDENS DE COMPRA (entidade própria, uma
-// por fornecedor). Visões Abertas / Recebidas / Todas, origem (da Cotação ou
-// avulsa; Onda 4, 01/12/2026) e busca. O código abre o detalhe; a Cotação de
-// origem abre a Cotação. Rota `/administrativo/ordens-de-compra/ordens` (menu `adm-sup-oc`).
+// por fornecedor). Visões Abertas / Em aprovação (02/12/2026: a avulsa acima da
+// aprovação automática) / Recebidas / Todas, origem (da Cotação ou avulsa; Onda
+// 4, 01/12/2026) e busca. O código abre o detalhe; a Cotação de origem abre a
+// Cotação. Rota `/administrativo/ordens-de-compra/ordens` (menu `adm-sup-oc`).
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
@@ -39,6 +40,10 @@ import {
   type PurchaseOrderOrigin,
   purchaseOrderStatusColor,
 } from './purchaseOrderEntity';
+import { STANDALONE_ORDER_STATUS } from './standaloneOrder';
+
+/** Avulsa aguardando a alçada ou recusada (02/12/2026): ainda não espera entrega. */
+const AWAITING_OR_REJECTED: number[] = [STANDALONE_ORDER_STATUS.awaitingApproval, STANDALONE_ORDER_STATUS.rejected];
 
 export default function PurchaseOrderEntityList() {
   const { languageGB } = useLanguage();
@@ -87,12 +92,16 @@ export default function PurchaseOrderEntityList() {
       ),
       farm: order.farm.description,
       forecast: order.delivery_forecast ? formatDate(order.delivery_forecast) : text.forecastPending,
-      balance: order.pending_lines ? (
-        <StatusTag
-          size="sm"
-          label={text.withBalance.replace('{count}', String(order.pending_lines))}
-          color="orange.600"
-        />
+      // 02/12/2026: em aprovação ou recusada, a Ordem ainda não espera entrega (sem saldo para mostrar).
+      // Limpeza de 02/12 (menos etiquetas): "Com saldo (n)" é texto, não etiqueta — não é situação.
+      balance: AWAITING_OR_REJECTED.includes(order.status) ? (
+        <Text as="span" color="fg.muted">
+          —
+        </Text>
+      ) : order.pending_lines ? (
+        <Text as="span" fontWeight="medium" color="orange.600">
+          {text.withBalance.replace('{count}', String(order.pending_lines))}
+        </Text>
       ) : (
         <Text as="span" color="fg.muted">
           {text.noBalance}
@@ -111,7 +120,7 @@ export default function PurchaseOrderEntityList() {
       </Flex>
       <Flex gap={3} wrap="wrap" align="center" mb={3}>
         <ViewSelect
-          options={(['abertas', 'recebidas', 'todas'] as PurchaseOrderEntityView[]).map((key) => ({
+          options={(['abertas', 'aprovacao', 'recebidas', 'todas'] as PurchaseOrderEntityView[]).map((key) => ({
             key,
             label: text.views[key],
             count: counts[key],

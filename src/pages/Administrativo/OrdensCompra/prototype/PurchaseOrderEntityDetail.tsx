@@ -14,6 +14,10 @@
 //     "Bonificação", valor só informativo e fica fora do total financeiro;
 //   - o recebimento é por linha (compra e bonificação separadas); com saldo em
 //     qualquer linha a Ordem segue "Parcialmente recebida".
+// Decisão do dono (02/12/2026): a avulsa acima da aprovação automática nasce
+// "Aguardando aprovação" — o painel comum da alçada (`ApprovalRoundPanel`, o mesmo
+// da Cotação) com a vez de cada um e o histórico; sem "Registrar recebimento"
+// até aprovar. Recusada, mostra o motivo.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -28,6 +32,7 @@ import { FormContainer } from '@/components/Layout/FormContainer';
 import { Badge } from '@/components/ui/Badge';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
+import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -46,11 +51,15 @@ import { CodeLink, ProcessStepsBar } from '../../Solicitacao/prototype/PurchaseO
 import { orderSteps } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import { quotationEntityPath } from '../../Cotacoes/prototype/quotationEntity';
 import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabParts';
+import { ApprovalRoundPanel } from '../parametrizacoes/ApprovalRoundPanel';
+import { bandLabel } from '../parametrizacoes/purchaseParametersService';
 
 import {
   cancelPurchaseOrderBalance,
+  decidePurchaseOrderApproval,
   fetchPurchaseOrder,
   PURCHASE_ORDER_ENTITY_PATH,
+  type PurchaseOrderEntity,
   purchaseOrderEntityQueryKey,
   purchaseOrderHasBalance,
   purchaseOrderItemBalance,
@@ -58,6 +67,7 @@ import {
   registerPurchaseOrderReceipt,
 } from './purchaseOrderEntity';
 import { lineIsFinancial, nonFinancialTotal } from './purchaseOrderLines';
+import { STANDALONE_ORDER_STATUS } from './standaloneOrder';
 
 const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
@@ -68,6 +78,7 @@ export default function PurchaseOrderEntityDetail() {
   const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
   const statusBar = languageGB.requestPurchases.requestPurchase.form.statusBar;
   const text = proto.purchaseOrder;
+  const bandTemplates = { ...proto.parameters, any: proto.parameters.anyValue };
   const { uuid = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -82,6 +93,17 @@ export default function PurchaseOrderEntityDetail() {
 
   // A lista e o detalhe compartilham o prefixo da chave: um invalidate atualiza os dois.
   const refresh = () => queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list });
+
+  // 02/12/2026: depois de uma decisão na alçada — completa, a Ordem fica ativa (aguardando a compra).
+  async function afterDecision(result: PurchaseOrderEntity) {
+    await refresh();
+    if (result.status === STANDALONE_ORDER_STATUS.active) {
+      toaster.success({ title: text.approvalDone.replace('{code}', result.code) });
+    } else if (result.status === STANDALONE_ORDER_STATUS.awaitingApproval) {
+      toaster.success({ title: proto.approvalRound.approvedToast });
+    }
+    // Recusa: o aviso é o do próprio diálogo de justificativa.
+  }
 
   if (isLoading || !data) {
     return (
@@ -137,8 +159,9 @@ export default function PurchaseOrderEntityDetail() {
           <Text fontWeight="semibold">{formatCurrencyBRL(item.total)}</Text>
         ),
         received: qty(item.received_quantity),
+        // Limpeza de 02/12 (menos etiquetas): "Cancelado" em texto, no lugar do número do saldo.
         balance: item.cancelled ? (
-          <StatusTag size="sm" label={proto.actions.cancelled} color="semanticNeutral.400" />
+          <Text color="fg.muted">{proto.actions.cancelled}</Text>
         ) : (
           <Text fontWeight="semibold" color={balance > 0 ? 'orange.600' : 'green.700'}>
             {qty(balance)}
@@ -203,10 +226,39 @@ export default function PurchaseOrderEntityDetail() {
         <InputReadOnly label={text.financialTotal} value={formatCurrencyBRL(data.total)} />
         {/* 01/12/2026 (Onda 2): a Operação no lugar da categoria. */}
         <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
+        {/* 02/12/2026: avulsa recusada na alçada — o motivo. */}
+        {data.status === STANDALONE_ORDER_STATUS.rejected && data.rejection_note && (
+          <InputReadOnly label={text.rejectionNote} value={data.rejection_note} />
+        )}
       </SimpleGrid>
       <Text fontSize="sm" color="fg.muted" mt={2}>
         {text.forecastHint}
       </Text>
+
+      {/* Decisão do dono (02/12/2026): avulsa acima da aprovação automática — a rodada da alçada (painel
+          comum com a Cotação) e o histórico de aprovações. */}
+      <ApprovalRoundPanel
+        round={data.status === STANDALONE_ORDER_STATUS.awaitingApproval ? data.approval ?? null : null}
+        summary={
+          data.approval
+            ? text.approvalWaiting
+                .replace('{approved}', String(data.approval.approved))
+                .replace('{required}', String(data.approval.required))
+                .replace('{type}', data.approval.operation_type?.name ?? '—')
+                .replace('{band}', bandLabel(data.approval.band, bandTemplates, formatCurrencyBRL))
+                .replace('{value}', formatCurrencyBRL(data.approval.value))
+            : undefined
+        }
+        log={data.approval_log ?? []}
+        logTitle={text.approvalLogTitle}
+        farm={data.farm}
+        rejectTitle={text.rejectTitle}
+        rejectDescription={text.rejectDescription}
+        onApprove={async (approverUuid) => afterDecision(await decidePurchaseOrderApproval(uuid, 'approve', approverUuid))}
+        onReject={async (approverUuid, note) =>
+          afterDecision(await decidePurchaseOrderApproval(uuid, 'reject', approverUuid, note))
+        }
+      />
 
       <Box mt={8}>
         {/* @ts-ignore - custom variant (mesmo uso da Solicitação) */}

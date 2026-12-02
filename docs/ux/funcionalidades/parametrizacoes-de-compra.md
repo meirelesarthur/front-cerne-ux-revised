@@ -20,6 +20,17 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - **01/12 — Fluxo de compra:** perfil (Simples, Padrão, Completo) e aprovação automática por **valor + prazo +
   contagem** (decisão de 26/11, mantida). **Ao trocar o perfil, a tela avisa que o que está pendente segue no fluxo
   novo.**
+- **02/12 — O perfil do fluxo é por contratante** (decisão do dono): um perfil por cliente, que vale para todas as
+  fazendas dele. ~~Parametrizável por fazenda (reunião de 01/12)~~. A tela de Fluxo de compra diz "Um perfil por
+  contratante: vale para todas as fazendas dele." Os aprovadores continuam por fazenda (cada um só vale nas fazendas
+  que controla).
+- **02/12 — A Ordem de compra avulsa acima da aprovação automática passa pela alçada** (decisão do dono), com a mesma
+  regra da Cotação: tipo de operação da Ordem, faixa pelo **total financeiro da Ordem** (sem a bonificação), aprovadores
+  da faixa que controlam a fazenda da Ordem, ordem pela hierarquia e 2ª aprovação pelo encarregado de quem aprovou. A
+  avulsa nasce "Aguardando aprovação" e só fica ativa (aguardando a compra) quando aprovada; recusa com motivo. Sem
+  ciência (a ciência é depois da cotação, e a avulsa não tem cotação). Dentro da aprovação automática, nasce direto; a
+  soma do prazo da aprovação automática é uma só para Cotações e Ordens avulsas. Detalhe em
+  [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md).
 - **01/12 — O texto "Quem aprova" deixa de ser fixo:** o Fluxo de compra mostra as alçadas cadastradas, nível por nível,
   com o link para a tela delas. ~~Tabela fixa "Encarregado / Diretoria acima de R$ 100.000 / Ciência do gestor"~~.
 - **01/12 — Faixas de cotação:** faixas livres de valor ("até X", "de X a Y", "acima de Z"; a pessoa adiciona e remove)
@@ -52,8 +63,9 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   (`PURCHASE_ORDER_PERMISSIONS`). Nenhuma permissão nova.
 - **P6-2 — "O que está pendente segue no fluxo novo":** vale ao **salvar**; pendente = Cotações **Abertas ou Em
   análise** (passam ao perfil novo). Cotação "Aguardando aprovação" mantém a rodada em curso; Solicitações ainda não
-  convertidas e Ordens não mudam; a Cotação direta nova nasce no perfil do Fluxo. No protótipo o perfil é **um só**,
-  não por fazenda (ver pendência 1).
+  convertidas e Ordens não mudam; a Cotação direta nova nasce no perfil do Fluxo. No protótipo o perfil é **um só**
+  (~~não por fazenda, ver pendência 1~~ — 02/12: é o perfil do contratante, a decisão do dono; a demonstração tem um
+  contratante só). A Ordem avulsa (02/12) usa o perfil do Fluxo na hora de criar: no Simples, nasce sem aprovação.
 - **P6-3 — Faixas:** cada faixa guarda só o limite de cima, **inclusive** ("até R$ 10.000" inclui R$ 10.000); a seguinte
   começa onde ela termina e a última é sempre aberta — por isso não há buraco nem sobreposição. Remover uma faixa junta
   com a de cima. Mínimo de cotações: inteiro de 1 ou mais. As mesmas faixas para todas as operações e fazendas.
@@ -123,6 +135,10 @@ Proposta (a tela de produção **não foi apagada**):
   (02/12) "Abrir os aprovadores".
 - **02/12 — Perfil Completo:** "Cotação, ciência do encarregado do solicitante e aprovação" (~~"dupla ciência (ciência
   e aprovação)"~~) e, no diagrama, "Ciência do encarregado do solicitante depois da cotação…".
+- **02/12 — Perfil por contratante (decisão do dono):** a dica do perfil diz "Um perfil por contratante: vale para todas
+  as fazendas dele. Escolha quanto controle a empresa quer em cada compra." (~~"…quanto controle a fazenda quer…"~~); o
+  Simples fala em "operações pequenas" (~~"fazendas pequenas"~~). O "Quem aprova" diz que a cotação **e a ordem avulsa**
+  vão para a alçada acima da aprovação automática. 3 idiomas.
 - Saíram ~~"Cotação por faixa de valor"~~ e ~~"Níveis de alçada" (tabela fixa)~~ (e as chaves i18n `quotesTitle`,
   `quotesHint`, `quotesColumn`, `upTo`, `between`, `above`, `noQuote`, `levelsTitle`, `whenColumn`, `levels`,
   `levelWhen`; `upTo`/`between`/`above` foram para `prototype.parameters`).
@@ -147,6 +163,8 @@ Proposta (a tela de produção **não foi apagada**):
   mais precisa de encarregado vinculado** (mensagem por pessoa e botão "Abrir a ficha de <pessoa>"). Grava em `PUT
   /prototype/purchase-parameters/approval-rules` (o servidor simulado confere as mesmas regras).
 - Bloco "De onde vêm os aprovadores" abre a tela **Aprovadores** (02/12; ~~Autorizadores~~).
+- **02/12 (decisão do dono):** a dica e o vazio dizem que a alçada vale também para a **ordem avulsa** ("Sem alçada, a
+  cotação acima da aprovação automática não finaliza e a ordem avulsa não é criada."). 3 idiomas.
 
 ### Ajuste visual (sobra da Onda 5)
 
@@ -204,8 +222,12 @@ Proposta (a tela de produção **não foi apagada**):
 - [x] **Front (Onda 6, 02/12):** grupo Parametrizações; Fluxo de compra só com perfil e aprovação automática e o "Quem
       aprova" lido das alçadas; Faixas de cotação e Alçadas de aprovação em telas próprias, gravando na demonstração;
       regras ligadas na Cotação; etiqueta "Bonificação" no `Badge`.
-- [ ] **Backend:** parâmetros do fluxo por fazenda (perfil e aprovação automática), faixas de cotação e alçadas
-      (tipo de operação × faixa × aprovadores × necessários), com histórico de alteração.
+- [ ] **Backend:** parâmetros do fluxo **por contratante** (perfil e aprovação automática; 02/12, ~~por fazenda~~),
+      faixas de cotação e alçadas (tipo de operação × faixa × aprovadores × necessários), com histórico de alteração.
+- [x] **Front (protótipo, 02/12):** a Ordem avulsa acima da aprovação automática passa pela alçada (mesma regra da
+      Cotação, painel comum `ApprovalRoundPanel`); textos do perfil por contratante.
+- [ ] **Backend:** a rodada de aprovação da Ordem avulsa (situações "Aguardando aprovação" e "Recusada" da Ordem, a vez
+      pela cadeia de encarregados, a soma da aprovação automática com Cotações e avulsas).
 - [ ] **Backend:** aplicar o perfil novo ao que está pendente (P6-2) e a soma da aprovação automática no prazo.
 - [x] **Front (protótipo, 02/12):** a junção com Autorizadores — tela Aprovadores, aprovadores só nas fazendas que
       controlam, Ciência como etapa, dupla aprovação pelo encarregado, valor pelo total escolhido (ver
@@ -217,8 +239,9 @@ Proposta (a tela de produção **não foi apagada**):
 
 ### Pendências de decisão
 
-1. **Perfil por fazenda.** A reunião disse "parametrizável por fazenda"; a tela não tem fazenda (um perfil só).
-   Recomendação: escolher a fazenda no topo da tela (a fazenda ativa do cabeçalho) e gravar por fazenda.
+1. ~~**Perfil por fazenda.** A reunião disse "parametrizável por fazenda"; a tela não tem fazenda (um perfil só).
+   Recomendação: escolher a fazenda no topo da tela (a fazenda ativa do cabeçalho) e gravar por fazenda.~~ Decidida em
+   02/12/2026: **um perfil por contratante**, para todas as fazendas dele.
 2. **Faixas de cotação por tipo de operação ou por fazenda?** Hoje valem para tudo. Recomendação: manter globais na
    primeira versão.
 3. ~~**Ordem dos aprovadores e recusa.** Hoje qualquer ordem e uma recusa encerra a rodada. Alternativa: aprovação em
@@ -229,8 +252,9 @@ Proposta (a tela de produção **não foi apagada**):
 5. ~~**Valor da Cotação para a faixa** (P6-5): o melhor de cada item ou o menor total de quem cotou tudo.
    Recomendação: o melhor de cada item (é o que o "Finalizar" sugere).~~ Decidida em 02/12: o total escolhido ao
    finalizar.
-6. **Ordem avulsa e alçada.** A avulsa não passa por aprovação no protótipo. Decidir se a avulsa acima da aprovação
-   automática também pede a alçada.
+6. ~~**Ordem avulsa e alçada.** A avulsa não passa por aprovação no protótipo. Decidir se a avulsa acima da aprovação
+   automática também pede a alçada.~~ Decidida em 02/12/2026: pede, com a mesma regra da Cotação (ver "Regras
+   vigentes"); feito no protótipo.
 
 ## Registro de edições
 
@@ -238,3 +262,4 @@ Proposta (a tela de produção **não foi apagada**):
 |---|---|---|
 | 02/12/2026 | (commit da Onda 6) | Doc criado: grupo Parametrizações (Fluxo de compra, Faixas de cotação, Alçadas de aprovação), regras ligadas na Cotação, junção com Autorizadores, premissas P6-1 a P6-10 |
 | 02/12/2026 | (commit da fusão) | Fusão com Autorizadores: tela Aprovadores, aprovadores do cadastro (só ativos, só nas fazendas que controlam), Ciência como etapa do Completo (não aprova), dupla aprovação = aprovador + encarregado (validação nas Alçadas), valor pelo total escolhido ao finalizar; P6-4, P6-5 e P6-10 substituídas; pendências 3 a 5 decididas |
+| 02/12/2026 | (commit das decisões de 02/12) | Decisões do dono: perfil do fluxo por contratante (pendência 1 decidida; textos da tela de Fluxo nos 3 idiomas); Ordem avulsa acima da aprovação automática passa pela alçada (pendência 6 decidida; textos das Alçadas e do "Quem aprova") |

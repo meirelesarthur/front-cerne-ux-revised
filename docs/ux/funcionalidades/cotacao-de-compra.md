@@ -136,6 +136,16 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   fica Finalizada; a recusa devolve a "Em análise". **"Histórico de ciência e aprovações"** (~~"Histórico de
   aprovações"~~): quem deu ciência, devolveu, aprovou ou recusou, quando e o parecer (todas as rodadas). "Cancelar
   cotação" continua disponível enquanto aguarda.
+- **02/12/2026 — painel comum com a Ordem avulsa:** a rodada e o histórico passaram para
+  `OrdensCompra/parametrizacoes/ApprovalRoundPanel.tsx` (a Ordem avulsa acima da aprovação automática usa o mesmo
+  painel, decisão do dono de 02/12); a Cotação passa só o resumo, a recusa e o que acontece ao decidir. Os textos comuns
+  foram para `prototype.approvalRound` (3 idiomas + tipo). O aviso em destaque (faltam cotações, sem alçada,
+  encarregado fora da fazenda e o caminho do "Finalizar") é o `ParameterNotice` do mesmo arquivo.
+- **02/12/2026 — menos etiquetas (pedido do dono):** na tabela da rodada e no histórico, a decisão é **texto**
+  ("Aprovou", "Recusou", "Deu ciência", "Devolveu") e quem ainda não decidiu aparece **"Aguardando" em texto simples**
+  (~~etiqueta laranja "Aguardando"~~ e ~~etiquetas coloridas das decisões~~). No diálogo "Enviar", "Fornecedor" /
+  "Vendedor" (abaixo do nome) e o canal do histórico também viraram texto. A situação da Cotação e das Ordens geradas
+  continua etiqueta.
 - Rotas simuladas: `POST /prototype/quotations/{uuid}/approve` e `/reject` (`{ approver_uuid, note }`; 02/12: fora da
   vez, 422); 02/12: `/acknowledge` e `/return` (`{ supervisor_uuid, note }`); o detalhe traz `parameters` (+ `science`
   e `approval.excluded`), `approval`, `science`, `science_skipped` e `approval_log`.
@@ -160,16 +170,17 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 - Com o protótipo ligado, a coluna **Tipo** de Meus processos, Cotações (a lista antiga), Compras, Rejeitados e
   Recebimentos e o campo Tipo do bloco de informações da Autorização mostram **Produto** ou **Serviço** (mesma regra da
-  Solicitação, `requestItemKind.ts` → `requestTypeLabel`, com teste); Reembolso, Adiantamento e Despesa fixa seguem com
-  o próprio nome. Fonte única: `components/Suprimentos/RequestTypeBadge.tsx` (também usado pela lista de
-  Solicitações). Sem o protótipo, o rótulo da API, como antes.
+  Solicitação, `requestItemKind.ts` → `requestTypeLabel`, com teste); ~~Reembolso, Adiantamento e Despesa fixa seguem
+  com o próprio nome~~ — decisão do dono de 02/12/2026: saem de vez da Solicitação (sem leitura própria; a etiqueta não
+  aparece e nenhuma Solicitação de demonstração usa esses tipos). Fonte única: `components/Suprimentos/RequestTypeBadge.tsx`
+  (também usado pela lista de Solicitações). Sem o protótipo, o rótulo da API, como antes.
 
 ### Arquivos
 
 | Peça | Onde |
 |---|---|
 | Regras puras (situação, filtros, contagem, Cotação direta; Onda 6: "Aguardando aprovação" e o mínimo no `canFinishQuotation`) | `src/pages/Administrativo/Cotacoes/prototype/quotationEntityRules.ts` (com teste) |
-| Faixa de cotação, alçada e aprovação (Onda 6; 02/12: ciência, vez de aprovar, total escolhido) | `Cotacoes/prototype/QuotationApprovalPanel.tsx` (`QuotationParametersBlock`, `QuotationScienceStage`, `QuotationApprovalRound`); regras `OrdensCompra/parametrizacoes/purchaseParameters.ts` e `approvers.ts` (com teste) |
+| Faixa de cotação, alçada e aprovação (Onda 6; 02/12: ciência, vez de aprovar, total escolhido) | `Cotacoes/prototype/QuotationApprovalPanel.tsx` (`QuotationParametersBlock`, `QuotationScienceStage`, `QuotationApprovalRound`); painel comum da rodada e aviso (02/12, também da Ordem avulsa) `OrdensCompra/parametrizacoes/ApprovalRoundPanel.tsx` (`ApprovalRoundPanel`, `ParameterNotice`, `ExcludedApprovers`); regras `OrdensCompra/parametrizacoes/purchaseParameters.ts` e `approvers.ts` (com teste) |
 | Escolha do vencedor por item e Ordens com o preço cotado | `Cotacoes/prototype/quotationAward.ts` (com teste; reaproveita `buildGenerateOrdersPayload`) |
 | Tipos, caminhos e chamadas | `Cotacoes/prototype/quotationEntity.ts` |
 | Telas | `Cotacoes/prototype/QuotationEntityList.tsx`, `QuotationNewForm.tsx`, `QuotationEntityDetail.tsx` (+ "Cancelar cotação", Onda 5), `FinishQuotationDialog.tsx` |
@@ -274,3 +285,4 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 02/12/2026 | (commit da Onda 6) | Onda 6: mínimo de cotações respondidas pela faixa de valor; "Aguardando aprovação" com os aprovadores da alçada (tipo da Operação + faixa), "Aprovar como"/"Recusar" e histórico; bloco "Faixa de cotação e alçada"; o "Finalizar" diz o caminho (direto ou aprovação) |
 | 02/12/2026 | (commit da Onda 5) | Onda 5 (sobras da Onda 4): "Cancelar cotação" com justificativa; "Adicionar fornecedor" gravando nos dados de demonstração; coluna Tipo das listas antigas e da Autorização com Produto/Serviço (`RequestTypeBadge`); a Ordem mostra a Cotação na aba "Origem" |
 | 02/12/2026 | (commit da fusão) | Fusão com Autorizadores: "Aguardando ciência" (encarregado do solicitante, Completo; não aprova), Ciência como etapa de verdade, aprovadores só da fazenda da Cotação, vez de aprovar (hierarquia e dupla aprovação pelo encarregado), valor pelo total escolhido ao finalizar (estimativa no detalhe), "Finalizar" decidido no diálogo; 0022 no perfil Completo |
+| 02/12/2026 | (commit das decisões de 02/12) | Rodada de aprovação extraída para o painel comum `ApprovalRoundPanel` (também da Ordem avulsa), textos comuns em `prototype.approvalRound`; decisão e "Aguardando" em texto, não etiqueta; "Fornecedor"/"Vendedor" e canal do envio em texto; R, A e B sem leitura própria na coluna Tipo; chave `quotationMap.cheapest` (sem uso) removida |

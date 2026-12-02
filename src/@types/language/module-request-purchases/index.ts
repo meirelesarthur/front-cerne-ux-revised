@@ -346,20 +346,9 @@ export interface ModuleRequestPurchases {
           approvalSimple: string;
           openQuoteBands: string;
           openApprovalTiers: string;
-          approvalTitle: string;
           approvalWaiting: string;
-          approver: string;
-          decision: string;
-          decidedAt: string;
-          decisionNote: string;
-          approveAs: string;
-          rejectAs: string;
           rejectTitle: string;
           rejectDescription: string;
-          decisionApproved: string;
-          decisionRejected: string;
-          decisionPending: string;
-          approvedToast: string;
           finishedToast: string;
           approvalLogTitle: string;
           /**
@@ -369,7 +358,6 @@ export interface ModuleRequestPurchases {
           finishScience: string;
           finishSentToScience: string;
           approvalNoApprover: string;
-          approvalExcluded: string;
           scienceLabel: string;
           scienceNeeded: string;
           scienceNoSupervisor: string;
@@ -381,13 +369,6 @@ export interface ModuleRequestPurchases {
            * aprovação, a 2ª é do encarregado de quem aprovou; o valor que vale é o total escolhido.
            */
           scienceNotApproval: string;
-          approvalWaitingFor: string;
-          approvalHierarchyHint: string;
-          approvalChainHint: string;
-          approvalTurnSupervisor: string;
-          approvalNoSupervisor: string;
-          approvalSupervisorFarm: string;
-          approvalSupervisorOf: string;
           finishQuotes: string;
           finishChosenBand: string;
           supervisor: string;
@@ -396,15 +377,41 @@ export interface ModuleRequestPurchases {
           returnTitle: string;
           returnDescription: string;
           acknowledgedToast: string;
+        };
+        /**
+         * 02/12/2026: painel comum da rodada de aprovação pela alçada (Cotação e Ordem avulsa,
+         * `ApprovalRoundPanel`). Os textos próprios de cada tela (resumo, recusa, histórico) ficam nela.
+         */
+        approvalRound: {
+          approvalTitle: string;
+          approver: string;
+          decision: string;
+          decidedAt: string;
+          decisionNote: string;
+          approveAs: string;
+          rejectAs: string;
+          decisionApproved: string;
+          decisionRejected: string;
+          decisionPending: string;
           decisionAcknowledged: string;
           decisionReturned: string;
           viaScience: string;
+          approvedToast: string;
+          approvalExcluded: string;
+          approvalWaitingFor: string;
+          approvalHierarchyHint: string;
+          approvalChainHint: string;
+          approvalTurnSupervisor: string;
+          approvalNoSupervisor: string;
+          approvalSupervisorFarm: string;
+          approvalSupervisorOf: string;
         };
         purchaseOrder: {
           listTitle: string;
           listSubtitle: string;
           viewsAriaLabel: string;
-          views: { abertas: string; recebidas: string; todas: string };
+          /** 02/12/2026: "Em aprovação" — a avulsa acima da aprovação automática, enquanto aguarda a alçada. */
+          views: { abertas: string; aprovacao: string; recebidas: string; todas: string };
           originAriaLabel: string;
           /** Onda 4 (01/12/2026): a Ordem nasce de uma Cotação ou é avulsa. */
           origins: { todas: string; cotacao: string; avulsa: string };
@@ -476,6 +483,23 @@ export interface ModuleRequestPurchases {
           installmentsEdited: string;
           installmentsEmpty: string;
           recalcInstallments: string;
+          /**
+           * Decisão do dono (02/12/2026): a avulsa acima da aprovação automática passa pela alçada — rodada
+           * (resumo, recusa, histórico), o motivo da recusa e o caminho mostrado na criação, antes de salvar.
+           */
+          approvalWaiting: string;
+          rejectTitle: string;
+          rejectDescription: string;
+          approvalLogTitle: string;
+          approvalDone: string;
+          rejectionNote: string;
+          pathTitle: string;
+          pathValue: string;
+          pathPending: string;
+          pathRoutes: { direct: string; auto: string; approval: string; noRule: string; noApprover: string };
+          pathNoScience: string;
+          createForApproval: string;
+          createdForApproval: string;
           errors: {
             provider: string;
             farm: string;
@@ -495,7 +519,6 @@ export interface ModuleRequestPurchases {
           waiting: string;
           bestTotal: string;
           partial: string;
-          cheapest: string;
           subtotal: string;
           freight: string;
           discount: string;

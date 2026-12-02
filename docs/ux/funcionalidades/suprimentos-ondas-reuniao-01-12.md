@@ -1,6 +1,7 @@
 # Suprimentos — alinhamento da reunião de 01/12 e plano em ondas
 
-Atualizado em 02/12/2026 · Status: proposta + protótipo (Ondas 0 a 6 feitas no front; não portar)
+Atualizado em 02/12/2026 · Status: proposta + protótipo (Ondas 0 a 6 e as decisões do dono de 02/12 feitas no front;
+não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (regras de
 26/11 que esta reunião muda), [cotacao-de-compra.md](cotacao-de-compra.md) (a Cotação como tela própria, Onda 4),
@@ -14,6 +15,27 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 > decisão", com uma recomendação.
 
 ## Regras vigentes
+
+### Decisões do dono (02/12/2026)
+
+- **02/12 — Ordem de compra avulsa acima da aprovação automática passa pela alçada**, com a mesma regra da Cotação
+  (parametrizações da Onda 6 e fusão de Aprovadores): tipo de operação da Ordem, faixa pelo **total financeiro da Ordem**
+  (sem bonificação), aprovadores da faixa que controlam a fazenda da Ordem, ordem pela hierarquia e 2ª aprovação pelo
+  encarregado de quem aprovou. Nasce **"Aguardando aprovação"** e só fica ativa (aguardando a compra) quando aprovada;
+  recusa com motivo. **Sem ciência** na avulsa (a ciência é depois da cotação, e a avulsa não tem cotação). Dentro da
+  aprovação automática, nasce direto. A criação mostra o caminho (direto ou aprovação) antes de salvar. Detalhe e
+  premissas (PA-1 a PA-5) em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md).
+- **02/12 — Reembolso, Adiantamento e Despesa fixa saem de vez da Solicitação** (não só da criação): filtros, leitura,
+  listas, dados de demonstração e textos. Os "tipos e categorias" de compra dão lugar a **Operação e Tipo de
+  operação**; na Solicitação fica só "Produto ou serviço" (pendência 2 decidida).
+- **02/12 — O perfil do fluxo é por contratante:** um perfil por cliente, que vale para todas as fazendas dele (ver
+  "O processo de compra" e [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md)).
+- **02/12 — "Natureza de Operação" passa a se chamar "Operações"** (mesmo conceito: a Operação é a antiga natureza de
+  operação). Com o protótipo, o item Natureza de Operação sai do menu e a rota redireciona para as Operações, que ficam
+  em `/cadastros-base/operacoes` (a "Operações" agrícola sai do menu, pela frente de Tipos de serviço);
+  `/cadastros-base/operacoes-fiscais` só redireciona. Os campos fiscais da natureza (CFOP, tributação etc.) migram para
+  Operação/Tipo de operação na frente fiscal. Detalhe em [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)
+  (pendência 6 decidida).
 
 ### O processo de compra
 
@@ -31,9 +53,10 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   gera as Ordens, uma por fornecedor escolhido.
 - **01/12 — Rastreio da origem:** a Ordem mostra só a Cotação de onde veio, e a Cotação mostra a Solicitação. Cada um
   mostra só o passo anterior, para não confundir.
-- **01/12 — Perfil do fluxo continua parametrizável por fazenda:** Simples, Padrão (Solicitação, Cotação, Aprovação,
-  Ordem) e Completo (com dupla ciência depois da cotação). Ao trocar o perfil, a tela avisa que o que está pendente
-  segue no fluxo novo.
+- **01/12 — Perfil do fluxo continua parametrizável:** Simples, Padrão (Solicitação, Cotação, Aprovação, Ordem) e
+  Completo (com dupla ciência depois da cotação). Ao trocar o perfil, a tela avisa que o que está pendente segue no
+  fluxo novo. ~~Por fazenda (01/12)~~ — **02/12: por contratante** (decisão do dono; um perfil para todas as fazendas
+  do cliente).
 
 ### Campos
 
@@ -122,6 +145,12 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   "Finalizar e gerar ordens" só com o mínimo da faixa; acima da aprovação automática, **"Aguardando aprovação"** com os
   aprovadores da alçada ("Aprovar como"/"Recusar", histórico com quem e quando). Etiqueta "Bonificação" no `Badge`
   `info` do kit. Detalhe em "A fazer › Onda 6" e em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md).
+- **Decisões do dono de 02/12 (protótipo):** **Ordem avulsa com alçada** ("Caminho da ordem" na criação, "Aguardando
+  aprovação"/"Recusada", painel comum `ApprovalRoundPanel` com a Cotação, visão "Em aprovação"); **Reembolso,
+  Adiantamento e Despesa fixa fora de vez** da Solicitação (`?tipo=`, leitura, mock 0019/0020); **perfil por
+  contratante** (textos do Fluxo de compra); **Natureza de Operação → Operações** (`cad-fis-nat` fora do menu,
+  redirecionamentos, Operações em `/cadastros-base/operacoes`); limpezas (menos etiquetas, "Ciência do encarregado" na
+  0016, chave `cheapest` removida). Detalhe em "A fazer › Decisões do dono de 02/12".
 
 ## Como validar
 
@@ -366,6 +395,37 @@ Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração. Detal
   "Aguardando aprovação" com Marina e João; as duas aprovações geram 3 Ordens; uma recusa devolve a "Em análise".
   (A conferência original falava em R$ 60.000; com os dados de demonstração, a Cotação da 0022 cumpre o mesmo papel.)
 
+### Decisões do dono de 02/12 (feitas no front em 02/12)
+
+Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração.
+
+- [x] **Front:** Ordem avulsa acima da aprovação automática pela alçada (mesma regra da Cotação, `finishDecision` e
+      `approvalTurn`): bloco "Caminho da ordem" na criação (direto, aprovação automática, alçada ou bloqueada, pelo total
+      financeiro sem bonificação), botão "Criar e enviar para aprovação", situação "Aguardando aprovação" e painel da
+      alçada no detalhe, recusa com motivo ("Recusada"), visão "Em aprovação" na lista. Regras
+      `OrdensCompra/prototype/standaloneOrder.ts` (`nextStandaloneOrderStatus`, `standaloneApprovalValue`, com teste).
+- [x] **Front:** painel da rodada extraído para `OrdensCompra/parametrizacoes/ApprovalRoundPanel.tsx` (Cotação e Ordem
+      avulsa; textos comuns em `prototype.approvalRound`, 3 idiomas + tipo), no lugar de copiar.
+- [x] **Front:** Reembolso, Adiantamento e Despesa fixa fora de vez: `?tipo=R|A|B` ignorado, sem campo/coluna de
+      leitura própria, mock 0019 e 0020 viraram Serviço. Conferido que não resta seletor dos 11 tipos nem "categoria" de
+      compra no protótipo além de "Produto ou serviço" (a "categoria" que sobra é a financeira do rateio).
+- [x] **Front:** perfil por contratante nos textos do Fluxo de compra (3 idiomas).
+- [x] **Front:** "Natureza de Operação" → "Operações": `cad-fis-nat` fora do menu com o protótipo,
+      `/cadastros-base/natureza-operacao*` redireciona, Operações em `/cadastros-base/operacoes` (declaradas antes da rota
+      agrícola de mesmo caminho), `/cadastros-base/operacoes-fiscais*` redireciona.
+- [x] **Front (limpezas):** menos etiquetas (decisão e "Aguardando" em texto na rodada; "Com saldo", "Cancelado",
+      "Fornecedor/Vendedor" e canal do envio em texto); "Ciência do encarregado" no histórico da 0016; chave
+      `quotationMap.cheapest` removida.
+- [ ] **Merge (Atlas):** a rota agrícola de `/cadastros-base/operacoes` e o item `cad-agr-ope` saem na branch da frente
+      de serviços; aqui a rota fiscal já está no mesmo caminho (antes da agrícola).
+- [ ] **Backend:** rodada de aprovação da Ordem avulsa; recusar R, A e B na criação da Solicitação; parâmetros do fluxo
+      por contratante; campos fiscais da natureza na Operação/Tipo de operação (frente fiscal).
+- Conferência (feita no navegador em 02/12): avulsa de R$ 5.000 "dentro da aprovação automática"; R$ 20.000 em
+  fertilizantes → "Aguardando aprovação" com o João liberado e a Marina "Aguardando João Batista Lima" → aprovada →
+  "Aguardando a Compra"; R$ 60.000 → Carlos aprova, "Agora: 2ª aprovação, de Ana Paula Ribeiro (encarregado de Carlos
+  Menezes)" com o aviso da fazenda → recusa da Ana com motivo → "Recusada"; frete acima de R$ 15.000 bloqueado (sem
+  alçada); menu Fiscais sem Natureza de Operação e os redirecionamentos; `?tipo=R` sem tipo; 0019/0020 como Serviço.
+
 **Premissas da Onda 6 (revisáveis, a confirmar com o dono):** P6-1 a P6-10 em
 [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) — menu e permissão; "pendente" = Cotações abertas ou em
 análise, ao salvar, perfil único (não por fazenda); faixas com limite de cima inclusive e a última aberta; dupla ciência
@@ -381,8 +441,9 @@ fixos do mock.
    Onda 4 (P4-5), a confirmar.**
 2. **Solicitação: "Produto ou serviço" ou Operação.** A reunião começou dizendo que tudo vira Operação e depois disse
    que a Solicitação não precisa de Operação. Recomendação: a Solicitação só diz produto ou serviço; a Operação entra
-   na Cotação. **Aplicada como premissa na Onda 2 (01/12), a confirmar.** Em aberto: o que fazer com Reembolso,
-   Adiantamento e Despesa fixa (hoje só por `?tipo=` ou em pedidos antigos). ~~E com a linha rosada do
+   na Cotação. **Aplicada como premissa na Onda 2 (01/12), a confirmar.** ~~Em aberto: o que fazer com Reembolso,
+   Adiantamento e Despesa fixa (hoje só por `?tipo=` ou em pedidos antigos).~~ Decidida em 02/12/2026: saem de vez da
+   Solicitação; a Operação e o Tipo de operação substituem tipos e categorias de compra. ~~E com a linha rosada do
    Emergencial~~ — Onda 4 (02/12): a linha deixa de ser destacada com o protótipo, e o filtro de Tipo das listas passa a
    oferecer só Produto/Serviço.
 3. **Prioridade da Solicitação** (Alta, Média, Baixa). A reunião tirou a urgência da Ordem e disse "acho que em
@@ -393,8 +454,9 @@ fixos do mock.
    Recomendação: aceitar para o protótipo e para a primeira versão, com a validação no servidor e limite de tentativas
    (a página já trata o 429). Avaliar uma senha gerada por envio numa fase seguinte.
 5. **Coluna "Duração" na lista de Solicitações.** Ela vem da API e não depende da tela de SLA. Recomendação: manter.
-6. **Duas "Operações" no menu** (Agrícolas e Fiscais) e o destino da "Natureza de Operação": ver
-   [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md).
+6. ~~**Duas "Operações" no menu** (Agrícolas e Fiscais) e o destino da "Natureza de Operação": ver
+   [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md).~~ Decidida em 02/12/2026: "Natureza de
+   Operação" passa a se chamar "Operações" (a fiscal, em `/cadastros-base/operacoes`); a agrícola sai do menu.
 7. **Registro no Atlas:** as regras desta reunião mudam a DEC-003 (itens 5, 1-B e 1-C). Elas devem entrar como
    emendas pelo curador, depois de o dono confirmar as pendências acima.
 
@@ -409,3 +471,4 @@ fixos do mock.
 | 02/12/2026 | (commit da Onda 6) | Onda 6 feita no front (grupo Parametrizações; Fluxo de compra só com perfil e aprovação automática, "Quem aprova" lido das alçadas; Faixas de cotação e Alçadas de aprovação em telas próprias gravando na demonstração; mínimo de cotações e "Aguardando aprovação" com a alçada na Cotação; etiqueta "Bonificação" no `Badge`); premissas P6-1 a P6-10 |
 | 02/12/2026 | (commit da Onda 5) | Onda 5 feita no front (aba Origem no fim; Operação por linha e compra + bonificação com total financeiro; parcelas em tabela editável na avulsa; recebimento por linha e "Parcialmente recebida"; coluna Saldo; OC-0030) e sobras da Onda 4 (Cancelar cotação, "Adicionar fornecedor" na demonstração, coluna Tipo Produto/Serviço nas listas antigas e na Autorização); premissas P5-1 a P5-8 |
 | 02/12/2026 | (commit da Onda 4) | Onda 4 feita no front (Cotação como entidade e tela própria; "Aceitar e cotar" e "Convertida em cotação"; "Finalizar e gerar ordens" com o preço cotado; Ordem com a Cotação de origem; sem "Em compra" e "Recebimento" na tela única; etapas por perfil nas três telas; sobras da Onda 2) e premissas P4-1 a P4-8 |
+| 02/12/2026 | (commit das decisões de 02/12) | Decisões do dono de 02/12 registradas e feitas no front: Ordem avulsa com alçada (painel comum com a Cotação), Reembolso/Adiantamento/Despesa fixa fora de vez, perfil por contratante, Natureza de Operação → Operações (menu, rota e redirecionamentos); limpezas; pendências 2 e 6 decididas |

@@ -6,9 +6,13 @@
 //
 // A API ainda pede um dos 11 tipos antigos. Por baixo, a escolha vira um tipo
 // legado (Produto → P, Serviço → S), para não quebrar a API nem o fluxo; o
-// atalho `?tipo=` continua aceitando qualquer tipo legado (ver
-// `initialRequestType.ts`). Na leitura, cada tipo legado cai em produto ou
-// serviço; Reembolso, Adiantamento e Despesa fixa não são nenhum dos dois.
+// atalho `?tipo=` aceita os tipos legados de produto ou serviço (ver
+// `initialRequestType.ts` e `prototypeInitialRequestType`). Na leitura, cada
+// tipo legado cai em produto ou serviço.
+// Decisão do dono (02/12/2026): Reembolso (R), Adiantamento (A) e Despesa fixa (B)
+// saem DE VEZ da Solicitação — não só da criação: `?tipo=R|A|B` é ignorado, não há
+// leitura própria (a coluna Tipo fica vazia) e nenhuma Solicitação de demonstração
+// usa esses tipos. ~~R, A e B aparecem com o próprio nome, só leitura~~.
 // Regra pura, testada.
 // -----------------------------------------------------------------------------
 
@@ -58,8 +62,18 @@ export function itemKindOfType(type: string | null | undefined): RequestItemKind
 }
 
 /**
+ * Tipo pré-escolhido pelo atalho `?tipo=` com o protótipo ligado (decisão do dono de 02/12/2026): só os
+ * tipos legados de produto ou serviço; Reembolso, Adiantamento e Despesa fixa são ignorados (o
+ * formulário nasce vazio, como com um valor fora do enum).
+ */
+export function prototypeInitialRequestType<T extends string>(type: T | null): T | null {
+  return itemKindOfType(type) ? type : null;
+}
+
+/**
  * Texto da coluna/campo Tipo (fonte única, Onda 5 — sobra da Onda 4): com o protótipo ligado, "Produto"
- * ou "Serviço"; o tipo que não é nenhum dos dois (R, A, B) e o protótipo desligado mostram o rótulo da API.
+ * ou "Serviço" — desde 02/12/2026 (Reembolso, Adiantamento e Despesa fixa fora de vez), o tipo que não é
+ * nenhum dos dois fica vazio (~~mostrava o rótulo da API~~); sem o protótipo, o rótulo da API.
  */
 export function requestTypeLabel(
   type: string | null | undefined,
@@ -67,6 +81,7 @@ export function requestTypeLabel(
   names: Record<RequestItemKind, string>,
   prototype: boolean
 ): string {
-  const kind = prototype ? itemKindOfType(type) : null;
-  return kind ? names[kind] : apiLabel ?? '';
+  if (!prototype) return apiLabel ?? '';
+  const kind = itemKindOfType(type);
+  return kind ? names[kind] : '';
 }

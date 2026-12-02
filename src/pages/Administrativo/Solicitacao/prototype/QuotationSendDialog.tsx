@@ -9,6 +9,8 @@
 //   - E-mail: caixas por contato (sem e-mail, travada) e "Enviar e-mail para N
 //     contatos" — o mesmo link para todos.
 //   - Histórico de envios da cotação: quando, quem, canal e destino.
+// Limpeza de 02/12/2026 (o dono pediu menos etiquetas): "Fornecedor"/"Vendedor" e o
+// canal do histórico viraram texto (não são situação).
 // Regras em `quotationSendContacts.ts` (com teste); rotas em `quotationSendService.ts`.
 // -----------------------------------------------------------------------------
 
@@ -23,7 +25,6 @@ import { CustomDialog } from '@/components/CustomDialog';
 import { IconButtonTable } from '@/components/IconButtonTable';
 import { Checkbox } from '@/components/ui/checkbox';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
-import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -173,16 +174,15 @@ export function QuotationSendDialog({ isOpen, onClose, quotation, purchase }: Qu
         />
       ),
       contact: (
-        <Flex align="center" gap={2} minW="180px">
+        // Limpeza de 02/12/2026 (menos etiquetas): fornecedor ou vendedor em texto, abaixo do nome.
+        <Box minW="180px">
           <Text fontWeight="medium" color="strongText">
             {contact.name}
           </Text>
-          <StatusTag
-            size="sm"
-            label={contact.kind === 'provider' ? text.supplierTag : text.sellerTag}
-            color={contact.kind === 'provider' ? 'semanticNeutral.600' : 'semanticNeutral.400'}
-          />
-        </Flex>
+          <Text fontSize="sm" color="fg.muted">
+            {contact.kind === 'provider' ? text.supplierTag : text.sellerTag}
+          </Text>
+        </Box>
       ),
       phone: contact.phone ? <Text whiteSpace="nowrap">{contact.phone}</Text> : muted(text.noPhone),
       email: contact.email ?? muted(text.noEmail),
@@ -216,13 +216,8 @@ export function QuotationSendDialog({ isOpen, onClose, quotation, purchase }: Qu
     cells: {
       when: <Text whiteSpace="nowrap">{formatDate(entry.sent_at, 'dd/MM/yyyy HH:mm')}</Text>,
       who: entry.sent_by?.name ?? '—',
-      channel: (
-        <StatusTag
-          size="sm"
-          label={text.channels[entry.channel]}
-          color={entry.channel === 'whatsapp' ? 'green.600' : 'semanticNeutral.600'}
-        />
-      ),
+      // Limpeza de 02/12/2026 (menos etiquetas): o canal é texto, não situação.
+      channel: <Text whiteSpace="nowrap">{text.channels[entry.channel]}</Text>,
       destination: (
         <Box>
           <Text>{entry.destination}</Text>
