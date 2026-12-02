@@ -1,6 +1,6 @@
 # Aprovadores e alçadas — fusão do cadastro de Autorizadores com as Parametrizações de compra
 
-Atualizado em 02/12/2026 · Status: proposta
+Atualizado em 02/12/2026 · Status: decidido (02/12) · protótipo em aplicação
 
 Relacionados: [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alçadas da Onda 6, já no protótipo),
 [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano),
@@ -11,6 +11,26 @@ Relacionados: [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alç
 > migrations**, sem o dump (regra do dono para esta frente). Nada foi alterado na API nem no front oficial.
 
 ## Regras vigentes
+
+### Decisões do dono (02/12/2026)
+
+- **02/12 — O menu Cadastros Base › Pessoas › Autorizadores morre.** O lugar novo é Suprimentos › Parametrizações ›
+  Aprovadores (sem atalho no menu antigo).
+- **02/12 — Ficha do Aprovador enxuta:** pessoa, ativo, fazendas que controla, ordenador de despesas e **"É encarregado
+  de"** (o vínculo de encarregado é editado na ficha do Aprovador).
+- **02/12 — Alçada só por tipo de operação**, com faixas de valor, aprovadores e quantos precisam aprovar. O aprovador
+  só vale nas **fazendas que ele controla**. Não há faixa diferente por fazenda.
+- **02/12 — A Ciência é uma etapa do fluxo** (perfil Completo, depois da cotação), dada pelo **encarregado do
+  solicitante, como hoje**.
+- **02/12 — Autorizador condicional é substituído** pelas alçadas por tipo de operação. Não é preciso contar quem usa:
+  os dados de hoje são do legado que o Cerne está recriando, sem usuários ativos.
+- **02/12 — Mínimo de cotações só nas Faixas de cotação**, valendo em todos os caminhos.
+- **02/12 — Dados atuais: apagados, sem conversão** (decisão delegada pelo dono ao Atlas). Motivo: não há usuário ativo,
+  o significado muda (alçada da pessoa → alçada da faixa) e uma conversão automática criaria faixas sem sentido de
+  negócio. Cliente novo nasce com uma alçada padrão (todas as operações, uma faixa aberta, o titular como aprovador) e
+  uma faixa de cotação padrão (mínimo 1).
+- **Em confirmação:** a ciência do encarregado que também é aprovador da faixa contar como uma aprovação (veio aprovada
+  na proposta 4, com pedido de explicação na decisão 4). O protótipo aplica assim, como o Cerne faz hoje.
 
 Como funciona hoje (fonte: API oficial; caminhos relativos a `GB.Cerne.Api/`).
 
@@ -58,10 +78,11 @@ Como funciona hoje (fonte: API oficial; caminhos relativos a `GB.Cerne.Api/`).
 | Ciência do **encarregado do solicitante** | "Dupla ciência" = **2 aprovadores na faixa** | São coisas diferentes com o mesmo nome |
 | Condicional por **tipo de solicitação** (11 tipos) | **Tipo de operação** | O tipo de solicitação está saindo (Onda 2) |
 
-### Proposta de fusão (recomendação; depende das decisões abaixo)
+### Fusão (decidida em 02/12; ver "Decisões do dono" acima)
 
-1. **Um lugar só: Suprimentos › Parametrizações › Aprovadores e alçadas.** O item Cadastros Base › Pessoas ›
-   Autorizadores passa a abrir esta tela (o menu antigo vira atalho durante a transição).
+1. **Um lugar só: Suprimentos › Parametrizações › Aprovadores** (ficha) e **Alçadas de aprovação** (regra).
+   ~~O item Cadastros Base › Pessoas › Autorizadores passa a abrir esta tela (o menu antigo vira atalho durante a
+   transição).~~ Substituída em 02/12: o menu antigo morre.
 2. **Aprovador = o Autorizador de hoje, mais enxuto.** Fica: pessoa, ativo, fazendas onde atua, ordenador de despesas.
    Ganha: **"É encarregado de"** (as pessoas cuja solicitação ele recebe para dar Ciência), que é a mesma tabela
    `boss_user` vista pelo outro lado. O cadastro de Usuário continua mostrando "Encarregados", lendo o mesmo vínculo.
@@ -84,10 +105,11 @@ Como funciona hoje (fonte: API oficial; caminhos relativos a `GB.Cerne.Api/`).
 - **`request_authorizers` fica** como a tabela de Aprovadores (pessoa, ativo, ordenador, fazendas). `max_value`,
   `number_quotes`, `is_conditional` e as regras ficam só para leitura até a conversão; as colunas mortas
   (`description`, `min_value`, `is_manager`, `authorizer_farms.type`) saem.
-- **Conversão por cliente:** como hoje não existe tipo de operação na compra, cria-se uma alçada "Todas as operações";
-  os `max_value` distintos viram as faixas, em ordem, e cada autorizador entra como aprovador da faixa que a alçada
-  dele cobre, com 1 necessário. Os `number_quotes` viram as faixas de cotação pelo mesmo corte. Autorizadores
-  condicionais vão para uma lista de revisão manual.
+- ~~**Conversão por cliente:** os `max_value` distintos viram as faixas; os `number_quotes` viram as faixas de cotação;
+  condicionais vão para revisão manual.~~ Substituída em 02/12: **sem conversão**. A migration apaga `max_value`,
+  `number_quotes`, `is_conditional`, `authorizer_farms.level` e `request_authorizer_rules`; o cliente novo nasce com a
+  alçada e a faixa de cotação padrão (no lugar de `CreateDefaultRequestAuthorizersAction`, que hoje cria o titular
+  sem fazenda).
 - **Motor:** `ResolveFarmAuthorizers`, `Acknowledge`, `Approve` e `ListEligible` passam a ler as faixas. A escalada
   por nível vira "próxima faixa que cobre o valor".
 - **Corrigir junto** (achados do levantamento): `auth_id` lido pela GIA como "autorizador", mas é quem criou o cadastro
@@ -111,24 +133,19 @@ Como funciona hoje (fonte: API oficial; caminhos relativos a `GB.Cerne.Api/`).
 - [ ] **Front (protótipo):** aplicar a fusão na branch `suprimentos` depois das decisões (aba Aprovadores com "É
       encarregado de" e "Onde aprova"; Ciência do encarregado no Fluxo de compra; atalho do menu antigo).
 - [ ] **Backend:** tabelas de alçada e faixa, conversão por cliente, motor lendo as faixas, correções listadas.
-- [ ] **Dados:** contar quantos clientes usam autorizador condicional, nível acima de 1 e mais de um cadastro por
-      pessoa (consulta agregada ao banco, só números).
+- [x] ~~**Dados:** contar quem usa autorizador condicional.~~ Dispensado em 02/12 (dados do legado, sem usuário ativo).
 
 **Pendências de decisão**
 
-1. **Quem dá a Ciência no perfil Completo:** o encarregado do solicitante, como hoje (recomendado), ou um responsável
-   fixo por fazenda.
-2. **Onde se edita o vínculo de encarregado:** na ficha do Aprovador ("É encarregado de"), mantendo a leitura no
-   Usuário (recomendado), ou continuar só no Usuário.
-3. **Alçada por fazenda:** hoje o nível é por fazenda. Recomendado: alçada por tipo de operação, e o aprovador só vale
-   nas fazendas dele; sem faixa diferente por fazenda.
-4. **Ciência do encarregado que também aprova a faixa** conta como aprovação (como o `auto_promote`)? Recomendado: sim.
-5. **Autorizador condicional:** substituir pelas alçadas por tipo de operação. Antes, contar quem usa (pendência de
-   dados acima), o que pede liberar uma consulta agregada ao banco.
-6. **Mínimo de cotações:** passa a valer só nas Faixas de cotação, em todos os caminhos. Recomendado: sim.
+1. **Ciência que conta como aprovação:** quando o encarregado também é aprovador da faixa, a ciência dele vale como
+   uma das aprovações necessárias? O protótipo aplica "sim" (como o Cerne faz hoje), em confirmação.
+
+Decididas em 02/12 (ver "Decisões do dono"): quem dá a ciência, onde se edita o encarregado, alçada só por tipo de
+operação, condicional substituído, mínimo de cotações só nas faixas, menu antigo removido, dados apagados.
 
 ## Registro de edições
 
 | Data | Commit | O que mudou |
 |---|---|---|
-| 02/12/2026 | (este commit) | Levantamento de Autorizadores, encarregado e Ciência (API, banco pelo esquema, fronts) e proposta de fusão com as Alçadas |
+| 02/12/2026 | `d635e23` | Levantamento de Autorizadores, encarregado e Ciência (API, banco pelo esquema, fronts) e proposta de fusão com as Alçadas |
+| 02/12/2026 | (este commit) | Decisões do dono: menu antigo removido, encarregado na ficha do Aprovador, alçada só por tipo de operação nas fazendas do aprovador, condicional substituído, mínimo só nas faixas, dados apagados sem conversão |
