@@ -57,9 +57,9 @@ export function mapAppropriationDetailToFormValues(
     date: data.date,
     area_uuid: data.area ? { label: data.area.description, value: data.area.uuid } : null,
     area_total: null,
-    activity_uuid: data.activity ? { label: data.activity.name, value: data.activity.uuid } : null,
-    operation_uuid: data.operation
-      ? { label: data.operation.name, value: data.operation.uuid }
+    service_uuid: data.service ? { label: data.service.name, value: data.service.uuid } : null,
+    service_type_uuid: data.service_type
+      ? { label: data.service_type.name, value: data.service_type.uuid }
       : null,
     warehouse_production_uuid: data.warehouse_production
       ? { label: data.warehouse_production.description, value: data.warehouse_production.uuid }

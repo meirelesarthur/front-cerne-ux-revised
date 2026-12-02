@@ -1,8 +1,9 @@
 // src/pages/BaseRegistrations/ServiceExpenses/CreateOrUpdateServiceExpenses.tsx
 // -----------------------------------------------------------------------------
-// Tela ÚNICA de CRIAÇÃO e EDIÇÃO de SERVIÇOS (ServiceExpense) — Cadastros
-// Base / Gerais. Rotas: /cadastros-base/servicos/novo e
-// /cadastros-base/servicos/:serviceExpenseId (GUID), registradas em
+// Tela ÚNICA de CRIAÇÃO e EDIÇÃO de DESPESAS DE SERVIÇO (ServiceExpense, ex-"Serviços") —
+// Cadastros Base / Gerais. Rotas: `${SERVICE_EXPENSES_ROUTE}/novo` e
+// `${SERVICE_EXPENSES_ROUTE}/:serviceExpenseId` (GUID; `/cadastros-base/servicos`, ou
+// `/cadastros-base/despesas-de-servico` com o protótipo ligado), registradas em
 // src/router/index.tsx (TASK-FE-133), guardadas por `service_view`.
 //
 // Mirror mecânico de Estorno/CreateOrUpdateEstorno.tsx (mesma estrutura:

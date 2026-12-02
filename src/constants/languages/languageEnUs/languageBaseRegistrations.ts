@@ -1817,13 +1817,13 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
     },
   },
   serviceExpense: {
-    singularLabel: 'Service',
-    pluralLabel: 'Services',
+    singularLabel: 'Service Expense',
+    pluralLabel: 'Service Expenses',
     list: {
-      pageTitle: 'Services',
+      pageTitle: 'Service Expenses',
       pageSubtitle:
-        'Manage the service types used to classify ancillary charges of Billing and Transfer.',
-      deletedToast: 'Service removed successfully',
+        'Manage the service expenses used to classify ancillary charges of Billing and Transfer.',
+      deletedToast: 'Service expense removed successfully',
       table: {
         description: 'Description',
         useKg: 'Uses Kg',
@@ -1838,15 +1838,15 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       },
       actions: { edit: 'Edit', delete: 'Delete' },
       emptyState: {
-        titleEmpty: 'No services registered.',
-        descriptionEmpty: 'Start by adding your first service.',
-        titleFiltered: 'No services found.',
+        titleEmpty: 'No service expenses registered.',
+        descriptionEmpty: 'Start by adding your first service expense.',
+        titleFiltered: 'No service expenses found.',
         descriptionFiltered: 'Try adjusting the filters or clearing the search.',
-        cta: 'Add Service',
+        cta: 'Add Service Expense',
       },
     },
     filter: {
-      title: 'Filter services',
+      title: 'Filter service expenses',
       search: 'Search',
       searchPlaceholder: 'Search by description',
       isEnabled: 'Status',
@@ -1854,10 +1854,10 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       enabledOptions: { active: 'Active', inactive: 'Inactive' },
     },
     form: {
-      title: { create: 'New Service', edit: 'Edit Service' },
+      title: { create: 'New Service Expense', edit: 'Edit Service Expense' },
       subtitle: {
-        create: 'Register a new service type.',
-        edit: 'Update the service data.',
+        create: 'Register a new service expense.',
+        edit: 'Update the service expense data.',
       },
       fields: {
         description: 'Description',

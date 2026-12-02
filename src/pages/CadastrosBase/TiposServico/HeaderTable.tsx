@@ -26,12 +26,12 @@ export function HeaderTable({ languageGB }: HeaderTableProps) {
 
   useEffect(() => {
     const selected = table?.getSelectedRowModel()?.rows[0]?.original as { uuid?: string } | undefined;
-    if (selected?.uuid && can('operations_edit')) navigate(`${SERVICE_TYPES_ROUTE}/${selected.uuid}`);
+    if (selected?.uuid && can('service-types_edit')) navigate(`${SERVICE_TYPES_ROUTE}/${selected.uuid}`);
   }, [table?.getSelectedRowModel()?.rows[0]?.original]);
 
   return (
     <>
-      {can('operations_create') && (
+      {can('service-types_create') && (
         <ButtonAdd onClick={() => navigate(`${SERVICE_TYPES_ROUTE}/novo`)} languageGB={languageGB} />
       )}
     </>

@@ -52,7 +52,7 @@ export const navDescriptions: Record<string, string> = {
   // Base Registrations › Agricultural
   'cad-agr-ope': 'Field service groups, such as spraying.',
   'cad-agr-tpserv': 'What the Appointment asks for in each service type and whether a purchase generates execution.',
-  'cad-agr-serv': 'Simple services, linked to one or more service types.',
+  'cad-agr-serv': 'Services with value per hectare and cost type, each of one service type.',
   'cad-agr-ati': 'Services of each operation used in records.',
   'cad-agr-cul': 'Crops and varieties planted.',
   'cad-agr-cic': 'Production cycles of each crop.',
@@ -87,7 +87,7 @@ export const navDescriptions: Record<string, string> = {
   // Base Registrations › General
   'cad-ger-cid': 'Cities used in addresses.',
   'cad-ger-est': 'States used in addresses.',
-  'cad-ger-svc': 'Services used in service invoices.',
+  'cad-ger-svc': 'Service expenses used in service invoices.',
   'cad-ger-rev': 'Undo entries already saved.',
   'cad-ger-par': 'General system settings.',
   // Administrative › Supplies

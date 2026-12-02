@@ -22,7 +22,7 @@
 //
 // ⚠️ Coluna "Dt. Criação" (especificação visual) OMITIDA — `AppropriationResource`
 // (leitura direta do backend) NÃO expõe `created_at` no `toArray()` (só
-// `uuid/code/status*/date/description/used_area/area/activity/operation/
+// `uuid/code/status*/date/description/used_area/area/service/service_type/
 // cultivation/harvest/warehouse_production/employee/user`); SEM MOCK, não
 // inventar a coluna sem o dado real. Reportado como observação ao Tester.
 // -----------------------------------------------------------------------------

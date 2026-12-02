@@ -2,50 +2,29 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_SERVICE_TYPE_PARAMS,
+  SERVICE_TYPE_LIMITS,
   appointmentPreview,
-  fieldAppliesToUse,
-  normalizeParamsForUse,
+  canDeleteServiceType,
   validateServiceTypeParams,
   type ServiceTypeParams,
 } from './serviceTypeParams';
 
 const base = (over: Partial<ServiceTypeParams> = {}): ServiceTypeParams => ({ ...DEFAULT_SERVICE_TYPE_PARAMS, ...over });
 
-describe('regras de uso do Tipo de serviço', () => {
-  it('lote só quando o uso não é agricultura', () => {
-    expect(fieldAppliesToUse('requires_batch', 'agricultura')).toBe(false);
-    expect(fieldAppliesToUse('requires_batch', 'pecuaria')).toBe(true);
-    expect(fieldAppliesToUse('requires_batch', 'ambos')).toBe(true);
+describe('Tipo de serviço sem "Uso" (decisão de 02/12/2026)', () => {
+  it('os parâmetros não têm mais o campo uso', () => {
+    expect(DEFAULT_SERVICE_TYPE_PARAMS).not.toHaveProperty('use');
   });
 
-  it('safra, cultura e área utilizada só quando o uso não é pecuária', () => {
-    (['requires_harvest', 'requires_cultivation', 'requires_used_area'] as const).forEach((field) => {
-      expect(fieldAppliesToUse(field, 'pecuaria')).toBe(false);
-      expect(fieldAppliesToUse(field, 'agricultura')).toBe(true);
-      expect(fieldAppliesToUse(field, 'ambos')).toBe(true);
-    });
+  it('safra, cultura, área e lote valem juntos (nada é travado por uso)', () => {
+    const preview = appointmentPreview(
+      base({ requires_harvest: true, requires_cultivation: true, requires_used_area: true, requires_batch: true })
+    );
+    expect(preview.map((i) => i.key)).toEqual(['harvest', 'cultivation', 'batch', 'usedArea']);
   });
 
-  it('ao trocar o uso, desliga o que não se aplica e mantém o resto', () => {
-    const all = base({
-      use: 'ambos',
-      requires_harvest: true,
-      requires_cultivation: true,
-      requires_used_area: true,
-      requires_batch: true,
-      required_inputs: true,
-    });
-    expect(normalizeParamsForUse({ ...all, use: 'pecuaria' })).toMatchObject({
-      requires_harvest: false,
-      requires_cultivation: false,
-      requires_used_area: false,
-      requires_batch: true,
-      required_inputs: true,
-    });
-    expect(normalizeParamsForUse({ ...all, use: 'agricultura' })).toMatchObject({
-      requires_harvest: true,
-      requires_batch: false,
-    });
+  it('limites de Nome e Descrição iguais aos da API oficial', () => {
+    expect(SERVICE_TYPE_LIMITS).toEqual({ name: 30, description: 50 });
   });
 });
 
@@ -77,7 +56,6 @@ describe('prévia "Como fica o Apontamento"', () => {
   it('lista, na ordem do formulário, só o que o tipo pede', () => {
     const preview = appointmentPreview(
       base({
-        use: 'agricultura',
         requires_harvest: true,
         requires_cultivation: true,
         requires_used_area: true,
@@ -103,18 +81,20 @@ describe('prévia "Como fica o Apontamento"', () => {
     expect(preview.find((i) => i.key === 'text')).toMatchObject({ min: 20, max: 200 });
   });
 
-  it('não mostra o que não se aplica ao uso', () => {
-    const preview = appointmentPreview(
-      base({ use: 'pecuaria', requires_harvest: true, requires_used_area: true, requires_batch: true })
-    );
-    expect(preview.map((i) => i.key)).toEqual(['batch']);
-  });
-
   it('"Gera execução" não muda o Apontamento (só a compra)', () => {
     expect(appointmentPreview(base({ generates_execution: false }))).toEqual([]);
   });
 
   it('texto só com máximo também aparece', () => {
     expect(appointmentPreview(base({ text_max: 100 }))).toEqual([{ key: 'text', min: 0, max: 100 }]);
+  });
+});
+
+describe('exclusão do Tipo de serviço', () => {
+  it('só exclui quando não há Serviço ligado', () => {
+    expect(canDeleteServiceType(0)).toBe(true);
+    expect(canDeleteServiceType(undefined)).toBe(true);
+    expect(canDeleteServiceType(1)).toBe(false);
+    expect(canDeleteServiceType(3)).toBe(false);
   });
 });

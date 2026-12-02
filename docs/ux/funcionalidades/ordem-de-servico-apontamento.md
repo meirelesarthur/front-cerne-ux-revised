@@ -1,6 +1,6 @@
 # Fim da Ordem de Serviço: Apontamento, Solicitação e Ordem de compra
 
-Atualizado em 26/11/2026 · Status: feito + proposta
+Atualizado em 02/12/2026 · Status: feito + proposta
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md)
 (Solicitação × Ordem de compra, Tipos de serviço, Serviços e Operações),
@@ -28,15 +28,24 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 **Tipo de serviço, Serviço e Apontamento**
 
 - **24/11 — Renomeação:** o cadastro de Operações passa a se chamar **"Tipos de serviço"** e o de Atividades,
-  **"Serviços"**; muda só o que a pessoa vê (API, tabelas e permissões com o nome antigo).
+  **"Serviços"**; ~~muda só o que a pessoa vê (API, tabelas e permissões com o nome antigo)~~. **Superada pela esteira
+  115 do oficial (25-26/11):** API, tabelas e permissões também mudaram (`service_types`/`services`,
+  `service-types_*`/`services_*`).
+- **02/12/2026 — O Apontamento envia e lê `service_type_uuid` e `service_uuid`** (na resposta, `service_type` e
+  `service`) e mostra os campos **"Tipo de serviço"** e **"Serviço"**, como o front oficial; o Serviço é filtrado pelo
+  Tipo escolhido. Os campos antigos saíram da API. Detalhe em
+  [tipos-de-servico-e-servicos.md](tipos-de-servico-e-servicos.md).
 - **24/11 — Apontamento com um campo só, "Serviço",** que mostra "Tipo de serviço · Serviço" (ex.: "Pulverização ·
-  Aplicação de herbicida") e continua enviando `operation_uuid` e `activity_uuid`.
+  Aplicação de herbicida") ~~e continua enviando `operation_uuid` e `activity_uuid`~~ (proposta, ainda não feita).
 - ~~**24/11 — O campo único se chamaria "Tipo de serviço".**~~ **Substituída em 24/11** pela regra acima (campo
   "Serviço"; "Tipo de serviço" é o cadastro).
-- **26/11 — O Tipo de serviço guarda todos os parâmetros** do que o Apontamento pede (uso, safra, cultura, lote,
+- **26/11 — O Tipo de serviço guarda todos os parâmetros** do que o Apontamento pede (~~uso,~~ safra, cultura, lote,
   área, lançamentos obrigatórios, produção, ocorrência, fotos, texto, assinatura, aviso) e o **"Gera execução"**;
-  **o Serviço é só descrição e situação**. ~~Parâmetros no Serviço (24/11)~~ — substituída em 26/11.
-- **24/11 — O "Serviço" do Apontamento filtra pelo uso** (Agricultura ou Pecuária), como a operação faz hoje.
+  ~~**o Serviço é só descrição e situação**~~. ~~Parâmetros no Serviço (24/11)~~ — substituída em 26/11.
+  **02/12/2026 (dono):** confirmado no Tipo de serviço (substitui o item 4 da DEC-003; proposta para a API); o Uso
+  saiu; o Serviço tem um Tipo, Valor/Hectare e Tipo de custo.
+- ~~**24/11 — O "Serviço" do Apontamento filtra pelo uso** (Agricultura ou Pecuária), como a operação faz hoje.~~
+  Sem objeto desde 02/12/2026: o Uso saiu do Tipo de serviço (como no oficial); o Serviço filtra pelo Tipo escolhido.
 
 **Operação na compra**
 
@@ -154,6 +163,7 @@ compra** desde 26/11.
 | 26/11/2026 | `2920f89` | Textos voltam a "Solicitação de compra" (conceito Solicitação × Ordem) |
 | 26/11/2026 | `91bd88c` | Doc reescrito pela lei 6; regras de 26/11 (Solicitação × Ordem, "Gera execução", Serviço só descrição); proposta do ERP atualizada com o que o protótipo já cobre |
 | 26/11/2026 | (este commit) | Operação é da Ordem de compra (decisão do dono) |
+| 02/12/2026 | (commit de Tipos de serviço e Serviços) | Apontamento com `service_type_uuid`/`service_uuid` e rótulos "Tipo de serviço"/"Serviço" (como o oficial); "filtra pelo uso" sem objeto (Uso saiu) |
 
 ## Anexo: Web × App — catálogo de fluxos do GB CERNE APP (24/11)
 
@@ -189,7 +199,8 @@ e envia tudo pela Sincronização. Os dois usam o mesmo banco do web.
 serviços filtrados pelo uso; armazém de produção opcional. **Aproveita-se** a seção do Início, os botões "Iniciar" e
 "Concluir" e a fila de envio da OS; o registro direto no campo (FLX-064, 065) continua.
 
-**Onde o Apontamento usa operação e atividade hoje (web):** `AppropriationHeaderFields.tsx` (cascata
-`operation_uuid` → `activity_uuid`), `CreateOrUpdateAppropriation.tsx`, `FinishAppropriation.tsx`,
+**Onde o Apontamento usa Tipo de serviço e Serviço (web, desde 02/12/2026; antes operação e atividade):**
+`AppropriationHeaderFields.tsx` (cascata `service_type_uuid` → `service_uuid`), `CreateOrUpdateAppropriation.tsx`,
+`FinishAppropriation.tsx`,
 `appropriation-form-mapper.ts`, `appropriation-schema.ts` e `appropriation-service.ts`. No app Operação, a Etapa 1 do
 apontamento tem os mesmos dois seletores (FLX-064, 065, 141).

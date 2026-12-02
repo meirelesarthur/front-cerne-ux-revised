@@ -21,6 +21,8 @@ import { useTable } from '@/hooks/useTable';
 
 import { LanguageDate } from '@/@types/language';
 
+import { SERVICE_EXPENSES_ROUTE } from './serviceExpenseRoutes';
+
 interface HeaderTableProps {
   onOpenFilter: () => void;
   filtersApplied: number;
@@ -42,7 +44,7 @@ export function HeaderTable({
   useEffect(() => {
     const selected = table?.getSelectedRowModel()?.rows[0]?.original as any;
     if (selected?.uuid) {
-      navigate(`/cadastros-base/servicos/${selected.uuid}`);
+      navigate(`${SERVICE_EXPENSES_ROUTE}/${selected.uuid}`);
     }
   }, [table?.getSelectedRowModel()?.rows[0]?.original]);
 
@@ -50,7 +52,7 @@ export function HeaderTable({
     <>
       {can('service_create') && (
         <ButtonAdd
-          onClick={() => navigate(`/cadastros-base/servicos/novo`)}
+          onClick={() => navigate(`${SERVICE_EXPENSES_ROUTE}/novo`)}
           languageGB={languageGB}
         />
       )}

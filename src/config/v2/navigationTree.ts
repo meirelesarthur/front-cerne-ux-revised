@@ -553,15 +553,10 @@ export const menuModules: NavModule[] = [
         label: 'Agrícolas',
         icon: 'grain',
         items: [
-          // Operações continua existindo, como era (decisão do dono, 27/11: será alterada depois).
-          {
-            id: 'cad-agr-ope',
-            label: 'Operações',
-            path: '/cadastros-base/operacoes',
-            icon: 'settings-sliders' as IconName,
-          },
-          // Protótipo (27/11, não portar): com ele ligado, "Tipos de Serviço" e "Serviços" entram
-          // junto de "Operações"; "Serviços" ocupa o lugar de "Atividades".
+          // Protótipo (27/11, revisto em 02/12/2026; não portar): com ele ligado, "Tipos de Serviço" e
+          // "Serviços" ocupam o lugar de "Operações" e "Atividades", como no front oficial (decisão do dono
+          // de 02/12: a Operação agrícola virou Tipos de serviço e sai do menu). Sem o protótipo, o menu fica
+          // como estava.
           ...(PURCHASE_ORDER_PROTOTYPE
             ? [
                 {
@@ -573,11 +568,17 @@ export const menuModules: NavModule[] = [
                 {
                   id: 'cad-agr-serv',
                   label: 'Serviços',
-                  path: '/cadastros-base/servicos-agricolas',
+                  path: '/cadastros-base/servicos',
                   icon: 'clipboard-list' as IconName,
                 },
               ]
             : [
+                {
+                  id: 'cad-agr-ope',
+                  label: 'Operações',
+                  path: '/cadastros-base/operacoes',
+                  icon: 'settings-sliders' as IconName,
+                },
                 {
                   id: 'cad-agr-ati',
                   label: 'Atividades',
@@ -767,10 +768,13 @@ export const menuModules: NavModule[] = [
         items: [
           { id: 'cad-ger-cid', label: 'Cidades', path: '/cadastros-base/cidades', icon: 'location' },
           { id: 'cad-ger-est', label: 'Estados', path: '/cadastros-base/estados', icon: 'undo' },
+          // "Despesas de Serviço" (ex-"Serviços", como no front oficial). Com o protótipo, o caminho é o do
+          // oficial (`/cadastros-base/despesas-de-servico`), porque `/cadastros-base/servicos` passa a ser o
+          // cadastro de Serviços (ex-Atividades).
           {
             id: 'cad-ger-svc',
-            label: 'Serviços',
-            path: '/cadastros-base/servicos',
+            label: 'Despesas de Serviço',
+            path: PURCHASE_ORDER_PROTOTYPE ? '/cadastros-base/despesas-de-servico' : '/cadastros-base/servicos',
             icon: 'briefcase',
           }, // NOVO (ServiceExpense-contrato.md §15)
           { id: 'cad-ger-rev', label: 'Estorno', path: '/cadastros-base/estorno', icon: 'transfer' },

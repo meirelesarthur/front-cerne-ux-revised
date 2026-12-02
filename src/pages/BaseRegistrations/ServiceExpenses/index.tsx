@@ -1,8 +1,9 @@
 // src/pages/BaseRegistrations/ServiceExpenses/index.tsx
 // -----------------------------------------------------------------------------
-// Tela de LISTAGEM (grid) de SERVIÇOS — Cadastros Base / Gerais.
-// Rota: /cadastros-base/servicos (guardada por `service_view`, registrada em
-// TASK-FE-133 — este arquivo não mexe em rota/menu).
+// Tela de LISTAGEM (grid) de DESPESAS DE SERVIÇO (ex-"Serviços") — Cadastros Base / Gerais.
+// Rota: `SERVICE_EXPENSES_ROUTE` — /cadastros-base/servicos, ou /cadastros-base/despesas-de-servico
+// com o protótipo ligado, como no front oficial (guardada por `service_view`, registrada em
+// TASK-FE-133).
 //
 // Mirror mecânico de CadastrosBase/Estorno/index.tsx (ServiceExpense-
 // contrato.md v1.1 §15), COM 2 COLUNAS EXTRAS:
@@ -57,6 +58,7 @@ import type {
 
 import { FilterSideServiceExpenses } from './FilterSideServiceExpenses';
 import { HeaderTable } from './HeaderTable';
+import { SERVICE_EXPENSES_ROUTE } from './serviceExpenseRoutes';
 
 import { PageHeader } from '@/components/ui/PageHeader';
 
@@ -226,7 +228,7 @@ export default function ServiceExpensesList() {
               {can('service_edit') && (
                 <Actions.Item
                   icon={<Icon as={FiEdit} />}
-                  onClick={() => navigate(`/cadastros-base/servicos/${row.original.uuid}`)}
+                  onClick={() => navigate(`${SERVICE_EXPENSES_ROUTE}/${row.original.uuid}`)}
                 >
                   {text.list.actions.edit}
                 </Actions.Item>
@@ -319,7 +321,7 @@ export default function ServiceExpensesList() {
             }
             canCreate={filtersApplied === 0 && canCreate}
             createLabel={text.list.emptyState.cta}
-            onCreate={() => navigate('/cadastros-base/servicos/novo')}
+            onCreate={() => navigate(`${SERVICE_EXPENSES_ROUTE}/novo`)}
           />
         </Box>
       </TableProvider>

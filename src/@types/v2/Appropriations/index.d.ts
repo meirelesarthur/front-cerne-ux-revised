@@ -110,8 +110,9 @@ export interface AppropriationListItem {
   description: string | null;
   used_area: number | null;
   area?: AppropriationDescribedRef;
-  activity?: AppropriationNamedRef;
-  operation?: AppropriationNamedRef | null;
+  /** Serviço e Tipo de serviço (ex-`activity`/`operation`, esteira 115 de 25-26/11/2026). */
+  service?: AppropriationNamedRef;
+  service_type?: AppropriationNamedRef | null;
   cultivation?: AppropriationNamedRef | null;
   harvest?: AppropriationDescribedRef | null;
   warehouse_production?: AppropriationDescribedRef | null;
@@ -384,8 +385,8 @@ export interface AppropriationOccurrenceItemPayload {
 export interface AppropriationPayload {
   date: string;
   area_uuid: string;
-  activity_uuid: string;
-  operation_uuid?: string | null;
+  service_uuid: string;
+  service_type_uuid?: string | null;
   warehouse_production_uuid?: string | null;
   cultivation_uuid?: string | null;
   harvest_uuid?: string | null;
@@ -445,8 +446,8 @@ export interface FinishAppropriationHeaderPayload {
   date?: string;
   description?: string | null;
   area_uuid?: string;
-  operation_uuid?: string | null;
-  activity_uuid?: string;
+  service_type_uuid?: string | null;
+  service_uuid?: string;
   used_area?: number | null;
   cultivation_uuid?: string | null;
   harvest_uuid?: string | null;
@@ -676,8 +677,8 @@ export interface AppropriationForm {
    *  `used_area ≤ productive_area`, NUNCA `total_area`), nunca um campo de
    *  payload. */
   area_total: number | null;
-  activity_uuid: Option<string> | null;
-  operation_uuid: Option<string> | null;
+  service_uuid: Option<string> | null;
+  service_type_uuid: Option<string> | null;
   warehouse_production_uuid: Option<string> | null;
   cultivation_uuid: Option<string> | null;
   harvest_uuid: Option<string> | null;

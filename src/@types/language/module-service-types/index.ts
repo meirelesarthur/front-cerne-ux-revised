@@ -1,6 +1,6 @@
 // src/@types/language/module-service-types/index.ts
-// Interface de tradução do PROTÓTIPO de Tipos de serviço e Serviços (27/11/2026, não portar).
-// "Tipos de serviço" é o antigo cadastro de Operações; "Serviços" é o de Atividades.
+// Interface de tradução do PROTÓTIPO de Tipos de serviço e Serviços (27/11/2026, revisto em 02/12/2026;
+// não portar). "Tipos de serviço" é o antigo cadastro de Operações; "Serviços" é o de Atividades.
 // O conteúdo mora em src/constants/languages/{idioma}/languageServiceTypes.ts.
 
 interface ListEmptyState {
@@ -31,6 +31,13 @@ export interface ServiceTypeParamLabels {
   generatesExecution: string;
 }
 
+/** Tipo de custo do Serviço (Custeio, Investimento, À Definir). */
+export interface ServiceCostTypeLabels {
+  costing: string;
+  investment: string;
+  undefined: string;
+}
+
 export interface ModuleServiceTypes {
   serviceType: {
     singularLabel: string;
@@ -42,7 +49,7 @@ export interface ModuleServiceTypes {
         name: string;
         grouper: string;
         order: string;
-        use: string;
+        services: string;
         generatesExecution: string;
         status: string;
         active: string;
@@ -53,6 +60,8 @@ export interface ModuleServiceTypes {
       };
       actions: { edit: string; delete: string };
       emptyState: ListEmptyState;
+      /** Exclusão bloqueada: o tipo tem Serviço ligado. "{name}" e "{count}" são trocados na tela. */
+      deleteBlocked: { title: string; description: string; descriptionOne: string; confirm: string };
     };
     filter: {
       title: string;
@@ -61,8 +70,6 @@ export interface ModuleServiceTypes {
       isEnabled: string;
       isEnabledAll: string;
       enabledOptions: EnabledOptions;
-      use: string;
-      useAll: string;
       grouper: string;
       grouperAll: string;
       generatesExecution: string;
@@ -70,7 +77,6 @@ export interface ModuleServiceTypes {
       yes: string;
       no: string;
     };
-    useOptions: { both: string; agriculture: string; livestock: string };
     form: {
       title: { create: string; edit: string };
       fields: {
@@ -79,7 +85,6 @@ export interface ModuleServiceTypes {
         order: string;
         isEnabled: string;
         grouper: string;
-        use: string;
         minPhotos: string;
         textMin: string;
         textMax: string;
@@ -93,10 +98,11 @@ export interface ModuleServiceTypes {
         execution: string;
         executionHint: string;
         preview: string;
+        services: string;
+        servicesHint: string;
       };
       params: ServiceTypeParamLabels;
       hints: ServiceTypeParamLabels;
-      notApplicable: string;
       executionYes: string;
       executionNo: string;
       preview: {
@@ -120,6 +126,8 @@ export interface ModuleServiceTypes {
         textMin: string;
         textMax: string;
       };
+      /** Serviços ligados ao tipo (só leitura). "{count}" é trocado na tela. */
+      services: { empty: string; count: string; countOne: string; deleteNote: string };
       validation: {
         nameRequired: string;
         nameMaxLength: string;
@@ -132,6 +140,7 @@ export interface ModuleServiceTypes {
   };
   service: {
     singularLabel: string;
+    costTypeOptions: ServiceCostTypeLabels;
     list: {
       pageTitle: string;
       pageSubtitle: string;
@@ -139,11 +148,13 @@ export interface ModuleServiceTypes {
       table: {
         name: string;
         description: string;
-        serviceTypes: string;
+        serviceType: string;
+        vlHectare: string;
+        costType: string;
         status: string;
         active: string;
         inactive: string;
-        noTypes: string;
+        noType: string;
       };
       actions: { edit: string; delete: string };
       emptyState: ListEmptyState;
@@ -154,6 +165,8 @@ export interface ModuleServiceTypes {
       searchPlaceholder: string;
       serviceType: string;
       serviceTypeAll: string;
+      costType: string;
+      costTypeAll: string;
       isEnabled: string;
       isEnabledAll: string;
       enabledOptions: EnabledOptions;
@@ -164,19 +177,20 @@ export interface ModuleServiceTypes {
         name: string;
         description: string;
         isEnabled: string;
-        serviceTypes: string;
+        serviceType: string;
+        vlHectare: string;
+        costType: string;
       };
-      placeholders: { name: string; description: string; serviceTypesSearch: string };
-      serviceTypesHint: string;
-      serviceTypesSelected: string;
-      selectAll: string;
-      deselectAll: string;
-      serviceTypesEmpty: string;
+      placeholders: { name: string; description: string; serviceType: string };
+      serviceTypeHint: string;
       validation: {
         nameRequired: string;
         nameMaxLength: string;
         descriptionMaxLength: string;
-        serviceTypesRequired: string;
+        serviceTypeRequired: string;
+        vlHectareRequired: string;
+        vlHectareNegative: string;
+        typeRequired: string;
       };
     };
   };

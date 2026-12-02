@@ -1,7 +1,7 @@
 // src/pages/CadastrosBase/TiposServico/FilterSideTiposServico.tsx
-// PROTÓTIPO (27/11/2026, não portar) — filtros da lista de Tipos de serviço: busca, uso, agrupador,
-// status e "Gera execução". Mesma casca <FilterSide> e mesma re-hidratação ao abrir do
-// FilterSideOperacoes.tsx.
+// PROTÓTIPO (27/11/2026, revisto em 02/12/2026; não portar) — filtros da lista de Tipos de serviço:
+// busca, agrupador, status e "Gera execução" (o filtro de Uso saiu com o campo, decisão de 02/12/2026).
+// Mesma casca <FilterSide> e mesma re-hidratação ao abrir do FilterSideOperacoes.tsx.
 
 import { useEffect } from 'react';
 
@@ -18,12 +18,10 @@ import { Select } from '@/components/Form/Select';
 import type { FilterModalProps } from '@/@types/filter-modal';
 import type { Option } from '@/@types/option';
 
-import { type ServiceTypeUse } from './serviceTypeParams';
 import { listPrototypeGrouperOptions, type ServiceTypeFilter, serviceTypeQueryKey } from './serviceTypeService';
 
 interface FilterFormValues {
   search?: string;
-  use: Option<ServiceTypeUse> | null;
   grouper_uuid: Option<string> | null;
   is_enabled: Option<string> | null;
   generates_execution: Option<string> | null;
@@ -31,7 +29,6 @@ interface FilterFormValues {
 
 const PRISTINE: FilterFormValues = {
   search: '',
-  use: null,
   grouper_uuid: null,
   is_enabled: null,
   generates_execution: null,
@@ -46,7 +43,6 @@ export function FilterSideTiposServico({
   languageGB,
 }: FilterModalProps<ServiceTypeFilter>) {
   const text = languageGB.serviceTypes.serviceType.filter;
-  const useText = languageGB.serviceTypes.serviceType.useOptions;
 
   const { data: groupers = [] } = useQuery({
     queryKey: [serviceTypeQueryKey.groupers],
@@ -54,11 +50,6 @@ export function FilterSideTiposServico({
     staleTime: Infinity,
   });
 
-  const useOptions: Option<ServiceTypeUse>[] = [
-    { value: 'agricultura', label: useText.agriculture },
-    { value: 'pecuaria', label: useText.livestock },
-    { value: 'ambos', label: useText.both },
-  ];
   const grouperOptions: Option<string>[] = groupers.map((g) => ({ value: g.uuid, label: `${g.code} — ${g.name}` }));
   const enabledOptions: Option<string>[] = [
     { value: 'true', label: text.enabledOptions.active },
@@ -71,7 +62,6 @@ export function FilterSideTiposServico({
 
   const toInternalValues = (raw?: ServiceTypeFilter | null): FilterFormValues => ({
     search: raw?.search ?? '',
-    use: useOptions.find((o) => o.value === raw?.use) ?? null,
     grouper_uuid: raw?.grouper_uuid
       ? { value: raw.grouper_uuid, label: raw.grouper_label ?? raw.grouper_uuid }
       : null,
@@ -87,7 +77,6 @@ export function FilterSideTiposServico({
   function onSubmit(data: FilterFormValues) {
     handleFilterChange({
       search: data.search?.trim() || undefined,
-      use: data.use?.value || undefined,
       grouper_uuid: data.grouper_uuid?.value || undefined,
       // Só para mostrar o nome no filtro depois; nunca vai à API.
       grouper_label: data.grouper_uuid?.label,
@@ -121,14 +110,6 @@ export function FilterSideTiposServico({
           </Text>
 
           <Input label={text.search} placeholder={text.searchPlaceholder} {...register('search')} />
-
-          <Controller
-            name="use"
-            control={control}
-            render={({ field: { name, value, onChange } }) => (
-              <Select label={text.use} placeholder={text.useAll} name={name} value={value} onChange={onChange} options={useOptions} />
-            )}
-          />
 
           <Controller
             name="grouper_uuid"

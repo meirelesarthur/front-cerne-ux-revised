@@ -1,5 +1,5 @@
 // src/constants/languages/languagePtBr/languageServiceTypes.ts
-// Tradução PT-BR do PROTÓTIPO de Tipos de serviço e Serviços (27/11/2026, não portar).
+// Tradução PT-BR do PROTÓTIPO de Tipos de serviço e Serviços (27/11/2026, revisto em 02/12/2026; não portar).
 
 import { ModuleServiceTypes } from '@/@types/language/module-service-types';
 
@@ -14,7 +14,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
         name: 'Nome',
         grouper: 'Agrupador',
         order: 'Ordem',
-        use: 'Uso',
+        services: 'Serviços',
         generatesExecution: 'Gera execução',
         status: 'Status',
         active: 'Ativo',
@@ -31,6 +31,14 @@ export const languageServiceTypes: ModuleServiceTypes = {
         descriptionFiltered: 'Tente ajustar os filtros ou limpar a busca.',
         cta: 'Novo Tipo de Serviço',
       },
+      deleteBlocked: {
+        title: 'Não é possível excluir',
+        description:
+          'O tipo de serviço "{name}" tem {count} serviços ligados. Mude o tipo desses serviços ou exclua-os antes de excluir este tipo.',
+        descriptionOne:
+          'O tipo de serviço "{name}" tem 1 serviço ligado. Mude o tipo desse serviço ou exclua-o antes de excluir este tipo.',
+        confirm: 'Entendi',
+      },
     },
     filter: {
       title: 'Filtrar tipos de serviço',
@@ -39,8 +47,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
       isEnabled: 'Status',
       isEnabledAll: 'Todos',
       enabledOptions: { active: 'Ativo', inactive: 'Inativo' },
-      use: 'Uso',
-      useAll: 'Todos',
       grouper: 'Agrupador',
       grouperAll: 'Todos',
       generatesExecution: 'Gera execução',
@@ -48,7 +54,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
       yes: 'Sim',
       no: 'Não',
     },
-    useOptions: { both: 'Ambos', agriculture: 'Agricultura', livestock: 'Pecuária' },
     form: {
       title: { create: 'Novo Tipo de Serviço', edit: 'Editar Tipo de Serviço' },
       fields: {
@@ -57,7 +62,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
         order: 'Ordem',
         isEnabled: 'Status',
         grouper: 'Agrupador',
-        use: 'Uso',
         minPhotos: 'Mínimo de fotos',
         textMin: 'Texto: mínimo de caracteres',
         textMax: 'Texto: máximo de caracteres',
@@ -75,6 +79,8 @@ export const languageServiceTypes: ModuleServiceTypes = {
         execution: 'Execução',
         executionHint: 'Diz o que acontece quando um serviço deste tipo é comprado por Ordem de compra.',
         preview: 'Como fica o Apontamento',
+        services: 'Serviços deste tipo',
+        servicesHint: 'Para ligar ou desligar um serviço, edite o serviço e escolha o tipo dele.',
       },
       params: {
         requiresHarvest: 'Exige safra',
@@ -91,9 +97,9 @@ export const languageServiceTypes: ModuleServiceTypes = {
         generatesExecution: 'Gera execução',
       },
       hints: {
-        requiresHarvest: 'A safra passa a ser obrigatória no Apontamento.',
-        requiresCultivation: 'A cultura passa a ser obrigatória no Apontamento.',
-        requiresBatch: 'O lote passa a ser obrigatório no Apontamento (pecuária).',
+        requiresHarvest: 'A safra passa a ser obrigatória no Apontamento (serviços de lavoura).',
+        requiresCultivation: 'A cultura passa a ser obrigatória no Apontamento (serviços de lavoura).',
+        requiresBatch: 'O lote passa a ser obrigatório no Apontamento (serviços de pecuária).',
         requiresUsedArea: 'A área utilizada passa a ser obrigatória; sem isso, o campo some do Apontamento.',
         requiredLabor: 'Pede ao menos um lançamento de mão de obra.',
         requiredMachines: 'Pede ao menos um lançamento de máquina.',
@@ -104,7 +110,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
         notifyOnFinish: 'Envia um aviso a alguém quando o Apontamento é concluído.',
         generatesExecution: 'Veja o texto abaixo: o que muda com Sim e com Não.',
       },
-      notApplicable: 'Não se aplica ao uso escolhido.',
       executionYes:
         'Sim: o serviço comprado por Ordem de compra deste tipo gera a execução (Apontamento) quando é recebido.',
       executionNo: 'Não: a Ordem de compra só registra a compra e o custo; nenhuma execução é criada.',
@@ -129,10 +134,16 @@ export const languageServiceTypes: ModuleServiceTypes = {
         textMin: 'Descrição com no mínimo {min} caracteres',
         textMax: 'Descrição com no máximo {max} caracteres',
       },
+      services: {
+        empty: 'Nenhum serviço ligado a este tipo.',
+        count: '{count} serviços ligados',
+        countOne: '1 serviço ligado',
+        deleteNote: 'Enquanto houver serviço ligado, este tipo não pode ser excluído.',
+      },
       validation: {
         nameRequired: 'O nome é obrigatório',
-        nameMaxLength: 'O nome deve ter no máximo 60 caracteres',
-        descriptionMaxLength: 'A descrição deve ter no máximo 120 caracteres',
+        nameMaxLength: 'O nome deve ter no máximo 30 caracteres',
+        descriptionMaxLength: 'A descrição deve ter no máximo 50 caracteres',
         textMaxLessThanMin: 'O máximo de caracteres não pode ser menor que o mínimo',
         minPhotosNegative: 'O mínimo de fotos não pode ser negativo',
         textNegative: 'O número de caracteres não pode ser negativo',
@@ -141,6 +152,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
   },
   service: {
     singularLabel: 'Serviço',
+    costTypeOptions: { costing: 'Custeio', investment: 'Investimento', undefined: 'À Definir' },
     list: {
       pageTitle: 'Serviços',
       pageSubtitle: 'Administre os serviços usados na apropriação de custos.',
@@ -148,11 +160,13 @@ export const languageServiceTypes: ModuleServiceTypes = {
       table: {
         name: 'Nome',
         description: 'Descrição',
-        serviceTypes: 'Tipos de serviço',
+        serviceType: 'Tipo de serviço',
+        vlHectare: 'Valor/Hectare',
+        costType: 'Tipo de custo',
         status: 'Status',
         active: 'Ativo',
         inactive: 'Inativo',
-        noTypes: 'Nenhum',
+        noType: 'Nenhum',
       },
       actions: { edit: 'Editar', delete: 'Excluir' },
       emptyState: {
@@ -169,6 +183,8 @@ export const languageServiceTypes: ModuleServiceTypes = {
       searchPlaceholder: 'Buscar por nome',
       serviceType: 'Tipo de serviço',
       serviceTypeAll: 'Todos',
+      costType: 'Tipo de custo',
+      costTypeAll: 'Todos',
       isEnabled: 'Status',
       isEnabledAll: 'Todos',
       enabledOptions: { active: 'Ativo', inactive: 'Inativo' },
@@ -179,23 +195,24 @@ export const languageServiceTypes: ModuleServiceTypes = {
         name: 'Nome',
         description: 'Descrição',
         isEnabled: 'Status',
-        serviceTypes: 'Tipos de serviço em que aparece',
+        serviceType: 'Tipo de serviço',
+        vlHectare: 'Valor/Hectare',
+        costType: 'Tipo de custo',
       },
       placeholders: {
         name: 'Ex.: Aplicação de herbicida',
         description: 'Descrição opcional do serviço',
-        serviceTypesSearch: 'Buscar tipo de serviço',
+        serviceType: 'Escolha o tipo de serviço',
       },
-      serviceTypesHint: 'Um serviço pode estar em vários tipos de serviço.',
-      serviceTypesSelected: 'Tipos de serviço selecionados',
-      selectAll: 'Marcar todos',
-      deselectAll: 'Desmarcar todos',
-      serviceTypesEmpty: 'Nenhum tipo de serviço encontrado.',
+      serviceTypeHint: 'Cada serviço tem um tipo de serviço; o que o Apontamento pede vem dele.',
       validation: {
         nameRequired: 'O nome é obrigatório',
-        nameMaxLength: 'O nome deve ter no máximo 60 caracteres',
-        descriptionMaxLength: 'A descrição deve ter no máximo 120 caracteres',
-        serviceTypesRequired: 'Escolha ao menos um tipo de serviço',
+        nameMaxLength: 'O nome deve ter no máximo 50 caracteres',
+        descriptionMaxLength: 'A descrição deve ter no máximo 50 caracteres',
+        serviceTypeRequired: 'Escolha o tipo de serviço',
+        vlHectareRequired: 'Informe o valor por hectare',
+        vlHectareNegative: 'O valor por hectare não pode ser negativo',
+        typeRequired: 'Escolha o tipo de custo',
       },
     },
   },

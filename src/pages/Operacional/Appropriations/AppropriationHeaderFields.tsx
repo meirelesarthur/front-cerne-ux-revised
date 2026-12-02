@@ -10,7 +10,7 @@
 // Máscara da Finalização (ratificada pelo dono 2026-08-11, `GAP-BE-655`
 // `## Decisão do Desenvolvedor`, nota 2): readonly = Código (NOVO, só quando
 // `showCode`) + Responsável + Área Total; editável = `date`, `description`,
-// `area_uuid`, `operation_uuid`, `activity_uuid`, `used_area`,
+// `area_uuid`, `service_type_uuid`, `service_uuid`, `used_area`,
 // `cultivation_uuid`, `harvest_uuid` — os MESMOS 8 campos já editáveis em
 // create/edit, sem nenhuma mudança de comportamento aqui.
 // -----------------------------------------------------------------------------
@@ -30,16 +30,16 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import { columnsForm } from '@/constants/coluns-form';
 
-import { listActivities } from '@/services/v2/Activities/activity-service';
 import { listHarvests } from '@/services/v2/Harvests/harvest-service';
-import { listOperations } from '@/services/v2/Operations/operation-service';
+import { listServices } from '@/services/v2/Services/service-service';
+import { listServiceTypes } from '@/services/v2/ServiceTypes/service-type-service';
 
 import type { ResponsePagination } from '@/@types/response-api';
-import type { ActivityListItem } from '@/@types/v2/Activities';
 import type { AppropriationForm as AppropriationFormType } from '@/@types/v2/Appropriations';
 import type { AreaListItem } from '@/@types/v2/BaseRegistrations/areas';
 import type { Harvest } from '@/@types/v2/Harvests';
-import type { OperationListItem } from '@/@types/v2/Operations';
+import type { ServiceListItem } from '@/@types/v2/Services';
+import type { ServiceTypeListItem } from '@/@types/v2/ServiceTypes';
 
 import type {
   Control,
@@ -57,9 +57,9 @@ export interface AppropriationHeaderFieldsProps {
   register: UseFormRegister<AppropriationFormType>;
   canSave: boolean;
   isLoading: boolean;
-  /** Gate de sequência (AP-02) — em CRIAÇÃO, Atividade só habilita após
-   *  Operação escolhida; em EDIÇÃO/Finalização, nunca desabilitar (dados
-   *  históricos podem ter Atividade sem Operação persistida). Mirror EXATO
+  /** Gate de sequência (AP-02) — em CRIAÇÃO, Serviço só habilita após
+   *  Tipo de serviço escolhido; em EDIÇÃO/Finalização, nunca desabilitar (dados
+   *  históricos podem ter Serviço sem Tipo de serviço persistido). Mirror EXATO
    *  do `isEditing` já usado em `CreateOrUpdateAppropriation.tsx`. */
   isEditing: boolean;
   /** "Responsável" — já resolvido pelo caller (CREATE = usuário logado,
@@ -166,22 +166,20 @@ export function AppropriationHeaderFields({
         />
 
         <Controller
-          name="operation_uuid"
+          name="service_type_uuid"
           control={control}
           render={({ field }) => (
             <SelectAsyncPaginate
               name={field.name}
               label={formText.fields.operation}
               placeholder={formText.placeholders.operation}
-              service={listOperations}
-              // `id` numérico embutido na option (OperationResource expõe
-              // id+uuid, Operation-contrato v2.1 D4) — necessário para o
-              // filtro `operation_id` (int) de `listActivities`
-              // (ActivityFilterData::operationId, TASK-FE-601/AP-02).
-              mapOptions={(item: OperationListItem) => ({
+              service={listServiceTypes}
+              // Tipo de serviço (ex-Operação, esteira 115 de 25-26/11/2026): a API
+              // filtra os Serviços pelo `service_type_uuid` (uuid), sem o antigo
+              // `operation_id` numérico — como no front oficial.
+              mapOptions={(item: ServiceTypeListItem) => ({
                 label: item.name,
                 value: item.uuid,
-                id: item.id,
               })}
               findParams={(search: string | { search: string }) => ({
                 search: typeof search === 'string' ? search : search.search,
@@ -189,9 +187,9 @@ export function AppropriationHeaderFields({
               value={field.value ?? undefined}
               onChange={(option: any) => {
                 field.onChange(option ?? null);
-                // CASCATA (AP-02) — trocar a Operação invalida a Atividade
-                // escolhida (pode não pertencer à nova Operação).
-                setValue('activity_uuid', null);
+                // CASCATA (AP-02) — trocar o Tipo de serviço invalida o Serviço
+                // escolhido (pode não pertencer ao novo Tipo).
+                setValue('service_uuid', null);
               }}
               isDisabled={!canSave || isLoading}
               menuPortalTarget={document.body}
@@ -201,38 +199,36 @@ export function AppropriationHeaderFields({
         />
 
         <Controller
-          name="activity_uuid"
+          name="service_uuid"
           control={control}
           render={({ field }) => (
             <SelectAsyncPaginate
               name={field.name}
               label={formText.fields.activity}
               placeholder={formText.placeholders.activity}
-              error={errors.activity_uuid?.message as string | undefined}
-              service={listActivities}
-              mapOptions={(item: ActivityListItem) => ({
+              error={errors.service_uuid?.message as string | undefined}
+              service={listServices}
+              mapOptions={(item: ServiceListItem) => ({
                 label: item.name,
                 value: item.uuid,
               })}
               findParams={(search: string | { search: string }) => ({
                 search: typeof search === 'string' ? search : search.search,
-                // Cascata (AP-02) — Activity-contrato §13/TASK-FE-601: filtro
-                // real do backend é `operation_id` (int, id interno de
-                // `operations`, NÃO uuid). `id` vem embutido na option de
-                // Operação (acima).
-                operation_id: (watch('operation_uuid') as any)?.id,
+                // Cascata (AP-02): só os Serviços do Tipo de serviço escolhido
+                // (`ServiceFilterData::serviceTypeUuid`, como no front oficial).
+                service_type_uuid: (watch('service_type_uuid') as any)?.value,
               })}
-              // Descarta o cache de opções quando a Operação muda — senão o
-              // menu continuaria oferecendo Atividades da Operação anterior.
-              cacheUniqs={[(watch('operation_uuid') as any)?.id]}
+              // Descarta o cache de opções quando o Tipo de serviço muda — senão o
+              // menu continuaria oferecendo Serviços do Tipo anterior.
+              cacheUniqs={[(watch('service_type_uuid') as any)?.value]}
               value={field.value ?? null}
               onChange={(option: any) => field.onChange(option ?? null)}
               isRequired
               // Gate de sequência (AP-02, mirror AP-05/TASK-FE-604): em
-              // CRIAÇÃO, Atividade só habilita após escolher Operação. Em
+              // CRIAÇÃO, Serviço só habilita após escolher o Tipo de serviço. Em
               // EDIÇÃO/Finalização, nunca desabilitar — dados históricos
-              // podem ter Atividade sem Operação persistida.
-              isDisabled={!canSave || isLoading || (!isEditing && !watch('operation_uuid'))}
+              // podem ter Serviço sem Tipo de serviço persistido.
+              isDisabled={!canSave || isLoading || (!isEditing && !watch('service_type_uuid'))}
               menuPortalTarget={document.body}
               menuPosition="fixed"
             />

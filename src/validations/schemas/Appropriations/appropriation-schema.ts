@@ -197,9 +197,9 @@ export const appropriationSchema = (languageGB: LanguageDate) => {
   return yup.object({
     date: fv.date(),
     area_uuid: fv.option(),
-    activity_uuid: fv.option(),
+    service_uuid: fv.option(),
     area_total: yup.number().nullable(),
-    operation_uuid: yup.mixed().nullable(),
+    service_type_uuid: yup.mixed().nullable(),
     warehouse_production_uuid: yup.mixed().nullable(),
     cultivation_uuid: yup.mixed().nullable(),
     harvest_uuid: yup.mixed().nullable(),

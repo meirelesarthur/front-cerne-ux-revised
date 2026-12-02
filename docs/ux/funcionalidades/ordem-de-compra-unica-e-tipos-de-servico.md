@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 02/12/2026 (Onda 5) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 02/12/2026 (Onda 5; Tipos de serviço e Serviços) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu)
@@ -14,20 +14,32 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 
 - **24/11 — Renomeação:** o cadastro atual de **Operações** passa a se chamar **"Tipos de serviço"** e o de
   **Atividades** passa a se chamar **"Serviços"**.
-- **Recomendação (24/11):** muda só o que a pessoa vê (rótulos, menu, títulos, mensagens, web e app). Tabelas, colunas,
-  rotas da API e chaves de permissão (`operations_*`, `activities_*`) continuam com o nome antigo. Relatórios não
-  mudam (regra do repositório). Detalhe no anexo "Mapa de impacto no backend".
-- **26/11 — Tipo de serviço guarda todos os parâmetros:** é ele que diz o que o Apontamento pede (uso, exige safra,
+- ~~**Recomendação (24/11):** muda só o que a pessoa vê (rótulos, menu, títulos, mensagens, web e app). Tabelas,
+  colunas, rotas da API e chaves de permissão (`operations_*`, `activities_*`) continuam com o nome antigo.~~
+  **Superada pela esteira 115 do oficial (25-26/11):** API e front oficiais renomearam tudo (`service_types`,
+  `/service-types`, `service-types_*`; `services`, `/services`, `services_*`); `/operations*` e `/activities*` saíram da
+  API. Relatórios não mudam (regra do repositório). Detalhe em
+  [tipos-de-servico-e-servicos.md](tipos-de-servico-e-servicos.md).
+- **26/11 — Tipo de serviço guarda todos os parâmetros:** é ele que diz o que o Apontamento pede (~~uso,~~ exige safra,
   cultura, lote e área utilizada, lançamentos obrigatórios, gera produção, ocorrência, fotos, texto, assinatura,
   avisar ao concluir) e tem o parâmetro **"Gera execução"**:
   - **Sim:** o serviço comprado por ordem do tipo Serviço gera a execução (Apontamento) ao ser recebido;
   - **Não:** a ordem só registra a compra e o custo.
-- **26/11 — Serviço é só uma descrição simples com situação** (ativo ou inativo), sem parâmetros.
-- ~~**24/11 — Os parâmetros ficam no Serviço.**~~ **Substituída em 26/11** pelas duas regras acima. Como um Serviço
-  pode estar em vários Tipos de serviço (ligação muitos-para-muitos), vale a regra do Tipo de serviço escolhido no par
-  "Tipo de serviço · Serviço".
+  **02/12/2026 (dono):** confirmada — os parâmetros do Apontamento (14, sem o Uso) e o "Gera execução" ficam no Tipo
+  de serviço, o que **substitui
+  o item 4 da DEC-003** ("parâmetros no Serviço"); são **proposta para a API** (o oficial ainda não os tem). O **Uso**
+  saiu do Tipo de serviço, como no oficial, e as regras "uso × campos" deixaram de existir.
+- ~~**26/11 — Serviço é só uma descrição simples com situação** (ativo ou inativo), sem parâmetros.~~ **Substituída em
+  02/12/2026 (dono):** o Serviço tem **um** Tipo de serviço (obrigatório; um Tipo tem N Serviços, como no oficial),
+  **Valor/Hectare** (obrigatório, `>= 0`) e **Tipo de custo** (Custeio, Investimento, À Definir), além de descrição e
+  situação.
+- ~~**24/11 — Os parâmetros ficam no Serviço.**~~ **Substituída em 26/11** pelas regras acima. ~~Como um Serviço pode
+  estar em vários Tipos de serviço (ligação muitos-para-muitos), vale a regra do Tipo de serviço escolhido no par
+  "Tipo de serviço · Serviço".~~ **02/12/2026:** a ligação é 1:N; vale a regra do Tipo de serviço do Serviço.
 - **Apontamento (24/11):** um campo só, chamado **"Serviço"**, que mostra "Tipo de serviço · Serviço" (ex.:
-  "Pulverização · Aplicação de herbicida") e continua enviando `operation_uuid` e `activity_uuid`.
+  "Pulverização · Aplicação de herbicida") ~~e continua enviando `operation_uuid` e `activity_uuid`~~. **02/12/2026:** o
+  Apontamento deste repo já envia e lê `service_type_uuid` e `service_uuid` e mostra "Tipo de serviço" e "Serviço",
+  como o oficial; o campo único continua proposta (com 1:N, o Serviço já diz o Tipo).
 - **24/11 — Nasce um cadastro novo, "Operações"**, usado na **Ordem de compra**: campo obrigatório no cabeçalho, sem
   Atividade, levado à despesa gerada. Não é o cadastro antigo (esse virou "Tipos de serviço"). **01/12/2026:** a
   Operação é a mesma dos documentos fiscais ([operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md));
@@ -373,8 +385,12 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
 ### Tipos de serviço, Serviços e cadastro novo de Operações
 
 - **27/11 (protótipo, não portar):** telas de cadastro de **Tipos de serviço** (com todos os parâmetros e o "Gera
-  execução") e de **Serviços** (só descrição, situação e os tipos em que aparece), com dados de demonstração, em
+  execução") e de **Serviços** (~~só descrição, situação e os tipos em que aparece~~), com dados de demonstração, em
   [tipos-de-servico-e-servicos.md](tipos-de-servico-e-servicos.md).
+- **02/12 (protótipo, não portar; Apontamento real):** decisões do dono de 02/12 e alinhamento com o oficial — Operação
+  agrícola fora do menu e da rota, Serviço com um Tipo, Valor/Hectare e Tipo de custo, Uso fora, caminhos e
+  permissões do oficial, "Despesas de Serviço", exclusão de Tipo com Serviço bloqueada; o Apontamento passa a enviar
+  `service_type_uuid`/`service_uuid` (mesmo doc).
 - Ainda por fazer: o cadastro de verdade (API), o Apontamento lendo os parâmetros e o campo "Serviço" na ordem (ver
   "A fazer" abaixo e o doc acima).
 
@@ -464,7 +480,8 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
 **Ordem de compra do tipo Serviço usa Tipos de serviço e Serviços (decisão de 26/11)**
 
 - [ ] **Ajustar o cadastro de Tipo de serviço e de Serviço.** Tipo de serviço com os parâmetros (anexo "Mapa de
-  impacto no backend"); Serviço só com descrição e situação (decisão de 26/11). Telas e API ainda por fazer.
+  impacto no backend"); ~~Serviço só com descrição e situação (decisão de 26/11)~~ Serviço com um Tipo, Valor/Hectare e
+  Tipo de custo (02/12). Telas no protótipo; API dos parâmetros ainda por fazer.
 - [ ] **Tipo de serviço define se gera execução.** Parâmetro Sim/Não "Gera execução", junto dos demais parâmetros do
   Tipo de serviço: com Sim, o serviço comprado por ordem desse tipo gera a execução no campo (Apontamento) ao ser
   recebido; com Não, a ordem só registra a compra e o custo.
@@ -479,13 +496,15 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
 
 **Tipos de serviço e Serviços (renomeação e parâmetros)**
 
-- [ ] **Front, só rótulos:** "Tipos de serviço" e "Serviços" no menu, nas telas de cadastro e no Apontamento (campo
-  único "Serviço"). Sem mudar API.
-- [ ] **Backend:** colunas de parâmetro em `operations` (ou `operation_settings` 1:1), com o "Gera execução";
-  `activities` só com descrição e situação; devolver os parâmetros na lista de opções e na sincronização do app;
+- [x] ~~**Front, só rótulos:** "Tipos de serviço" e "Serviços" no menu, nas telas de cadastro e no Apontamento.
+  Sem mudar API.~~ Feito no oficial pela esteira 115 (com a API renomeada); neste repo, Apontamento com os campos e
+  rótulos novos em 02/12. O campo único "Serviço" segue proposta.
+- [ ] **Backend:** colunas de parâmetro em ~~`operations`~~ `service_types` (ou tabela 1:1), com o "Gera execução";
+  ~~`activities` só com descrição e situação~~; devolver os parâmetros na lista de opções e na sincronização do app;
   validar no `AppropriationRules` e no `AppropriationSyncHandler`.
-- [ ] **Front:** cadastro de Tipos de serviço com a seção "O que o apontamento pede" e o "Gera execução"; cadastro de
-  Serviços só com descrição e situação; o Apontamento lê os parâmetros do Tipo de serviço escolhido.
+- [ ] **Front:** cadastro de Tipos de serviço com a seção "O que o apontamento pede" e o "Gera execução" (protótipo
+  feito); ~~cadastro de Serviços só com descrição e situação~~; o Apontamento lê os parâmetros do Tipo de serviço
+  escolhido.
 - [ ] **App:** baixar os parâmetros na sincronização e aplicar a mesma regra offline; campo único "Serviço" na Etapa 1
   do apontamento (FLX-064, 065 e 141).
 
@@ -544,7 +563,8 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
     inválido para a fazenda);
   - o campo `classification` da ordem: entender o uso atual antes de decidir se a Operação o substitui.
 - Nome final para evitar o conflito "Serviços" (cadastro) × "Serviço" (tipo da ordem). Sugestão: no cadastro,
-  "Serviços (da fazenda)"; na ordem, "Serviço de terceiro".
+  "Serviços (da fazenda)"; na ordem, "Serviço de terceiro". (02/12: o conflito com Gerais › "Serviços" acabou — ele
+  virou "Despesas de Serviço", como no oficial.)
 - Se Pastagem, Planejamentos, Rateios e Contas a pagar também passam a usar o campo único "Serviço".
 
 ## Registro de edições
@@ -587,6 +607,7 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
 | 01/12/2026 | `5563339` | Onda 2 da reunião de 01/12: Operação no lugar da Categoria na Ordem (avulsa, detalhe, lista e mock); "Produto ou serviço" no lugar dos 11 tipos na Solicitação; Categoria e Prioridade fora da Solicitação. Regras de Categoria riscadas |
 | 02/12/2026 | (este commit) | Onda 5 da reunião de 01/12: aba "Origem" no fim (Cotação com data e comprador); Operação por linha, compra + bonificação do mesmo produto, total financeiro sem a bonificação; parcelas em tabela editável na avulsa com a conferência; recebimento por linha e "Parcialmente recebida"; coluna "Saldo" na lista; OC-0030 de demonstração. Regras antigas riscadas |
 | 02/12/2026 | (commit da Onda 6) | Onda 6 da reunião de 01/12: "Fluxo da ordem de compra" vira "Fluxo de compra" no grupo Parametrizações, com Faixas de cotação e Alçadas de aprovação (doc próprio); tabela fixa de alçada riscada; etiqueta "Bonificação" no `Badge` `info` do kit |
+| 02/12/2026 | (commit de Tipos de serviço e Serviços) | Decisões do dono de 02/12 riscadas nas regras de cadastro (Serviço com um Tipo, Valor/Hectare e Tipo de custo; Uso fora; parâmetros no Tipo substituem o item 4 da DEC-003); recomendação "só rótulos" superada pela esteira 115 do oficial; Apontamento com `service_type_uuid`/`service_uuid`. Detalhe em [tipos-de-servico-e-servicos.md](tipos-de-servico-e-servicos.md) |
 | 02/12/2026 | (commit da Onda 4) | Onda 4 da reunião de 01/12: "Solicitação gera N Ordens" riscada (a Cotação gera as Ordens); a Ordem mostra a Cotação de origem (`quotation`, link "Cotação COT-xxxx"; origem "Da cotação" ou "Avulsas"); etapas por perfil com a Cotação também no Simples e a Ciência depois da Cotação; "Em compra" e "Recebimento" fora da tela única com o protótipo |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
@@ -601,7 +622,7 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
 | Item | Hoje |
 |------|------|
 | Tabelas | `operations` (nome, descrição, agrupador, uso, ordem, ativo) e `activities` (nome, descrição, tipo custeio/investimento/indefinido, uso, valor por hectare, ativo) |
-| Ligação | Muitos-para-muitos pela tabela `operation_activities`: uma atividade pode estar em várias operações |
+| Ligação | ~~Muitos-para-muitos pela tabela `operation_activities`: uma atividade pode estar em várias operações~~ **Desde a esteira 115 (UT-001008): 1:N** — `services.service_type_id`, um Tipo de serviço por Serviço |
 | Uso | `OperationUse` e `ActivityUse`: Ambos, Agricultura, Pecuária |
 | Permissões | `operations_*` (view, create, edit, delete, count, planned) e `activities_*` |
 
@@ -628,12 +649,13 @@ Atividades. `NatureOperation` (natureza da operação fiscal em NF-e/CT-e) é ou
 |--------|-------|---------|
 | Rótulos, menu, títulos, mensagens (web e app) | **Sim** | "Operações" → "Tipos de serviço"; "Atividades" → "Serviços" |
 | Tabelas, colunas e rotas da API (`operations`, `activities`, `operation_id`) | **Não** | São usadas em 20+ tabelas, no app, na sincronização, nos relatórios e na auditoria. Renomear no banco tem alto risco e nenhum ganho para o usuário |
-| Permissões (`operations_*`, `activities_*`) | **Não** (só o rótulo na tela de perfis) | Trocar a chave quebra perfis já configurados |
+| Permissões (`operations_*`, `activities_*`) | ~~**Não** (só o rótulo na tela de perfis)~~ **Mudaram no oficial** (`service-types_*`, `services_*`, esteira 115) | ~~Trocar a chave quebra perfis já configurados~~ |
 | Relatórios | **Não** (regra do repo) | Relatórios e Dashboards não são tocados; registrar a divergência de nome |
 
 **Apontamento:** um campo só, **"Serviço"**, mostrando "Tipo de serviço · Serviço" (ex.: "Pulverização · Aplicação de
-herbicida"), que continua enviando `operation_uuid` e `activity_uuid`. Isso resolve o caso de um serviço que está em
-mais de um tipo de serviço (a ligação é muitos-para-muitos).
+herbicida"), ~~que continua enviando `operation_uuid` e `activity_uuid`. Isso resolve o caso de um serviço que está em
+mais de um tipo de serviço (a ligação é muitos-para-muitos).~~ **02/12/2026:** a API renomeou os campos
+(`service_type_uuid`, `service_uuid`) e a ligação virou 1:N; o Apontamento deste repo já usa os campos novos.
 
 ### Referência do ERP: o que o formulário pede
 
@@ -647,14 +669,15 @@ O ERP de revendas (tela "Tipos de Serviços da Agenda") organiza assim:
   exibe no relatório, atividade gerencial) e limites (mínimo de imagens, mínimo e máximo de caracteres do texto e da
   legenda da imagem).
 
-**Decidido (26/11, substitui a decisão de 24/11):** "Tipo de serviço" (ex-Operação) é o pai e **guarda todos os
-parâmetros**, inclusive se gera ou não execução. "Serviço" (ex-Atividade) é o filho e é **só uma descrição simples
-com situação** (ativo ou inativo), sem parâmetros. Os parâmetros do Tipo de serviço montam o Apontamento, no web e no
+**Decidido (26/11, substitui a decisão de 24/11; confirmado em 02/12):** "Tipo de serviço" (ex-Operação) é o pai e
+**guarda todos os parâmetros**, inclusive se gera ou não execução. "Serviço" (ex-Atividade) é o filho ~~e é **só uma
+descrição simples com situação** (ativo ou inativo), sem parâmetros~~ (02/12: com um Tipo, Valor/Hectare e Tipo de
+custo; sem parâmetros do Apontamento). Os parâmetros do Tipo de serviço montam o Apontamento, no web e no
 app:
 
 | Parâmetro do Tipo de serviço | Efeito no Apontamento | Equivalente no ERP |
 |----------------------|-----------------------|--------------------|
-| Uso (Agricultura, Pecuária, Ambos) | Mostra talhão, cultura e safra ou lote e categoria | Característica |
+| ~~Uso (Agricultura, Pecuária, Ambos)~~ (saiu em 02/12) | ~~Mostra talhão, cultura e safra ou lote e categoria~~ | Característica |
 | Exige safra | Safra obrigatória | Requer safra |
 | Exige cultura | Cultura obrigatória | Requer cultura |
 | Exige lote | Lote obrigatório (pecuária) | — |
@@ -668,23 +691,25 @@ app:
 | Avisar ao concluir | E-mail ou notificação para alguém | Enviar e-mail |
 | **Gera execução** | Sim: o serviço comprado por ordem do tipo Serviço gera a execução (Apontamento) ao ser recebido. Não: a ordem só registra compra e custo | — |
 
-**Serviço (filho):** só **descrição** e **situação** (ativo ou inativo). Nenhum parâmetro.
+**Serviço (filho):** ~~só **descrição** e **situação** (ativo ou inativo).~~ **02/12:** descrição, situação, um Tipo de
+serviço, Valor/Hectare e Tipo de custo. Nenhum parâmetro do Apontamento.
 
 **Por que isso importa:** hoje as regras do formulário estão fixas no código (ex.: área utilizada obrigatória; no app,
 armazém de produção obrigatório). Com os parâmetros no Tipo de serviço, a fazenda configura e o Apontamento se ajusta.
 Isso também resolve o Apontamento pecuário sem um formulário separado.
 
 **O que precisa:**
-- **Backend:** colunas de parâmetro em `operations` (a tabela dos Tipos de serviço) ou tabela `operation_settings`
-  1:1, com o "Gera execução"; `activities` fica só com descrição e situação; devolver os parâmetros na lista de opções
+- **Backend:** colunas de parâmetro em ~~`operations`~~ `service_types` (a tabela dos Tipos de serviço) ou tabela 1:1,
+  com o "Gera execução"; ~~`activities` fica só com descrição e situação~~; devolver os parâmetros na lista de opções
   e na sincronização do app (`AppropriationsPullResource` e recursos de cadastro); validar no `AppropriationRules` e
   no `AppropriationSyncHandler`, para o app offline não gravar o que a API vai recusar.
-- **Front:** tela de cadastro de Tipos de serviço com a seção "O que o apontamento pede" e o "Gera execução"; cadastro
-  de Serviços com só descrição e situação; o formulário do Apontamento lê os parâmetros do Tipo de serviço escolhido.
+- **Front:** tela de cadastro de Tipos de serviço com a seção "O que o apontamento pede" e o "Gera execução"; ~~cadastro
+  de Serviços com só descrição e situação~~; o formulário do Apontamento lê os parâmetros do Tipo de serviço escolhido.
 - **App:** baixar os parâmetros na sincronização e aplicar a mesma regra offline.
 - ~~**Decidido (24/11): os parâmetros ficam no Serviço.**~~ **Substituído em 26/11:** os parâmetros ficam no **Tipo de
-  serviço**. Como um Serviço pode estar em vários Tipos de serviço (muitos-para-muitos em `operation_activities`), a
-  regra que vale é a do Tipo de serviço escolhido no par "Tipo de serviço · Serviço".
+  serviço**. ~~Como um Serviço pode estar em vários Tipos de serviço (muitos-para-muitos em `operation_activities`), a
+  regra que vale é a do Tipo de serviço escolhido no par "Tipo de serviço · Serviço".~~ **02/12:** 1:N; vale a regra
+  do Tipo de serviço do Serviço.
 
 ### Conflitos de nome a resolver
 

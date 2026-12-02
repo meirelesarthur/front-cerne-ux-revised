@@ -1827,13 +1827,13 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
     },
   },
   serviceExpense: {
-    singularLabel: 'Serviço',
-    pluralLabel: 'Serviços',
+    singularLabel: 'Despesa de Serviço',
+    pluralLabel: 'Despesas de Serviço',
     list: {
-      pageTitle: 'Serviços',
+      pageTitle: 'Despesas de Serviço',
       pageSubtitle:
-        'Administre os tipos de serviço utilizados para classificar despesas acessórias de Cobrança e Transferência.',
-      deletedToast: 'Serviço removido com sucesso',
+        'Administre as despesas de serviço utilizadas para classificar despesas acessórias de Cobrança e Transferência.',
+      deletedToast: 'Despesa de serviço removida com sucesso',
       table: {
         description: 'Descrição',
         useKg: 'Usa Kg',
@@ -1848,15 +1848,15 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       },
       actions: { edit: 'Editar', delete: 'Excluir' },
       emptyState: {
-        titleEmpty: 'Nenhum serviço cadastrado.',
-        descriptionEmpty: 'Comece adicionando o primeiro serviço.',
-        titleFiltered: 'Nenhum serviço encontrado.',
+        titleEmpty: 'Nenhuma despesa de serviço cadastrada.',
+        descriptionEmpty: 'Comece adicionando a primeira despesa de serviço.',
+        titleFiltered: 'Nenhuma despesa de serviço encontrada.',
         descriptionFiltered: 'Tente ajustar os filtros ou limpar a busca.',
-        cta: 'Adicionar Serviço',
+        cta: 'Adicionar Despesa de Serviço',
       },
     },
     filter: {
-      title: 'Filtrar serviços',
+      title: 'Filtrar despesas de serviço',
       search: 'Buscar',
       searchPlaceholder: 'Buscar por descrição',
       isEnabled: 'Status',
@@ -1864,10 +1864,10 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       enabledOptions: { active: 'Ativo', inactive: 'Inativo' },
     },
     form: {
-      title: { create: 'Novo Serviço', edit: 'Editar Serviço' },
+      title: { create: 'Nova Despesa de Serviço', edit: 'Editar Despesa de Serviço' },
       subtitle: {
-        create: 'Cadastre um novo tipo de serviço.',
-        edit: 'Atualize os dados do serviço.',
+        create: 'Cadastre uma nova despesa de serviço.',
+        edit: 'Atualize os dados da despesa de serviço.',
       },
       fields: {
         description: 'Descrição',

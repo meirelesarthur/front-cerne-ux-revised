@@ -1,5 +1,5 @@
 // src/constants/languages/languageEnUs/languageServiceTypes.ts
-// EN-US translation of the Service types and Services PROTOTYPE (2026-11-27, do not port).
+// EN-US translation of the Service types and Services PROTOTYPE (2026-11-27, revised 2026-12-02; do not port).
 
 import { ModuleServiceTypes } from '@/@types/language/module-service-types';
 
@@ -14,7 +14,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
         name: 'Name',
         grouper: 'Grouper',
         order: 'Order',
-        use: 'Use',
+        services: 'Services',
         generatesExecution: 'Generates execution',
         status: 'Status',
         active: 'Active',
@@ -31,6 +31,14 @@ export const languageServiceTypes: ModuleServiceTypes = {
         descriptionFiltered: 'Try adjusting the filters or clearing the search.',
         cta: 'New Service Type',
       },
+      deleteBlocked: {
+        title: 'Cannot delete',
+        description:
+          'The service type "{name}" has {count} linked services. Change the type of those services or delete them before deleting this type.',
+        descriptionOne:
+          'The service type "{name}" has 1 linked service. Change the type of that service or delete it before deleting this type.',
+        confirm: 'Got it',
+      },
     },
     filter: {
       title: 'Filter service types',
@@ -39,8 +47,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
       isEnabled: 'Status',
       isEnabledAll: 'All',
       enabledOptions: { active: 'Active', inactive: 'Inactive' },
-      use: 'Use',
-      useAll: 'All',
       grouper: 'Grouper',
       grouperAll: 'All',
       generatesExecution: 'Generates execution',
@@ -48,7 +54,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
       yes: 'Yes',
       no: 'No',
     },
-    useOptions: { both: 'Both', agriculture: 'Agriculture', livestock: 'Livestock' },
     form: {
       title: { create: 'New Service Type', edit: 'Edit Service Type' },
       fields: {
@@ -57,7 +62,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
         order: 'Order',
         isEnabled: 'Status',
         grouper: 'Grouper',
-        use: 'Use',
         minPhotos: 'Minimum photos',
         textMin: 'Text: minimum characters',
         textMax: 'Text: maximum characters',
@@ -75,6 +79,8 @@ export const languageServiceTypes: ModuleServiceTypes = {
         execution: 'Execution',
         executionHint: 'Says what happens when a service of this type is bought through a Purchase order.',
         preview: 'How the Appointment looks',
+        services: 'Services of this type',
+        servicesHint: 'To link or unlink a service, edit the service and choose its type.',
       },
       params: {
         requiresHarvest: 'Requires harvest season',
@@ -91,9 +97,9 @@ export const languageServiceTypes: ModuleServiceTypes = {
         generatesExecution: 'Generates execution',
       },
       hints: {
-        requiresHarvest: 'The harvest season becomes mandatory in the Appointment.',
-        requiresCultivation: 'The crop becomes mandatory in the Appointment.',
-        requiresBatch: 'The batch becomes mandatory in the Appointment (livestock).',
+        requiresHarvest: 'The harvest season becomes mandatory in the Appointment (crop services).',
+        requiresCultivation: 'The crop becomes mandatory in the Appointment (crop services).',
+        requiresBatch: 'The batch becomes mandatory in the Appointment (livestock services).',
         requiresUsedArea: 'The used area becomes mandatory; otherwise the field is hidden from the Appointment.',
         requiredLabor: 'Asks for at least one labor entry.',
         requiredMachines: 'Asks for at least one machine entry.',
@@ -104,7 +110,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
         notifyOnFinish: 'Sends a notice to someone when the Appointment is finished.',
         generatesExecution: 'See the text below: what changes with Yes and with No.',
       },
-      notApplicable: 'Does not apply to the chosen use.',
       executionYes:
         'Yes: a service bought through a Purchase order of this type generates the execution (Appointment) when it is received.',
       executionNo: 'No: the Purchase order only records the purchase and the cost; no execution is created.',
@@ -129,10 +134,16 @@ export const languageServiceTypes: ModuleServiceTypes = {
         textMin: 'Description with at least {min} characters',
         textMax: 'Description with at most {max} characters',
       },
+      services: {
+        empty: 'No service linked to this type.',
+        count: '{count} linked services',
+        countOne: '1 linked service',
+        deleteNote: 'While a service is linked, this type cannot be deleted.',
+      },
       validation: {
         nameRequired: 'Name is required',
-        nameMaxLength: 'Name must have at most 60 characters',
-        descriptionMaxLength: 'Description must have at most 120 characters',
+        nameMaxLength: 'Name must have at most 30 characters',
+        descriptionMaxLength: 'Description must have at most 50 characters',
         textMaxLessThanMin: 'The maximum characters cannot be less than the minimum',
         minPhotosNegative: 'The minimum photos cannot be negative',
         textNegative: 'The number of characters cannot be negative',
@@ -141,6 +152,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
   },
   service: {
     singularLabel: 'Service',
+    costTypeOptions: { costing: 'Costing', investment: 'Investment', undefined: 'To be defined' },
     list: {
       pageTitle: 'Services',
       pageSubtitle: 'Manage the services used in cost allocation.',
@@ -148,11 +160,13 @@ export const languageServiceTypes: ModuleServiceTypes = {
       table: {
         name: 'Name',
         description: 'Description',
-        serviceTypes: 'Service types',
+        serviceType: 'Service type',
+        vlHectare: 'Value/Hectare',
+        costType: 'Cost type',
         status: 'Status',
         active: 'Active',
         inactive: 'Inactive',
-        noTypes: 'None',
+        noType: 'None',
       },
       actions: { edit: 'Edit', delete: 'Delete' },
       emptyState: {
@@ -169,6 +183,8 @@ export const languageServiceTypes: ModuleServiceTypes = {
       searchPlaceholder: 'Search by name',
       serviceType: 'Service type',
       serviceTypeAll: 'All',
+      costType: 'Cost type',
+      costTypeAll: 'All',
       isEnabled: 'Status',
       isEnabledAll: 'All',
       enabledOptions: { active: 'Active', inactive: 'Inactive' },
@@ -179,23 +195,24 @@ export const languageServiceTypes: ModuleServiceTypes = {
         name: 'Name',
         description: 'Description',
         isEnabled: 'Status',
-        serviceTypes: 'Service types where it appears',
+        serviceType: 'Service type',
+        vlHectare: 'Value/Hectare',
+        costType: 'Cost type',
       },
       placeholders: {
         name: 'E.g.: Herbicide application',
         description: 'Optional description of the service',
-        serviceTypesSearch: 'Search service type',
+        serviceType: 'Choose the service type',
       },
-      serviceTypesHint: 'A service can be in several service types.',
-      serviceTypesSelected: 'Selected service types',
-      selectAll: 'Select all',
-      deselectAll: 'Clear all',
-      serviceTypesEmpty: 'No service types found.',
+      serviceTypeHint: 'Each service has one service type; what the Appointment asks for comes from it.',
       validation: {
         nameRequired: 'Name is required',
-        nameMaxLength: 'Name must have at most 60 characters',
-        descriptionMaxLength: 'Description must have at most 120 characters',
-        serviceTypesRequired: 'Choose at least one service type',
+        nameMaxLength: 'Name must have at most 50 characters',
+        descriptionMaxLength: 'Description must have at most 50 characters',
+        serviceTypeRequired: 'Choose the service type',
+        vlHectareRequired: 'Enter the value per hectare',
+        vlHectareNegative: 'The value per hectare cannot be negative',
+        typeRequired: 'Choose the cost type',
       },
     },
   },
