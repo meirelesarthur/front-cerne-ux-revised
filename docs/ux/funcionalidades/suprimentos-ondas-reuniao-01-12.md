@@ -1,9 +1,10 @@
 # Suprimentos — alinhamento da reunião de 01/12 e plano em ondas
 
-Atualizado em 01/12/2026 · Status: proposta + protótipo (Ondas 0, 1, 2 e 3 feitas no front; não portar)
+Atualizado em 02/12/2026 · Status: proposta + protótipo (Ondas 0 a 4 feitas no front; não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (regras de
-26/11 que esta reunião muda), [cotacao-publica-fornecedor.md](cotacao-publica-fornecedor.md) (link público),
+26/11 que esta reunião muda), [cotacao-de-compra.md](cotacao-de-compra.md) (a Cotação como tela própria, Onda 4),
+[cotacao-publica-fornecedor.md](cotacao-publica-fornecedor.md) (link público),
 [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (Onda 0, feita)
 
 > Plano para deixar o protótipo de Suprimentos igual ao que foi combinado na reunião de alinhamento de Suprimentos e
@@ -99,6 +100,12 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   histórico de envios); senha no link público (4 primeiros dígitos do CNPJ/CPF, 5 tentativas); aviso da senha nas
   mensagens; fornecedores de demonstração com CNPJ/CPF e vendedores. "Copiar link" saiu. Detalhe em
   [cotacao-publica-fornecedor.md](cotacao-publica-fornecedor.md).
+- **Onda 4 (01–02/12, protótipo):** a **Cotação** virou entidade e tela própria (menu Suprimentos › Cotações: lista,
+  "Nova cotação" direta e detalhe com envio, mapa e "Finalizar e gerar ordens"); a Solicitação ganhou "Aceitar e
+  cotar" e termina "Convertida em cotação"; "Gerar ordens de compra" saiu da Solicitação; a Ordem mostra a Cotação de
+  origem; a tela única perdeu "Em compra" e "Recebimento"; etapas por perfil nas três telas. Sobras da Onda 2:
+  Prioridade fora das demais listas e da Autorização, filtro de Tipo com Produto/Serviço, sem a linha rosada do
+  Emergencial. Detalhe em "A fazer › Onda 4" e em [cotacao-de-compra.md](cotacao-de-compra.md).
 
 ## Como validar
 
@@ -179,24 +186,78 @@ dependem uma da outra e podem andar juntas.
 - [ ] **Backend:** e-mail por fornecedor (vários contatos, o mesmo link) e o texto do e-mail com a regra da senha.
 - Conferência: abrir `/orcamento/demo-22-4` pede a senha; com a senha certa (7143), a cotação abre.
 
-### Onda 4 — Cotação como etapa e tela própria (a maior; depende da Onda 2)
+### Onda 4 — Cotação como etapa e tela própria (a maior; depende da Onda 2; front feito em 01–02/12)
 
-- [ ] **Front:** menu Suprimentos com três itens: Solicitações de compra, Cotações e Ordens de compra (mais as
-      parametrizações).
-- [ ] **Front:** lista de Cotações (situação, fornecedores convidados, respondidas, menor valor, prazo) e "Nova cotação"
-      sem Solicitação.
-- [ ] **Front:** na Solicitação, a ação do comprador passa a ser "Aceitar e cotar": escolhe os fornecedores, cria a
-      Cotação e encerra a Solicitação ("Convertida em cotação", com link para a Cotação).
-- [ ] **Front:** mover "Gerar ordens de compra" da Solicitação para a Cotação: finalizar a Cotação, escolher o fornecedor
-      de cada item (a partir do mapa de cotações) e gerar uma Ordem por fornecedor, com o preço cotado.
-- [ ] **Front:** a aba Cotações da Solicitação vira um resumo com link para a Cotação. O mapa de cotações e o envio
-      ficam na tela da Cotação.
-- [ ] **Front:** ajustar as visões e situações da tela única de Solicitações (sem "Em compra" e "Recebimento", que
-      passam a ser da Ordem).
-- [ ] **Front:** etapas por perfil (Simples, Padrão, Completo com dupla ciência) mostradas na Solicitação, na Cotação e
-      na Ordem.
-- Conferência: Solicitação 0022 → Aceitar e cotar → Cotação com 5 fornecedores → finalizar → 2 Ordens; a Ordem mostra a
-  Cotação na aba Origem, e a Cotação mostra a Solicitação.
+Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração. Detalhe da tela em
+[cotacao-de-compra.md](cotacao-de-compra.md).
+
+- [x] **Front:** menu Suprimentos com Solicitações de compra, **Cotações** (`adm-sup-cota`,
+      `/administrativo/ordens-de-compra/cotacoes`), Ordens de compra e Fluxo da ordem de compra (a Onda 6 reorganiza as
+      parametrizações). Permissão: `request-quotation_view` ou `request-buy_view` (`QUOTATION_ENTITY_PERMISSIONS`, as que
+      já existem; nenhuma nova).
+- [x] **Front:** lista de Cotações (situação, código, descrição e fazenda, origem — Solicitação com link ou "Direta" —,
+      operação, convidados, respondidas, menor valor com o fornecedor, prazo de resposta), visões Em andamento /
+      Finalizadas / Todas, origem e busca; clique na linha abre o detalhe. "Nova cotação" **sem Solicitação**:
+      descrição, fazenda, Operação (obrigatória), prazo, itens (descrição e quantidade) e fornecedores convidados.
+- [x] **Front:** na Solicitação, "**Aceitar e cotar**" (rodapé, situação 1, 2 ou 11, quem tem `request-quotation_create`):
+      Operação, prazo e fornecedores (vêm marcados os que já estavam na aba Cotações). Nasce a Cotação e a Solicitação
+      termina "**Convertida em cotação**" (situação 9 por baixo, rótulo próprio), com o link para a Cotação na faixa do
+      topo, na aba Cotações e na aba Vínculos; o histórico registra a conversão.
+- [x] **Front:** "Gerar ordens de compra" **saiu da Solicitação** (botão, diálogo `GenerateOrdersDialog`, aba de Ordens
+      geradas, colunas "Em ordem / Sem ordem" e a rota simulada `generate-orders`). Na Cotação, "**Finalizar e gerar
+      ordens**": a partir do mapa, cada item vem com o fornecedor de menor preço (pode trocar entre quem cotou o item, ou
+      deixar sem ordem) e nasce uma Ordem por fornecedor com o **preço cotado**; a Cotação fica Finalizada e lista as
+      Ordens e os itens em ordem. Regra `Cotacoes/prototype/quotationAward.ts` (com teste), que reaproveita o
+      agrupamento de `generateOrders.ts`.
+- [x] **Front:** a aba Cotações da Solicitação convertida vira um **resumo com link** (`ConvertedQuotationCard`); o mapa e o
+      envio ficam na Cotação (a mesma aba de cotações, `RequestQuotationTab`, embutida no detalhe da Cotação).
+- [x] **Front:** tela única de Solicitações **sem "Em compra" e "Recebimento"** com o protótipo
+      (`PROTOTYPE_HIDDEN_VIEWS`, `visiblePurchaseOrderViews(can, prototype)`); os contadores seguem as visões visíveis.
+- [x] **Front:** etapas por perfil na Solicitação, na Cotação e na Ordem (`ProcessStepsBar`; regra `purchaseOrderSteps.ts`
+      com `quotationSteps` e `orderSteps`, com teste). Simples: Pedido → Cotação → Ordem; Padrão: Pedido → Cotação →
+      Aprovação → Ordem; Completo: Pedido → Cotação → **Ciência** → Aprovação → Ordem (dupla ciência depois da cotação).
+      A Ordem avulsa não mostra a faixa.
+- [x] **Front:** a Ordem de compra tem a **Cotação de origem** (`quotation` no `purchaseOrderEntity.ts`, no lugar de
+      `request`): link "Cotação COT-xxxx" no detalhe, coluna "Cotação" na lista, origem "Da cotação" ou "Avulsas". A
+      aba "Origem" é da Onda 5.
+- [x] **Sobras da Onda 2 (protótipo ligado):** Prioridade fora de Meus processos, Cotações antigas, Compras, Rejeitados
+      e do bloco de informações da Autorização (a lista de Autorização não tinha a coluna); filtro de Tipo com só
+      **Produto/Serviço** nas listas (Solicitação, Meus processos, Cotações, Compras, Rejeitados, Autorização e
+      Recebimentos; o mock acha os tipos antigos de cada grupo); a linha do Emergencial (U) **sem o rosado**
+      (`emergencyRowHighlight` devolve nada com o protótipo, fonte única).
+- [x] **Front (mock):** Cotações de demonstração: **COT-0001** (0012, finalizada, gerou a OC-0012-1), **COT-0002**
+      (0013, em análise, 2 respostas com preço por item), **COT-0003** (0014, em análise, 1 de 3) e **COT-0004** (direta,
+      lubrificantes da Boa Vista, 2 de 3). As Solicitações 0012, 0013 e 0014 ficaram "Convertida em cotação"; a **0022**
+      continua "Cotação em andamento" para o roteiro do "Aceitar e cotar".
+- [ ] **Backend:** entidade Cotação (código, situação, origem, Operação, fornecedores convidados e respostas, prazo),
+      "aceitar e cotar" na Solicitação, "finalizar e gerar ordens" com o preço cotado e a origem `quotation_uuid` na
+      Ordem.
+- Conferência (feita no navegador em 02/12): Solicitação 0022 → Aceitar e cotar (5 fornecedores já marcados, Operação)
+  → Cotação COT-0005 com 4 de 5 respostas → Finalizar e gerar ordens → **3 Ordens** com a sugestão de menor preço por
+  item (Sementes Brasil, AgroNutri e Campo Forte; total R$ 82.270,50, o "melhor de cada item" do mapa). A Ordem mostra
+  "Gerada a partir da cotação COT-0005" e o preço cotado (inoculante a R$ 16,90, não os R$ 18,00 da Solicitação); a
+  Cotação mostra a Solicitação 0022. Para dar **2 Ordens**, como dizia a conferência original, troque no diálogo o
+  milho para a AgroNutri (ou o NPK para a AgroNutri). Recarregar a página volta tudo ao inicial.
+
+**Premissas da Onda 4 (revisáveis, a confirmar com o dono)**
+
+- **P4-1 — Registro de apoio da Cotação.** No protótipo, os itens e as respostas dos fornecedores ficam num registro de
+  apoio com uuid de Solicitação, para reaproveitar sem mudança a aba de cotações, o mapa, o envio (Onda 3) e o link
+  público: na Cotação que veio de uma Solicitação é a própria Solicitação; na direta é um registro oculto (não aparece
+  em nenhuma lista). Na API a Cotação terá as suas próprias tabelas.
+- **P4-2 — "Convertida em cotação" é a situação 9 por baixo**, com rótulo próprio, para não criar uma situação nova
+  na API agora (cor verde de encerrada). A API deve ganhar a situação de verdade.
+- **P4-3 — "Em análise"** não é gravada: a Cotação Aberta passa a Em análise quando o primeiro fornecedor responde.
+- **P4-4 — Dupla ciência no Completo = Ciência do gestor + Aprovação, nesta ordem, depois da Cotação.** A reunião
+  disse "dupla ciência depois da cotação"; a leitura aqui é a de dois aprovadores (a Onda 6 liga isso às alçadas).
+  ~~Ciência logo depois do pedido (27/11)~~.
+- **P4-5 — Perfil Simples (pendência 1):** a Cotação existe e é automática — um fornecedor, sem link, sem mínimo, com o
+  valor da Solicitação — e já finaliza gerando a Ordem no "Aceitar e cotar" (conferido com a 0015).
+- **P4-6 — Aprovações e alçadas continuam na Solicitação** nos dados antigos (0012, 0016, 0018, 0021) até a Onda 6;
+  a Cotação ainda não pede aprovação antes de finalizar.
+- **P4-7 — Na Cotação, "Enviar para autorização" some** da aba de cotações (age sobre a Solicitação); o próximo passo é
+  "Finalizar e gerar ordens".
+- **P4-8 — A Ordem leva a Operação da Cotação** (uma por Cotação). Operação por item é da Onda 5.
 
 ### Onda 5 — Ordem de compra (depende da Onda 4)
 
@@ -225,15 +286,18 @@ dependem uma da outra e podem andar juntas.
 
 1. **Perfil Simples × "a Ordem nunca nasce da Solicitação".** A reunião manteve o perfil Simples ("pedido e ordem") e
    disse que a Ordem nunca nasce direto da Solicitação. Recomendação: no Simples, a Cotação existe mas é automática
-   (um fornecedor, sem link e sem mínimo); assim a Ordem sempre tem uma Cotação de origem.
+   (um fornecedor, sem link e sem mínimo); assim a Ordem sempre tem uma Cotação de origem. **Aplicada como premissa na
+   Onda 4 (P4-5), a confirmar.**
 2. **Solicitação: "Produto ou serviço" ou Operação.** A reunião começou dizendo que tudo vira Operação e depois disse
    que a Solicitação não precisa de Operação. Recomendação: a Solicitação só diz produto ou serviço; a Operação entra
    na Cotação. **Aplicada como premissa na Onda 2 (01/12), a confirmar.** Em aberto: o que fazer com Reembolso,
-   Adiantamento e Despesa fixa (hoje só por `?tipo=` ou em pedidos antigos) e com a linha rosada do Emergencial.
+   Adiantamento e Despesa fixa (hoje só por `?tipo=` ou em pedidos antigos). ~~E com a linha rosada do
+   Emergencial~~ — Onda 4 (02/12): a linha deixa de ser destacada com o protótipo, e o filtro de Tipo das listas passa a
+   oferecer só Produto/Serviço.
 3. **Prioridade da Solicitação** (Alta, Média, Baixa). A reunião tirou a urgência da Ordem e disse "acho que em
    nenhuma". Recomendação: tirar também da Solicitação e da lista, e confirmar com o dono. **Aplicada como premissa
-   na Onda 2 (01/12)** no formulário, na lista e no filtro da Solicitação; as outras visões da tela única (Meus
-   processos, Cotações, Compras, Rejeitados) e a Autorização ainda mostram a Prioridade.
+   na Onda 2 (01/12)** no formulário, na lista e no filtro da Solicitação; **na Onda 4 (02/12)** também nas outras
+   visões da tela única (Meus processos, Cotações, Compras, Rejeitados) e no bloco de informações da Autorização.
 4. **Senha do link só no front é fraca.** O link já é público e os 4 dígitos do CNPJ são fáceis de descobrir.
    Recomendação: aceitar para o protótipo e para a primeira versão, com a validação no servidor e limite de tentativas
    (a página já trata o 429). Avaliar uma senha gerada por envio numa fase seguinte.
@@ -250,4 +314,5 @@ dependem uma da outra e podem andar juntas.
 | 01/12/2026 | `36d29f1` | Plano em ondas a partir da reunião de alinhamento de Suprimentos e Fiscal |
 | 01/12/2026 | `56bef00` | Onda 1 feita (SLA escondido com o protótipo, marcação fora de tudo, tela Fluxo sem Categorias e Marcações; botão de copiar link mantido) |
 | 01/12/2026 | (este commit) | Onda 2 feita (Operação na Ordem avulsa, no detalhe e na lista; "Produto ou serviço" na Solicitação; Categoria e Prioridade fora da Solicitação; `operation_uuid` no mock das Ordens) |
-| 01/12/2026 | (este commit) | Onda 3 feita no front (Enviar por fornecedor com WhatsApp, e-mail e histórico; senha no link público; aviso da senha nas mensagens; CNPJ/CPF e vendedores no mock; "Copiar link" removido) |
+| 01/12/2026 | `52b73aa` | Onda 3 feita no front (Enviar por fornecedor com WhatsApp, e-mail e histórico; senha no link público; aviso da senha nas mensagens; CNPJ/CPF e vendedores no mock; "Copiar link" removido) |
+| 02/12/2026 | (este commit) | Onda 4 feita no front (Cotação como entidade e tela própria; "Aceitar e cotar" e "Convertida em cotação"; "Finalizar e gerar ordens" com o preço cotado; Ordem com a Cotação de origem; sem "Em compra" e "Recebimento" na tela única; etapas por perfil nas três telas; sobras da Onda 2) e premissas P4-1 a P4-8 |

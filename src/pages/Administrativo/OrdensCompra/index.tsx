@@ -32,6 +32,7 @@ import { EmbeddedListProvider } from '@/components/EmbeddedList';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ViewSelect } from '@/components/ui/ViewSelect';
 
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 import type { IconName } from '@/design/icons';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -77,7 +78,9 @@ export default function OrdensCompraHub() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const visible = useMemo(() => visiblePurchaseOrderViews(can), [can]);
+  // Onda 4 (01/12/2026): com o protótipo, "Em compra" e "Recebimento" saem (são da Ordem de compra);
+  // os contadores seguem as visões visíveis.
+  const visible = useMemo(() => visiblePurchaseOrderViews(can, PURCHASE_ORDER_PROTOTYPE), [can]);
   const active = resolvePurchaseOrderView(searchParams.get(VIEW_PARAM), visible);
 
   const counts = usePurchaseOrderViewCounts(visible);

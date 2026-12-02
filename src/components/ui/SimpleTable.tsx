@@ -21,9 +21,14 @@ export interface SimpleTableProps {
   columns: SimpleTableColumn[];
   rows: SimpleTableRow[];
   ariaLabel: string;
+  /**
+   * Opcional: clique na linha de dados (não nas de grupo e total) abre o registro — recebe a `key`
+   * da linha. Links dentro da célula devem parar a propagação. Sem ele, nada muda.
+   */
+  onRowClick?: (rowKey: string) => void;
 }
 
-export function SimpleTable({ columns, rows, ariaLabel }: SimpleTableProps) {
+export function SimpleTable({ columns, rows, ariaLabel, onRowClick }: SimpleTableProps) {
   return (
     <Box overflowX="auto" borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="xl" bg="cardBG" boxShadow="cardShadow">
       <ChakraTable.Root size="sm" aria-label={ariaLabel} css={{ '& th, & td': { paddingInline: '12px', paddingBlock: '9px' } }}>
@@ -45,7 +50,14 @@ export function SimpleTable({ columns, rows, ariaLabel }: SimpleTableProps) {
                 </ChakraTable.Cell>
               </ChakraTable.Row>
             ) : (
-              <ChakraTable.Row key={row.key} fontWeight={row.kind === 'total' ? 'semibold' : undefined} borderTopWidth={row.kind === 'total' ? '2px' : undefined}>
+              <ChakraTable.Row
+                key={row.key}
+                fontWeight={row.kind === 'total' ? 'semibold' : undefined}
+                borderTopWidth={row.kind === 'total' ? '2px' : undefined}
+                {...(onRowClick && row.kind !== 'total'
+                  ? { cursor: 'pointer', _hover: { bg: 'semanticNeutral.100' }, onClick: () => onRowClick(row.key) }
+                  : {})}
+              >
                 {columns.map((col) => (
                   <ChakraTable.Cell key={col.key} textAlign={col.align ?? 'left'} fontSize="base" verticalAlign="middle" borderColor="semanticNeutral.200" css={{ fontVariantNumeric: 'tabular-nums' }}>
                     {row.cells[col.key]}

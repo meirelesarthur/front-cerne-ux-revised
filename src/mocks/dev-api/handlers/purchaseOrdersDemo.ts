@@ -19,6 +19,11 @@ import type { MockResult, MockRoute } from '../index';
 
 import { evaluateQuotationUnlock, onlyDigits } from '@/utils/requestQuotationPassword';
 
+import {
+  quotationStatusOf,
+  type QuotationStoredStatus,
+} from '@/pages/Administrativo/Cotacoes/prototype/quotationEntityRules';
+
 import { DEMO_OPERATION, demoOperationRef } from './fiscalOperationsDemo';
 
 const ME = { uuid: '00000000-0000-4000-8000-0000000000aa', name: 'Usuário UX (dev)' };
@@ -131,6 +136,9 @@ const STATUS_LABEL: Record<number, string> = {
   11: 'Analisar Processo',
 };
 
+/** Onda 4 (01/12): a Solicitação aceita pelo comprador termina assim (situação 9 por baixo). */
+const CONVERTED_LABEL = 'Convertida em cotação';
+
 const TYPE_LABEL: Record<string, string> = {
   P: 'Produto',
   S: 'Serviço',
@@ -187,6 +195,8 @@ interface DemoMovement {
   at: string;
   elapsed: string;
   justify?: string;
+  /** Rótulo próprio do protótipo (ex.: "Convertida em cotação", Onda 4); sem ele, o da situação. */
+  label?: string;
 }
 
 interface DemoQuotation {
@@ -242,10 +252,22 @@ interface DemoOrder {
   invoices?: DemoInvoice[];
   /** Situação antes de cancelar/encerrar (para "Reabrir"). */
   previousStatus?: number;
-  /** Protótipo (26/11): Ordens de compra geradas por esta Solicitação, uma por fornecedor. */
+  /**
+   * Registro de APOIO de uma Cotação direta (Onda 4, 01/12): guarda os itens e as respostas dos
+   * fornecedores para reaproveitar a aba de cotações, o mapa e o envio (que trabalham pelo uuid da
+   * Solicitação), mas não aparece em nenhuma lista de Solicitações.
+   */
+  hidden?: boolean;
+  /**
+   * Ordens de compra geradas a partir das respostas deste registro, uma por fornecedor. Desde a
+   * Onda 4 (01/12) quem gera é a COTAÇÃO ("Finalizar e gerar ordens"), com o preço cotado
+   * (`unitPrice`); a Solicitação não mostra mais as Ordens.
+   */
   generated?: {
+    /** Código da Ordem (as novas seguem a numeração das avulsas: OC-0032, OC-0033…). */
+    code?: string;
     provider: keyof typeof PROVIDERS;
-    items: { index: number; quantity: number }[];
+    items: { index: number; quantity: number; unitPrice?: number }[];
     /** Previsão de entrega da ordem (definida na tela da Ordem). */
     forecast?: string;
     date?: string;
@@ -272,7 +294,7 @@ interface DemoApproval {
 
 const LEVEL_1 = 'Encarregado';
 const LEVEL_2 = 'Diretoria — acima de R$ 100.000';
-const LEVEL_SCIENCE = 'Ciência do gestor — logo após o pedido (perfil Completo)';
+const LEVEL_SCIENCE = 'Ciência do gestor — depois da cotação (perfil Completo)';
 
 // A ordem do roteiro é a 0012 (fertilizante, compra efetuada, recebimento em 2 cargas).
 const ORDERS: DemoOrder[] = [
@@ -280,7 +302,8 @@ const ORDERS: DemoOrder[] = [
     n: 12,
     code: '0012',
     type: 'P',
-    status: 7,
+    // Onda 4 (01/12): convertida na Cotação COT-0001, que já gerou a OC-0012-1.
+    status: 9,
     priority: 0,
     date: '2026-11-03',
     description: 'Adubação de plantio — soja safra 26/27',
@@ -291,9 +314,10 @@ const ORDERS: DemoOrder[] = [
     farm: SANTA_RITA,
     duration: '22d 4h',
     forecast: '2026-11-28',
-    // 26/11: esta Solicitação já gerou a sua Ordem (AgroNutri, compra efetuada).
+    // 26/11: a Ordem da AgroNutri (compra efetuada). Onda 4: gerada pela Cotação COT-0001.
     generated: [
       {
+        code: 'OC-0012-1',
         provider: 'agronutri',
         items: [
           { index: 0, quantity: 40 },
@@ -310,10 +334,10 @@ const ORDERS: DemoOrder[] = [
     ],
     movements: [
       { status: 1, user: ANA, at: '2026-11-03T08:12:00', elapsed: '2h' },
-      { status: 2, user: CARLOS, at: '2026-11-03T10:30:00', elapsed: '4d 3h', justify: 'Cotação com 3 fornecedores da região.' },
-      { status: 3, user: CARLOS, at: '2026-11-07T14:05:00', elapsed: '1d 2h' },
-      { status: 6, user: JOAO, at: '2026-11-08T16:40:00', elapsed: '3d', justify: 'Aprovado: menor valor final e prazo de entrega antes do plantio.' },
-      { status: 7, user: CARLOS, at: '2026-11-11T09:15:00', elapsed: '14d 4h', justify: 'Pedido confirmado com a AgroNutri.' },
+      {
+        status: 9, label: CONVERTED_LABEL, user: CARLOS, at: '2026-11-03T10:30:00', elapsed: '—',
+        justify: 'Aceita pelo comprador: virou a cotação COT-0001, com 3 fornecedores da região.',
+      },
     ],
     quotations: [
       { provider: 'agronutri', status: 3, total: 189900, discount: 5220, date: '2026-11-05T11:00:00' },
@@ -352,7 +376,8 @@ const ORDERS: DemoOrder[] = [
     n: 13,
     code: '0013',
     type: 'P',
-    status: 3,
+    // Onda 4 (01/12): convertida na Cotação COT-0002 (em análise, 2 respostas).
+    status: 9,
     priority: 0,
     date: '2026-11-18',
     description: 'Semente de soja — talhões 4 a 9',
@@ -366,26 +391,25 @@ const ORDERS: DemoOrder[] = [
     delivery: { freight_type: 'CIF', place: 'Fazenda Santa Rita — galpão de sementes', needs_unloading: true, note: 'Descarga com empilhadeira (big bags).' },
     movements: [
       { status: 1, user: ME, at: '2026-11-18T07:50:00', elapsed: '1h' },
-      { status: 2, user: CARLOS, at: '2026-11-18T09:00:00', elapsed: '5d' },
-      { status: 3, user: CARLOS, at: '2026-11-23T10:10:00', elapsed: '2d 2h' },
+      {
+        status: 9, label: CONVERTED_LABEL, user: CARLOS, at: '2026-11-18T09:00:00', elapsed: '—',
+        justify: 'Aceita pelo comprador: virou a cotação COT-0002.',
+      },
     ],
+    // Onda 4: preço por item para o mapa e para "Finalizar e gerar ordens" (320 sc).
     quotations: [
-      { provider: 'sementesbrasil', status: 3, total: 108800, discount: 3264, date: '2026-11-20T10:00:00' },
-      { provider: 'cerrado', status: 3, total: 112000, discount: 0, date: '2026-11-21T16:00:00' },
+      { provider: 'sementesbrasil', status: 3, total: 108800, discount: 3264, date: '2026-11-20T10:00:00', prices: [340], freight: 0, deliveryDays: 6, payment: '30 dias' },
+      { provider: 'cerrado', status: 3, total: 112000, discount: 0, date: '2026-11-21T16:00:00', prices: [350], freight: 0, deliveryDays: 4, payment: '30/60 dias' },
     ],
     profile: 'padrao',
-    winner: 'sementesbrasil',
     buyer: CARLOS,
-    approvals: [
-      { level: 1, label: LEVEL_1, user: JOAO, status: 'pending' },
-      { level: 2, label: LEVEL_2, user: MARINA, status: 'pending' },
-    ],
   },
   {
     n: 14,
     code: '0014',
     type: 'P',
-    status: 2,
+    // Onda 4 (01/12): convertida na Cotação COT-0003 (1 resposta de 3).
+    status: 9,
     priority: 1,
     date: '2026-11-21',
     description: 'Diesel S10 — abastecimento do plantio',
@@ -399,10 +423,13 @@ const ORDERS: DemoOrder[] = [
     delivery: { freight_type: 'CIF', place: 'Fazenda Boa Vista — tanque de combustível', carrier: 'Posto Estrada Real', needs_unloading: false },
     movements: [
       { status: 1, user: ANA, at: '2026-11-21T13:00:00', elapsed: '3h' },
-      { status: 2, user: CARLOS, at: '2026-11-21T16:00:00', elapsed: '4d 3h' },
+      {
+        status: 9, label: CONVERTED_LABEL, user: CARLOS, at: '2026-11-21T16:00:00', elapsed: '—',
+        justify: 'Aceita pelo comprador: virou a cotação COT-0003.',
+      },
     ],
     quotations: [
-      { provider: 'postoestrada', status: 3, total: 112860, discount: 900, date: '2026-11-24T08:00:00' },
+      { provider: 'postoestrada', status: 3, total: 112860, discount: 900, date: '2026-11-24T08:00:00', prices: [6.27], freight: 0, deliveryDays: 2, payment: '28 dias' },
       { provider: 'cerrado', status: 2, total: 0 },
       { provider: 'agronutri', status: 1, total: 0 },
     ],
@@ -663,6 +690,42 @@ const ORDERS: DemoOrder[] = [
     buyer: CARLOS,
     parent: 13,
   },
+  // Onda 4 (01/12): registro de APOIO da Cotação direta COT-0004 (sem Solicitação). Não aparece
+  // nas listas de Solicitações; guarda itens e respostas para a aba de cotações, o mapa e o envio.
+  {
+    n: 904,
+    hidden: true,
+    code: 'COT-0004',
+    type: 'P',
+    status: 2,
+    priority: 1,
+    date: '2026-11-26',
+    description: 'Lubrificantes e graxa — oficina da Boa Vista',
+    justification: 'Cotação direta do comprador, sem solicitação: reposição do estoque da oficina.',
+    user: CARLOS,
+    responsible: CARLOS,
+    farm: BOA_VISTA,
+    duration: '',
+    items: [
+      { description: 'Óleo de motor 15W-40 (balde 20 L)', quantity: 12, amount: 5868, product: 'Óleo 15W-40' },
+      { description: 'Óleo hidráulico ISO 68 (balde 20 L)', quantity: 8, amount: 3280, product: 'Óleo hidráulico 68' },
+      { description: 'Graxa de lítio (balde 20 kg)', quantity: 4, amount: 2080, product: 'Graxa de lítio' },
+    ],
+    movements: [{ status: 2, user: CARLOS, at: '2026-11-26T09:00:00', elapsed: '' }],
+    quotations: [
+      {
+        provider: 'postoestrada', status: 3, total: 9108, discount: 0, date: '2026-11-27T10:15:00',
+        prices: [489, 405, null], unavailable: [false, false, true], freight: 0, deliveryDays: 3, payment: '28 dias',
+      },
+      {
+        provider: 'tratormaq', status: 3, total: 11304, discount: 150, date: '2026-11-27T15:40:00',
+        prices: [505, 398, 515], freight: 120, deliveryDays: 5, payment: '30 dias',
+      },
+      { provider: 'cerrado', status: 2, total: 0 },
+    ],
+    profile: 'padrao',
+    buyer: CARLOS,
+  },
 ];
 
 const uuidOf = (n: number) => `0000d3e0-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -687,8 +750,13 @@ function listItem(o: DemoOrder) {
     type: o.type,
     type_label: TYPE_LABEL[o.type],
     status: o.status,
-    // Protótipo: "Recebimento parcial" como rótulo da situação 7 com saldo.
-    status_label: isPartial(o) ? 'Recebimento parcial' : STATUS_LABEL[o.status],
+    // Protótipo: "Recebimento parcial" como rótulo da situação 7 com saldo; Onda 4: a
+    // Solicitação aceita pelo comprador fica "Convertida em cotação".
+    status_label: quotationOfRequest(o)
+      ? CONVERTED_LABEL
+      : isPartial(o)
+        ? 'Recebimento parcial'
+        : STATUS_LABEL[o.status],
     receipt_partial: isPartial(o),
     priority: o.priority,
     priority_label: PRIORITY_LABEL[o.priority],
@@ -770,7 +838,7 @@ function detail(o: DemoOrder) {
     movements: o.movements.map((m, index) => ({
       uuid: `${uuidOf(o.n)}-m${index}`,
       status: m.status,
-      status_label: STATUS_LABEL[m.status],
+      status_label: m.label ?? STATUS_LABEL[m.status],
       justify: m.justify ?? null,
       user: m.user,
       elapsed_label: m.elapsed,
@@ -792,16 +860,12 @@ function detail(o: DemoOrder) {
     })),
     quotation_justification: null,
     children: children.map((c) => ({ uuid: uuidOf(c.n), code: c.code, justification: c.justification })),
-    // Protótipo (26/11): Ordens de compra geradas por esta Solicitação e os fornecedores possíveis.
-    generated_orders: (o.generated ?? []).map((g, index) => ({
-      uuid: `${uuidOf(o.n)}-oc${index + 1}`,
-      code: `OC-${o.code}-${index + 1}`,
-      provider: { uuid: PROVIDERS[g.provider].uuid, name: PROVIDERS[g.provider].name },
-      status_label: STATUS_LABEL[g.status ?? 6],
-      delivery_forecast: g.forecast ?? null, // definida na tela da Ordem, com o fornecedor
-      items: g.items.map((row) => ({ request_item_uuid: `${uuidOf(o.n)}-i${row.index}`, quantity: row.quantity })),
-    })),
-    provider_options: Object.values(PROVIDERS).map((p) => ({ uuid: p.uuid, name: p.name })),
+    // Onda 4 (01/12): a Cotação em que a Solicitação foi convertida (a Solicitação não mostra
+    // mais as Ordens: cada tela mostra só o passo anterior, e a Cotação mostra as Ordens).
+    converted_quotation: (() => {
+      const q = quotationOfRequest(o);
+      return q ? { uuid: quotationUuid(q), code: quotationCode(q), status: quotationStatus(q) } : null;
+    })(),
   };
 }
 
@@ -864,13 +928,20 @@ function paginate(rows: unknown[], params: Record<string, any>) {
   };
 }
 
+// Onda 4 (01/12, sobra da Onda 2): o filtro de Tipo oferece só Produto (P) e Serviço (S); cada um
+// acha também os tipos antigos do mesmo grupo (mesma regra de `Solicitacao/prototype/requestItemKind.ts`).
+const TYPE_GROUP: Record<string, string[]> = {
+  P: ['P', 'U', 'F'],
+  S: ['S', 'D', 'C', 'E', 'M'],
+};
+
 function applyFilters(orders: DemoOrder[], params: Record<string, any>) {
   const search = String(params.search ?? '').trim().toLowerCase();
   const status = params.status !== undefined && params.status !== '' ? Number(params.status) : undefined;
   return orders
     .filter((o) => !search || `${o.code} ${o.description} ${o.justification}`.toLowerCase().includes(search))
     .filter((o) => status === undefined || o.status === status)
-    .filter((o) => !params.type || o.type === params.type)
+    .filter((o) => !params.type || (TYPE_GROUP[params.type] ?? [params.type]).includes(o.type))
     .filter((o) => !params.date_from || o.date >= String(params.date_from).slice(0, 10))
     .filter((o) => !params.date_to || o.date <= String(params.date_to).slice(0, 10));
 }
@@ -883,7 +954,8 @@ function listRoute(pattern: RegExp, scopeFilter: (o: DemoOrder, params: Record<s
     pattern,
     handler: ({ params }) =>
       paginate(
-        applyFilters(ORDERS.filter((o) => scopeFilter(o, params)), params)
+        // Registro de apoio da Cotação direta (Onda 4) não é Solicitação: fica fora das listas.
+        applyFilters(ORDERS.filter((o) => !o.hidden && scopeFilter(o, params)), params)
           .sort(newestFirst)
           .map(listItem),
         params
@@ -992,19 +1064,68 @@ const actionRoutes: MockRoute[] = [
     });
     addMovement(o, o.status, `Ordem reaberta: ${body.justify ?? ''}`);
   }),
-  // Gerar ordens (26/11): uma Ordem de compra por fornecedor; a Solicitação continua viva.
-  actionRoute('generate-orders', (o, body) => {
-    const byUuid = Object.entries(PROVIDERS) as [keyof typeof PROVIDERS, (typeof PROVIDERS)[keyof typeof PROVIDERS]][];
-    (body.orders ?? []).forEach((order: { provider_uuid: string; items: { item_uuid: string; quantity: number }[] }) => {
-      const provider = byUuid.find(([, p]) => p.uuid === order.provider_uuid)?.[0];
-      if (!provider) return;
-      const items = order.items
-        .map((row) => ({ index: itemIndex(o, row.item_uuid), quantity: Number(row.quantity) }))
-        .filter((row) => row.index >= 0 && row.quantity > 0);
-      if (items.length)
-        o.generated = [...(o.generated ?? []), { provider, items, date: new Date().toISOString().slice(0, 10) }];
+  // ~~Gerar ordens (26/11) na Solicitação~~ — saiu na Onda 4 (01/12): quem gera as Ordens é a
+  // Cotação ("Finalizar e gerar ordens", rota `/prototype/quotations/{uuid}/finish`).
+  //
+  // "Aceitar e cotar" (Onda 4): o comprador escolhe os fornecedores e a Operação; nasce a Cotação
+  // e a Solicitação termina "Convertida em cotação". As respostas de demonstração dos fornecedores
+  // escolhidos ficam (para dar para finalizar na apresentação); fornecedor novo nasce "Aguardando".
+  // Perfil Simples: Cotação automática — um fornecedor, sem link e sem mínimo; a resposta leva o
+  // valor da própria Solicitação e a Cotação já finaliza, gerando a Ordem.
+  actionRoute('accept-and-quote', (o, body) => {
+    if (quotationOfRequest(o)) return;
+    const keys = Object.keys(PROVIDERS) as (keyof typeof PROVIDERS)[];
+    const chosen = (Array.isArray(body.provider_uuids) ? body.provider_uuids : [])
+      .map((uuid: string) => keys.find((key) => PROVIDERS[key].uuid === uuid))
+      .filter(Boolean) as (keyof typeof PROVIDERS)[];
+    if (chosen.length === 0) return;
+    const simple = (o.profile ?? 'padrao') === 'simples';
+    const invited = simple ? chosen.slice(0, 1) : chosen;
+    // Mantém a ordem das respostas que já existem (o link `demo-22-4` continua valendo) e junta as novas.
+    const kept = (o.quotations ?? []).filter((q) => invited.includes(q.provider));
+    const added = invited
+      .filter((key) => !kept.some((q) => q.provider === key))
+      .map((provider): DemoQuotation => ({ provider, status: 1, total: 0 }));
+    o.quotations = [...kept, ...added];
+    if (simple) {
+      const q = o.quotations[0];
+      q.status = 3;
+      q.date = new Date().toISOString();
+      q.prices = o.items.map((item) => (item.quantity ? item.amount / item.quantity : item.amount));
+      q.total = o.items.reduce((sum, item) => sum + item.amount, 0);
+      q.discount = 0;
+    }
+    const quotation: DemoQuotationEntity = {
+      n: QUOTATIONS.reduce((max, q) => Math.max(max, q.n), 0) + 1,
+      stored: 'aberta',
+      support: o.n,
+      origin: o.n,
+      date: new Date().toISOString().slice(0, 10),
+      deadline: body.deadline || undefined,
+      buyer: ME,
+      operation_uuid: body.operation_uuid ?? REQUEST_OPERATION[o.code] ?? null,
+    };
+    QUOTATIONS.push(quotation);
+    o.status = 9;
+    o.movements.push({
+      status: 9,
+      label: CONVERTED_LABEL,
+      user: ME,
+      at: new Date().toISOString(),
+      elapsed: '',
+      justify: `Aceita pelo comprador: virou a cotação ${quotationCode(quotation)}${simple ? ' (automática, perfil Simples)' : ''}.`,
     });
-    addMovement(o, o.status, `Ordens de compra geradas: ${(body.orders ?? []).length}.`);
+    if (simple) {
+      // Cotação automática: finaliza na hora, com uma Ordem do único fornecedor ao preço da Solicitação.
+      finishQuotation(quotation, [
+        {
+          provider: invited[0],
+          items: o.items
+            .map((item, index) => ({ index, quantity: item.quantity ?? 0, unitPrice: o.quotations![0].prices![index] ?? 0 }))
+            .filter((row) => row.quantity > 0),
+        },
+      ]);
+    }
   }),
 ];
 
@@ -1041,7 +1162,8 @@ interface DemoPurchaseOrder {
   farm: { uuid: string; description: string };
   /** Onde o estado da ordem fica gravado (a ordem avulsa ou a entrada em `generated`). */
   target: DemoPurchaseOrderState;
-  request?: DemoOrder;
+  /** Onda 4 (01/12): a Cotação de origem; sem ela, a Ordem é avulsa. */
+  quotation?: DemoQuotationEntity;
   delivery?: DemoDelivery;
   payment?: DemoPayment;
   /**
@@ -1121,32 +1243,46 @@ const STANDALONE_ORDERS: DemoStandaloneOrder[] = [
 function purchaseOrders(): DemoPurchaseOrder[] {
   const standalone = STANDALONE_ORDERS.map((po) => ({ ...po, target: po }));
   const generated = ORDERS.flatMap((o) =>
-    (o.generated ?? []).map((g, index) => ({
-      uuid: `${uuidOf(o.n)}-oc${index + 1}`,
-      code: `OC-${o.code}-${index + 1}`,
-      provider: g.provider,
-      date: g.date ?? o.date,
-      farm: o.farm,
-      target: g,
-      request: o,
-      // Entrega e pagamento combinados com o fornecedor; na demonstração, os da Solicitação
-      // vão para a 1ª ordem (a 0012 tem uma só).
-      delivery: o.delivery,
-      payment: index === 0 ? o.payment : undefined,
-      operation_uuid: REQUEST_OPERATION[o.code] ?? null,
-      items: g.items.map((row) => {
-        const item = o.items[row.index];
-        return {
-          description: item.description,
-          product: item.product,
-          quantity: row.quantity,
-          unitPrice: item.quantity ? item.amount / item.quantity : item.amount,
-          requestItemUuid: `${uuidOf(o.n)}-i${row.index}`,
-        };
-      }),
-    }))
+    (o.generated ?? []).map((g, index) => {
+      // Onda 4: a Ordem vem da Cotação que usa este registro (a própria Solicitação ou o apoio da direta).
+      const quotation = quotationOfSupport(o);
+      return {
+        uuid: `${uuidOf(o.n)}-oc${index + 1}`,
+        code: g.code ?? `OC-${o.code}-${index + 1}`,
+        provider: g.provider,
+        date: g.date ?? o.date,
+        farm: o.farm,
+        target: g,
+        quotation,
+        // Entrega e pagamento combinados com o fornecedor; na demonstração, os da Solicitação
+        // vão para a 1ª ordem (a 0012 tem uma só).
+        delivery: o.delivery,
+        payment: index === 0 ? o.payment : undefined,
+        operation_uuid: quotation?.operation_uuid ?? REQUEST_OPERATION[o.code] ?? null,
+        items: g.items.map((row) => {
+          const item = o.items[row.index];
+          return {
+            description: item.description,
+            product: item.product,
+            quantity: row.quantity,
+            // Onda 4: o PREÇO COTADO pelo fornecedor; sem ele (dado antigo), o valor da Solicitação.
+            unitPrice: row.unitPrice ?? (item.quantity ? item.amount / item.quantity : item.amount),
+            requestItemUuid: `${uuidOf(o.n)}-i${row.index}`,
+          };
+        }),
+      };
+    })
   );
   return [...generated, ...standalone];
+}
+
+/** Próximo número de Ordem (OC-0032, OC-0033…): avulsas e geradas pela Cotação usam a mesma sequência. */
+function nextOrderNumber() {
+  const used = purchaseOrders()
+    .map((po) => /^OC-(\d{4})$/.exec(po.code)?.[1])
+    .filter(Boolean)
+    .map(Number);
+  return Math.max(31, ...used) + 1;
 }
 
 const poStatus = (po: DemoPurchaseOrder) => po.target.status ?? 6;
@@ -1163,9 +1299,9 @@ function purchaseOrderSummary(po: DemoPurchaseOrder) {
     date: po.date,
     farm: po.farm,
     delivery_forecast: po.target.forecast ?? null,
-    request: po.request
-      ? { uuid: uuidOf(po.request.n), code: po.request.code, description: po.request.description }
-      : null,
+    // Onda 4 (01/12): a Ordem mostra só a Cotação de onde veio (não a Solicitação); `null` = avulsa.
+    quotation: po.quotation ? { uuid: quotationUuid(po.quotation), code: quotationCode(po.quotation) } : null,
+    flow_profile: po.quotation ? supportOf(po.quotation)?.profile ?? 'padrao' : 'padrao',
     operation: demoOperationRef(po.operation_uuid),
     items_count: po.items.length,
     total: po.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
@@ -1240,7 +1376,7 @@ const purchaseOrderRoutes: MockRoute[] = [
       );
       const farm = [SANTA_RITA, BOA_VISTA].find((f) => f.uuid === input.farm_uuid);
       if (!provider || !farm) return { status: 422, body: null };
-      const next = 32 + STANDALONE_ORDERS.filter((po) => po.uuid.startsWith('demo-oc-nova-')).length;
+      const next = nextOrderNumber();
       const order: DemoStandaloneOrder = {
         uuid: `demo-oc-nova-${String(next).padStart(4, '0')}`,
         code: `OC-${String(next).padStart(4, '0')}`,
@@ -1318,6 +1454,252 @@ const purchaseOrderRoutes: MockRoute[] = [
     method: 'get',
     pattern: /^\/prototype\/purchase-orders$/,
     handler: () => ({ body: purchaseOrders().map(purchaseOrderSummary) }),
+  },
+];
+
+// ---------------------------------------------------------------------------
+// ONDA 4 (01/12/2026): a COTAÇÃO como entidade própria, entre a Solicitação e
+// a Ordem. Nasce do "Aceitar e cotar" da Solicitação ou direta (sem
+// Solicitação). Itens e respostas dos fornecedores ficam num registro de APOIO
+// (`support`, um `DemoOrder`): a própria Solicitação, quando a Cotação veio
+// dela, ou um registro oculto (`hidden`), na direta. Assim a aba de cotações,
+// o mapa, o envio e o link público continuam funcionando pelo uuid do registro.
+// "Finalizar e gerar ordens" grava as Ordens em `support.generated`, com o
+// preço cotado. Rotas `/prototype/quotations*` só existem aqui.
+// ---------------------------------------------------------------------------
+
+interface DemoQuotationEntity {
+  /** Número da Cotação (COT-0001…). */
+  n: number;
+  /** Gravado; "Em análise" sai das respostas (`quotationStatusOf`). */
+  stored: QuotationStoredStatus;
+  /** `DemoOrder.n` do registro de apoio (itens e respostas). */
+  support: number;
+  /** Solicitação de origem (`DemoOrder.n`); sem ela, Cotação direta. */
+  origin?: number;
+  date: string;
+  /** Prazo para os fornecedores responderem. */
+  deadline?: string;
+  buyer: { uuid: string; name: string };
+  /** Operação (a mesma da Onda 2), obrigatória na Cotação. */
+  operation_uuid: string | null;
+  finishedAt?: string;
+}
+
+const QUOTATIONS: DemoQuotationEntity[] = [
+  // 0012: finalizada, gerou a OC-0012-1 (AgroNutri).
+  {
+    n: 1, stored: 'finalizada', support: 12, origin: 12, date: '2026-11-03', deadline: '2026-11-06',
+    buyer: CARLOS, operation_uuid: DEMO_OPERATION.fertilizantes, finishedAt: '2026-11-10T09:00:00',
+  },
+  // 0013: em análise (2 respostas, preço por item) — dá para finalizar.
+  { n: 2, stored: 'aberta', support: 13, origin: 13, date: '2026-11-18', deadline: '2026-11-22', buyer: CARLOS, operation_uuid: DEMO_OPERATION.sementes },
+  // 0014: em análise com 1 resposta de 3.
+  { n: 3, stored: 'aberta', support: 14, origin: 14, date: '2026-11-21', deadline: '2026-11-28', buyer: CARLOS, operation_uuid: DEMO_OPERATION.combustiveis },
+  // Direta (sem Solicitação): lubrificantes da oficina; registro de apoio oculto 904.
+  { n: 4, stored: 'aberta', support: 904, date: '2026-11-26', deadline: '2026-12-03', buyer: CARLOS, operation_uuid: DEMO_OPERATION.combustiveis },
+];
+
+const pad4 = (n: number) => String(n).padStart(4, '0');
+const quotationCode = (q: DemoQuotationEntity) => `COT-${pad4(q.n)}`;
+const quotationUuid = (q: DemoQuotationEntity) => `demo-cot-${pad4(q.n)}`;
+const supportOf = (q: DemoQuotationEntity) => ORDERS.find((o) => o.n === q.support);
+const quotationOfRequest = (o: DemoOrder) => QUOTATIONS.find((q) => q.origin === o.n);
+const quotationOfSupport = (o: DemoOrder) => QUOTATIONS.find((q) => q.support === o.n);
+const answeredOf = (q: DemoQuotationEntity) => (supportOf(q)?.quotations ?? []).filter((r) => r.status === 3).length;
+const quotationStatus = (q: DemoQuotationEntity) => quotationStatusOf(q.stored, answeredOf(q));
+
+/** Grava as Ordens da Cotação (uma por fornecedor, preço cotado) e a finaliza. */
+function finishQuotation(
+  q: DemoQuotationEntity,
+  orders: { provider: keyof typeof PROVIDERS; items: { index: number; quantity: number; unitPrice: number }[] }[]
+) {
+  const support = supportOf(q);
+  if (!support) return;
+  orders
+    .filter((order) => order.items.length > 0)
+    .forEach((order) => {
+      support.generated = [
+        ...(support.generated ?? []),
+        {
+          code: `OC-${pad4(nextOrderNumber())}`,
+          provider: order.provider,
+          items: order.items,
+          date: new Date().toISOString().slice(0, 10),
+          status: 6,
+        },
+      ];
+    });
+  q.stored = 'finalizada';
+  q.finishedAt = new Date().toISOString();
+}
+
+function quotationSummary(q: DemoQuotationEntity) {
+  const support = supportOf(q);
+  const origin = q.origin ? ORDERS.find((o) => o.n === q.origin) : undefined;
+  const responses = support?.quotations ?? [];
+  const received = responses.filter((r) => r.status === 3);
+  const lowest = received
+    .map((r) => ({ value: r.total - (r.discount ?? 0), provider: PROVIDERS[r.provider].name }))
+    .sort((a, b) => a.value - b.value)[0];
+  return {
+    uuid: quotationUuid(q),
+    code: quotationCode(q),
+    status: quotationStatus(q),
+    description: support?.description ?? '',
+    origin: origin ? { uuid: uuidOf(origin.n), code: origin.code, description: origin.description } : null,
+    farm: support?.farm ?? SANTA_RITA,
+    buyer: q.buyer,
+    operation: demoOperationRef(q.operation_uuid),
+    date: q.date,
+    deadline: q.deadline ?? null,
+    invited: responses.length,
+    answered: received.length,
+    lowest: lowest ?? null,
+    orders_count: (support?.generated ?? []).length,
+    flow_profile: support?.profile ?? 'padrao',
+  };
+}
+
+function quotationDetail(q: DemoQuotationEntity) {
+  const support = supportOf(q)!;
+  const orders = purchaseOrders().filter((po) => po.quotation === q);
+  return {
+    ...quotationSummary(q),
+    // A aba de cotações, o mapa e o envio trabalham pelo uuid do registro de apoio.
+    support_uuid: uuidOf(support.n),
+    finished_at: q.finishedAt ?? null,
+    items: support.items.map((item, index) => ({
+      uuid: `${uuidOf(support.n)}-i${index}`,
+      product: item.product ?? null,
+      description: item.description,
+      quantity: item.quantity ?? 0,
+    })),
+    orders: orders.map((po) => {
+      const summary = purchaseOrderSummary(po);
+      return {
+        uuid: summary.uuid,
+        code: summary.code,
+        provider: summary.provider,
+        status: summary.status,
+        status_label: summary.status_label,
+        delivery_forecast: summary.delivery_forecast,
+        total: summary.total,
+        items: po.items.map((item) => ({ request_item_uuid: item.requestItemUuid ?? '', quantity: item.quantity })),
+      };
+    }),
+  };
+}
+
+const quotationByUuid = (uuid: string) => QUOTATIONS.find((q) => quotationUuid(q) === uuid);
+
+const quotationEntityRoutes: MockRoute[] = [
+  // Finalizar e gerar ordens: `{ orders: [{ quotation_uuid, items: [{ item_uuid, quantity, unit_price }] }] }`.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/quotations\/([^/]+)\/finish$/,
+    handler: ({ match, body }) => {
+      const q = quotationByUuid(match[1]);
+      const support = q ? supportOf(q) : undefined;
+      if (!q || !support) return { status: 404, body: null };
+      if (!['aberta', 'em_analise'].includes(quotationStatus(q))) {
+        return { status: 422, body: null, asError: true, message: 'Cotação já encerrada.' };
+      }
+      const input = parseBody(body);
+      const orders = (Array.isArray(input.orders) ? input.orders : [])
+        .map((order: { quotation_uuid: string; items: { item_uuid: string; quantity: number; unit_price: number }[] }) => {
+          const index = (support.quotations ?? []).findIndex((_r, i) => `${uuidOf(support.n)}-q${i}` === order.quotation_uuid);
+          const response = support.quotations?.[index];
+          if (!response) return null;
+          return {
+            provider: response.provider,
+            items: (order.items ?? [])
+              .map((row) => ({ index: itemIndex(support, row.item_uuid), quantity: Number(row.quantity), unitPrice: Number(row.unit_price) }))
+              .filter((row) => row.index >= 0 && row.quantity > 0),
+          };
+        })
+        .filter(Boolean) as Parameters<typeof finishQuotation>[1];
+      if (!orders.some((order) => order.items.length > 0)) {
+        return { status: 422, body: null, asError: true, message: 'Escolha o fornecedor de ao menos um item.' };
+      }
+      finishQuotation(q, orders);
+      return { body: quotationDetail(q) };
+    },
+  },
+  // Cotação direta (sem Solicitação): `{ description, farm_uuid, operation_uuid, deadline, provider_uuids, items: [{ description, quantity }] }`.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/quotations$/,
+    handler: ({ body }) => {
+      const input = parseBody(body);
+      const farm = [SANTA_RITA, BOA_VISTA].find((f) => f.uuid === input.farm_uuid);
+      const keys = Object.keys(PROVIDERS) as (keyof typeof PROVIDERS)[];
+      const providers = (Array.isArray(input.provider_uuids) ? input.provider_uuids : [])
+        .map((uuid: string) => keys.find((key) => PROVIDERS[key].uuid === uuid))
+        .filter(Boolean) as (keyof typeof PROVIDERS)[];
+      const items = (Array.isArray(input.items) ? input.items : [])
+        .map((item: { description?: string; quantity?: number }) => ({
+          description: String(item.description ?? '').trim(),
+          quantity: Number(item.quantity) || 0,
+        }))
+        .filter((item: { description: string; quantity: number }) => item.description && item.quantity > 0);
+      if (!farm || !input.operation_uuid || providers.length === 0 || items.length === 0) {
+        return { status: 422, body: null, asError: true, message: 'Dados incompletos.' };
+      }
+      const n = QUOTATIONS.reduce((max, q) => Math.max(max, q.n), 0) + 1;
+      const support: DemoOrder = {
+        n: 900 + n,
+        hidden: true,
+        code: `COT-${pad4(n)}`,
+        type: 'P',
+        status: 2,
+        priority: 1,
+        date: new Date().toISOString().slice(0, 10),
+        description: String(input.description ?? '').trim() || `Cotação COT-${pad4(n)}`,
+        justification: 'Cotação direta, sem solicitação.',
+        user: ME,
+        responsible: ME,
+        farm,
+        duration: '',
+        // Sem preço de referência: quem dá o preço é o fornecedor. O nome do item vai como "produto"
+        // para a aba de cotações não pedir o cadastro do produto antes de cotar.
+        items: items.map((item: { description: string; quantity: number }) => ({
+          description: item.description,
+          product: item.description,
+          quantity: item.quantity,
+          amount: 0,
+        })),
+        movements: [{ status: 2, user: ME, at: new Date().toISOString(), elapsed: '' }],
+        quotations: providers.map((provider) => ({ provider, status: 1 as const, total: 0 })),
+        profile: 'padrao',
+        buyer: ME,
+      };
+      ORDERS.push(support);
+      const quotation: DemoQuotationEntity = {
+        n,
+        stored: 'aberta',
+        support: support.n,
+        date: support.date,
+        deadline: input.deadline || undefined,
+        buyer: ME,
+        operation_uuid: String(input.operation_uuid),
+      };
+      QUOTATIONS.push(quotation);
+      return { status: 201, body: quotationDetail(quotation) };
+    },
+  },
+  {
+    method: 'get',
+    pattern: /^\/prototype\/quotations\/([^/]+)$/,
+    handler: ({ match }) => {
+      const q = quotationByUuid(match[1]);
+      return q ? { body: quotationDetail(q) } : { status: 404, body: null };
+    },
+  },
+  {
+    method: 'get',
+    pattern: /^\/prototype\/quotations$/,
+    handler: () => ({ body: [...QUOTATIONS].sort((a, b) => b.n - a.n).map(quotationSummary) }),
   },
 ];
 
@@ -1454,6 +1836,8 @@ const quotationSendRoutes: MockRoute[] = [
 
 export const purchaseOrderDemoRoutes: MockRoute[] = [
   ...purchaseOrderRoutes,
+  // Cotação como entidade própria (Onda 4, 01/12).
+  ...quotationEntityRoutes,
   ...actionRoutes,
   // Listas específicas antes do detalhe `/{uuid}`.
   listRoute(/^\/request-purchases\/my-processes$/, (o) => o.responsible.uuid === ME.uuid && ![9, 10].includes(o.status)),
@@ -1525,7 +1909,9 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
           provider: { name: PROVIDERS[q.provider].name },
           items: o.items.map((item, index) => ({
             request_item_uuid: `${uuidOf(o.n)}-i${index}`,
-            description: item.product ? `${item.product} — ${item.description}` : item.description,
+            // Na Cotação direta (Onda 4) o produto é o próprio nome do item: não repete.
+            description:
+              item.product && item.product !== item.description ? `${item.product} — ${item.description}` : item.description,
             brand: null,
             quantity: item.quantity ?? 0,
           })),

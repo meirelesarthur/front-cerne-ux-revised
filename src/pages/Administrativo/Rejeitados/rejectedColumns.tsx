@@ -15,6 +15,7 @@ import { FiClock, FiEye } from 'react-icons/fi';
 
 import { Actions } from '@/components/Action';
 import { StatusTag } from '@/components/ui/StatusTag';
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import formatDate from '@/utils/formatDate';
 import { styleColumTable } from '@/utils/style-colum-table';
@@ -166,22 +167,28 @@ export function buildRejectedColumns({
       ),
       meta: { ...styleColumTable.sm, gridLabel: text.list.table.type },
     }),
-    columnHelper.accessor('priority_label', {
-      header: text.list.table.priority,
-      cell: ({ row }) => (
-        <Badge
-          colorPalette={
-            requestPurchasePriorityColor[row.original.priority as RequestPurchasePriority] ?? 'gray'
-          }
-          variant="subtle"
-          py={1}
-          px={3}
-        >
-          {row.original.priority_label}
-        </Badge>
-      ),
-      meta: { ...styleColumTable.sm, gridLabel: text.list.table.priority },
-    }),
+    // PROTÓTIPO (reunião de 01/12/2026, Onda 4, sobra da Onda 2): a Prioridade sai da lista
+    // (premissa revisável, pendência 3 do plano).
+    ...(PURCHASE_ORDER_PROTOTYPE
+      ? []
+      : [
+          columnHelper.accessor('priority_label', {
+            header: text.list.table.priority,
+            cell: ({ row }) => (
+              <Badge
+                colorPalette={
+                  requestPurchasePriorityColor[row.original.priority as RequestPurchasePriority] ?? 'gray'
+                }
+                variant="subtle"
+                py={1}
+                px={3}
+              >
+                {row.original.priority_label}
+              </Badge>
+            ),
+            meta: { ...styleColumTable.sm, gridLabel: text.list.table.priority },
+          }),
+        ]),
     columnHelper.display({
       id: 'acoes',
       header: '',

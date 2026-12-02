@@ -15,4 +15,8 @@ describe('emergencyRowHighlight', () => {
     expect(emergencyRowHighlight({})).toBeUndefined();
     expect(emergencyRowHighlight({ type: null })).toBeUndefined();
   });
+  it('com o protótipo de Suprimentos ligado, nem o tipo U destaca (reunião de 01/12/2026)', () => {
+    expect(emergencyRowHighlight({ type: 'U' }, false)).toBe('supplyEmergencyRowBg');
+    expect(emergencyRowHighlight({ type: 'U' }, true)).toBeUndefined();
+  });
 });

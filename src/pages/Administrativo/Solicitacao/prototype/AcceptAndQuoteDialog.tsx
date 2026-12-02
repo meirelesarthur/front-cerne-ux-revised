@@ -1,0 +1,197 @@
+// src/pages/Administrativo/Solicitacao/prototype/AcceptAndQuoteDialog.tsx
+// -----------------------------------------------------------------------------
+// PROTÓTIPO (reunião de Suprimentos de 01/12/2026, Onda 4) — "Aceitar e cotar":
+// o comprador aceita a Solicitação, escolhe os fornecedores e a Operação, e
+// nasce a COTAÇÃO; a Solicitação termina "Convertida em cotação", com link para
+// ela. Substitui o "Gerar ordens de compra" da Solicitação (26/11): as Ordens
+// nascem da Cotação.
+// Perfil Simples (premissa da pendência 1): a Cotação é automática — um
+// fornecedor só, sem link e sem mínimo, com o valor da Solicitação — e já
+// gera a Ordem. Rota simulada `/request-purchases/{uuid}/prototype/accept-and-quote`.
+// -----------------------------------------------------------------------------
+
+import { useEffect, useState } from 'react';
+
+import { Box, Flex, Text } from '@chakra-ui/react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+
+import { Button } from '@/components/Button';
+import { CustomDialog } from '@/components/CustomDialog';
+import { Input } from '@/components/Form/Input';
+import { Select } from '@/components/Form/Select';
+import { Checkbox } from '@/components/ui/checkbox';
+import { toaster } from '@/components/ui/toaster';
+
+import { useLanguage } from '@/hooks/useLanguage';
+
+import { queryKey } from '@/constants/query-key';
+
+import { listRequestQuotationsByPurchase } from '@/services/v2/RequestQuotations/request-quotation-service';
+
+import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+
+import { acceptAndQuote, quotationEntityPath, quotationEntityQueryKey } from '../../Cotacoes/prototype/quotationEntity';
+import { fetchStandaloneOrderOptions, purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
+
+import type { PrototypePurchaseOrder } from './prototypeFields';
+
+interface AcceptAndQuoteDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  data: PrototypePurchaseOrder;
+}
+
+export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDialogProps) {
+  const { languageGB } = useLanguage();
+  const text = languageGB.requestPurchases.requestPurchase.form.prototype.quotationEntity;
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const simple = (data.flow_profile ?? 'padrao') === 'simples';
+
+  const [providers, setProviders] = useState<string[]>([]);
+  const [operation, setOperation] = useState<string | null>(null);
+  const [deadline, setDeadline] = useState('');
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const { data: options } = useQuery({
+    queryKey: [...purchaseOrderEntityQueryKey.list, 'options'],
+    queryFn: fetchStandaloneOrderOptions,
+    enabled: isOpen,
+  });
+  const { data: operations } = useQuery({
+    queryKey: [operationQueryKey.options, 'entrada'],
+    queryFn: () => listOperationOptions('entrada'),
+    enabled: isOpen,
+  });
+  // Fornecedores que já estavam na aba de cotações da Solicitação vêm marcados.
+  const { data: existing } = useQuery({
+    queryKey: [queryKey.requestQuotations.requestQuotationsByPurchase, data.uuid],
+    queryFn: async () => (await listRequestQuotationsByPurchase(data.uuid)).data ?? [],
+    enabled: isOpen,
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const already = (existing ?? []).map((q) => q.provider?.uuid).filter(Boolean) as string[];
+    setProviders(simple ? already.slice(0, 1) : already);
+    setOperation(null);
+    setDeadline('');
+    setTried(false);
+  }, [isOpen, existing, simple]);
+
+  const providerOptions = (options?.providers ?? []).map((p) => ({ label: p.name, value: p.uuid }));
+  const operationOptions = (operations ?? []).map((o) => ({ label: o.name, value: o.uuid }));
+  const error = !operation ? 'operation' : providers.length === 0 ? 'suppliers' : null;
+
+  async function confirm() {
+    setTried(true);
+    if (error || !operation) return;
+    setBusy(true);
+    try {
+      const response = await acceptAndQuote(data.uuid, {
+        provider_uuids: providers,
+        operation_uuid: operation,
+        deadline: deadline || null,
+      });
+      const quotation = (response.data as { data?: PrototypePurchaseOrder })?.data?.converted_quotation;
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchase, data.uuid] }),
+        queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchasesList] }),
+        // As respostas mudam (fornecedores escolhidos; no Simples, a resposta automática).
+        queryClient.invalidateQueries({ queryKey: [queryKey.requestQuotations.requestQuotationsByPurchase, data.uuid] }),
+        queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list }),
+        queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list }),
+      ]);
+      onClose();
+      if (quotation) {
+        toaster.success({ title: text.acceptDone.replace('{code}', quotation.code) });
+        navigate(quotationEntityPath(quotation.uuid));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <CustomDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={text.acceptTitle}
+      size="md"
+      footer={
+        <Flex gap={3} align="center" w="full" justify="flex-end">
+          {tried && error && (
+            <Text fontSize="sm" color="fg.error" mr="auto">
+              {text.acceptErrors[error]}
+            </Text>
+          )}
+          <Button title={text.finishCancel} variant="secondary" type="button" onClick={onClose} />
+          <Button title={text.acceptConfirm} type="button" onClick={confirm} loading={busy} disabled={busy} />
+        </Flex>
+      }
+    >
+      <Text fontSize="sm" color="fg.muted" mb={4}>
+        {simple ? text.acceptSimple : text.acceptDescription}
+      </Text>
+      <Flex direction="column" gap={4}>
+        <Select
+          name="accept_operation"
+          label={text.operation}
+          options={operationOptions}
+          value={operationOptions.find((o) => o.value === operation) ?? null}
+          onChange={(option) => setOperation(option?.value ?? null)}
+          error={tried && error === 'operation' ? text.acceptErrors.operation : undefined}
+          isRequired
+        />
+        {simple ? (
+          <Select
+            name="accept_provider"
+            label={text.finishSupplier}
+            options={providerOptions}
+            value={providerOptions.find((o) => o.value === providers[0]) ?? null}
+            onChange={(option) => setProviders(option ? [option.value] : [])}
+            error={tried && error === 'suppliers' ? text.acceptErrors.suppliers : undefined}
+            isRequired
+          />
+        ) : (
+          <>
+            <Input
+              name="accept_deadline"
+              label={text.deadline}
+              type="date"
+              value={deadline}
+              onChange={(event) => setDeadline(event.target.value)}
+            />
+            <Box>
+              <Text fontSize="sm" fontWeight="semibold" mb={1}>
+                {text.suppliers}
+              </Text>
+              <Text fontSize="sm" color="fg.muted" mb={2}>
+                {text.suppliersHint}
+              </Text>
+              <Flex direction="column" gap={2}>
+                {providerOptions.map((option) => (
+                  <Checkbox
+                    key={option.value}
+                    checked={providers.includes(option.value)}
+                    onCheckedChange={() =>
+                      setProviders((current) =>
+                        current.includes(option.value)
+                          ? current.filter((uuid) => uuid !== option.value)
+                          : [...current, option.value]
+                      )
+                    }
+                  >
+                    {option.label}
+                  </Checkbox>
+                ))}
+              </Flex>
+            </Box>
+          </>
+        )}
+      </Flex>
+    </CustomDialog>
+  );
+}

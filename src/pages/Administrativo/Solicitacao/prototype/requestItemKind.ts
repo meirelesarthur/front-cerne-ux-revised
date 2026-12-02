@@ -41,6 +41,14 @@ const SERVICE_TYPES: string[] = [
   requestPurchaseType.manutencao,
 ];
 
+/**
+ * Opções do filtro de Tipo das listas com o protótipo ligado (Onda 4, sobra da Onda 2): só Produto e
+ * Serviço, com o tipo legado por baixo (P e S); a demonstração acha também os tipos antigos de cada grupo.
+ */
+export function itemKindTypeOptions(names: Record<RequestItemKind, string>): { label: string; value: RequestPurchaseType }[] {
+  return REQUEST_ITEM_KINDS.map((kind) => ({ label: names[kind], value: LEGACY_TYPE_OF_KIND[kind] }));
+}
+
 /** Produto ou serviço de um tipo legado; `null` para vazio, desconhecido ou R, A e B. */
 export function itemKindOfType(type: string | null | undefined): RequestItemKind | null {
   if (!type) return null;

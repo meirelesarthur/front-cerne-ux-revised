@@ -817,6 +817,14 @@ export const menuModules: NavModule[] = [
               // Protótipo (apresentação): perfil, categorias, cotação e alçada.
               ...(PURCHASE_ORDER_PROTOTYPE
                 ? [
+                    // Reunião de 01/12/2026 (Onda 4): Cotação como entidade e tela própria, entre a
+                    // Solicitação e a Ordem (a Onda 6 reorganiza as parametrizações depois).
+                    {
+                      id: 'adm-sup-cota',
+                      label: 'Cotações',
+                      path: '/administrativo/ordens-de-compra/cotacoes',
+                      icon: 'scale' as IconName,
+                    },
                     // 26/11: Ordem de compra (uma por fornecedor), entidade própria.
                     {
                       id: 'adm-sup-oc',

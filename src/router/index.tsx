@@ -35,6 +35,7 @@ import { SERVICE_ORDERS_ENABLED } from '@/config/v2/serviceOrdersFeature';
 import {
   PURCHASE_ORDER_PERMISSIONS,
   PURCHASE_ORDERS_PATH,
+  QUOTATION_ENTITY_PERMISSIONS,
 } from '@/pages/Administrativo/OrdensCompra/purchaseOrderViews';
 import { ROUTES } from '@/constants/routes';
 
@@ -3078,6 +3079,10 @@ const PurchaseOrderEntityDetail = lazy(
 const PurchaseOrderFlowSettings = lazy(
   () => import('@/pages/Administrativo/OrdensCompra/PurchaseOrderFlowSettings')
 );
+// Protótipo (reunião de 01/12/2026, Onda 4): a Cotação como entidade e tela própria.
+const QuotationEntityList = lazy(() => import('@/pages/Administrativo/Cotacoes/prototype/QuotationEntityList'));
+const QuotationNewForm = lazy(() => import('@/pages/Administrativo/Cotacoes/prototype/QuotationNewForm'));
+const QuotationEntityDetail = lazy(() => import('@/pages/Administrativo/Cotacoes/prototype/QuotationEntityDetail'));
 // Hub tenant-wide "Autorização" (TASK-AUTH-FE-02, esteira 038) — reusa a
 // MESMA entidade RequestPurchase, `GET /request-authorizations`, filtro de
 // negócio `status IN (3,4,11)` (BR-01), fonte/queryKey/storageKey próprias
@@ -6639,6 +6644,38 @@ export function AppRoutes() {
             element={
               <RequirePermission anyOf={PURCHASE_ORDER_PERMISSIONS}>
                 {lazyRoute(PurchaseOrderFlowSettings)}
+              </RequirePermission>
+            }
+          />
+        )}
+        {/* Protótipo (Onda 4, 01/12): Cotação como entidade própria — lista, nova (direta) e detalhe.
+            Permissões de cotação e de compra que já existem. */}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={`${PURCHASE_ORDERS_PATH}/cotacoes`}
+            element={
+              <RequirePermission anyOf={QUOTATION_ENTITY_PERMISSIONS}>
+                {lazyRoute(QuotationEntityList)}
+              </RequirePermission>
+            }
+          />
+        )}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={`${PURCHASE_ORDERS_PATH}/cotacoes/nova`}
+            element={
+              <RequirePermission anyOf={QUOTATION_ENTITY_PERMISSIONS}>
+                {lazyRoute(QuotationNewForm)}
+              </RequirePermission>
+            }
+          />
+        )}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={`${PURCHASE_ORDERS_PATH}/cotacoes/:uuid`}
+            element={
+              <RequirePermission anyOf={QUOTATION_ENTITY_PERMISSIONS}>
+                {lazyRoute(QuotationEntityDetail)}
               </RequirePermission>
             }
           />

@@ -11,8 +11,6 @@
 
 import api from '@/services/api';
 
-import type { GenerateOrdersPayload } from './generateOrders';
-
 export interface PrototypeReceiptPayload {
   invoice: { number: string; series: string; issued_at: string; value: number };
   items: { item_uuid: string; quantity: number }[];
@@ -32,10 +30,8 @@ export function cancelPrototypeItem(uuid: string, itemUuid: string, justify: str
   return api.V2.post(`${base(uuid)}/cancel-item`, { item_uuid: itemUuid, justify });
 }
 
-/** Solicitação gera Ordens de compra, uma por fornecedor (26/11). */
-export function generatePrototypeOrders(uuid: string, payload: GenerateOrdersPayload) {
-  return api.V2.post(`${base(uuid)}/generate-orders`, payload);
-}
+// ~~Solicitação gera Ordens de compra (26/11, `generate-orders`)~~ — saiu na Onda 4 (01/12/2026):
+// as Ordens nascem da Cotação (`Cotacoes/prototype/quotationEntity.ts`, `finishQuotation`).
 
 export function reopenPrototypeOrder(uuid: string, justify: string) {
   return api.V2.post(`${base(uuid)}/reopen`, { justify });

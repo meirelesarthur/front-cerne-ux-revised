@@ -10,8 +10,7 @@ import { requestPurchaseStatus } from '@/constants/RequestPurchases/request-purc
 
 import type { RequestItemRow, RequestPurchaseData } from '@/@types/v2/RequestPurchases';
 
-import type { GeneratedOrder } from './generateOrders';
-import type { PurchaseOrderCancelStep, PurchaseOrderFlowProfile } from './purchaseOrderSteps';
+import type { PurchaseOrderCancelStep, PurchaseOrderFlowProfile, QuotationStepStatus } from './purchaseOrderSteps';
 
 export interface PurchaseOrderDelivery {
   freight_type: 'CIF' | 'FOB';
@@ -77,10 +76,12 @@ export interface PurchaseOrderPrototypeFields {
   /** Previsão de entrega da ORDEM: uma data só, porque o fornecedor é único (26/11); não há previsão por item. */
   delivery_forecast?: string | null;
   delivery?: PurchaseOrderDelivery | null;
-  /** Ordens de compra geradas por esta Solicitação, uma por fornecedor (26/11). */
-  generated_orders?: GeneratedOrder[];
-  /** Fornecedores que podem receber uma Ordem (só nos dados de demonstração). */
-  provider_options?: { uuid: string; name: string }[];
+  /**
+   * Cotação em que a Solicitação foi convertida ("Aceitar e cotar", Onda 4, 01/12/2026); `null` enquanto
+   * não virou cotação. ~~Ordens geradas pela Solicitação (`generated_orders`, 26/11)~~: desde a Onda 4 as
+   * Ordens nascem da Cotação e aparecem nela, não na Solicitação.
+   */
+  converted_quotation?: { uuid: string; code: string; status: QuotationStepStatus } | null;
 }
 
 /** Campos de protótipo no item. */

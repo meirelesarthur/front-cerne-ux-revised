@@ -1,16 +1,16 @@
 // src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderEntityList.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (26/11/2026) — lista das ORDENS DE COMPRA (entidade própria, uma
-// por fornecedor). Visões Abertas / Recebidas / Todas, origem (da Solicitação
-// ou avulsa) e busca. O código abre o detalhe; a Solicitação de origem abre a
-// Solicitação. Rota `/administrativo/ordens-de-compra/ordens` (menu `adm-sup-oc`).
+// por fornecedor). Visões Abertas / Recebidas / Todas, origem (da Cotação ou
+// avulsa; Onda 4, 01/12/2026) e busca. O código abre o detalhe; a Cotação de
+// origem abre a Cotação. Rota `/administrativo/ordens-de-compra/ordens` (menu `adm-sup-oc`).
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
 
 import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { ContainerGrid } from '@/components/ContainerGrid';
@@ -24,6 +24,9 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import formatDate from '@/utils/formatDate';
+
+import { quotationEntityPath } from '../../Cotacoes/prototype/quotationEntity';
+import { CodeLink } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
 
 import {
   countPurchaseOrderViews,
@@ -59,7 +62,8 @@ export default function PurchaseOrderEntityList() {
     { key: 'provider', header: text.provider },
     // 01/12/2026 (Onda 2): a Operação no lugar da categoria.
     { key: 'operation', header: text.operation },
-    { key: 'request', header: text.request },
+    // Onda 4 (01/12/2026): a origem é a Cotação (ou "Avulsa"), não mais a Solicitação.
+    { key: 'quotation', header: text.quotation },
     { key: 'farm', header: text.farm },
     { key: 'forecast', header: text.forecast },
     { key: 'total', header: text.total, align: 'right' },
@@ -69,21 +73,11 @@ export default function PurchaseOrderEntityList() {
     key: order.uuid,
     cells: {
       status: <StatusTag size="sm" label={order.status_label} color={purchaseOrderStatusColor(order.status)} />,
-      code: (
-        <Link to={purchaseOrderEntityPath(order.uuid)}>
-          <Text as="span" fontFamily="mono" color="primaryMain" textDecoration="underline">
-            {order.code}
-          </Text>
-        </Link>
-      ),
+      code: <CodeLink to={purchaseOrderEntityPath(order.uuid)}>{order.code}</CodeLink>,
       provider: order.provider.name,
       operation: order.operation?.name ?? '—',
-      request: order.request ? (
-        <Link to={`/administrativo/solicitacao/${order.request.uuid}/visualizar`}>
-          <Text as="span" fontFamily="mono" color="primaryMain" textDecoration="underline">
-            {order.request.code}
-          </Text>
-        </Link>
+      quotation: order.quotation ? (
+        <CodeLink to={quotationEntityPath(order.quotation.uuid)}>{order.quotation.code}</CodeLink>
       ) : (
         <Text as="span" color="fg.muted">
           {text.standalone}
@@ -114,7 +108,7 @@ export default function PurchaseOrderEntityList() {
           ariaLabel={text.viewsAriaLabel}
         />
         <ViewSelect
-          options={(['todas', 'solicitacao', 'avulsa'] as PurchaseOrderOrigin[]).map((key) => ({
+          options={(['todas', 'cotacao', 'avulsa'] as PurchaseOrderOrigin[]).map((key) => ({
             key,
             label: text.origins[key],
           }))}
@@ -130,7 +124,12 @@ export default function PurchaseOrderEntityList() {
             <Spinner />
           </Flex>
         ) : rows.length ? (
-          <SimpleTable columns={columns} rows={rows} ariaLabel={text.listTitle} />
+          <SimpleTable
+            columns={columns}
+            rows={rows}
+            ariaLabel={text.listTitle}
+            onRowClick={(uuid) => navigate(purchaseOrderEntityPath(uuid))}
+          />
         ) : (
           <Text color="fg.muted" py={6} textAlign="center">
             {text.empty}

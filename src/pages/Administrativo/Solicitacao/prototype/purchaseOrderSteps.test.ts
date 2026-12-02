@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
-import { profilePath, purchaseOrderSteps } from './purchaseOrderSteps';
+import { orderSteps, profilePath, purchaseOrderSteps, quotationSteps } from './purchaseOrderSteps';
 
 type Profile = 'simples' | 'padrao' | 'completo';
 /** Só as etapas que o perfil tem (as puladas não aparecem na tela). */
+const shown = (steps: { key: string; state: string }[]) =>
+  steps.filter((s) => s.state !== 'skipped').map((s) => `${s.key}:${s.state}`);
 const states = (status: number, profile?: Profile, at?: 'compra' | 'cotacao' | 'recebimento') =>
-  purchaseOrderSteps(status, profile, at)
-    .filter((s) => s.state !== 'skipped')
-    .map((s) => `${s.key}:${s.state}`);
+  shown(purchaseOrderSteps(status, profile, at));
 
-describe('etapas da Solicitação', () => {
-  it('cada perfil tem um caminho diferente e todos terminam na Ordem de compra', () => {
-    expect(profilePath('simples')).toEqual(['pedido', 'compra']);
+describe('etapas do processo de compra', () => {
+  it('cada perfil tem um caminho; todos têm Cotação e terminam na Ordem de compra (Onda 4)', () => {
+    expect(profilePath('simples')).toEqual(['pedido', 'cotacao', 'compra']);
     expect(profilePath('padrao')).toEqual(['pedido', 'cotacao', 'aprovacao', 'compra']);
-    expect(profilePath('completo')).toEqual(['pedido', 'ciencia', 'cotacao', 'aprovacao', 'compra']);
+    expect(profilePath('completo')).toEqual(['pedido', 'cotacao', 'ciencia', 'aprovacao', 'compra']);
   });
 
   it('pedido novo: só a primeira etapa ativa', () => {
     expect(states(1)).toEqual(['pedido:current', 'cotacao:todo', 'aprovacao:todo', 'compra:todo']);
   });
 
-  it('Completo: aguardando ciência fica na Ciência, logo depois do pedido', () => {
-    expect(states(4, 'completo').slice(0, 3)).toEqual(['pedido:done', 'ciencia:current', 'cotacao:todo']);
+  it('Completo: a ciência vem depois da cotação (dupla ciência)', () => {
+    expect(states(4, 'completo').slice(0, 3)).toEqual(['pedido:done', 'cotacao:done', 'ciencia:current']);
   });
 
   it('sem Ciência no perfil, aguardando ciência conta como Aprovação', () => {
@@ -48,7 +48,29 @@ describe('etapas da Solicitação', () => {
     expect(states(10, 'padrao', 'recebimento').at(-1)).toBe('compra:stopped');
   });
 
-  it('perfil Simples vai direto do pedido para a ordem', () => {
-    expect(states(6, 'simples')).toEqual(['pedido:done', 'compra:current']);
+  it('perfil Simples passa pela cotação automática', () => {
+    expect(states(6, 'simples')).toEqual(['pedido:done', 'cotacao:done', 'compra:current']);
+  });
+});
+
+describe('etapas da Cotação e da Ordem (Onda 4)', () => {
+  it('cotação aberta ou em análise fica na Cotação', () => {
+    expect(shown(quotationSteps('aberta'))).toEqual(['pedido:done', 'cotacao:current', 'aprovacao:todo', 'compra:todo']);
+    expect(shown(quotationSteps('em_analise', 'completo'))[1]).toBe('cotacao:current');
+  });
+
+  it('cotação finalizada: as ordens saíram', () => {
+    expect(shown(quotationSteps('finalizada', 'simples'))).toEqual(['pedido:done', 'cotacao:done', 'compra:done']);
+  });
+
+  it('cotação cancelada para na Cotação', () => {
+    expect(shown(quotationSteps('cancelada'))[1]).toBe('cotacao:stopped');
+  });
+
+  it('ordem: em andamento até receber; recebida conclui; cancelada para', () => {
+    expect(shown(orderSteps(6)).at(-1)).toBe('compra:current');
+    expect(shown(orderSteps(7)).at(-1)).toBe('compra:current');
+    expect(shown(orderSteps(8)).at(-1)).toBe('compra:done');
+    expect(shown(orderSteps(10)).at(-1)).toBe('compra:stopped');
   });
 });

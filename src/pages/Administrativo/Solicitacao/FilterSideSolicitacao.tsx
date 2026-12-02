@@ -55,6 +55,8 @@ import { requestPurchaseStatusOptions } from '@/constants/RequestPurchases/optio
 import { requestPurchaseTypeOptions } from '@/constants/RequestPurchases/options/request-purchase-type-options';
 import type { RequestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
 
+import { itemKindTypeOptions } from './prototype/requestItemKind';
+
 // `listFarms` de `farm-admin-service.ts` (CRUD administrativo, `GET /farms`,
 // paginado REAL) — NÃO confundir com `listFarms` de `farm-service.ts`
 // (`/farms/current-tenant`, sem paginação, service DIFERENTE); aliasado para
@@ -149,7 +151,10 @@ export function FilterSideSolicitacao({
   const isVisible = (field: SolicitacaoFilterField) =>
     visibleFields.includes(field) && !(PURCHASE_ORDER_PROTOTYPE && field === 'priority');
   const supplyFilters = languageGB.requestPurchases.requestPurchase.supply.filters;
-  const typeOptions = requestPurchaseTypeOptions.options(languageGB);
+  // PROTÓTIPO (Onda 4, sobra da Onda 2): o filtro de Tipo oferece só Produto e Serviço.
+  const typeOptions = PURCHASE_ORDER_PROTOTYPE
+    ? itemKindTypeOptions(languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.names)
+    : requestPurchaseTypeOptions.options(languageGB);
   const resolvedStatusOptions = statusOptions ?? requestPurchaseStatusOptions.options(languageGB);
   const priorityOptions = requestPurchasePriorityOptions.options(languageGB);
 

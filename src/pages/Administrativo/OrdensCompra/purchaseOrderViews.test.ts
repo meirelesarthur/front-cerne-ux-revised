@@ -66,6 +66,12 @@ describe('purchaseOrderViews', () => {
     expect(resolvePurchaseOrderView(null, visible)).toBe('compra');
   });
 
+  it('com o protótipo, "Em compra" e "Recebimento" saem (são da Ordem de compra, Onda 4)', () => {
+    const keys = visiblePurchaseOrderViews(() => true, true).map((v) => v.key);
+    expect(keys).toEqual(['todas', 'minhas', 'responsabilidade', 'aprovar', 'cotacao', 'rejeitadas', 'canceladas']);
+    expect(visiblePurchaseOrderViews(() => true, false)).toHaveLength(9);
+  });
+
   it('sem nenhuma permissão não há visão', () => {
     expect(resolvePurchaseOrderView('minhas', [])).toBeUndefined();
   });

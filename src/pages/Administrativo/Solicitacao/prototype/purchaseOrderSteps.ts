@@ -1,19 +1,26 @@
 // src/pages/Administrativo/Solicitacao/prototype/purchaseOrderSteps.ts
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (ver `config/v2/purchaseOrderPrototype.ts`) — etapas da SOLICITAÇÃO
-// para a linha do topo, a partir da situação (1–11) e do perfil de fluxo da
-// fazenda (Simples, Padrão, Completo). Regra pura, testada.
+// PROTÓTIPO (ver `config/v2/purchaseOrderPrototype.ts`) — etapas do processo de
+// compra para a linha do topo da SOLICITAÇÃO, da COTAÇÃO e da ORDEM, a partir
+// da situação e do perfil de fluxo da fazenda (Simples, Padrão, Completo).
+// Regra pura, testada.
 //
-// 27/11/2026 (decisão do dono): a Solicitação termina quando gera as Ordens de
-// compra; recebimento e encerramento são de cada Ordem, na tela dela.
-//   Simples   Pedido → Ordem de compra
+// Reunião de 01/12/2026 (Onda 4): Solicitação, Cotação e Ordem são três telas;
+// a Ordem nasce sempre de uma Cotação (ou é avulsa).
+//   Simples   Pedido → Cotação → Ordem de compra
+//             (a Cotação é automática: um fornecedor, sem link e sem mínimo —
+//             premissa da pendência 1 do plano)
 //   Padrão    Pedido → Cotação → Aprovação → Ordem de compra
-//   Completo  Pedido → Ciência → Cotação → Aprovação → Ordem de compra
-//             (a ciência do gestor vem logo depois do pedido)
-// Situação → etapa: 1/11 Pedido; 4 Ciência (no perfil sem Ciência, conta como
-// Aprovação); 2 Cotação; 3 Aprovação; 5 parou na Aprovação (recusada); 6 Ordem
-// de compra em andamento; 7, 8 e 9 Ordem de compra concluída; 10 parou na etapa
-// em que foi cancelada (sem dado, ou etapa da Ordem: Ordem de compra).
+//   Completo  Pedido → Cotação → Ciência → Aprovação → Ordem de compra
+//             (dupla ciência DEPOIS da cotação: o gestor dá ciência e o
+//             aprovador aprova; premissa, ver o plano)
+// ~~27/11: Completo com a Ciência logo depois do pedido; Simples sem Cotação.~~
+// Substituída em 01/12/2026 (Onda 4).
+//
+// Solicitação antiga (situação 1–11, sem Cotação própria): 1/11 Pedido;
+// 2 Cotação; 4 Ciência (no perfil sem Ciência, conta como Aprovação); 3 e 5
+// Aprovação; 6 Ordem em andamento; 7, 8 e 9 Ordem concluída; 10 parou na etapa
+// em que foi cancelada. Solicitação convertida em cotação: as etapas da Cotação.
 // -----------------------------------------------------------------------------
 
 import { requestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
@@ -33,13 +40,33 @@ export interface PurchaseOrderStep {
   state: PurchaseOrderStepState;
 }
 
-export const PURCHASE_ORDER_STEP_KEYS: PurchaseOrderStepKey[] = ['pedido', 'ciencia', 'cotacao', 'aprovacao', 'compra'];
+/** Ordem das etapas (Onda 4): a Ciência vem depois da Cotação. */
+export const PURCHASE_ORDER_STEP_KEYS: PurchaseOrderStepKey[] = ['pedido', 'cotacao', 'ciencia', 'aprovacao', 'compra'];
 
 export const SKIPPED_BY_PROFILE: Record<PurchaseOrderFlowProfile, PurchaseOrderStepKey[]> = {
-  simples: ['ciencia', 'cotacao', 'aprovacao'],
+  simples: ['ciencia', 'aprovacao'],
   padrao: ['ciencia'],
   completo: [],
 };
+
+/** Como está a etapa atual: em andamento, concluída (o processo acabou nela) ou parada. */
+export type StepMode = 'current' | 'done' | 'stopped';
+
+/** Linha de etapas com a etapa `current` no estado `mode`; as anteriores feitas, as seguintes a fazer. */
+export function stepsAt(
+  current: PurchaseOrderStepKey,
+  profile: PurchaseOrderFlowProfile = 'padrao',
+  mode: StepMode = 'current'
+): PurchaseOrderStep[] {
+  const skipped = SKIPPED_BY_PROFILE[profile];
+  const currentIndex = PURCHASE_ORDER_STEP_KEYS.indexOf(current);
+  return PURCHASE_ORDER_STEP_KEYS.map((key, index) => {
+    if (skipped.includes(key)) return { key, state: 'skipped' };
+    if (index < currentIndex) return { key, state: 'done' };
+    if (index === currentIndex) return { key, state: mode };
+    return { key, state: 'todo' };
+  });
+}
 
 function currentStepOf(
   status: number,
@@ -68,14 +95,12 @@ function currentStepOf(
   }
 }
 
+/** Etapas da Solicitação pela situação antiga (1–11). */
 export function purchaseOrderSteps(
   status: number,
   profile: PurchaseOrderFlowProfile = 'padrao',
   cancelledAt?: PurchaseOrderCancelStep
 ): PurchaseOrderStep[] {
-  const skipped = SKIPPED_BY_PROFILE[profile];
-  const current = currentStepOf(status, profile, cancelledAt);
-  const currentIndex = PURCHASE_ORDER_STEP_KEYS.indexOf(current);
   const stopped =
     status === requestPurchaseStatus.pedidoNaoAprovado ||
     status === requestPurchaseStatus.pedidoCancelado;
@@ -84,17 +109,27 @@ export function purchaseOrderSteps(
     status === requestPurchaseStatus.compraEfetuada ||
     status === requestPurchaseStatus.compraRecebida ||
     status === requestPurchaseStatus.pedidoFinalizado;
+  return stepsAt(currentStepOf(status, profile, cancelledAt), profile, stopped ? 'stopped' : finished ? 'done' : 'current');
+}
 
-  return PURCHASE_ORDER_STEP_KEYS.map((key, index) => {
-    if (skipped.includes(key)) return { key, state: 'skipped' };
-    if (index < currentIndex) return { key, state: 'done' };
-    if (index === currentIndex) {
-      if (stopped) return { key, state: 'stopped' };
-      if (finished) return { key, state: 'done' };
-      return { key, state: 'current' };
-    }
-    return { key, state: 'todo' };
-  });
+/** Situação da Cotação (Onda 4); mesma lista de `quotationEntityRules.ts`, sem importar a tela. */
+export type QuotationStepStatus = 'aberta' | 'em_analise' | 'finalizada' | 'cancelada';
+
+/**
+ * Etapas da COTAÇÃO (e da Solicitação que virou cotação): aberta ou em análise
+ * fica na Cotação; finalizada já gerou as Ordens (etapa da Ordem concluída para
+ * ela); cancelada para na Cotação.
+ */
+export function quotationSteps(status: QuotationStepStatus, profile: PurchaseOrderFlowProfile = 'padrao'): PurchaseOrderStep[] {
+  if (status === 'finalizada') return stepsAt('compra', profile, 'done');
+  return stepsAt('cotacao', profile, status === 'cancelada' ? 'stopped' : 'current');
+}
+
+/** Etapas da ORDEM de compra: em andamento até receber; recebida ou encerrada conclui; cancelada para. */
+export function orderSteps(status: number, profile: PurchaseOrderFlowProfile = 'padrao'): PurchaseOrderStep[] {
+  if (status === requestPurchaseStatus.pedidoCancelado) return stepsAt('compra', profile, 'stopped');
+  const done = status === requestPurchaseStatus.compraRecebida || status === requestPurchaseStatus.pedidoFinalizado;
+  return stepsAt('compra', profile, done ? 'done' : 'current');
 }
 
 /** O caminho do perfil, para o diagrama da tela de fluxo. */

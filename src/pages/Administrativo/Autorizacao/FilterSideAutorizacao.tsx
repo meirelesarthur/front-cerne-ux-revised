@@ -30,6 +30,10 @@ import { Field } from '@/components/Form/Field';
 import { Input } from '@/components/Form/Input';
 import { Select } from '@/components/Form/Select';
 
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
+
+import { itemKindTypeOptions } from '@/pages/Administrativo/Solicitacao/prototype/requestItemKind';
+
 import { requestAuthorizationStatusOptions } from '@/constants/RequestAuthorizations/options/request-authorization-status-options';
 import { requestPurchaseTypeOptions } from '@/constants/RequestPurchases/options/request-purchase-type-options';
 import type { RequestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
@@ -67,7 +71,10 @@ export function FilterSideAutorizacao({
   languageGB,
 }: FilterModalProps<RequestAuthorizationFilterForm>) {
   const text = languageGB.requestAuthorizations.requestAuthorization;
-  const typeOptions = requestPurchaseTypeOptions.options(languageGB);
+  // PROTÓTIPO (Onda 4, sobra da Onda 2): o filtro de Tipo oferece só Produto e Serviço.
+  const typeOptions = PURCHASE_ORDER_PROTOTYPE
+    ? itemKindTypeOptions(languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.names)
+    : requestPurchaseTypeOptions.options(languageGB);
   const statusOptions = requestAuthorizationStatusOptions.options(languageGB);
 
   function toInternalValues(rawFilter?: RequestAuthorizationFilterForm | null): FilterFormValues {

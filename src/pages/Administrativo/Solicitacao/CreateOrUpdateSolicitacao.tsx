@@ -209,6 +209,7 @@ import { PrototypeItemsTable } from './prototype/PrototypeItemsTable';
 import { PrototypeApprovalsTable } from './prototype/PrototypeApprovalsTable';
 import { DuplicateOrderDialog } from './prototype/DuplicateOrderDialog';
 import { PrototypeOrderActions } from './prototype/PrototypeOrderActions';
+import { ConvertedQuotationCard } from './prototype/ConvertedQuotationCard';
 import { itemKindOfType, LEGACY_TYPE_OF_KIND, REQUEST_ITEM_KINDS, type RequestItemKind } from './prototype/requestItemKind';
 import { isDuplicateOrderState } from './prototype/duplicateOrder';
 import type { PrototypePurchaseOrder } from './prototype/prototypeFields';
@@ -1087,13 +1088,21 @@ export default function CreateOrUpdateSolicitacao() {
           {isEditing && (
             // @ts-ignore
             <Tabs.Content value="4">
-              <RequestQuotationTab
-                requestPurchaseUuid={requestPurchaseId as string}
-                requestPurchaseStatus={requestPurchaseData?.status}
-                requestPurchaseCode={requestPurchaseData?.code ?? null}
-                requestPurchaseDescription={requestPurchaseData?.description ?? null}
-                requestPurchaseFarmDescription={requestPurchaseData?.farm?.description ?? null}
-              />
+              {/* PROTÓTIPO (Onda 4, 01/12/2026): convertida em cotação, a aba vira um resumo com
+                  link; o mapa de cotações e o envio ficam na tela da Cotação. */}
+              {PURCHASE_ORDER_PROTOTYPE && (requestPurchaseData as PrototypePurchaseOrder | undefined)?.converted_quotation ? (
+                <ConvertedQuotationCard
+                  quotation={(requestPurchaseData as PrototypePurchaseOrder).converted_quotation}
+                />
+              ) : (
+                <RequestQuotationTab
+                  requestPurchaseUuid={requestPurchaseId as string}
+                  requestPurchaseStatus={requestPurchaseData?.status}
+                  requestPurchaseCode={requestPurchaseData?.code ?? null}
+                  requestPurchaseDescription={requestPurchaseData?.description ?? null}
+                  requestPurchaseFarmDescription={requestPurchaseData?.farm?.description ?? null}
+                />
+              )}
             </Tabs.Content>
           )}
 

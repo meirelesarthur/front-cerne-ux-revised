@@ -6,6 +6,10 @@
 // Ordens: o quanto de cada item já está em ordem é a "cobertura".
 // Regra pura, testada. Campos ainda não existem na API (só nos dados de
 // demonstração).
+// Onda 4 (01/12/2026): o botão e o diálogo saíram da Solicitação — quem gera as
+// Ordens é a COTAÇÃO. A regra é reaproveitada lá: `buildGenerateOrdersPayload`
+// agrupa por fornecedor (`Cotacoes/prototype/quotationAward.ts`) e
+// `itemCoverage` mostra os itens em ordem no detalhe da Cotação.
 // -----------------------------------------------------------------------------
 
 export interface GeneratedOrderItem {

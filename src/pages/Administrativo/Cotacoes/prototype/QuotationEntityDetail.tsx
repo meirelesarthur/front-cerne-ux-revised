@@ -1,0 +1,260 @@
+// src/pages/Administrativo/Cotacoes/prototype/QuotationEntityDetail.tsx
+// -----------------------------------------------------------------------------
+// PROTÓTIPO (reunião de Suprimentos de 01/12/2026, Onda 4) — detalhe da
+// COTAÇÃO: etapas do perfil no topo, dados (fazenda, comprador, data, prazo de
+// resposta, Operação, perfil), a ORIGEM (link para a Solicitação ou "Cotação
+// direta") e as abas:
+//   - Fornecedores: a mesma aba de cotações da Solicitação (`RequestQuotationTab`),
+//     com o envio da Onda 3 e o mapa de cotações; trabalha pelo registro de
+//     apoio (`support_uuid`, ver `quotationEntity.ts`);
+//   - Itens;
+//   - Ordens de compra: as Ordens que a Cotação gerou e os itens em ordem
+//     (`itemCoverage`). A Cotação mostra as Ordens; a Ordem mostra a Cotação.
+// Rodapé: "Finalizar e gerar ordens" (`FinishQuotationDialog`).
+// Rota `/administrativo/ordens-de-compra/cotacoes/:uuid`.
+// -----------------------------------------------------------------------------
+
+import { useState } from 'react';
+
+import { Box, Flex, SimpleGrid, Spinner, Tabs, Text } from '@chakra-ui/react';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate, useParams } from 'react-router-dom';
+
+import { Button } from '@/components/Button';
+import { InputReadOnly } from '@/components/Form/InputReadOnly';
+import { FormContainer } from '@/components/Layout/FormContainer';
+import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
+import { StatusTag } from '@/components/ui/StatusTag';
+
+import { useLanguage } from '@/hooks/useLanguage';
+
+import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
+import formatDate from '@/utils/formatDate';
+
+import { columnsForm } from '@/constants/coluns-form';
+
+import { itemCoverage } from '../../Solicitacao/prototype/generateOrders';
+import { CodeLink, ProcessParty, ProcessStepsBar } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
+import { quotationSteps } from '../../Solicitacao/prototype/purchaseOrderSteps';
+import { RequestQuotationTab } from '../../Solicitacao/RequestQuotationTab';
+import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabParts';
+import { purchaseOrderEntityPath, purchaseOrderStatusColor } from '../../OrdensCompra/prototype/purchaseOrderEntity';
+
+import { FinishQuotationDialog } from './FinishQuotationDialog';
+import {
+  fetchQuotation,
+  QUOTATION_ENTITY_PATH,
+  quotationEntityQueryKey,
+  requestViewPath,
+} from './quotationEntity';
+import { canFinishQuotation, legacyRequestStatusOf, quotationStatusColor } from './quotationEntityRules';
+
+const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+
+type QuotationTab = 'suppliers' | 'items' | 'orders';
+
+export default function QuotationEntityDetail() {
+  const { languageGB } = useLanguage();
+  const form = languageGB.requestPurchases.requestPurchase.form;
+  const text = form.prototype.quotationEntity;
+  const { uuid = '' } = useParams();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<QuotationTab>('suppliers');
+  const [finishOpen, setFinishOpen] = useState(false);
+
+  const { data, isLoading } = useQuery({
+    queryKey: quotationEntityQueryKey.detail(uuid),
+    queryFn: () => fetchQuotation(uuid),
+    enabled: !!uuid,
+  });
+
+  if (isLoading || !data) {
+    return (
+      <Flex justify="center" py={16}>
+        <Spinner />
+      </Flex>
+    );
+  }
+
+  const itemColumns: SimpleTableColumn[] = [
+    { key: 'index', header: '#' },
+    { key: 'item', header: text.item },
+    { key: 'quantity', header: text.quantity, align: 'right' },
+  ];
+  const itemRows: SimpleTableRow[] = data.items.map((item, index) => ({
+    key: item.uuid,
+    cells: {
+      index: <Text color="fg.muted">{index + 1}</Text>,
+      item: (
+        <Box minW="220px">
+          <Text fontWeight="medium">{item.product ?? item.description}</Text>
+          {item.product && item.product !== item.description && (
+            <Text fontSize="sm" color="fg.muted">
+              {item.description}
+            </Text>
+          )}
+        </Box>
+      ),
+      quantity: qty(item.quantity),
+    },
+  }));
+
+  const orderColumns: SimpleTableColumn[] = [
+    { key: 'code', header: form.prototype.purchaseOrder.code },
+    { key: 'provider', header: text.orderProvider },
+    { key: 'items', header: text.orderItems, align: 'right' },
+    { key: 'total', header: text.orderTotal, align: 'right' },
+    { key: 'status', header: text.orderStatus },
+  ];
+  const orderRows: SimpleTableRow[] = data.orders.map((order) => ({
+    key: order.uuid,
+    cells: {
+      code: <CodeLink to={purchaseOrderEntityPath(order.uuid)}>{order.code}</CodeLink>,
+      provider: order.provider.name,
+      items: order.items.length,
+      total: <Text fontWeight="semibold">{formatCurrencyBRL(order.total)}</Text>,
+      status: <StatusTag size="sm" label={order.status_label} color={purchaseOrderStatusColor(order.status)} />,
+    },
+  }));
+
+  // Itens em ordem: reaproveita a regra do antigo "Gerar ordens" (`itemCoverage`).
+  const coverage = itemCoverage(data.items, data.orders);
+  const coverageColumns: SimpleTableColumn[] = [
+    { key: 'item', header: text.item },
+    { key: 'requested', header: text.requested, align: 'right' },
+    { key: 'ordered', header: text.ordered, align: 'right' },
+    { key: 'pending', header: text.pending, align: 'right' },
+  ];
+  const coverageRows: SimpleTableRow[] = data.items.map((item) => ({
+    key: item.uuid,
+    cells: {
+      item: item.product ?? item.description,
+      requested: qty(coverage[item.uuid].requested),
+      ordered: qty(coverage[item.uuid].ordered),
+      pending: (
+        <Text as="span" fontWeight="semibold" color={coverage[item.uuid].pending > 0 ? 'orange.600' : 'green.700'}>
+          {qty(coverage[item.uuid].pending)}
+        </Text>
+      ),
+    },
+  }));
+
+  const tabs: { key: QuotationTab; label: string; count?: number }[] = [
+    { key: 'suppliers', label: text.suppliersTitle, count: data.invited },
+    { key: 'items', label: text.itemsTitle, count: data.items.length },
+    { key: 'orders', label: text.ordersTitle, count: data.orders.length },
+  ];
+
+  return (
+    <FormContainer
+      title={`${text.detailTitle} ${data.code}`}
+      subtitle={text.detailSubtitle}
+      headerActions={<StatusTag label={text.statuses[data.status]} color={quotationStatusColor(data.status)} />}
+      footer={
+        <>
+          <Button title={text.back} variant="secondary" type="button" onClick={() => navigate(QUOTATION_ENTITY_PATH)} />
+          {canFinishQuotation(data) && (
+            <Button title={text.finishButton} type="button" onClick={() => setFinishOpen(true)} />
+          )}
+        </>
+      }
+    >
+      <ProcessStepsBar
+        steps={quotationSteps(data.status, data.flow_profile)}
+        ariaLabel={text.stepsAriaLabel}
+        parties={
+          <>
+            <ProcessParty label={text.buyer} value={data.buyer?.name} empty="—" />
+            <ProcessParty
+              label={text.columns.answered}
+              value={text.answeredOf
+                .replace('{answered}', String(data.answered))
+                .replace('{invited}', String(data.invited))}
+              empty="—"
+            />
+          </>
+        }
+      />
+
+      <RequestTabHeader title={text.generalTitle} />
+      <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
+        <InputReadOnly label={text.description} value={data.description} />
+        <InputReadOnly label={text.farm} value={data.farm.description} />
+        <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
+        <InputReadOnly label={text.date} value={formatDate(data.date)} />
+        <InputReadOnly label={text.deadline} value={data.deadline ? formatDate(data.deadline) : text.noDeadline} />
+        <InputReadOnly label={text.profile} value={form.statusBar.profiles[data.flow_profile]} />
+      </SimpleGrid>
+
+      {/* "Cada um mostra só o passo anterior": a Cotação mostra a Solicitação de origem. */}
+      <Box mt={8}>
+        <RequestTabHeader title={text.originTitle} />
+        {data.origin ? (
+          <Flex gap={2} align="baseline" wrap="wrap">
+            <Text>{text.originFrom}</Text>
+            <CodeLink to={requestViewPath(data.origin.uuid)}>{data.origin.code}</CodeLink>
+            <Text color="fg.muted">— {data.origin.description}</Text>
+          </Flex>
+        ) : (
+          <RequestTabEmpty>{text.originDirect}</RequestTabEmpty>
+        )}
+      </Box>
+
+      <Box mt={8}>
+        {/* @ts-ignore - custom variant (mesmo uso da Solicitação) */}
+        <Tabs.Root value={tab} onValueChange={(details: { value: string }) => setTab(details.value as QuotationTab)} variant="outline">
+          {/* @ts-ignore */}
+          <Tabs.List>
+            {tabs.map((t) => (
+              // @ts-ignore
+              <Tabs.Trigger key={t.key} value={t.key}>
+                {t.count ? `${t.label} (${t.count})` : t.label}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+          {/* @ts-ignore */}
+          <Tabs.Content value="suppliers">
+            {/* Mesma aba da Solicitação, pelo registro de apoio: envio (Onda 3), mapa e respostas. */}
+            <RequestQuotationTab
+              requestPurchaseUuid={data.support_uuid}
+              requestPurchaseStatus={legacyRequestStatusOf(data.status)}
+              requestPurchaseCode={data.code}
+              requestPurchaseDescription={data.description}
+              requestPurchaseFarmDescription={data.farm.description}
+              hideSendToAuthorization
+            />
+          </Tabs.Content>
+          {/* @ts-ignore */}
+          <Tabs.Content value="items">
+            <Box pt={4}>
+              <SimpleTable columns={itemColumns} rows={itemRows} ariaLabel={text.itemsTitle} />
+            </Box>
+          </Tabs.Content>
+          {/* @ts-ignore */}
+          <Tabs.Content value="orders">
+            <Box pt={4}>
+              {data.orders.length ? (
+                <>
+                  <SimpleTable columns={orderColumns} rows={orderRows} ariaLabel={text.ordersTitle} />
+                  <Box mt={6}>
+                    <RequestTabHeader title={text.coverageTitle} />
+                    <SimpleTable columns={coverageColumns} rows={coverageRows} ariaLabel={text.coverageTitle} />
+                  </Box>
+                </>
+              ) : (
+                <RequestTabEmpty>{text.noOrders}</RequestTabEmpty>
+              )}
+            </Box>
+          </Tabs.Content>
+        </Tabs.Root>
+      </Box>
+
+      <FinishQuotationDialog
+        isOpen={finishOpen}
+        onClose={() => setFinishOpen(false)}
+        quotation={data}
+        onDone={() => setTab('orders')}
+      />
+    </FormContainer>
+  );
+}

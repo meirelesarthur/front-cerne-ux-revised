@@ -2,7 +2,8 @@
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (26/11/2026) — detalhe da ORDEM DE COMPRA: fornecedor único (com
 // contato), situação, fazenda, data, PREVISÃO DE ENTREGA da ordem (uma só,
-// editável), a Solicitação de origem (vínculo de volta) ou "começou sozinha".
+// só leitura), a ORIGEM — desde a Onda 4 (01/12/2026), a Cotação (link) ou
+// "Avulsa"; ~~a Solicitação de origem~~ — e as etapas do perfil no topo.
 // Abas que são da Ordem (saíram da Solicitação): Itens (com Recebido e Saldo),
 // Entrega, Pagamento e Notas fiscais. Ações no rodapé: "Registrar recebimento"
 // (NF + quantidades) e "Cancelar saldo". Rota `/administrativo/ordens-de-compra/ordens/:uuid`.
@@ -12,7 +13,7 @@ import { useState } from 'react';
 
 import { Box, Flex, SimpleGrid, Spinner, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
@@ -33,6 +34,9 @@ import {
   PrototypePaymentPanel,
 } from '../../Solicitacao/prototype/PrototypeFinancePanels';
 import { PrototypeJustifyDialog, PrototypeReceiptDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
+import { CodeLink, ProcessStepsBar } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
+import { orderSteps } from '../../Solicitacao/prototype/purchaseOrderSteps';
+import { quotationEntityPath } from '../../Cotacoes/prototype/quotationEntity';
 import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 
 import {
@@ -53,6 +57,7 @@ type OrderTab = 'items' | 'delivery' | 'payment' | 'invoices';
 export default function PurchaseOrderEntityDetail() {
   const { languageGB } = useLanguage();
   const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
+  const statusBar = languageGB.requestPurchases.requestPurchase.form.statusBar;
   const text = proto.purchaseOrder;
   const { uuid = '' } = useParams();
   const navigate = useNavigate();
@@ -142,6 +147,12 @@ export default function PurchaseOrderEntityDetail() {
         </>
       }
     >
+      {/* Onda 4: etapas do perfil também na Ordem (a última, "Ordem de compra", é a dela). A avulsa
+          não passou por pedido nem cotação: sem a faixa. */}
+      {data.quotation && (
+        <ProcessStepsBar steps={orderSteps(data.status, data.flow_profile ?? 'padrao')} ariaLabel={statusBar.stepsAriaLabel} />
+      )}
+
       <RequestTabHeader title={text.generalTitle} />
       <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
         <InputReadOnly label={text.provider} value={data.provider.name} />
@@ -161,17 +172,14 @@ export default function PurchaseOrderEntityDetail() {
         {text.forecastHint}
       </Text>
 
+      {/* Onda 4 (01/12/2026): a origem é a Cotação ("Cotação COT-xxxx") ou "Avulsa"; a Ordem mostra
+          só o passo anterior. A aba "Origem" depois de Notas fiscais é da Onda 5. */}
       <Box mt={8}>
         <RequestTabHeader title={text.originTitle} />
-        {data.request ? (
+        {data.quotation ? (
           <Flex gap={2} align="baseline" wrap="wrap">
             <Text>{text.originFrom}</Text>
-            <Link to={`/administrativo/solicitacao/${data.request.uuid}/visualizar?tab=10`}>
-              <Text as="span" fontFamily="mono" color="primaryMain" textDecoration="underline">
-                {data.request.code}
-              </Text>
-            </Link>
-            <Text color="fg.muted">— {data.request.description}</Text>
+            <CodeLink to={quotationEntityPath(data.quotation.uuid)}>{data.quotation.code}</CodeLink>
           </Flex>
         ) : (
           <RequestTabEmpty>{text.originStandalone}</RequestTabEmpty>

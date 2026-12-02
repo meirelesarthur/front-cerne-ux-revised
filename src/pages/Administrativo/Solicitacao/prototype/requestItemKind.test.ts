@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { itemKindOfType, LEGACY_TYPE_OF_KIND, REQUEST_ITEM_KINDS } from './requestItemKind';
+import { itemKindOfType, itemKindTypeOptions, LEGACY_TYPE_OF_KIND, REQUEST_ITEM_KINDS } from './requestItemKind';
 
 describe('produto ou serviço da Solicitação (01/12/2026)', () => {
   it('são duas escolhas e cada uma grava um tipo legado', () => {
@@ -22,5 +22,12 @@ describe('produto ou serviço da Solicitação (01/12/2026)', () => {
 
   it('a escolha volta a mesma pela leitura', () => {
     for (const kind of REQUEST_ITEM_KINDS) expect(itemKindOfType(LEGACY_TYPE_OF_KIND[kind])).toBe(kind);
+  });
+
+  it('filtro de Tipo das listas: só Produto (P) e Serviço (S) — Onda 4', () => {
+    expect(itemKindTypeOptions({ produto: 'Produto', servico: 'Serviço' })).toEqual([
+      { label: 'Produto', value: 'P' },
+      { label: 'Serviço', value: 'S' },
+    ]);
   });
 });

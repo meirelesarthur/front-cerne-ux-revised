@@ -69,13 +69,30 @@ export const PURCHASE_ORDER_PERMISSIONS: string[] = Array.from(
   new Set(PURCHASE_ORDER_VIEWS.map((view) => view.permission))
 );
 
+/**
+ * Tela própria das Cotações (protótipo, Onda 4, 01/12/2026): abre com as permissões de cotação ou de
+ * compra que já existem (sem permissão nova).
+ */
+export const QUOTATION_ENTITY_PERMISSIONS: string[] = ['request-quotation_view', 'request-buy_view'];
+
+/**
+ * Visões que saem da tela única com o protótipo ligado (Onda 4): "Em compra" e "Recebimento" passaram
+ * a ser da Ordem de compra (tela própria).
+ */
+export const PROTOTYPE_HIDDEN_VIEWS: PurchaseOrderViewKey[] = ['compra', 'recebimento'];
+
 export const PURCHASE_ORDERS_PATH = '/administrativo/ordens-de-compra';
 
 /** Parâmetro da URL que guarda a visão aberta (`?visao=compra`). */
 export const VIEW_PARAM = 'visao';
 
-export function visiblePurchaseOrderViews(can: (permission: string) => boolean): PurchaseOrderView[] {
-  return PURCHASE_ORDER_VIEWS.filter((view) => can(view.permission));
+export function visiblePurchaseOrderViews(
+  can: (permission: string) => boolean,
+  prototype: boolean = false
+): PurchaseOrderView[] {
+  return PURCHASE_ORDER_VIEWS.filter(
+    (view) => can(view.permission) && !(prototype && PROTOTYPE_HIDDEN_VIEWS.includes(view.key))
+  );
 }
 
 /**

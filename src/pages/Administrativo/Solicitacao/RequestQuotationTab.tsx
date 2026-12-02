@@ -174,6 +174,11 @@ export interface RequestQuotationTabProps {
   /** `requestPurchaseData.farm.description` — idem, só para o bloco
    *  "#Fazenda {farm}#" da mensagem de WhatsApp (EV-081). */
   requestPurchaseFarmDescription: string | null;
+  /**
+   * PROTÓTIPO (Onda 4, 01/12/2026): na tela da Cotação o próximo passo é "Finalizar e gerar
+   * ordens", não "Enviar para autorização" (que age sobre a Solicitação). `true` esconde o botão.
+   */
+  hideSendToAuthorization?: boolean;
 }
 
 function formatCurrencyBRL(value: number): string {
@@ -188,6 +193,7 @@ export function RequestQuotationTab({
   requestPurchaseCode,
   requestPurchaseDescription,
   requestPurchaseFarmDescription,
+  hideSendToAuthorization = false,
 }: RequestQuotationTabProps) {
   const { languageGB } = useLanguage();
   const { can } = usePermissions();
@@ -227,7 +233,7 @@ export function RequestQuotationTab({
   const isBlockedByItems = hasItemsWithoutProduct(purchase?.type, purchase?.items);
   const canEditItems = canEditStageItems(isBlockedByItems, purchaseStatus, can);
   const supplyContext = useSupplyActionContext();
-  const canSendAuthorization = purchase
+  const canSendAuthorization = purchase && !hideSendToAuthorization
     ? canSendToAuthorization(
         { status: purchase.status, type: purchase.type, responsible: purchase.responsible },
         supplyContext

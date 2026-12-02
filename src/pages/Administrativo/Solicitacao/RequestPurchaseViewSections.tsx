@@ -33,7 +33,7 @@ import type { RequestPurchaseData } from '@/@types/v2/RequestPurchases';
 
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
-import { PrototypeGeneratedOrders } from './prototype/PrototypeGeneratedOrders';
+import { ConvertedQuotationCard } from './prototype/ConvertedQuotationCard';
 import type { PrototypePurchaseOrder, PurchaseOrderPrototypeFields } from './prototype/prototypeFields';
 import { classificationLabel, showReceiptSection } from './requestPurchaseViewRules';
 import { RequestTabEmpty, RequestTabHeader } from './RequestTabParts';
@@ -59,9 +59,9 @@ export function availableViewSections(data: RequestPurchaseData): RequestPurchas
   if ((data.ratio ?? []).length > 0) sections.push('ratio');
   if (PURCHASE_ORDER_PROTOTYPE) {
     // PROTÓTIPO: "Vínculos" mostra a origem E as derivadas (no lugar de Sub Solicitações).
-    // 26/11: também as Ordens de compra geradas por esta Solicitação.
-    const generated = (data as RequestPurchaseData & PurchaseOrderPrototypeFields).generated_orders ?? [];
-    if (data.parent || (data.children ?? []).length > 0 || generated.length > 0) sections.push('links');
+    // Onda 4 (01/12/2026): e a Cotação em que a Solicitação virou (as Ordens ficam na Cotação).
+    const quotation = (data as RequestPurchaseData & PurchaseOrderPrototypeFields).converted_quotation;
+    if (data.parent || (data.children ?? []).length > 0 || quotation) sections.push('links');
   } else if ((data.children ?? []).length > 0) {
     sections.push('children');
   }
@@ -116,7 +116,11 @@ export function RequestPurchaseViewSections({ data, section }: RequestPurchaseVi
             <RequestTabEmpty>{linksText.noDerived}</RequestTabEmpty>
           )}
         </Box>
-        <PrototypeGeneratedOrders data={data as PrototypePurchaseOrder} />
+        {/* Onda 4: a Cotação (cada tela mostra o passo vizinho; as Ordens aparecem na Cotação). */}
+        <ConvertedQuotationCard
+          quotation={(data as PrototypePurchaseOrder).converted_quotation}
+          title={languageGB.requestPurchases.requestPurchase.form.prototype.quotationEntity.linksTitle}
+        />
       </Box>
     );
   }

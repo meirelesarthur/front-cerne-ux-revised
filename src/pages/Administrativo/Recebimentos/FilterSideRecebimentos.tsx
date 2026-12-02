@@ -28,6 +28,10 @@ import { Input } from '@/components/Form/Input';
 import { Select } from '@/components/Form/Select';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
+
+import { itemKindTypeOptions } from '@/pages/Administrativo/Solicitacao/prototype/requestItemKind';
+
 import { requestPurchaseTypeOptions } from '@/constants/RequestPurchases/options/request-purchase-type-options';
 import type { RequestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
 import type { RequestPurchaseType } from '@/constants/RequestPurchases/request-purchase-type';
@@ -76,7 +80,10 @@ export function FilterSideRecebimentos({
 }: FilterModalProps<RequestReceiptFilterForm>) {
   const text = languageGB.requestReceipts.requestReceipt.filter;
   const statusOptions = requestReceiptStatusOptions.options(languageGB);
-  const typeOptions = requestPurchaseTypeOptions.options(languageGB);
+  // PROTÓTIPO (Onda 4, sobra da Onda 2): o filtro de Tipo oferece só Produto e Serviço.
+  const typeOptions = PURCHASE_ORDER_PROTOTYPE
+    ? itemKindTypeOptions(languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.names)
+    : requestPurchaseTypeOptions.options(languageGB);
 
   function toInternalValues(rawFilter?: RequestReceiptFilterForm | null): FilterFormValues {
     return {

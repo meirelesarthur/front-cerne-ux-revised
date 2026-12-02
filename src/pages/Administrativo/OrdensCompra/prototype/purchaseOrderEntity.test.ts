@@ -21,7 +21,7 @@ const base: PurchaseOrderSummary = {
   date: '2026-11-26',
   farm: { uuid: 'f1', description: 'Fazenda Santa Rita' },
   delivery_forecast: null,
-  request: { uuid: 's1', code: '0013', description: 'Semente de soja' },
+  quotation: { uuid: 'cot1', code: 'COT-0002' },
   operation: { uuid: 'op1', name: 'Compra de sementes' },
   items_count: 1,
   total: 1000,
@@ -34,10 +34,10 @@ const orders: PurchaseOrderSummary[] = [
     uuid: 'oc2',
     code: 'OC-0031',
     provider: { uuid: 'p2', name: 'Posto Estrada Real' },
-    request: null,
+    quotation: null,
     operation: { uuid: 'op2', name: 'Compra de combustíveis e lubrificantes' },
   },
-  { ...base, uuid: 'oc3', code: 'OC-0029', status: 8, request: null, farm: { uuid: 'f2', description: 'Fazenda Boa Vista' } },
+  { ...base, uuid: 'oc3', code: 'OC-0029', status: 8, quotation: null, farm: { uuid: 'f2', description: 'Fazenda Boa Vista' } },
 ];
 
 describe('ordem de compra (entidade própria)', () => {
@@ -46,15 +46,15 @@ describe('ordem de compra (entidade própria)', () => {
     expect(filterPurchaseOrders(orders, { view: 'recebidas', origin: 'todas', search: '' }).map((o) => o.uuid)).toEqual(['oc3']);
   });
 
-  it('filtra pela origem: da solicitação ou avulsa', () => {
-    expect(filterPurchaseOrders(orders, { view: 'todas', origin: 'solicitacao', search: '' }).map((o) => o.uuid)).toEqual(['oc1']);
+  it('filtra pela origem: da cotação ou avulsa (Onda 4)', () => {
+    expect(filterPurchaseOrders(orders, { view: 'todas', origin: 'cotacao', search: '' }).map((o) => o.uuid)).toEqual(['oc1']);
     expect(filterPurchaseOrders(orders, { view: 'todas', origin: 'avulsa', search: '' }).map((o) => o.uuid)).toEqual(['oc2', 'oc3']);
   });
 
-  it('busca por código, fornecedor, solicitação, fazenda ou operação', () => {
+  it('busca por código, fornecedor, cotação, fazenda ou operação', () => {
     const find = (search: string) => filterPurchaseOrders(orders, { view: 'todas', origin: 'todas', search }).map((o) => o.uuid);
     expect(find('posto')).toEqual(['oc2']);
-    expect(find('0013')).toEqual(['oc1']);
+    expect(find('cot-0002')).toEqual(['oc1']);
     expect(find('boa vista')).toEqual(['oc3']);
     expect(find('combustíveis')).toEqual(['oc2']);
   });

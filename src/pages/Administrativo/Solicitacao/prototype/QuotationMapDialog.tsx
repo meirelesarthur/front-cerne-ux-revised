@@ -29,7 +29,8 @@ import { buildQuotationMap, type QuotationMapData, type QuotationMapSupplier } f
 
 const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
-async function fetchQuotationMap(uuid: string): Promise<QuotationMapData> {
+/** Também usada pelo "Finalizar e gerar ordens" da Cotação (Onda 4). */
+export async function fetchQuotationMap(uuid: string): Promise<QuotationMapData> {
   const { data } = await api.V2.get<{ data: QuotationMapData }>(`/request-purchases/${uuid}/prototype/quotation-map`);
   return data.data;
 }

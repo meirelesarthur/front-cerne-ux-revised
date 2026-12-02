@@ -54,6 +54,7 @@ import { GridSettingsFloatingPanel } from '@/components/GridSettings/GridSetting
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { DeniedRequestsModal } from '@/components/Suprimentos/DeniedRequestsModal';
 import { emergencyRowHighlight } from '@/components/Suprimentos/emergencyRow';
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 import { openSlaReport } from '@/components/Suprimentos/slaReport';
 import { StepBackDialog } from '@/components/Suprimentos/StepBackDialog';
 import { TransferResponsibleDialog } from '@/components/Suprimentos/TransferResponsibleDialog';
@@ -348,23 +349,29 @@ export default function MeusProcessosList() {
         ),
         meta: { ...styleColumTable.sm, gridLabel: text.list.table.type },
       }),
-      columnHelper.accessor('priority_label', {
-        header: text.list.table.priority,
-        cell: ({ row }) => (
-          <Badge
-            colorPalette={
-              requestPurchasePriorityColor[row.original.priority as RequestPurchasePriority] ??
-              'gray'
-            }
-            variant="subtle"
-            py={1}
-            px={3}
-          >
-            {row.original.priority_label}
-          </Badge>
-        ),
-        meta: { ...styleColumTable.sm, gridLabel: text.list.table.priority },
-      }),
+      // PROTÓTIPO (reunião de 01/12/2026, Onda 4, sobra da Onda 2): a Prioridade sai da lista
+      // (premissa revisável, pendência 3 do plano).
+      ...(PURCHASE_ORDER_PROTOTYPE
+        ? []
+        : [
+            columnHelper.accessor('priority_label', {
+              header: text.list.table.priority,
+              cell: ({ row }) => (
+                <Badge
+                  colorPalette={
+                    requestPurchasePriorityColor[row.original.priority as RequestPurchasePriority] ??
+                    'gray'
+                  }
+                  variant="subtle"
+                  py={1}
+                  px={3}
+                >
+                  {row.original.priority_label}
+                </Badge>
+              ),
+              meta: { ...styleColumTable.sm, gridLabel: text.list.table.priority },
+            }),
+          ]),
       columnHelper.display({
         id: 'acoes',
         header: '',

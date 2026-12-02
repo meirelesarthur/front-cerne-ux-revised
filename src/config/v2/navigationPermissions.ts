@@ -26,7 +26,10 @@
 // Isto é UX, não segurança — o enforcement real é do backend (middleware
 // `permission:` + `authorize()` dos Form Requests).
 
-import { PURCHASE_ORDER_PERMISSIONS } from '@/pages/Administrativo/OrdensCompra/purchaseOrderViews';
+import {
+  PURCHASE_ORDER_PERMISSIONS,
+  QUOTATION_ENTITY_PERMISSIONS,
+} from '@/pages/Administrativo/OrdensCompra/purchaseOrderViews';
 
 import { UNIFIED_PURCHASE_ORDERS_ENABLED } from './purchaseOrdersFeature';
 
@@ -294,6 +297,8 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
     : { permission: 'request-purchases_view' },
   // Protótipo "Fluxo da ordem de compra" (só com dados de demonstração).
   'adm-sup-oc': { anyOf: PURCHASE_ORDER_PERMISSIONS },
+  // Protótipo (Onda 4, 01/12/2026): Cotações, com as permissões de cotação e compra que já existem.
+  'adm-sup-cota': { anyOf: QUOTATION_ENTITY_PERMISSIONS },
   'adm-sup-flx': { anyOf: PURCHASE_ORDER_PERMISSIONS },
   // Rejeitados/Cancelados: `rejected-requests_view`, igual ao legado (tela Blade
   // `rejected-requests`, papel próprio) e ao que `GET /request-purchases/rejected`

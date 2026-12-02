@@ -1,14 +1,16 @@
 // src/pages/Administrativo/Solicitacao/prototype/PrototypeOrderActions.tsx
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (lote 4 — F4) — ações da Ordem de compra no rodapé:
-//   - "Registrar recebimento" (compra efetuada): NF + quantidade recebida por
-//     item (padrão = saldo); o saldo cai e, sem saldo, a ordem fica recebida;
-//   - "Cancelar saldo" (compra efetuada com saldo): justificativa obrigatória;
-//   - "Reabrir" (encerrada ou cancelada): justificativa obrigatória.
-// "Cancelar item" fica na linha da tabela de itens (`PrototypeItemsTable`),
-// com o mesmo diálogo de justificativa (`PrototypeJustifyDialog`).
+// PROTÓTIPO (lote 4 — F4) — diálogos e ações de protótipo da Solicitação e da
+// Ordem:
+//   - `PrototypeReceiptDialog` "Registrar recebimento" (NF + quantidade por
+//     item; padrão = saldo) e `PrototypeJustifyDialog` (cancelar saldo,
+//     cancelar item, reabrir), usados pela tela da Ordem;
+//   - `PrototypeOrderActions`, no rodapé da Solicitação: "Aceitar e cotar"
+//     (Onda 4, 01/12/2026: nasce a Cotação e a Solicitação termina "Convertida
+//     em cotação") e "Reabrir". ~~"Gerar ordens de compra" (26/11)~~ saiu da
+//     Solicitação na Onda 4: as Ordens nascem da Cotação.
 // As ações chamam rotas que só existem nos dados de demonstração
-// (`prototypeActions.ts`) e recarregam a ordem; tudo vai para a linha do tempo.
+// (`prototypeActions.ts`) e recarregam a tela; cada uma vai para a linha do tempo.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -26,12 +28,12 @@ import { Textarea } from '@/components/Form/Textarea';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
+import { usePermissions } from '@/hooks/usePermissions';
 
 import { queryKey } from '@/constants/query-key';
 import { requestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
 
-import { isFullyOrdered, itemCoverage } from './generateOrders';
-import { GenerateOrdersDialog } from './GenerateOrdersDialog';
+import { AcceptAndQuoteDialog } from './AcceptAndQuoteDialog';
 import { type PrototypeReceiptPayload, reopenPrototypeOrder } from './prototypeActions';
 import type { PrototypePurchaseOrder } from './prototypeFields';
 
@@ -229,35 +231,39 @@ export function PrototypeReceiptDialog({
   );
 }
 
-/** Botões do rodapé (protótipo) e seus diálogos. */
+/** Situações em que o comprador ainda pode aceitar a Solicitação e cotar (pedido, cotação, analisar). */
+const ACCEPTABLE_STATUS = new Set<number>([
+  requestPurchaseStatus.solicitacao,
+  requestPurchaseStatus.cotacaoEmAndamento,
+  requestPurchaseStatus.analisarProcesso,
+]);
+
+/** Botões do rodapé da Solicitação (protótipo) e seus diálogos. */
 export function PrototypeOrderActions({ data }: { data: PrototypePurchaseOrder }) {
   const { languageGB } = useLanguage();
   const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
+  const { can } = usePermissions();
   const refresh = useRefreshPurchaseOrder(data.uuid);
-  // 26/11: "Registrar recebimento" e "Cancelar saldo" são da ORDEM (tela própria);
-  // aqui ficam "Gerar ordens de compra" e "Reabrir".
-  const [open, setOpen] = useState<'reopen' | 'generate' | null>(null);
+  const [open, setOpen] = useState<'reopen' | 'accept' | null>(null);
 
-  // Solicitação gera Ordens (26/11): enquanto houver item sem ordem e a Solicitação não estiver encerrada.
-  const coverage = itemCoverage(data.items ?? [], data.generated_orders ?? []);
-  const canGenerate =
-    !!data.provider_options?.length &&
-    !isFullyOrdered(coverage) &&
-    data.status !== requestPurchaseStatus.pedidoFinalizado &&
-    data.status !== requestPurchaseStatus.pedidoCancelado;
+  // Onda 4: "Aceitar e cotar" enquanto a Solicitação não virou cotação, para quem pode cotar.
+  const canAccept =
+    !data.converted_quotation && ACCEPTABLE_STATUS.has(data.status) && can('request-quotation_create');
 
+  // Reabrir não vale para a Solicitação convertida (o processo segue na Cotação).
   const canReopen =
-    data.status === requestPurchaseStatus.pedidoFinalizado ||
-    data.status === requestPurchaseStatus.pedidoCancelado;
+    !data.converted_quotation &&
+    (data.status === requestPurchaseStatus.pedidoFinalizado ||
+      data.status === requestPurchaseStatus.pedidoCancelado);
 
   return (
     <>
       {canReopen && <Button title={proto.actions.reopen} variant="outline" type="button" onClick={() => setOpen('reopen')} />}
-      {canGenerate && (
-        <Button title={proto.generateOrders.button} variant="outline" type="button" onClick={() => setOpen('generate')} />
+      {canAccept && (
+        <Button title={proto.quotationEntity.acceptButton} type="button" onClick={() => setOpen('accept')} />
       )}
 
-      <GenerateOrdersDialog isOpen={open === 'generate'} onClose={() => setOpen(null)} data={data} onDone={refresh} />
+      <AcceptAndQuoteDialog isOpen={open === 'accept'} onClose={() => setOpen(null)} data={data} />
 
       <PrototypeJustifyDialog
         isOpen={open === 'reopen'}

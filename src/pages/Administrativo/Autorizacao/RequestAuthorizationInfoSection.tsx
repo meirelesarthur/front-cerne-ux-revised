@@ -16,6 +16,8 @@
 
 import { Box, SimpleGrid, Text } from '@chakra-ui/react';
 
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
+
 import { useLanguage } from '@/hooks/useLanguage';
 
 import formatDate from '@/utils/formatDate';
@@ -74,7 +76,8 @@ export function RequestAuthorizationInfoSection({ data }: RequestAuthorizationIn
         />
         <InfoField label={text.duration} value={data.duration_label ?? NO_DATA} />
         <InfoField label={text.type} value={data.type_label ?? NO_DATA} />
-        <InfoField label={text.priority} value={data.priority_label ?? NO_DATA} />
+        {/* PROTÓTIPO (reunião de 01/12/2026, Onda 4, sobra da Onda 2): sem Prioridade (pendência 3). */}
+        {!PURCHASE_ORDER_PROTOTYPE && <InfoField label={text.priority} value={data.priority_label ?? NO_DATA} />}
         <InfoField label={text.nfe} value={data.nfe ?? NO_DATA} />
         <InfoField label={text.requester} value={data.user?.name ?? NO_DATA} />
         <InfoField label={text.responsible} value={data.responsible?.name ?? NO_DATA} />

@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 01/12/2026 · Status: feito + protótipo (não portar) + proposta
+Atualizado em 02/12/2026 · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu)
@@ -44,15 +44,20 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 
 - **26/11 — A Solicitação de compra continua como era:** mantém os ajustes visuais e a tela única com o combo de status.
   O nome "Ordem de compra" dado a ela em 24/11 (`521ead7`) foi desfeito (`2920f89`).
-- **26/11 — A Ordem de compra é nova e é de um único fornecedor.** Começa sozinha (**avulsa**) ou nasce de uma
-  Solicitação.
-- **26/11 — Uma Solicitação gera N Ordens:** se um fornecedor não tem todos os itens, nascem várias ordens, uma por
-  fornecedor. A Solicitação continua viva e ligada às suas Ordens, e mostra quanto de cada item já está em ordem.
+- **26/11 — A Ordem de compra é nova e é de um único fornecedor.** Começa sozinha (**avulsa**) ou ~~nasce de uma
+  Solicitação~~ — **01/12/2026 (Onda 4):** nasce de uma **Cotação** ("Finalizar e gerar ordens", com o preço cotado) e
+  mostra a Cotação de origem; nunca direto da Solicitação (ver [cotacao-de-compra.md](cotacao-de-compra.md)).
+- ~~**26/11 — Uma Solicitação gera N Ordens:** se um fornecedor não tem todos os itens, nascem várias ordens, uma por
+  fornecedor. A Solicitação continua viva e ligada às suas Ordens, e mostra quanto de cada item já está em ordem.~~
+  **Substituída em 01/12/2026** (reunião, Onda 4): a **Cotação** gera as Ordens, uma por fornecedor escolhido; a
+  Solicitação termina "Convertida em cotação" ao virar Cotação e mostra só a Cotação.
 - **26/11 — A tela única com o combo de status é a lista de Solicitações** (menu "Solicitações de compra"); as Ordens
   têm lista e detalhe próprios (menu "Ordens de compra").
 - **26/11 — O que é da Ordem (fornecedor único) sai da Solicitação:** fornecedor, previsão de entrega, entrega,
   pagamento, notas fiscais, recebimento e cancelar saldo. Na Solicitação ficam cotação (onde se escolhem os
-  fornecedores), autorização, rateio, vínculos, "Gerar ordens", duplicar e reabrir.
+  fornecedores), autorização, rateio, vínculos, ~~"Gerar ordens"~~, duplicar e reabrir. **01/12/2026 (Onda 4):** a
+  cotação (envio, mapa, respostas) e "Gerar ordens" passaram para a tela da Cotação; na Solicitação fica "Aceitar e
+  cotar".
 - **26/11 — A previsão de entrega é uma só, da ordem** (o fornecedor é um só), não de cada item.
 - ~~**25/11 (Pietro, decisão 4 do plano) — 4 categorias no lugar dos 11 tipos:** Produto (Produto);
   Serviço (Serviço, Diária, Empreitada, Frete, Manutenção); Reembolso e adiantamento (só financeiro); Despesa fixa.
@@ -78,10 +83,12 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
   minimalista e funcional, no padrão do sistema.
 - **25/11 — Protótipo da Ordem de compra (não portar):** serve para apresentar o fluxo antes de a API existir. Só liga
   com dados fictícios; no front oficial fica sempre desligado. O `StepTrack` do kit é portável.
-- **27/11 — Etapas da Solicitação por perfil, terminando na Ordem de compra:** **Simples** Pedido → Ordem de compra;
+- ~~**27/11 — Etapas da Solicitação por perfil, terminando na Ordem de compra:** **Simples** Pedido → Ordem de compra;
   **Padrão** Pedido → Cotação → Aprovação → Ordem de compra; **Completo** Pedido → **Ciência** → Cotação → Aprovação →
-  Ordem de compra. A **ciência do gestor vem logo depois do pedido** (perfil Completo). Recebimento e encerramento são
-  de cada Ordem, na tela dela. ~~Padrão e Completo com as mesmas etapas, a "ciência da diretoria" depois da aprovação e
+  Ordem de compra. A **ciência do gestor vem logo depois do pedido** (perfil Completo).~~ **Substituída em 01/12/2026**
+  (Onda 4): **Simples** Pedido → Cotação (automática) → Ordem; **Padrão** Pedido → Cotação → Aprovação → Ordem;
+  **Completo** Pedido → Cotação → Ciência → Aprovação → Ordem (dupla ciência depois da cotação), mostradas na
+  Solicitação, na Cotação e na Ordem. Recebimento e encerramento são de cada Ordem, na tela dela. ~~Padrão e Completo com as mesmas etapas, a "ciência da diretoria" depois da aprovação e
   a linha indo até Recebimento e Encerrada~~ — substituída em 27/11.
 - **27/11 — A previsão de entrega da Ordem é só leitura** (sem "Alterar previsão"). ~~"Definir/Alterar previsão" no
   detalhe da Ordem (26/11)~~ — substituída em 27/11.
@@ -228,7 +235,13 @@ que só existem nos dados de demonstração. Mudam a ordem na memória do navega
 tempo; **recarregar a página volta tudo ao estado inicial** (útil para repetir a apresentação). Com o protótipo ligado,
 o "Receber" original (API real) fica escondido.
 
-### Solicitação gera N Ordens de compra (protótipo, não portar, 26/11)
+### ~~Solicitação gera N Ordens de compra (protótipo, não portar, 26/11)~~
+
+> **Substituída em 01/12/2026 (reunião, Onda 4).** O botão, o diálogo (`GenerateOrdersDialog.tsx`), a lista de Ordens
+> geradas na aba Vínculos (`PrototypeGeneratedOrders.tsx`), as colunas "Em ordem / Sem ordem" dos itens e a rota
+> simulada `generate-orders` saíram da Solicitação. Quem gera as Ordens é a Cotação ("Finalizar e gerar ordens", com o
+> preço cotado); a regra `generateOrders.ts` continua e é reaproveitada lá. Ver [cotacao-de-compra.md](cotacao-de-compra.md).
+> O texto abaixo fica como histórico.
 
 - **Solicitação, rodapé:** "Gerar ordens de compra" (enquanto houver item sem ordem e a Solicitação não estiver
   encerrada ou cancelada). No diálogo, cada linha diz quanto do item vai para qual fornecedor; "Dividir" cria outra
@@ -333,9 +346,11 @@ o "Receber" original (API real) fica escondido.
 **Solicitação × Ordem de compra (protótipo, dados fictícios)**
 
 1. Menu Suprimentos: "Solicitações de compra" abre a tela única; "Ordens de compra" abre a lista das Ordens.
-2. Solicitação **0013** → "Gerar ordens de compra" → "Dividir": 200 para AgroNutri e 120 para Campo Forte →
-   "Gerar 2 ordem(ns)". Na aba Vínculos aparecem OC-0013-1 e OC-0013-2 e o item com 0 sem ordem; o botão some.
-3. Clicar no código da ordem: abre o detalhe da Ordem, com "Gerada a partir da solicitação 0013".
+2. ~~Solicitação **0013** → "Gerar ordens de compra" → "Dividir"…~~ **01/12/2026 (Onda 4):** as Ordens nascem da
+   Cotação — roteiro em [cotacao-de-compra.md](cotacao-de-compra.md) ("Como validar"): 0022 → Aceitar e cotar →
+   Finalizar e gerar ordens.
+3. Clicar no código da ordem: abre o detalhe da Ordem, com "Gerada a partir da cotação COT-xxxx" (a OC-0012-1 vem da
+   COT-0001).
 4. **OC-0031** (avulsa): "Registrar recebimento" de 3.000 → saldo 2.000, NF na aba Notas fiscais; "Cancelar saldo"
    → "Compra Recebida" e os botões somem.
 5. **OC-0012-1**: a previsão de entrega aparece só para leitura (sem "Alterar previsão").
@@ -486,7 +501,8 @@ o "Receber" original (API real) fica escondido.
 | 27/11/2026 | (este commit) | Etapas da Solicitação por perfil terminando na Ordem de compra, com Ciência no Completo; previsão da Ordem só leitura; mapa de cotações em pop-up; 0022 com 5 itens e 4 cotações |
 | 01/12/2026 | `b8c3435` | Título, subtítulo e rótulo de acessibilidade da tela única (`hub`) passam de "Ordens de compra" para "Solicitações de compra" nos 3 idiomas; a Ordem de compra é entidade própria e pode nascer sem Solicitação |
 | 01/12/2026 | `56bef00` | Onda 1 da reunião de 01/12: com o protótipo, Parâmetros SLA saem do menu e da rota e "Relatório SLA" sai das listas; marcação sai da Solicitação, da Ordem avulsa, do detalhe e do mock; seções Categorias e Marcações saem da tela Fluxo. Regras antigas riscadas |
-| 01/12/2026 | (este commit) | Onda 2 da reunião de 01/12: Operação no lugar da Categoria na Ordem (avulsa, detalhe, lista e mock); "Produto ou serviço" no lugar dos 11 tipos na Solicitação; Categoria e Prioridade fora da Solicitação. Regras de Categoria riscadas |
+| 01/12/2026 | `5563339` | Onda 2 da reunião de 01/12: Operação no lugar da Categoria na Ordem (avulsa, detalhe, lista e mock); "Produto ou serviço" no lugar dos 11 tipos na Solicitação; Categoria e Prioridade fora da Solicitação. Regras de Categoria riscadas |
+| 02/12/2026 | (este commit) | Onda 4 da reunião de 01/12: "Solicitação gera N Ordens" riscada (a Cotação gera as Ordens); a Ordem mostra a Cotação de origem (`quotation`, link "Cotação COT-xxxx"; origem "Da cotação" ou "Avulsas"); etapas por perfil com a Cotação também no Simples e a Ciência depois da Cotação; "Em compra" e "Recebimento" fora da tela única com o protótipo |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

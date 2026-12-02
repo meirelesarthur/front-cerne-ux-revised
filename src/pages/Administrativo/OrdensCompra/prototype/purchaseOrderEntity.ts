@@ -1,9 +1,9 @@
 // src/pages/Administrativo/OrdensCompra/prototype/purchaseOrderEntity.ts
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (26/11/2026) — a ORDEM DE COMPRA como entidade própria: de UM
-// fornecedor, nasce de uma Solicitação ("Gerar ordens") ou sozinha. A
-// Solicitação continua viva e ligada às Ordens. Previsão de entrega é uma só,
-// da ordem. Chama rotas `/prototype/purchase-orders*` que só existem nos dados
+// fornecedor. Desde a Onda 4 (01/12/2026) nasce de uma COTAÇÃO ("Finalizar e
+// gerar ordens") ou é avulsa; ~~nasce de uma Solicitação ("Gerar ordens")~~.
+// Previsão de entrega é uma só, da ordem. Chama rotas `/prototype/purchase-orders*` que só existem nos dados
 // de demonstração (`mocks/dev-api/handlers/purchaseOrdersDemo.ts`).
 // Tipos, chamadas e regras puras (testadas).
 // -----------------------------------------------------------------------------
@@ -18,6 +18,7 @@ import type {
   PurchaseOrderInvoice,
   PurchaseOrderPayment,
 } from '../../Solicitacao/prototype/prototypeFields';
+import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import { PURCHASE_ORDERS_PATH } from '../purchaseOrderViews';
 
 /** Lista e detalhe da Ordem de compra (a lista de Solicitações segue em `PURCHASE_ORDERS_PATH`). */
@@ -34,8 +35,14 @@ export interface PurchaseOrderSummary {
   date: string;
   farm: { uuid: string; description: string };
   delivery_forecast: string | null;
-  /** Solicitação de origem; `null` quando a Ordem começou sozinha. */
-  request: { uuid: string; code: string; description: string } | null;
+  /**
+   * Cotação de origem; `null` quando a Ordem é avulsa (reunião de 01/12/2026, Onda 4: a Ordem nasce
+   * de uma Cotação ou é avulsa, nunca direto da Solicitação; mostra só a Cotação, o passo anterior).
+   * ~~`request` (Solicitação de origem, 26/11)~~ — substituído na Onda 4.
+   */
+  quotation: { uuid: string; code: string } | null;
+  /** Perfil do fluxo da Cotação de origem (etapas no topo); avulsa = Padrão. */
+  flow_profile?: PurchaseOrderFlowProfile;
   /**
    * Operação (cadastro de Operações, de entrada), no lugar da categoria e da marcação (reunião de
    * Suprimentos de 01/12/2026, Ondas 1 e 2). Na API virá de `operation_uuid`.
@@ -130,8 +137,8 @@ const VIEW_STATUS: Record<Exclude<PurchaseOrderEntityView, 'todas'>, number[]> =
   recebidas: [8, 9],
 };
 
-/** Origem: só as que nasceram de Solicitação, só as avulsas, ou as duas. */
-export type PurchaseOrderOrigin = 'todas' | 'solicitacao' | 'avulsa';
+/** Origem: só as que nasceram de Cotação (Onda 4), só as avulsas, ou as duas. */
+export type PurchaseOrderOrigin = 'todas' | 'cotacao' | 'avulsa';
 
 export function filterPurchaseOrders(
   orders: PurchaseOrderSummary[],
@@ -140,13 +147,13 @@ export function filterPurchaseOrders(
   const term = search.trim().toLocaleLowerCase('pt-BR');
   return orders.filter((order) => {
     if (view !== 'todas' && !VIEW_STATUS[view].includes(order.status)) return false;
-    if (origin === 'solicitacao' && !order.request) return false;
-    if (origin === 'avulsa' && order.request) return false;
+    if (origin === 'cotacao' && !order.quotation) return false;
+    if (origin === 'avulsa' && order.quotation) return false;
     if (!term) return true;
     return [
       order.code,
       order.provider.name,
-      order.request?.code ?? '',
+      order.quotation?.code ?? '',
       order.farm.description,
       order.operation?.name ?? '',
     ].some((value) =>
