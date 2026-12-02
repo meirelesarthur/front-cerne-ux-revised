@@ -1,16 +1,23 @@
 // src/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateOperacao.tsx
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (01/12/2026, não portar) — formulário (novo e editar) de OPERAÇÃO.
+// PROTÓTIPO (01/12/2026, revisto em 02/12/2026; não portar) — formulário (novo e editar) de OPERAÇÃO.
 // Rotas: /cadastros-base/operacoes/novo e /cadastros-base/operacoes/:uuid (02/12/2026;
 // ~~/cadastros-base/operacoes-fiscais/…~~ redireciona).
 //
-// Nome livre, Descrição, Status e Tipo de operação (obrigatório). Abaixo, o quadro "O que esta
-// operação faz" mostra, só para leitura, a regra que vem do tipo escolhido.
+// A Operação é a natureza de operação evoluída (na API, a mesma tabela, D-15). Decisões do dono de
+// 02/12/2026 (ESP-08, ESP-22):
+//   - nasce de um MODELO: a tela começa pela escolha do modelo, que define o tipo (fixo depois) e sugere
+//     o nome (ajustável); ~~escolher o Tipo de operação~~. Na edição, o modelo de origem fica só leitura;
+//   - aviso de duplicidade: operação ATIVA do mesmo tipo com nome parecido (`findSimilarOperation`) mostra
+//     um aviso com link; não bloqueia;
+//   - "Categoria financeira padrão" (opcional; só compra que gera financeiro) e "Exige ordem de compra na
+//     entrada" (só tipos de entrada de compra);
+//   - quadro "O que esta operação faz" (a regra do tipo, só leitura) e "Dados fiscais" (frase, sem campos).
 // -----------------------------------------------------------------------------
 
 import { useEffect } from 'react';
 
-import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react';
+import { Flex, SimpleGrid, Text } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -19,9 +26,11 @@ import { Button } from '@/components/Button';
 import { ButtonSaveAndNext } from '@/components/ButtonSaveAndNext';
 import { Form } from '@/components/Form';
 import { Input } from '@/components/Form/Input';
+import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { Select } from '@/components/Form/Select';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { ToggleRow } from '@/components/ui/ToggleRow';
 
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -31,11 +40,16 @@ import { columnsForm } from '@/constants/coluns-form';
 
 import type { Option } from '@/@types/option';
 
-import { EffectBadges } from './EffectBadges';
+import { ParameterNotice } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/ApprovalRoundPanel';
+
+import { financialCategoryQueryKey, listFinancialCategoryOptions } from './financialCategories';
+import { OperationLink, OperationTypeFacts } from './OperationTypeFacts';
+import { acceptsDefaultCategory, findSimilarOperation, isPurchaseType } from './operationRules';
 import {
   createOperation,
   getOperation,
-  listOperationTypeOptions,
+  listOperationOptions,
+  listOperationTemplates,
   type OperationPayload,
   operationQueryKey,
   OPERATIONS_ROUTE,
@@ -44,13 +58,23 @@ import {
 } from './operationService';
 
 interface FormValues {
+  template_uuid: string;
   name: string;
   description: string;
   is_enabled: boolean;
-  operation_type_uuid: string;
+  /** '' = sem categoria padrão. */
+  financial_category_uuid: string;
+  requires_purchase_order: boolean;
 }
 
-const DEFAULT_VALUES: FormValues = { name: '', description: '', is_enabled: true, operation_type_uuid: '' };
+const DEFAULT_VALUES: FormValues = {
+  template_uuid: '',
+  name: '',
+  description: '',
+  is_enabled: true,
+  financial_category_uuid: '',
+  requires_purchase_order: false,
+};
 
 const NAME_MAX = 60;
 const DESCRIPTION_MAX = 120;
@@ -60,9 +84,8 @@ export default function CreateOrUpdateOperacao() {
   const navigate = useNavigate();
   const { languageGB } = useLanguage();
   const { can } = usePermissions();
-  const text = languageGB.fiscalOperations.operation;
-  const options = languageGB.fiscalOperations.options;
-  const typeTexts = languageGB.fiscalOperations.operationType;
+  const fiscal = languageGB.fiscalOperations;
+  const text = fiscal.operation;
   const form = text.form;
 
   const isEditing = !!uuid && uuid !== 'novo';
@@ -89,22 +112,58 @@ export default function CreateOrUpdateOperacao() {
     const data = detailQuery.data;
     if (!data) return;
     reset({
+      template_uuid: data.template?.uuid ?? '',
       name: data.name,
       description: data.description ?? '',
       is_enabled: data.is_enabled,
-      operation_type_uuid: data.operation_type?.uuid ?? '',
+      financial_category_uuid: data.financial_category?.uuid ?? '',
+      requires_purchase_order: data.requires_purchase_order,
     });
   }, [detailQuery.data, reset]);
 
-  const typesQuery = useQuery({
-    queryKey: [operationTypeQueryKey.options],
-    queryFn: listOperationTypeOptions,
+  const templatesQuery = useQuery({
+    queryKey: [operationQueryKey.templates],
+    queryFn: listOperationTemplates,
+    enabled: !isEditing,
   });
-  const typeOptions: Option<string>[] = (typesQuery.data ?? []).map((t) => ({ value: t.uuid, label: t.name }));
-  const selectedType = (typesQuery.data ?? []).find((t) => t.uuid === values.operation_type_uuid) ?? null;
+  const templates = templatesQuery.data ?? [];
+  const templateOptions: Option<string>[] = templates.map((t) => ({
+    value: t.uuid,
+    label: `${t.name} — ${t.operation_type.name}`,
+  }));
+  const selectedTemplate = templates.find((t) => t.uuid === values.template_uuid) ?? null;
 
-  // registra o campo para a validação de obrigatório (o valor vem do Select)
-  register('operation_type_uuid', { required: form.validation.operationTypeRequired });
+  const categoriesQuery = useQuery({
+    queryKey: [financialCategoryQueryKey.options],
+    queryFn: listFinancialCategoryOptions,
+  });
+  const categoryOptions: Option<string>[] = (categoriesQuery.data ?? []).map((c) => ({
+    value: c.uuid,
+    label: `${c.name} · ${fiscal.options.classification[c.classification]}`,
+  }));
+
+  // Operações ativas (todas as direções), para o aviso de duplicidade.
+  const activeOperationsQuery = useQuery({
+    queryKey: [operationQueryKey.options, 'all'],
+    queryFn: () => listOperationOptions(),
+  });
+
+  // O tipo vem do modelo (criação) ou da operação gravada (edição); não se troca depois.
+  const type = isEditing ? (detailQuery.data?.operation_type ?? null) : (selectedTemplate?.operation_type ?? null);
+  const showCategory = !!type && acceptsDefaultCategory(type);
+  const showRequiresOrder = !!type && isPurchaseType(type);
+
+  const similar = findSimilarOperation(
+    { uuid: isEditing ? uuid : null, name: values.name, operation_type_uuid: type?.uuid ?? null },
+    (activeOperationsQuery.data ?? []).map((o) => ({
+      uuid: o.uuid,
+      name: o.name,
+      operation_type_uuid: o.operation_type_uuid ?? null,
+    }))
+  );
+
+  // registra o modelo para a validação de obrigatório (o valor vem do Select); só na criação
+  register('template_uuid', { validate: (v) => isEditing || !!v || form.validation.templateRequired });
 
   const isLoading = isEditing && detailQuery.isLoading;
 
@@ -114,15 +173,20 @@ export default function CreateOrUpdateOperacao() {
         name: data.name.trim(),
         description: data.description.trim() || null,
         is_enabled: data.is_enabled,
-        operation_type_uuid: data.operation_type_uuid,
+        operation_type_uuid: type?.uuid ?? '',
+        financial_category_uuid: showCategory ? data.financial_category_uuid || null : null,
+        requires_purchase_order: showRequiresOrder ? data.requires_purchase_order : false,
+        ...(isEditing ? {} : { template_uuid: data.template_uuid }),
       };
       return isEditing ? updateOperation(uuid as string, payload) : createOperation(payload);
     },
     entityName: text.singularLabel,
     queryKey: operationQueryKey.list,
     queryKey2: operationQueryKey.detail,
-    // a contagem de uso do tipo muda junto
+    // a contagem e a lista de operações do tipo mudam junto
     queryKey3: operationTypeQueryKey.list,
+    // seletores de Operação (Solicitação, Cotação, Ordem) e o aviso de duplicidade
+    queryKey4: operationQueryKey.options,
     typesRequest: isEditing ? 'update' : 'create',
     actionSuccess: () => navigate(OPERATIONS_ROUTE),
   });
@@ -130,6 +194,20 @@ export default function CreateOrUpdateOperacao() {
 
   async function onSubmit(data: FormValues) {
     await mutation.mutateAsync(data);
+  }
+
+  const set = <K extends keyof FormValues>(field: K, value: FormValues[K]) =>
+    setValue(field, value as never, { shouldDirty: true, shouldValidate: true });
+
+  /** O modelo define o tipo e sugere o nome (sem apagar um nome já ajustado) e os padrões da compra. */
+  function chooseTemplate(templateUuid: string) {
+    const previous = selectedTemplate;
+    const next = templates.find((t) => t.uuid === templateUuid) ?? null;
+    set('template_uuid', templateUuid);
+    if (!next) return;
+    if (!values.name.trim() || values.name === previous?.name) set('name', next.name);
+    set('financial_category_uuid', acceptsDefaultCategory(next.operation_type) ? (next.financial_category_uuid ?? '') : '');
+    set('requires_purchase_order', isPurchaseType(next.operation_type) ? next.requires_purchase_order : false);
   }
 
   const enabledOptions: Option<boolean>[] = [
@@ -163,7 +241,28 @@ export default function CreateOrUpdateOperacao() {
       }
     >
       <Form noPadding onSubmit={handleSubmit(onSubmit)}>
-        <SimpleGrid columns={columnsForm.twoColumns} gap={6} mb={6}>
+        <SimpleGrid columns={columnsForm.twoColumns} gap={6}>
+          {isEditing ? (
+            <InputReadOnly
+              label={form.fields.template}
+              value={detailQuery.data?.template?.name ?? form.noTemplate}
+              loading={isLoading}
+            />
+          ) : (
+            <Select
+              label={form.fields.template}
+              name="template_uuid"
+              placeholder={form.placeholders.template}
+              tooltip={form.templateHint}
+              value={templateOptions.find((o) => o.value === values.template_uuid) ?? null}
+              onChange={(opt: Option<string> | null) => chooseTemplate(opt?.value ?? '')}
+              options={templateOptions}
+              error={errors.template_uuid?.message}
+              isRequired
+              isDisabled={!canSave}
+              loading={templatesQuery.isLoading}
+            />
+          )}
           <Input
             label={form.fields.name}
             placeholder={form.placeholders.name}
@@ -176,21 +275,6 @@ export default function CreateOrUpdateOperacao() {
             isRequired
             loading={isLoading}
             disabled={!canSave}
-          />
-          <Select
-            label={form.fields.operationType}
-            name="operation_type_uuid"
-            placeholder={form.placeholders.operationType}
-            tooltip={form.operationTypeHint}
-            value={typeOptions.find((o) => o.value === values.operation_type_uuid) ?? null}
-            onChange={(opt: Option<string> | null) =>
-              setValue('operation_type_uuid', opt?.value ?? '', { shouldDirty: true, shouldValidate: true })
-            }
-            options={typeOptions}
-            error={errors.operation_type_uuid?.message}
-            isRequired
-            isDisabled={!canSave}
-            loading={isLoading || typesQuery.isLoading}
           />
           <Input
             label={form.fields.description}
@@ -206,9 +290,7 @@ export default function CreateOrUpdateOperacao() {
             label={form.fields.isEnabled}
             name="is_enabled"
             value={enabledOptions.find((o) => o.value === values.is_enabled) ?? null}
-            onChange={(opt: Option<boolean> | null) =>
-              setValue('is_enabled', !!opt?.value, { shouldDirty: true, shouldValidate: true })
-            }
+            onChange={(opt: Option<boolean> | null) => set('is_enabled', !!opt?.value)}
             options={enabledOptions}
             isRequired
             noClearable
@@ -217,38 +299,61 @@ export default function CreateOrUpdateOperacao() {
           />
         </SimpleGrid>
 
-        <FormSection title={form.summaryTitle}>
-          {selectedType ? (
-            <SimpleGrid columns={columnsForm.fourColumns} gap={6}>
-              <Box>
-                <Text fontSize="sm" color="fg.muted">
-                  {typeTexts.form.fields.direction}
-                </Text>
-                <Text fontWeight="medium">{options.direction[selectedType.direction]}</Text>
-              </Box>
-              <Box>
-                <Text fontSize="sm" color="fg.muted">
-                  {typeTexts.form.fields.itemKind}
-                </Text>
-                <Text fontWeight="medium">{options.itemKind[selectedType.item_kind]}</Text>
-              </Box>
-              <Box>
-                <Text fontSize="sm" color="fg.muted">
-                  {typeTexts.form.fields.purpose}
-                </Text>
-                <Text fontWeight="medium">{options.purpose[selectedType.purpose]}</Text>
-              </Box>
-              <Flex direction="column" gap={1}>
-                <Text fontSize="sm" color="fg.muted">
-                  {typeTexts.list.table.effects}
-                </Text>
-                <EffectBadges effects={selectedType} emptyLabel={typeTexts.list.table.noEffects} />
-              </Flex>
-            </SimpleGrid>
-          ) : (
-            <Text color="fg.muted">{form.summaryEmpty}</Text>
+        {similar && (
+          <ParameterNotice>
+            <Flex gap={3} align="center" wrap="wrap">
+              <Text fontSize="sm" fontWeight="medium">
+                {form.duplicate.message.replace('{name}', similar.name)}
+              </Text>
+              <Text fontSize="sm">
+                <OperationLink uuid={similar.uuid} name={form.duplicate.open} />
+              </Text>
+            </Flex>
+          </ParameterNotice>
+        )}
+
+        <Flex direction="column" mt={6}>
+          {(showCategory || showRequiresOrder) && (
+            <FormSection title={form.sections.defaults} subtitle={form.sections.defaultsHint}>
+              <SimpleGrid columns={columnsForm.twoColumns} gap={6} alignItems="end">
+                {showCategory && (
+                  <Select
+                    label={form.fields.financialCategory}
+                    name="financial_category_uuid"
+                    placeholder={form.placeholders.financialCategory}
+                    tooltip={form.financialCategoryHint}
+                    value={categoryOptions.find((o) => o.value === values.financial_category_uuid) ?? null}
+                    onChange={(opt: Option<string> | null) => set('financial_category_uuid', opt?.value ?? '')}
+                    options={categoryOptions}
+                    isDisabled={!canSave}
+                    loading={isLoading || categoriesQuery.isLoading}
+                  />
+                )}
+                {showRequiresOrder && (
+                  <ToggleRow
+                    label={form.fields.requiresPurchaseOrder}
+                    checked={values.requires_purchase_order}
+                    onChange={(v) => set('requires_purchase_order', v)}
+                    hint={form.requiresPurchaseOrderHint}
+                    disabled={!canSave}
+                  />
+                )}
+              </SimpleGrid>
+            </FormSection>
           )}
-        </FormSection>
+
+          <FormSection title={form.sections.summary}>
+            {type ? (
+              <OperationTypeFacts rule={type} typeName={type.name} />
+            ) : (
+              <Text color="fg.muted">{form.sections.summaryEmpty}</Text>
+            )}
+          </FormSection>
+
+          <FormSection title={form.sections.fiscal}>
+            <Text color="fg.muted">{form.sections.fiscalText}</Text>
+          </FormSection>
+        </Flex>
       </Form>
     </FormContainer>
   );

@@ -1,4 +1,5 @@
-// PROTÓTIPO (01/12/2026, não portar) — Operações e Tipos de operação (Cadastros › Fiscais), PT-BR.
+// PROTÓTIPO (01/12/2026, revisto em 02/12/2026; não portar) — Operações e Tipos de operação (Cadastros ›
+// Fiscais), PT-BR.
 
 import type { ModuleFiscalOperations } from '@/@types/language/module-fiscal-operations';
 
@@ -6,21 +7,45 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
   options: {
     direction: { entrada: 'Entrada', saida: 'Saída' },
     itemKind: { produto: 'Produto', servico: 'Serviço', ambos: 'Produto e serviço' },
-    purpose: {
+    purchaseUse: {
       consumo: 'Consumo',
       insumo: 'Insumo',
+      revenda: 'Revenda',
       imobilizado: 'Imobilizado',
-      bonificacao: 'Bonificação',
+      servico: 'Serviço',
       frete: 'Frete',
-      venda: 'Venda',
-      outros: 'Outros',
+      bonificacao: 'Bonificação',
     },
-    effects: {
-      generatesFinancial: 'Financeiro',
-      movesStock: 'Estoque',
-      generatesFiscal: 'Fiscal',
-      generatesAccounting: 'Contábil',
+    productType: {
+      insumo: 'Insumo',
+      producao_propria: 'Produção própria',
+      revenda: 'Mercadoria para revenda',
+      uso_consumo: 'Uso e consumo',
+      imobilizado: 'Imobilizado',
+      servico: 'Serviço',
     },
+    effects: { generatesFinancial: 'Financeiro', movesStock: 'Estoque' },
+    noEffects: 'Nenhum',
+    linkKind: {
+      desfaz: 'Desfaz',
+      desfeito_por: 'Desfeito por',
+      entrega: 'Entrega de',
+      entregue_por: 'Entregue por',
+      contrapartida: 'Contrapartida de',
+    },
+    classification: { custeio: 'Custeio', investimento: 'Investimento' },
+    yes: 'Sim',
+    no: 'Não',
+  },
+
+  facts: {
+    operationType: 'Tipo de operação',
+    direction: 'Direção',
+    itemKind: 'Produto ou serviço',
+    purchaseUse: 'Uso da compra',
+    generatesFinancial: 'Gera financeiro',
+    movesStock: 'Movimenta estoque',
+    productTypes: 'Tipos de produto aceitos',
   },
 
   operationType: {
@@ -28,62 +53,38 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     pluralLabel: 'Tipos de operação',
     list: {
       pageTitle: 'Tipos de operação',
-      pageSubtitle: 'Onde mora a regra: direção, produto ou serviço e o que cada operação gera.',
-      deletedToast: 'Tipo de operação excluído.',
-      actions: { edit: 'Editar', delete: 'Excluir' },
+      pageSubtitle: 'Lista fixa da plataforma: o que cada tipo faz e que produtos aceita. Só consulta.',
       emptyState: {
-        titleEmpty: 'Nenhum tipo de operação cadastrado',
-        descriptionEmpty: 'Cadastre o primeiro tipo para criar as operações.',
+        titleEmpty: 'Nenhum tipo de operação',
+        descriptionEmpty: 'A lista da plataforma não carregou. Tente de novo.',
         titleFiltered: 'Nenhum tipo de operação encontrado',
         descriptionFiltered: 'Mude a busca para ver outros tipos.',
-        cta: 'Novo tipo de operação',
       },
       table: {
         name: 'Nome',
         direction: 'Direção',
         itemKind: 'Produto ou serviço',
-        purpose: 'Finalidade',
+        purchaseUse: 'Uso da compra',
         effects: 'Gera',
-        status: 'Status',
-        active: 'Ativo',
-        inactive: 'Inativo',
-        noEffects: 'Nada',
+        productTypes: 'Tipos de produto aceitos',
+        operations: 'Operações',
       },
     },
-    form: {
-      title: { create: 'Novo tipo de operação', edit: 'Editar tipo de operação' },
+    detail: {
+      readOnlyNote: 'Tipo fixo da plataforma: não se cria, não se edita e não se exclui.',
+      back: 'Voltar',
       sections: {
-        general: 'Regra do tipo',
-        generalHint: 'Toda operação deste tipo segue esta direção, este item e esta finalidade.',
-        effects: 'O que gera',
-        effectsHint: 'Ao lançar uma ordem ou nota com uma operação deste tipo.',
+        rule: 'O que o tipo faz',
+        ruleHint: 'Toda operação deste tipo segue esta regra.',
+        links: 'Vínculos',
+        linksHint: 'Só informativo: qual tipo desfaz, entrega ou é contrapartida de qual.',
+        operations: 'Operações deste tipo',
+        operationsHint: 'As operações cadastradas que usam este tipo.',
       },
-      fields: {
-        name: 'Nome',
-        description: 'Descrição',
-        direction: 'Direção',
-        itemKind: 'Produto ou serviço',
-        purpose: 'Finalidade',
-        isEnabled: 'Status',
-      },
-      placeholders: { name: 'Ex.: Compra de insumos', description: 'Para que serve este tipo' },
-      validation: {
-        nameRequired: 'Informe o nome.',
-        nameMaxLength: 'Use até 60 caracteres.',
-        descriptionMaxLength: 'Use até 120 caracteres.',
-      },
-      effects: {
-        generatesFinancial: 'Gera financeiro',
-        generatesFinancialHint: 'Cria a conta a pagar ou a receber. Bonificação normalmente não gera.',
-        movesStock: 'Movimenta estoque',
-        movesStockHint: 'Dá entrada ou saída do item no estoque. Consumo e imobilizado normalmente não movimentam.',
-        generatesFiscal: 'Gera fiscal',
-        generatesFiscalHint: 'Entra na escrituração fiscal da nota.',
-        generatesAccounting: 'Gera contábil',
-        generatesAccountingHint: 'Gera o lançamento contábil.',
-      },
+      noLinks: 'Este tipo não tem vínculo com outro.',
+      noOperations: 'Nenhuma operação usa este tipo.',
+      inactive: '(inativa)',
     },
-    inUseError: 'Este tipo está em uso por operações. Troque o tipo delas antes de excluir.',
   },
 
   operation: {
@@ -91,13 +92,12 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     pluralLabel: 'Operações',
     list: {
       pageTitle: 'Operações',
-      pageSubtitle:
-        'O nome que aparece na ordem de compra e nas notas. A regra vem do tipo de operação.',
+      pageSubtitle: 'A antiga natureza de operação: o nome na ordem de compra e nas notas. A regra vem do tipo.',
       deletedToast: 'Operação excluída.',
       actions: { edit: 'Editar', delete: 'Excluir' },
       emptyState: {
         titleEmpty: 'Nenhuma operação cadastrada',
-        descriptionEmpty: 'Cadastre a primeira operação para usar na ordem de compra.',
+        descriptionEmpty: 'Crie a primeira operação a partir de um modelo.',
         titleFiltered: 'Nenhuma operação encontrada',
         descriptionFiltered: 'Mude a busca para ver outras operações.',
         cta: 'Nova operação',
@@ -106,7 +106,8 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         name: 'Nome',
         operationType: 'Tipo de operação',
         direction: 'Direção',
-        itemKind: 'Produto ou serviço',
+        purchaseUse: 'Uso da compra',
+        financialCategory: 'Categoria padrão',
         status: 'Status',
         active: 'Ativa',
         inactive: 'Inativa',
@@ -115,25 +116,43 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     form: {
       title: { create: 'Nova operação', edit: 'Editar operação' },
       fields: {
+        template: 'Modelo',
         name: 'Nome',
         description: 'Descrição',
-        operationType: 'Tipo de operação',
         isEnabled: 'Status',
+        financialCategory: 'Categoria financeira padrão',
+        requiresPurchaseOrder: 'Exige ordem de compra na entrada',
       },
       placeholders: {
+        template: 'Escolha o modelo',
         name: 'Ex.: Compra de defensivos',
         description: 'Quando usar esta operação',
-        operationType: 'Selecione o tipo',
+        financialCategory: 'Sem categoria padrão',
       },
       validation: {
+        templateRequired: 'Escolha o modelo.',
         nameRequired: 'Informe o nome.',
         nameMaxLength: 'Use até 60 caracteres.',
         descriptionMaxLength: 'Use até 120 caracteres.',
-        operationTypeRequired: 'Selecione o tipo de operação.',
       },
-      operationTypeHint: 'O nome é livre; o que a operação faz vem do tipo.',
-      summaryTitle: 'O que esta operação faz',
-      summaryEmpty: 'Selecione o tipo de operação para ver a regra.',
+      templateHint: 'A operação nasce de um modelo da plataforma: ele define o tipo e sugere o nome.',
+      noTemplate: 'Sem modelo (cadastro anterior)',
+      financialCategoryHint:
+        'Opcional. Já vem no rateio da ordem de compra; Custeio ou Investimento vem da categoria.',
+      requiresPurchaseOrderHint: 'A nota de entrada com esta operação só é aceita com uma ordem de compra.',
+      duplicate: {
+        message: 'Já existe a operação ativa "{name}" deste tipo. Confira se não é a mesma antes de salvar.',
+        open: 'Abrir operação',
+      },
+      sections: {
+        defaults: 'Padrões da compra',
+        defaultsHint: 'Valem para as ordens de compra e as notas com esta operação.',
+        summary: 'O que esta operação faz',
+        summaryEmpty: 'Escolha o modelo para ver a regra do tipo.',
+        fiscal: 'Dados fiscais',
+        fiscalText:
+          'Chegam com a reestruturação fiscal: CFOP do cenário, finalidade da NF-e, regras por UF e mensagens.',
+      },
     },
   },
 };

@@ -9,10 +9,16 @@
 //   - um Tipo de serviço por Serviço (`service_type_uuid` obrigatório); um Tipo tem N Serviços;
 //   - Tipo com Serviço ligado não é excluído (422, `DeleteServiceTypeAction`);
 //   - Serviço já usado em lançamentos não troca de Tipo (422 no campo, `AssertServiceTypeChangeAllowedAction`);
-//   - Serviço: Nome até 50 e único, Descrição até 50, Valor/Hectare >= 0, Tipo de custo obrigatório.
+//   - Serviço: Nome até 50 e único, Descrição até 50, Valor/Hectare >= 0.
 // MAIS os campos do protótipo, que a API ainda não tem (proposta, decisão do dono de 02/12/2026): os
 // parâmetros do Apontamento e o "Gera execução" no Tipo de serviço, e `services_count` na lista de tipos.
 // O "Uso" saiu (02/12/2026).
+// Decisão do dono de 02/12/2026 (D-21): ~~Tipo de custo obrigatório~~ — o Serviço tem "Categoria financeira
+// padrão" (`financial_category_uuid`, obrigatória, proposta) e o `type`/`type_label` do recurso passam a ser
+// DERIVADOS da classificação dela (Custeio → custeio/1, Investimento → investimento/2; sem categoria, só em
+// dado antigo, → a_definir/3 = "não classificado"). O `type` que chega no corpo é ignorado. Filtro
+// `classification` (custeio, investimento, nao_classificado); o `type` do caminho oficial continua.
+// Categorias: `DEMO_FINANCIAL_CATEGORY` de `fiscalOperationsDemo.ts`.
 //
 // Caminhos:
 //   /prototype/service-types   (lista, detalhe, criar, editar, excluir, /options, /grouper-options, /next-order)
@@ -26,12 +32,17 @@ import type { MockResult, MockRoute } from '../index';
 
 import type { ServiceCostTypeSlug } from '@/@types/v2/Services';
 
-import { SERVICE_COST_TYPES, SERVICE_LIMITS } from '@/pages/CadastrosBase/ServicosAgricolas/serviceRules';
+import {
+  SERVICE_LIMITS,
+  serviceCostTypeFromClassification,
+} from '@/pages/CadastrosBase/ServicosAgricolas/serviceRules';
 import {
   DEFAULT_SERVICE_TYPE_PARAMS,
   SERVICE_TYPE_LIMITS,
   type ServiceTypeParams,
 } from '@/pages/CadastrosBase/TiposServico/serviceTypeParams';
+
+import { DEMO_FINANCIAL_CATEGORY, demoFinancialCategory } from './fiscalOperationsDemo';
 
 interface DemoGrouper {
   id: number;
@@ -62,7 +73,8 @@ interface DemoService {
   description: string | null;
   is_enabled: boolean;
   vl_hectare: number;
-  type: ServiceCostTypeSlug;
+  /** Categoria financeira padrão (D-21); `null` só em dado antigo ("não classificado"). */
+  financial_category_uuid: string | null;
   service_type_uuid: string;
   /** Já usado em lançamentos (Apontamento, OS, Pastagem…): não troca de Tipo de serviço. Não sai na resposta. */
   used: boolean;
@@ -122,48 +134,53 @@ const buildTypes = (): DemoServiceType[] =>
     is_enabled: is_enabled ?? true,
   }));
 
-// [nome, descrição, nº do Tipo de serviço (TYPE_SEEDS.n), valor/hectare, tipo de custo, usado em lançamentos?, inativo?]
-type ServiceSeed = [string, string | null, number, number, ServiceCostTypeSlug, boolean?, boolean?];
+type CategoryKey = keyof typeof DEMO_FINANCIAL_CATEGORY;
+
+// [nome, descrição, nº do Tipo de serviço (TYPE_SEEDS.n), valor/hectare, categoria financeira padrão (null =
+// dado antigo, "não classificado"), usado em lançamentos?, inativo?]. 02/12/2026 (D-21): a categoria entra
+// no lugar do ~~tipo de custo~~; quem era Custeio ganhou categoria de custeio, quem era Investimento, de
+// investimento, e os dois "À Definir" ficaram sem categoria.
+type ServiceSeed = [string, string | null, number, number, CategoryKey | null, boolean?, boolean?];
 
 const SERVICE_SEEDS: ServiceSeed[] = [
-  ['Adubação Cobertura Manual', null, 13, 95, 'custeio'],
-  ['Adubação de Cobertura Mecanizada', null, 13, 140, 'custeio', true],
-  ['Adubação de Covas Manual', 'Adubação de Covas', 10, 120, 'custeio'],
-  ['Adubação Foliar', null, 13, 85.5, 'custeio'],
-  ['Adubação Orgânica Manual', null, 10, 110, 'custeio'],
-  ['Adubação Orgânica Mecanizada', null, 11, 160, 'custeio'],
-  ['Aplicação de herbicida', 'Controle de plantas daninhas', 12, 75, 'custeio', true],
-  ['Aplicação de fungicida', null, 12, 82, 'custeio', true],
-  ['Aplicação de inseticida', null, 12, 78.9, 'custeio'],
-  ['Calagem', 'Correção da acidez do solo', 11, 210, 'investimento'],
-  ['Gradagem pesada', null, 6, 190, 'custeio'],
-  ['Gradagem leve', null, 6, 130, 'custeio'],
-  ['Plantio mecanizado', null, 10, 230, 'custeio', true],
-  ['Plantio manual', null, 10, 180, 'custeio'],
-  ['Capina manual', null, 13, 60, 'custeio'],
-  ['Roçada', 'Corte de mato entre as linhas', 13, 55, 'custeio', false, true],
-  ['Poda', null, 8, 140, 'custeio'],
-  ['Colheita mecanizada de grãos', null, 14, 310, 'custeio', true],
-  ['Colheita manual', null, 3, 260, 'custeio'],
-  ['Transporte interno da produção', null, 3, 45, 'a_definir'],
-  ['Secagem e limpeza de grãos', null, 2, 38, 'custeio'],
-  ['Construção de curral', null, 5, 0, 'investimento'],
-  ['Reforma de cerca', 'Troca de mourões e arame', 9, 0, 'a_definir'],
-  ['Manutenção de bebedouros', null, 9, 0, 'custeio'],
-  ['Brincagem de animais', 'Colocação de brinco de identificação', 7, 0, 'custeio'],
-  ['Terraceamento', null, 4, 420, 'investimento'],
-  ['Destocamento', null, 1, 950, 'investimento'],
-  ['Enleiramento', null, 1, 380, 'investimento'],
+  ['Adubação Cobertura Manual', null, 13, 95, 'maoDeObra'],
+  ['Adubação de Cobertura Mecanizada', null, 13, 140, 'servicosTerceiros', true],
+  ['Adubação de Covas Manual', 'Adubação de Covas', 10, 120, 'maoDeObra'],
+  ['Adubação Foliar', null, 13, 85.5, 'servicosTerceiros'],
+  ['Adubação Orgânica Manual', null, 10, 110, 'maoDeObra'],
+  ['Adubação Orgânica Mecanizada', null, 11, 160, 'servicosTerceiros'],
+  ['Aplicação de herbicida', 'Controle de plantas daninhas', 12, 75, 'servicosTerceiros', true],
+  ['Aplicação de fungicida', null, 12, 82, 'servicosTerceiros', true],
+  ['Aplicação de inseticida', null, 12, 78.9, 'servicosTerceiros'],
+  ['Calagem', 'Correção da acidez do solo', 11, 210, 'formacaoLavoura'],
+  ['Gradagem pesada', null, 6, 190, 'servicosTerceiros'],
+  ['Gradagem leve', null, 6, 130, 'servicosTerceiros'],
+  ['Plantio mecanizado', null, 10, 230, 'servicosTerceiros', true],
+  ['Plantio manual', null, 10, 180, 'maoDeObra'],
+  ['Capina manual', null, 13, 60, 'maoDeObra'],
+  ['Roçada', 'Corte de mato entre as linhas', 13, 55, 'maoDeObra', false, true],
+  ['Poda', null, 8, 140, 'maoDeObra'],
+  ['Colheita mecanizada de grãos', null, 14, 310, 'servicosTerceiros', true],
+  ['Colheita manual', null, 3, 260, 'maoDeObra'],
+  ['Transporte interno da produção', null, 3, 45, null],
+  ['Secagem e limpeza de grãos', null, 2, 38, 'servicosTerceiros'],
+  ['Construção de curral', null, 5, 0, 'benfeitorias'],
+  ['Reforma de cerca', 'Troca de mourões e arame', 9, 0, null],
+  ['Manutenção de bebedouros', null, 9, 0, 'maoDeObra'],
+  ['Brincagem de animais', 'Colocação de brinco de identificação', 7, 0, 'maoDeObra'],
+  ['Terraceamento', null, 4, 420, 'formacaoLavoura'],
+  ['Destocamento', null, 1, 950, 'formacaoLavoura'],
+  ['Enleiramento', null, 1, 380, 'formacaoLavoura'],
 ];
 
 const buildServices = (): DemoService[] =>
-  SERVICE_SEEDS.map(([name, description, typeNumber, vlHectare, type, used, inactive], index) => ({
+  SERVICE_SEEDS.map(([name, description, typeNumber, vlHectare, categoryKey, used, inactive], index) => ({
     uuid: serviceUuid(index + 1),
     name,
     description,
     is_enabled: !inactive,
     vl_hectare: vlHectare,
-    type,
+    financial_category_uuid: categoryKey ? DEMO_FINANCIAL_CATEGORY[categoryKey] : null,
     service_type_uuid: typeUuid(typeNumber),
     used: !!used,
     created_at: SEED_DATE,
@@ -243,17 +260,24 @@ const typeView = (t: DemoServiceType) => {
   return { ...typeResource(t), ...params, services_count: servicesCount(t.uuid) };
 };
 
-/** `ServiceResource` oficial (o `used` fica de fora, como na API). */
+/**
+ * `ServiceResource` oficial (o `used` fica de fora, como na API) MAIS a categoria padrão (proposta). O `type`
+ * é DERIVADO da classificação da categoria (D-21).
+ */
 const serviceView = (s: DemoService) => {
   const type = types.find((t) => t.uuid === s.service_type_uuid);
+  const financialCategory = demoFinancialCategory(s.financial_category_uuid);
+  const costType = serviceCostTypeFromClassification(financialCategory?.classification);
   return {
     uuid: s.uuid,
     name: s.name,
     description: s.description,
     is_enabled: s.is_enabled,
     vl_hectare: s.vl_hectare,
-    type: s.type,
-    type_label: COST_TYPE_LABEL[s.type],
+    type: costType,
+    type_label: COST_TYPE_LABEL[costType],
+    financial_category_uuid: financialCategory?.uuid ?? null,
+    financial_category: financialCategory,
     service_type_uuid: type?.uuid ?? null,
     service_type: type ? { uuid: type.uuid, name: type.name } : null,
     created_at: s.created_at,
@@ -298,6 +322,14 @@ const filterServices = (params: Record<string, any>) => {
     .filter((s) => !search || norm(`${s.name} ${s.description ?? ''} ${s.service_type?.name ?? ''}`).includes(search))
     .filter((s) => !params.service_type_uuid || s.service_type_uuid === params.service_type_uuid)
     .filter((s) => !params.type || s.type === params.type)
+    // 02/12/2026 (D-21): classificação herdada da categoria; `nao_classificado` = sem categoria.
+    .filter((s) =>
+      !params.classification
+        ? true
+        : params.classification === 'nao_classificado'
+          ? !s.financial_category
+          : s.financial_category?.classification === params.classification
+    )
     .filter((s) => matchesFlag(s.is_enabled, params.is_enabled))
     .sort(byName);
 };
@@ -320,7 +352,11 @@ function validateServiceInput(input: Record<string, any>, currentUuid?: string):
   } else if (Number(vlHectare) < 0) {
     errors.vl_hectare = ['O valor por hectare não pode ser negativo.'];
   }
-  if (!SERVICE_COST_TYPES.includes(input.type)) errors.type = ['Escolha o tipo de custo.'];
+  // D-21: a categoria é obrigatória e o `type` vem dela (o que chega no corpo é ignorado).
+  if (!input.financial_category_uuid) errors.financial_category_uuid = ['Escolha a categoria financeira padrão.'];
+  else if (!demoFinancialCategory(input.financial_category_uuid)) {
+    errors.financial_category_uuid = ['A categoria financeira escolhida não existe.'];
+  }
   if (!input.service_type_uuid) errors.service_type_uuid = ['Escolha o tipo de serviço.'];
   else if (!types.some((t) => t.uuid === input.service_type_uuid)) {
     errors.service_type_uuid = ['O tipo de serviço escolhido não existe.'];
@@ -465,7 +501,7 @@ const serviceRoutes: MockRoute[] = [
         description: input.description ?? null,
         is_enabled: input.is_enabled !== false,
         vl_hectare: Number(input.vl_hectare),
-        type: input.type,
+        financial_category_uuid: input.financial_category_uuid,
         service_type_uuid: input.service_type_uuid,
         used: false,
         created_at: now,
@@ -494,7 +530,7 @@ const serviceRoutes: MockRoute[] = [
         description: input.description ?? null,
         is_enabled: merged.is_enabled !== false,
         vl_hectare: Number(merged.vl_hectare),
-        type: merged.type,
+        financial_category_uuid: merged.financial_category_uuid,
         service_type_uuid: merged.service_type_uuid,
         updated_at: new Date().toISOString(),
       };

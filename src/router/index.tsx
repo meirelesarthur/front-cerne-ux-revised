@@ -2516,9 +2516,8 @@ const CreateOrUpdateOperacaoFiscal = lazy(
   () => import('@/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateOperacao')
 );
 const TiposOperacaoList = lazy(() => import('@/pages/CadastrosBase/OperacoesFiscais/TiposOperacaoList'));
-const CreateOrUpdateTipoOperacao = lazy(
-  () => import('@/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateTipoOperacao')
-);
+// 02/12/2026: Tipos de operação viram lista fixa da plataforma; a edição deu lugar à ficha só leitura.
+const TipoOperacaoFicha = lazy(() => import('@/pages/CadastrosBase/OperacoesFiscais/TipoOperacaoFicha'));
 
 // ---- Privado: Cadastros Base — Agrupadores (Grouper) ----
 // Listagem em árvore (TASK-FE-030) + formulário create/edit (TASK-FE-031).
@@ -5650,14 +5649,17 @@ export function AppRoutes() {
           <Route path={`${LEGACY_SERVICES_ROUTE}/*`} element={<Navigate to={SERVICES_ROUTE} replace />} />
         )}
         {/* Protótipo (01/12, não portar): Tipos de operação (Cadastros › Fiscais), com as permissões
-            da natureza de operação. `/novo` vem ANTES de `/:uuid`. As Operações saíram daqui em
-            02/12/2026: ficam em `/cadastros-base/operacoes` (mais acima); o caminho provisório
-            `/cadastros-base/operacoes-fiscais` agora só redireciona. */}
+            da natureza de operação. As Operações saíram daqui em 02/12/2026: ficam em
+            `/cadastros-base/operacoes` (mais acima); o caminho provisório `/cadastros-base/operacoes-fiscais`
+            agora só redireciona. Decisão do dono de 02/12/2026: lista fixa da plataforma, só consulta —
+            `/:uuid` é a ficha só leitura e ~~`/novo`~~ redireciona para a lista (vem ANTES de `/:uuid`). */}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route path="/cadastros-base/tipos-de-operacao/novo" element={<Navigate to="/cadastros-base/tipos-de-operacao" replace />} />
+        )}
         {PURCHASE_ORDER_PROTOTYPE &&
           [
             { path: '/cadastros-base/tipos-de-operacao', page: TiposOperacaoList },
-            { path: '/cadastros-base/tipos-de-operacao/novo', page: CreateOrUpdateTipoOperacao },
-            { path: '/cadastros-base/tipos-de-operacao/:uuid', page: CreateOrUpdateTipoOperacao },
+            { path: '/cadastros-base/tipos-de-operacao/:uuid', page: TipoOperacaoFicha },
           ].map(({ path, page }) => (
             <Route
               key={path}

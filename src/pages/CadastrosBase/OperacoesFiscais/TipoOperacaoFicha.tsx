@@ -1,0 +1,117 @@
+// src/pages/CadastrosBase/OperacoesFiscais/TipoOperacaoFicha.tsx
+// -----------------------------------------------------------------------------
+// PROTÓTIPO (02/12/2026, não portar) — ficha SÓ LEITURA de um Tipo de operação. Rota:
+// /cadastros-base/tipos-de-operacao/:uuid (substitui ~~CreateOrUpdateTipoOperacao~~; `/novo` redireciona
+// para a lista).
+//
+// Decisão do dono de 02/12/2026 (ESP-03, T-26): lista fixa da plataforma, o cliente só consulta. A ficha
+// mostra o que o tipo faz (direção, produto ou serviço, uso da compra, efeitos, tipos de produto aceitos),
+// os vínculos com outros tipos (só texto informativo) e as Operações do cliente ligadas a ele.
+// -----------------------------------------------------------------------------
+
+import { Flex, Spinner, Text } from '@chakra-ui/react';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate, useParams } from 'react-router-dom';
+
+import { Button } from '@/components/Button';
+import { FormSection } from '@/components/FormSection';
+import { FormContainer } from '@/components/Layout/FormContainer';
+import { QueryErrorState } from '@/components/QueryErrorState';
+
+import { useLanguage } from '@/hooks/useLanguage';
+
+import { OperationLink, OperationTypeFacts } from './OperationTypeFacts';
+import { linkLines } from './operationRules';
+import { getOperationType, OPERATION_TYPES_ROUTE, operationTypeQueryKey } from './operationService';
+
+export default function TipoOperacaoFicha() {
+  const { uuid } = useParams<{ uuid: string }>();
+  const navigate = useNavigate();
+  const { languageGB } = useLanguage();
+  const fiscal = languageGB.fiscalOperations;
+  const text = fiscal.operationType;
+
+  const detailQuery = useQuery({
+    queryKey: [operationTypeQueryKey.detail, uuid],
+    queryFn: async () => (await getOperationType(uuid as string)).data,
+    enabled: !!uuid,
+    refetchOnWindowFocus: false,
+  });
+  const type = detailQuery.data;
+  const lines = linkLines(type?.links ?? []);
+  const operations = type?.operations ?? [];
+
+  return (
+    <FormContainer
+      title={type?.name ?? text.singularLabel}
+      subtitle={text.detail.readOnlyNote}
+      footer={
+        <Button
+          title={text.detail.back}
+          variant="secondary"
+          type="button"
+          onClick={() => navigate(OPERATION_TYPES_ROUTE)}
+        />
+      }
+    >
+      {detailQuery.isLoading && (
+        <Flex justify="center" py={16}>
+          <Spinner />
+        </Flex>
+      )}
+      {detailQuery.isError && (
+        <QueryErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />
+      )}
+      {type && (
+        <>
+          {type.description && (
+            <Text color="fg.muted" mb={6}>
+              {type.description}
+            </Text>
+          )}
+
+          <FormSection title={text.detail.sections.rule} subtitle={text.detail.sections.ruleHint}>
+            <OperationTypeFacts rule={type} />
+          </FormSection>
+
+          <FormSection title={text.detail.sections.links} subtitle={text.detail.sections.linksHint}>
+            {lines.length ? (
+              <Flex direction="column" gap={2}>
+                {lines.map((line) => (
+                  <Text key={line.kind}>
+                    <Text as="span" color="fg.muted">
+                      {fiscal.options.linkKind[line.kind]}:{' '}
+                    </Text>
+                    {line.names.join(', ')}
+                  </Text>
+                ))}
+              </Flex>
+            ) : (
+              <Text color="fg.muted">{text.detail.noLinks}</Text>
+            )}
+          </FormSection>
+
+          <FormSection title={text.detail.sections.operations} subtitle={text.detail.sections.operationsHint}>
+            {operations.length ? (
+              <Flex direction="column" gap={2}>
+                {operations.map((operation) => (
+                  <Text key={operation.uuid}>
+                    <OperationLink uuid={operation.uuid} name={operation.name} />
+                    {!operation.is_enabled && (
+                      <Text as="span" color="fg.muted">
+                        {' '}
+                        {text.detail.inactive}
+                      </Text>
+                    )}
+                  </Text>
+                ))}
+              </Flex>
+            ) : (
+              <Text color="fg.muted">{text.detail.noOperations}</Text>
+            )}
+          </FormSection>
+        </>
+      )}
+    </FormContainer>
+  );
+}

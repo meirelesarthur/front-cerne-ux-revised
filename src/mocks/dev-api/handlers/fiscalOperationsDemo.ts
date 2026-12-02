@@ -1,24 +1,96 @@
 // -----------------------------------------------------------------------------
-// DEV MOCKS — Operações e Tipos de operação de DEMONSTRAÇÃO (protótipo, 01/12/2026, não portar).
+// DEV MOCKS — Operações, Tipos de operação e Categorias financeiras de DEMONSTRAÇÃO (protótipo, 01/12/2026,
+// revisto em 02/12/2026; não portar).
 //
-// Reunião de Suprimentos (01/12): a Operação é o nome livre que aparece na ordem de compra e nas
-// notas; a regra (direção, produto ou serviço, finalidade, o que gera) mora no Tipo de operação.
-// Tudo em memória (recarregar a página volta ao início). Caminhos próprios, que não colidem com
-// `/operations` (operação agrícola) nem com a natureza de operação de hoje:
-//   /prototype/operation-types    (lista, /options, detalhe, criar, editar, excluir)
-//   /prototype/fiscal-operations  (lista, /options?direction=, detalhe, criar, editar, excluir)
-// Ligado por `PURCHASE_ORDER_PROTOTYPE`. Nomes fictícios.
+// Decisões do dono de 02/12/2026 (convergência Suprimentos × fiscal):
+//   - Tipos de operação = LISTA FIXA da plataforma, só consulta: aqui só há leitura (lista, /options,
+//     detalhe). Os uuids `demo-ot-001…007` continuam os mesmos (as Alçadas os usam); a lista foi completada
+//     com os tipos fiscais (ESP-03), cada um com direção, produto ou serviço, "Uso da compra" (só compra),
+//     efeitos (financeiro e estoque), tipos de produto aceitos e vínculos (só informativos);
+//   - a Operação (a natureza de operação evoluída, D-15) nasce de um MODELO (`/templates`) e ganha
+//     "Categoria financeira padrão" (opcional) e "Exige ordem de compra na entrada";
+//   - Categorias financeiras fictícias com a classificação Custeio/Investimento (D-21), exportadas para os
+//     outros mocks (`DEMO_FINANCIAL_CATEGORIES`, `DEMO_FINANCIAL_CATEGORY`, `demoFinancialCategory`).
+//
+// Caminhos (próprios, não colidem com `/operations` nem com a natureza de operação de hoje):
+//   /prototype/operation-types              (lista, /options, detalhe) — só leitura
+//   /prototype/fiscal-operations            (lista, /options?direction=, /templates, detalhe, criar,
+//                                            editar, excluir)
+//   /prototype/financial-categories/options (categorias com classificação)
+// Tudo em memória (recarregar a página volta ao início). Ligado por `PURCHASE_ORDER_PROTOTYPE`. Nomes
+// fictícios.
 // -----------------------------------------------------------------------------
 
 import type { MockRoute } from '../index';
 
-import type { OperationTypeRule } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import type {
+  FinancialCategoryOption,
+  FinancialClassification,
+} from '@/pages/CadastrosBase/OperacoesFiscais/financialCategories';
+import {
+  acceptsDefaultCategory,
+  type FiscalProductType,
+  isPurchaseType,
+  type OperationTypeLinkRule,
+  type OperationTypeRule,
+  typeLinksOf,
+} from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+
+// ---- Categorias financeiras (D-21) -----------------------------------------------
+
+/** Categoria financeira de demonstração: a classificação Custeio/Investimento mora nela (D-21). */
+export type DemoFinancialCategory = FinancialCategoryOption;
+
+const categoryUuid = (n: number) => `demo-fc-${String(n).padStart(3, '0')}`;
+
+const category = (n: number, name: string, classification: FinancialClassification): DemoFinancialCategory => ({
+  uuid: categoryUuid(n),
+  name,
+  classification,
+});
+
+/**
+ * Categorias financeiras fictícias (D-21), para a Operação, o Serviço e, na próxima leva, o rateio da
+ * Ordem de compra. Só leitura.
+ */
+export const DEMO_FINANCIAL_CATEGORIES: readonly DemoFinancialCategory[] = [
+  category(1, 'Insumos agrícolas', 'custeio'),
+  category(2, 'Combustíveis e lubrificantes', 'custeio'),
+  category(3, 'Manutenção de máquinas', 'custeio'),
+  category(4, 'Serviços de terceiros', 'custeio'),
+  category(5, 'Mão de obra', 'custeio'),
+  category(6, 'Fretes', 'custeio'),
+  category(7, 'Material de consumo', 'custeio'),
+  category(8, 'Máquinas e implementos', 'investimento'),
+  category(9, 'Benfeitorias', 'investimento'),
+  category(10, 'Formação de lavoura', 'investimento'),
+];
+
+/** Uuids fixos das categorias de demonstração, para os outros mocks. */
+export const DEMO_FINANCIAL_CATEGORY = {
+  insumos: categoryUuid(1),
+  combustiveis: categoryUuid(2),
+  manutencaoMaquinas: categoryUuid(3),
+  servicosTerceiros: categoryUuid(4),
+  maoDeObra: categoryUuid(5),
+  fretes: categoryUuid(6),
+  materialConsumo: categoryUuid(7),
+  maquinasImplementos: categoryUuid(8),
+  benfeitorias: categoryUuid(9),
+  formacaoLavoura: categoryUuid(10),
+} as const;
+
+/** Categoria (uuid, nome e classificação) pelo uuid; `null` quando não existe. */
+export function demoFinancialCategory(uuid: string | null | undefined): DemoFinancialCategory | null {
+  return (uuid && DEMO_FINANCIAL_CATEGORIES.find((c) => c.uuid === uuid)) || null;
+}
+
+// ---- Tipos de operação (lista fixa) -------------------------------------------
 
 interface DemoOperationType extends OperationTypeRule {
   uuid: string;
   name: string;
   description: string | null;
-  is_enabled: boolean;
 }
 
 interface DemoOperation {
@@ -27,40 +99,143 @@ interface DemoOperation {
   description: string | null;
   is_enabled: boolean;
   operation_type_uuid: string;
+  financial_category_uuid: string | null;
+  requires_purchase_order: boolean;
+  template_uuid: string | null;
+}
+
+interface DemoOperationTemplate {
+  uuid: string;
+  name: string;
+  operation_type_uuid: string;
+  financial_category_uuid: string | null;
+  requires_purchase_order: boolean;
 }
 
 const typeUuid = (n: number) => `demo-ot-${String(n).padStart(3, '0')}`;
 const operationUuid = (n: number) => `demo-op-${String(n).padStart(3, '0')}`;
+const templateUuid = (n: number) => `demo-om-${String(n).padStart(3, '0')}`;
 
-const ALL = { generates_financial: true, moves_stock: true, generates_fiscal: true, generates_accounting: true };
+const FIN = { generates_financial: true, moves_stock: false };
+const STOCK = { generates_financial: false, moves_stock: true };
+const BOTH = { generates_financial: true, moves_stock: true };
+const GOODS: FiscalProductType[] = ['insumo', 'uso_consumo', 'revenda'];
 
-let types: DemoOperationType[] = [
-  { uuid: typeUuid(1), name: 'Compra para consumo', description: 'Material de uso no escritório e na sede.', direction: 'entrada', item_kind: 'produto', purpose: 'consumo', ...ALL, moves_stock: false, is_enabled: true },
-  { uuid: typeUuid(2), name: 'Compra de insumos', description: 'Defensivos, fertilizantes e sementes que entram no estoque.', direction: 'entrada', item_kind: 'produto', purpose: 'insumo', ...ALL, is_enabled: true },
-  { uuid: typeUuid(3), name: 'Compra de imobilizado', description: 'Máquinas, implementos e benfeitorias.', direction: 'entrada', item_kind: 'produto', purpose: 'imobilizado', ...ALL, moves_stock: false, is_enabled: true },
-  { uuid: typeUuid(4), name: 'Bonificação recebida', description: 'Item que vem sem custo junto da compra.', direction: 'entrada', item_kind: 'produto', purpose: 'bonificacao', ...ALL, generates_financial: false, is_enabled: true },
-  { uuid: typeUuid(5), name: 'Serviço tomado', description: 'Serviço de terceiros contratado pela fazenda.', direction: 'entrada', item_kind: 'servico', purpose: 'consumo', ...ALL, moves_stock: false, is_enabled: true },
-  { uuid: typeUuid(6), name: 'Frete sobre compra', description: 'Transporte da mercadoria comprada.', direction: 'entrada', item_kind: 'servico', purpose: 'frete', ...ALL, moves_stock: false, is_enabled: true },
-  { uuid: typeUuid(7), name: 'Venda de produção', description: 'Saída da produção vendida.', direction: 'saida', item_kind: 'produto', purpose: 'venda', ...ALL, is_enabled: true },
+/**
+ * Lista FIXA da plataforma (ESP-03; montada pela equipe Cerne e validada com o especialista). Os 7 primeiros
+ * uuids são os de 01/12 (as Alçadas de demonstração usam 001, 002, 003, 005 e 006).
+ */
+const TYPES: DemoOperationType[] = [
+  // Entrada — compra (com "Uso da compra")
+  { uuid: typeUuid(1), name: 'Compra para consumo', description: 'Material de uso e consumo da fazenda e da sede.', direction: 'entrada', item_kind: 'produto', purchase_use: 'consumo', ...FIN, accepted_product_types: ['uso_consumo'] },
+  { uuid: typeUuid(2), name: 'Compra de insumos', description: 'Defensivos, fertilizantes e sementes que entram no estoque.', direction: 'entrada', item_kind: 'produto', purchase_use: 'insumo', ...BOTH, accepted_product_types: ['insumo'] },
+  { uuid: typeUuid(3), name: 'Compra de imobilizado', description: 'Máquinas, implementos e benfeitorias (vão para o patrimônio).', direction: 'entrada', item_kind: 'produto', purchase_use: 'imobilizado', ...FIN, accepted_product_types: ['imobilizado'] },
+  { uuid: typeUuid(4), name: 'Bonificação recebida', description: 'Item que vem sem custo junto da compra.', direction: 'entrada', item_kind: 'produto', purchase_use: 'bonificacao', ...STOCK, accepted_product_types: GOODS },
+  { uuid: typeUuid(5), name: 'Serviço tomado', description: 'Serviço de terceiros contratado pela fazenda.', direction: 'entrada', item_kind: 'servico', purchase_use: 'servico', ...FIN, accepted_product_types: ['servico'] },
+  { uuid: typeUuid(6), name: 'Frete sobre compra', description: 'Transporte da mercadoria comprada.', direction: 'entrada', item_kind: 'servico', purchase_use: 'frete', ...FIN, accepted_product_types: ['servico'] },
+  // Saída
+  { uuid: typeUuid(7), name: 'Venda de produção', description: 'Saída da produção própria vendida.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['producao_propria'] },
+  // 02/12/2026: tipos fiscais que completam a lista
+  { uuid: typeUuid(8), name: 'Compra para revenda', description: 'Mercadoria comprada para vender sem transformar.', direction: 'entrada', item_kind: 'produto', purchase_use: 'revenda', ...BOTH, accepted_product_types: ['revenda'] },
+  { uuid: typeUuid(9), name: 'Devolução de venda', description: 'O cliente devolve o que foi vendido.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['producao_propria', 'revenda'] },
+  { uuid: typeUuid(10), name: 'Transferência recebida', description: 'Entrada vinda de outra fazenda ou filial do mesmo dono.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo', 'revenda'] },
+  { uuid: typeUuid(11), name: 'Compra para entrega futura', description: 'A nota de compra vem antes; a mercadoria chega depois, por simples remessa.', direction: 'entrada', item_kind: 'produto', purchase_use: 'insumo', ...FIN, accepted_product_types: GOODS },
+  { uuid: typeUuid(12), name: 'Simples remessa recebida', description: 'Chegada da mercadoria de uma compra para entrega futura.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: GOODS },
+  { uuid: typeUuid(13), name: 'Devolução de compra', description: 'A fazenda devolve ao fornecedor o que comprou.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['insumo', 'uso_consumo', 'revenda', 'imobilizado'] },
+  { uuid: typeUuid(14), name: 'Transferência enviada', description: 'Saída para outra fazenda ou filial do mesmo dono.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo', 'revenda'] },
+  { uuid: typeUuid(15), name: 'Venda para entrega futura', description: 'A nota de venda sai antes; a produção é entregue depois, por simples remessa.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...FIN, accepted_product_types: ['producao_propria'] },
+  { uuid: typeUuid(16), name: 'Simples remessa enviada', description: 'Entrega da produção de uma venda para entrega futura.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['producao_propria'] },
 ];
 
+/** Vínculos da base fixa (um sentido; `typeLinksOf` lê os dois). Só informativos no protótipo. */
+const TYPE_LINKS: OperationTypeLinkRule[] = [
+  { from: typeUuid(9), kind: 'desfaz', to: typeUuid(7) },
+  { from: typeUuid(13), kind: 'desfaz', to: typeUuid(1) },
+  { from: typeUuid(13), kind: 'desfaz', to: typeUuid(2) },
+  { from: typeUuid(13), kind: 'desfaz', to: typeUuid(3) },
+  { from: typeUuid(13), kind: 'desfaz', to: typeUuid(8) },
+  { from: typeUuid(12), kind: 'entrega', to: typeUuid(11) },
+  { from: typeUuid(16), kind: 'entrega', to: typeUuid(15) },
+  { from: typeUuid(14), kind: 'contrapartida', to: typeUuid(10) },
+];
+
+const C = DEMO_FINANCIAL_CATEGORY;
+
+/** Modelos da plataforma (a Operação nova nasce de um deles; ESP-08, regra 9, e ESP-22, regra 8). */
+const TEMPLATES: DemoOperationTemplate[] = [
+  // Compra de insumos
+  { uuid: templateUuid(1), name: 'Compra de defensivos', operation_type_uuid: typeUuid(2), financial_category_uuid: C.insumos, requires_purchase_order: true },
+  { uuid: templateUuid(2), name: 'Compra de fertilizantes', operation_type_uuid: typeUuid(2), financial_category_uuid: C.insumos, requires_purchase_order: true },
+  { uuid: templateUuid(3), name: 'Compra de sementes', operation_type_uuid: typeUuid(2), financial_category_uuid: C.insumos, requires_purchase_order: true },
+  { uuid: templateUuid(4), name: 'Compra de corretivos de solo', operation_type_uuid: typeUuid(2), financial_category_uuid: C.insumos, requires_purchase_order: true },
+  // Compra para consumo
+  { uuid: templateUuid(5), name: 'Compra de material de escritório', operation_type_uuid: typeUuid(1), financial_category_uuid: C.materialConsumo, requires_purchase_order: false },
+  { uuid: templateUuid(6), name: 'Compra de combustíveis e lubrificantes', operation_type_uuid: typeUuid(1), financial_category_uuid: C.combustiveis, requires_purchase_order: false },
+  { uuid: templateUuid(7), name: 'Compra de peças de reposição', operation_type_uuid: typeUuid(1), financial_category_uuid: C.manutencaoMaquinas, requires_purchase_order: false },
+  { uuid: templateUuid(8), name: 'Compra de energia elétrica', operation_type_uuid: typeUuid(1), financial_category_uuid: null, requires_purchase_order: false },
+  // Compra de imobilizado
+  { uuid: templateUuid(9), name: 'Compra de máquinas e implementos', operation_type_uuid: typeUuid(3), financial_category_uuid: C.maquinasImplementos, requires_purchase_order: true },
+  { uuid: templateUuid(10), name: 'Compra de material para benfeitorias', operation_type_uuid: typeUuid(3), financial_category_uuid: C.benfeitorias, requires_purchase_order: true },
+  // Compra para revenda
+  { uuid: templateUuid(11), name: 'Compra de mercadoria para revenda', operation_type_uuid: typeUuid(8), financial_category_uuid: null, requires_purchase_order: false },
+  // Serviço tomado
+  { uuid: templateUuid(12), name: 'Manutenção de máquinas por terceiros', operation_type_uuid: typeUuid(5), financial_category_uuid: C.manutencaoMaquinas, requires_purchase_order: false },
+  { uuid: templateUuid(13), name: 'Aplicação por terceiros', operation_type_uuid: typeUuid(5), financial_category_uuid: C.servicosTerceiros, requires_purchase_order: false },
+  { uuid: templateUuid(14), name: 'Mão de obra de terceiros (diárias)', operation_type_uuid: typeUuid(5), financial_category_uuid: C.maoDeObra, requires_purchase_order: false },
+  { uuid: templateUuid(15), name: 'Assistência técnica agronômica', operation_type_uuid: typeUuid(5), financial_category_uuid: C.servicosTerceiros, requires_purchase_order: false },
+  // Frete, bonificação, entrega futura
+  { uuid: templateUuid(16), name: 'Frete de insumos', operation_type_uuid: typeUuid(6), financial_category_uuid: C.fretes, requires_purchase_order: false },
+  { uuid: templateUuid(17), name: 'Bonificação de fornecedor', operation_type_uuid: typeUuid(4), financial_category_uuid: null, requires_purchase_order: false },
+  { uuid: templateUuid(18), name: 'Compra de insumos para entrega futura', operation_type_uuid: typeUuid(11), financial_category_uuid: C.insumos, requires_purchase_order: true },
+  { uuid: templateUuid(19), name: 'Recebimento de insumos de entrega futura', operation_type_uuid: typeUuid(12), financial_category_uuid: null, requires_purchase_order: false },
+  // Demais entradas
+  { uuid: templateUuid(20), name: 'Devolução de venda de grãos', operation_type_uuid: typeUuid(9), financial_category_uuid: null, requires_purchase_order: false },
+  { uuid: templateUuid(21), name: 'Transferência entre fazendas (entrada)', operation_type_uuid: typeUuid(10), financial_category_uuid: null, requires_purchase_order: false },
+  // Saídas
+  { uuid: templateUuid(22), name: 'Venda de soja', operation_type_uuid: typeUuid(7), financial_category_uuid: null, requires_purchase_order: false },
+  { uuid: templateUuid(23), name: 'Venda de milho', operation_type_uuid: typeUuid(7), financial_category_uuid: null, requires_purchase_order: false },
+  { uuid: templateUuid(24), name: 'Devolução de insumos ao fornecedor', operation_type_uuid: typeUuid(13), financial_category_uuid: null, requires_purchase_order: false },
+  { uuid: templateUuid(25), name: 'Transferência entre fazendas (saída)', operation_type_uuid: typeUuid(14), financial_category_uuid: null, requires_purchase_order: false },
+  { uuid: templateUuid(26), name: 'Venda de grãos para entrega futura', operation_type_uuid: typeUuid(15), financial_category_uuid: null, requires_purchase_order: false },
+  { uuid: templateUuid(27), name: 'Remessa de grãos de venda futura', operation_type_uuid: typeUuid(16), financial_category_uuid: null, requires_purchase_order: false },
+];
+
+/** Operação de demonstração com os padrões do modelo de mesmo nome (categoria e "exige ordem"). */
+function fromTemplate(
+  n: number,
+  templateNumber: number,
+  over: Partial<Pick<DemoOperation, 'description' | 'is_enabled'>> = {}
+): DemoOperation {
+  const template = TEMPLATES[templateNumber - 1];
+  return {
+    uuid: operationUuid(n),
+    name: template.name,
+    description: over.description ?? null,
+    is_enabled: over.is_enabled ?? true,
+    operation_type_uuid: template.operation_type_uuid,
+    financial_category_uuid: template.financial_category_uuid,
+    requires_purchase_order: template.requires_purchase_order,
+    template_uuid: template.uuid,
+  };
+}
+
 let operations: DemoOperation[] = [
-  { uuid: operationUuid(1), name: 'Compra de material de escritório', description: null, is_enabled: true, operation_type_uuid: typeUuid(1) },
-  { uuid: operationUuid(2), name: 'Compra de defensivos', description: null, is_enabled: true, operation_type_uuid: typeUuid(2) },
-  { uuid: operationUuid(3), name: 'Compra de fertilizantes', description: null, is_enabled: true, operation_type_uuid: typeUuid(2) },
-  { uuid: operationUuid(4), name: 'Compra de sementes', description: null, is_enabled: true, operation_type_uuid: typeUuid(2) },
-  { uuid: operationUuid(5), name: 'Compra de máquinas e implementos', description: null, is_enabled: true, operation_type_uuid: typeUuid(3) },
-  { uuid: operationUuid(6), name: 'Bonificação de fornecedor', description: 'Ex.: duas unidades a mais na mesma compra.', is_enabled: true, operation_type_uuid: typeUuid(4) },
-  { uuid: operationUuid(7), name: 'Manutenção de máquinas por terceiros', description: null, is_enabled: true, operation_type_uuid: typeUuid(5) },
-  { uuid: operationUuid(8), name: 'Frete de insumos', description: null, is_enabled: true, operation_type_uuid: typeUuid(6) },
-  { uuid: operationUuid(9), name: 'Venda de soja', description: null, is_enabled: false, operation_type_uuid: typeUuid(7) },
+  fromTemplate(1, 5),
+  fromTemplate(2, 1),
+  fromTemplate(3, 2),
+  fromTemplate(4, 3),
+  fromTemplate(5, 9),
+  fromTemplate(6, 17, { description: 'Ex.: duas unidades a mais na mesma compra.' }),
+  fromTemplate(7, 12),
+  fromTemplate(8, 16),
+  fromTemplate(9, 22, { is_enabled: false }),
   // Onda 2 (01/12): operações que as Ordens de compra de demonstração usam.
-  { uuid: operationUuid(10), name: 'Compra de combustíveis e lubrificantes', description: null, is_enabled: true, operation_type_uuid: typeUuid(1) },
-  { uuid: operationUuid(11), name: 'Compra de peças de reposição', description: null, is_enabled: true, operation_type_uuid: typeUuid(1) },
-  { uuid: operationUuid(12), name: 'Aplicação por terceiros', description: 'Pulverização terrestre ou aérea contratada.', is_enabled: true, operation_type_uuid: typeUuid(5) },
-  { uuid: operationUuid(13), name: 'Compra de energia elétrica', description: null, is_enabled: true, operation_type_uuid: typeUuid(1) },
+  fromTemplate(10, 6),
+  fromTemplate(11, 7),
+  fromTemplate(12, 13, { description: 'Pulverização terrestre ou aérea contratada.' }),
+  fromTemplate(13, 8),
   // 02/12/2026 (objeto único de compra): a 0020 (colheita manual por equipe temporária) virou Ordem de compra.
-  { uuid: operationUuid(14), name: 'Mão de obra de terceiros (diárias)', description: 'Equipe temporária contratada por diária.', is_enabled: true, operation_type_uuid: typeUuid(5) },
+  fromTemplate(14, 14, { description: 'Equipe temporária contratada por diária.' }),
 ];
 
 /** Uuids fixos das operações de demonstração, para as Ordens de compra (`purchaseOrdersDemo.ts`). */
@@ -89,16 +264,18 @@ export const DEMO_OPERATION_TYPE = {
   frete: typeUuid(6),
 } as const;
 
+const findOperation = (uuid: string | null | undefined) => (uuid ? operations.find((o) => o.uuid === uuid) : undefined);
+const typeOfOperation = (o: DemoOperation | undefined) => (o ? TYPES.find((t) => t.uuid === o.operation_type_uuid) : undefined);
+
 /** Onda 6: o Tipo (uuid e nome) da operação — a alçada é por tipo; `null` quando não existe. */
 export function demoOperationTypeOf(uuid: string | null | undefined): { uuid: string; name: string } | null {
-  const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;
-  const type = found ? types.find((t) => t.uuid === found.operation_type_uuid) : undefined;
+  const type = typeOfOperation(findOperation(uuid));
   return type ? { uuid: type.uuid, name: type.name } : null;
 }
 
 /** Operação (uuid e nome) para a Ordem de compra; `null` quando não existe. Lê o estado atual (em memória). */
 export function demoOperationRef(uuid: string | null | undefined): { uuid: string; name: string } | null {
-  const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;
+  const found = findOperation(uuid);
   return found ? { uuid: found.uuid, name: found.name } : null;
 }
 
@@ -107,8 +284,7 @@ export function demoOperationRef(uuid: string | null | undefined): { uuid: strin
  * financeiro nem nas parcelas). Operação desconhecida conta como financeira.
  */
 export function demoOperationGeneratesFinancial(uuid: string | null | undefined): boolean {
-  const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;
-  const type = found ? types.find((t) => t.uuid === found.operation_type_uuid) : undefined;
+  const type = typeOfOperation(findOperation(uuid));
   return type ? type.generates_financial : true;
 }
 
@@ -117,12 +293,18 @@ export function demoOperationGeneratesFinancial(uuid: string | null | undefined)
  * Solicitação sai daqui (produto → P, serviço → S, ambos → P). Operação desconhecida: `null`.
  */
 export function demoOperationItemKind(uuid: string | null | undefined): OperationTypeRule['item_kind'] | null {
-  const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;
-  const type = found ? types.find((t) => t.uuid === found.operation_type_uuid) : undefined;
+  const type = typeOfOperation(findOperation(uuid));
   return type ? type.item_kind : null;
 }
 
-let typeCounter = 0;
+/**
+ * Categoria financeira padrão da operação (02/12/2026; o rateio da Ordem parte dela na próxima leva).
+ * `null` quando a operação não existe ou não tem categoria.
+ */
+export function demoOperationDefaultCategory(uuid: string | null | undefined): DemoFinancialCategory | null {
+  return demoFinancialCategory(findOperation(uuid)?.financial_category_uuid);
+}
+
 let operationCounter = 0;
 
 const parseBody = (body: unknown): Record<string, any> => {
@@ -143,6 +325,9 @@ const norm = (value: unknown) =>
     .toLowerCase();
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'pt-BR');
+/** Tipos: entradas primeiro, depois saídas; nome dentro de cada direção. */
+const byDirectionThenName = (a: DemoOperationType, b: DemoOperationType) =>
+  a.direction === b.direction ? byName(a, b) : a.direction === 'entrada' ? -1 : 1;
 
 function paginate<T>(rows: T[], params: Record<string, any>) {
   const perPage = Number(params.per_page) || 10;
@@ -161,65 +346,82 @@ function paginate<T>(rows: T[], params: Record<string, any>) {
 
 const MISSING = { status: 404, body: null };
 
-const typeView = (t: DemoOperationType) => ({
-  ...t,
-  operations_count: operations.filter((o) => o.operation_type_uuid === t.uuid).length,
-});
-
 const typeOption = (t: DemoOperationType) => ({
   uuid: t.uuid,
   name: t.name,
   direction: t.direction,
   item_kind: t.item_kind,
-  purpose: t.purpose,
+  purchase_use: t.purchase_use,
   generates_financial: t.generates_financial,
   moves_stock: t.moves_stock,
-  generates_fiscal: t.generates_fiscal,
-  generates_accounting: t.generates_accounting,
+  accepted_product_types: t.accepted_product_types,
 });
 
+const typeView = (t: DemoOperationType) => {
+  const linked = operations.filter((o) => o.operation_type_uuid === t.uuid).sort(byName);
+  return {
+    ...t,
+    operations_count: linked.length,
+    operations: linked.map((o) => ({ uuid: o.uuid, name: o.name, is_enabled: o.is_enabled })),
+    links: typeLinksOf(t.uuid, TYPE_LINKS).flatMap((link) => {
+      const other = TYPES.find((x) => x.uuid === link.type_uuid);
+      return other ? [{ kind: link.kind, uuid: other.uuid, name: other.name }] : [];
+    }),
+  };
+};
+
+const templateView = (m: DemoOperationTemplate) => {
+  const type = TYPES.find((t) => t.uuid === m.operation_type_uuid) as DemoOperationType;
+  return {
+    uuid: m.uuid,
+    name: m.name,
+    operation_type: typeOption(type),
+    financial_category_uuid: m.financial_category_uuid,
+    requires_purchase_order: m.requires_purchase_order,
+  };
+};
+
 const operationView = (o: DemoOperation) => {
-  const type = types.find((t) => t.uuid === o.operation_type_uuid);
+  const type = TYPES.find((t) => t.uuid === o.operation_type_uuid);
+  const template = TEMPLATES.find((m) => m.uuid === o.template_uuid);
   return {
     uuid: o.uuid,
     name: o.name,
     description: o.description,
     is_enabled: o.is_enabled,
     operation_type: type ? typeOption(type) : null,
+    financial_category: demoFinancialCategory(o.financial_category_uuid),
+    requires_purchase_order: o.requires_purchase_order,
+    template: template ? { uuid: template.uuid, name: template.name } : null,
   };
 };
 
-function typeFromInput(input: Record<string, any>, base: Partial<DemoOperationType> = {}): Omit<DemoOperationType, 'uuid'> {
+/** Categoria e "exige ordem" só valem nos tipos que aceitam (o resto grava vazio). */
+function operationDefaults(input: Record<string, any>, type: DemoOperationType, base?: DemoOperation) {
+  const categoryUuid = input.financial_category_uuid !== undefined ? input.financial_category_uuid : base?.financial_category_uuid;
+  const requiresOrder =
+    input.requires_purchase_order !== undefined ? !!input.requires_purchase_order : !!base?.requires_purchase_order;
   return {
-    name: String(input.name ?? base.name ?? '').trim(),
-    description: input.description ?? null,
-    direction: input.direction ?? base.direction ?? 'entrada',
-    item_kind: input.item_kind ?? base.item_kind ?? 'produto',
-    purpose: input.purpose ?? base.purpose ?? 'consumo',
-    generates_financial: !!(input.generates_financial ?? base.generates_financial),
-    moves_stock: !!(input.moves_stock ?? base.moves_stock),
-    generates_fiscal: !!(input.generates_fiscal ?? base.generates_fiscal),
-    generates_accounting: !!(input.generates_accounting ?? base.generates_accounting),
-    is_enabled: input.is_enabled !== false,
+    financial_category_uuid: acceptsDefaultCategory(type) && demoFinancialCategory(categoryUuid) ? categoryUuid : null,
+    requires_purchase_order: isPurchaseType(type) ? requiresOrder : false,
   };
 }
 
-// ---- Tipos de operação --------------------------------------------------------
+// ---- Tipos de operação (só leitura) -------------------------------------------
 
 const operationTypeRoutes: MockRoute[] = [
   {
     method: 'get',
     pattern: /^\/prototype\/operation-types\/options$/,
-    handler: () => ({ body: types.filter((t) => t.is_enabled).sort(byName).map(typeOption) }),
+    handler: () => ({ body: [...TYPES].sort(byDirectionThenName).map(typeOption) }),
   },
   {
     method: 'get',
     pattern: /^\/prototype\/operation-types$/,
     handler: ({ params }) => {
       const search = norm(params.search).trim();
-      const rows = types
-        .filter((t) => !search || norm(`${t.name} ${t.description ?? ''}`).includes(search))
-        .sort(byName)
+      const rows = TYPES.filter((t) => !search || norm(`${t.name} ${t.description ?? ''}`).includes(search))
+        .sort(byDirectionThenName)
         .map(typeView);
       return paginate(rows, params);
     },
@@ -228,51 +430,28 @@ const operationTypeRoutes: MockRoute[] = [
     method: 'get',
     pattern: /^\/prototype\/operation-types\/([^/]+)$/,
     handler: ({ match }) => {
-      const found = types.find((t) => t.uuid === match[1]);
+      const found = TYPES.find((t) => t.uuid === match[1]);
       return found ? { body: typeView(found) } : MISSING;
     },
   },
+];
+
+// ---- Categorias financeiras (só leitura) --------------------------------------
+
+const financialCategoryRoutes: MockRoute[] = [
   {
-    method: 'post',
-    pattern: /^\/prototype\/operation-types$/,
-    handler: ({ body }) => {
-      const data = typeFromInput(parseBody(body));
-      if (!data.name) return { status: 422, body: null };
-      typeCounter += 1;
-      const created: DemoOperationType = { ...data, uuid: `demo-ot-new-${typeCounter}` };
-      types = [...types, created];
-      return { status: 201, body: typeView(created) };
-    },
-  },
-  {
-    method: 'put',
-    pattern: /^\/prototype\/operation-types\/([^/]+)$/,
-    handler: ({ match, body }) => {
-      const current = types.find((t) => t.uuid === match[1]);
-      if (!current) return MISSING;
-      const updated: DemoOperationType = { ...typeFromInput(parseBody(body), current), uuid: current.uuid };
-      types = types.map((t) => (t.uuid === current.uuid ? updated : t));
-      return { body: typeView(updated) };
-    },
-  },
-  {
-    method: 'delete',
-    pattern: /^\/prototype\/operation-types\/([^/]+)$/,
-    handler: ({ match }) => {
-      if (!types.some((t) => t.uuid === match[1])) return MISSING;
-      // A tela só deixa excluir tipo sem operação; aqui fica a mesma trava.
-      if (operations.some((o) => o.operation_type_uuid === match[1])) return { status: 409, body: null };
-      types = types.filter((t) => t.uuid !== match[1]);
-      return { status: 204, body: null };
-    },
+    method: 'get',
+    pattern: /^\/prototype\/financial-categories\/options$/,
+    handler: () => ({ body: [...DEMO_FINANCIAL_CATEGORIES].sort(byName) }),
   },
 ];
 
 // ---- Operações ----------------------------------------------------------------
 
 const operationRoutes: MockRoute[] = [
-  // Opções do seletor de Operação (Onda 2, 01/12): só as ativas, de tipo ativo; `?direction=entrada`
-  // filtra pela direção do tipo (a Ordem de compra só aceita operação de entrada). Antes do detalhe.
+  // Opções do seletor de Operação (Onda 2, 01/12): só as ativas; `?direction=entrada` filtra pela direção
+  // do tipo e, desde 02/12/2026, só tipos de COMPRA (`isPurchaseType`): é o que a Solicitação, a Cotação e
+  // a Ordem de compra pedem. Antes do detalhe.
   {
     method: 'get',
     pattern: /^\/prototype\/fiscal-operations\/options$/,
@@ -280,21 +459,29 @@ const operationRoutes: MockRoute[] = [
       const direction = params.direction ? String(params.direction) : null;
       const rows = operations
         .filter((o) => o.is_enabled)
-        .map(operationView)
-        .filter((o) => o.operation_type && types.find((t) => t.uuid === o.operation_type?.uuid)?.is_enabled)
-        .filter((o) => !direction || o.operation_type?.direction === direction)
-        .sort(byName)
-        // Onda 5 (02/12): `generates_financial` do tipo, para a Ordem saber se a linha entra no total.
-        .map((o) => ({
-          uuid: o.uuid,
-          name: o.name,
-          operation_type: o.operation_type?.name ?? null,
-          generates_financial: o.operation_type?.generates_financial ?? true,
+        .map((o) => ({ operation: o, type: typeOfOperation(o) }))
+        .filter(({ type }) => !!type && (!direction || type.direction === direction))
+        .filter(({ type }) => direction !== 'entrada' || isPurchaseType(type as DemoOperationType))
+        .sort((a, b) => byName(a.operation, b.operation))
+        .map(({ operation, type }) => ({
+          uuid: operation.uuid,
+          name: operation.name,
+          operation_type: type?.name ?? null,
+          operation_type_uuid: type?.uuid ?? null,
+          // Onda 5 (02/12): `generates_financial` do tipo, para a Ordem saber se a linha entra no total.
+          generates_financial: type?.generates_financial ?? true,
           // 02/12/2026 (objeto único): o tipo legado da Solicitação sai do "produto ou serviço" do Tipo.
-          item_kind: o.operation_type?.item_kind ?? 'produto',
+          item_kind: type?.item_kind ?? 'produto',
+          purchase_use: type?.purchase_use ?? null,
+          financial_category_uuid: operation.financial_category_uuid,
         }));
       return { body: rows };
     },
+  },
+  {
+    method: 'get',
+    pattern: /^\/prototype\/fiscal-operations\/templates$/,
+    handler: () => ({ body: [...TEMPLATES].sort(byName).map(templateView) }),
   },
   {
     method: 'get',
@@ -322,14 +509,19 @@ const operationRoutes: MockRoute[] = [
     handler: ({ body }) => {
       const input = parseBody(body);
       const name = String(input.name ?? '').trim();
-      if (!name || !types.some((t) => t.uuid === input.operation_type_uuid)) return { status: 422, body: null };
+      const template = TEMPLATES.find((m) => m.uuid === input.template_uuid);
+      // A Operação nasce de um modelo: o tipo vem dele.
+      const type = TYPES.find((t) => t.uuid === (template?.operation_type_uuid ?? input.operation_type_uuid));
+      if (!name || !type) return { status: 422, body: null };
       operationCounter += 1;
       const created: DemoOperation = {
         uuid: `demo-op-new-${operationCounter}`,
         name,
         description: input.description ?? null,
         is_enabled: input.is_enabled !== false,
-        operation_type_uuid: input.operation_type_uuid,
+        operation_type_uuid: type.uuid,
+        template_uuid: template?.uuid ?? null,
+        ...operationDefaults(input, type),
       };
       operations = [...operations, created];
       return { status: 201, body: operationView(created) };
@@ -342,12 +534,14 @@ const operationRoutes: MockRoute[] = [
       const input = parseBody(body);
       const current = operations.find((o) => o.uuid === match[1]);
       if (!current) return MISSING;
+      // O tipo é o do modelo de origem: não muda na edição.
+      const type = TYPES.find((t) => t.uuid === current.operation_type_uuid) as DemoOperationType;
       const updated: DemoOperation = {
         ...current,
         name: String(input.name ?? current.name).trim(),
         description: input.description ?? null,
         is_enabled: input.is_enabled !== false,
-        operation_type_uuid: input.operation_type_uuid ?? current.operation_type_uuid,
+        ...operationDefaults(input, type, current),
       };
       operations = operations.map((o) => (o.uuid === current.uuid ? updated : o));
       return { body: operationView(updated) };
@@ -364,4 +558,8 @@ const operationRoutes: MockRoute[] = [
   },
 ];
 
-export const fiscalOperationsDemoRoutes: MockRoute[] = [...operationTypeRoutes, ...operationRoutes];
+export const fiscalOperationsDemoRoutes: MockRoute[] = [
+  ...operationTypeRoutes,
+  ...financialCategoryRoutes,
+  ...operationRoutes,
+];

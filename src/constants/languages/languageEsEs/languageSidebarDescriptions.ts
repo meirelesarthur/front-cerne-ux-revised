@@ -47,7 +47,7 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-cnt': 'Datos del contador para exportaciones fiscales.',
   'cad-fis-nat': 'Naturalezas de operación usadas en facturas.',
   'cad-fis-ope': 'La antigua naturaleza de operación: el nombre en la orden de compra y en las facturas; la regla viene del tipo.',
-  'cad-fis-tpo': 'Dirección, producto o servicio y lo que genera cada operación.',
+  'cad-fis-tpo': 'Lista fija de la plataforma, solo consulta: qué hace cada tipo y qué productos acepta.',
   'cad-fis-inf': 'Textos estándar impresos en facturas.',
   'cad-fis-pla': 'Plan de cuentas contable de la empresa.',
   // Registros Base › Agrícolas

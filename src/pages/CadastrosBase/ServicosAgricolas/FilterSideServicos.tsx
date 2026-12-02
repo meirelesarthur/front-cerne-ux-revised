@@ -1,6 +1,7 @@
 // src/pages/CadastrosBase/ServicosAgricolas/FilterSideServicos.tsx
 // PROTÓTIPO (27/11/2026, revisto em 02/12/2026; não portar) — filtros da lista de Serviços: busca, tipo de
-// serviço, tipo de custo (Custeio, Investimento, À Definir) e status.
+// serviço, classificação herdada da categoria (Custeio, Investimento, Não classificado; ~~tipo de custo~~
+// saiu em 02/12/2026, D-21) e status.
 
 import { useEffect } from 'react';
 
@@ -16,19 +17,18 @@ import { Select } from '@/components/Form/Select';
 
 import type { FilterModalProps } from '@/@types/filter-modal';
 import type { Option } from '@/@types/option';
-import type { ServiceCostTypeSlug } from '@/@types/v2/Services';
 
 import { listServiceTypeOptions, serviceTypeQueryKey } from '../TiposServico/serviceTypeService';
-import type { ServiceFilter } from './serviceService';
+import type { ServiceClassificationFilter, ServiceFilter } from './serviceService';
 
 interface FilterFormValues {
   search?: string;
   service_type_uuid: Option<string> | null;
-  type: Option<ServiceCostTypeSlug> | null;
+  classification: Option<ServiceClassificationFilter> | null;
   is_enabled: Option<string> | null;
 }
 
-const PRISTINE: FilterFormValues = { search: '', service_type_uuid: null, type: null, is_enabled: null };
+const PRISTINE: FilterFormValues = { search: '', service_type_uuid: null, classification: null, is_enabled: null };
 
 export function FilterSideServicos({
   isOpen,
@@ -39,7 +39,7 @@ export function FilterSideServicos({
   languageGB,
 }: FilterModalProps<ServiceFilter>) {
   const text = languageGB.serviceTypes.service.filter;
-  const costText = languageGB.serviceTypes.service.costTypeOptions;
+  const classificationText = languageGB.serviceTypes.service.classificationOptions;
 
   const { data: types = [] } = useQuery({
     queryKey: [serviceTypeQueryKey.options],
@@ -47,10 +47,10 @@ export function FilterSideServicos({
   });
 
   const typeOptions: Option<string>[] = types.map((t) => ({ value: t.uuid, label: t.name }));
-  const costTypeOptions: Option<ServiceCostTypeSlug>[] = [
-    { value: 'custeio', label: costText.costing },
-    { value: 'investimento', label: costText.investment },
-    { value: 'a_definir', label: costText.undefined },
+  const classificationOptions: Option<ServiceClassificationFilter>[] = [
+    { value: 'custeio', label: classificationText.costing },
+    { value: 'investimento', label: classificationText.investment },
+    { value: 'nao_classificado', label: classificationText.unclassified },
   ];
   const enabledOptions: Option<string>[] = [
     { value: 'true', label: text.enabledOptions.active },
@@ -62,7 +62,7 @@ export function FilterSideServicos({
     service_type_uuid: raw?.service_type_uuid
       ? { value: raw.service_type_uuid, label: raw.service_type_label ?? raw.service_type_uuid }
       : null,
-    type: costTypeOptions.find((o) => o.value === raw?.type) ?? null,
+    classification: classificationOptions.find((o) => o.value === raw?.classification) ?? null,
     is_enabled: enabledOptions.find((o) => o.value === raw?.is_enabled) ?? null,
   });
 
@@ -77,7 +77,7 @@ export function FilterSideServicos({
       service_type_uuid: data.service_type_uuid?.value || undefined,
       // Só para mostrar o nome no filtro depois; nunca vai à API.
       service_type_label: data.service_type_uuid?.label,
-      type: data.type?.value || undefined,
+      classification: data.classification?.value || undefined,
       is_enabled: (data.is_enabled?.value as ServiceFilter['is_enabled']) || undefined,
     });
     onClose();
@@ -123,16 +123,16 @@ export function FilterSideServicos({
           />
 
           <Controller
-            name="type"
+            name="classification"
             control={control}
             render={({ field: { name, value, onChange } }) => (
               <Select
-                label={text.costType}
-                placeholder={text.costTypeAll}
+                label={text.classification}
+                placeholder={text.classificationAll}
                 name={name}
                 value={value}
                 onChange={onChange}
-                options={costTypeOptions}
+                options={classificationOptions}
               />
             )}
           />

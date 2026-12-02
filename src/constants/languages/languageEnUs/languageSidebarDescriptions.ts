@@ -46,7 +46,7 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-cnt': 'Accountant data for tax exports.',
   'cad-fis-nat': 'Operation natures used in invoices.',
   'cad-fis-ope': 'Formerly the operation nature: the name on purchase orders and invoices; the rule comes from the type.',
-  'cad-fis-tpo': 'Direction, product or service and what each operation generates.',
+  'cad-fis-tpo': 'Fixed platform list, read only: what each type does and which products it accepts.',
   'cad-fis-inf': 'Standard texts printed on invoices.',
   'cad-fis-pla': 'Company chart of accounts.',
   // Base Registrations › Agricultural

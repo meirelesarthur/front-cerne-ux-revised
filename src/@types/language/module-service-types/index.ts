@@ -31,11 +31,14 @@ export interface ServiceTypeParamLabels {
   generatesExecution: string;
 }
 
-/** Tipo de custo do Serviço (Custeio, Investimento, À Definir). */
-export interface ServiceCostTypeLabels {
+/**
+ * Classificação herdada da categoria financeira do Serviço (D-21, 02/12/2026; ~~Tipo de custo Custeio,
+ * Investimento, À Definir~~). "Não classificado" = serviço antigo sem categoria.
+ */
+export interface ServiceClassificationLabels {
   costing: string;
   investment: string;
-  undefined: string;
+  unclassified: string;
 }
 
 export interface ModuleServiceTypes {
@@ -140,7 +143,7 @@ export interface ModuleServiceTypes {
   };
   service: {
     singularLabel: string;
-    costTypeOptions: ServiceCostTypeLabels;
+    classificationOptions: ServiceClassificationLabels;
     list: {
       pageTitle: string;
       pageSubtitle: string;
@@ -150,7 +153,8 @@ export interface ModuleServiceTypes {
         description: string;
         serviceType: string;
         vlHectare: string;
-        costType: string;
+        /** Categoria financeira padrão (com a classificação herdada embaixo). */
+        financialCategory: string;
         status: string;
         active: string;
         inactive: string;
@@ -165,8 +169,8 @@ export interface ModuleServiceTypes {
       searchPlaceholder: string;
       serviceType: string;
       serviceTypeAll: string;
-      costType: string;
-      costTypeAll: string;
+      classification: string;
+      classificationAll: string;
       isEnabled: string;
       isEnabledAll: string;
       enabledOptions: EnabledOptions;
@@ -179,10 +183,15 @@ export interface ModuleServiceTypes {
         isEnabled: string;
         serviceType: string;
         vlHectare: string;
-        costType: string;
+        financialCategory: string;
+        /** Classificação herdada da categoria (só leitura). */
+        classification: string;
       };
-      placeholders: { name: string; description: string; serviceType: string };
+      placeholders: { name: string; description: string; serviceType: string; financialCategory: string };
       serviceTypeHint: string;
+      financialCategoryHint: string;
+      /** Texto de ajuda sob a classificação herdada. */
+      classificationHelper: string;
       validation: {
         nameRequired: string;
         nameMaxLength: string;
@@ -190,7 +199,7 @@ export interface ModuleServiceTypes {
         serviceTypeRequired: string;
         vlHectareRequired: string;
         vlHectareNegative: string;
-        typeRequired: string;
+        financialCategoryRequired: string;
       };
     };
   };

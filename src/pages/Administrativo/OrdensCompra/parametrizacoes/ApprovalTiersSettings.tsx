@@ -36,6 +36,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 
+import { isPurchaseType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import { listOperationTypeOptions, operationTypeQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
 import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabParts';
@@ -103,8 +104,9 @@ export default function ApprovalTiersSettings() {
   }
 
   const rules = rows.map((row) => row.rule);
-  // Tipos que pedem alçada: os de ENTRADA que geram financeiro (bonificação não passa por aprovação).
-  const entryTypes = types.filter((t) => t.direction === 'entrada' && t.generates_financial);
+  // Tipos que pedem alçada: os de COMPRA (entrada com "Uso da compra") que geram financeiro — bonificação não
+  // passa por aprovação; devolução de venda, transferência e simples remessa não são compra (02/12/2026).
+  const entryTypes = types.filter((t) => isPurchaseType(t) && t.generates_financial);
 
   // Alçada com um nível em edição: o salvar da tela espera o "Salvar nível" ou o "Cancelar".
   const editingRule = rows.findIndex((row) => (entries[row.key]?.editing ?? null) !== null);

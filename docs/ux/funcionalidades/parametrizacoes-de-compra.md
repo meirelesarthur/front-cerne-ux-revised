@@ -164,7 +164,9 @@ Proposta (a tela de produção **não foi apagada**):
 
 ### Alçadas de aprovação
 
-- Um cartão por alçada: **Tipo de operação** (só os de entrada que geram financeiro, sem repetir), "Remover alçada" e os
+- Um cartão por alçada: **Tipo de operação** (~~só os de entrada que geram financeiro~~; desde 02/12/2026, com a lista
+  fixa de tipos, só os de **compra** — entrada com "Uso da compra", `isPurchaseType` — que geram financeiro, para
+  Devolução de venda não entrar; sem repetir; ver [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)), "Remover alçada" e os
   níveis (`RepeaterList`): limite, **Aprovadores** (seleção múltipla; 02/12: os ativos do cadastro de Aprovadores,
   ~~"Nome — papel"~~) e **Aprovadores necessários** (~~"2 = dupla ciência"~~; 02/12: "A 1ª é de um aprovador da faixa; a
   2ª em diante, do encarregado de quem aprovou"). "Adicionar alçada" pega o primeiro tipo livre.

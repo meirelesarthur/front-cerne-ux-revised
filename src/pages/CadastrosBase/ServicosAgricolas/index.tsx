@@ -6,7 +6,8 @@
 // `PURCHASE_ORDER_PROTOTYPE`; permissões `services_*`.
 //
 // Colunas (decisões do dono de 02/12/2026, alinhadas ao oficial): Nome, Descrição, Tipo de serviço (um só
-// por Serviço), Valor/Hectare, Tipo de custo e Status.
+// por Serviço), Valor/Hectare, Categoria padrão (com a classificação Custeio/Investimento herdada; ~~Tipo de
+// custo~~ saiu, D-21) e Status.
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
@@ -59,10 +60,10 @@ export default function ServicosList() {
   const canEdit = can('services_edit');
   const canDelete = can('services_delete');
   const canCreate = can('services_create');
-  const costTypeLabel = {
-    custeio: text.costTypeOptions.costing,
-    investimento: text.costTypeOptions.investment,
-    a_definir: text.costTypeOptions.undefined,
+  // Classificação herdada da categoria financeira (D-21); sem categoria = "Não classificado".
+  const classificationLabel = {
+    custeio: text.classificationOptions.costing,
+    investimento: text.classificationOptions.investment,
   } as const;
 
   const defaultQueryOptions = useMemo(
@@ -146,10 +147,23 @@ export default function ServicosList() {
         cell: ({ row }) => <Text fontWeight="medium">{formatCurrencyBRL(Number(row.original.vl_hectare) || 0)}</Text>,
         meta: styleColumTable.md,
       }),
-      columnHelper.accessor('type', {
-        header: text.list.table.costType,
-        cell: ({ row }) => <Text>{costTypeLabel[row.original.type] ?? row.original.type_label}</Text>,
-        meta: styleColumTable.md,
+      // 02/12/2026 (D-21): ~~Tipo de custo~~ → categoria padrão, com a classificação herdada embaixo.
+      columnHelper.accessor((row) => row.financial_category?.name ?? '', {
+        id: 'financial_category',
+        header: text.list.table.financialCategory,
+        cell: ({ row }) => {
+          const category = row.original.financial_category;
+          return category ? (
+            <Box>
+              <Text lineClamp="1">{category.name}</Text>
+              <Text fontSize="sm" color="fg.muted">
+                {classificationLabel[category.classification]}
+              </Text>
+            </Box>
+          ) : (
+            <Text color="fg.muted">{text.classificationOptions.unclassified}</Text>
+          );
+        },
       }),
       columnHelper.accessor('is_enabled', {
         header: text.list.table.status,

@@ -5,8 +5,9 @@
 // chamar "Operações"; ~~/cadastros-base/operacoes-fiscais~~ e /cadastros-base/natureza-operacao
 // redirecionam para cá). Só com `PURCHASE_ORDER_PROTOTYPE`; permissões `natop_*`.
 //
-// A Operação é o nome que aparece na ordem de compra e nas notas; direção e produto/serviço vêm do
-// Tipo de operação e aparecem aqui só para leitura.
+// A Operação é o nome que aparece na ordem de compra e nas notas (a natureza de operação evoluída; na API,
+// a mesma tabela, D-15). Colunas (02/12/2026): Nome, Tipo de operação, Direção e Uso da compra (do tipo, só
+// leitura), Categoria padrão e Status.
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
@@ -38,6 +39,7 @@ import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
 import { styleColumTable } from '@/utils/style-colum-table';
 
 import { HeaderTable } from './HeaderTable';
+import { purchaseUseText } from './OperationTypeFacts';
 import {
   deleteOperation,
   listOperations,
@@ -128,13 +130,23 @@ export default function OperacoesList() {
         },
         meta: styleColumTable.md,
       }),
+      // 02/12/2026: "Uso da compra" (do tipo; só compra) e "Categoria padrão" no lugar de "Produto ou serviço".
       columnHelper.display({
-        id: 'item_kind',
-        header: text.list.table.itemKind,
+        id: 'purchase_use',
+        header: text.list.table.purchaseUse,
         cell: ({ row }) => {
           const type = row.original.operation_type;
-          return <Text color="fg.muted">{type ? options.itemKind[type.item_kind] : '—'}</Text>;
+          return <Text color="fg.muted">{(type && purchaseUseText(type, options)) || '—'}</Text>;
         },
+      }),
+      columnHelper.display({
+        id: 'financial_category',
+        header: text.list.table.financialCategory,
+        cell: ({ row }) => (
+          <Text lineClamp="1" color={row.original.financial_category ? undefined : 'fg.muted'}>
+            {row.original.financial_category?.name ?? '—'}
+          </Text>
+        ),
       }),
       columnHelper.accessor('is_enabled', {
         header: text.list.table.status,

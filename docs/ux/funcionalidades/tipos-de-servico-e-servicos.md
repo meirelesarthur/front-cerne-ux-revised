@@ -29,9 +29,20 @@ Web × App), [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-1
   (coluna "Serviços" na lista e seção "Serviços deste tipo" na edição). Para ligar ou desligar, edita-se o Serviço.
 - **02/12 — O "Uso" sai do Tipo de serviço** (campo, coluna, filtro, regras e textos), como na API oficial, que grava
   `use = 1` (Ambos) e não lê mais o campo. As regras que dependiam do Uso **deixam de existir** (ver "O que mudou").
-- **02/12 — Valor/Hectare e Tipo de custo ficam no Serviço**, obrigatórios como no oficial: Valor/Hectare `>= 0`
-  (zero vale) e Tipo de custo **Custeio, Investimento ou À Definir** (padrão À Definir). A lista mostra os dois e
-  filtra por Tipo de custo.
+- **02/12 — Valor/Hectare fica no Serviço**, obrigatório como no oficial: `>= 0` (zero vale). ~~e Tipo de custo
+  **Custeio, Investimento ou À Definir** (padrão À Definir); a lista filtra por Tipo de custo~~ — substituído pela regra
+  abaixo (mesmo dia).
+- **02/12 (leva fiscal) — O Serviço perde o Tipo de custo e ganha "Categoria financeira padrão" (obrigatória)**, com
+  a classificação **herdada** mostrada só para leitura ao lado ("Custeio" ou "Investimento", vinda da categoria — D-21:
+  uma fonte só; convergência com a fiscal, seção 3). A lista mostra a categoria com a classificação embaixo e **filtra
+  por classificação** (Custeio, Investimento, Não classificado) no lugar do tipo de custo. **"À Definir" deixa de
+  existir:** serviço sem categoria = "não classificado" (só em dado antigo; a tela pede a categoria ao salvar).
+- **02/12 (leva fiscal) — Compatibilidade com a API oficial:** no payload, `type` passa a ser **derivado** da
+  classificação da categoria (Custeio → `custeio`, valor 1; Investimento → `investimento`, valor 2; a API recebe o
+  slug — `ServiceRequest` valida por `ServiceCostType::slug()`); sem categoria → `a_definir` (3). **Proposta para a API:**
+  `services.financial_category_uuid` (novo, obrigatório) e `services.type` só leitura, derivado da categoria, e depois
+  removido. Na API real a categoria já tem `classification` (`O` = OPEX = Custeio, `C` = CAPEX = Investimento, `N` =
+  não classificado); o protótipo usa as categorias fictícias de `fiscalOperationsDemo.ts`.
 - **02/12 — Os parâmetros do Apontamento e o "Gera execução" ficam no Tipo de serviço** (como já estavam; a decisão
   fala em 16; no protótipo, sem o Uso, são 14 parâmetros do Apontamento mais o "Gera execução"). Isso
   **substitui o item 4 da DEC-003** ("os parâmetros ficam no Serviço", 24/11). Esses campos são **proposta para a
@@ -115,11 +126,21 @@ API grava. `serviceTypeParams.ts` perdeu `use`, `fieldAppliesToUse` e `normalize
   tipo" (só leitura) na edição; tipos no formato de `ServiceTypeResource` (`src/@types/v2/ServiceTypes`).
 - **Serviços** (`src/pages/CadastrosBase/ServicosAgricolas/**`, pasta com o nome antigo): rota
   `/cadastros-base/servicos`; um Tipo de serviço (seleção única, obrigatória; o tipo atual aparece mesmo inativo);
-  Valor/Hectare (campo monetário) e Tipo de custo; limites 50/50; permissões `services_*`; lista com Tipo de serviço,
-  Valor/Hectare e Tipo de custo; filtro por Tipo de custo; 422 do servidor mostrado no campo. Regras puras com teste
-  em `serviceRules.ts`.
+  Valor/Hectare (campo monetário); **Categoria financeira padrão** (obrigatória) e, ao lado, **Classificação** só
+  leitura (`InputReadOnly`, "Vem da categoria financeira; não se escolhe aqui.") — ~~Tipo de custo~~ saiu (02/12, leva
+  fiscal); limites 50/50; permissões `services_*`; lista com Tipo de serviço, Valor/Hectare e Categoria padrão (com a
+  classificação embaixo; "Não classificado" sem categoria); filtro por Classificação (~~Tipo de custo~~); 422 do
+  servidor mostrado no campo. Regras puras com teste em `serviceRules.ts` (`validateService` pede a categoria;
+  `serviceCostTypeFromClassification` e `SERVICE_COST_TYPE_CODE` derivam o `type`). O recurso do protótipo é o
+  `ServiceResource` oficial mais `financial_category_uuid`/`financial_category` (`serviceService.ts`); o tipo oficial
+  `@/@types/v2/Services` (usado pelo Apontamento) não mudou.
 - **Simulador** (`src/mocks/dev-api/handlers/serviceTypesDemo.ts`): 15 Tipos de serviço (o novo "Irrigação" não
-  tem serviço e pode ser excluído) e 28 Serviços, cada um com um tipo, valor por hectare e tipo de custo; 5 deles
+  tem serviço e pode ser excluído) e 28 Serviços, cada um com um tipo, valor por hectare e ~~tipo de custo~~ categoria
+  financeira padrão (02/12: quem era Custeio ganhou Mão de obra ou Serviços de terceiros; quem era Investimento,
+  Formação de lavoura ou Benfeitorias; os dois "À Definir" — Transporte interno da produção e Reforma de cerca —
+  ficaram sem categoria, "não classificado"); `type`/`type_label` derivados da categoria; filtro `classification`;
+  categoria obrigatória no POST/PUT (o `type` do corpo é ignorado). As categorias vêm de `fiscalOperationsDemo.ts`
+  (`DEMO_FINANCIAL_CATEGORY`, `demoFinancialCategory`); 5 serviços
   marcados como já usados em lançamentos (ex.: "Aplicação de herbicida"). Responde também, só leitura, os caminhos
   oficiais `GET /service-types` e `GET /services` (filtro `service_type_uuid`) para o Apontamento, sempre que os
   mocks estão ligados (o mock sintético ainda não conhece esses caminhos).
@@ -169,11 +190,16 @@ Subir o front em modo demonstração (`VITE_DEMO_MODE=true` ou `VITE_DEV_MOCKS=t
 
 **Serviços**
 
-1. 28 linhas; colunas Nome, Descrição, Tipo de serviço, Valor/Hectare (R$), Tipo de custo e Status.
-2. Filtrar por Tipo de custo "Investimento": Calagem, Construção de curral, Destocamento, Enleiramento e
-   Terraceamento.
-3. "Novo(a)": Tipo de custo vem "À Definir" e Valor/Hectare R$ 0,00. Salvar sem Tipo de serviço: "Escolha o tipo
-   de serviço". Escolher um tipo e salvar; a contagem do tipo sobe na lista de Tipos.
+1. 28 linhas; colunas Nome, Descrição, Tipo de serviço, Valor/Hectare (R$), Categoria padrão (com Custeio ou
+   Investimento embaixo) e Status (~~Tipo de custo~~). "Transporte interno da produção" e "Reforma de cerca": "Não
+   classificado".
+2. Filtrar por Classificação "Investimento": Calagem, Construção de curral, Destocamento, Enleiramento e
+   Terraceamento. "Não classificado": Reforma de cerca e Transporte interno da produção.
+3. "Novo(a)": sem ~~Tipo de custo~~; Categoria financeira padrão vazia, Classificação "Não classificado" e
+   Valor/Hectare R$ 0,00. Escolher "Formação de lavoura": a Classificação vira "Investimento". Salvar sem categoria:
+   "Escolha a categoria financeira padrão"; sem Tipo de serviço: "Escolha o tipo de serviço". Escolher tudo e salvar; a
+   contagem do tipo sobe na lista de Tipos. Na rede, o corpo leva `financial_category_uuid` e `type: "investimento"`.
+3a. Editar "Reforma de cerca" (sem categoria) e salvar: o campo pede a categoria.
 4. Editar "Aplicação de herbicida" e trocar o Tipo de serviço: ao salvar, o campo mostra "O serviço já foi usado em
    lançamentos e não pode mudar de tipo de serviço." Trocar o tipo de "Capina manual" funciona.
 
@@ -203,6 +229,10 @@ src/pages/Operacional/Appropriations src/config`.
 - [ ] **Outras telas deste repo ainda com `operation_uuid`/`activity_uuid` e `/operations`/`/activities`** (quebram
   contra a API atual): Pastagem, Ordem de serviço, Minhas OS, Planejamentos, Rateios, Contas a pagar, Notas de entrada,
   Áreas e as telas antigas de Operações e Atividades. Fora deste trabalho; alinhar ao oficial em frente própria.
+- [ ] **Backend (proposta, D-21):** `services.financial_category_uuid` (obrigatório; migração: serviços com `type`
+  Custeio/Investimento recebem uma categoria da mesma classificação, os "À Definir" ficam sem e a tela pede);
+  `services.type` só leitura, derivado da `classification` da categoria (`O` → 1, `C` → 2, `N`/sem → 3), e depois
+  removido; filtro `classification` em `GET /services`. Hoje só no simulador.
 - [ ] **Despesas de Serviço com `service-expenses_*`**, como no oficial (hoje `service_view`, que o oficial não tem
   mais no catálogo).
 - [ ] **Mock sintético:** regenerar `generated/schemas.json` (`node scripts/dev-mocks/extract-schemas.mjs`) para conhecer
@@ -224,3 +254,4 @@ src/pages/Operacional/Appropriations src/config`.
 | 27/11/2026 | `250c2a5` | Protótipo das telas de Tipos de serviço e Serviços, simulador, menu condicional, textos nos 3 idiomas e este doc |
 | 27/11/2026 | `73e8088`, `3ac7720` | Operação continua no menu, ao lado de Tipos de serviço e Serviços |
 | 02/12/2026 | (este commit) | Decisões do dono de 02/12 (Operação agrícola fora do menu e da rota; 1:N; Uso fora; Valor/Hectare e Tipo de custo no Serviço; parâmetros no Tipo substituem o item 4 da DEC-003) e alinhamento com o oficial (caminhos, `service-types_*`/`services_*`, limites, exclusão bloqueada, contrato do simulador, "Despesas de Serviço"); Apontamento enviando e lendo `service_type_uuid`/`service_uuid` |
+| 02/12/2026 | (commit da leva fiscal) | Decisão do dono (D-21, uma fonte só): o Serviço perde o Tipo de custo e ganha "Categoria financeira padrão" (obrigatória) com a classificação herdada só leitura; filtro por classificação; `type` do payload derivado da categoria (Custeio → 1, Investimento → 2), proposta de `services.type` só leitura; "À Definir" vira "não classificado" (dado antigo) |

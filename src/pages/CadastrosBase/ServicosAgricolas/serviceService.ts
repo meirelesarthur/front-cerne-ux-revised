@@ -3,30 +3,46 @@
 // PROTÓTIPO (27/11/2026, revisto em 02/12/2026; não portar) — chamadas do cadastro de Serviços (o antigo
 // cadastro de Atividades). Fala com o simulador (`/prototype/services`), no MESMO contrato da API
 // oficial (`ServiceResource`/`ServiceRequest`, esteira 115): um Tipo de serviço por Serviço
-// (`service_type_uuid`), Valor/Hectare (`vl_hectare`) e Tipo de custo (`type`). Os parâmetros do
-// Apontamento ficam no Tipo de serviço.
+// (`service_type_uuid`) e Valor/Hectare (`vl_hectare`). Os parâmetros do Apontamento ficam no Tipo de
+// serviço.
+//
+// Decisão do dono de 02/12/2026 (D-21): ~~Tipo de custo~~ sai; entra a "Categoria financeira padrão"
+// (`financial_category_uuid`, PROPOSTA para a API), de onde a classificação Custeio/Investimento é herdada.
+// O `type` continua no recurso e no corpo, DERIVADO da categoria (`serviceCostTypeFromClassification`),
+// para a API de hoje; proposta: `services.type` só leitura e depois removido.
 // -----------------------------------------------------------------------------
 
 import api from '@/services/api';
 
 import type { Response, ResponsePagination } from '@/@types/response-api';
-import type { ServiceCostTypeSlug, ServiceFilterForm, ServiceListItem } from '@/@types/v2/Services';
+import type { ServiceCostTypeSlug, ServiceFilterForm, ServiceListItem as ApiServiceListItem } from '@/@types/v2/Services';
 
+import type { FinancialCategoryOption, FinancialClassification } from '../OperacoesFiscais/financialCategories';
 import { toGridResponse } from '../TiposServico/serviceTypeService';
 
-export type { ServiceListItem };
+/** Recurso oficial MAIS a categoria padrão (proposta). `type`/`type_label` vêm derivados da categoria. */
+export interface ServiceListItem extends ApiServiceListItem {
+  financial_category_uuid: string | null;
+  financial_category: FinancialCategoryOption | null;
+}
 
-/** Mesmo corpo de `POST/PUT /services` da API oficial. */
+/** Corpo de `POST/PUT /services` da API oficial, mais a categoria (proposta). */
 export interface ServicePayload {
   name: string;
   description: string | null;
   is_enabled: boolean;
   vl_hectare: number;
+  /** Derivado da classificação da categoria (só leitura na proposta; a API de hoje ainda pede). */
   type: ServiceCostTypeSlug;
   service_type_uuid: string;
+  financial_category_uuid: string;
 }
 
-export interface ServiceFilter extends ServiceFilterForm {
+/** Filtro por classificação herdada (02/12/2026, no lugar do Tipo de custo). */
+export type ServiceClassificationFilter = FinancialClassification | 'nao_classificado';
+
+export interface ServiceFilter extends Omit<ServiceFilterForm, 'type'> {
+  classification?: ServiceClassificationFilter;
   /** Só para mostrar o nome no filtro; nunca vai à API. */
   service_type_label?: string;
 }
@@ -53,7 +69,7 @@ export async function listServices(
     page: params.page,
     per_page: params.per_page,
     search: params.search || undefined,
-    type: params.type || undefined,
+    classification: params.classification || undefined,
     service_type_uuid: params.service_type_uuid || undefined,
     is_enabled: params.is_enabled || undefined,
   });

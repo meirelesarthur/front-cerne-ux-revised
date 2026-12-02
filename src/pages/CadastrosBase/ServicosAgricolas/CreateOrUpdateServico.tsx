@@ -6,7 +6,10 @@
 //
 // Campos e regras do oficial (`ServiceRequest`), decisões do dono de 02/12/2026:
 //   - Tipo de serviço: UM, obrigatório (um Tipo tem N Serviços); os parâmetros do Apontamento vêm dele;
-//   - Valor/Hectare (obrigatório, >= 0) e Tipo de custo (Custeio, Investimento, À Definir; padrão À Definir);
+//   - Valor/Hectare (obrigatório, >= 0);
+//   - ~~Tipo de custo (Custeio, Investimento, À Definir)~~ saiu (D-21, uma fonte só): entra a "Categoria
+//     financeira padrão" (obrigatória) e, ao lado, só leitura, a classificação HERDADA dela (Custeio ou
+//     Investimento). O `type` do payload é derivado da categoria (`serviceCostTypeFromClassification`);
 //   - Nome até 50, Descrição até 50, Status.
 // Serviço já usado em lançamentos não troca de Tipo de serviço: o simulador responde 422 no campo, como a
 // API, e a mensagem aparece no próprio campo. Regras puras em `serviceRules.ts`.
@@ -24,6 +27,7 @@ import { Button } from '@/components/Button';
 import { ButtonSaveAndNext } from '@/components/ButtonSaveAndNext';
 import { Form } from '@/components/Form';
 import { Input } from '@/components/Form/Input';
+import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { MaskedInput } from '@/components/Form/MaskedInput';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
@@ -35,11 +39,11 @@ import { useRequest } from '@/hooks/useRequest';
 import { columnsForm } from '@/constants/coluns-form';
 
 import type { Option } from '@/@types/option';
-import type { ServiceCostTypeSlug } from '@/@types/v2/Services';
 
+import { financialCategoryQueryKey, listFinancialCategoryOptions } from '../OperacoesFiscais/financialCategories';
 import { SERVICES_ROUTE } from '../TiposServico/serviceTypeRoutes';
 import { listServiceTypeOptions, serviceTypeQueryKey } from '../TiposServico/serviceTypeService';
-import { DEFAULT_SERVICE_COST_TYPE, SERVICE_LIMITS, isServiceCostType, validateService } from './serviceRules';
+import { SERVICE_LIMITS, serviceCostTypeFromClassification, validateService } from './serviceRules';
 import {
   createService,
   getService,
@@ -53,7 +57,7 @@ interface FormValues {
   description: string;
   is_enabled: boolean;
   vl_hectare: number | null;
-  type: ServiceCostTypeSlug | '';
+  financial_category_uuid: string | null;
   service_type_uuid: string | null;
 }
 
@@ -62,11 +66,18 @@ const DEFAULT_VALUES: FormValues = {
   description: '',
   is_enabled: true,
   vl_hectare: 0,
-  type: DEFAULT_SERVICE_COST_TYPE,
+  financial_category_uuid: null,
   service_type_uuid: null,
 };
 
-const FORM_FIELDS: (keyof FormValues)[] = ['name', 'description', 'is_enabled', 'vl_hectare', 'type', 'service_type_uuid'];
+const FORM_FIELDS: (keyof FormValues)[] = [
+  'name',
+  'description',
+  'is_enabled',
+  'vl_hectare',
+  'financial_category_uuid',
+  'service_type_uuid',
+];
 
 export default function CreateOrUpdateServico() {
   const { uuid } = useParams<{ uuid: string }>();
@@ -94,8 +105,10 @@ export default function CreateOrUpdateServico() {
     handleSubmit,
     reset,
     setError,
+    watch,
     formState: { errors, dirtyFields },
   } = useForm<FormValues>({ mode: 'onChange', resolver, defaultValues: DEFAULT_VALUES });
+  const categoryUuid = watch('financial_category_uuid');
 
   const detailQuery = useQuery({
     queryKey: [serviceQueryKey.detail, uuid],
@@ -112,7 +125,8 @@ export default function CreateOrUpdateServico() {
       description: data.description ?? '',
       is_enabled: data.is_enabled,
       vl_hectare: Number(data.vl_hectare) || 0,
-      type: isServiceCostType(data.type) ? data.type : DEFAULT_SERVICE_COST_TYPE,
+      // Serviço antigo sem categoria ("não classificado"): a tela pede a categoria ao salvar.
+      financial_category_uuid: data.financial_category_uuid ?? data.financial_category?.uuid ?? null,
       service_type_uuid: data.service_type_uuid ?? data.service_type?.uuid ?? null,
     });
   }, [detailQuery.data, reset]);
@@ -130,11 +144,19 @@ export default function CreateOrUpdateServico() {
       : []),
   ];
 
-  const costTypeOptions: Option<ServiceCostTypeSlug>[] = [
-    { value: 'custeio', label: text.costTypeOptions.costing },
-    { value: 'investimento', label: text.costTypeOptions.investment },
-    { value: 'a_definir', label: text.costTypeOptions.undefined },
-  ];
+  const categoriesQuery = useQuery({
+    queryKey: [financialCategoryQueryKey.options],
+    queryFn: listFinancialCategoryOptions,
+  });
+  const categories = categoriesQuery.data ?? [];
+  const categoryOptions: Option<string>[] = categories.map((c) => ({ value: c.uuid, label: c.name }));
+  const selectedCategory = categories.find((c) => c.uuid === categoryUuid) ?? null;
+  // Classificação HERDADA da categoria (D-21), só leitura.
+  const classificationLabel = selectedCategory
+    ? selectedCategory.classification === 'investimento'
+      ? text.classificationOptions.investment
+      : text.classificationOptions.costing
+    : text.classificationOptions.unclassified;
   const enabledOptions: Option<boolean>[] = [
     { value: true, label: text.list.table.active },
     { value: false, label: text.list.table.inactive },
@@ -149,8 +171,12 @@ export default function CreateOrUpdateServico() {
         description: data.description.trim() || null,
         is_enabled: data.is_enabled,
         vl_hectare: Number(data.vl_hectare),
-        type: data.type as ServiceCostTypeSlug,
+        // `type` derivado da classificação da categoria (Custeio → 1, Investimento → 2), para a API de hoje.
+        type: serviceCostTypeFromClassification(
+          categories.find((c) => c.uuid === data.financial_category_uuid)?.classification
+        ),
         service_type_uuid: data.service_type_uuid as string,
+        financial_category_uuid: data.financial_category_uuid as string,
       };
       try {
         return isEditing ? await updateService(uuid as string, payload) : await createService(payload);
@@ -272,22 +298,30 @@ export default function CreateOrUpdateServico() {
           />
 
           <Controller
-            name="type"
+            name="financial_category_uuid"
             control={control}
             render={({ field: { name, value, onChange }, fieldState: { error } }) => (
               <Select
-                label={form.fields.costType}
+                label={form.fields.financialCategory}
+                placeholder={form.placeholders.financialCategory}
+                tooltip={form.financialCategoryHint}
                 name={name}
-                value={costTypeOptions.find((o) => o.value === value) ?? null}
-                onChange={(opt: Option<ServiceCostTypeSlug> | null) => onChange(opt?.value ?? '')}
-                options={costTypeOptions}
+                value={categoryOptions.find((o) => o.value === value) ?? null}
+                onChange={(opt: Option<string> | null) => onChange(opt?.value ?? null)}
+                options={categoryOptions}
                 error={error?.message}
                 isRequired
-                noClearable
                 isDisabled={!canSave}
-                loading={isLoading}
+                loading={isLoading || categoriesQuery.isLoading}
               />
             )}
+          />
+
+          <InputReadOnly
+            label={form.fields.classification}
+            value={classificationLabel}
+            helperText={form.classificationHelper}
+            loading={isLoading}
           />
 
           <Controller

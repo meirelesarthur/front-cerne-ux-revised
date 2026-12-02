@@ -31,7 +31,9 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
   saiu do Tipo de serviço, como no oficial, e as regras "uso × campos" deixaram de existir.
 - ~~**26/11 — Serviço é só uma descrição simples com situação** (ativo ou inativo), sem parâmetros.~~ **Substituída em
   02/12/2026 (dono):** o Serviço tem **um** Tipo de serviço (obrigatório; um Tipo tem N Serviços, como no oficial),
-  **Valor/Hectare** (obrigatório, `>= 0`) e **Tipo de custo** (Custeio, Investimento, À Definir), além de descrição e
+  **Valor/Hectare** (obrigatório, `>= 0`) e ~~**Tipo de custo** (Custeio, Investimento, À Definir)~~ — desde a leva
+  fiscal de 02/12/2026 (D-21), **Categoria financeira padrão** (obrigatória), com a classificação Custeio/Investimento
+  herdada dela (ver [tipos-de-servico-e-servicos.md](tipos-de-servico-e-servicos.md)) —, além de descrição e
   situação.
 - ~~**24/11 — Os parâmetros ficam no Serviço.**~~ **Substituída em 26/11** pelas regras acima. ~~Como um Serviço pode
   estar em vários Tipos de serviço (ligação muitos-para-muitos), vale a regra do Tipo de serviço escolhido no par

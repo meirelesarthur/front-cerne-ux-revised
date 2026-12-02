@@ -1,4 +1,5 @@
-// PROTOTYPE (01/12/2026, do not port) — Operations and Operation types (Registrations › Tax), EN-US.
+// PROTOTYPE (12/01/2026, revised 12/02/2026; do not port) — Operations and Operation types (Base
+// registrations › Tax), EN-US.
 
 import type { ModuleFiscalOperations } from '@/@types/language/module-fiscal-operations';
 
@@ -6,21 +7,45 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
   options: {
     direction: { entrada: 'Inbound', saida: 'Outbound' },
     itemKind: { produto: 'Product', servico: 'Service', ambos: 'Product and service' },
-    purpose: {
+    purchaseUse: {
       consumo: 'Consumption',
-      insumo: 'Farm input',
+      insumo: 'Input',
+      revenda: 'Resale',
       imobilizado: 'Fixed asset',
-      bonificacao: 'Bonus goods',
+      servico: 'Service',
       frete: 'Freight',
-      venda: 'Sale',
-      outros: 'Other',
+      bonificacao: 'Bonus',
     },
-    effects: {
-      generatesFinancial: 'Financial',
-      movesStock: 'Stock',
-      generatesFiscal: 'Tax',
-      generatesAccounting: 'Accounting',
+    productType: {
+      insumo: 'Input',
+      producao_propria: 'Own production',
+      revenda: 'Goods for resale',
+      uso_consumo: 'Use and consumption',
+      imobilizado: 'Fixed asset',
+      servico: 'Service',
     },
+    effects: { generatesFinancial: 'Financial', movesStock: 'Stock' },
+    noEffects: 'None',
+    linkKind: {
+      desfaz: 'Reverses',
+      desfeito_por: 'Reversed by',
+      entrega: 'Delivers',
+      entregue_por: 'Delivered by',
+      contrapartida: 'Counterpart of',
+    },
+    classification: { custeio: 'Operating cost', investimento: 'Investment' },
+    yes: 'Yes',
+    no: 'No',
+  },
+
+  facts: {
+    operationType: 'Operation type',
+    direction: 'Direction',
+    itemKind: 'Product or service',
+    purchaseUse: 'Purchase use',
+    generatesFinancial: 'Generates financial entry',
+    movesStock: 'Moves stock',
+    productTypes: 'Accepted product types',
   },
 
   operationType: {
@@ -28,62 +53,38 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     pluralLabel: 'Operation types',
     list: {
       pageTitle: 'Operation types',
-      pageSubtitle: 'Where the rule lives: direction, product or service, and what each operation generates.',
-      deletedToast: 'Operation type deleted.',
-      actions: { edit: 'Edit', delete: 'Delete' },
+      pageSubtitle: 'Fixed platform list: what each type does and which products it accepts. Read only.',
       emptyState: {
-        titleEmpty: 'No operation types yet',
-        descriptionEmpty: 'Create the first type to set up operations.',
+        titleEmpty: 'No operation types',
+        descriptionEmpty: 'The platform list did not load. Try again.',
         titleFiltered: 'No operation types found',
         descriptionFiltered: 'Change the search to see other types.',
-        cta: 'New operation type',
       },
       table: {
         name: 'Name',
         direction: 'Direction',
         itemKind: 'Product or service',
-        purpose: 'Purpose',
+        purchaseUse: 'Purchase use',
         effects: 'Generates',
-        status: 'Status',
-        active: 'Active',
-        inactive: 'Inactive',
-        noEffects: 'Nothing',
+        productTypes: 'Accepted product types',
+        operations: 'Operations',
       },
     },
-    form: {
-      title: { create: 'New operation type', edit: 'Edit operation type' },
+    detail: {
+      readOnlyNote: 'Fixed platform type: it cannot be created, edited or deleted.',
+      back: 'Back',
       sections: {
-        general: 'Type rule',
-        generalHint: 'Every operation of this type follows this direction, item and purpose.',
-        effects: 'What it generates',
-        effectsHint: 'When an order or invoice is posted with an operation of this type.',
+        rule: 'What the type does',
+        ruleHint: 'Every operation of this type follows this rule.',
+        links: 'Links',
+        linksHint: 'For information only: which type reverses, delivers or is the counterpart of which.',
+        operations: 'Operations of this type',
+        operationsHint: 'The registered operations that use this type.',
       },
-      fields: {
-        name: 'Name',
-        description: 'Description',
-        direction: 'Direction',
-        itemKind: 'Product or service',
-        purpose: 'Purpose',
-        isEnabled: 'Status',
-      },
-      placeholders: { name: 'E.g.: Farm input purchase', description: 'What this type is for' },
-      validation: {
-        nameRequired: 'Enter the name.',
-        nameMaxLength: 'Use up to 60 characters.',
-        descriptionMaxLength: 'Use up to 120 characters.',
-      },
-      effects: {
-        generatesFinancial: 'Generates financial entry',
-        generatesFinancialHint: 'Creates the payable or receivable. Bonus goods usually do not.',
-        movesStock: 'Moves stock',
-        movesStockHint: 'Adds or removes the item from stock. Consumption and fixed assets usually do not.',
-        generatesFiscal: 'Generates tax record',
-        generatesFiscalHint: 'Goes into the invoice tax bookkeeping.',
-        generatesAccounting: 'Generates accounting entry',
-        generatesAccountingHint: 'Creates the accounting entry.',
-      },
+      noLinks: 'This type has no link to another.',
+      noOperations: 'No operation uses this type.',
+      inactive: '(inactive)',
     },
-    inUseError: 'This type is used by operations. Change their type before deleting it.',
   },
 
   operation: {
@@ -91,12 +92,12 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     pluralLabel: 'Operations',
     list: {
       pageTitle: 'Operations',
-      pageSubtitle: 'The name shown on purchase orders and invoices. The rule comes from the operation type.',
+      pageSubtitle: 'Formerly the operation nature: the name on purchase orders and invoices. The rule comes from the type.',
       deletedToast: 'Operation deleted.',
       actions: { edit: 'Edit', delete: 'Delete' },
       emptyState: {
-        titleEmpty: 'No operations yet',
-        descriptionEmpty: 'Create the first operation to use it on purchase orders.',
+        titleEmpty: 'No operations registered',
+        descriptionEmpty: 'Create the first operation from a template.',
         titleFiltered: 'No operations found',
         descriptionFiltered: 'Change the search to see other operations.',
         cta: 'New operation',
@@ -105,7 +106,8 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         name: 'Name',
         operationType: 'Operation type',
         direction: 'Direction',
-        itemKind: 'Product or service',
+        purchaseUse: 'Purchase use',
+        financialCategory: 'Default category',
         status: 'Status',
         active: 'Active',
         inactive: 'Inactive',
@@ -114,25 +116,43 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     form: {
       title: { create: 'New operation', edit: 'Edit operation' },
       fields: {
+        template: 'Template',
         name: 'Name',
         description: 'Description',
-        operationType: 'Operation type',
         isEnabled: 'Status',
+        financialCategory: 'Default financial category',
+        requiresPurchaseOrder: 'Requires a purchase order on receipt',
       },
       placeholders: {
+        template: 'Choose the template',
         name: 'E.g.: Pesticide purchase',
         description: 'When to use this operation',
-        operationType: 'Select the type',
+        financialCategory: 'No default category',
       },
       validation: {
+        templateRequired: 'Choose the template.',
         nameRequired: 'Enter the name.',
         nameMaxLength: 'Use up to 60 characters.',
         descriptionMaxLength: 'Use up to 120 characters.',
-        operationTypeRequired: 'Select the operation type.',
       },
-      operationTypeHint: 'The name is free text; what the operation does comes from the type.',
-      summaryTitle: 'What this operation does',
-      summaryEmpty: 'Select the operation type to see the rule.',
+      templateHint: 'The operation is born from a platform template: it sets the type and suggests the name.',
+      noTemplate: 'No template (earlier record)',
+      financialCategoryHint:
+        'Optional. It comes pre-filled in the purchase order allocation; operating cost or investment comes from the category.',
+      requiresPurchaseOrderHint: 'An inbound invoice with this operation is only accepted with a purchase order.',
+      duplicate: {
+        message: 'There is already an active operation "{name}" of this type. Check it is not the same before saving.',
+        open: 'Open operation',
+      },
+      sections: {
+        defaults: 'Purchase defaults',
+        defaultsHint: 'They apply to purchase orders and invoices with this operation.',
+        summary: 'What this operation does',
+        summaryEmpty: 'Choose the template to see the type rule.',
+        fiscal: 'Tax data',
+        fiscalText:
+          'Coming with the tax restructuring: scenario CFOP, NF-e purpose, rules by state and messages.',
+      },
     },
   },
 };

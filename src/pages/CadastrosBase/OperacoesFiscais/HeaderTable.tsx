@@ -1,6 +1,8 @@
 // src/pages/CadastrosBase/OperacoesFiscais/HeaderTable.tsx
-// PROTÓTIPO (01/12/2026, não portar) — botão "Novo(a)" das listas de Operações e Tipos de operação e
-// abertura da edição ao clicar na linha (mesmo padrão de CadastrosBase/ServicosAgricolas/HeaderTable.tsx).
+// PROTÓTIPO (01/12/2026, revisto em 02/12/2026; não portar) — botão "Novo(a)" da lista de Operações e
+// abertura da linha clicada (mesmo padrão de CadastrosBase/ServicosAgricolas/HeaderTable.tsx).
+// Com `readOnly` (Tipos de operação, lista fixa da plataforma desde 02/12/2026): sem "Novo(a)", e a linha
+// abre a ficha só leitura para quem pode ver.
 
 import { useEffect } from 'react';
 
@@ -17,17 +19,21 @@ interface HeaderTableProps {
   languageGB: LanguageDate;
   /** Rota base da lista (`/novo` e `/:uuid` saem dela). */
   route: string;
+  /** Lista só de consulta: sem "Novo(a)"; a linha abre a ficha (`natop_view`). */
+  readOnly?: boolean;
 }
 
-export function HeaderTable({ languageGB, route }: HeaderTableProps) {
+export function HeaderTable({ languageGB, route, readOnly }: HeaderTableProps) {
   const navigate = useNavigate();
   const { can } = usePermissions();
   const { table } = useTable();
+  const canOpen = readOnly ? can('natop_view') : can('natop_edit');
 
   useEffect(() => {
     const selected = table?.getSelectedRowModel()?.rows[0]?.original as { uuid?: string } | undefined;
-    if (selected?.uuid && can('natop_edit')) navigate(`${route}/${selected.uuid}`);
+    if (selected?.uuid && canOpen) navigate(`${route}/${selected.uuid}`);
   }, [table?.getSelectedRowModel()?.rows[0]?.original]);
 
+  if (readOnly) return null;
   return <>{can('natop_create') && <ButtonAdd onClick={() => navigate(`${route}/novo`)} languageGB={languageGB} />}</>;
 }
