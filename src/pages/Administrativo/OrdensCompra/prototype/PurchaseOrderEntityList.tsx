@@ -57,6 +57,8 @@ export default function PurchaseOrderEntityList() {
     { key: 'status', header: text.status },
     { key: 'code', header: text.code },
     { key: 'provider', header: text.provider },
+    // 01/12/2026 (Onda 2): a Operação no lugar da categoria.
+    { key: 'operation', header: text.operation },
     { key: 'request', header: text.request },
     { key: 'farm', header: text.farm },
     { key: 'forecast', header: text.forecast },
@@ -75,6 +77,7 @@ export default function PurchaseOrderEntityList() {
         </Link>
       ),
       provider: order.provider.name,
+      operation: order.operation?.name ?? '—',
       request: order.request ? (
         <Link to={`/administrativo/solicitacao/${order.request.uuid}/visualizar`}>
           <Text as="span" fontFamily="mono" color="primaryMain" textDecoration="underline">

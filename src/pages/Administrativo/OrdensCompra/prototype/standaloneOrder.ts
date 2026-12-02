@@ -1,13 +1,12 @@
 // src/pages/Administrativo/OrdensCompra/prototype/standaloneOrder.ts
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (26/11/2026) — Ordem de compra AVULSA, que começa sozinha, sem
-// Solicitação. Um fornecedor, uma fazenda, a categoria (as 4 decididas em
-// 25/11), uma previsão de entrega da ordem e os itens com quantidade e valor
-// unitário. A marcação saiu em 01/12/2026 (reunião de Suprimentos, Onda 1).
-// Regra pura, testada: validação e montagem do envio.
+// Solicitação. Um fornecedor, uma fazenda, a Operação (obrigatória; cadastro
+// de Operações, só as ativas de entrada), uma previsão de entrega da ordem e
+// os itens com quantidade e valor unitário. Reunião de Suprimentos de
+// 01/12/2026: a marcação saiu (Onda 1) e a Operação substituiu a categoria
+// (Onda 2). Regra pura, testada: validação e montagem do envio.
 // -----------------------------------------------------------------------------
-
-import type { PurchaseOrderCategoryKey } from '../../Solicitacao/prototype/purchaseOrderCategories';
 
 export interface StandaloneOrderItemForm {
   key: string;
@@ -39,7 +38,7 @@ export interface StandalonePaymentForm {
 export interface StandaloneOrderForm {
   provider_uuid: string | null;
   farm_uuid: string | null;
-  category: PurchaseOrderCategoryKey | null;
+  operation_uuid: string | null;
   delivery_forecast: string;
   items: StandaloneOrderItemForm[];
   delivery: StandaloneDeliveryForm;
@@ -56,7 +55,7 @@ export interface InstallmentRow {
 export interface StandaloneOrderPayload {
   provider_uuid: string;
   farm_uuid: string;
-  category: PurchaseOrderCategoryKey;
+  operation_uuid: string;
   delivery_forecast: string | null;
   items: { description: string; quantity: number; unit_price: number }[];
   delivery: {
@@ -76,7 +75,7 @@ export interface StandaloneOrderPayload {
 export type StandaloneOrderError =
   | 'provider'
   | 'farm'
-  | 'category'
+  | 'operation'
   | 'items'
   | 'itemIncomplete'
   | 'paymentIncomplete';
@@ -118,7 +117,7 @@ export const newStandaloneItem = (): StandaloneOrderItemForm => ({
 export const emptyStandaloneOrder = (): StandaloneOrderForm => ({
   provider_uuid: null,
   farm_uuid: null,
-  category: null,
+  operation_uuid: null,
   delivery_forecast: '',
   items: [newStandaloneItem()],
   delivery: { freight_type: 'CIF', place: '', carrier: '', needs_unloading: false, note: '' },
@@ -133,7 +132,7 @@ const isComplete = (item: StandaloneOrderItemForm) =>
 export function validateStandaloneOrder(form: StandaloneOrderForm): StandaloneOrderError | null {
   if (!form.provider_uuid) return 'provider';
   if (!form.farm_uuid) return 'farm';
-  if (!form.category) return 'category';
+  if (!form.operation_uuid) return 'operation';
   const filled = form.items.filter((item) => !isBlank(item));
   if (filled.length === 0) return 'items';
   if (filled.some((item) => !isComplete(item))) return 'itemIncomplete';
@@ -160,7 +159,7 @@ export function buildStandaloneOrderPayload(form: StandaloneOrderForm): Standalo
   return {
     provider_uuid: form.provider_uuid as string,
     farm_uuid: form.farm_uuid as string,
-    category: form.category as PurchaseOrderCategoryKey,
+    operation_uuid: form.operation_uuid as string,
     delivery_forecast: form.delivery_forecast || null,
     items: form.items.filter(isComplete).map((item) => ({
       description: item.description.trim(),

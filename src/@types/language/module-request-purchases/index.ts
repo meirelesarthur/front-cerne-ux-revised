@@ -295,10 +295,12 @@ export interface ModuleRequestPurchases {
           firstDue: string;
           intervalDays: string;
           installmentsPreview: string;
+          /** Reunião de 01/12/2026 (Onda 2): Operação no lugar da categoria. */
+          operation: string;
           errors: {
             provider: string;
             farm: string;
-            category: string;
+            operation: string;
             items: string;
             itemIncomplete: string;
             paymentIncomplete: string;
@@ -407,14 +409,11 @@ export interface ModuleRequestPurchases {
           toastDone: string;
           cancelled: string;
         };
-        categories: {
+        /** Reunião de 01/12/2026 (Onda 2): a Solicitação só diz se é produto ou serviço. */
+        itemKind: {
           label: string;
-          names: {
-            produto: string;
-            servico: string;
-            reembolsoAdiantamento: string;
-            despesaFixa: string;
-          };
+          placeholder: string;
+          names: { produto: string; servico: string };
         };
         settings: {
           pageTitle: string;

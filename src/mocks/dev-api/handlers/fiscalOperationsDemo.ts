@@ -6,7 +6,7 @@
 // Tudo em memória (recarregar a página volta ao início). Caminhos próprios, que não colidem com
 // `/operations` (operação agrícola) nem com a natureza de operação de hoje:
 //   /prototype/operation-types    (lista, /options, detalhe, criar, editar, excluir)
-//   /prototype/fiscal-operations  (lista, detalhe, criar, editar, excluir)
+//   /prototype/fiscal-operations  (lista, /options?direction=, detalhe, criar, editar, excluir)
 // Ligado por `PURCHASE_ORDER_PROTOTYPE`. Nomes fictícios.
 // -----------------------------------------------------------------------------
 
@@ -54,7 +54,32 @@ let operations: DemoOperation[] = [
   { uuid: operationUuid(7), name: 'Manutenção de máquinas por terceiros', description: null, is_enabled: true, operation_type_uuid: typeUuid(5) },
   { uuid: operationUuid(8), name: 'Frete de insumos', description: null, is_enabled: true, operation_type_uuid: typeUuid(6) },
   { uuid: operationUuid(9), name: 'Venda de soja', description: null, is_enabled: false, operation_type_uuid: typeUuid(7) },
+  // Onda 2 (01/12): operações que as Ordens de compra de demonstração usam.
+  { uuid: operationUuid(10), name: 'Compra de combustíveis e lubrificantes', description: null, is_enabled: true, operation_type_uuid: typeUuid(1) },
+  { uuid: operationUuid(11), name: 'Compra de peças de reposição', description: null, is_enabled: true, operation_type_uuid: typeUuid(1) },
+  { uuid: operationUuid(12), name: 'Aplicação por terceiros', description: 'Pulverização terrestre ou aérea contratada.', is_enabled: true, operation_type_uuid: typeUuid(5) },
+  { uuid: operationUuid(13), name: 'Compra de energia elétrica', description: null, is_enabled: true, operation_type_uuid: typeUuid(1) },
 ];
+
+/** Uuids fixos das operações de demonstração, para as Ordens de compra (`purchaseOrdersDemo.ts`). */
+export const DEMO_OPERATION = {
+  escritorio: operationUuid(1),
+  defensivos: operationUuid(2),
+  fertilizantes: operationUuid(3),
+  sementes: operationUuid(4),
+  manutencaoTerceiros: operationUuid(7),
+  freteInsumos: operationUuid(8),
+  combustiveis: operationUuid(10),
+  pecas: operationUuid(11),
+  aplicacaoTerceiros: operationUuid(12),
+  energia: operationUuid(13),
+} as const;
+
+/** Operação (uuid e nome) para a Ordem de compra; `null` quando não existe. Lê o estado atual (em memória). */
+export function demoOperationRef(uuid: string | null | undefined): { uuid: string; name: string } | null {
+  const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;
+  return found ? { uuid: found.uuid, name: found.name } : null;
+}
 
 let typeCounter = 0;
 let operationCounter = 0;
@@ -205,6 +230,23 @@ const operationTypeRoutes: MockRoute[] = [
 // ---- Operações ----------------------------------------------------------------
 
 const operationRoutes: MockRoute[] = [
+  // Opções do seletor de Operação (Onda 2, 01/12): só as ativas, de tipo ativo; `?direction=entrada`
+  // filtra pela direção do tipo (a Ordem de compra só aceita operação de entrada). Antes do detalhe.
+  {
+    method: 'get',
+    pattern: /^\/prototype\/fiscal-operations\/options$/,
+    handler: ({ params }) => {
+      const direction = params.direction ? String(params.direction) : null;
+      const rows = operations
+        .filter((o) => o.is_enabled)
+        .map(operationView)
+        .filter((o) => o.operation_type && types.find((t) => t.uuid === o.operation_type?.uuid)?.is_enabled)
+        .filter((o) => !direction || o.operation_type?.direction === direction)
+        .sort(byName)
+        .map((o) => ({ uuid: o.uuid, name: o.name, operation_type: o.operation_type?.name ?? null }));
+      return { body: rows };
+    },
+  },
   {
     method: 'get',
     pattern: /^\/prototype\/fiscal-operations$/,

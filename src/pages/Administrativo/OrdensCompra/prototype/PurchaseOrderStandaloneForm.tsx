@@ -1,7 +1,8 @@
 // src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderStandaloneForm.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (26/11/2026) — "Nova ordem de compra" AVULSA (sem Solicitação):
-// fornecedor (um só), fazenda, categoria (as 4 de 25/11; a marcação saiu em
+// fornecedor (um só), fazenda, Operação (obrigatória: as ativas de entrada do
+// cadastro de Operações; no lugar da categoria e da marcação, reunião de
 // 01/12/2026), previsão de entrega da ordem, os itens (descrição, quantidade inteira e
 // valor unitário) e, opcionais, a ENTREGA (frete, local, transportadora,
 // descarga) e o PAGAMENTO (condição, parcelas iguais a partir do 1º
@@ -31,10 +32,7 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 
 import { columnsForm } from '@/constants/coluns-form';
 
-import {
-  PURCHASE_ORDER_CATEGORIES,
-  type PurchaseOrderCategoryKey,
-} from '../../Solicitacao/prototype/purchaseOrderCategories';
+import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 
 import {
@@ -73,7 +71,12 @@ export default function PurchaseOrderStandaloneForm() {
 
   const providerOptions = (options?.providers ?? []).map((p) => ({ label: p.name, value: p.uuid }));
   const farmOptions = (options?.farms ?? []).map((f) => ({ label: f.description, value: f.uuid }));
-  const categoryOptions = PURCHASE_ORDER_CATEGORIES.map((c) => ({ label: proto.categories.names[c.key], value: c.key }));
+  // Operação (Onda 2, 01/12): só as ativas cujo tipo é de entrada.
+  const { data: operations } = useQuery({
+    queryKey: [operationQueryKey.options, 'entrada'],
+    queryFn: () => listOperationOptions('entrada'),
+  });
+  const operationOptions = (operations ?? []).map((o) => ({ label: o.name, value: o.uuid }));
 
   const freightOptions = [
     { label: proto.delivery.cif, value: 'CIF' },
@@ -112,7 +115,7 @@ export default function PurchaseOrderStandaloneForm() {
     }
   }
 
-  const fieldError = (field: 'provider' | 'farm' | 'category') =>
+  const fieldError = (field: 'provider' | 'farm' | 'operation') =>
     tried && error === field ? text.errors[field] : undefined;
 
   return (
@@ -121,7 +124,7 @@ export default function PurchaseOrderStandaloneForm() {
       subtitle={text.newSubtitle}
       footer={
         <>
-          {tried && error && !['provider', 'farm', 'category'].includes(error) && (
+          {tried && error && !['provider', 'farm', 'operation'].includes(error) && (
             <Text fontSize="sm" color="fg.error" mr="auto">
               {text.errors[error]}
             </Text>
@@ -158,12 +161,12 @@ export default function PurchaseOrderStandaloneForm() {
           onChange={(event) => set({ delivery_forecast: event.target.value })}
         />
         <Select
-          name="category"
-          label={proto.categories.label}
-          options={categoryOptions}
-          value={categoryOptions.find((o) => o.value === form.category) ?? null}
-          onChange={(option) => set({ category: (option?.value as PurchaseOrderCategoryKey) ?? null })}
-          error={fieldError('category')}
+          name="operation"
+          label={text.operation}
+          options={operationOptions}
+          value={operationOptions.find((o) => o.value === form.operation_uuid) ?? null}
+          onChange={(option) => set({ operation_uuid: option?.value ?? null })}
+          error={fieldError('operation')}
           isRequired
         />
       </SimpleGrid>

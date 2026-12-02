@@ -1,6 +1,6 @@
 # Suprimentos — alinhamento da reunião de 01/12 e plano em ondas
 
-Atualizado em 01/12/2026 · Status: proposta + protótipo (Ondas 0 e 1 feitas; não portar)
+Atualizado em 01/12/2026 · Status: proposta + protótipo (Ondas 0, 1 e 2 feitas; não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (regras de
 26/11 que esta reunião muda), [cotacao-publica-fornecedor.md](cotacao-publica-fornecedor.md) (link público),
@@ -92,6 +92,9 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 - **Onda 1 (01/12, protótipo):** com `PURCHASE_ORDER_PROTOTYPE`, Parâmetros SLA saem do menu e da rota e o "Relatório
   SLA" sai das listas; a Marcação sai da Solicitação, da Ordem avulsa, do detalhe da Ordem e do mock; a tela Fluxo
   perde as seções Categorias e Marcações. Detalhe em "A fazer › Onda 1".
+- **Onda 2 (01/12, protótipo):** a Ordem de compra (avulsa, detalhe e lista) usa a **Operação** no lugar da
+  Categoria; a Solicitação pede **"Produto ou serviço"** no lugar dos 11 tipos (grava P ou S por baixo) e perde
+  Categoria e Prioridade (formulário, lista e filtro). Detalhe em "A fazer › Onda 2".
 
 ## Como validar
 
@@ -126,14 +129,32 @@ dependem uma da outra e podem andar juntas.
 - Conferência: com o protótipo ligado, o menu Suprimentos não tem SLA, nenhuma lista tem "Relatório SLA" e nenhuma
   tela mostra "Marcação"; a tela Fluxo vai de Perfil direto para Cotação por faixa de valor.
 
-### Onda 2 — Operação no lugar de Tipo e Categoria (depende da Onda 0)
+### Onda 2 — Operação no lugar de Tipo e Categoria (depende da Onda 0; feita em 01/12)
 
-- [ ] **Front:** na Ordem avulsa e no detalhe da Ordem, trocar Categoria pelo seletor de Operação (as que estiverem
-      ativas e forem de entrada).
-- [ ] **Front:** na Solicitação, trocar o seletor de 11 tipos por "Produto ou serviço" (ver pendência 2).
-- [ ] **Front:** tirar a Urgência da Ordem de compra (ver pendência 3 para a Prioridade da Solicitação).
-- [ ] **Front:** no mock, Ordens e Cotações passam a ter `operation_uuid`.
-- Conferência: Nova ordem avulsa pede Operação e não pede Categoria nem Marcação.
+- [x] **Front:** na Ordem avulsa e no detalhe da Ordem, trocar Categoria pelo seletor de Operação (as que estiverem
+      ativas e forem de entrada). Seletor obrigatório na Ordem avulsa (erro "Escolha a operação."), campo "Operação"
+      no detalhe e coluna "Operação" na lista das Ordens (a busca também acha pela operação). Opções em
+      `GET /prototype/fiscal-operations/options?direction=entrada` (novo no mock: só operação ativa de tipo ativo;
+      serviço `listOperationOptions` em `CadastrosBase/OperacoesFiscais/operationService.ts`).
+- [x] **Front:** na Solicitação, trocar o seletor de 11 tipos por "Produto ou serviço" (premissa: recomendação da
+      pendência 2). Só com o protótipo ligado. Por baixo grava o tipo legado (**Produto → P, Serviço → S**), para não
+      quebrar a API nem o fluxo; `?tipo=` continua aceitando qualquer tipo legado (P, U e F aparecem como Produto;
+      S, D, C, E e M como Serviço; R, A e B aparecem com o próprio nome, só leitura). A coluna Tipo da lista mostra
+      Produto ou Serviço. O campo Categoria saiu. Regra `Solicitacao/prototype/requestItemKind.ts` (com teste);
+      `purchaseOrderCategories.ts` e o teste dele foram removidos, com as chaves i18n `categories`.
+- [x] **Front:** tirar a Urgência da Ordem de compra. Conferido: além da marcação (removida na Onda 1), a Ordem não
+      tinha urgência nem prioridade (nem no tipo, nem nas telas, nem no mock).
+- [x] **Front:** Prioridade (Alta, Média, Baixa) sai do formulário, da lista e do filtro da Solicitação com o
+      protótipo ligado (premissa: recomendação da pendência 3, a confirmar com o dono). O valor continua no envio
+      (nasce Média ou o que já estava gravado), sem mudar o contrato da API.
+- [x] **Front:** no mock, as Ordens passam a ter `operation_uuid` e devolvem `operation` (`{ uuid, name }`) na lista e
+      no detalhe. Operações coerentes: OC-0012-1 adubação → "Compra de fertilizantes"; 0013 e 0022 → "Compra de
+      sementes"; 0014 e OC-0031 diesel → "Compra de combustíveis e lubrificantes"; 0015 e OC-0029 → "Compra de peças
+      de reposição"; 0016 → "Aplicação por terceiros"; 0017 → "Frete de insumos"; 0018 → "Compra de defensivos";
+      0019 → "Compra de energia elétrica"; 0021 → "Manutenção de máquinas por terceiros" (4 operações novas no
+      cadastro de demonstração). **Cotações ficam para a Onda 4**: ainda não são entidade própria no protótipo.
+- Conferência: Nova ordem avulsa pede Operação e não pede Categoria nem Marcação; o seletor não mostra "Venda de soja"
+  (saída e inativa); a Solicitação nova pede "Produto ou serviço" e não mostra Prioridade nem Categoria.
 
 ### Onda 3 — Envio ao fornecedor e link público com senha (independente)
 
@@ -195,9 +216,12 @@ dependem uma da outra e podem andar juntas.
    (um fornecedor, sem link e sem mínimo); assim a Ordem sempre tem uma Cotação de origem.
 2. **Solicitação: "Produto ou serviço" ou Operação.** A reunião começou dizendo que tudo vira Operação e depois disse
    que a Solicitação não precisa de Operação. Recomendação: a Solicitação só diz produto ou serviço; a Operação entra
-   na Cotação.
+   na Cotação. **Aplicada como premissa na Onda 2 (01/12), a confirmar.** Em aberto: o que fazer com Reembolso,
+   Adiantamento e Despesa fixa (hoje só por `?tipo=` ou em pedidos antigos) e com a linha rosada do Emergencial.
 3. **Prioridade da Solicitação** (Alta, Média, Baixa). A reunião tirou a urgência da Ordem e disse "acho que em
-   nenhuma". Recomendação: tirar também da Solicitação e da lista, e confirmar com o dono.
+   nenhuma". Recomendação: tirar também da Solicitação e da lista, e confirmar com o dono. **Aplicada como premissa
+   na Onda 2 (01/12)** no formulário, na lista e no filtro da Solicitação; as outras visões da tela única (Meus
+   processos, Cotações, Compras, Rejeitados) e a Autorização ainda mostram a Prioridade.
 4. **Senha do link só no front é fraca.** O link já é público e os 4 dígitos do CNPJ são fáceis de descobrir.
    Recomendação: aceitar para o protótipo e para a primeira versão, com a validação no servidor e limite de tentativas
    (a página já trata o 429). Avaliar uma senha gerada por envio numa fase seguinte.
@@ -212,4 +236,5 @@ dependem uma da outra e podem andar juntas.
 | Data | Commit | O que mudou |
 |---|---|---|
 | 01/12/2026 | `36d29f1` | Plano em ondas a partir da reunião de alinhamento de Suprimentos e Fiscal |
-| 01/12/2026 | (este commit) | Onda 1 feita (SLA escondido com o protótipo, marcação fora de tudo, tela Fluxo sem Categorias e Marcações; botão de copiar link mantido) |
+| 01/12/2026 | `56bef00` | Onda 1 feita (SLA escondido com o protótipo, marcação fora de tudo, tela Fluxo sem Categorias e Marcações; botão de copiar link mantido) |
+| 01/12/2026 | (este commit) | Onda 2 feita (Operação na Ordem avulsa, no detalhe e na lista; "Produto ou serviço" na Solicitação; Categoria e Prioridade fora da Solicitação; `operation_uuid` no mock das Ordens) |

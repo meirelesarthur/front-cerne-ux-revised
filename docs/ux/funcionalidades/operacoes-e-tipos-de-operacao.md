@@ -59,7 +59,14 @@ kit), `HeaderTable.tsx` (botão Novo e clique na linha).
 
 **Dados de demonstração (não portar):** `src/mocks/dev-api/handlers/fiscalOperationsDemo.ts`, caminhos
 `/prototype/operation-types` e `/prototype/fiscal-operations`. São 7 tipos (Compra para consumo, Compra de insumos,
-Compra de imobilizado, Bonificação recebida, Serviço tomado, Frete sobre compra, Venda de produção) e 9 operações.
+Compra de imobilizado, Bonificação recebida, Serviço tomado, Frete sobre compra, Venda de produção) e 13 operações
+(4 entraram na Onda 2, para as Ordens de compra de demonstração: combustíveis e lubrificantes, peças de reposição,
+aplicação por terceiros e energia elétrica).
+
+**Seletor de Operação da Ordem de compra (Onda 2, 01/12):** `GET /prototype/fiscal-operations/options?direction=entrada`
+devolve só as operações ativas, de tipo ativo, com a direção pedida (`{ uuid, name, operation_type }`). Serviço
+`listOperationOptions` em `operationService.ts`. O mock também exporta `DEMO_OPERATION` e `demoOperationRef`, que
+`purchaseOrdersDemo.ts` usa para pôr a operação nas Ordens.
 
 ## Como validar
 
@@ -69,7 +76,9 @@ Compra de imobilizado, Bonificação recebida, Serviço tomado, Frete sobre comp
 3. Excluir "Compra de insumos": aparece o aviso de tipo em uso e nada é excluído.
 4. Operações › Novo: escolher "Compra de insumos" mostra Entrada · Produto · Insumo e as etiquetas. Salvar volta à
    lista com a operação nova.
-5. Testes: `npx vitest run src/pages/CadastrosBase/OperacoesFiscais` e `npx tsc --noEmit -p .`.
+5. Ordens de compra › Nova ordem avulsa: o seletor Operação lista só as operações ativas de entrada (não aparece
+   "Venda de soja").
+6. Testes: `npx vitest run src/pages/CadastrosBase/OperacoesFiscais` e `npx tsc --noEmit -p .`.
 
 ## A fazer
 
@@ -77,7 +86,8 @@ Compra de imobilizado, Bonificação recebida, Serviço tomado, Frete sobre comp
   convivem até a frente fiscal terminar.
 - [ ] **Produto:** o menu passa a ter duas "Operações" (Agrícolas, que é a operação de campo, e Fiscais). Decidir o nome
   definitivo de uma delas.
-- [ ] **Front:** usar a Operação na Ordem de compra e na Cotação, no lugar de Tipo e Categoria (Onda 2 do plano).
+- [x] **Front:** usar a Operação na Ordem de compra, no lugar de Tipo e Categoria (Onda 2 do plano, 01/12).
+- [ ] **Front:** usar a Operação na Cotação, quando ela virar tela própria (Onda 4 do plano).
 - [ ] **Front:** restringir os tipos de operação pelo tipo de produto do item (Onda 4 do plano).
 - [ ] **Frente fiscal:** detalhe por tipo de operação (CFOP por cenário, tributação por UF, operação vinculada,
   finalidade da nota), conforme o levantamento fiscal.
@@ -89,4 +99,5 @@ Compra de imobilizado, Bonificação recebida, Serviço tomado, Frete sobre comp
 
 | Data | Commit | O que mudou |
 |---|---|---|
-| 01/12/2026 | (este commit) | Cadastros simples de Operações e Tipos de operação em Cadastros › Fiscais, com dados de demonstração |
+| 01/12/2026 | `36d29f1` | Cadastros simples de Operações e Tipos de operação em Cadastros › Fiscais, com dados de demonstração |
+| 01/12/2026 | (este commit) | Onda 2: opções de Operação por direção para a Ordem de compra (`/options?direction=`), 4 operações novas de demonstração |

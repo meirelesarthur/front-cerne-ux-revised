@@ -11,7 +11,6 @@
 import api from '@/services/api';
 
 import type { PrototypeReceiptPayload } from '../../Solicitacao/prototype/prototypeActions';
-import type { PurchaseOrderCategoryKey } from '../../Solicitacao/prototype/purchaseOrderCategories';
 
 import type { StandaloneOrderPayload } from './standaloneOrder';
 import type {
@@ -37,8 +36,11 @@ export interface PurchaseOrderSummary {
   delivery_forecast: string | null;
   /** Solicitação de origem; `null` quando a Ordem começou sozinha. */
   request: { uuid: string; code: string; description: string } | null;
-  /** Categoria (as 4 de 25/11); na ordem gerada, vem do tipo da Solicitação. Marcação saiu em 01/12/2026. */
-  category: PurchaseOrderCategoryKey | null;
+  /**
+   * Operação (cadastro de Operações, de entrada), no lugar da categoria e da marcação (reunião de
+   * Suprimentos de 01/12/2026, Ondas 1 e 2). Na API virá de `operation_uuid`.
+   */
+  operation: { uuid: string; name: string } | null;
   items_count: number;
   total: number;
 }
@@ -141,7 +143,13 @@ export function filterPurchaseOrders(
     if (origin === 'solicitacao' && !order.request) return false;
     if (origin === 'avulsa' && order.request) return false;
     if (!term) return true;
-    return [order.code, order.provider.name, order.request?.code ?? '', order.farm.description].some((value) =>
+    return [
+      order.code,
+      order.provider.name,
+      order.request?.code ?? '',
+      order.farm.description,
+      order.operation?.name ?? '',
+    ].some((value) =>
       value.toLocaleLowerCase('pt-BR').includes(term)
     );
   });

@@ -250,10 +250,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           firstDue: '1er vencimiento',
           intervalDays: 'Días entre cuotas',
           installmentsPreview: '{count} cuota(s) de {value} — total {total}',
+          operation: 'Operación',
           errors: {
             provider: 'Elija el proveedor.',
             farm: 'Elija la finca.',
-            category: 'Elija la categoría.',
+            operation: 'Elija la operación.',
             items: 'Incluya al menos un ítem.',
             itemIncomplete: 'Complete descripción, cantidad y precio unitario de cada ítem (o quite la línea).',
             paymentIncomplete: 'Con condición de pago, indique el nº de cuotas y el 1er vencimiento.',
@@ -362,13 +363,12 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           toastDone: 'Listo: registrado en el historial.',
           cancelled: 'Cancelado',
         },
-        categories: {
-          label: 'Categoría',
+        itemKind: {
+          label: 'Producto o servicio',
+          placeholder: 'Elija producto o servicio',
           names: {
             produto: 'Producto',
             servico: 'Servicio',
-            reembolsoAdiantamento: 'Reembolso y anticipo',
-            despesaFixa: 'Gasto fijo',
           },
         },
         settings: {

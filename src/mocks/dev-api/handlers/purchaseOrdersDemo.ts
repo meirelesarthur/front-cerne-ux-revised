@@ -17,10 +17,7 @@
 
 import type { MockRoute } from '../index';
 
-import {
-  categoryOfType,
-  type PurchaseOrderCategoryKey,
-} from '@/pages/Administrativo/Solicitacao/prototype/purchaseOrderCategories';
+import { DEMO_OPERATION, demoOperationRef } from './fiscalOperationsDemo';
 
 const ME = { uuid: '00000000-0000-4000-8000-0000000000aa', name: 'Usuário UX (dev)' };
 const ANA = { uuid: 'demo-user-ana', name: 'Ana Paula Ribeiro' };
@@ -968,12 +965,32 @@ interface DemoPurchaseOrder {
   request?: DemoOrder;
   delivery?: DemoDelivery;
   payment?: DemoPayment;
-  /** Categoria (4 de 25/11); na ordem gerada vem do tipo da Solicitação. Marcação saiu em 01/12/2026. */
-  category?: PurchaseOrderCategoryKey | null;
+  /**
+   * Operação (cadastro de Operações, `fiscalOperationsDemo.ts`), no lugar da categoria e da marcação
+   * (reunião de 01/12/2026, Ondas 1 e 2). Na ordem gerada vem da Solicitação (`REQUEST_OPERATION`).
+   */
+  operation_uuid?: string | null;
   items: DemoPurchaseOrderItem[];
 }
 
 type DemoStandaloneOrder = Omit<DemoPurchaseOrder, 'target'> & DemoPurchaseOrderState;
+
+/**
+ * Operação das Ordens geradas por cada Solicitação de demonstração (Onda 2, 01/12/2026), coerente
+ * com o que se compra. A 0020 (adiantamento) não vira Ordem de compra.
+ */
+const REQUEST_OPERATION: Record<string, string> = {
+  '0012': DEMO_OPERATION.fertilizantes,
+  '0013': DEMO_OPERATION.sementes,
+  '0014': DEMO_OPERATION.combustiveis,
+  '0015': DEMO_OPERATION.pecas,
+  '0016': DEMO_OPERATION.aplicacaoTerceiros,
+  '0017': DEMO_OPERATION.freteInsumos,
+  '0018': DEMO_OPERATION.defensivos,
+  '0019': DEMO_OPERATION.energia,
+  '0021': DEMO_OPERATION.manutencaoTerceiros,
+  '0022': DEMO_OPERATION.sementes,
+};
 
 const STANDALONE_ORDERS: DemoStandaloneOrder[] = [
   {
@@ -983,7 +1000,7 @@ const STANDALONE_ORDERS: DemoStandaloneOrder[] = [
     status: 6,
     date: '2026-11-24',
     farm: SANTA_RITA,
-    category: 'produto',
+    operation_uuid: DEMO_OPERATION.combustiveis,
     forecast: '2026-11-29',
     delivery: { freight_type: 'CIF', place: 'Fazenda Santa Rita — tanque de combustível', carrier: 'Posto Estrada Real', needs_unloading: false },
     payment: {
@@ -1000,7 +1017,7 @@ const STANDALONE_ORDERS: DemoStandaloneOrder[] = [
     status: 8,
     date: '2026-11-17',
     farm: BOA_VISTA,
-    category: 'produto',
+    operation_uuid: DEMO_OPERATION.pecas,
     forecast: '2026-11-21',
     received: { 0: 4, 1: 4 },
     delivery: { freight_type: 'FOB', place: 'Retirada na TratorMaq (Uberlândia)', needs_unloading: false },
@@ -1037,7 +1054,7 @@ function purchaseOrders(): DemoPurchaseOrder[] {
       // vão para a 1ª ordem (a 0012 tem uma só).
       delivery: o.delivery,
       payment: index === 0 ? o.payment : undefined,
-      category: categoryOfType(o.type),
+      operation_uuid: REQUEST_OPERATION[o.code] ?? null,
       items: g.items.map((row) => {
         const item = o.items[row.index];
         return {
@@ -1070,7 +1087,7 @@ function purchaseOrderSummary(po: DemoPurchaseOrder) {
     request: po.request
       ? { uuid: uuidOf(po.request.n), code: po.request.code, description: po.request.description }
       : null,
-    category: po.category ?? null,
+    operation: demoOperationRef(po.operation_uuid),
     items_count: po.items.length,
     total: po.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
   };
@@ -1152,7 +1169,7 @@ const purchaseOrderRoutes: MockRoute[] = [
         status: 6,
         date: new Date().toISOString().slice(0, 10),
         farm,
-        category: input.category ?? null,
+        operation_uuid: input.operation_uuid ?? null,
         forecast: input.delivery_forecast || undefined,
         // Entrega e pagamento combinados com o fornecedor (opcionais no formulário).
         delivery: input.delivery

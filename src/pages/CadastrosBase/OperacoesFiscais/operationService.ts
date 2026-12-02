@@ -28,6 +28,7 @@ export const operationTypeQueryKey = {
 export const operationQueryKey = {
   list: 'prototype-fiscal-operations-list',
   detail: 'prototype-fiscal-operations-detail',
+  options: 'prototype-fiscal-operations-options',
 } as const;
 
 export interface OperationTypeItem extends OperationTypeRule {
@@ -117,6 +118,22 @@ export async function listOperations(params: ListParams): Promise<ResponsePagina
     search: params.search || undefined,
   });
   return toGridResponse(data);
+}
+
+/** Opção do seletor de Operação (Ordem de compra, Onda 2 de 01/12): ativa e de tipo ativo. */
+export interface OperationOption {
+  uuid: string;
+  name: string;
+  /** Nome do Tipo de operação, para a pessoa conferir no seletor. */
+  operation_type: string | null;
+}
+
+/** Operações ativas; com `direction`, só as do tipo com essa direção (a Ordem de compra pede `entrada`). */
+export async function listOperationOptions(direction?: OperationTypeRule['direction']): Promise<OperationOption[]> {
+  const { data } = await api.V2.get<Response<OperationOption[]>>(`${OPERATIONS_PATH}/options`, {
+    direction: direction || undefined,
+  });
+  return data.data ?? [];
 }
 
 export async function getOperation(uuid: string) {

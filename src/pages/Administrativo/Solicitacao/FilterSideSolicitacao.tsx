@@ -48,6 +48,8 @@ import { Input } from '@/components/Form/Input';
 import { Select } from '@/components/Form/Select';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
+
 import { requestPurchasePriorityOptions } from '@/constants/RequestPurchases/options/request-purchase-priority-options';
 import { requestPurchaseStatusOptions } from '@/constants/RequestPurchases/options/request-purchase-status-options';
 import { requestPurchaseTypeOptions } from '@/constants/RequestPurchases/options/request-purchase-type-options';
@@ -143,7 +145,9 @@ export function FilterSideSolicitacao({
   statusOptions,
   visibleFields = allSolicitacaoFilterFields,
 }: FilterSideSolicitacaoProps) {
-  const isVisible = (field: SolicitacaoFilterField) => visibleFields.includes(field);
+  // PROTÓTIPO (reunião de 01/12/2026, Onda 2): sem Prioridade, o filtro dela também sai.
+  const isVisible = (field: SolicitacaoFilterField) =>
+    visibleFields.includes(field) && !(PURCHASE_ORDER_PROTOTYPE && field === 'priority');
   const supplyFilters = languageGB.requestPurchases.requestPurchase.supply.filters;
   const typeOptions = requestPurchaseTypeOptions.options(languageGB);
   const resolvedStatusOptions = statusOptions ?? requestPurchaseStatusOptions.options(languageGB);

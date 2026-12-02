@@ -154,10 +154,8 @@ export default function PurchaseOrderEntityDetail() {
           value={data.delivery_forecast ? formatDate(data.delivery_forecast) : text.forecastPending}
         />
         <InputReadOnly label={text.total} value={formatCurrencyBRL(data.total)} />
-        <InputReadOnly
-          label={proto.categories.label}
-          value={data.category ? proto.categories.names[data.category] : '—'}
-        />
+        {/* 01/12/2026 (Onda 2): a Operação no lugar da categoria. */}
+        <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
       </SimpleGrid>
       <Text fontSize="sm" color="fg.muted" mt={2}>
         {text.forecastHint}

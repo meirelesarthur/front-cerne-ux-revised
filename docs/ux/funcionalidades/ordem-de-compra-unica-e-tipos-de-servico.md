@@ -29,7 +29,9 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 - **Apontamento (24/11):** um campo só, chamado **"Serviço"**, que mostra "Tipo de serviço · Serviço" (ex.:
   "Pulverização · Aplicação de herbicida") e continua enviando `operation_uuid` e `activity_uuid`.
 - **24/11 — Nasce um cadastro novo, "Operações"**, usado na **Ordem de compra**: campo obrigatório no cabeçalho, sem
-  Atividade, levado à despesa gerada. Não é o cadastro antigo (esse virou "Tipos de serviço").
+  Atividade, levado à despesa gerada. Não é o cadastro antigo (esse virou "Tipos de serviço"). **01/12/2026:** a
+  Operação é a mesma dos documentos fiscais ([operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md));
+  no protótipo, já é o campo obrigatório da Ordem avulsa e aparece no detalhe e na lista da Ordem.
 - **26/11 — A Operação é da Ordem de compra** (a entidade nova, de fornecedor único), não da Solicitação: a regra de
   24/11 foi escrita quando "Ordem de compra" era o nome da Solicitação; a decisão do dono confirma que o campo fica na
   Ordem (gerada ou avulsa) e segue dela para a despesa.
@@ -52,9 +54,12 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
   pagamento, notas fiscais, recebimento e cancelar saldo. Na Solicitação ficam cotação (onde se escolhem os
   fornecedores), autorização, rateio, vínculos, "Gerar ordens", duplicar e reabrir.
 - **26/11 — A previsão de entrega é uma só, da ordem** (o fornecedor é um só), não de cada item.
-- **25/11 (Pietro, decisão 4 do plano) — 4 categorias no lugar dos 11 tipos:** Produto (Produto);
+- ~~**25/11 (Pietro, decisão 4 do plano) — 4 categorias no lugar dos 11 tipos:** Produto (Produto);
   Serviço (Serviço, Diária, Empreitada, Frete, Manutenção); Reembolso e adiantamento (só financeiro); Despesa fixa.
-  Manutenção dentro de Serviço é ponto a conferir na F0. **26/11: a categoria aparece na Solicitação e na Ordem.**
+  Manutenção dentro de Serviço é ponto a conferir na F0. 26/11: a categoria aparece na Solicitação e na Ordem.~~
+  **Substituída em 01/12/2026** (ver [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md),
+  Onda 2): na Ordem de compra, Tipo e Categoria viram a **Operação** (cadastro de Operações, só as ativas de
+  entrada); na Solicitação, o tipo vira **"Produto ou serviço"** (grava P ou S por baixo) e a Categoria sai.
 - ~~**25/11 — 2 marcações:** Emergencial vira a marcação **Urgência** (perfil Simples) e Compra efetuada vira
   **Regularização** (pula a cotação); 26/11: a marcação aparece na Solicitação e na Ordem.~~ **Substituída em
   01/12/2026:** a marcação sai de tudo; quem tem pressa abre a Ordem avulsa (ver
@@ -216,7 +221,7 @@ feito sobre o plano "Ordem de compra — validação e plano" (fases F0–F6). M
 | 4 | Cancelar saldo, cancelar item e reabrir, com justificativa. **26/11:** Cancelar saldo é da Ordem; "Cancelar item" saiu da Solicitação; Reabrir ficou na Solicitação | `PrototypeOrderActions.tsx`, `PrototypeItemsTable.tsx`; rotas `/prototype/cancel-balance`, `/cancel-item`, `/reopen` | feito |
 | 5 | Tela "Fluxo da ordem de compra" (`/administrativo/ordens-de-compra/parametros`, item de menu `adm-sup-flx` em Suprimentos): perfil Simples/Padrão/Completo, ~~categorias com os tipos atuais~~ (saíram em 01/12/2026), cotação por faixa de valor (editável), aprovação automática por **Valor, Prazo (diário, semanal, mensal, anual) e Contagem (dias corridos ou período fechado)**, com a frase "Hoje entram na soma as ordens de <início> até <hoje>" e níveis de alçada; "Salvar" só avisa (protótipo) | `OrdensCompra/PurchaseOrderFlowSettings.tsx`; regra `Solicitacao/prototype/autoApprovalWindow.ts` (com teste); rota e menu só com `PURCHASE_ORDER_PROTOTYPE`. A regra de redistribuição `autoApprovalLimits.ts` (e seu teste) saiu | feito |
 | 5 | Diagrama do fluxo (F0): uma linha de etapas por perfil, só com as etapas que o perfil tem (linhas de tamanhos diferentes), legenda do que muda e as exceções (recusa, recebimento parcial, cancelamento, reabrir) | topo da mesma tela, `StepTrack` | feito |
-| 5 | Categoria no lugar do Tipo: campo somente leitura ao lado de Tipo, derivado dele. ~~6 categorias~~ — **26/11: 4 categorias** ~~+ 2 marcações (o campo mostra, por exemplo, "Produto · Urgência"); tabelas "Categorias" e "Marcações" no "Fluxo da ordem de compra"~~ (marcações e as duas tabelas saíram em 01/12/2026) | `Solicitacao/prototype/purchaseOrderCategories.ts` (`categoryOfType`, com teste); `CreateOrUpdateSolicitacao.tsx`; `PurchaseOrderFlowSettings.tsx` | feito |
+| 5 | ~~Categoria no lugar do Tipo: campo somente leitura ao lado de Tipo, derivado dele. 6 categorias — 26/11: 4 categorias + 2 marcações (o campo mostra, por exemplo, "Produto · Urgência"); tabelas "Categorias" e "Marcações" no "Fluxo da ordem de compra"~~ **01/12/2026:** marcações e as duas tabelas saíram (Onda 1); o seletor de 11 tipos virou **"Produto ou serviço"** (grava P ou S) e o campo Categoria saiu (Onda 2) | `Solicitacao/prototype/requestItemKind.ts` (`itemKindOfType`, com teste; `purchaseOrderCategories.ts` removido); `CreateOrUpdateSolicitacao.tsx`; `Solicitacao/index.tsx` | feito; mudou em 01/12 |
 
 **Ações simuladas (lote 4):** chamam `/request-purchases/{uuid}/prototype/*` (`prototype/prototypeActions.ts`), rotas
 que só existem nos dados de demonstração. Mudam a ordem na memória do navegador e cada uma vira um evento na linha do
@@ -241,15 +246,16 @@ o "Receber" original (API real) fica escondido.
 
 - **Lista** `/administrativo/ordens-de-compra/ordens` (menu Suprimentos → "Ordens de compra", `adm-sup-oc`): visões
   Abertas / Recebidas / Todas (com contagem), origem (qualquer, da solicitação, avulsas), busca por código,
-  fornecedor, solicitação ou fazenda; colunas situação, código (abre o detalhe), fornecedor, solicitação de origem
-  (abre a Solicitação) ou "Avulsa", fazenda, previsão de entrega e total. Botão **"Nova ordem avulsa"**.
+  fornecedor, solicitação, fazenda ou operação; colunas situação, código (abre o detalhe), fornecedor, **Operação**
+  (01/12/2026), solicitação de origem (abre a Solicitação) ou "Avulsa", fazenda, previsão de entrega e total. Botão
+  **"Nova ordem avulsa"**.
 - **Detalhe** `/administrativo/ordens-de-compra/ordens/:uuid`: situação no topo; dados da ordem (fornecedor e
-  telefone, fazenda, data, **previsão de entrega da ordem** com "Definir/Alterar previsão", total, **Categoria**
-  (~~· marcação~~, saiu em 01/12/2026)); **Origem** com link para a Solicitação (abre na aba Vínculos) ou "começou sozinha"; abas **Itens**
+  telefone, fazenda, data, **previsão de entrega da ordem** com "Definir/Alterar previsão", total, ~~Categoria ·
+  marcação~~ **Operação** (01/12/2026)); **Origem** com link para a Solicitação (abre na aba Vínculos) ou "começou sozinha"; abas **Itens**
   (qtde, unitário, total, **Recebido**, **Saldo**), **Entrega**, **Pagamento** e **Notas fiscais**; rodapé
   **Registrar recebimento** (parcial fica "Compra Efetuada", sem saldo vira "Compra Recebida") e **Cancelar saldo**.
-- **Nova ordem avulsa** `/administrativo/ordens-de-compra/ordens/nova`: fornecedor, fazenda, previsão, categoria
-  (obrigatória) ~~e marcação~~ (saiu em 01/12/2026), itens (descrição, quantidade inteira e valor unitário, com total na hora), **Entrega**
+- **Nova ordem avulsa** `/administrativo/ordens-de-compra/ordens/nova`: fornecedor, fazenda, previsão,
+  ~~categoria (obrigatória) e marcação~~ — **01/12/2026: Operação (obrigatória; só as ativas de entrada)**, itens (descrição, quantidade inteira e valor unitário, com total na hora), **Entrega**
   (só grava com o local) e **Pagamento** (só grava com a condição; parcelas iguais sobre itens + despesas, em
   centavos, a última absorve o arredondamento, com prévia "N parcela(s) de R$ X — total R$ Y").
 - Arquivos: `OrdensCompra/prototype/purchaseOrderEntity.ts` (tipos, chamadas e regras de lista e saldo, com teste),
@@ -333,7 +339,7 @@ o "Receber" original (API real) fica escondido.
 4. **OC-0031** (avulsa): "Registrar recebimento" de 3.000 → saldo 2.000, NF na aba Notas fiscais; "Cancelar saldo"
    → "Compra Recebida" e os botões somem.
 5. **OC-0012-1**: a previsão de entrega aparece só para leitura (sem "Alterar previsão").
-6. "Nova ordem avulsa": salvar vazio acusa o fornecedor; preencher fornecedor, fazenda, categoria, um item, local de
+6. "Nova ordem avulsa": salvar vazio acusa o fornecedor; preencher fornecedor, fazenda, ~~categoria~~ operação (01/12/2026), um item, local de
    entrega e condição com 3 parcelas → a Ordem abre com Entrega e Pagamento ("parcelas conferem com o total").
 7. Na Solicitação 0012 não aparecem mais as abas Entrega, Pagamento e Notas fiscais.
 8. Recarregar a página volta tudo ao estado inicial.
@@ -431,7 +437,8 @@ o "Receber" original (API real) fica escondido.
 - **Solicitação × Ordem (26/11):** em que etapa a Solicitação gera as ordens (depois da cotação? da aprovação?); o
   que acontece com a situação da Solicitação quando tudo está em ordem; de onde vêm entrega e pagamento da Ordem
   gerada (na demonstração, a 1ª ordem herda os da Solicitação) e se podem ser editados depois.
-- **Categorias (25/11):** Manutenção dentro de Serviço — conferir com o uso real na F0.
+- ~~**Categorias (25/11):** Manutenção dentro de Serviço — conferir com o uso real na F0.~~ Sem objeto desde
+  01/12/2026 (a Categoria saiu; Manutenção cai em Serviço em "Produto ou serviço").
 - ~~O que a Operação da compra representa~~ — decidido: **classifica o custo**, preenchendo o rateio da autorização
   (anexo "Cadastro novo de Operações"). Falta decidir:
   - se a Operação pode ter **mais de um** par categoria/centro padrão, já com percentuais;
@@ -478,7 +485,8 @@ o "Receber" original (API real) fica escondido.
 | 26/11/2026 | `38f101a` | Aprovação automática por Valor, Prazo e Contagem (no lugar de valor por ordem, limite diário e transações); Operação é da Ordem de compra |
 | 27/11/2026 | (este commit) | Etapas da Solicitação por perfil terminando na Ordem de compra, com Ciência no Completo; previsão da Ordem só leitura; mapa de cotações em pop-up; 0022 com 5 itens e 4 cotações |
 | 01/12/2026 | `b8c3435` | Título, subtítulo e rótulo de acessibilidade da tela única (`hub`) passam de "Ordens de compra" para "Solicitações de compra" nos 3 idiomas; a Ordem de compra é entidade própria e pode nascer sem Solicitação |
-| 01/12/2026 | (este commit) | Onda 1 da reunião de 01/12: com o protótipo, Parâmetros SLA saem do menu e da rota e "Relatório SLA" sai das listas; marcação sai da Solicitação, da Ordem avulsa, do detalhe e do mock; seções Categorias e Marcações saem da tela Fluxo. Regras antigas riscadas |
+| 01/12/2026 | `56bef00` | Onda 1 da reunião de 01/12: com o protótipo, Parâmetros SLA saem do menu e da rota e "Relatório SLA" sai das listas; marcação sai da Solicitação, da Ordem avulsa, do detalhe e do mock; seções Categorias e Marcações saem da tela Fluxo. Regras antigas riscadas |
+| 01/12/2026 | (este commit) | Onda 2 da reunião de 01/12: Operação no lugar da Categoria na Ordem (avulsa, detalhe, lista e mock); "Produto ou serviço" no lugar dos 11 tipos na Solicitação; Categoria e Prioridade fora da Solicitação. Regras de Categoria riscadas |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

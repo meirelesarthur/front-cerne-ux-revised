@@ -112,6 +112,7 @@ import { useEmbeddedList } from '@/components/EmbeddedList';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import { isDeliveryLate, type PurchaseOrderPrototypeFields } from './prototype/prototypeFields';
+import { itemKindOfType } from './prototype/requestItemKind';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { useListSearch } from '@/hooks/useListSearch';
@@ -265,16 +266,27 @@ export default function SolicitacaoList() {
           gridLabel: languageGB.requestPurchases.requestPurchase.list.table.code,
         },
       }),
+      // PROTÓTIPO (01/12/2026, Onda 2): a coluna mostra "Produto" ou "Serviço"
+      // (o tipo legado que não é nenhum dos dois aparece com o próprio nome).
       columnHelper.accessor('type_label', {
-        header: languageGB.requestPurchases.requestPurchase.list.table.type,
-        cell: ({ row }) => (
-          <Badge colorPalette="gray" variant="subtle" py={1} px={3}>
-            {row.original.type_label}
-          </Badge>
-        ),
+        header: PURCHASE_ORDER_PROTOTYPE
+          ? languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.label
+          : languageGB.requestPurchases.requestPurchase.list.table.type,
+        cell: ({ row }) => {
+          const kind = PURCHASE_ORDER_PROTOTYPE ? itemKindOfType(row.original.type) : null;
+          return (
+            <Badge colorPalette="gray" variant="subtle" py={1} px={3}>
+              {kind
+                ? languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.names[kind]
+                : row.original.type_label}
+            </Badge>
+          );
+        },
         meta: {
           ...styleColumTable.sm,
-          gridLabel: languageGB.requestPurchases.requestPurchase.list.table.type,
+          gridLabel: PURCHASE_ORDER_PROTOTYPE
+            ? languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.label
+            : languageGB.requestPurchases.requestPurchase.list.table.type,
         },
       }),
       // Ordem padrão pedida pelo dono (task-packet): Código · Tipo · Dt.
@@ -370,26 +382,32 @@ export default function SolicitacaoList() {
           gridLabel: languageGB.requestPurchases.requestPurchase.list.table.farm,
         },
       }),
-      columnHelper.accessor('priority_label', {
-        header: languageGB.requestPurchases.requestPurchase.list.table.priority,
-        cell: ({ row }) => (
-          <Badge
-            colorPalette={
-              requestPurchasePriorityColor[row.original.priority as RequestPurchasePriority] ??
-              'gray'
-            }
-            variant="subtle"
-            py={1}
-            px={3}
-          >
-            {row.original.priority_label}
-          </Badge>
-        ),
-        meta: {
-          ...styleColumTable.sm,
-          gridLabel: languageGB.requestPurchases.requestPurchase.list.table.priority,
-        },
-      }),
+      // PROTÓTIPO (reunião de 01/12/2026, Onda 2): a Prioridade sai da lista
+      // (premissa revisável, pendência 3 do plano).
+      ...(PURCHASE_ORDER_PROTOTYPE
+        ? []
+        : [
+            columnHelper.accessor('priority_label', {
+              header: languageGB.requestPurchases.requestPurchase.list.table.priority,
+              cell: ({ row }) => (
+                <Badge
+                  colorPalette={
+                    requestPurchasePriorityColor[row.original.priority as RequestPurchasePriority] ??
+                    'gray'
+                  }
+                  variant="subtle"
+                  py={1}
+                  px={3}
+                >
+                  {row.original.priority_label}
+                </Badge>
+              ),
+              meta: {
+                ...styleColumTable.sm,
+                gridLabel: languageGB.requestPurchases.requestPurchase.list.table.priority,
+              },
+            }),
+          ]),
       // ADITIVO (TASK-CQ-FE-02, hub de Cotações — LM-09) — contagem real de
       // cotações vinculadas, `RequestPurchaseResource::quotations_count`
       // (`whenCounted`, sempre presente nesta tela — `listRequestPurchases`

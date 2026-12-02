@@ -250,10 +250,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           firstDue: 'First due date',
           intervalDays: 'Days between installments',
           installmentsPreview: '{count} installment(s) of {value} — total {total}',
+          operation: 'Operation',
           errors: {
             provider: 'Choose the supplier.',
             farm: 'Choose the farm.',
-            category: 'Choose the category.',
+            operation: 'Choose the operation.',
             items: 'Add at least one item.',
             itemIncomplete: 'Fill in description, quantity and unit price of each item (or remove the line).',
             paymentIncomplete: 'With a payment condition, enter the number of installments and the first due date.',
@@ -362,13 +363,12 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           toastDone: 'Done: recorded in the history.',
           cancelled: 'Cancelled',
         },
-        categories: {
-          label: 'Category',
+        itemKind: {
+          label: 'Product or service',
+          placeholder: 'Choose product or service',
           names: {
             produto: 'Product',
             servico: 'Service',
-            reembolsoAdiantamento: 'Reimbursement and advance',
-            despesaFixa: 'Fixed expense',
           },
         },
         settings: {

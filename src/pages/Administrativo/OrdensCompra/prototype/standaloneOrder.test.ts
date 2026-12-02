@@ -14,7 +14,7 @@ const valid = (): StandaloneOrderForm => ({
   ...emptyStandaloneOrder(),
   provider_uuid: 'p1',
   farm_uuid: 'f1',
-  category: 'produto',
+  operation_uuid: 'op1',
   delivery_forecast: '2026-12-01',
   items: [
     { ...newStandaloneItem(), description: 'Diesel S10 (L)', quantity: 1000, unit_price: 6.2 },
@@ -23,10 +23,10 @@ const valid = (): StandaloneOrderForm => ({
 });
 
 describe('ordem de compra avulsa', () => {
-  it('pede fornecedor, fazenda, categoria e ao menos um item, nessa ordem', () => {
+  it('pede fornecedor, fazenda, operação e ao menos um item, nessa ordem', () => {
     expect(validateStandaloneOrder(emptyStandaloneOrder())).toBe('provider');
     expect(validateStandaloneOrder({ ...valid(), farm_uuid: null })).toBe('farm');
-    expect(validateStandaloneOrder({ ...valid(), category: null })).toBe('category');
+    expect(validateStandaloneOrder({ ...valid(), operation_uuid: null })).toBe('operation');
     expect(validateStandaloneOrder({ ...valid(), items: [newStandaloneItem()] })).toBe('items');
   });
 
@@ -43,7 +43,7 @@ describe('ordem de compra avulsa', () => {
     expect(buildStandaloneOrderPayload(form)).toEqual({
       provider_uuid: 'p1',
       farm_uuid: 'f1',
-      category: 'produto',
+      operation_uuid: 'op1',
       delivery_forecast: '2026-12-01',
       items: [{ description: 'Diesel S10 (L)', quantity: 1000, unit_price: 6.2 }],
       delivery: null,

@@ -209,7 +209,7 @@ import { PrototypeItemsTable } from './prototype/PrototypeItemsTable';
 import { PrototypeApprovalsTable } from './prototype/PrototypeApprovalsTable';
 import { DuplicateOrderDialog } from './prototype/DuplicateOrderDialog';
 import { PrototypeOrderActions } from './prototype/PrototypeOrderActions';
-import { categoryOfType } from './prototype/purchaseOrderCategories';
+import { itemKindOfType, LEGACY_TYPE_OF_KIND, REQUEST_ITEM_KINDS, type RequestItemKind } from './prototype/requestItemKind';
 import { isDuplicateOrderState } from './prototype/duplicateOrder';
 import type { PrototypePurchaseOrder } from './prototype/prototypeFields';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
@@ -268,6 +268,11 @@ export default function CreateOrUpdateSolicitacao() {
   }, [requestPurchaseId, navigate]);
 
   const text = languageGB.requestPurchases.requestPurchase;
+  // Protótipo (01/12/2026, Onda 2): "Produto ou serviço" no lugar dos 11 tipos.
+  const itemKindOptions: Option<string>[] = REQUEST_ITEM_KINDS.map((kind) => ({
+    label: text.form.prototype.itemKind.names[kind],
+    value: kind,
+  }));
 
   const canCreate = can('request-purchases_create');
   const canEdit = can('request-purchases_edit');
@@ -822,56 +827,85 @@ export default function CreateOrUpdateSolicitacao() {
               <Controller
                 name="type"
                 control={control}
-                render={({ field, fieldState }) => (
-                  <Select
-                    label={text.form.fields.type}
-                    placeholder={text.form.placeholders.type}
-                    name={field.name}
-                    value={field.value}
-                    onChange={(option: Option<string> | null) => {
-                      field.onChange(option ?? null);
-                      handleTypeChange(option);
-                    }}
-                    options={requestPurchaseTypeOptions.options(languageGB)}
-                    error={fieldState.error?.message}
-                    tooltip={isEditing ? text.form.hints.typeLockedOnEdit : undefined}
-                    isRequired
-                    noClearable
-                    isDisabled={isEditing || !canSave || isLoading}
-                    loading={isLoading}
-                  />
-                )}
+                render={({ field, fieldState }) => {
+                  // PROTÓTIPO (reunião de 01/12/2026, Onda 2): no lugar dos 11 tipos, só
+                  // "Produto ou serviço". Por baixo grava o tipo legado (P ou S) para não
+                  // quebrar a API; um tipo legado que não é produto nem serviço (R, A, B,
+                  // vindo da API ou de `?tipo=`) aparece com o próprio nome, só leitura.
+                  if (PURCHASE_ORDER_PROTOTYPE) {
+                    const kind = itemKindOfType(field.value?.value);
+                    if (field.value && !kind) {
+                      return <InputReadOnly label={text.form.fields.type} value={field.value.label} loading={isLoading} />;
+                    }
+                    return (
+                      <Select
+                        label={text.form.prototype.itemKind.label}
+                        placeholder={text.form.prototype.itemKind.placeholder}
+                        name={field.name}
+                        value={itemKindOptions.find((option) => option.value === kind) ?? null}
+                        onChange={(option: Option<string> | null) => {
+                          const next = option
+                            ? requestPurchaseTypeOptions.getOption(
+                                LEGACY_TYPE_OF_KIND[option.value as RequestItemKind],
+                                languageGB
+                              )
+                            : null;
+                          field.onChange(next ?? null);
+                          handleTypeChange(next ?? null);
+                        }}
+                        options={itemKindOptions}
+                        error={fieldState.error?.message}
+                        tooltip={isEditing ? text.form.hints.typeLockedOnEdit : undefined}
+                        isRequired
+                        noClearable
+                        isDisabled={isEditing || !canSave || isLoading}
+                        loading={isLoading}
+                      />
+                    );
+                  }
+                  return (
+                    <Select
+                      label={text.form.fields.type}
+                      placeholder={text.form.placeholders.type}
+                      name={field.name}
+                      value={field.value}
+                      onChange={(option: Option<string> | null) => {
+                        field.onChange(option ?? null);
+                        handleTypeChange(option);
+                      }}
+                      options={requestPurchaseTypeOptions.options(languageGB)}
+                      error={fieldState.error?.message}
+                      tooltip={isEditing ? text.form.hints.typeLockedOnEdit : undefined}
+                      isRequired
+                      noClearable
+                      isDisabled={isEditing || !canSave || isLoading}
+                      loading={isLoading}
+                    />
+                  );
+                }}
               />
 
-              {/* PROTÓTIPO (lote 5): Categoria no lugar do Tipo, derivada dele.
-                  A marcação saiu em 01/12/2026 (reunião de Suprimentos, Onda 1). */}
-              {PURCHASE_ORDER_PROTOTYPE && (
-                <InputReadOnly
-                  label={text.form.prototype.categories.label}
-                  value={(() => {
-                    const category = categoryOfType(watch('type')?.value);
-                    return category ? text.form.prototype.categories.names[category] : '—';
-                  })()}
-                  loading={isLoading}
+              {/* PROTÓTIPO (reunião de 01/12/2026, Onda 2): Prioridade sai do formulário
+                  (premissa revisável, pendência 3 do plano). O valor segue no envio (nasce
+                  Média ou o que já estava gravado), para não mudar o contrato da API. */}
+              {!PURCHASE_ORDER_PROTOTYPE && (
+                <Controller
+                  name="priority"
+                  control={control}
+                  render={({ field, fieldState }) => (
+                    <Select
+                      label={text.form.fields.priority}
+                      name={field.name}
+                      value={field.value}
+                      onChange={(option: Option<number> | null) => field.onChange(option ?? null)}
+                      options={requestPurchasePriorityOptions.options(languageGB)}
+                      error={fieldState.error?.message}
+                      isDisabled={!canSave || isLoading}
+                      loading={isLoading}
+                    />
+                  )}
                 />
               )}
-
-              <Controller
-                name="priority"
-                control={control}
-                render={({ field, fieldState }) => (
-                  <Select
-                    label={text.form.fields.priority}
-                    name={field.name}
-                    value={field.value}
-                    onChange={(option: Option<number> | null) => field.onChange(option ?? null)}
-                    options={requestPurchasePriorityOptions.options(languageGB)}
-                    error={fieldState.error?.message}
-                    isDisabled={!canSave || isLoading}
-                    loading={isLoading}
-                  />
-                )}
-              />
 
               {/* "Data do Pedido" somente leitura (default hoje na criação). */}
               <InputReadOnly
