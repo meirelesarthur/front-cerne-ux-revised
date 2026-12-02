@@ -58,7 +58,8 @@ Interpretação escrita, como o protótipo aplica (regras puras com teste em
    aprovador da faixa (os "internos"); quem é encarregado de outro aprovador da faixa espera ele aprovar. Sem vínculo
    entre si, qualquer um começa. Só o vínculo direto entre aprovadores da faixa conta.
 4. **Faixa com 1 necessário:** termina na 1ª aprovação (não sobe). Ex.: "de R$ 10.000 a R$ 50.000, João ou Marina" com a
-   Marina encarregada do João: quem está liberado é o João; a Marina nunca chega a aprovar nessa faixa.
+   Marina encarregada do João: quem está liberado é o João; a Marina nunca chega a aprovar nessa faixa (confirmado pelo
+   dono em 02/12/2026).
 5. **Faixa com 2 ou mais (dupla aprovação):** a 2ª aprovação é do **encarregado de quem aprovou primeiro** — aprovador
    ativo, mesmo que não esteja na faixa; com N aprovações, a 3ª é do encarregado do 2º, e assim por diante. Com mais de
    um encarregado, qualquer um deles. O painel mostra "Agora: 2ª aprovação, de Marina Duarte (encarregado de João
@@ -313,9 +314,8 @@ Recarregue a página antes (os dados de demonstração voltam ao inicial).
 1. ~~**Ciência que conta como aprovação:** quando o encarregado também é aprovador da faixa, a ciência dele vale como
    uma das aprovações necessárias? O protótipo aplica "sim" (como o Cerne faz hoje), em confirmação.~~ Decidida em
    02/12: não conta; o aprovador clica Aprovar.
-2. **Faixa de 1 necessário com hierarquia dentro dela** (ex.: "João ou Marina", Marina encarregada do João): pela regra,
-   só o João fica liberado e a Marina nunca aprova nessa faixa. Confirmar se é isso ou se, com 1 necessário, qualquer
-   um da faixa pode aprovar.
+2. ~~**Faixa de 1 necessário com hierarquia dentro dela** (ex.: "João ou Marina", Marina encarregada do João): pela
+   regra, só o João fica liberado e a Marina nunca aprova nessa faixa. Confirmar.~~ Decidida em 02/12: é isso mesmo.
 3. **Mais de um encarregado** de quem aprovou: o protótipo aceita qualquer um deles para a 2ª aprovação.
 4. **Hierarquia indireta** (A encarregado de B, B de C, só A e C na faixa): o protótipo considera só o vínculo direto
    entre aprovadores da faixa (A e C sem ordem entre si na 1ª aprovação).
