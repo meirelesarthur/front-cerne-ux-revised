@@ -97,6 +97,7 @@ export const navDescriptions: Record<string, string> = {
   'adm-sup-par': 'Fluxo de compra, faixas de cotação e alçadas de aprovação.',
   'adm-sup-flx': 'Perfil do fluxo e aprovação automática.',
   'adm-sup-fxc': 'Quantas cotações cada faixa de valor exige.',
+  'adm-sup-apr': 'Quem aprova compras, em quais fazendas e de quem é encarregado.',
   'adm-sup-alc': 'Quem aprova cada faixa de valor, por tipo de operação.',
   'adm-sup-meu': 'Ordens de compra sob sua responsabilidade.',
   'adm-sup-sol': 'Pedir, cotar, aprovar e gerar as ordens de compra, numa tela só.',

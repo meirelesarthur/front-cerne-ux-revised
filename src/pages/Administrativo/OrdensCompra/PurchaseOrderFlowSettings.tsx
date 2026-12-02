@@ -9,6 +9,9 @@
 //   3. aprovação automática por valor, prazo e contagem (`autoApprovalWindow.ts`)
 //      e o resumo "Quem aprova", LIDO das Alçadas de aprovação cadastradas
 //      (nível por nível), com o link para a tela delas.
+// Fusão com Autorizadores (02/12/2026): o perfil Completo diz que a ciência é
+// do encarregado do solicitante, depois da cotação (vínculo "É encarregado de"
+// do cadastro de Aprovadores), com o link para os Aprovadores.
 // ~~Cotação por faixa de valor e a tabela fixa de alçada~~ — saíram para as telas
 // "Faixas de cotação" e "Alçadas de aprovação" (Onda 6).
 // Só aparece com `PURCHASE_ORDER_PROTOTYPE`. "Salvar" grava nos dados de
@@ -59,6 +62,7 @@ import { RequestTabEmpty, RequestTabHeader } from '../Solicitacao/RequestTabPart
 import { bandRange } from './parametrizacoes/purchaseParameters';
 import {
   APPROVAL_TIERS_PATH,
+  APPROVERS_PATH,
   bandLabel,
   fetchApprovalRules,
   fetchApprovers,
@@ -153,7 +157,7 @@ export default function PurchaseOrderFlowSettings() {
   // ---- 3. "Quem aprova" (Onda 6): lido das Alçadas de aprovação, nível por nível.
   const money = (value: number) => formatCurrencyBRL(value);
   const typeName = (uuid: string) => types.find((t) => t.uuid === uuid)?.name ?? uuid;
-  const personName = (uuid: string) => approvers.find((a) => a.uuid === uuid)?.name ?? uuid;
+  const personName = (uuid: string) => approvers.find((a) => a.user_uuid === uuid)?.name ?? uuid;
   const levelColumns: SimpleTableColumn[] = [
     { key: 'type', header: text.typeColumn },
     { key: 'level', header: text.levelColumn },
@@ -239,6 +243,12 @@ export default function PurchaseOrderFlowSettings() {
                 <Box minW={0}>
                   <StepTrack items={row.items} ariaLabel={`${text.flowTitle}: ${steps.profiles[row.key]}`} />
                 </Box>
+                {/* 02/12 (fusão com Autorizadores): quem dá a Ciência, explícito no Completo. */}
+                {row.key === 'completo' && (
+                  <Text fontSize="sm" color="fg.muted">
+                    {text.scienceNote}
+                  </Text>
+                )}
               </Flex>
             );
           })}
@@ -349,13 +359,20 @@ export default function PurchaseOrderFlowSettings() {
         ) : (
           <RequestTabEmpty>{text.noRules}</RequestTabEmpty>
         )}
-        <Flex mt={3}>
+        <Flex mt={3} gap={2} wrap="wrap">
           <Button
             title={text.openApprovalTiers}
             variant="outline"
             size="sm"
             type="button"
             onClick={() => navigate(APPROVAL_TIERS_PATH)}
+          />
+          <Button
+            title={text.openApprovers}
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={() => navigate(APPROVERS_PATH)}
           />
         </Flex>
       </Section>

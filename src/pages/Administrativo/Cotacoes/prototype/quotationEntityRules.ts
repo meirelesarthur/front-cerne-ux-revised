@@ -12,14 +12,23 @@
 
 // Onda 6 (02/12/2026): "Aguardando aprovação" — finalizada acima da aprovação automática, espera os
 // aprovadores da alçada (tipo de operação + faixa de valor) para gerar as Ordens.
-export type QuotationEntityStatus = 'aberta' | 'em_analise' | 'aguardando_aprovacao' | 'finalizada' | 'cancelada';
+// Fusão com Autorizadores (02/12/2026): "Aguardando ciência" — no perfil Completo, antes da aprovação,
+// o encarregado do solicitante dá ciência (ou devolve para "Em análise").
+export type QuotationEntityStatus =
+  | 'aberta'
+  | 'em_analise'
+  | 'aguardando_ciencia'
+  | 'aguardando_aprovacao'
+  | 'finalizada'
+  | 'cancelada';
 
 /** O que fica gravado: a passagem de Aberta para Em análise vem das respostas. */
-export type QuotationStoredStatus = 'aberta' | 'aguardando_aprovacao' | 'finalizada' | 'cancelada';
+export type QuotationStoredStatus = 'aberta' | 'aguardando_ciencia' | 'aguardando_aprovacao' | 'finalizada' | 'cancelada';
 
 export const QUOTATION_STATUSES: QuotationEntityStatus[] = [
   'aberta',
   'em_analise',
+  'aguardando_ciencia',
   'aguardando_aprovacao',
   'finalizada',
   'cancelada',
@@ -31,9 +40,14 @@ export function quotationStatusOf(stored: QuotationStoredStatus, answered: numbe
   return answered > 0 ? 'em_analise' : 'aberta';
 }
 
-/** Ainda não terminou (Aberta, Em análise ou Aguardando aprovação): conta "em andamento" e pode ser cancelada. */
+/**
+ * Ainda não terminou (Aberta, Em análise, Aguardando ciência ou Aguardando aprovação): conta "em
+ * andamento" e pode ser cancelada.
+ */
 export function isQuotationOpen(status: QuotationEntityStatus): boolean {
-  return status === 'aberta' || status === 'em_analise' || status === 'aguardando_aprovacao';
+  return (
+    status === 'aberta' || status === 'em_analise' || status === 'aguardando_ciencia' || status === 'aguardando_aprovacao'
+  );
 }
 
 /**
@@ -51,7 +65,7 @@ export function canFinishQuotation(quotation: {
 
 /**
  * "Cancelar cotação" (Onda 5, 02/12/2026, sobra da Onda 4): só enquanto não finalizada (Aberta, Em
- * análise ou, desde a Onda 6, Aguardando aprovação). Cancelada não volta no protótipo.
+ * análise ou, desde a Onda 6, Aguardando ciência ou aprovação). Cancelada não volta no protótipo.
  */
 export function canCancelQuotation(quotation: { status: QuotationEntityStatus }): boolean {
   return isQuotationOpen(quotation.status);
@@ -62,17 +76,19 @@ export function quotationStatusColor(status: QuotationEntityStatus): string {
   if (status === 'finalizada') return 'green.700';
   if (status === 'em_analise') return 'blue.600';
   if (status === 'aguardando_aprovacao') return 'purple.600';
+  if (status === 'aguardando_ciencia') return 'teal.600';
   if (status === 'cancelada') return 'semanticNeutral.400';
   return 'orange.600';
 }
 
 /** Situação da Cotação no formato da Solicitação (1–11), para reaproveitar a aba de cotações. */
 export function legacyRequestStatusOf(status: QuotationEntityStatus): number {
-  // 2 = "Cotação em andamento" (deixa adicionar fornecedor); 3 = aguardando aprovação; 9 = encerrada;
-  // 10 = cancelada.
+  // 2 = "Cotação em andamento" (deixa adicionar fornecedor); 3 = aguardando aprovação; 4 = aguardando
+  // ciência; 9 = encerrada; 10 = cancelada.
   if (status === 'finalizada') return 9;
   if (status === 'cancelada') return 10;
   if (status === 'aguardando_aprovacao') return 3;
+  if (status === 'aguardando_ciencia') return 4;
   return 2;
 }
 

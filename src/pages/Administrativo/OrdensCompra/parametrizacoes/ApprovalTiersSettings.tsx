@@ -3,12 +3,15 @@
 // PROTÓTIPO (reunião de Suprimentos de 01/12/2026, Onda 6) — "Alçadas de
 // aprovação" (menu Suprimentos › Parametrizações): por TIPO de operação (os
 // tipos de entrada que geram financeiro, do cadastro de Tipos de operação), as
-// faixas de valor, os APROVADORES de cada faixa e QUANTOS precisam aprovar
-// (2 = dupla ciência). Acima da aprovação automática, a Cotação espera os
-// aprovadores da alçada do tipo da sua Operação e da faixa do valor.
-// Os aprovadores são as pessoas do cadastro de Autorizadores (`cad-pes-aut`);
-// no protótipo, os autorizadores de demonstração. Como a junção fica no
-// produto: `docs/ux/funcionalidades/parametrizacoes-de-compra.md`.
+// faixas de valor, os APROVADORES de cada faixa e QUANTOS precisam aprovar.
+// Acima da aprovação automática, a Cotação espera os aprovadores da alçada do
+// tipo da sua Operação e da faixa do valor.
+// Fusão com Autorizadores (02/12/2026): os aprovadores vêm do cadastro de
+// Aprovadores (`ApproversList.tsx`; só os ativos entram para escolha — um
+// inativo que já estava na faixa aparece marcado "(inativo)" para poder ser
+// tirado) e só valem nas fazendas que controlam. ~~Autorizadores
+// (`cad-pes-aut`) e "2 = dupla ciência"~~. Detalhe em
+// `docs/ux/funcionalidades/aprovadores-e-alcadas-fusao.md`.
 // Grava nos dados de demonstração (`/prototype/purchase-parameters/approval-rules`).
 // Rota `/administrativo/ordens-de-compra/parametros/alcadas`.
 // -----------------------------------------------------------------------------
@@ -29,6 +32,7 @@ import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
+import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 
 import { listOperationTypeOptions, operationTypeQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
@@ -40,20 +44,21 @@ import {
   type ApprovalRule,
   type ApprovalTier,
   bandRange,
+  type MissingSupervisor,
   removeBand,
   setBandLimit,
+  tiersMissingSupervisor,
   validateApprovalRules,
 } from './purchaseParameters';
 import {
+  approverPath,
+  APPROVERS_PATH,
   bandLabel,
   fetchApprovalRules,
   fetchApprovers,
   purchaseParametersQueryKey,
   saveApprovalRules,
 } from './purchaseParametersService';
-
-/** Tela de Autorizadores (Cadastros › Pessoas), de onde vêm os aprovadores. */
-const AUTHORIZERS_PATH = '/cadastros-base/autorizadores';
 
 const NEW_TIER: ApprovalTier = { up_to: null, approver_uuids: [], required: 1 };
 
@@ -95,7 +100,15 @@ export default function ApprovalTiersSettings() {
 
   // Tipos que pedem alçada: os de ENTRADA que geram financeiro (bonificação não passa por aprovação).
   const entryTypes = types.filter((t) => t.direction === 'entrada' && t.generates_financial);
-  const approverOptions = approvers.map((a) => ({ value: a.uuid, label: `${a.name} — ${a.role}` }));
+  // 02/12: só os aprovadores ativos entram para escolha; o inativo que já está na faixa aparece
+  // marcado, para dar para tirar (ele não aprova enquanto estiver inativo).
+  const approverOptionsFor = (selected: string[]) =>
+    approvers
+      .filter((a) => a.active || selected.includes(a.user_uuid))
+      .map((a) => ({
+        value: a.user_uuid,
+        label: a.active ? a.name : text.inactiveApprover.replace('{name}', a.name),
+      }));
   const money = (value: number) => formatCurrencyBRL(value);
   const templates = { ...shared, any: shared.anyValue };
 
@@ -103,6 +116,16 @@ export default function ApprovalTiersSettings() {
   const errorText = error
     ? (text.errors[error.code] ?? '').replace('{n}', String(error.rule + 1)).replace('{t}', String(error.tier + 1))
     : '';
+  // 02/12 (regra vigente): na dupla aprovação, todo aprovador da faixa precisa de encarregado vinculado.
+  const nameOf = (uuid: string) => approvers.find((a) => a.user_uuid === uuid)?.name ?? uuid;
+  const missing = error ? [] : tiersMissingSupervisor(rules, approvers);
+  const missingText = (item: MissingSupervisor) =>
+    (item.required > 2 ? text.errors.supervisorChain : text.errors.supervisor)
+      .replace('{name}', nameOf(item.user_uuid))
+      .replace('{n}', String(item.rule + 1))
+      .replace('{t}', String(item.tier + 1))
+      .replace('{levels}', String(item.required - 1))
+      .replace('{required}', String(item.required));
 
   const setRule = (index: number, change: (rule: ApprovalRule) => ApprovalRule) =>
     setRules((current) => current.map((rule, i) => (i === index ? change(rule) : rule)));
@@ -120,7 +143,7 @@ export default function ApprovalTiersSettings() {
 
   async function save() {
     setTried(true);
-    if (error) return;
+    if (error || missing.length) return;
     setBusy(true);
     try {
       await saveApprovalRules(rules);
@@ -129,6 +152,8 @@ export default function ApprovalTiersSettings() {
         queryClient.invalidateQueries({ queryKey: ['prototype-quotations'] }),
       ]);
       toaster.success({ title: shared.saved });
+    } catch (err) {
+      toaster.error({ title: extractApiErrorMessage(err) ?? text.pageTitle });
     } finally {
       setBusy(false);
     }
@@ -143,6 +168,11 @@ export default function ApprovalTiersSettings() {
           {tried && error && (
             <Text fontSize="sm" color="fg.error" mr="auto">
               {errorText}
+            </Text>
+          )}
+          {tried && !error && missing.length > 0 && (
+            <Text fontSize="sm" color="fg.error" mr="auto">
+              {missingText(missing[0])}
             </Text>
           )}
           <Button title={shared.cancel} variant="secondary" type="button" onClick={() => navigate(-1)} />
@@ -208,6 +238,7 @@ export default function ApprovalTiersSettings() {
                 renderRow={(tierIndex) => {
                   const tier = rule.tiers[tierIndex];
                   const last = tierIndex === rule.tiers.length - 1;
+                  const approverOptions = approverOptionsFor(tier.approver_uuids);
                   return (
                     <Box borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="lg" px={4} py={3}>
                       <Text fontWeight="semibold" mb={3}>
@@ -275,7 +306,28 @@ export default function ApprovalTiersSettings() {
         </Flex>
       </Flex>
 
-      {/* Junção com "Autorizadores" (cad-pes-aut): de lá vêm as pessoas; a alçada mora aqui. */}
+      {/* 02/12 (regra vigente): dupla aprovação sem encarregado vinculado — bloqueia o salvar; uma linha por
+          pessoa, com o link para a ficha dela em Aprovadores. */}
+      {tried && !error && missing.length > 0 && (
+        <Flex direction="column" gap={2} mt={6} maxW="1040px" px={4} py={3} borderRadius="lg" bg="feedBack.warn" color="feedBack.warnMain">
+          {missing.map((item) => (
+            <Flex key={`${item.rule}-${item.tier}-${item.user_uuid}`} align="center" gap={3} wrap="wrap">
+              <Text fontSize="sm" fontWeight="medium" flex="1" minW="240px">
+                {missingText(item)}
+              </Text>
+              <Button
+                title={text.openApproverFile.replace('{name}', nameOf(item.user_uuid))}
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={() => navigate(approverPath(item.user_uuid))}
+              />
+            </Flex>
+          ))}
+        </Flex>
+      )}
+
+      {/* 02/12: os aprovadores vêm da tela Aprovadores (pessoa, fazendas, encarregado de); a alçada mora aqui. */}
       <Box mt={8} maxW="1040px">
         <RequestTabHeader title={text.authorizersTitle} />
         <Text fontSize="sm" color="fg.muted" mt={-2} mb={3}>
@@ -286,7 +338,7 @@ export default function ApprovalTiersSettings() {
           variant="outline"
           size="sm"
           type="button"
-          onClick={() => navigate(AUTHORIZERS_PATH)}
+          onClick={() => navigate(APPROVERS_PATH)}
         />
       </Box>
     </FormContainer>

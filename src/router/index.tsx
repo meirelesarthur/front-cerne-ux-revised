@@ -3086,6 +3086,11 @@ const QuoteBandsSettings = lazy(
 const ApprovalTiersSettings = lazy(
   () => import('@/pages/Administrativo/OrdensCompra/parametrizacoes/ApprovalTiersSettings')
 );
+// Protótipo (fusão com Autorizadores, 02/12/2026): Aprovadores (lista e ficha).
+const ApproversList = lazy(() => import('@/pages/Administrativo/OrdensCompra/parametrizacoes/ApproversList'));
+const ApproverForm = lazy(() => import('@/pages/Administrativo/OrdensCompra/parametrizacoes/ApproverForm'));
+/** Mesmo caminho de `APPROVERS_PATH` (`purchaseParametersService.ts`), sem carregar o serviço no roteador. */
+const APPROVERS_PATH = `${PURCHASE_ORDERS_PATH}/parametros/aprovadores`;
 // Protótipo (reunião de 01/12/2026, Onda 4): a Cotação como entidade e tela própria.
 const QuotationEntityList = lazy(() => import('@/pages/Administrativo/Cotacoes/prototype/QuotationEntityList'));
 const QuotationNewForm = lazy(() => import('@/pages/Administrativo/Cotacoes/prototype/QuotationNewForm'));
@@ -3827,39 +3832,48 @@ export function AppRoutes() {
             `/:authorizerId`. `/novo` vem ANTES de `/:authorizerId` para não
             ser capturado como uuid. Guarda GRANULAR por rota (mirror
             Afiliados/People, contrato de tela §6 da Tarefa): criação por
-            `request-authorizers_create`, edição por `request-authorizers_edit`. */}
-        <Route
-          path="/cadastros-base/autorizadores"
-          element={
-            <RequirePermission permission="request-authorizers_view">
-              {lazyRoute(AutorizadoresList)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/autorizadores/novo"
-          element={
-            <RequirePermission permission="request-authorizers_create">
-              {lazyRoute(CreateOrUpdateAutorizador)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/autorizadores/:authorizerId/visualizar"
-          element={
-            <RequirePermission permission="request-authorizers_view">
-              {lazyRoute(VisualizarAutorizador)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/autorizadores/:authorizerId"
-          element={
-            <RequirePermission permission="request-authorizers_edit">
-              {lazyRoute(CreateOrUpdateAutorizador)}
-            </RequirePermission>
-          }
-        />
+            `request-authorizers_create`, edição por `request-authorizers_edit`.
+            Protótipo (fusão com as Parametrizações, decisão do dono de 02/12/2026; não portar enquanto
+            a API não existir): com ele ligado, o menu antigo morre e qualquer rota de Autorizadores
+            redireciona para Suprimentos › Parametrizações › Aprovadores. O código de produção fica. */}
+        {PURCHASE_ORDER_PROTOTYPE ? (
+          <Route path="/cadastros-base/autorizadores/*" element={<Navigate to={APPROVERS_PATH} replace />} />
+        ) : (
+          <>
+            <Route
+              path="/cadastros-base/autorizadores"
+              element={
+                <RequirePermission permission="request-authorizers_view">
+                  {lazyRoute(AutorizadoresList)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/autorizadores/novo"
+              element={
+                <RequirePermission permission="request-authorizers_create">
+                  {lazyRoute(CreateOrUpdateAutorizador)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/autorizadores/:authorizerId/visualizar"
+              element={
+                <RequirePermission permission="request-authorizers_view">
+                  {lazyRoute(VisualizarAutorizador)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/autorizadores/:authorizerId"
+              element={
+                <RequirePermission permission="request-authorizers_edit">
+                  {lazyRoute(CreateOrUpdateAutorizador)}
+                </RequirePermission>
+              }
+            />
+          </>
+        )}
 
         {/* Cadastros Base — Raças (Breeds): rotas REAIS, declaradas ANTES
             do catch-all /cadastros-base/* para vencerem o RoutePlaceholder
@@ -6673,6 +6687,33 @@ export function AppRoutes() {
               <RequirePermission anyOf={PURCHASE_ORDER_PERMISSIONS}>
                 {lazyRoute(ApprovalTiersSettings)}
               </RequirePermission>
+            }
+          />
+        )}
+        {/* Protótipo (fusão com Autorizadores, 02/12): Aprovadores — lista e ficha, com as permissões do
+            cadastro de Autorizadores (a ficha confere criar/editar para salvar). `/novo` vem ANTES de
+            `/:userUuid`. */}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={APPROVERS_PATH}
+            element={
+              <RequirePermission permission="request-authorizers_view">{lazyRoute(ApproversList)}</RequirePermission>
+            }
+          />
+        )}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={`${APPROVERS_PATH}/novo`}
+            element={
+              <RequirePermission permission="request-authorizers_create">{lazyRoute(ApproverForm)}</RequirePermission>
+            }
+          />
+        )}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={`${APPROVERS_PATH}/:userUuid`}
+            element={
+              <RequirePermission permission="request-authorizers_view">{lazyRoute(ApproverForm)}</RequirePermission>
             }
           />
         )}

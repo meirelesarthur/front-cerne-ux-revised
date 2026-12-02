@@ -234,6 +234,8 @@ export interface ModuleRequestPurchases {
             em_analise: string;
             /** Onda 6 (02/12/2026). */
             aguardando_aprovacao: string;
+            /** Fusão com Autorizadores (02/12/2026): ciência do encarregado, perfil Completo. */
+            aguardando_ciencia: string;
             finalizada: string;
             cancelada: string;
           };
@@ -327,7 +329,7 @@ export interface ModuleRequestPurchases {
           addProviderDone: string;
           addProviderNone: string;
           /** Onda 6 (02/12/2026): faixa de cotação, alçada e aprovação da Cotação. */
-          finishRoutes: { direct: string; auto: string; approval: string; noRule: string };
+          finishRoutes: { direct: string; auto: string; approval: string; noRule: string; noApprover: string };
           finishConfirmApproval: string;
           finishSentToApproval: string;
           parametersTitle: string;
@@ -360,6 +362,43 @@ export interface ModuleRequestPurchases {
           approvedToast: string;
           finishedToast: string;
           approvalLogTitle: string;
+          /**
+           * Fusão com Autorizadores (02/12/2026): aprovadores só nas fazendas que controlam e a ciência do
+           * encarregado do solicitante como etapa própria (perfil Completo).
+           */
+          finishScience: string;
+          finishSentToScience: string;
+          approvalNoApprover: string;
+          approvalExcluded: string;
+          scienceLabel: string;
+          scienceNeeded: string;
+          scienceNoSupervisor: string;
+          scienceNotInProfile: string;
+          scienceTitle: string;
+          scienceWaiting: string;
+          /**
+           * 02/12/2026: a ciência não aprova; a 1ª aprovação é de um aprovador liberado da faixa e, na dupla
+           * aprovação, a 2ª é do encarregado de quem aprovou; o valor que vale é o total escolhido.
+           */
+          scienceNotApproval: string;
+          approvalWaitingFor: string;
+          approvalHierarchyHint: string;
+          approvalChainHint: string;
+          approvalTurnSupervisor: string;
+          approvalNoSupervisor: string;
+          approvalSupervisorFarm: string;
+          approvalSupervisorOf: string;
+          finishQuotes: string;
+          finishChosenBand: string;
+          supervisor: string;
+          acknowledgeAs: string;
+          returnAs: string;
+          returnTitle: string;
+          returnDescription: string;
+          acknowledgedToast: string;
+          decisionAcknowledged: string;
+          decisionReturned: string;
+          viaScience: string;
         };
         purchaseOrder: {
           listTitle: string;
@@ -592,6 +631,9 @@ export interface ModuleRequestPurchases {
           requiredOf: string;
           noRules: string;
           openApprovalTiers: string;
+          /** 02/12/2026: o perfil Completo diz que a ciência é do encarregado do solicitante, depois da cotação. */
+          scienceNote: string;
+          openApprovers: string;
           save: string;
           toastTitle: string;
           toastDescription: string;
@@ -637,6 +679,10 @@ export interface ModuleRequestPurchases {
             authorizersTitle: string;
             authorizersText: string;
             openAuthorizers: string;
+            /** 02/12/2026: aprovador inativo que ainda está na faixa. */
+            inactiveApprover: string;
+            /** 02/12/2026: dupla aprovação exige encarregado vinculado (link para a ficha). */
+            openApproverFile: string;
             errors: {
               type: string;
               duplicate: string;
@@ -645,7 +691,74 @@ export interface ModuleRequestPurchases {
               order: string;
               approvers: string;
               required: string;
+              supervisor: string;
+              supervisorChain: string;
             };
+          };
+          /** Fusão com Autorizadores (02/12/2026): o cadastro de Aprovadores (lista e ficha). */
+          approvers: {
+            listTitle: string;
+            listSubtitle: string;
+            newButton: string;
+            searchPlaceholder: string;
+            empty: string;
+            columns: {
+              person: string;
+              farms: string;
+              supervises: string;
+              places: string;
+              organizer: string;
+              status: string;
+            };
+            supervisesCount: string;
+            nobody: string;
+            placesSummary: string;
+            noPlaces: string;
+            yes: string;
+            no: string;
+            active: string;
+            inactive: string;
+            newTitle: string;
+            editTitle: string;
+            formSubtitle: string;
+            movedTitle: string;
+            movedNote: string;
+            person: string;
+            personPlaceholder: string;
+            personHint: string;
+            activeLabel: string;
+            activeHint: string;
+            organizerLabel: string;
+            organizerHint: string;
+            farmsTitle: string;
+            farmsHint: string;
+            farmsLabel: string;
+            farmsSearch: string;
+            supervisesTitle: string;
+            supervisesHint: string;
+            supervisesLabel: string;
+            supervisesSearch: string;
+            selectedCount: string;
+            noneFound: string;
+            orphanWarning: string;
+            /** 02/12/2026: dupla aprovação — quem é encarregado desta pessoa e os avisos. */
+            supervisedBy: string;
+            supervisedByNone: string;
+            noSupervisorWarning: string;
+            breaksDoubleApproval: string;
+            placesTitle: string;
+            placesHint: string;
+            placeLine: string;
+            placesEmpty: string;
+            placesInactive: string;
+            openTiers: string;
+            save: string;
+            cancel: string;
+            delete: string;
+            saved: string;
+            deleted: string;
+            notFound: string;
+            errors: { person: string; duplicate: string; farms: string; self: string };
           };
         };
       };

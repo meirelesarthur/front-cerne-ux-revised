@@ -91,6 +91,7 @@ export const languageSidebar: Sidebar = {
     'adm-sup-par': 'Settings',
     'adm-sup-flx': 'Purchase flow',
     'adm-sup-fxc': 'Quotation ranges',
+    'adm-sup-apr': 'Approvers',
     'adm-sup-alc': 'Approval levels',
     'adm-sup-meu': 'My Processes',
     'adm-sup-sol': 'Purchase requests',

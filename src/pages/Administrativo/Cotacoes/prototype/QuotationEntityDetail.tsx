@@ -17,6 +17,9 @@
 // respondidas da faixa do valor e quem vai aprovar); "Finalizar e gerar ordens"
 // só habilita com o mínimo; acima da aprovação automática a Cotação fica
 // "Aguardando aprovação" com os aprovadores da alçada (`QuotationApprovalPanel`).
+// Fusão com Autorizadores (02/12/2026): no perfil Completo, antes, "Aguardando
+// ciência" com os encarregados do solicitante (`QuotationScienceStage`); a
+// Ciência é a etapa de verdade entre Cotação e Aprovação na faixa do topo.
 // Rota `/administrativo/ordens-de-compra/cotacoes/:uuid`.
 // -----------------------------------------------------------------------------
 
@@ -48,7 +51,7 @@ import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabP
 import { purchaseOrderEntityPath, purchaseOrderStatusColor } from '../../OrdensCompra/prototype/purchaseOrderEntity';
 
 import { FinishQuotationDialog } from './FinishQuotationDialog';
-import { QuotationApprovalRound, QuotationParametersBlock } from './QuotationApprovalPanel';
+import { QuotationApprovalRound, QuotationParametersBlock, QuotationScienceStage } from './QuotationApprovalPanel';
 import {
   cancelQuotation,
   fetchQuotation,
@@ -175,21 +178,22 @@ export default function QuotationEntityDetail() {
           {canCancelQuotation(data) && (
             <Button title={text.cancelButton} variant="outline" type="button" onClick={() => setCancelOpen(true)} />
           )}
-          {/* Onda 6: só com o mínimo de cotações respondidas da faixa de valor. Fica visível e
-              desabilitado, com o que falta no bloco "Faixa de cotação e alçada". */}
+          {/* Regra vigente de 02/12: o mínimo de cotações é o da faixa do TOTAL ESCOLHIDO, então o
+              diálogo é quem decide (e bloqueia); o bloco "Faixa de cotação e alçada" só estima.
+              ~~Desabilitado pelo mínimo da faixa do melhor preço de cada item (Onda 6).~~ */}
           {awaitingFinish && (
             <Button
               title={text.finishButton}
               type="button"
               onClick={() => setFinishOpen(true)}
-              disabled={!canFinishQuotation({ ...data, required_quotes: data.parameters?.quote.required })}
+              disabled={!canFinishQuotation(data)}
             />
           )}
         </>
       }
     >
       <ProcessStepsBar
-        steps={quotationSteps(data.status, data.flow_profile, data.approval?.approved ?? 0)}
+        steps={quotationSteps(data.status, data.flow_profile, { scienceSkipped: data.science_skipped })}
         ariaLabel={text.stepsAriaLabel}
         parties={
           <>
@@ -235,6 +239,8 @@ export default function QuotationEntityDetail() {
       {/* Onda 6 (02/12): quantas cotações a faixa exige e a alçada que vai aprovar; depois de
           finalizar acima da aprovação automática, os aprovadores e as decisões. */}
       {(data.status === 'aberta' || data.status === 'em_analise') && <QuotationParametersBlock quotation={data} />}
+      {/* 02/12: ciência do encarregado do solicitante (perfil Completo), antes da aprovação. */}
+      <QuotationScienceStage quotation={data} />
       <QuotationApprovalRound quotation={data} onDecided={() => setTab('orders')} />
 
       <Box mt={8}>

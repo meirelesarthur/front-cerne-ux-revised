@@ -96,6 +96,7 @@ export const navDescriptions: Record<string, string> = {
   'adm-sup-par': 'Purchase flow, quotation ranges and approval levels.',
   'adm-sup-flx': 'Flow profile and automatic approval.',
   'adm-sup-fxc': 'How many quotes each value range requires.',
+  'adm-sup-apr': 'Who approves purchases, on which farms and whom they supervise.',
   'adm-sup-alc': 'Who approves each value range, by operation type.',
   'adm-sup-meu': 'Purchase orders under your responsibility.',
   'adm-sup-sol': 'Request, quote, approve and generate purchase orders, in one screen.',

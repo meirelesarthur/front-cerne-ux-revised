@@ -4,14 +4,19 @@
 // Reunião de Suprimentos (01/12): três parametrizações separadas — Fluxo de compra (perfil e
 // aprovação automática), Faixas de cotação (mínimo de cotações respondidas por faixa de valor) e
 // Alçadas de aprovação (por tipo de operação: faixas, aprovadores e quantos precisam aprovar).
+// Fusão com Autorizadores (decisões do dono de 02/12/2026): o cadastro de APROVADORES (pessoa,
+// ativo, fazendas que controla, ordenador de despesas e "É encarregado de") mora aqui, com CRUD,
+// e substitui Cadastros Base › Pessoas › Autorizadores no protótipo.
 // Tudo em memória (recarregar a página volta ao inicial). Rotas só deste simulador:
-//   GET|PUT /prototype/purchase-parameters/flow
-//   GET|PUT /prototype/purchase-parameters/quote-bands
-//   GET|PUT /prototype/purchase-parameters/approval-rules
-//   GET     /prototype/purchase-parameters/approvers
-// As regras (validação, faixa de um valor, decisão ao finalizar) são as da tela:
-// `pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.ts`.
-// Pessoas e autorizadores FICTÍCIOS.
+//   GET|PUT          /prototype/purchase-parameters/flow
+//   GET|PUT          /prototype/purchase-parameters/quote-bands
+//   GET|PUT          /prototype/purchase-parameters/approval-rules
+//   GET|POST         /prototype/purchase-parameters/approvers
+//   GET|PUT|DELETE   /prototype/purchase-parameters/approvers/{user_uuid}
+//   GET              /prototype/purchase-parameters/approver-options
+// As regras (validação, faixa de um valor, decisão ao finalizar, encarregados, fazendas) são as da
+// tela: `pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.ts` e `approvers.ts`.
+// Pessoas, fazendas e aprovadores FICTÍCIOS.
 // -----------------------------------------------------------------------------
 
 import type { MockRoute } from '../index';
@@ -19,10 +24,12 @@ import type { MockRoute } from '../index';
 import type { AutoApprovalRule } from '@/pages/Administrativo/Solicitacao/prototype/autoApprovalWindow';
 import type { PurchaseOrderFlowProfile } from '@/pages/Administrativo/Solicitacao/prototype/purchaseOrderSteps';
 
+import { type Approver, validateApprover } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/approvers';
 import {
   type ApprovalRule,
   normalizeBands,
   type QuoteBand,
+  tiersMissingSupervisor,
   validateApprovalRules,
   validateQuoteBands,
 } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters';
@@ -36,22 +43,99 @@ export const DEMO_PEOPLE = {
   JOAO: { uuid: 'demo-user-joao', name: 'João Batista Lima' },
   CARLOS: { uuid: 'demo-user-carlos', name: 'Carlos Menezes' },
   MARINA: { uuid: 'demo-user-marina', name: 'Marina Duarte' },
+  // 02/12: Beatriz (aprovadora só da Boa Vista) e Rafael (aprovador inativo) entram no cadastro de
+  // Aprovadores; Paulo ainda não é aprovador, para o "Novo aprovador" ter quem escolher.
+  BEATRIZ: { uuid: 'demo-user-beatriz', name: 'Beatriz Lemos' },
+  RAFAEL: { uuid: 'demo-user-rafael', name: 'Rafael Nogueira' },
+  PAULO: { uuid: 'demo-user-paulo', name: 'Paulo Henrique Souza' },
 };
 
-/**
- * Autorizadores de demonstração: quem pode aprovar compra (o que o cadastro "Autorizadores",
- * `cad-pes-aut`, guarda hoje — a pessoa, as fazendas e o nível). A alçada (faixa e quantidade) passa
- * a morar nas Alçadas de aprovação; ver `docs/ux/funcionalidades/parametrizacoes-de-compra.md`.
- */
-const AUTHORIZERS = [
-  { ...DEMO_PEOPLE.JOAO, role: 'Encarregado' },
-  { ...DEMO_PEOPLE.ANA, role: 'Gerente da fazenda' },
-  { ...DEMO_PEOPLE.MARINA, role: 'Diretoria' },
-  { ...DEMO_PEOPLE.CARLOS, role: 'Comprador' },
-  { ...DEMO_PEOPLE.ME, role: 'Usuário da demonstração' },
-];
+/** Fazendas de demonstração (as mesmas das Solicitações, Cotações e Ordens). */
+export const DEMO_FARMS = {
+  SANTA_RITA: { uuid: '00000000-0000-4000-8000-000000000001', description: 'Fazenda Santa Rita' },
+  BOA_VISTA: { uuid: 'demo-farm-boa-vista', description: 'Fazenda Boa Vista' },
+};
 
-export const personName = (uuid: string) => AUTHORIZERS.find((a) => a.uuid === uuid)?.name ?? uuid;
+const PEOPLE = Object.values(DEMO_PEOPLE);
+const FARMS = Object.values(DEMO_FARMS);
+const { ME, ANA, JOAO, CARLOS, MARINA, BEATRIZ, RAFAEL } = DEMO_PEOPLE;
+const { SANTA_RITA, BOA_VISTA } = DEMO_FARMS;
+
+export const personName = (uuid: string) => PEOPLE.find((p) => p.uuid === uuid)?.name ?? uuid;
+
+/**
+ * Aprovadores de demonstração (02/12): os 5 aprovadores fixos da Onda 6 viram registros do cadastro,
+ * coerentes com os solicitantes das Solicitações de demonstração, mais Beatriz e Rafael:
+ *   - João (encarregado de campo): Santa Rita e Boa Vista; encarregado do Usuário UX e da Ana.
+ *   - Ana (gerente da Boa Vista): só Boa Vista; ordenadora; encarregada do Carlos e da Beatriz.
+ *   - Marina (diretoria): as duas fazendas; ordenadora; encarregada do João. Ela não tem encarregado
+ *     (as Cotações dela no Completo pulam a ciência).
+ *   - Carlos (comprador): as duas fazendas; aprova na faixa de cima de insumos (encarregada: Ana).
+ *   - Beatriz: só Boa Vista; na faixa de cima de insumos (encarregada: Ana) — fica de fora na Santa Rita.
+ *   - Rafael: inativo (não aparece para escolha nas alçadas).
+ *   - Usuário UX: Santa Rita.
+ * Dupla aprovação (regra vigente de 02/12): a 2ª é do encarregado de quem aprovou primeiro — João →
+ * Marina; Carlos → Ana (a Ana não controla a Santa Rita: a Cotação avisa e não bloqueia).
+ * ~~Papel fixo ("Encarregado", "Gerente da fazenda"…) e o nível do Autorizador~~: a ficha não tem mais.
+ */
+let approvers: Approver[] = [
+  {
+    user_uuid: JOAO.uuid,
+    name: JOAO.name,
+    active: true,
+    farm_uuids: [SANTA_RITA.uuid, BOA_VISTA.uuid],
+    expense_organizer: false,
+    supervises: [ME.uuid, ANA.uuid],
+  },
+  {
+    user_uuid: ANA.uuid,
+    name: ANA.name,
+    active: true,
+    farm_uuids: [BOA_VISTA.uuid],
+    expense_organizer: true,
+    supervises: [CARLOS.uuid, BEATRIZ.uuid],
+  },
+  {
+    user_uuid: MARINA.uuid,
+    name: MARINA.name,
+    active: true,
+    farm_uuids: [SANTA_RITA.uuid, BOA_VISTA.uuid],
+    expense_organizer: true,
+    supervises: [JOAO.uuid],
+  },
+  {
+    user_uuid: CARLOS.uuid,
+    name: CARLOS.name,
+    active: true,
+    farm_uuids: [SANTA_RITA.uuid, BOA_VISTA.uuid],
+    expense_organizer: false,
+    supervises: [],
+  },
+  {
+    user_uuid: BEATRIZ.uuid,
+    name: BEATRIZ.name,
+    active: true,
+    farm_uuids: [BOA_VISTA.uuid],
+    expense_organizer: false,
+    supervises: [],
+  },
+  {
+    user_uuid: RAFAEL.uuid,
+    name: RAFAEL.name,
+    active: false,
+    farm_uuids: [BOA_VISTA.uuid],
+    expense_organizer: false,
+    supervises: [],
+  },
+  {
+    user_uuid: ME.uuid,
+    name: ME.name,
+    active: true,
+    farm_uuids: [SANTA_RITA.uuid],
+    expense_organizer: false,
+    supervises: [],
+  },
+];
 
 export interface DemoFlowParameters {
   profile: PurchaseOrderFlowProfile;
@@ -59,7 +143,7 @@ export interface DemoFlowParameters {
 }
 
 // Aprovação automática até R$ 15.000 no mês (período fechado): a COT-0004 (lubrificantes, ~R$ 11 mil)
-// gera direto; a Cotação da 0022 (~R$ 82 mil, insumos) vai para a dupla aprovação.
+// gera direto; a Cotação da 0022 (~R$ 82 mil, insumos) vai para a alçada.
 let flow: DemoFlowParameters = {
   profile: 'padrao',
   auto_approval: { value: 15000, period: 'mensal', counting: 'fechado' },
@@ -72,27 +156,32 @@ let quoteBands: QuoteBand[] = [
   { up_to: null, min_quotes: 3 },
 ];
 
-// Alçadas: insumos em três faixas (acima de R$ 50.000, dupla aprovação), consumo em duas e
-// serviço tomado numa só. Frete e imobilizado ficam sem alçada (a Cotação acusa e não finaliza).
+// Alçadas: insumos em três faixas, consumo em duas e serviço tomado numa só. Frete e imobilizado ficam
+// sem alçada (a Cotação acusa e não finaliza). 02/12 (regras vigentes):
+//   - acima de R$ 50.000 em insumos: João, Carlos e Beatriz, DUPLA aprovação — a 1ª de um deles, a 2ª
+//     do encarregado de quem aprovou (João → Marina; Carlos → Ana). A Beatriz (só Boa Vista) fica de
+//     fora numa Cotação da Santa Rita;
+//   - de R$ 10.000 a R$ 50.000: João ou Marina, 1 necessário — como a Marina é encarregada do João, o
+//     João é quem está liberado; com a 1ª aprovação a rodada termina (não sobe).
 let approvalRules: ApprovalRule[] = [
   {
     operation_type_uuid: DEMO_OPERATION_TYPE.insumos,
     tiers: [
-      { up_to: 10000, approver_uuids: [DEMO_PEOPLE.JOAO.uuid], required: 1 },
-      { up_to: 50000, approver_uuids: [DEMO_PEOPLE.JOAO.uuid, DEMO_PEOPLE.MARINA.uuid], required: 1 },
-      { up_to: null, approver_uuids: [DEMO_PEOPLE.MARINA.uuid, DEMO_PEOPLE.JOAO.uuid], required: 2 },
+      { up_to: 10000, approver_uuids: [JOAO.uuid], required: 1 },
+      { up_to: 50000, approver_uuids: [JOAO.uuid, MARINA.uuid], required: 1 },
+      { up_to: null, approver_uuids: [JOAO.uuid, CARLOS.uuid, BEATRIZ.uuid], required: 2 },
     ],
   },
   {
     operation_type_uuid: DEMO_OPERATION_TYPE.consumo,
     tiers: [
-      { up_to: 20000, approver_uuids: [DEMO_PEOPLE.JOAO.uuid], required: 1 },
-      { up_to: null, approver_uuids: [DEMO_PEOPLE.ANA.uuid, DEMO_PEOPLE.MARINA.uuid], required: 1 },
+      { up_to: 20000, approver_uuids: [JOAO.uuid], required: 1 },
+      { up_to: null, approver_uuids: [ANA.uuid, MARINA.uuid], required: 1 },
     ],
   },
   {
     operation_type_uuid: DEMO_OPERATION_TYPE.servico,
-    tiers: [{ up_to: null, approver_uuids: [DEMO_PEOPLE.ANA.uuid], required: 1 }],
+    tiers: [{ up_to: null, approver_uuids: [ANA.uuid], required: 1 }],
   },
 ];
 
@@ -101,6 +190,7 @@ export const purchaseParameters = {
   flow: () => flow,
   quoteBands: () => quoteBands,
   approvalRules: () => approvalRules,
+  approvers: () => approvers,
 };
 
 const parseBody = (body: unknown): Record<string, any> => {
@@ -117,6 +207,97 @@ const parseBody = (body: unknown): Record<string, any> => {
 const num = (value: unknown) => (value === null || value === undefined || value === '' ? null : Number(value));
 const PROFILES: PurchaseOrderFlowProfile[] = ['simples', 'padrao', 'completo'];
 const invalid = (message: string) => ({ status: 422, body: null, asError: true, message });
+
+const APPROVER_ERRORS = {
+  person: 'Escolha a pessoa.',
+  duplicate: 'Esta pessoa já é aprovadora.',
+  farms: 'Marque ao menos uma fazenda: o aprovador só vale nas fazendas que controla.',
+  self: 'A pessoa não pode ser encarregada de si mesma.',
+};
+
+/** Lê a ficha enviada: só pessoas e fazendas que existem, sem repetir. */
+function approverFrom(input: Record<string, any>, userUuid: string): Approver {
+  const known = (list: unknown, valid: string[]) =>
+    [...new Set((Array.isArray(list) ? list : []).map(String))].filter((uuid) => valid.includes(uuid));
+  return {
+    user_uuid: userUuid,
+    name: personName(userUuid),
+    active: input.active !== false,
+    farm_uuids: known(input.farm_uuids, FARMS.map((f) => f.uuid)),
+    expense_organizer: input.expense_organizer === true,
+    supervises: known(input.supervises, PEOPLE.map((p) => p.uuid)),
+  };
+}
+
+const approverRoute = /^\/prototype\/purchase-parameters\/approvers\/([^/]+)$/;
+
+/** CRUD do cadastro de Aprovadores (02/12/2026). */
+const approverRoutes: MockRoute[] = [
+  {
+    method: 'get',
+    pattern: /^\/prototype\/purchase-parameters\/approver-options$/,
+    handler: () => ({ body: { people: PEOPLE, farms: FARMS } }),
+  },
+  {
+    method: 'get',
+    pattern: /^\/prototype\/purchase-parameters\/approvers$/,
+    handler: () => ({ body: approvers }),
+  },
+  {
+    method: 'post',
+    pattern: /^\/prototype\/purchase-parameters\/approvers$/,
+    handler: ({ body }) => {
+      const input = parseBody(body);
+      const userUuid = PEOPLE.some((p) => p.uuid === input.user_uuid) ? String(input.user_uuid) : '';
+      const approver = approverFrom(input, userUuid);
+      const error = validateApprover(approver, approvers);
+      if (error) return invalid(APPROVER_ERRORS[error]);
+      approvers = [...approvers, approver];
+      return { status: 201, body: approver };
+    },
+  },
+  {
+    method: 'get',
+    pattern: approverRoute,
+    handler: ({ match }) => {
+      const approver = approvers.find((a) => a.user_uuid === match[1]);
+      return approver ? { body: approver } : { status: 404, body: null, asError: true, message: 'Aprovador não encontrado.' };
+    },
+  },
+  {
+    method: 'put',
+    pattern: approverRoute,
+    handler: ({ match, body }) => {
+      if (!approvers.some((a) => a.user_uuid === match[1])) {
+        return { status: 404, body: null, asError: true, message: 'Aprovador não encontrado.' };
+      }
+      // A pessoa não muda depois de criado (a ficha é da pessoa).
+      const approver = approverFrom(parseBody(body), match[1]);
+      const error = validateApprover(
+        approver,
+        approvers.filter((a) => a.user_uuid !== match[1])
+      );
+      if (error) return invalid(APPROVER_ERRORS[error]);
+      approvers = approvers.map((a) => (a.user_uuid === match[1] ? approver : a));
+      return { body: approver };
+    },
+  },
+  {
+    method: 'delete',
+    pattern: approverRoute,
+    handler: ({ match }) => {
+      if (!approvers.some((a) => a.user_uuid === match[1])) {
+        return { status: 404, body: null, asError: true, message: 'Aprovador não encontrado.' };
+      }
+      // Quem está em alguma alçada não sai: tire das alçadas antes (ou desative).
+      if (approvalRules.some((rule) => rule.tiers.some((tier) => tier.approver_uuids.includes(match[1])))) {
+        return invalid('Este aprovador está em alçadas de aprovação: tire-o das alçadas antes de excluir, ou desative.');
+      }
+      approvers = approvers.filter((a) => a.user_uuid !== match[1]);
+      return { status: 204, body: null };
+    },
+  },
+];
 
 /**
  * Rotas das parametrizações. `onProfileChange`: a Cotação aplica o perfil novo ao que está pendente
@@ -180,25 +361,32 @@ export function purchaseParametersRoutes(onProfileChange: (profile: PurchaseOrde
       pattern: /^\/prototype\/purchase-parameters\/approval-rules$/,
       handler: ({ body }) => {
         const input = parseBody(body);
+        const registered = new Set(approvers.map((a) => a.user_uuid));
         const rules: ApprovalRule[] = (Array.isArray(input.rules) ? input.rules : []).map((rule: Record<string, any>) => ({
           operation_type_uuid: String(rule.operation_type_uuid ?? ''),
           tiers: normalizeBands(
             (Array.isArray(rule.tiers) ? rule.tiers : []).map((tier: Record<string, any>) => ({
               up_to: num(tier.up_to),
               required: num(tier.required),
-              approver_uuids: (Array.isArray(tier.approver_uuids) ? tier.approver_uuids : []).map(String),
+              // 02/12: só pessoas do cadastro de Aprovadores.
+              approver_uuids: (Array.isArray(tier.approver_uuids) ? tier.approver_uuids : [])
+                .map(String)
+                .filter((uuid: string) => registered.has(uuid)),
             }))
           ),
         }));
         if (validateApprovalRules(rules)) return invalid('Alçadas de aprovação inválidas.');
+        // 02/12 (regra vigente): na dupla aprovação, todo aprovador da faixa precisa de encarregado.
+        const missing = tiersMissingSupervisor(rules, approvers);
+        if (missing.length) {
+          return invalid(
+            `${personName(missing[0].user_uuid)} precisa de um encarregado vinculado: esta faixa exige dupla aprovação.`
+          );
+        }
         approvalRules = rules;
         return { body: approvalRules };
       },
     },
-    {
-      method: 'get',
-      pattern: /^\/prototype\/purchase-parameters\/approvers$/,
-      handler: () => ({ body: AUTHORIZERS }),
-    },
+    ...approverRoutes,
   ];
 }

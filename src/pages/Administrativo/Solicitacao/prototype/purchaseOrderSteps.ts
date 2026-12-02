@@ -12,8 +12,9 @@
 //             premissa da pendência 1 do plano)
 //   Padrão    Pedido → Cotação → Aprovação → Ordem de compra
 //   Completo  Pedido → Cotação → Ciência → Aprovação → Ordem de compra
-//             (dupla ciência DEPOIS da cotação: o gestor dá ciência e o
-//             aprovador aprova; premissa, ver o plano)
+//             (dupla ciência DEPOIS da cotação: o encarregado do solicitante
+//             dá ciência e a alçada aprova — decisão do dono de 02/12/2026;
+//             sem encarregado, a Ciência é pulada)
 // ~~27/11: Completo com a Ciência logo depois do pedido; Simples sem Cotação.~~
 // Substituída em 01/12/2026 (Onda 4).
 //
@@ -113,24 +114,37 @@ export function purchaseOrderSteps(
 }
 
 /** Situação da Cotação (Onda 4); mesma lista de `quotationEntityRules.ts`, sem importar a tela. */
-export type QuotationStepStatus = 'aberta' | 'em_analise' | 'aguardando_aprovacao' | 'finalizada' | 'cancelada';
+export type QuotationStepStatus =
+  | 'aberta'
+  | 'em_analise'
+  | 'aguardando_ciencia'
+  | 'aguardando_aprovacao'
+  | 'finalizada'
+  | 'cancelada';
 
 /**
  * Etapas da COTAÇÃO (e da Solicitação que virou cotação): aberta ou em análise
  * fica na Cotação; finalizada já gerou as Ordens (etapa da Ordem concluída para
  * ela); cancelada para na Cotação. Onda 6 (02/12/2026): aguardando aprovação
- * fica na Aprovação — no Completo, na Ciência até a primeira aprovação (dupla
- * ciência: o 1º aprovador dá ciência, o 2º aprova).
+ * fica na Aprovação. Fusão com Autorizadores (02/12/2026): a Ciência é a etapa
+ * de verdade entre Cotação e Aprovação — aguardando ciência fica nela; com
+ * `scienceSkipped` (Completo sem encarregado do solicitante) ela some da linha.
+ * ~~No Completo, aguardando aprovação ficava na Ciência até a 1ª aprovação.~~
  */
 export function quotationSteps(
   status: QuotationStepStatus,
   profile: PurchaseOrderFlowProfile = 'padrao',
-  approved = 0
+  options: { scienceSkipped?: boolean } = {}
 ): PurchaseOrderStep[] {
-  if (status === 'finalizada') return stepsAt('compra', profile, 'done');
+  const skipScience = (steps: PurchaseOrderStep[]) =>
+    options.scienceSkipped
+      ? steps.map((step) => (step.key === 'ciencia' ? { ...step, state: 'skipped' as const } : step))
+      : steps;
+  if (status === 'finalizada') return skipScience(stepsAt('compra', profile, 'done'));
+  if (status === 'aguardando_ciencia') return stepsAt('ciencia', profile, 'current');
   if (status === 'aguardando_aprovacao') {
     if (profile === 'simples') return stepsAt('cotacao', profile, 'current');
-    return stepsAt(profile === 'completo' && approved === 0 ? 'ciencia' : 'aprovacao', profile, 'current');
+    return skipScience(stepsAt('aprovacao', profile, 'current'));
   }
   return stepsAt('cotacao', profile, status === 'cancelada' ? 'stopped' : 'current');
 }

@@ -1,6 +1,6 @@
 # Aprovadores e alçadas — fusão do cadastro de Autorizadores com as Parametrizações de compra
 
-Atualizado em 02/12/2026 · Status: decidido (02/12) · protótipo em aplicação
+Atualizado em 02/12/2026 · Status: decidido (02/12) · aplicado no protótipo (02/12; não portar) + a fazer na API
 
 Relacionados: [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alçadas da Onda 6, já no protótipo),
 [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano),
@@ -29,8 +29,50 @@ Relacionados: [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alç
   o significado muda (alçada da pessoa → alçada da faixa) e uma conversão automática criaria faixas sem sentido de
   negócio. Cliente novo nasce com uma alçada padrão (todas as operações, uma faixa aberta, o titular como aprovador) e
   uma faixa de cotação padrão (mínimo 1).
-- **Em confirmação:** a ciência do encarregado que também é aprovador da faixa contar como uma aprovação (veio aprovada
-  na proposta 4, com pedido de explicação na decisão 4). O protótipo aplica assim, como o Cerne faz hoje.
+- ~~**Em confirmação:** a ciência do encarregado que também é aprovador da faixa contar como uma aprovação (veio
+  aprovada na proposta 4, com pedido de explicação na decisão 4). O protótipo aplica assim, como o Cerne faz hoje.~~
+  **Substituída em 02/12/2026: a ciência não conta como aprovação; o aprovador clica Aprovar** (menos atrito: a pessoa
+  sente que aprovou). Mesmo que o encarregado do solicitante seja aprovador da faixa, depois de "Dar ciência" ele
+  aprova na etapa de Aprovação.
+- **02/12 — Dupla aprovação = o aprovador da faixa + o encarregado DELE.** A 1ª aprovação é de um aprovador da faixa
+  liberado pela hierarquia; a 2ª, do encarregado de quem aprovou primeiro (mesmo fora da faixa); com N aprovações,
+  sobe a cadeia. Ver "Regras vigentes de 02/12" abaixo.
+- **02/12 — O valor que define a faixa (mínimo de cotações e alçada) e a aprovação automática é sempre o total das
+  escolhas feitas ao finalizar** (o fornecedor de cada item, o que vira Ordem), não a soma dos menores preços. Detalhe
+  em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) e [cotacao-de-compra.md](cotacao-de-compra.md).
+
+### Regras vigentes de 02/12 (aplicadas no protótipo)
+
+Interpretação escrita, como o protótipo aplica (regras puras com teste em
+`OrdensCompra/parametrizacoes/purchaseParameters.ts` e `approvers.ts`):
+
+1. **Aprovador vale só nas fazendas que controla.** Na Cotação, os aprovadores da faixa são os ativos que controlam a
+   fazenda dela; os outros aparecem como "Não aprovam nesta fazenda". Sem nenhum que possa começar, a Cotação não
+   finaliza (aviso, como "sem alçada").
+2. **Ciência (perfil Completo), etapa própria depois da cotação:** ao finalizar acima da aprovação automática, a Cotação
+   vai para **Aguardando ciência** com os encarregados do solicitante (vínculo "É encarregado de"; na Cotação direta, o
+   solicitante é quem criou a Cotação). Basta um encarregado: "Dar ciência" segue para **Aguardando aprovação**;
+   "Devolver" (com motivo) volta para Em análise. Sem encarregado, pula a ciência. Simples e Padrão não têm ciência. A
+   ciência não aprova (decisão acima).
+3. **Ordem pela hierarquia (1ª aprovação):** começa pelos aprovadores da faixa que não são encarregados de nenhum outro
+   aprovador da faixa (os "internos"); quem é encarregado de outro aprovador da faixa espera ele aprovar. Sem vínculo
+   entre si, qualquer um começa. Só o vínculo direto entre aprovadores da faixa conta.
+4. **Faixa com 1 necessário:** termina na 1ª aprovação (não sobe). Ex.: "de R$ 10.000 a R$ 50.000, João ou Marina" com a
+   Marina encarregada do João: quem está liberado é o João; a Marina nunca chega a aprovar nessa faixa.
+5. **Faixa com 2 ou mais (dupla aprovação):** a 2ª aprovação é do **encarregado de quem aprovou primeiro** — aprovador
+   ativo, mesmo que não esteja na faixa; com N aprovações, a 3ª é do encarregado do 2º, e assim por diante. Com mais de
+   um encarregado, qualquer um deles. O painel mostra "Agora: 2ª aprovação, de Marina Duarte (encarregado de João
+   Batista Lima)" e só ele tem o botão.
+6. **Validação:** numa faixa que exige 2 ou mais, todo aprovador ativo da faixa precisa ter encarregado ativo vinculado
+   (com N, uma cadeia de N − 1). A tela de Alçadas não salva e diz por pessoa ("João Batista Lima precisa de um
+   encarregado vinculado: esta faixa (alçada 1, nível 3) exige dupla aprovação."), com o botão para a ficha dele. A
+   ficha do Aprovador avisa quando ele está numa faixa assim sem encarregado, ou quando a mudança deixa outro sem.
+7. **Premissa (02/12):** se o encarregado que dá a 2ª aprovação não controla a fazenda da Cotação, a Cotação **avisa e não
+   bloqueia** ("Ana Paula Ribeiro não controla a Fazenda Santa Rita; a aprovação vale assim mesmo.").
+8. **Recusa:** só quem está na vez recusa; a recusa encerra a rodada e volta para Em análise (como antes).
+9. ~~**Ordem pela hierarquia, 1ª versão (02/12):** degraus da faixa até a quantidade necessária — o encarregado de outro
+   aprovador da faixa aprova depois dele, qualquer aprovador da faixa no seu degrau.~~ Substituída no mesmo dia pelo
+   refino do dono (itens 3 a 6).
 
 Como funciona hoje (fonte: API oficial; caminhos relativos a `GB.Cerne.Api/`).
 
@@ -91,9 +133,11 @@ Como funciona hoje (fonte: API oficial; caminhos relativos a `GB.Cerne.Api/`).
    olhar **por faixa** ("quem aprova até R$ 50 mil em insumos") e **por pessoa** ("até quanto a Marina aprova") sem
    guardar a regra duas vezes.
 4. **A Ciência fica no fluxo, não na pessoa.** Em Fluxo de compra, o perfil Completo diz: "Ciência do encarregado do
-   solicitante depois da cotação". Quem dá a ciência sai do vínculo do item 2. Se o encarregado também é aprovador da
-   faixa, a ciência dele conta como uma aprovação (o `auto_promote` de hoje). "Dupla ciência" passa a significar só
-   isto: ciência do encarregado + aprovação da alçada; "2 aprovadores" é outra regra, a quantidade da faixa.
+   solicitante depois da cotação". Quem dá a ciência sai do vínculo do item 2. ~~Se o encarregado também é aprovador da
+   faixa, a ciência dele conta como uma aprovação (o `auto_promote` de hoje).~~ (Substituída em 02/12: a ciência não
+   conta como aprovação.) "Dupla ciência" passa a significar só isto: ciência do encarregado + aprovação da alçada;
+   ~~"2 aprovadores" é outra regra, a quantidade da faixa~~ a dupla aprovação é o aprovador da faixa + o encarregado
+   dele (regra vigente de 02/12).
 5. **Mínimo de cotações sai do Aprovador e vai para Faixas de cotação**, valendo em todos os caminhos (hoje só vale
    em um).
 6. **Nível, alçada máxima e regras condicionais deixam de ser editados.** Os dados atuais são convertidos (abaixo).
@@ -120,32 +164,164 @@ Como funciona hoje (fonte: API oficial; caminhos relativos a `GB.Cerne.Api/`).
 
 ## O que mudou
 
-- Este documento (proposta). Nenhuma tela mudou.
+Protótipo (02/12/2026; só com `PURCHASE_ORDER_PROTOTYPE` e os dados de demonstração; não portar). ~~Este documento
+(proposta). Nenhuma tela mudou.~~
+
+### Menu e rotas
+
+- **Cadastros Base › Pessoas › Autorizadores (`cad-pes-aut`) sai do menu** com o protótipo ligado, e qualquer rota
+  `/cadastros-base/autorizadores*` redireciona para a tela nova. O código de produção do cadastro antigo ficou (só
+  escondido pela flag, como nas outras ondas).
+- Item novo **Suprimentos › Parametrizações › Aprovadores** (`adm-sup-apr`, antes de Alçadas de aprovação),
+  `/administrativo/ordens-de-compra/parametros/aprovadores` (lista), `/novo` e `/:userUuid` (ficha). Permissões do
+  cadastro antigo: ver `request-authorizers_view`; criar `_create`; salvar `_edit`; excluir `_delete`. Nenhuma
+  permissão nova. Textos do menu e da central nos 3 idiomas.
+
+### Aprovadores (lista e ficha)
+
+- **Lista** (`PageHeader`, `ListToolbar`, `SimpleTable`, `StatusTag`): pessoa, fazendas, encarregado de (quantas
+  pessoas e os nomes), onde aprova ("4 faixa(s) · Compra de insumos, Compra para consumo"), ordenador de despesas e
+  situação. Busca por pessoa ou fazenda; clique na linha abre a ficha; "Novo aprovador".
+- **Ficha** (`FormContainer`, `FormSection`, `ToggleRow`, `Select`, `CheckboxListField`): pessoa (não muda depois de
+  criada; um aprovador por pessoa), ativo, ordenador de despesas, **fazendas que controla** (ao menos uma) e **"É
+  encarregado de"** (várias pessoas; pode apontar para outros aprovadores). Mostra quem é encarregado desta pessoa e
+  avisa: quem fica sem encarregado ao salvar (a ciência dessas pessoas é pulada); quando a pessoa está numa faixa de
+  dupla aprovação sem encarregado; quando a mudança deixa outro aprovador sem encarregado numa faixa assim.
+- Quadro só leitura **"Onde aprova"** ("Compra de insumos · De R$ 10.000,00 a R$ 50.000,00 · 1 aprovação(ões)"), com
+  o botão para as Alçadas. ~~"1 de 2"~~: com a dupla aprovação pelo encarregado, a quantidade da faixa não é "X dos N
+  da faixa".
+- Frase de ajuda **"O que saiu desta ficha"**: alçada máxima e nível → Alçadas de aprovação; mínimo de cotações →
+  Faixas de cotação; condicional e regras → tipo de operação da alçada.
+- Excluir: com confirmação; quem está em alguma alçada não sai (tire das alçadas ou desative).
+
+### Alçadas de aprovação
+
+- Os aprovadores vêm do cadastro de Aprovadores: só os ativos entram para escolha (um inativo que já estava na faixa
+  aparece "(inativo)" para poder ser tirado). ~~Lista fixa "Nome — papel"~~.
+- "Aprovadores necessários" aceita qualquer inteiro de 1 ou mais (a 2ª em diante é do encarregado, mesmo fora da
+  faixa). ~~De 1 ao nº de aprovadores da faixa~~; ~~"2 = dupla ciência"~~.
+- Salvar é bloqueado quando uma faixa de dupla aprovação tem aprovador sem encarregado vinculado (mensagem por pessoa,
+  botão "Abrir a ficha de <pessoa>"). O bloco "De onde vêm os aprovadores" abre a tela Aprovadores.
+
+### Na Cotação
+
+- Bloco "Faixa de cotação e alçada" (antes de finalizar, **estimativa** pelo menor preço de cada item): ganha a linha
+  **Ciência** ("João Batista Lima (encarregado de Usuário UX (dev)) dá ciência antes da aprovação", "Pulada: …não tem
+  encarregado" ou "Sem ciência no perfil Padrão") e "Não aprovam nesta fazenda: …".
+- "Finalizar e gerar ordens": tudo pelo **total escolhido** (faixa de cotação, alçada, aprovação automática), recalculado
+  a cada troca; caminho: direto, "Aguardando ciência", "Aguardando aprovação" ou bloqueado (faltam cotações, sem alçada,
+  sem aprovador na fazenda).
+- Situação nova **Aguardando ciência** (perfil Completo): bloco "Ciência do encarregado" com "Dar ciência como <pessoa>"
+  e "Devolver" (motivo; volta para Em análise). A faixa de etapas fica na **Ciência** de verdade (entre Cotação e
+  Aprovação); sem encarregado, a Ciência some da faixa. ~~No Completo, a Ciência era "até a 1ª aprovação"~~.
+- "Aprovação da alçada": a vez de cada um (1ª pela faixa, "Aguardando <nome>" para o encarregado que espera; na dupla
+  aprovação, "Agora: 2ª aprovação, de <encarregado> (encarregado de <quem aprovou>)", com o botão só para ele; aviso se
+  ele não controla a fazenda). "Histórico de ciência e aprovações": deu ciência, devolveu, aprovou, recusou.
+
+### Fluxo de compra
+
+- Perfil Completo: "Cotação, ciência do encarregado do solicitante e aprovação" e, no diagrama, "Ciência do encarregado
+  do solicitante depois da cotação. O encarregado vem do cadastro de Aprovadores…". "Quem aprova" continua lido das
+  alçadas (coluna Necessários: "2 aprovação(ões)"); botão novo "Abrir os aprovadores".
+
+### Dados de demonstração (`purchaseParametersDemo.ts`)
+
+| Aprovador | Fazendas | É encarregado de | Ordenador | Situação |
+|---|---|---|---|---|
+| João Batista Lima | Santa Rita, Boa Vista | Usuário UX (dev), Ana Paula Ribeiro | Não | Ativo |
+| Ana Paula Ribeiro | Boa Vista | Carlos Menezes, Beatriz Lemos | Sim | Ativo |
+| Marina Duarte | Santa Rita, Boa Vista | João Batista Lima | Sim | Ativo |
+| Carlos Menezes | Santa Rita, Boa Vista | — | Não | Ativo |
+| Beatriz Lemos | Boa Vista | — | Não | Ativo |
+| Rafael Nogueira | Boa Vista | — | Não | Inativo |
+| Usuário UX (dev) | Santa Rita | — | Não | Ativo |
+
+- Paulo Henrique Souza ainda não é aprovador (para o "Novo aprovador"). Marina não tem encarregado (as cotações dela
+  no Completo pulam a ciência).
+- Alçada de insumos acima de R$ 50.000: **João, Carlos e Beatriz, 2 necessárias** (João → Marina; Carlos → Ana;
+  Beatriz fica de fora na Santa Rita). ~~Marina e João, 2 de 2~~.
+- A Solicitação **0022** passou ao perfil **Completo** (para o roteiro da ciência); a 0021 (legado, Aguardando
+  Ciência) mostra o João como quem dá a ciência. ~~Marina~~.
+
+### Arquivos
+
+| Peça | Onde |
+|---|---|
+| Regras do cadastro (validação, encarregados, cadeia, elegíveis por fazenda, quem fica sem encarregado) | `OrdensCompra/parametrizacoes/approvers.ts` (com teste) |
+| Regras da alçada (onde aprova, faixas sem encarregado, decisão e plano ao finalizar, ciência, vez de aprovar, transições) | `OrdensCompra/parametrizacoes/purchaseParameters.ts` (com teste) |
+| Telas | `parametrizacoes/ApproversList.tsx`, `ApproverForm.tsx` (novas); `ApprovalTiersSettings.tsx`, `OrdensCompra/PurchaseOrderFlowSettings.tsx` |
+| Cotação | `Cotacoes/prototype/QuotationApprovalPanel.tsx` (+ `QuotationScienceStage`), `QuotationEntityDetail.tsx`, `FinishQuotationDialog.tsx`, `quotationEntity.ts`, `quotationEntityRules.ts`; etapas `Solicitacao/prototype/purchaseOrderSteps.ts` |
+| Dados de demonstração | `mocks/dev-api/handlers/purchaseParametersDemo.ts` (Aprovadores com CRUD), `purchaseOrdersDemo.ts` (ciência, vez, total escolhido) |
+| Menu, permissão, rotas | `config/v2/navigationTree.ts`, `navigationPermissions.ts`, `router/index.tsx` |
+| i18n | `languageRequestPurchases.ts` (3 idiomas) + tipo `module-request-purchases`; `languageSidebar*.ts` (3 idiomas) |
 
 ## Como validar
 
-- Conferir as citações nos arquivos da API indicados acima (migrations em `database/migrations`, motor em
-  `app/Actions/RequestPurchase/`).
-- Depois das decisões, a versão no protótipo é conferida em Suprimentos › Parametrizações › Aprovadores e alçadas.
+Recarregue a página antes (os dados de demonstração voltam ao inicial).
+
+1. **Menu antigo:** Cadastros Base › Pessoas não tem mais Autorizadores; abrir `/cadastros-base/autorizadores` leva a
+   Suprimentos › Parametrizações › Aprovadores (o item fica antes de Alçadas de aprovação).
+2. **Lista:** 7 aprovadores; João com "2 pessoa(s) — Usuário UX (dev), Ana Paula Ribeiro" e "4 faixa(s)"; Rafael
+   Inativo; busca "boa vista" filtra pela fazenda.
+3. **Ficha do João:** fazendas Santa Rita e Boa Vista; "É encarregado de" Usuário UX e Ana; "Encarregado(s) desta pessoa:
+   Marina Duarte"; "Onde aprova" com as 4 faixas. Desmarcar a Ana mostra "Ao salvar, Ana Paula Ribeiro fica sem
+   encarregado…" (não salvar).
+4. **Ficha da Marina:** desmarcar o João em "É encarregado de" avisa que o João fica sem encarregado numa faixa de dupla
+   aprovação.
+5. **Alçadas:** Compra para consumo, nível 2 (Ana ou Marina) → "Aprovadores necessários" 2 → Salvar: "Marina Duarte
+   precisa de um encarregado vinculado: esta faixa (alçada 2, nível 2) exige dupla aprovação." e o botão "Abrir a ficha
+   de Marina Duarte" (não salva).
+6. **Roteiro da Cotação (Completo):** Solicitação **0022** → "Aceitar e cotar" (Compra de sementes) → COT-0005, bloco
+   com "Valor da cotação (estimativa)", Ciência do João, aprovadores João e Carlos e "Não aprovam nesta fazenda: Beatriz
+   Lemos" → "Finalizar e gerar ordens": total R$ 82.270,50, faixa "Acima de R$ 50.000,00 — exige 3" e "vai primeiro
+   para Aguardando ciência (João Batista Lima…) e depois para Aguardando aprovação (2 aprovação(ões))"; trocar o adubo
+   para "Sem ordem" recalcula (R$ 46.030,50, faixa de R$ 10 mil a R$ 50 mil, 1 aprovação); voltar → "Enviar para
+   aprovação" → **Aguardando ciência** (etapa Ciência) → "Dar ciência como João Batista Lima" → **Aguardando aprovação**
+   0 de 2 (João e Carlos liberados) → "Aprovar como João Batista Lima" → "Agora: 2ª aprovação, de Marina Duarte
+   (encarregado de João Batista Lima)", só a Marina com o botão → "Aprovar como Marina Duarte" → Finalizada, 3 Ordens;
+   histórico com a ciência e as duas aprovações.
+7. **Variante:** no passo 6, aprovar primeiro como Carlos → a 2ª é da Ana, com o aviso "Ana Paula Ribeiro não controla
+   a Fazenda Santa Rita; a aprovação vale assim mesmo."
+8. **Devolver:** na "Aguardando ciência", "Devolver" com motivo → volta para Em análise; o histórico mostra "Devolveu".
+9. Conferido no navegador em 02/12/2026: passos 1, 2, 3 (sem desmarcar a Ana), 4, 5, 6, 7 e 8. A desmarcação do passo 3
+   ficou coberta pelos testes das regras (`requestersLeftWithoutSupervisor`).
+10. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra/parametrizacoes src/pages/Administrativo/Cotacoes
+    src/pages/Administrativo/Solicitacao/prototype`.
 
 ## A fazer
 
-- [ ] **Front (protótipo):** aplicar a fusão na branch `suprimentos` depois das decisões (aba Aprovadores com "É
-      encarregado de" e "Onde aprova"; Ciência do encarregado no Fluxo de compra; atalho do menu antigo).
-- [ ] **Backend:** tabelas de alçada e faixa, conversão por cliente, motor lendo as faixas, correções listadas.
+- [x] **Front (protótipo, 02/12):** aplicar a fusão na branch `suprimentos` (tela Aprovadores com "É encarregado de" e
+      "Onde aprova"; Ciência do encarregado como etapa no Fluxo de compra e na Cotação; menu antigo removido com
+      redirecionamento; aprovadores só nas fazendas que controlam; ordem pela hierarquia e dupla aprovação pelo
+      encarregado; valor pelo total escolhido). ~~Atalho do menu antigo~~ (decisão de 02/12: o menu morre).
+- [ ] **Backend:** tabelas de alçada e faixa, motor lendo as faixas (fazendas do aprovador, ciência como etapa, vez de
+      aprovar pela cadeia de encarregados, total escolhido), correções listadas, validação de encarregado nas faixas de
+      dupla aprovação. ~~Conversão por cliente~~ (dados apagados, 02/12).
 - [x] ~~**Dados:** contar quem usa autorizador condicional.~~ Dispensado em 02/12 (dados do legado, sem usuário ativo).
 
 **Pendências de decisão**
 
-1. **Ciência que conta como aprovação:** quando o encarregado também é aprovador da faixa, a ciência dele vale como
-   uma das aprovações necessárias? O protótipo aplica "sim" (como o Cerne faz hoje), em confirmação.
+1. ~~**Ciência que conta como aprovação:** quando o encarregado também é aprovador da faixa, a ciência dele vale como
+   uma das aprovações necessárias? O protótipo aplica "sim" (como o Cerne faz hoje), em confirmação.~~ Decidida em
+   02/12: não conta; o aprovador clica Aprovar.
+2. **Faixa de 1 necessário com hierarquia dentro dela** (ex.: "João ou Marina", Marina encarregada do João): pela regra,
+   só o João fica liberado e a Marina nunca aprova nessa faixa. Confirmar se é isso ou se, com 1 necessário, qualquer
+   um da faixa pode aprovar.
+3. **Mais de um encarregado** de quem aprovou: o protótipo aceita qualquer um deles para a 2ª aprovação.
+4. **Hierarquia indireta** (A encarregado de B, B de C, só A e C na faixa): o protótipo considera só o vínculo direto
+   entre aprovadores da faixa (A e C sem ordem entre si na 1ª aprovação).
+5. **Encarregado inativo ou sem a fazenda depois de enviada a Cotação:** a vez é calculada com o cadastro de agora; se o
+   encarregado ficar inativo, o painel avisa que não há quem dê a 2ª aprovação (a Cotação fica parada até vincular
+   outro ou cancelar).
 
 Decididas em 02/12 (ver "Decisões do dono"): quem dá a ciência, onde se edita o encarregado, alçada só por tipo de
-operação, condicional substituído, mínimo de cotações só nas faixas, menu antigo removido, dados apagados.
+operação, condicional substituído, mínimo de cotações só nas faixas, menu antigo removido, dados apagados, ciência não
+aprova, dupla aprovação pelo encarregado, valor pelo total escolhido.
 
 ## Registro de edições
 
 | Data | Commit | O que mudou |
 |---|---|---|
 | 02/12/2026 | `d635e23` | Levantamento de Autorizadores, encarregado e Ciência (API, banco pelo esquema, fronts) e proposta de fusão com as Alçadas |
-| 02/12/2026 | (este commit) | Decisões do dono: menu antigo removido, encarregado na ficha do Aprovador, alçada só por tipo de operação nas fazendas do aprovador, condicional substituído, mínimo só nas faixas, dados apagados sem conversão |
+| 02/12/2026 | (commit das decisões) | Decisões do dono: menu antigo removido, encarregado na ficha do Aprovador, alçada só por tipo de operação nas fazendas do aprovador, condicional substituído, mínimo só nas faixas, dados apagados sem conversão |
+| 02/12/2026 | (este commit) | Fusão aplicada no protótipo: tela Aprovadores (lista e ficha, CRUD), menu antigo escondido e redirecionado, aprovadores só nas fazendas que controlam, Ciência do encarregado como etapa ("Aguardando ciência"); decisões do dono do mesmo dia: a ciência não aprova, dupla aprovação = aprovador + encarregado dele (com validação nas Alçadas), valor pelo total escolhido ao finalizar |

@@ -4,7 +4,10 @@
 // parametrizações de compra (Fluxo de compra, Faixas de cotação e Alçadas de
 // aprovação). As rotas `/prototype/purchase-parameters/*` só existem nos dados
 // de demonstração (`mocks/dev-api/handlers/purchaseParametersDemo.ts`).
-// Regras puras em `purchaseParameters.ts` (com teste).
+// Regras puras em `purchaseParameters.ts` e `approvers.ts` (com teste).
+// Fusão com Autorizadores (02/12/2026): o cadastro de Aprovadores (lista e
+// ficha, com CRUD nos dados de demonstração) substitui Cadastros Base ›
+// Pessoas › Autorizadores (`cad-pes-aut`), que sai do menu com o protótipo.
 // -----------------------------------------------------------------------------
 
 import api from '@/services/api';
@@ -13,12 +16,17 @@ import type { AutoApprovalRule } from '../../Solicitacao/prototype/autoApprovalW
 import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import { PURCHASE_ORDERS_PATH } from '../purchaseOrderViews';
 
+import type { Approver } from './approvers';
 import type { ApprovalRule, QuoteBand } from './purchaseParameters';
 
 /** Telas do grupo "Parametrizações" (menu Suprimentos). */
 export const FLOW_SETTINGS_PATH = `${PURCHASE_ORDERS_PATH}/parametros`;
 export const QUOTE_BANDS_PATH = `${FLOW_SETTINGS_PATH}/faixas-de-cotacao`;
 export const APPROVAL_TIERS_PATH = `${FLOW_SETTINGS_PATH}/alcadas`;
+/** 02/12/2026: Aprovadores (lista e ficha), no lugar de `/cadastros-base/autorizadores`. */
+export const APPROVERS_PATH = `${FLOW_SETTINGS_PATH}/aprovadores`;
+export const APPROVER_NEW_PATH = `${APPROVERS_PATH}/novo`;
+export const approverPath = (userUuid: string) => `${APPROVERS_PATH}/${userUuid}`;
 
 const BASE = '/prototype/purchase-parameters';
 
@@ -27,6 +35,7 @@ export const purchaseParametersQueryKey = {
   quoteBands: ['prototype-purchase-parameters', 'quote-bands'] as const,
   approvalRules: ['prototype-purchase-parameters', 'approval-rules'] as const,
   approvers: ['prototype-purchase-parameters', 'approvers'] as const,
+  approverOptions: ['prototype-purchase-parameters', 'approver-options'] as const,
 };
 
 export interface FlowParameters {
@@ -34,12 +43,14 @@ export interface FlowParameters {
   auto_approval: AutoApprovalRule;
 }
 
-/** Quem pode aprovar (no produto, os Autorizadores de `cad-pes-aut`). */
-export interface ApproverOption {
-  uuid: string;
-  name: string;
-  role: string;
+/** Pessoas (usuários) e fazendas que a ficha do Aprovador oferece. */
+export interface ApproverOptions {
+  people: { uuid: string; name: string }[];
+  farms: { uuid: string; description: string }[];
 }
+
+/** O que a ficha grava (o nome vem da pessoa). */
+export type ApproverPayload = Omit<Approver, 'name'>;
 
 // Resposta no envelope de sempre da API: `{ data: ... }`.
 export async function fetchFlowParameters(): Promise<FlowParameters> {
@@ -72,9 +83,29 @@ export async function saveApprovalRules(rules: ApprovalRule[]): Promise<Approval
   return data.data ?? [];
 }
 
-export async function fetchApprovers(): Promise<ApproverOption[]> {
-  const { data } = await api.V2.get<{ data: ApproverOption[] }>(`${BASE}/approvers`);
+/** Cadastro de Aprovadores (ativos e inativos). */
+export async function fetchApprovers(): Promise<Approver[]> {
+  const { data } = await api.V2.get<{ data: Approver[] }>(`${BASE}/approvers`);
   return data.data ?? [];
+}
+
+export async function fetchApproverOptions(): Promise<ApproverOptions> {
+  const { data } = await api.V2.get<{ data: ApproverOptions }>(`${BASE}/approver-options`);
+  return data.data ?? { people: [], farms: [] };
+}
+
+export async function createApprover(payload: ApproverPayload): Promise<Approver> {
+  const { data } = await api.V2.post<{ data: Approver }>(`${BASE}/approvers`, payload);
+  return data.data;
+}
+
+export async function updateApprover(userUuid: string, payload: ApproverPayload): Promise<Approver> {
+  const { data } = await api.V2.put<{ data: Approver }>(`${BASE}/approvers/${userUuid}`, payload);
+  return data.data;
+}
+
+export async function deleteApprover(userUuid: string): Promise<void> {
+  await api.V2.delete(`${BASE}/approvers/${userUuid}`);
 }
 
 /** Texto de uma faixa ("Até R$ X", "De R$ X a R$ Y", "Acima de R$ X"), com os modelos do i18n. */

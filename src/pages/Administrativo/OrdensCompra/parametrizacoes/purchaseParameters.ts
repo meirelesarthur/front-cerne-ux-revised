@@ -7,8 +7,7 @@
 //   2. Faixas de cotação: faixas livres de valor e o MÍNIMO de cotações
 //      respondidas em cada uma ("sem o mínimo, a compra não avança");
 //   3. Alçadas de aprovação: por TIPO de operação, faixas de valor, quem
-//      aprova cada faixa e QUANTOS aprovadores são necessários (2 = dupla
-//      ciência).
+//      aprova cada faixa e QUANTOS aprovadores são necessários.
 // Regras puras (sem React), testadas; usadas pelas telas e pelos dados de
 // demonstração (`mocks/dev-api/handlers/purchaseOrdersDemo.ts`).
 //
@@ -16,10 +15,19 @@
 // limite de cima ("até X", inclusive); a de baixo começa onde a anterior
 // termina e a última é sempre aberta ("acima de"). Adicionar parte a última
 // faixa fechada; remover junta com a vizinha.
+//
+// Fusão com Autorizadores (decisões do dono de 02/12/2026): os aprovadores vêm
+// do cadastro de Aprovadores (`approvers.ts`) e só valem nas FAZENDAS que
+// controlam; a CIÊNCIA é uma etapa própria do perfil Completo, dada pelo
+// encarregado do solicitante, depois da cotação. ~~"2 aprovadores = dupla
+// ciência" e o Completo exigindo pelo menos 2~~: "dupla ciência" passa a ser só
+// ciência do encarregado + aprovação da alçada; a quantidade é a da faixa.
 // -----------------------------------------------------------------------------
 
 import { type AutoApprovalRule, canAutoApprove } from '../../Solicitacao/prototype/autoApprovalWindow';
 import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
+
+import { type Approver, eligibleApprovers, hasSupervisorChain, supervisorsOf } from './approvers';
 
 /** Faixa de valor: só o limite de cima ("até", inclusive); `null` = a última, aberta. */
 export interface ValueBand {
@@ -31,7 +39,10 @@ export interface QuoteBand extends ValueBand {
   min_quotes: number | null;
 }
 
-/** Faixa de alçada: quem pode aprovar e quantos precisam aprovar (2 = dupla ciência). */
+/**
+ * Faixa de alçada: quem pode aprovar (pessoas do cadastro de Aprovadores; no protótipo, o uuid da
+ * pessoa — na API, `request_authorizer_id`) e quantos precisam aprovar.
+ */
 export interface ApprovalTier extends ValueBand {
   approver_uuids: string[];
   required: number | null;
@@ -166,7 +177,9 @@ export interface ApprovalRuleError {
 
 /**
  * Cada alçada: um tipo de operação (sem repetir), faixas válidas e, em cada faixa, ao menos um
- * aprovador e a quantidade necessária entre 1 e o nº de aprovadores.
+ * aprovador e a quantidade necessária (inteiro de 1 ou mais). ~~Necessários até o nº de aprovadores da
+ * faixa~~: desde 02/12/2026 a 2ª aprovação em diante é do encarregado de quem aprovou (mesmo fora da
+ * faixa), então uma faixa de 1 aprovador pode exigir 2 — quem confere é `tiersMissingSupervisor`.
  */
 export function validateApprovalRules(rules: ApprovalRule[]): ApprovalRuleError | null {
   for (let rule = 0; rule < rules.length; rule += 1) {
@@ -180,12 +193,36 @@ export function validateApprovalRules(rules: ApprovalRule[]): ApprovalRuleError 
     for (let tier = 0; tier < current.tiers.length; tier += 1) {
       const { approver_uuids: approvers, required } = current.tiers[tier];
       if (approvers.length === 0) return { rule, tier, code: 'approvers' };
-      if (!Number.isInteger(required) || (required ?? 0) < 1 || (required ?? 0) > approvers.length) {
-        return { rule, tier, code: 'required' };
-      }
+      if (!Number.isInteger(required) || (required ?? 0) < 1) return { rule, tier, code: 'required' };
     }
   }
   return null;
+}
+
+/** Aprovador de uma faixa de dupla aprovação (ou mais) sem a cadeia de encarregados que ela exige. */
+export interface MissingSupervisor {
+  rule: number;
+  tier: number;
+  user_uuid: string;
+  required: number;
+}
+
+/**
+ * REGRA VIGENTE (02/12/2026): numa faixa que exige 2 aprovações ou mais, TODO aprovador ativo da faixa
+ * precisa ter encarregado vinculado (um aprovador ativo com ele em "É encarregado de"); com N
+ * aprovações, uma cadeia de N − 1 encarregados acima dele. Sem isso, a Alçada não salva.
+ */
+export function tiersMissingSupervisor(rules: ApprovalRule[], approvers: Approver[]): MissingSupervisor[] {
+  const active = new Set(approvers.filter((a) => a.active).map((a) => a.user_uuid));
+  return rules.flatMap((rule, ruleIndex) =>
+    rule.tiers.flatMap((tier, tierIndex) => {
+      const required = requiredApprovers(tier);
+      if (required < 2) return [];
+      return tier.approver_uuids
+        .filter((uuid) => active.has(uuid) && !hasSupervisorChain(approvers, uuid, required - 1))
+        .map((user_uuid) => ({ rule: ruleIndex, tier: tierIndex, user_uuid, required }));
+    })
+  );
 }
 
 /** Alçada que aprova um valor de um tipo de operação; `null` quando o tipo não tem alçada. */
@@ -201,50 +238,141 @@ export function approvalTierFor(
 }
 
 /**
- * Quantos precisam aprovar. Perfil Completo = dupla ciência (premissa P6-4): pelo menos 2, quando a
- * faixa tem 2 ou mais aprovadores.
+ * Quantos precisam aprovar: o número da faixa (1 ou mais), em qualquer perfil. ~~Perfil Completo =
+ * dupla ciência, pelo menos 2 (premissa P6-4)~~: substituída em 02/12/2026 — a ciência do encarregado
+ * virou etapa própria e "2 aprovadores" é só a quantidade da faixa.
  */
-export function requiredApprovers(tier: ApprovalTier, profile: PurchaseOrderFlowProfile): number {
-  const base = Math.max(1, tier.required ?? 1);
-  const doubleScience = profile === 'completo' ? Math.min(2, tier.approver_uuids.length) : 0;
-  return Math.max(base, doubleScience);
+export function requiredApprovers(tier: ApprovalTier): number {
+  return Math.max(1, tier.required ?? 1);
 }
 
-/** Caminho ao finalizar a Cotação. */
-export type FinishRoute = 'direct' | 'auto' | 'approval' | 'noRule';
-
-export interface FinishDecision {
-  route: FinishRoute;
-  /** Faixa da alçada (só em `approval`). */
+/** Uma faixa de alçada em que a pessoa aparece ("Onde aprova", só leitura na ficha do Aprovador). */
+export interface ApproverPlace {
+  operation_type_uuid: string;
   tierIndex: number;
+  band: { from: number | null; to: number | null };
   required: number;
-  approver_uuids: string[];
+  approvers: number;
+}
+
+/** "Onde aprova": cada faixa de cada alçada que tem a pessoa entre os aprovadores (lido das Alçadas). */
+export function approverPlaces(rules: ApprovalRule[], userUuid: string): ApproverPlace[] {
+  return rules.flatMap((rule) =>
+    rule.tiers.flatMap((tier, tierIndex) =>
+      tier.approver_uuids.includes(userUuid)
+        ? [
+            {
+              operation_type_uuid: rule.operation_type_uuid,
+              tierIndex,
+              band: bandRange(rule.tiers, tierIndex),
+              required: requiredApprovers(tier),
+              approvers: tier.approver_uuids.length,
+            },
+          ]
+        : []
+    )
+  );
+}
+
+/** Tipos de operação (alçadas) em que a pessoa aparece, sem repetir: o resumo da lista de Aprovadores. */
+export function approverRuleTypes(rules: ApprovalRule[], userUuid: string): string[] {
+  return [...new Set(approverPlaces(rules, userUuid).map((place) => place.operation_type_uuid))];
 }
 
 /**
- * O que acontece ao finalizar: Simples gera direto (sem aprovação no perfil); dentro da aprovação
- * automática (valor somado no prazo) também; acima dela, vai para a alçada do tipo de operação e da
- * faixa do valor; sem alçada para o tipo, não finaliza (`noRule`).
+ * Caminho ao finalizar a Cotação. `noApprover` (02/12/2026): a faixa tem alçada, mas nenhum aprovador
+ * dela que controla a fazenda da Cotação (e está ativo) pode começar — na dupla aprovação, precisa
+ * ter a cadeia de encarregados. Não finaliza, como `noRule`.
  */
-export function finishDecision(input: {
+export type FinishRoute = 'direct' | 'auto' | 'approval' | 'noRule' | 'noApprover';
+
+export interface FinishDecision {
+  route: FinishRoute;
+  /** Faixa da alçada (em `approval` e `noApprover`). */
+  tierIndex: number;
+  required: number;
+  /** Aprovadores da faixa que valem na fazenda da Cotação (ativos e que controlam a fazenda). */
+  approver_uuids: string[];
+  /** Aprovadores da faixa que ficaram de fora (outra fazenda ou inativos). */
+  excluded_uuids: string[];
+}
+
+/** Entrada da decisão ao finalizar. */
+export interface FinishDecisionInput {
   profile: PurchaseOrderFlowProfile;
+  /** Regra vigente de 02/12/2026: o TOTAL DAS ESCOLHAS feitas ao finalizar (o que vira Ordem). */
   value: number;
   approvedInWindow: number;
   auto: AutoApprovalRule;
   rules: ApprovalRule[];
   operationTypeUuid: string | null | undefined;
-}): FinishDecision {
-  const none = { tierIndex: -1, required: 0, approver_uuids: [] as string[] };
+  /** Fazenda da Cotação: o aprovador só vale nas fazendas que controla. */
+  farmUuid: string | null | undefined;
+  /** Cadastro de Aprovadores (ativo, fazendas e "É encarregado de"). */
+  approvers: Approver[];
+}
+
+/**
+ * O que acontece ao finalizar: Simples gera direto (sem aprovação no perfil); dentro da aprovação
+ * automática (valor somado no prazo) também; acima dela, vai para a alçada do tipo de operação e da
+ * faixa do valor, só com os aprovadores que controlam a fazenda da Cotação; sem alçada para o tipo,
+ * não finaliza (`noRule`); sem aprovador da faixa que possa começar na fazenda, também não
+ * (`noApprover`).
+ */
+export function finishDecision(input: FinishDecisionInput): FinishDecision {
+  const none = { tierIndex: -1, required: 0, approver_uuids: [] as string[], excluded_uuids: [] as string[] };
   if (input.profile === 'simples') return { route: 'direct', ...none };
   if (canAutoApprove(input.value, input.approvedInWindow, input.auto)) return { route: 'auto', ...none };
   const found = approvalTierFor(input.rules, input.operationTypeUuid, input.value);
   if (!found) return { route: 'noRule', ...none };
+  const { eligible, excluded } = eligibleApprovers(found.tier.approver_uuids, input.approvers, input.farmUuid);
+  const required = requiredApprovers(found.tier);
+  // Na dupla aprovação (ou mais), só começa quem tem a cadeia de encarregados acima (regra de 02/12).
+  const canStart = eligible.some((uuid) => hasSupervisorChain(input.approvers, uuid, required - 1));
   return {
-    route: 'approval',
+    route: canStart ? 'approval' : 'noApprover',
     tierIndex: found.tierIndex,
-    required: requiredApprovers(found.tier, input.profile),
-    approver_uuids: found.tier.approver_uuids,
+    required,
+    approver_uuids: eligible,
+    excluded_uuids: excluded,
   };
+}
+
+/** Caminho que o "Finalizar e gerar ordens" mostra (e o servidor aplica). */
+export type FinishPath = 'direct' | 'auto' | 'science' | 'approval' | 'quotes' | 'noRule' | 'noApprover';
+
+export interface FinishPlan {
+  /** Total das escolhas (o valor que vale). */
+  value: number;
+  quote: QuoteRequirement;
+  decision: FinishDecision;
+  /** Vai antes para a ciência do encarregado do solicitante (perfil Completo). */
+  science: boolean;
+  path: FinishPath;
+}
+
+/**
+ * REGRA VIGENTE (02/12/2026): o valor que define a faixa de cotação (mínimo de cotações), a alçada e a
+ * aprovação automática é SEMPRE o total das escolhas feitas ao finalizar (o fornecedor escolhido para
+ * cada item, o que vira Ordem). ~~O melhor preço de cada item (premissa P6-5)~~ só fica como
+ * estimativa no detalhe, antes de finalizar. Sem o mínimo de cotações da faixa do total escolhido, não
+ * finaliza (`quotes`); depois, a decisão da alçada e, no Completo com encarregado, a ciência antes.
+ */
+export function finishPlan(
+  input: FinishDecisionInput & { quoteBands: QuoteBand[]; answered: number; supervisorUuids: string[] }
+): FinishPlan {
+  const quote = quoteRequirement(input.quoteBands, input.value, input.answered, input.profile);
+  const decision = finishDecision(input);
+  const science = decision.route === 'approval' && needsScience(input.profile, input.supervisorUuids);
+  const path: FinishPath =
+    quote.missing > 0
+      ? 'quotes'
+      : decision.route === 'approval'
+        ? science
+          ? 'science'
+          : 'approval'
+        : decision.route;
+  return { value: input.value, quote, decision, science, path };
 }
 
 // ---- aprovação da Cotação -----------------------------------------------------
@@ -254,6 +382,8 @@ export interface ApprovalDecision {
   decision: 'approved' | 'rejected';
   at: string;
   note?: string | null;
+  /** A aprovação veio da ciência do encarregado que também é aprovador da faixa (02/12/2026). */
+  via_science?: boolean;
 }
 
 /** Aprovações dadas, se alguém recusou e se já atingiu o número necessário. */
@@ -269,4 +399,228 @@ export function approvalProgress(
 /** A pessoa pode decidir: está entre os aprovadores da faixa e ainda não decidiu nesta rodada. */
 export function canDecideApproval(approverUuids: string[], decisions: ApprovalDecision[], userUuid: string): boolean {
   return approverUuids.includes(userUuid) && !decisions.some((d) => d.user_uuid === userUuid);
+}
+
+// ---- ordem de aprovação pela hierarquia (regra vigente de 02/12/2026) -----------
+
+/** Vínculo "É encarregado de" de um aprovador (do cadastro de Aprovadores). */
+export interface BossLink {
+  user_uuid: string;
+  supervises: string[];
+}
+
+/**
+ * Hierarquia DENTRO da faixa: para cada aprovador da faixa, os outros aprovadores da faixa de quem ele é
+ * encarregado (vínculo direto). Pessoas fora da faixa não entram (não há ordem "através" delas).
+ */
+function subordinatesInTier(approverUuids: string[], links: BossLink[]): Map<string, string[]> {
+  const members = new Set(approverUuids);
+  return new Map(
+    approverUuids.map((uuid) => [
+      uuid,
+      (links.find((link) => link.user_uuid === uuid)?.supervises ?? []).filter(
+        (other) => other !== uuid && members.has(other)
+      ),
+    ])
+  );
+}
+
+/**
+ * Hierarquia dentro da faixa (02/12/2026): degrau 1 = os aprovadores da faixa que não são encarregados
+ * de nenhum outro aprovador da faixa (os "internos"); degrau seguinte = quem só é encarregado de gente
+ * dos degraus anteriores; e assim por diante. Sem vínculo entre si, mesmo degrau (qualquer ordem).
+ * Vínculo em ciclo (A encarregado de B e B de A): os do ciclo ficam juntos no último degrau. Define
+ * quem está LIBERADO para a 1ª aprovação (`approvalTurn`); a partir da 2ª, aprova o encarregado de quem
+ * aprovou por último.
+ */
+export function approvalStages(approverUuids: string[], links: BossLink[]): string[][] {
+  const subordinates = subordinatesInTier(approverUuids, links);
+  const stages: string[][] = [];
+  const placed = new Set<string>();
+  let remaining = [...approverUuids];
+  while (remaining.length) {
+    const stage = remaining.filter((uuid) => (subordinates.get(uuid) ?? []).every((sub) => placed.has(sub)));
+    const next = stage.length ? stage : remaining; // ciclo: o que sobrou fica junto
+    stages.push(next);
+    next.forEach((uuid) => placed.add(uuid));
+    remaining = remaining.filter((uuid) => !placed.has(uuid));
+  }
+  return stages;
+}
+
+/**
+ * Quem `userUuid` ainda espera: os aprovadores da faixa de quem ele é encarregado (de degraus anteriores
+ * ao dele) e que ainda não aprovaram. O encarregado só decide depois que os "internos" dele na faixa
+ * aprovarem; quem não é encarregado de ninguém na faixa não espera ninguém.
+ */
+export function approvalWaitingFor(
+  approverUuids: string[],
+  links: BossLink[],
+  decisions: ApprovalDecision[],
+  userUuid: string
+): string[] {
+  const stages = approvalStages(approverUuids, links);
+  const stageOf = (uuid: string) => stages.findIndex((stage) => stage.includes(uuid));
+  const mine = stageOf(userUuid);
+  const approved = new Set(decisions.filter((d) => d.decision === 'approved').map((d) => d.user_uuid));
+  return (subordinatesInTier(approverUuids, links).get(userUuid) ?? []).filter(
+    (sub) => stageOf(sub) < mine && !approved.has(sub)
+  );
+}
+
+/** De quem é a vez na rodada de aprovação. */
+export type ApprovalTurn =
+  /** 1ª aprovação: os aprovadores da faixa liberados pela hierarquia (os "internos"). */
+  | { kind: 'tier'; approvers: string[] }
+  /** 2ª em diante (dupla aprovação): o(s) encarregado(s) de quem aprovou por último. */
+  | { kind: 'supervisor'; of: string; approvers: string[] }
+  /** Completa ou recusada. */
+  | { kind: 'done' };
+
+/**
+ * REGRA VIGENTE (02/12/2026, ordem pela hierarquia e dupla aprovação):
+ *   - 1ª aprovação: qualquer aprovador da faixa (que vale na fazenda) LIBERADO — o encarregado de
+ *     outro aprovador da faixa espera por ele (`approvalWaitingFor`); na dupla aprovação, só quem tem
+ *     a cadeia de encarregados acima;
+ *   - faixa de 1 necessário: termina aí (não sobe);
+ *   - 2 ou mais: a 2ª é do ENCARREGADO de quem aprovou primeiro (aprovador ativo, mesmo fora da faixa;
+ *     se não controla a fazenda, a tela avisa e não bloqueia); a 3ª, do encarregado dele; e assim por
+ *     diante. Com mais de um encarregado, qualquer um deles.
+ * ~~Degraus da faixa até a quantidade necessária (qualquer aprovador da faixa no seu degrau)~~:
+ * substituída no mesmo dia pelo refino do dono ("dupla aprovação = o aprovador + o encarregado dele").
+ */
+export function approvalTurn(
+  round: { approver_uuids: string[]; required: number; decisions: ApprovalDecision[] },
+  approvers: Approver[]
+): ApprovalTurn {
+  const progress = approvalProgress(round.decisions, round.required);
+  if (progress.rejected || progress.complete) return { kind: 'done' };
+  const decided = new Set(round.decisions.map((d) => d.user_uuid));
+  const approved = round.decisions.filter((d) => d.decision === 'approved').map((d) => d.user_uuid);
+  // Quantos níveis de encarregado ainda precisam existir acima de quem aprova agora.
+  const levelsAbove = round.required - approved.length - 1;
+  if (approved.length === 0) {
+    return {
+      kind: 'tier',
+      approvers: round.approver_uuids.filter(
+        (uuid) =>
+          !decided.has(uuid) &&
+          approvalWaitingFor(round.approver_uuids, approvers, round.decisions, uuid).length === 0 &&
+          hasSupervisorChain(approvers, uuid, levelsAbove)
+      ),
+    };
+  }
+  const last = approved[approved.length - 1];
+  return {
+    kind: 'supervisor',
+    of: last,
+    approvers: supervisorsOf(approvers, last)
+      .map((boss) => boss.user_uuid)
+      .filter((uuid) => !decided.has(uuid) && hasSupervisorChain(approvers, uuid, levelsAbove, new Set(decided))),
+  };
+}
+
+/** Pode decidir (aprovar ou recusar) AGORA: é a vez dele na rodada (`approvalTurn`). */
+export function canDecideApprovalNow(
+  round: { approver_uuids: string[]; required: number; decisions: ApprovalDecision[] },
+  approvers: Approver[],
+  userUuid: string
+): boolean {
+  const turn = approvalTurn(round, approvers);
+  return turn.kind !== 'done' && turn.approvers.includes(userUuid);
+}
+
+// ---- ciência do encarregado (perfil Completo, 02/12/2026) ---------------------
+
+/**
+ * DECISÃO DO DONO (02/12/2026): a ciência NÃO conta como aprovação. Mesmo que o encarregado do
+ * solicitante também seja aprovador da faixa, depois de "Dar ciência" ele clica "Aprovar" na etapa de
+ * Aprovação (menos atrito: a pessoa sente que aprovou). ~~Em confirmação: a ciência do encarregado que é
+ * aprovador da faixa conta como uma das aprovações (o `auto_promote` do Cerne de hoje).~~ A chave fica
+ * desligada (e testada assim); `acknowledgeRound` só registra a aprovação se alguém a religar.
+ */
+export const SCIENCE_COUNTS_AS_APPROVAL = false;
+
+/**
+ * A Cotação passa pela ciência: perfil Completo e o solicitante tem encarregado (vínculo "É encarregado
+ * de" no cadastro de Aprovadores). Sem encarregado, pula a ciência. Simples e Padrão não têm ciência.
+ */
+export function needsScience(profile: PurchaseOrderFlowProfile, supervisorUuids: string[]): boolean {
+  return profile === 'completo' && supervisorUuids.length > 0;
+}
+
+/** A ciência de `supervisorUuid` conta como aprovação: a chave está ligada e ele é aprovador elegível da faixa. */
+export function scienceCountsAsApproval(
+  supervisorUuid: string,
+  eligibleApproverUuids: string[],
+  enabled: boolean = SCIENCE_COUNTS_AS_APPROVAL
+): boolean {
+  return enabled && eligibleApproverUuids.includes(supervisorUuid);
+}
+
+/** Pode dar ciência (ou devolver): é um dos encarregados do solicitante desta rodada. */
+export function canAcknowledge(supervisorUuids: string[], userUuid: string): boolean {
+  return supervisorUuids.includes(userUuid);
+}
+
+/**
+ * Dar ciência: as decisões da rodada depois dela (com a aprovação do encarregado, quando conta) e se a
+ * aprovação já ficou completa (ex.: faixa de 1 aprovador e o encarregado é o aprovador).
+ */
+export function acknowledgeRound(
+  round: { approver_uuids: string[]; required: number; decisions: ApprovalDecision[] },
+  supervisorUuid: string,
+  at: string,
+  enabled: boolean = SCIENCE_COUNTS_AS_APPROVAL
+): { decisions: ApprovalDecision[]; counted: boolean; complete: boolean } {
+  const counted =
+    scienceCountsAsApproval(supervisorUuid, round.approver_uuids, enabled) &&
+    !round.decisions.some((d) => d.user_uuid === supervisorUuid);
+  const decisions = counted
+    ? [...round.decisions, { user_uuid: supervisorUuid, decision: 'approved' as const, at, via_science: true }]
+    : round.decisions;
+  return { decisions, counted, complete: approvalProgress(decisions, round.required).complete };
+}
+
+// ---- situação da Cotação na aprovação ----------------------------------------
+
+/** Situações gravadas por onde a aprovação passa ("Em análise" sai de "aberta" com respostas). */
+export type ApprovalFlowStatus = 'aberta' | 'aguardando_ciencia' | 'aguardando_aprovacao' | 'finalizada';
+
+export type ApprovalFlowEvent =
+  | { type: 'finish'; route: FinishRoute; science: boolean }
+  | { type: 'acknowledge'; complete: boolean }
+  | { type: 'return' }
+  | { type: 'approve'; complete: boolean }
+  | { type: 'reject' };
+
+/**
+ * Transições da situação (`null` = não muda: a ação não vale nesta situação ou não finaliza):
+ *   aberta ─finalizar→ finalizada (Simples ou aprovação automática)
+ *                    → aguardando_ciencia (alçada + ciência) → aguardando_aprovacao (alçada)
+ *   aguardando_ciencia ─ciência→ aguardando_aprovacao (ou finalizada, se a ciência completou)
+ *                      ─devolver→ aberta (volta a "Em análise")
+ *   aguardando_aprovacao ─aprovar→ aguardando_aprovacao (ou finalizada, com o número necessário)
+ *                        ─recusar→ aberta
+ */
+export function nextApprovalStatus(current: ApprovalFlowStatus, event: ApprovalFlowEvent): ApprovalFlowStatus | null {
+  switch (event.type) {
+    case 'finish':
+      if (current !== 'aberta') return null;
+      if (event.route === 'direct' || event.route === 'auto') return 'finalizada';
+      if (event.route === 'approval') return event.science ? 'aguardando_ciencia' : 'aguardando_aprovacao';
+      return null;
+    case 'acknowledge':
+      if (current !== 'aguardando_ciencia') return null;
+      return event.complete ? 'finalizada' : 'aguardando_aprovacao';
+    case 'return':
+      return current === 'aguardando_ciencia' ? 'aberta' : null;
+    case 'approve':
+      if (current !== 'aguardando_aprovacao') return null;
+      return event.complete ? 'finalizada' : 'aguardando_aprovacao';
+    case 'reject':
+      return current === 'aguardando_aprovacao' ? 'aberta' : null;
+    default:
+      return null;
+  }
 }

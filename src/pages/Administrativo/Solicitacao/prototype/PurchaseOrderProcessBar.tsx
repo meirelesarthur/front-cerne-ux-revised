@@ -133,7 +133,7 @@ export function PurchaseOrderProcessBar({ data }: PurchaseOrderProcessBarProps) 
 
   // Onda 4: convertida em cotação, a Solicitação mostra as etapas da Cotação (o processo segue nela).
   const steps = quotation
-    ? quotationSteps(quotation.status, profile)
+    ? quotationSteps(quotation.status, profile, { scienceSkipped: quotation.science_skipped })
     : purchaseOrderSteps(data.status, profile, data.cancelled_at_step);
 
   return (

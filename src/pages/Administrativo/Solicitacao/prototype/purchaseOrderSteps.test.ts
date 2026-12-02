@@ -67,18 +67,38 @@ describe('etapas da Cotação e da Ordem (Onda 4)', () => {
     expect(shown(quotationSteps('cancelada'))[1]).toBe('cotacao:stopped');
   });
 
-  it('aguardando aprovação fica na Aprovação; no Completo, na Ciência até a 1ª aprovação (Onda 6)', () => {
+  it('aguardando aprovação fica na Aprovação (Onda 6)', () => {
     expect(shown(quotationSteps('aguardando_aprovacao'))).toEqual([
       'pedido:done',
       'cotacao:done',
       'aprovacao:current',
       'compra:todo',
     ]);
-    expect(shown(quotationSteps('aguardando_aprovacao', 'completo'))[2]).toBe('ciencia:current');
-    expect(shown(quotationSteps('aguardando_aprovacao', 'completo', 1)).slice(2, 4)).toEqual([
+  });
+
+  it('Completo: a Ciência é a etapa entre Cotação e Aprovação (fusão com Autorizadores, 02/12)', () => {
+    expect(shown(quotationSteps('aguardando_ciencia', 'completo'))).toEqual([
+      'pedido:done',
+      'cotacao:done',
+      'ciencia:current',
+      'aprovacao:todo',
+      'compra:todo',
+    ]);
+    // Depois da ciência: aprovação, com a ciência feita (não depende mais de quantos aprovaram).
+    expect(shown(quotationSteps('aguardando_aprovacao', 'completo')).slice(2, 4)).toEqual([
       'ciencia:done',
       'aprovacao:current',
     ]);
+  });
+
+  it('Completo sem encarregado do solicitante: a Ciência some da linha', () => {
+    expect(shown(quotationSteps('aguardando_aprovacao', 'completo', { scienceSkipped: true }))).toEqual([
+      'pedido:done',
+      'cotacao:done',
+      'aprovacao:current',
+      'compra:todo',
+    ]);
+    expect(shown(quotationSteps('finalizada', 'completo', { scienceSkipped: true }))).not.toContain('ciencia:done');
   });
 
   it('ordem: em andamento até receber; recebida conclui; cancelada para', () => {

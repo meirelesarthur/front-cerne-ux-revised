@@ -81,7 +81,13 @@ export interface PurchaseOrderPrototypeFields {
    * não virou cotação. ~~Ordens geradas pela Solicitação (`generated_orders`, 26/11)~~: desde a Onda 4 as
    * Ordens nascem da Cotação e aparecem nela, não na Solicitação.
    */
-  converted_quotation?: { uuid: string; code: string; status: QuotationStepStatus } | null;
+  converted_quotation?: {
+    uuid: string;
+    code: string;
+    status: QuotationStepStatus;
+    /** 02/12/2026: Completo sem encarregado do solicitante — a ciência foi pulada. */
+    science_skipped?: boolean;
+  } | null;
 }
 
 /** Campos de protótipo no item. */

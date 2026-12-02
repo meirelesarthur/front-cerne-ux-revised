@@ -31,11 +31,18 @@ import {
   receiptState,
 } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderLines';
 
+import { supervisorsOf } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/approvers';
 import {
+  acknowledgeRound,
   approvalProgress,
   bandRange,
-  canDecideApproval,
+  canAcknowledge,
+  canDecideApprovalNow,
+  type FinishDecisionInput,
   finishDecision,
+  finishPlan,
+  needsScience,
+  nextApprovalStatus,
   quoteRequirement,
 } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters';
 
@@ -46,14 +53,13 @@ import type { PurchaseOrderFlowProfile } from '@/pages/Administrativo/Solicitaca
 import { awardTotal, buildAwardOrders, suggestAward } from '@/pages/Administrativo/Cotacoes/prototype/quotationAward';
 
 import { DEMO_OPERATION, demoOperationGeneratesFinancial, demoOperationRef, demoOperationTypeOf } from './fiscalOperationsDemo';
-import { DEMO_PEOPLE, personName, purchaseParameters, purchaseParametersRoutes } from './purchaseParametersDemo';
+import { DEMO_FARMS, DEMO_PEOPLE, personName, purchaseParameters, purchaseParametersRoutes } from './purchaseParametersDemo';
 
 // Onda 6 (02/12): as pessoas de demonstração moram em `purchaseParametersDemo.ts` (também são os
-// autorizadores das Alçadas de aprovação).
+// aprovadores das Alçadas de aprovação). Desde a fusão com Autorizadores (02/12), as fazendas também
+// (o aprovador só vale nas fazendas que controla).
 const { ME, ANA, JOAO, CARLOS, MARINA } = DEMO_PEOPLE;
-
-const SANTA_RITA = { uuid: '00000000-0000-4000-8000-000000000001', description: 'Fazenda Santa Rita' };
-const BOA_VISTA = { uuid: 'demo-farm-boa-vista', description: 'Fazenda Boa Vista' };
+const { SANTA_RITA, BOA_VISTA } = DEMO_FARMS;
 
 interface DemoSeller {
   uuid: string;
@@ -315,6 +321,8 @@ interface DemoApproval {
 const LEVEL_1 = 'Encarregado';
 const LEVEL_2 = 'Diretoria — acima de R$ 100.000';
 const LEVEL_SCIENCE = 'Ciência do gestor — depois da cotação (perfil Completo)';
+// 02/12 (fusão com Autorizadores): a ciência é do encarregado do solicitante (vínculo "É encarregado de").
+const LEVEL_SUPERVISOR = 'Ciência do encarregado do solicitante (perfil Completo)';
 
 // A ordem do roteiro é a 0012 (fertilizante, compra efetuada, recebimento em 2 cargas).
 const ORDERS: DemoOrder[] = [
@@ -654,7 +662,8 @@ const ORDERS: DemoOrder[] = [
     authorizer: JOAO,
     profile: 'completo',
     buyer: CARLOS,
-    approvals: [{ level: 1, label: LEVEL_SCIENCE, user: MARINA, status: 'pending' }],
+    // 02/12: quem dá a ciência é o encarregado do solicitante (João é encarregado do Usuário UX).
+    approvals: [{ level: 1, label: LEVEL_SUPERVISOR, user: JOAO, status: 'pending' }],
   },
   // Separada da 0013 (Vínculos: origem e derivada).
   {
@@ -706,7 +715,9 @@ const ORDERS: DemoOrder[] = [
       // 27/11: cotação ainda pendente — o link público de exemplo é /orcamento/demo-22-4.
       { provider: 'agrovale', status: 2, total: 0 },
     ],
-    profile: 'padrao',
+    // 02/12 (fusão com Autorizadores): perfil Completo, para o roteiro da ciência do encarregado do
+    // solicitante (João) antes da aprovação da alçada. ~~padrao~~.
+    profile: 'completo',
     buyer: CARLOS,
     parent: 13,
   },
@@ -884,7 +895,9 @@ function detail(o: DemoOrder) {
     // mais as Ordens: cada tela mostra só o passo anterior, e a Cotação mostra as Ordens).
     converted_quotation: (() => {
       const q = quotationOfRequest(o);
-      return q ? { uuid: quotationUuid(q), code: quotationCode(q), status: quotationStatus(q) } : null;
+      return q
+        ? { uuid: quotationUuid(q), code: quotationCode(q), status: quotationStatus(q), science_skipped: !!q.scienceSkipped }
+        : null;
     })(),
   };
 }
@@ -1587,20 +1600,29 @@ interface DemoQuotationEntity {
   /** Onda 5 (02/12): "Cancelar cotação" (só enquanto não finalizada), com a justificativa. */
   cancelledAt?: string;
   cancelNote?: string;
-  /** Onda 6 (02/12): rodada de aprovação em curso (acima da aprovação automática). */
+  /**
+   * Onda 6 (02/12): rodada de aprovação (acima da aprovação automática). Desde a fusão com Autorizadores
+   * (02/12) ela nasce já na "Aguardando ciência" (a alçada que vem depois), mas só se aprova depois dela.
+   */
   approval?: DemoApprovalRound;
-  /** Onda 6: todas as decisões (aprovou / recusou), de todas as rodadas. */
+  /** 02/12 (fusão com Autorizadores): etapa de ciência do encarregado do solicitante (perfil Completo). */
+  science?: DemoScienceStage;
+  /** 02/12: Completo sem encarregado do solicitante — a ciência foi pulada. */
+  scienceSkipped?: boolean;
+  /** Onda 6: todas as decisões (aprovou / recusou; desde 02/12, ciência e devolução), de todas as rodadas. */
   approvalLog?: DemoApprovalEntry[];
   /** Onda 6: finalizada dentro da aprovação automática (entra na soma do prazo). */
   autoApproved?: { value: number; at: string };
 }
 
-/** Onda 6: decisão de um aprovador. */
+/** Onda 6: decisão de um aprovador; 02/12: também a ciência e a devolução do encarregado. */
 interface DemoApprovalEntry {
   user_uuid: string;
-  decision: 'approved' | 'rejected';
+  decision: 'approved' | 'rejected' | 'acknowledged' | 'returned';
   at: string;
   note?: string | null;
+  /** A aprovação veio da ciência do encarregado que também é aprovador da faixa. */
+  via_science?: boolean;
 }
 
 /** Onda 6: rodada de aprovação — a alçada (tipo + faixa), quem pode aprovar, quantos e as Ordens que esperam. */
@@ -1610,9 +1632,20 @@ interface DemoApprovalRound {
   operation_type: { uuid: string; name: string } | null;
   band: { from: number | null; to: number | null };
   required: number;
+  /** 02/12: só os da faixa que controlam a fazenda da Cotação (e estão ativos). */
   approver_uuids: string[];
-  decisions: DemoApprovalEntry[];
+  /** 02/12: os da faixa que ficaram de fora (outra fazenda ou inativos). */
+  excluded_uuids: string[];
+  /** Só aprovações e recusas (`approvalProgress`); ciência e devolução ficam no histórico. */
+  decisions: { user_uuid: string; decision: 'approved' | 'rejected'; at: string; note?: string | null; via_science?: boolean }[];
   orders: Parameters<typeof finishQuotation>[1];
+}
+
+/** 02/12: "Aguardando ciência" — o solicitante e os encarregados dele (qualquer um dá a ciência). */
+interface DemoScienceStage {
+  requested_at: string;
+  requester_uuid: string;
+  supervisor_uuids: string[];
 }
 
 const QUOTATIONS: DemoQuotationEntity[] = [
@@ -1697,8 +1730,10 @@ function quotationMapData(o: DemoOrder) {
 }
 
 /**
- * Valor da Cotação (premissa P6-5): o total da sugestão do "Finalizar e gerar ordens" — o menor preço
- * de cada item, o "melhor de cada item" do mapa. Sem preço por item, o menor total recebido.
+ * ESTIMATIVA do valor da Cotação, só para o detalhe antes de finalizar: o total da sugestão do
+ * "Finalizar e gerar ordens" (o menor preço de cada item). Sem preço por item, o menor total recebido.
+ * Regra vigente de 02/12: ao finalizar, vale o total das escolhas (~~premissa P6-5, o melhor preço de
+ * cada item~~).
  */
 function quotationValue(q: DemoQuotationEntity): number {
   const support = supportOf(q);
@@ -1723,21 +1758,43 @@ function autoApprovedInWindow(): number {
   );
 }
 
+/**
+ * 02/12 (fusão com Autorizadores): o solicitante da Cotação — quem pediu a Solicitação de origem; na
+ * Cotação direta, quem criou a Cotação (o comprador).
+ */
+function requesterOf(q: DemoQuotationEntity): { uuid: string; name: string } {
+  const origin = q.origin ? ORDERS.find((o) => o.n === q.origin) : undefined;
+  return origin?.user ?? q.buyer;
+}
+
+/** Fazenda da Cotação (a do registro de apoio). */
+const farmOf = (q: DemoQuotationEntity) => supportOf(q)?.farm ?? SANTA_RITA;
+
+/** Encarregados ativos do solicitante (vínculo "É encarregado de" do cadastro de Aprovadores). */
+const supervisorUuidsOf = (q: DemoQuotationEntity) =>
+  supervisorsOf(purchaseParameters.approvers(), requesterOf(q).uuid).map((a) => a.user_uuid);
+
 /** O que acontece ao finalizar a Cotação com o valor `value`. */
-function decisionFor(q: DemoQuotationEntity, value: number) {
-  return finishDecision({
+function decisionInput(q: DemoQuotationEntity, value: number): FinishDecisionInput {
+  return {
     profile: profileOf(q),
     value,
     approvedInWindow: autoApprovedInWindow(),
     auto: purchaseParameters.flow().auto_approval,
     rules: purchaseParameters.approvalRules(),
     operationTypeUuid: demoOperationTypeOf(q.operation_uuid)?.uuid,
-  });
+    // 02/12: o aprovador só vale nas fazendas que controla.
+    farmUuid: farmOf(q).uuid,
+    approvers: purchaseParameters.approvers(),
+  };
 }
+
+/** Estimativa do detalhe (antes de finalizar), pelo melhor preço de cada item. */
+const decisionFor = (q: DemoQuotationEntity, value: number) => finishDecision(decisionInput(q, value));
 
 const personRef = (uuid: string) => ({ uuid, name: personName(uuid) });
 
-/** O que a Cotação mostra das parametrizações: a faixa de cotação e a alçada que vai aprovar. */
+/** O que a Cotação mostra das parametrizações: a faixa de cotação, a alçada que vai aprovar e a ciência. */
 function quotationParameters(q: DemoQuotationEntity) {
   const value = quotationValue(q);
   const profile = profileOf(q);
@@ -1747,6 +1804,7 @@ function quotationParameters(q: DemoQuotationEntity) {
   const type = demoOperationTypeOf(q.operation_uuid);
   const rule = purchaseParameters.approvalRules().find((r) => r.operation_type_uuid === type?.uuid);
   const { auto_approval: auto } = purchaseParameters.flow();
+  const supervisors = supervisorUuidsOf(q);
   return {
     value,
     quote: {
@@ -1760,14 +1818,21 @@ function quotationParameters(q: DemoQuotationEntity) {
       band: rule && decision.tierIndex >= 0 ? bandRange(rule.tiers, decision.tierIndex) : null,
       required: decision.required,
       approvers: decision.approver_uuids.map(personRef),
+      excluded: decision.excluded_uuids.map(personRef),
+    },
+    science: {
+      required: needsScience(profile, supervisors),
+      requester: requesterOf(q),
+      supervisors: supervisors.map(personRef),
     },
     auto: { value: auto.value, period: auto.period, counting: auto.counting, used: autoApprovedInWindow() },
   };
 }
 
-/** Rodada de aprovação e histórico de decisões, como a tela lê. */
+/** Rodada de aprovação, etapa de ciência e histórico de decisões, como a tela lê. */
 function quotationApproval(q: DemoQuotationEntity) {
   const round = q.approval;
+  const science = q.science;
   return {
     approval: round
       ? {
@@ -1777,30 +1842,94 @@ function quotationApproval(q: DemoQuotationEntity) {
           band: round.band,
           required: round.required,
           approvers: round.approver_uuids.map(personRef),
+          excluded: round.excluded_uuids.map(personRef),
           decisions: round.decisions.map((d) => ({ ...d, user: personRef(d.user_uuid) })),
           approved: approvalProgress(round.decisions, round.required).approved,
         }
       : null,
+    science: science
+      ? {
+          requested_at: science.requested_at,
+          requester: personRef(science.requester_uuid),
+          supervisors: science.supervisor_uuids.map(personRef),
+        }
+      : null,
+    science_skipped: !!q.scienceSkipped,
     approval_log: (q.approvalLog ?? []).map((d) => ({ ...d, user: personRef(d.user_uuid) })),
   };
+}
+
+/** Aplica a situação nova; com "finalizada", gera as Ordens da rodada. */
+function moveTo(q: DemoQuotationEntity, next: ReturnType<typeof nextApprovalStatus>) {
+  if (!next) return;
+  const round = q.approval;
+  if (next === 'finalizada') {
+    q.approval = undefined;
+    q.science = undefined;
+    if (round) finishQuotation(q, round.orders);
+    return;
+  }
+  if (next === 'aberta') {
+    // Recusa (P6-7) ou devolução da ciência: encerra a rodada; volta a "Em análise" e não gera Ordens.
+    q.approval = undefined;
+    q.science = undefined;
+  }
+  if (next === 'aguardando_aprovacao') q.science = undefined;
+  q.stored = next;
 }
 
 /** "Aprovar como" / "Recusar como": registra; com o número necessário, gera as Ordens; recusa volta à análise. */
 function decideApproval(q: DemoQuotationEntity, userUuid: string, decision: 'approved' | 'rejected', note?: string) {
   const round = q.approval;
-  if (!round || !canDecideApproval(round.approver_uuids, round.decisions, userUuid)) return false;
-  const entry: DemoApprovalEntry = { user_uuid: userUuid, decision, at: new Date().toISOString(), note: note || null };
+  // 02/12: na "Aguardando ciência" ainda não se aprova (a ciência vem antes); e só decide quem está na
+  // vez (`approvalTurn`): a 1ª é de um aprovador liberado da faixa; na dupla aprovação, a 2ª é do
+  // encarregado de quem aprovou primeiro (fora de ordem, recusa).
+  if (
+    q.stored !== 'aguardando_aprovacao' ||
+    !round ||
+    !canDecideApprovalNow(round, purchaseParameters.approvers(), userUuid)
+  ) {
+    return false;
+  }
+  const entry = { user_uuid: userUuid, decision, at: new Date().toISOString(), note: note || null };
   round.decisions.push(entry);
   q.approvalLog = [...(q.approvalLog ?? []), entry];
   const progress = approvalProgress(round.decisions, round.required);
-  if (progress.rejected) {
-    // Premissa P6-7: a recusa encerra a rodada; a Cotação volta a "Em análise" e não gera Ordens.
-    q.approval = undefined;
-    q.stored = 'aberta';
-  } else if (progress.complete) {
-    q.approval = undefined;
-    finishQuotation(q, round.orders);
+  moveTo(
+    q,
+    nextApprovalStatus(q.stored, progress.rejected ? { type: 'reject' } : { type: 'approve', complete: progress.complete })
+  );
+  return true;
+}
+
+/**
+ * 02/12 (fusão com Autorizadores): "Dar ciência como" / "Devolver" do encarregado do solicitante. A
+ * ciência registra no histórico e segue para "Aguardando aprovação". Decisão do dono (02/12): a ciência
+ * NÃO conta como aprovação — o encarregado que também é aprovador da faixa clica "Aprovar" depois
+ * (`acknowledgeRound` com `SCIENCE_COUNTS_AS_APPROVAL` desligada). A devolução (com motivo) volta a
+ * Cotação para "Em análise".
+ */
+function decideScience(q: DemoQuotationEntity, userUuid: string, action: 'acknowledge' | 'return', note?: string) {
+  const science = q.science;
+  const round = q.approval;
+  if (q.stored !== 'aguardando_ciencia' || !science || !round || !canAcknowledge(science.supervisor_uuids, userUuid)) {
+    return false;
   }
+  const at = new Date().toISOString();
+  q.approvalLog = [
+    ...(q.approvalLog ?? []),
+    { user_uuid: userUuid, decision: action === 'acknowledge' ? 'acknowledged' : 'returned', at, note: note || null },
+  ];
+  if (action === 'return') {
+    moveTo(q, nextApprovalStatus(q.stored, { type: 'return' }));
+    return true;
+  }
+  const result = acknowledgeRound(round, userUuid, at);
+  round.decisions = result.decisions;
+  if (result.counted) {
+    q.approvalLog = [...q.approvalLog, { user_uuid: userUuid, decision: 'approved', at, via_science: true }];
+  }
+  moveTo(q, nextApprovalStatus(q.stored, { type: 'acknowledge', complete: result.complete }));
   return true;
 }
 
@@ -1889,6 +2018,7 @@ const quotationEntityRoutes: MockRoute[] = [
       }
       q.stored = 'cancelada';
       q.approval = undefined;
+      q.science = undefined;
       q.cancelledAt = new Date().toISOString();
       q.cancelNote = String(parseBody(body).justify ?? '').trim() || undefined;
       return { body: quotationDetail(q) };
@@ -1922,21 +2052,29 @@ const quotationEntityRoutes: MockRoute[] = [
       if (!orders.some((order) => order.items.length > 0)) {
         return { status: 422, body: null, asError: true, message: 'Escolha o fornecedor de ao menos um item.' };
       }
+      // Regra vigente (02/12): o valor que vale é o TOTAL DAS ESCOLHAS (as Ordens enviadas) — ele define a
+      // faixa de cotação (mínimo de cotações), a alçada e a aprovação automática. ~~Mínimo pela faixa do
+      // melhor preço de cada item~~.
+      const value = Math.round(
+        orders.reduce((sum, order) => sum + order.items.reduce((s, row) => s + row.quantity * row.unitPrice, 0), 0) * 100
+      ) / 100;
+      const supervisors = supervisorUuidsOf(q);
+      const plan = finishPlan({
+        ...decisionInput(q, value),
+        quoteBands: purchaseParameters.quoteBands(),
+        answered: answeredOf(q),
+        supervisorUuids: supervisors,
+      });
       // Onda 6 (02/12): sem o mínimo de cotações respondidas da faixa, a compra não avança.
-      const parameters = quotationParameters(q);
-      if (parameters.quote.missing > 0) {
+      if (plan.path === 'quotes') {
         return {
           status: 422,
           body: null,
           asError: true,
-          message: `Faltam ${parameters.quote.missing} cotação(ões) respondida(s) para a faixa de valor.`,
+          message: `Faltam ${plan.quote.missing} cotação(ões) respondida(s) para a faixa do total escolhido.`,
         };
       }
-      // Valor das Ordens escolhidas: dentro da aprovação automática gera direto; acima, vai para a alçada.
-      const value = Math.round(
-        orders.reduce((sum, order) => sum + order.items.reduce((s, row) => s + row.quantity * row.unitPrice, 0), 0) * 100
-      ) / 100;
-      const decision = decisionFor(q, value);
+      const { decision, science } = plan;
       if (decision.route === 'noRule') {
         const type = demoOperationTypeOf(q.operation_uuid);
         return {
@@ -1946,20 +2084,37 @@ const quotationEntityRoutes: MockRoute[] = [
           message: `Sem alçada de aprovação para o tipo de operação ${type?.name ?? 'da cotação'}.`,
         };
       }
+      // 02/12: a faixa tem alçada, mas nenhum aprovador dela que controla a fazenda pode começar.
+      if (decision.route === 'noApprover') {
+        return {
+          status: 422,
+          body: null,
+          asError: true,
+          message: `Sem aprovadores da alçada na ${farmOf(q).description}: nenhum aprovador da faixa controla a fazenda (na dupla aprovação, com encarregado ativo).`,
+        };
+      }
       if (decision.route === 'approval') {
         const type = demoOperationTypeOf(q.operation_uuid);
         const rule = purchaseParameters.approvalRules().find((r) => r.operation_type_uuid === type?.uuid);
-        q.stored = 'aguardando_aprovacao';
+        const now = new Date().toISOString();
+        // 02/12 (fusão com Autorizadores): no Completo, com encarregado do solicitante, a ciência vem antes.
         q.approval = {
-          requested_at: new Date().toISOString(),
+          requested_at: now,
           value,
           operation_type: type,
           band: rule ? bandRange(rule.tiers, decision.tierIndex) : { from: null, to: null },
           required: decision.required,
           approver_uuids: decision.approver_uuids,
+          excluded_uuids: decision.excluded_uuids,
           decisions: [],
           orders,
         };
+        q.science = science
+          ? { requested_at: now, requester_uuid: requesterOf(q).uuid, supervisor_uuids: supervisors }
+          : undefined;
+        q.scienceSkipped = profileOf(q) === 'completo' && !science;
+        // Aberta ou Em análise (conferido acima): vai para a ciência ou direto para a aprovação.
+        moveTo(q, nextApprovalStatus('aberta', { type: 'finish', route: decision.route, science }));
         return { body: quotationDetail(q) };
       }
       if (decision.route === 'auto') q.autoApproved = { value, at: new Date().toISOString() };
@@ -1983,6 +2138,26 @@ const quotationEntityRoutes: MockRoute[] = [
           String(input.note ?? '').trim() || undefined
         );
         if (!done) return { status: 422, body: null, asError: true, message: 'Aprovação não disponível para esta pessoa.' };
+        return { body: quotationDetail(q) };
+      },
+    })
+  ),
+  // 02/12 (fusão com Autorizadores): ciência do encarregado do solicitante (`acknowledge`) ou devolução
+  // com motivo (`return`): `{ supervisor_uuid, note? }`.
+  ...(['acknowledge', 'return'] as const).map(
+    (action): MockRoute => ({
+      method: 'post',
+      pattern: new RegExp(`^/prototype/quotations/([^/]+)/${action}$`),
+      handler: ({ match, body }) => {
+        const q = quotationByUuid(match[1]);
+        if (!q) return { status: 404, body: null };
+        const input = parseBody(body);
+        const note = String(input.note ?? '').trim() || undefined;
+        if (action === 'return' && !note) {
+          return { status: 422, body: null, asError: true, message: 'Informe o motivo da devolução.' };
+        }
+        const done = decideScience(q, String(input.supervisor_uuid ?? ''), action, note);
+        if (!done) return { status: 422, body: null, asError: true, message: 'Ciência não disponível para esta pessoa.' };
         return { body: quotationDetail(q) };
       },
     })

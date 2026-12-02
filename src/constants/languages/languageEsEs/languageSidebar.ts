@@ -91,6 +91,7 @@ export const languageSidebar: Sidebar = {
     'adm-sup-par': 'Parametrizaciones',
     'adm-sup-flx': 'Flujo de compra',
     'adm-sup-fxc': 'Rangos de cotización',
+    'adm-sup-apr': 'Aprobadores',
     'adm-sup-alc': 'Niveles de aprobación',
     'adm-sup-meu': 'Mis Procesos',
     'adm-sup-sol': 'Solicitudes de compra',

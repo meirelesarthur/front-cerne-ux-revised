@@ -27,8 +27,20 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   Ordens). Exemplo da reunião: até R$ 500, 1; de R$ 500 a R$ 2.000, 3. ~~"Cotação por faixa de valor" dentro da tela
   de fluxo, só com limites fixos e sem gravar~~.
 - **01/12 — Alçadas de aprovação:** por **tipo de operação** (consumo, insumos, imobilizado, serviço…), as faixas de
-  valor, **quem aprova** cada faixa e **quantos aprovadores são necessários** (2 = dupla ciência). Junta com o cadastro
-  de Autorizadores (ver "Junção com Autorizadores").
+  valor, **quem aprova** cada faixa e **quantos aprovadores são necessários** (~~2 = dupla ciência~~). Junta com o
+  cadastro de Autorizadores (ver "Junção com Autorizadores").
+- **02/12 — Fusão com Autorizadores** (detalhe em [aprovadores-e-alcadas-fusao.md](aprovadores-e-alcadas-fusao.md)):
+  os aprovadores vêm da tela nova **Aprovadores** (Suprimentos › Parametrizações; o menu Cadastros Base › Pessoas ›
+  Autorizadores morre) e só valem nas **fazendas que controlam**; a **Ciência** do encarregado do solicitante é etapa
+  própria do perfil Completo, depois da cotação, e **não conta como aprovação**.
+- **02/12 — Dupla aprovação = o aprovador da faixa + o encarregado dele:** a 1ª aprovação é de um aprovador liberado
+  da faixa (quem é encarregado de outro aprovador da faixa espera por ele); a 2ª, do encarregado de quem aprovou
+  primeiro, mesmo fora da faixa; com N, sobe a cadeia. Numa faixa de 2 ou mais, todo aprovador precisa de encarregado
+  vinculado (a tela de Alçadas não salva sem). Faixa de 1 necessário termina na 1ª aprovação.
+- **02/12 — O valor que vale é o total escolhido ao finalizar:** a faixa de cotação (mínimo de cotações), a alçada e a
+  aprovação automática são decididas pelo **total das escolhas** do "Finalizar e gerar ordens" (o fornecedor de cada
+  item, o que vira Ordem). ~~O melhor preço de cada item~~ fica só como estimativa no detalhe da Cotação. Ex.: menor
+  preço soma R$ 48 mil, mas o comprador escolhe um fornecedor mais caro e o total vai a R$ 55 mil → vale R$ 55 mil.
 - **01/12 — Na Cotação:** dentro da aprovação automática, as Ordens nascem direto; acima dela, a Cotação fica
   **"Aguardando aprovação"** com os aprovadores da alçada (tipo da Operação da Cotação + faixa do valor) e as Ordens só
   nascem quando o número necessário aprovar. Detalhe em [cotacao-de-compra.md](cotacao-de-compra.md).
@@ -45,12 +57,16 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - **P6-3 — Faixas:** cada faixa guarda só o limite de cima, **inclusive** ("até R$ 10.000" inclui R$ 10.000); a seguinte
   começa onde ela termina e a última é sempre aberta — por isso não há buraco nem sobreposição. Remover uma faixa junta
   com a de cima. Mínimo de cotações: inteiro de 1 ou mais. As mesmas faixas para todas as operações e fazendas.
-- **P6-4 — Dupla ciência no Completo:** a alçada diz quantos aprovam; no perfil **Completo** são pelo menos 2 quando a
-  faixa tem 2 ou mais aprovadores (o 1º dá a ciência, o 2º aprova; a faixa de etapas mostra Ciência e depois
-  Aprovação). Qualquer ordem entre os aprovadores da faixa. Simples: sem mínimo de cotações e sem aprovação.
-- **P6-5 — Valor da Cotação:** para a faixa de cotação e para o que a tela mostra, é o **melhor preço de cada item** (a
+- ~~**P6-4 — Dupla ciência no Completo:** a alçada diz quantos aprovam; no perfil **Completo** são pelo menos 2 quando
+  a faixa tem 2 ou mais aprovadores (o 1º dá a ciência, o 2º aprova; a faixa de etapas mostra Ciência e depois
+  Aprovação). Qualquer ordem entre os aprovadores da faixa.~~ Substituída em 02/12/2026: a Ciência é etapa própria (o
+  encarregado do solicitante, sem aprovar) e a quantidade é a da faixa, em qualquer perfil; a ordem segue a
+  hierarquia (ver acima). Simples: sem mínimo de cotações e sem aprovação.
+- ~~**P6-5 — Valor da Cotação:** para a faixa de cotação e para o que a tela mostra, é o **melhor preço de cada item** (a
   sugestão do "Finalizar e gerar ordens"; sem preço por item, o menor total recebido). A aprovação automática e a
-  alçada são decididas ao finalizar, pelo **total das Ordens escolhidas**.
+  alçada são decididas ao finalizar, pelo **total das Ordens escolhidas**.~~ Substituída em 02/12/2026 (regra vigente
+  acima): tudo — faixa de cotação, alçada e aprovação automática — pelo **total escolhido** ao finalizar; o melhor
+  preço de cada item é só a estimativa do detalhe ("estimativa; vale o total escolhido ao finalizar").
 - **P6-6 — Aprovação automática:** a soma do prazo conta as Cotações finalizadas sem aprovador (por Cotação). Valor de
   demonstração **R$ 15.000 no mês, período fechado** (~~R$ 10.000, só na tela e sem gravar~~), para a COT-0004
   (~R$ 11 mil) gerar direto e a Cotação da 0022 (~R$ 82 mil) ir para a alçada.
@@ -58,13 +74,19 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   de novo (nova rodada). O histórico guarda todas as decisões, com o motivo.
 - **P6-8 — Sem alçada para o tipo:** a Cotação acima da aprovação automática **não finaliza** e diz qual tipo falta
   cadastrar. Pedem alçada os tipos de **entrada que geram financeiro** (bonificação, não).
-- **P6-9 — Quem decide:** no protótipo, "Aprovar como <pessoa>" para qualquer aprovador da faixa que ainda não decidiu;
-  na API, é o usuário logado, conferido contra a alçada.
-- **P6-10 — Aprovadores de demonstração:** as 5 pessoas fixas do mock (João — Encarregado, Ana — Gerente da fazenda,
-  Marina — Diretoria, Carlos — Comprador, Usuário UX). Não se lê `/request-authorizers` (no modo demonstração ele vem do
-  mock sintético, com nomes aleatórios).
+- **P6-9 — Quem decide:** no protótipo, "Aprovar como <pessoa>" para quem está na vez (02/12: 1ª por um aprovador
+  liberado da faixa; na dupla aprovação, a 2ª pelo encarregado de quem aprovou; ~~qualquer aprovador da faixa que
+  ainda não decidiu~~); na API, é o usuário logado, conferido contra a alçada e a vez.
+- ~~**P6-10 — Aprovadores de demonstração:** as 5 pessoas fixas do mock (João — Encarregado, Ana — Gerente da fazenda,
+  Marina — Diretoria, Carlos — Comprador, Usuário UX).~~ Substituída em 02/12/2026: os aprovadores são os registros da
+  tela Aprovadores (dados de demonstração com CRUD em memória). Não se lê `/request-authorizers` (no modo demonstração
+  ele vem do mock sintético, com nomes aleatórios).
 
 ### Junção com Autorizadores (`cad-pes-aut`) — como fica no produto
+
+**02/12/2026: aplicada no protótipo** — tela Aprovadores e regras em
+[aprovadores-e-alcadas-fusao.md](aprovadores-e-alcadas-fusao.md); a tabela abaixo é a proposta que a originou
+(a condicional foi decidida: substituída pelo tipo de operação da alçada).
 
 O cadastro de Autorizadores (Cadastros › Pessoas, `/cadastros-base/autorizadores`, `RequestAuthorizer` na API) **já
 guarda quem aprova**: `user`, `is_active`, `farms[]` (fazenda e **nível** 1–4), `max_value` (alçada máxima),
@@ -87,6 +109,9 @@ Proposta (a tela de produção **não foi apagada**):
   `/administrativo/ordens-de-compra/parametros`; ~~"Fluxo da ordem de compra"~~), **Faixas de cotação** (`adm-sup-fxc`,
   `/parametros/faixas-de-cotacao`) e **Alçadas de aprovação** (`adm-sup-alc`, `/parametros/alcadas`). Textos do menu e
   das centrais nos 3 idiomas (`languageSidebar.ts`, `languageSidebarDescriptions.ts`).
+- **02/12 (fusão):** item novo **Aprovadores** (`adm-sup-apr`, `/parametros/aprovadores`, antes de Alçadas), com as
+  permissões de `request-authorizers_*`; Cadastros Base › Pessoas › Autorizadores (`cad-pes-aut`) sai do menu e a rota
+  redireciona. Detalhe em [aprovadores-e-alcadas-fusao.md](aprovadores-e-alcadas-fusao.md).
 
 ### Fluxo de compra
 
@@ -94,7 +119,10 @@ Proposta (a tela de produção **não foi apagada**):
   frase da janela). Ao escolher um perfil diferente do gravado, aviso: "Ao salvar, o que está pendente segue no fluxo
   novo: as cotações abertas ou em análise passam ao perfil X."
 - **"Quem aprova"** (tabela do kit): tipo de operação, nível, valor ("Até…", "De… a…", "Acima de…"), quem aprova e
-  "necessários" ("2 de 2"), lido das Alçadas; botão "Abrir as alçadas de aprovação".
+  "necessários" ("2 aprovação(ões)"; ~~"2 de 2"~~, 02/12), lido das Alçadas; botões "Abrir as alçadas de aprovação" e
+  (02/12) "Abrir os aprovadores".
+- **02/12 — Perfil Completo:** "Cotação, ciência do encarregado do solicitante e aprovação" (~~"dupla ciência (ciência
+  e aprovação)"~~) e, no diagrama, "Ciência do encarregado do solicitante depois da cotação…".
 - Saíram ~~"Cotação por faixa de valor"~~ e ~~"Níveis de alçada" (tabela fixa)~~ (e as chaves i18n `quotesTitle`,
   `quotesHint`, `quotesColumn`, `upTo`, `between`, `above`, `noQuote`, `levelsTitle`, `whenColumn`, `levels`,
   `levelWhen`; `upTo`/`between`/`above` foram para `prototype.parameters`).
@@ -111,11 +139,14 @@ Proposta (a tela de produção **não foi apagada**):
 ### Alçadas de aprovação
 
 - Um cartão por alçada: **Tipo de operação** (só os de entrada que geram financeiro, sem repetir), "Remover alçada" e os
-  níveis (`RepeaterList`): limite, **Aprovadores** (seleção múltipla, "Nome — papel") e **Aprovadores necessários**
-  ("2 = dupla ciência"). "Adicionar alçada" pega o primeiro tipo livre.
-- Validação ao salvar: tipo escolhido e sem repetir, faixas válidas, ao menos um aprovador e necessários de 1 ao nº de
-  aprovadores (a mensagem diz alçada e nível). Grava em `PUT /prototype/purchase-parameters/approval-rules`.
-- Bloco "De onde vêm os aprovadores" explica a junção com Autorizadores e abre a tela deles.
+  níveis (`RepeaterList`): limite, **Aprovadores** (seleção múltipla; 02/12: os ativos do cadastro de Aprovadores,
+  ~~"Nome — papel"~~) e **Aprovadores necessários** (~~"2 = dupla ciência"~~; 02/12: "A 1ª é de um aprovador da faixa; a
+  2ª em diante, do encarregado de quem aprovou"). "Adicionar alçada" pega o primeiro tipo livre.
+- Validação ao salvar: tipo escolhido e sem repetir, faixas válidas, ao menos um aprovador e necessários de 1 ou mais
+  (~~até o nº de aprovadores~~, 02/12) — a mensagem diz alçada e nível; e (02/12) **todo aprovador de faixa com 2 ou
+  mais precisa de encarregado vinculado** (mensagem por pessoa e botão "Abrir a ficha de <pessoa>"). Grava em `PUT
+  /prototype/purchase-parameters/approval-rules` (o servidor simulado confere as mesmas regras).
+- Bloco "De onde vêm os aprovadores" abre a tela **Aprovadores** (02/12; ~~Autorizadores~~).
 
 ### Ajuste visual (sobra da Onda 5)
 
@@ -126,7 +157,8 @@ Proposta (a tela de produção **não foi apagada**):
 
 | Peça | Onde |
 |---|---|
-| Regras puras (faixa de um valor, validação das faixas, adicionar/remover, mínimo de cotações, alçada de um valor, quantos aprovam, decisão ao finalizar, progresso da aprovação) | `src/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.ts` (com teste) |
+| Regras puras (faixa de um valor, validação das faixas, adicionar/remover, mínimo de cotações, alçada de um valor, quantos aprovam, decisão ao finalizar, progresso da aprovação; 02/12: plano pelo total escolhido, faixas sem encarregado, vez de aprovar, ciência, transições) | `src/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.ts` (com teste) |
+| Cadastro de Aprovadores (02/12) | `parametrizacoes/approvers.ts` (com teste), `ApproversList.tsx`, `ApproverForm.tsx` |
 | Caminhos, chaves e chamadas; texto de uma faixa | `OrdensCompra/parametrizacoes/purchaseParametersService.ts` |
 | Telas | `OrdensCompra/PurchaseOrderFlowSettings.tsx` (Fluxo de compra), `parametrizacoes/QuoteBandsSettings.tsx`, `parametrizacoes/ApprovalTiersSettings.tsx` |
 | Na Cotação | `Cotacoes/prototype/QuotationApprovalPanel.tsx`, `QuotationEntityDetail.tsx`, `FinishQuotationDialog.tsx`, `quotationEntity.ts`, `quotationEntityRules.ts`; etapas em `Solicitacao/prototype/purchaseOrderSteps.ts` |
@@ -139,11 +171,14 @@ Proposta (a tela de produção **não foi apagada**):
 
 - **Fluxo:** perfil Padrão; aprovação automática R$ 15.000, mensal, período fechado.
 - **Faixas de cotação:** até R$ 10.000 → 1; de R$ 10.000 a R$ 50.000 → 2; acima de R$ 50.000 → 3.
-- **Alçadas:** Compra de insumos — até R$ 10.000: João (1 de 1); até R$ 50.000: João ou Marina (1 de 2); acima:
-  Marina e João (2 de 2). Compra para consumo — até R$ 20.000: João; acima: Ana ou Marina (1 de 2). Serviço tomado —
-  qualquer valor: Ana. Imobilizado e Frete sem alçada.
-- Na Cotação: COT-0002 (R$ 108.800, 2 respondidas) fica bloqueada (exige 3); COT-0004 (R$ 11.112, consumo) gera direto;
-  a Cotação da 0022 (R$ 82.270,50, insumos) pede Marina e João.
+- **Alçadas:** Compra de insumos — até R$ 10.000: João (1); até R$ 50.000: João ou Marina (1; com a Marina
+  encarregada do João, quem aprova é o João); acima: **João, Carlos e Beatriz, 2 aprovações** (02/12; a 2ª do
+  encarregado de quem aprovou: João → Marina, Carlos → Ana; ~~Marina e João (2 de 2)~~). Compra para consumo — até R$
+  20.000: João; acima: Ana ou Marina (1). Serviço tomado — qualquer valor: Ana. Imobilizado e Frete sem alçada.
+- **Aprovadores (02/12):** ver a tabela em [aprovadores-e-alcadas-fusao.md](aprovadores-e-alcadas-fusao.md).
+- Na Cotação: COT-0002 (R$ 108.800, 2 respondidas) não finaliza (o total escolhido exige 3 — 02/12: o "Finalizar" abre e
+  o diálogo bloqueia); COT-0004 (R$ 11.112, consumo) gera direto; a Cotação da 0022 (R$ 82.270,50, insumos; 02/12:
+  perfil Completo) passa pela ciência do João e pede 2 aprovações (João ou Carlos, depois o encarregado de quem aprovou).
 
 ## Como validar
 
@@ -152,13 +187,16 @@ Proposta (a tela de produção **não foi apagada**):
    100.000"; remover a última volta a 3 (a 3ª fica "Acima de R$ 50.000"); limite da faixa 2 menor que o da 1 → "O
    limite da faixa 2 precisa ser maior que o da faixa anterior."; corrigir e salvar → "Parâmetros salvos".
 3. **Alçadas:** as 3 alçadas; "Adicionar alçada" (Compra de imobilizado) e salvar sem aprovador → "Alçada 4, nível 1:
-   escolha ao menos um aprovador."; escolher Marina e salvar → "Parâmetros salvos".
+   escolha ao menos um aprovador."; escolher Marina e salvar → "Parâmetros salvos". (02/12) Compra para consumo, nível 2
+   → necessários 2 → Salvar: "Marina Duarte precisa de um encarregado vinculado…" e "Abrir a ficha de Marina Duarte".
 4. **Fluxo de compra:** "Quem aprova" mostra as 4 alçadas nível por nível (inclusive a nova); escolher "Completo" mostra
-   o aviso "o que está pendente segue no fluxo novo"; sem as seções de cotação por faixa e de níveis fixos.
-5. **Na Cotação:** ver os passos 12 a 14 de [cotacao-de-compra.md](cotacao-de-compra.md) (COT-0002 bloqueada; COT-0004
-   gera direto; COT-0005 da 0022 com dupla aprovação e recusa).
+   o aviso "o que está pendente segue no fluxo novo"; sem as seções de cotação por faixa e de níveis fixos. (02/12) O
+   Completo diz "Ciência do encarregado do solicitante depois da cotação".
+5. **Na Cotação:** ver os passos 12 a 14 de [cotacao-de-compra.md](cotacao-de-compra.md) (COT-0002 bloqueada no diálogo;
+   COT-0004 gera direto; COT-0005 da 0022 com ciência, dupla aprovação pelo encarregado e recusa).
 6. **OC-0030:** a etiqueta "Bonificação" em azul claro.
-7. Passos 2 a 6 conferidos no navegador em 02/12/2026 (a troca de perfil foi conferida só até o aviso, sem salvar).
+7. Passos 2 a 6 conferidos no navegador em 02/12/2026 (a troca de perfil foi conferida só até o aviso, sem salvar). Em
+   02/12 (fusão): o bloqueio do passo 3, o texto do Completo e o passo 14 da Cotação conferidos de novo.
 8. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao/prototype`.
 
 ## A fazer
@@ -169,10 +207,13 @@ Proposta (a tela de produção **não foi apagada**):
 - [ ] **Backend:** parâmetros do fluxo por fazenda (perfil e aprovação automática), faixas de cotação e alçadas
       (tipo de operação × faixa × aprovadores × necessários), com histórico de alteração.
 - [ ] **Backend:** aplicar o perfil novo ao que está pendente (P6-2) e a soma da aprovação automática no prazo.
-- [ ] **Backend/Front:** a junção com Autorizadores (tabela acima): aprovadores = autorizadores ativos da fazenda;
-      `max_value`, `level` e `number_quotes` deixam o autorizador.
-- [ ] **Front:** ao portar, ler os aprovadores de `GET /request-authorizers` (só ativos, da fazenda) no lugar da lista
-      fixa do mock.
+- [x] **Front (protótipo, 02/12):** a junção com Autorizadores — tela Aprovadores, aprovadores só nas fazendas que
+      controlam, Ciência como etapa, dupla aprovação pelo encarregado, valor pelo total escolhido (ver
+      [aprovadores-e-alcadas-fusao.md](aprovadores-e-alcadas-fusao.md)).
+- [ ] **Backend:** a junção com Autorizadores (tabela acima): aprovadores = autorizadores ativos da fazenda;
+      `max_value`, `level` e `number_quotes` deixam o autorizador; vez de aprovar pela cadeia de encarregados.
+- [ ] **Front:** ao portar, ler os aprovadores de `GET /request-authorizers` (só ativos, da fazenda) no lugar dos dados
+      de demonstração.
 
 ### Pendências de decisão
 
@@ -180,12 +221,14 @@ Proposta (a tela de produção **não foi apagada**):
    Recomendação: escolher a fazenda no topo da tela (a fazenda ativa do cabeçalho) e gravar por fazenda.
 2. **Faixas de cotação por tipo de operação ou por fazenda?** Hoje valem para tudo. Recomendação: manter globais na
    primeira versão.
-3. **Ordem dos aprovadores e recusa.** Hoje qualquer ordem e uma recusa encerra a rodada. Alternativa: aprovação em
-   sequência (nível a nível). Recomendação: manter qualquer ordem e recusa única.
-4. **Condição por tipo de chamado do Autorizador** (`is_conditional`/`rules`): substituir pelo tipo de operação da
-   alçada? Recomendação: sim, depois de conferir se algum cliente usa a condição hoje.
-5. **Valor da Cotação para a faixa** (P6-5): o melhor de cada item ou o menor total de quem cotou tudo. Recomendação:
-   o melhor de cada item (é o que o "Finalizar" sugere).
+3. ~~**Ordem dos aprovadores e recusa.** Hoje qualquer ordem e uma recusa encerra a rodada. Alternativa: aprovação em
+   sequência (nível a nível). Recomendação: manter qualquer ordem e recusa única.~~ Decidida em 02/12: a ordem segue a
+   hierarquia e a dupla aprovação é o aprovador + o encarregado dele; recusa única mantida.
+4. ~~**Condição por tipo de chamado do Autorizador** (`is_conditional`/`rules`): substituir pelo tipo de operação da
+   alçada? Recomendação: sim, depois de conferir se algum cliente usa a condição hoje.~~ Decidida em 02/12: substituída.
+5. ~~**Valor da Cotação para a faixa** (P6-5): o melhor de cada item ou o menor total de quem cotou tudo.
+   Recomendação: o melhor de cada item (é o que o "Finalizar" sugere).~~ Decidida em 02/12: o total escolhido ao
+   finalizar.
 6. **Ordem avulsa e alçada.** A avulsa não passa por aprovação no protótipo. Decidir se a avulsa acima da aprovação
    automática também pede a alçada.
 
@@ -194,3 +237,4 @@ Proposta (a tela de produção **não foi apagada**):
 | Data | Commit | O que mudou |
 |---|---|---|
 | 02/12/2026 | (commit da Onda 6) | Doc criado: grupo Parametrizações (Fluxo de compra, Faixas de cotação, Alçadas de aprovação), regras ligadas na Cotação, junção com Autorizadores, premissas P6-1 a P6-10 |
+| 02/12/2026 | (commit da fusão) | Fusão com Autorizadores: tela Aprovadores, aprovadores do cadastro (só ativos, só nas fazendas que controlam), Ciência como etapa do Completo (não aprova), dupla aprovação = aprovador + encarregado (validação nas Alçadas), valor pelo total escolhido ao finalizar; P6-4, P6-5 e P6-10 substituídas; pendências 3 a 5 decididas |

@@ -78,9 +78,16 @@ export interface QuotationEntity extends QuotationEntitySummary {
   orders: QuotationGeneratedOrder[];
   /** Onda 6 (02/12/2026): faixa de cotação e alçada que valem para esta Cotação. */
   parameters?: QuotationParameters;
-  /** Onda 6: rodada de aprovação em curso ("Aguardando aprovação"). */
+  /**
+   * Onda 6: rodada de aprovação ("Aguardando aprovação"). Desde a fusão com Autorizadores (02/12/2026)
+   * ela já existe na "Aguardando ciência" (a alçada que vem depois), mas só se aprova depois da ciência.
+   */
   approval?: QuotationApprovalRound | null;
-  /** Onda 6: todas as decisões dos aprovadores (de todas as rodadas). */
+  /** 02/12/2026: etapa de ciência do encarregado do solicitante ("Aguardando ciência", perfil Completo). */
+  science?: QuotationScienceStage | null;
+  /** 02/12/2026: Completo sem encarregado do solicitante — a ciência foi pulada (some da linha de etapas). */
+  science_skipped?: boolean;
+  /** Onda 6: todas as decisões (de todas as rodadas); desde 02/12, também ciência e devolução. */
   approval_log?: QuotationApprovalEntry[];
 }
 
@@ -98,17 +105,31 @@ export interface QuotationParameters {
     operation_type: NamedRef | null;
     band: BandRef | null;
     required: number;
+    /** Aprovadores da faixa que valem na fazenda da Cotação (ativos e que controlam a fazenda). */
     approvers: PersonRef[];
+    /** 02/12/2026: aprovadores da faixa que não valem aqui (outra fazenda ou inativos). */
+    excluded: PersonRef[];
   };
+  /**
+   * 02/12/2026: ciência do encarregado — o solicitante (na Cotação direta, quem a criou), os encarregados
+   * dele e se a Cotação passa pela ciência (perfil Completo com encarregado).
+   */
+  science: { required: boolean; requester: PersonRef | null; supervisors: PersonRef[] };
   auto: AutoApprovalRule & { used: number };
 }
 
 export interface QuotationApprovalEntry {
   user_uuid: string;
   user: PersonRef;
-  decision: 'approved' | 'rejected';
+  /** Aprovou, recusou e, desde 02/12/2026, deu ciência ou devolveu (encarregado). */
+  decision: 'approved' | 'rejected' | 'acknowledged' | 'returned';
   at: string;
   note?: string | null;
+  /**
+   * A aprovação veio da ciência do encarregado. Desde a decisão do dono de 02/12/2026 a ciência não conta
+   * como aprovação (`SCIENCE_COUNTS_AS_APPROVAL` desligada): não acontece com a regra vigente.
+   */
+  via_science?: boolean;
 }
 
 export interface QuotationApprovalRound {
@@ -118,8 +139,20 @@ export interface QuotationApprovalRound {
   band: BandRef;
   required: number;
   approvers: PersonRef[];
-  decisions: QuotationApprovalEntry[];
+  /** 02/12/2026: aprovadores da faixa que não valem na fazenda da Cotação. */
+  excluded?: PersonRef[];
+  /** Só aprovações e recusas desta rodada (ciência e devolução ficam no histórico). */
+  decisions: (Omit<QuotationApprovalEntry, 'decision'> & { decision: 'approved' | 'rejected' })[];
   approved: number;
+}
+
+/** 02/12/2026: "Aguardando ciência" — o solicitante e quem pode dar a ciência (a ciência não aprova). */
+export interface QuotationScienceStage {
+  requested_at: string;
+  /** Solicitante (na Cotação direta, quem criou a Cotação). */
+  requester: PersonRef;
+  /** Encarregados do solicitante (vínculo "É encarregado de" do cadastro de Aprovadores). */
+  supervisors: PersonRef[];
 }
 
 export const quotationEntityQueryKey = {
@@ -179,6 +212,24 @@ export async function decideQuotationApproval(
 ): Promise<QuotationEntity> {
   const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/${action}`, {
     approver_uuid: approverUuid,
+    note: note ?? null,
+  });
+  return data.data;
+}
+
+/**
+ * 02/12/2026 (fusão com Autorizadores): o encarregado do solicitante dá ciência (a Cotação segue para
+ * "Aguardando aprovação") ou devolve com motivo (volta para "Em análise"). No protótipo, quem age é
+ * escolhido na tela ("Dar ciência como <pessoa>"); na API, é quem está logado.
+ */
+export async function decideQuotationScience(
+  uuid: string,
+  action: 'acknowledge' | 'return',
+  supervisorUuid: string,
+  note?: string
+): Promise<QuotationEntity> {
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/${action}`, {
+    supervisor_uuid: supervisorUuid,
     note: note ?? null,
   });
   return data.data;

@@ -305,6 +305,9 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   'adm-sup-par': { anyOf: PURCHASE_ORDER_PERMISSIONS },
   'adm-sup-fxc': { anyOf: PURCHASE_ORDER_PERMISSIONS },
   'adm-sup-alc': { anyOf: PURCHASE_ORDER_PERMISSIONS },
+  // Protótipo (fusão com Autorizadores, 02/12/2026): Aprovadores é o cadastro de Autorizadores no
+  // lugar novo, então leva a permissão dele (`request-authorizers_view`); nenhuma permissão nova.
+  'adm-sup-apr': { permission: 'request-authorizers_view' },
   // Rejeitados/Cancelados: `rejected-requests_view`, igual ao legado (tela Blade
   // `rejected-requests`, papel próprio) e ao que `GET /request-purchases/rejected`
   // passou a exigir (T-081-API-03). Supera o GAP-UX-CPS-01 (execução 036), que

@@ -11,6 +11,12 @@
 // (Simples ou dentro da aprovação automática) ou vai para a alçada ("Enviar para
 // aprovação"; a Cotação fica "Aguardando aprovação" e as Ordens nascem quando o
 // número necessário de aprovadores aprovar). Sem alçada para o tipo, não finaliza.
+// Fusão com Autorizadores (02/12/2026): só contam os aprovadores da faixa que
+// controlam a fazenda da Cotação (sem quem possa começar, não finaliza); no
+// perfil Completo, com encarregado do solicitante, a Cotação vai antes para
+// "Aguardando ciência". Regra vigente de 02/12: o valor que vale é o TOTAL DAS
+// ESCOLHAS (`finishPlan`) — define a faixa de cotação (mínimo), a alçada e a
+// aprovação automática, recalculados a cada troca de fornecedor.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
@@ -31,8 +37,14 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import { fetchQuotationMap } from '../../Solicitacao/prototype/QuotationMapDialog';
 import { buildQuotationMap } from '../../Solicitacao/prototype/quotationMap';
 import { purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
-import { finishDecision } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
-import { fetchApprovalRules, purchaseParametersQueryKey } from '../../OrdensCompra/parametrizacoes/purchaseParametersService';
+import { bandRange, finishPlan } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
+import {
+  bandLabel,
+  fetchApprovalRules,
+  fetchApprovers,
+  fetchQuoteBands,
+  purchaseParametersQueryKey,
+} from '../../OrdensCompra/parametrizacoes/purchaseParametersService';
 
 import {
   type AwardChoices,
@@ -56,9 +68,13 @@ interface FinishQuotationDialogProps {
   onDone?: () => void;
 }
 
+const money = (value: number) => formatCurrencyBRL(value);
+
 export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: FinishQuotationDialogProps) {
   const { languageGB } = useLanguage();
-  const text = languageGB.requestPurchases.requestPurchase.form.prototype.quotationEntity;
+  const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
+  const text = proto.quotationEntity;
+  const templates = { ...proto.parameters, any: proto.parameters.anyValue };
   const queryClient = useQueryClient();
   const [choices, setChoices] = useState<AwardChoices>({});
   const [tried, setTried] = useState(false);
@@ -89,26 +105,67 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
     queryFn: fetchApprovalRules,
     enabled: isOpen,
   });
+  // 02/12: o aprovador só vale nas fazendas que controla (cadastro de Aprovadores).
+  const { data: approvers = [] } = useQuery({
+    queryKey: purchaseParametersQueryKey.approvers,
+    queryFn: fetchApprovers,
+    enabled: isOpen,
+  });
+  const { data: quoteBands = [] } = useQuery({
+    queryKey: purchaseParametersQueryKey.quoteBands,
+    queryFn: fetchQuoteBands,
+    enabled: isOpen,
+  });
+  // Regra vigente (02/12): vale o TOTAL DAS ESCOLHAS — ele define a faixa de cotação (mínimo), a alçada
+  // e a aprovação automática; recalcula a cada troca de fornecedor. Mesma regra do servidor.
   const parameters = quotation.parameters;
-  const decision = parameters
-    ? finishDecision({
+  const plan = parameters
+    ? finishPlan({
         profile: quotation.flow_profile,
         value: awardTotal(orders),
         approvedInWindow: parameters.auto.used,
         auto: parameters.auto,
         rules,
         operationTypeUuid: parameters.approval.operation_type?.uuid,
+        farmUuid: quotation.farm.uuid,
+        approvers,
+        quoteBands,
+        answered: quotation.answered,
+        supervisorUuids: parameters.science.supervisors.map((p) => p.uuid),
       })
     : null;
-  const routeText = decision
-    ? text.finishRoutes[decision.route]
-        .replace('{required}', String(decision.required))
-        .replace('{count}', String(decision.approver_uuids.length))
+  const decision = plan?.decision ?? null;
+  const blocked = plan?.path === 'quotes' || plan?.path === 'noRule' || plan?.path === 'noApprover';
+  const quoteBandText = plan
+    ? plan.quote.required === 0
+      ? text.quoteNoMinimum
+      : text.finishChosenBand
+          .replace('{band}', plan.quote.bandIndex >= 0 ? bandLabel(bandRange(quoteBands, plan.quote.bandIndex), templates, money) : '—')
+          .replace('{required}', String(plan.quote.required))
+          .replace('{answered}', String(quotation.answered))
+    : '';
+  const routeTemplate = plan
+    ? {
+        direct: text.finishRoutes.direct,
+        auto: text.finishRoutes.auto,
+        science: text.finishScience,
+        approval: text.finishRoutes.approval,
+        quotes: text.finishQuotes,
+        noRule: text.finishRoutes.noRule,
+        noApprover: text.finishRoutes.noApprover,
+      }[plan.path]
+    : '';
+  const routeText = plan
+    ? routeTemplate
+        .replace('{names}', (parameters?.science.supervisors ?? []).map((p) => p.name).join(', '))
+        .replace('{required}', String(plan.path === 'quotes' ? plan.quote.required : plan.decision.required))
+        .replace('{missing}', String(plan.quote.missing))
+        .replace('{band}', plan.quote.bandIndex >= 0 ? bandLabel(bandRange(quoteBands, plan.quote.bandIndex), templates, money) : '—')
     : '';
 
   async function confirm() {
     setTried(true);
-    if (error || decision?.route === 'noRule') return;
+    if (error || blocked) return;
     setBusy(true);
     try {
       const result = await finishQuotation(quotation.uuid, orders);
@@ -117,6 +174,10 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list }),
       ]);
       onClose();
+      if (result.status === 'aguardando_ciencia') {
+        toaster.success({ title: text.finishSentToScience });
+        return;
+      }
       if (result.status === 'aguardando_aprovacao') {
         toaster.success({
           title: text.finishSentToApproval.replace('{required}', String(result.approval?.required ?? 0)),
@@ -210,7 +271,7 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
             type="button"
             onClick={confirm}
             loading={busy}
-            disabled={busy || !map || decision?.route === 'noRule'}
+            disabled={busy || !map || blocked}
           />
         </Flex>
       }
@@ -241,9 +302,13 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
               px={4}
               py={3}
               borderRadius="lg"
-              bg={decision?.route === 'noRule' ? 'feedBack.warn' : 'secondary'}
-              color={decision?.route === 'noRule' ? 'feedBack.warnMain' : 'green.700'}
+              bg={blocked ? 'feedBack.warn' : 'secondary'}
+              color={blocked ? 'feedBack.warnMain' : 'green.700'}
             >
+              {/* 02/12: faixa de cotação e caminho pelo TOTAL ESCOLHIDO (recalcula a cada troca). */}
+              <Text fontSize="sm" mb={1}>
+                {quoteBandText}
+              </Text>
               <Text fontSize="sm" fontWeight="medium">
                 {routeText}
               </Text>

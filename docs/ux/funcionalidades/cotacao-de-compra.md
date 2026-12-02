@@ -25,16 +25,30 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - **01/12 — A Operação é obrigatória na Cotação** (a mesma Operação dos documentos fiscais, Onda 2) e vai para as
   Ordens.
 - **01/12 — Situação:** Aberta (aguardando as respostas), Em análise (ao menos um fornecedor respondeu), **Aguardando
+  ciência** (02/12, perfil Completo: o encarregado do solicitante dá ciência antes da alçada), **Aguardando
   aprovação** (Onda 6: finalizada acima da aprovação automática, espera a alçada), Finalizada (gerou as Ordens) e
   Cancelada.
-- **01/12 (Onda 6, 02/12) — Sem o mínimo de cotações, a compra não avança:** "Finalizar e gerar ordens" só habilita
-  quando o nº de cotações **respondidas** atinge o mínimo da **faixa de cotação** do valor da Cotação (tela Faixas de
-  cotação). Perfil Simples: sem mínimo (cotação automática).
+- **01/12 (Onda 6, 02/12) — Sem o mínimo de cotações, a compra não avança:** a Cotação não gera as Ordens enquanto o nº
+  de cotações **respondidas** não atinge o mínimo da **faixa de cotação** ~~do valor da Cotação~~ **do total escolhido ao
+  finalizar** (regra vigente de 02/12; o diálogo "Finalizar e gerar ordens" bloqueia e diz quantas faltam). Perfil
+  Simples: sem mínimo (cotação automática).
+- **02/12 — O valor que vale é o total escolhido ao finalizar:** o total das escolhas (o fornecedor de cada item, o que
+  vira Ordem) define a faixa de cotação, a alçada e a aprovação automática, recalculados a cada troca no diálogo.
+  ~~O melhor preço de cada item~~ fica só como **estimativa** no bloco do detalhe ("estimativa; vale o total escolhido
+  ao finalizar").
 - **01/12 (Onda 6, 02/12) — Aprovação por alçada:** ao finalizar, dentro da **aprovação automática** (valor + prazo +
   contagem, Fluxo de compra) as Ordens nascem direto; acima dela a Cotação fica **"Aguardando aprovação"** com os
-  aprovadores da **alçada** do tipo da Operação e da faixa do valor, e as Ordens só nascem quando o **número necessário**
-  aprovar (2 = dupla ciência). Uma recusa devolve a Cotação para "Em análise". Sem alçada para o tipo, não finaliza.
-  Regras em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md).
+  aprovadores da **alçada** do tipo da Operação e da faixa do valor — **só os que controlam a fazenda da Cotação**
+  (02/12) — e as Ordens só nascem quando o **número necessário** aprovar (~~2 = dupla ciência~~). Uma recusa devolve a
+  Cotação para "Em análise". Sem alçada para o tipo, ou sem aprovador da faixa que possa começar na fazenda, não
+  finaliza. Regras em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md).
+- **02/12 — Ciência do encarregado (perfil Completo), etapa própria:** acima da aprovação automática, a Cotação vai
+  primeiro para "Aguardando ciência" com os encarregados do solicitante (na Cotação direta, quem a criou); "Dar
+  ciência" segue para a aprovação, "Devolver" (com motivo) volta para Em análise; sem encarregado, pula. **A ciência não
+  conta como aprovação.** Detalhe em [aprovadores-e-alcadas-fusao.md](aprovadores-e-alcadas-fusao.md).
+- **02/12 — Vez de aprovar:** a 1ª aprovação é de um aprovador liberado da faixa (quem é encarregado de outro aprovador
+  da faixa espera por ele); com 2 ou mais, a 2ª é do encarregado de quem aprovou primeiro (mesmo fora da faixa; se ele
+  não controla a fazenda, aviso sem bloquear), e assim por diante.
 - **Premissa (02/12, Onda 5) — Cancelar cotação:** só enquanto não Finalizada (Aberta ou Em análise), com
   justificativa obrigatória; a Cotação fica Cancelada, não gera Ordens e não volta (sem "reabrir" no protótipo). A
   Solicitação de origem continua "Convertida em cotação".
@@ -42,7 +56,8 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   senha e o mapa de cotações.
 - **Premissa (pendência 1) — Perfil Simples:** a Cotação existe e é automática — um fornecedor, sem link e sem mínimo,
   com o valor da Solicitação — e já gera a Ordem no "Aceitar e cotar".
-- **Premissa — Completo:** dupla ciência **depois** da cotação: Pedido → Cotação → Ciência → Aprovação → Ordem.
+- **Premissa — Completo:** dupla ciência **depois** da cotação: Pedido → Cotação → Ciência → Aprovação → Ordem. (02/12:
+  confirmada — a Ciência é do encarregado do solicitante e é a etapa de verdade entre Cotação e Aprovação.)
 
 ## O que mudou
 
@@ -98,20 +113,32 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 ### Faixa de cotação, alçada e aprovação (Onda 6, 02/12)
 
 - **Bloco "Faixa de cotação e alçada"** no detalhe (Aberta ou Em análise), com os botões "Faixas de cotação" e "Alçadas
-  de aprovação": **valor da Cotação** (o melhor preço de cada item, a sugestão do "Finalizar"), a **faixa de cotação**
-  ("Acima de R$ 50.000,00: exige 3 — 2 respondida(s)") e **quem aprova** (aprovação automática com o limite e o já
-  usado no prazo; a alçada "Compra de insumos · Acima de R$ 50.000,00: 2 de 2 — Marina Duarte, João Batista Lima"; ou
-  "sem alçada"). Faltando cotações, um aviso diz quantas faltam e o "Finalizar e gerar ordens" fica desabilitado.
-- **Finalizar e gerar ordens:** embaixo do total, o caminho pelo total escolhido — "gera direto" (Simples ou dentro da
-  aprovação automática) ou "fica Aguardando aprovação (N de M aprovadores)", com o botão **"Enviar para aprovação"**;
-  sem alçada para o tipo, o botão fica desabilitado. Mesma regra no servidor simulado (`finishDecision`).
-- **Aguardando aprovação:** faixa de etapas na Aprovação (no Completo, na Ciência até a 1ª aprovação); bloco
-  **"Aprovação da alçada"** com a alçada, o valor e a tabela dos aprovadores (decisão e quando) e, para quem ainda não
-  decidiu, **"Aprovar como <pessoa>"** e **"Recusar"** (com motivo). Com o número necessário, as Ordens nascem e a
-  Cotação fica Finalizada; a recusa devolve a "Em análise". **"Histórico de aprovações"**: quem aprovou ou recusou,
-  quando e o parecer (todas as rodadas). "Cancelar cotação" continua disponível enquanto aguarda.
-- Rotas simuladas: `POST /prototype/quotations/{uuid}/approve` e `/reject` (`{ approver_uuid, note }`); o detalhe traz
-  `parameters`, `approval` e `approval_log`.
+  de aprovação": **valor da Cotação (estimativa)** (o melhor preço de cada item; 02/12: "vale o total escolhido ao
+  finalizar"), a **faixa de cotação** ("Acima de R$ 50.000,00: exige 3 — 2 respondida(s)"), a **ciência** (02/12) e
+  **quem aprova** (aprovação automática com o limite e o já usado no prazo; a alçada "Compra de insumos · Acima de R$
+  50.000,00: 2 aprovação(ões) — aprovadores da faixa nesta fazenda: João Batista Lima, Carlos Menezes" e "Não aprovam
+  nesta fazenda: Beatriz Lemos"; ~~"2 de 2 — Marina Duarte, João Batista Lima"~~; ou "sem alçada"). Faltando cotações,
+  um aviso diz quantas faltam **pela estimativa**. ~~E o "Finalizar e gerar ordens" fica desabilitado~~ (02/12: o
+  "Finalizar" abre com ao menos uma resposta e o diálogo bloqueia pelo total escolhido).
+- **Finalizar e gerar ordens:** embaixo do total, a **faixa de cotação do total escolhido** (02/12) e o caminho pelo
+  total escolhido — "gera direto" (Simples ou dentro da aprovação automática), "vai primeiro para Aguardando ciência
+  (…) e depois para Aguardando aprovação" (Completo com encarregado, 02/12) ou "fica Aguardando aprovação (N
+  aprovação(ões) da alçada)" (~~N de M aprovadores~~), com o botão **"Enviar para aprovação"**; faltando cotações, sem
+  alçada ou sem aprovador na fazenda, o botão fica desabilitado. Recalcula a cada troca de fornecedor. Mesma regra no
+  servidor simulado (`finishPlan`).
+- **Aguardando ciência (02/12):** faixa de etapas na Ciência; bloco **"Ciência do encarregado"** com os encarregados do
+  solicitante, **"Dar ciência como <pessoa>"** e **"Devolver"** (motivo; volta para Em análise).
+- **Aguardando aprovação:** faixa de etapas na Aprovação (~~no Completo, na Ciência até a 1ª aprovação~~; 02/12: a Ciência
+  já foi feita ou, sem encarregado, some da faixa); bloco **"Aprovação da alçada"** com a alçada, o valor e a tabela dos
+  aprovadores (decisão e quando) e, **para quem está na vez** (02/12; ~~para quem ainda não decidiu~~), **"Aprovar como
+  <pessoa>"** e **"Recusar"** (com motivo); quem espera mostra "Aguardando <nome>"; na dupla aprovação, "Agora: 2ª
+  aprovação, de <encarregado> (encarregado de <quem aprovou>)". Com o número necessário, as Ordens nascem e a Cotação
+  fica Finalizada; a recusa devolve a "Em análise". **"Histórico de ciência e aprovações"** (~~"Histórico de
+  aprovações"~~): quem deu ciência, devolveu, aprovou ou recusou, quando e o parecer (todas as rodadas). "Cancelar
+  cotação" continua disponível enquanto aguarda.
+- Rotas simuladas: `POST /prototype/quotations/{uuid}/approve` e `/reject` (`{ approver_uuid, note }`; 02/12: fora da
+  vez, 422); 02/12: `/acknowledge` e `/return` (`{ supervisor_uuid, note }`); o detalhe traz `parameters` (+ `science`
+  e `approval.excluded`), `approval`, `science`, `science_skipped` e `approval_log`.
 
 ### Na Solicitação
 
@@ -142,7 +169,7 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | Peça | Onde |
 |---|---|
 | Regras puras (situação, filtros, contagem, Cotação direta; Onda 6: "Aguardando aprovação" e o mínimo no `canFinishQuotation`) | `src/pages/Administrativo/Cotacoes/prototype/quotationEntityRules.ts` (com teste) |
-| Faixa de cotação, alçada e aprovação (Onda 6) | `Cotacoes/prototype/QuotationApprovalPanel.tsx` (`QuotationParametersBlock`, `QuotationApprovalRound`); regras `OrdensCompra/parametrizacoes/purchaseParameters.ts` (com teste) |
+| Faixa de cotação, alçada e aprovação (Onda 6; 02/12: ciência, vez de aprovar, total escolhido) | `Cotacoes/prototype/QuotationApprovalPanel.tsx` (`QuotationParametersBlock`, `QuotationScienceStage`, `QuotationApprovalRound`); regras `OrdensCompra/parametrizacoes/purchaseParameters.ts` e `approvers.ts` (com teste) |
 | Escolha do vencedor por item e Ordens com o preço cotado | `Cotacoes/prototype/quotationAward.ts` (com teste; reaproveita `buildGenerateOrdersPayload`) |
 | Tipos, caminhos e chamadas | `Cotacoes/prototype/quotationEntity.ts` |
 | Telas | `Cotacoes/prototype/QuotationEntityList.tsx`, `QuotationNewForm.tsx`, `QuotationEntityDetail.tsx` (+ "Cancelar cotação", Onda 5), `FinishQuotationDialog.tsx` |
@@ -192,15 +219,21 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
     conferido no navegador em 02/12). Pela regra de filtro, a COT-0003 sai de "Em andamento" e fica em "Todas". A
     COT-0001 (Finalizada) não tem o botão.
 11. **Coluna Tipo (Onda 5):** tela única → Rejeitadas: a 0018 (Emergencial) aparece como "Produto".
-12. **Mínimo de cotações (Onda 6):** COT-0002 (R$ 108.800,00, 2 de 2): "Acima de R$ 50.000,00: exige 3", aviso "Faltam 1"
-    e "Finalizar e gerar ordens" desabilitado.
+12. **Mínimo de cotações (Onda 6):** COT-0002 (R$ 108.800,00, 2 de 2): "Acima de R$ 50.000,00: exige 3", aviso "Pela
+    estimativa, faltam 1" ~~e "Finalizar e gerar ordens" desabilitado~~; 02/12: "Finalizar e gerar ordens" abre e o
+    diálogo diz "Faltam 1 cotação(ões) respondida(s) para a faixa do total escolhido…", com o envio desabilitado.
 13. **Gera direto (Onda 6):** COT-0004 (R$ 11.112,00, faixa "De R$ 10.000 a R$ 50.000: exige 2", 2 respondidas) →
     "Finalizar" diz "Dentro da aprovação automática" (até R$ 15.000 no mês) → "Gerar 2 ordem(ns)" → Finalizada.
-14. **Aprovação por alçada (Onda 6):** 0022 → "Aceitar e cotar" com "Compra de sementes" → COT-0005 (R$ 82.270,50, exige
-    3, 4 respondidas; "Compra de insumos · Acima de R$ 50.000,00: 2 de 2") → "Enviar para aprovação" → "Aguardando
-    aprovação" (etapa Aprovação) → "Aprovar como Marina Duarte" (1 de 2) → "Aprovar como João Batista Lima" → 3 Ordens
-    e Finalizada; o histórico mostra as duas aprovações com data e hora. Recusar (com motivo) devolve a "Em análise",
-    com o motivo no histórico. Conferido no navegador em 02/12.
+14. **Aprovação por alçada (Onda 6; 02/12 com a fusão):** 0022 (perfil Completo desde 02/12) → "Aceitar e cotar" com
+    "Compra de sementes" → COT-0005 (R$ 82.270,50, exige 3, 4 respondidas; ciência do João; aprovadores João e Carlos;
+    Beatriz fora da fazenda) → "Finalizar": trocar o adubo para "Sem ordem" recalcula (R$ 46.030,50, outra faixa, 1
+    aprovação); voltar → "Enviar para aprovação" → **"Aguardando ciência"** (etapa Ciência) → "Dar ciência como João
+    Batista Lima" → "Aguardando aprovação" 0 de 2 → "Aprovar como João Batista Lima" → "Agora: 2ª aprovação, de Marina
+    Duarte (encarregado de João Batista Lima)" → "Aprovar como Marina Duarte" → 3 Ordens e Finalizada; o histórico mostra
+    a ciência e as duas aprovações. Variante: aprovando primeiro como Carlos, a 2ª é da Ana, com o aviso de que ela não
+    controla a Fazenda Santa Rita. "Devolver" na ciência e "Recusar" na aprovação (com motivo) devolvem a "Em análise",
+    com o motivo no histórico. ~~"Aprovar como Marina Duarte" (1 de 2) → "Aprovar como João Batista Lima"~~ (Padrão, 2 de
+    2). Conferido no navegador em 02/12 (roteiro, recálculo, devolver e a variante do Carlos).
 15. Testes: `npx vitest run src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao/prototype src/pages/Administrativo/OrdensCompra`.
 
 ## A fazer
@@ -216,6 +249,10 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
       automática, a aprovação por alçada (dupla ciência no Completo) antes de gerar as Ordens.
 - [ ] **Backend:** situação "Aguardando aprovação" na Cotação, rodada de aprovação (alçada, aprovadores, quantos), decisões
       com quem e quando, e o aprovador sendo o usuário logado (no protótipo, "Aprovar como").
+- [x] **Front (protótipo, 02/12):** "Aguardando ciência" (encarregado do solicitante, Completo), aprovadores só da fazenda
+      da Cotação, vez de aprovar pela hierarquia e dupla aprovação pelo encarregado, valor pelo total escolhido.
+- [ ] **Backend:** situação "Aguardando ciência", ciência e devolução com quem e quando, vez de aprovar pela cadeia de
+      encarregados, valor da faixa e da alçada pelo total das Ordens escolhidas.
 - [x] **Front (Onda 5, 02/12):** aba "Origem" na Ordem, Operação por item (ver o doc da Ordem).
 - [x] **Front (Onda 5, 02/12):** "Adicionar fornecedor" grava nos dados de demonstração com o protótipo ligado.
 - [ ] **Front:** editar o prazo de resposta e remover fornecedor depois de criada a Cotação.
@@ -223,8 +260,9 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 ### Pendências de decisão
 
 - Se "Convertida em cotação" é uma situação nova da Solicitação na API (no protótipo é a 9 com rótulo próprio).
-- A leitura de "dupla ciência depois da cotação" (Ciência do gestor + Aprovação) e se ela pede dois aprovadores
-  distintos.
+- ~~A leitura de "dupla ciência depois da cotação" (Ciência do gestor + Aprovação) e se ela pede dois aprovadores
+  distintos.~~ Decidida em 02/12: ciência do encarregado do solicitante (não aprova) + aprovação da alçada; a dupla
+  aprovação é o aprovador da faixa + o encarregado dele.
 - Se, no Simples, a Cotação automática deve gerar a Ordem na hora (como no protótipo) ou esperar o comprador confirmar.
 - Se a Solicitação convertida pode ser reaberta (no protótipo, não: o processo segue na Cotação).
 
@@ -235,3 +273,4 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 02/12/2026 | (commit da Onda 4) | Doc criado com a Onda 4: Cotação como entidade e tela própria (lista, nova direta, detalhe, finalizar e gerar ordens), "Aceitar e cotar" na Solicitação, origem da Ordem, etapas por perfil e dados de demonstração |
 | 02/12/2026 | (commit da Onda 6) | Onda 6: mínimo de cotações respondidas pela faixa de valor; "Aguardando aprovação" com os aprovadores da alçada (tipo da Operação + faixa), "Aprovar como"/"Recusar" e histórico; bloco "Faixa de cotação e alçada"; o "Finalizar" diz o caminho (direto ou aprovação) |
 | 02/12/2026 | (commit da Onda 5) | Onda 5 (sobras da Onda 4): "Cancelar cotação" com justificativa; "Adicionar fornecedor" gravando nos dados de demonstração; coluna Tipo das listas antigas e da Autorização com Produto/Serviço (`RequestTypeBadge`); a Ordem mostra a Cotação na aba "Origem" |
+| 02/12/2026 | (commit da fusão) | Fusão com Autorizadores: "Aguardando ciência" (encarregado do solicitante, Completo; não aprova), Ciência como etapa de verdade, aprovadores só da fazenda da Cotação, vez de aprovar (hierarquia e dupla aprovação pelo encarregado), valor pelo total escolhido ao finalizar (estimativa no detalhe), "Finalizar" decidido no diálogo; 0022 no perfil Completo |

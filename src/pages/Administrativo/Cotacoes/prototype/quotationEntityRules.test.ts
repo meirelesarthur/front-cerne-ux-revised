@@ -150,3 +150,17 @@ describe('aguardando aprovação e mínimo de cotações (Onda 6)', () => {
     expect(canFinishQuotation({ status: 'em_analise', answered: 1, required_quotes: 0 })).toBe(true);
   });
 });
+
+describe('aguardando ciência (fusão com Autorizadores, 02/12)', () => {
+  it('a situação gravada fica, conta como em andamento e pode ser cancelada', () => {
+    expect(quotationStatusOf('aguardando_ciencia', 4)).toBe('aguardando_ciencia');
+    expect(canCancelQuotation({ status: 'aguardando_ciencia' })).toBe(true);
+    expect(filterQuotations([{ ...base, status: 'aguardando_ciencia' }], { view: 'andamento', origin: 'todas', search: '' })).toHaveLength(1);
+    expect(legacyRequestStatusOf('aguardando_ciencia')).toBe(4);
+    expect(quotationStatusColor('aguardando_ciencia')).toBe('teal.600');
+  });
+
+  it('não finaliza de novo enquanto aguarda a ciência', () => {
+    expect(canFinishQuotation({ status: 'aguardando_ciencia', answered: 4 })).toBe(false);
+  });
+});

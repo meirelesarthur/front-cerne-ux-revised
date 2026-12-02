@@ -351,12 +351,19 @@ export const menuModules: NavModule[] = [
             path: '/cadastros-base/usuarios',
             icon: 'user-check',
           },
-          {
-            id: 'cad-pes-aut',
-            label: 'Autorizadores',
-            path: '/cadastros-base/autorizadores',
-            icon: 'shield-check',
-          },
+          // Protótipo (fusão com as Parametrizações, decisão do dono de 02/12/2026; não portar enquanto a
+          // API não existir): com ele ligado, "Autorizadores" sai do menu — o lugar novo é Suprimentos ›
+          // Parametrizações › Aprovadores (`adm-sup-apr`), e a rota antiga redireciona para lá.
+          ...(PURCHASE_ORDER_PROTOTYPE
+            ? []
+            : [
+                {
+                  id: 'cad-pes-aut',
+                  label: 'Autorizadores',
+                  path: '/cadastros-base/autorizadores',
+                  icon: 'shield-check' as IconName,
+                },
+              ]),
           {
             id: 'cad-pes-afi',
             label: 'Afiliados',
@@ -853,6 +860,14 @@ export const menuModules: NavModule[] = [
                           label: 'Faixas de cotação',
                           path: '/administrativo/ordens-de-compra/parametros/faixas-de-cotacao',
                           icon: 'list-checks' as IconName,
+                        },
+                        // 02/12/2026 (fusão com Autorizadores): quem aprova, em quais fazendas e de
+                        // quem é encarregado; substitui Cadastros Base › Pessoas › Autorizadores.
+                        {
+                          id: 'adm-sup-apr',
+                          label: 'Aprovadores',
+                          path: '/administrativo/ordens-de-compra/parametros/aprovadores',
+                          icon: 'user-check' as IconName,
                         },
                         {
                           id: 'adm-sup-alc',
