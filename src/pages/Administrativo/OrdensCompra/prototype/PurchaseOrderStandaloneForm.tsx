@@ -5,9 +5,13 @@
 // cadastro de Operações; no lugar da categoria e da marcação, reunião de
 // 01/12/2026), previsão de entrega da ordem, os itens (descrição, quantidade inteira e
 // valor unitário) e, opcionais, a ENTREGA (frete, local, transportadora,
-// descarga) e o PAGAMENTO (condição, parcelas iguais a partir do 1º
-// vencimento, despesas de frete/seguro/outras). Regra em `standaloneOrder.ts` (com teste). Ao salvar, abre o
+// descarga) e o PAGAMENTO (condição, parcelas a partir do 1º vencimento,
+// despesas de frete/seguro/outras). Regra em `standaloneOrder.ts` (com teste). Ao salvar, abre o
 // detalhe da Ordem. Rota `/administrativo/ordens-de-compra/ordens/nova`.
+// Onda 5 (02/12/2026): Operação por item (padrão = a da Ordem) e "Adicionar
+// bonificação" (o mesmo produto em outra linha, com a operação de bonificação:
+// fora do total financeiro e das parcelas); parcelas em TABELA editável com a
+// conferência "soma × total" (`StandaloneInstallmentsTable`), no lugar da frase de prévia.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -23,6 +27,7 @@ import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { RepeaterList } from '@/components/ui/RepeaterList';
+import { StatusTag } from '@/components/ui/StatusTag';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { toaster } from '@/components/ui/toaster';
 
@@ -43,16 +48,31 @@ import {
   purchaseOrderEntityQueryKey,
 } from './purchaseOrderEntity';
 import {
-  buildInstallments,
   buildStandaloneOrderPayload,
   emptyStandaloneOrder,
+  type GeneratesFinancial,
+  isBonusItem,
   newStandaloneItem,
   type StandaloneOrderForm,
   type StandaloneOrderItemForm,
-  standaloneOrderPayable,
+  type StandalonePaymentForm,
+  standaloneInstallments,
+  standaloneInstallmentsCheck,
+  standaloneOrderBonusTotal,
   standaloneOrderTotal,
   validateStandaloneOrder,
 } from './standaloneOrder';
+import { StandaloneInstallmentsTable } from './StandaloneInstallmentsTable';
+
+/** Mudar o nº de parcelas, o 1º vencimento, o intervalo ou as despesas gera as parcelas de novo. */
+const INSTALLMENT_GENERATORS: (keyof StandalonePaymentForm)[] = [
+  'installments',
+  'first_due',
+  'interval_days',
+  'freight',
+  'insurance',
+  'other',
+];
 
 export default function PurchaseOrderStandaloneForm() {
   const { languageGB } = useLanguage();
@@ -77,24 +97,34 @@ export default function PurchaseOrderStandaloneForm() {
     queryFn: () => listOperationOptions('entrada'),
   });
   const operationOptions = (operations ?? []).map((o) => ({ label: o.name, value: o.uuid }));
+  // Onda 5: o Tipo da operação diz se a linha gera financeiro (bonificação não gera).
+  const generatesFinancial: GeneratesFinancial = (uuid) =>
+    (operations ?? []).find((o) => o.uuid === uuid)?.generates_financial !== false;
+  // "Adicionar bonificação" já vem com a primeira operação que não gera financeiro.
+  const bonusOperation = (operations ?? []).find((o) => o.generates_financial === false)?.uuid ?? null;
 
   const freightOptions = [
     { label: proto.delivery.cif, value: 'CIF' },
     { label: proto.delivery.fob, value: 'FOB' },
   ];
 
-  const error = validateStandaloneOrder(form);
-  const installments = buildInstallments(
-    standaloneOrderPayable(form),
-    form.payment.installments ?? 0,
-    form.payment.first_due,
-    form.payment.interval_days ?? 30
-  );
+  const error = validateStandaloneOrder(form, generatesFinancial);
+  const installments = standaloneInstallments(form, generatesFinancial);
+  const installmentsCheck = standaloneInstallmentsCheck(form, generatesFinancial);
+  const bonusTotal = standaloneOrderBonusTotal(form, generatesFinancial);
   const set = (patch: Partial<StandaloneOrderForm>) => setForm((current) => ({ ...current, ...patch }));
   const setDelivery = (patch: Partial<StandaloneOrderForm['delivery']>) =>
     setForm((current) => ({ ...current, delivery: { ...current.delivery, ...patch } }));
   const setPayment = (patch: Partial<StandaloneOrderForm['payment']>) =>
-    setForm((current) => ({ ...current, payment: { ...current.payment, ...patch } }));
+    setForm((current) => {
+      const regenerate = INSTALLMENT_GENERATORS.some((key) => key in patch);
+      return { ...current, payment: { ...current.payment, ...patch, ...(regenerate ? { rows: null } : {}) } };
+    });
+  // Bonificação do mesmo produto: nova linha com a descrição da última linha preenchida.
+  const addBonus = () => {
+    const last = [...form.items].reverse().find((item) => item.description.trim());
+    set({ items: [...form.items, newStandaloneItem({ description: last?.description ?? '', operation_uuid: bonusOperation })] });
+  };
   const setItem = (key: string, patch: Partial<StandaloneOrderItemForm>) =>
     setForm((current) => ({
       ...current,
@@ -106,7 +136,7 @@ export default function PurchaseOrderStandaloneForm() {
     if (error) return;
     setBusy(true);
     try {
-      const created = await createStandaloneOrder(buildStandaloneOrderPayload(form));
+      const created = await createStandaloneOrder(buildStandaloneOrderPayload(form, generatesFinancial));
       await queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list });
       toaster.success({ title: text.created.replace('{code}', created.code) });
       navigate(purchaseOrderEntityPath(created.uuid));
@@ -183,40 +213,69 @@ export default function PurchaseOrderStandaloneForm() {
           onRemove={(index) => set({ items: form.items.filter((_, i) => i !== index) })}
           addLabel={text.addItem}
           removeLabel={text.removeItem}
+          align="start"
           renderRow={(index) => {
             const item = form.items[index];
+            const bonus = isBonusItem(form, item, generatesFinancial);
             return (
-              <SimpleGrid columns={{ base: 1, md: 3 }} gap={4} w="full">
-                <Input
-                  name={`item_description_${item.key}`}
-                  label={text.item}
-                  value={item.description}
-                  onChange={(event) => setItem(item.key, { description: event.target.value })}
-                  isRequired
-                />
-                <NumberInput
-                  name={`item_quantity_${item.key}`}
-                  label={text.quantity}
-                  value={item.quantity}
-                  onValueChange={(q) => setItem(item.key, { quantity: q })}
-                  min={0}
-                />
-                <MaskedInput
-                  kind="currency"
-                  name={`item_price_${item.key}`}
-                  label={text.unitPrice}
-                  value={item.unit_price}
-                  onValueChange={(v) => setItem(item.key, { unit_price: v })}
-                  min={0}
-                />
-              </SimpleGrid>
+              <Box w="full">
+                <SimpleGrid columns={{ base: 1, md: 4 }} gap={4} w="full">
+                  <Input
+                    name={`item_description_${item.key}`}
+                    label={text.item}
+                    value={item.description}
+                    onChange={(event) => setItem(item.key, { description: event.target.value })}
+                    isRequired
+                  />
+                  <NumberInput
+                    name={`item_quantity_${item.key}`}
+                    label={text.quantity}
+                    value={item.quantity}
+                    onValueChange={(q) => setItem(item.key, { quantity: q })}
+                    min={0}
+                  />
+                  <MaskedInput
+                    kind="currency"
+                    name={`item_price_${item.key}`}
+                    label={text.unitPrice}
+                    value={item.unit_price}
+                    onValueChange={(v) => setItem(item.key, { unit_price: v })}
+                    min={0}
+                  />
+                  {/* Onda 5: Operação da linha; vazio = a mesma da ordem. */}
+                  <Select
+                    name={`item_operation_${item.key}`}
+                    label={text.itemOperation}
+                    placeholder={text.itemOperationSame}
+                    options={operationOptions}
+                    value={operationOptions.find((o) => o.value === item.operation_uuid) ?? null}
+                    onChange={(option) => setItem(item.key, { operation_uuid: option?.value ?? null })}
+                  />
+                </SimpleGrid>
+                {bonus && (
+                  <Flex gap={2} align="center" mt={2} wrap="wrap">
+                    <StatusTag size="sm" label={text.bonusTag} color="blue.600" />
+                    <Text fontSize="sm" color="fg.muted">
+                      {text.bonusHint}
+                    </Text>
+                  </Flex>
+                )}
+              </Box>
             );
           }}
         />
-        <Flex justify="flex-end" mt={4}>
-          <Text fontWeight="semibold">
-            {text.total}: {formatCurrencyBRL(standaloneOrderTotal(form))}
-          </Text>
+        <Flex justify="space-between" align="center" mt={4} gap={4} wrap="wrap">
+          <Button title={text.addBonus} variant="outline" size="sm" type="button" onClick={addBonus} disabled={!bonusOperation} />
+          <Flex direction="column" align="flex-end">
+            <Text fontWeight="semibold">
+              {text.financialTotal}: {formatCurrencyBRL(standaloneOrderTotal(form, generatesFinancial))}
+            </Text>
+            {bonusTotal > 0 && (
+              <Text fontSize="sm" color="fg.muted">
+                {text.bonusTotal}: {formatCurrencyBRL(bonusTotal)}
+              </Text>
+            )}
+          </Flex>
         </Flex>
       </Box>
 
@@ -322,13 +381,15 @@ export default function PurchaseOrderStandaloneForm() {
             min={0}
           />
         </SimpleGrid>
-        {form.payment.condition.trim() && installments.length > 0 && (
-          <Text fontSize="sm" fontWeight="semibold" mt={4}>
-            {text.installmentsPreview
-              .replace('{count}', String(installments.length))
-              .replace('{value}', formatCurrencyBRL(installments[0].value))
-              .replace('{total}', formatCurrencyBRL(standaloneOrderPayable(form)))}
-          </Text>
+        {/* Onda 5: parcelas em tabela (vencimento e valor editáveis), com a conferência × total. */}
+        {form.payment.condition.trim() && (
+          <StandaloneInstallmentsTable
+            rows={installments}
+            edited={!!form.payment.rows}
+            check={installmentsCheck}
+            onChange={(rows) => setForm((current) => ({ ...current, payment: { ...current.payment, rows } }))}
+            onRecalculate={() => setForm((current) => ({ ...current, payment: { ...current.payment, rows: null } }))}
+          />
         )}
       </Box>
     </FormContainer>

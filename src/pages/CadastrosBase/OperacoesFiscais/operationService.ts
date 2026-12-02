@@ -126,6 +126,11 @@ export interface OperationOption {
   name: string;
   /** Nome do Tipo de operação, para a pessoa conferir no seletor. */
   operation_type: string | null;
+  /**
+   * O Tipo da operação gera financeiro? (Onda 5, 02/12/2026: a linha de bonificação da Ordem de compra
+   * não entra no total financeiro nem nas parcelas). Ausente = gera.
+   */
+  generates_financial?: boolean;
 }
 
 /** Operações ativas; com `direction`, só as do tipo com essa direção (a Ordem de compra pede `entrada`). */

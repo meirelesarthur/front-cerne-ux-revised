@@ -61,6 +61,7 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { DeniedRequestsModal } from '@/components/Suprimentos/DeniedRequestsModal';
 import { emergencyRowHighlight } from '@/components/Suprimentos/emergencyRow';
+import { RequestTypeBadge } from '@/components/Suprimentos/RequestTypeBadge';
 import { canSlaReport, openSlaReport } from '@/components/Suprimentos/slaReport';
 import { StepBackDialog } from '@/components/Suprimentos/StepBackDialog';
 import {
@@ -112,7 +113,6 @@ import { useEmbeddedList } from '@/components/EmbeddedList';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import { isDeliveryLate, type PurchaseOrderPrototypeFields } from './prototype/prototypeFields';
-import { itemKindOfType } from './prototype/requestItemKind';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { useListSearch } from '@/hooks/useListSearch';
@@ -272,16 +272,8 @@ export default function SolicitacaoList() {
         header: PURCHASE_ORDER_PROTOTYPE
           ? languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.label
           : languageGB.requestPurchases.requestPurchase.list.table.type,
-        cell: ({ row }) => {
-          const kind = PURCHASE_ORDER_PROTOTYPE ? itemKindOfType(row.original.type) : null;
-          return (
-            <Badge colorPalette="gray" variant="subtle" py={1} px={3}>
-              {kind
-                ? languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.names[kind]
-                : row.original.type_label}
-            </Badge>
-          );
-        },
+        // Onda 5: a mesma etiqueta das outras listas (fonte única, `RequestTypeBadge`).
+        cell: ({ row }) => <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} />,
         meta: {
           ...styleColumTable.sm,
           gridLabel: PURCHASE_ORDER_PROTOTYPE

@@ -26,6 +26,9 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   Ordens.
 - **01/12 — Situação:** Aberta (aguardando as respostas), Em análise (ao menos um fornecedor respondeu), Finalizada
   (gerou as Ordens) e Cancelada.
+- **Premissa (02/12, Onda 5) — Cancelar cotação:** só enquanto não Finalizada (Aberta ou Em análise), com
+  justificativa obrigatória; a Cotação fica Cancelada, não gera Ordens e não volta (sem "reabrir" no protótipo). A
+  Solicitação de origem continua "Convertida em cotação".
 - **01/12 — Envio e mapa ficam na Cotação:** "Enviar" por fornecedor (WhatsApp ou e-mail, Onda 3), o link público com
   senha e o mapa de cotações.
 - **Premissa (pendência 1) — Perfil Simples:** a Cotação existe e é automática — um fornecedor, sem link e sem mínimo,
@@ -64,7 +67,16 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - Abas: **Fornecedores e respostas** (a mesma aba de cotações da Solicitação, com o "Enviar" da Onda 3, o mapa de
   cotações e o comparativo; sem "Enviar para autorização"), **Itens** e **Ordens de compra geradas** (código com link,
   fornecedor, itens, total e situação; e "Itens em ordem": cotado, em ordem, sem ordem).
-- Rodapé: **Finalizar e gerar ordens** (Aberta ou Em análise com ao menos uma resposta).
+- Rodapé: **Finalizar e gerar ordens** (Aberta ou Em análise com ao menos uma resposta) e, desde a Onda 5 (02/12),
+  **Cancelar cotação** (Aberta ou Em análise): diálogo com justificativa obrigatória (`PrototypeJustifyDialog`); a
+  Cotação fica Cancelada, os botões somem, o "Adicionar fornecedor" some da aba e o motivo aparece em "Dados da
+  cotação". Regra `canCancelQuotation` (com teste); rota simulada `POST /prototype/quotations/{uuid}/cancel`.
+- **Adicionar fornecedor (Onda 5, 02/12):** com o protótipo ligado, o botão da aba abre
+  `Solicitacao/prototype/AddQuotationProviderDialog.tsx` — só os fornecedores de demonstração que ainda não estão na
+  cotação — e **grava nos dados de demonstração** (`POST /request-purchases/{uuid}/prototype/add-provider`; o
+  fornecedor entra "Aguardando" e os contadores de convidados atualizam). ~~Chamava a API real e não gravava na
+  demonstração.~~ Sem o protótipo, continua o diálogo da API (`RequestQuotationFormDialog`). Vale também na aba
+  Cotações da Solicitação.
 
 ### Finalizar e gerar ordens
 
@@ -85,7 +97,17 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 ### Na Ordem de compra
 
 - Origem "Gerada a partir da cotação COT-xxxx" (link) ou "Ordem avulsa"; coluna **Cotação** na lista e origem "Da
-  cotação" / "Avulsas". Etapas do perfil no topo (a avulsa não tem a faixa). A aba "Origem" é da Onda 5.
+  cotação" / "Avulsas". Etapas do perfil no topo (a avulsa não tem a faixa). **Onda 5 (02/12):** a origem saiu do topo
+  e virou a aba **"Origem"**, a última (depois de Notas fiscais), com o código (link), a data e o comprador da
+  Cotação. Detalhe em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md).
+
+### Coluna Tipo das listas antigas (Onda 5, sobra da Onda 4)
+
+- Com o protótipo ligado, a coluna **Tipo** de Meus processos, Cotações (a lista antiga), Compras, Rejeitados e
+  Recebimentos e o campo Tipo do bloco de informações da Autorização mostram **Produto** ou **Serviço** (mesma regra da
+  Solicitação, `requestItemKind.ts` → `requestTypeLabel`, com teste); Reembolso, Adiantamento e Despesa fixa seguem com
+  o próprio nome. Fonte única: `components/Suprimentos/RequestTypeBadge.tsx` (também usado pela lista de
+  Solicitações). Sem o protótipo, o rótulo da API, como antes.
 
 ### Arquivos
 
@@ -94,7 +116,9 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | Regras puras (situação, filtros, contagem, Cotação direta) | `src/pages/Administrativo/Cotacoes/prototype/quotationEntityRules.ts` (com teste) |
 | Escolha do vencedor por item e Ordens com o preço cotado | `Cotacoes/prototype/quotationAward.ts` (com teste; reaproveita `buildGenerateOrdersPayload`) |
 | Tipos, caminhos e chamadas | `Cotacoes/prototype/quotationEntity.ts` |
-| Telas | `Cotacoes/prototype/QuotationEntityList.tsx`, `QuotationNewForm.tsx`, `QuotationEntityDetail.tsx`, `FinishQuotationDialog.tsx` |
+| Telas | `Cotacoes/prototype/QuotationEntityList.tsx`, `QuotationNewForm.tsx`, `QuotationEntityDetail.tsx` (+ "Cancelar cotação", Onda 5), `FinishQuotationDialog.tsx` |
+| Adicionar fornecedor no protótipo (Onda 5) | `Solicitacao/prototype/AddQuotationProviderDialog.tsx`, `prototypeActions.ts` (`addPrototypeQuotationProvider`), `RequestQuotationTab.tsx` |
+| Coluna Tipo (Onda 5) | `components/Suprimentos/RequestTypeBadge.tsx`; regra `Solicitacao/prototype/requestItemKind.ts` (`requestTypeLabel`, com teste) |
 | Solicitação | `Solicitacao/prototype/AcceptAndQuoteDialog.tsx`, `ConvertedQuotationCard.tsx`, `PrototypeOrderActions.tsx`, `PurchaseOrderProcessBar.tsx` (`ProcessStepsBar`, `ProcessParty`, `CodeLink`) |
 | Etapas por perfil | `Solicitacao/prototype/purchaseOrderSteps.ts` (`quotationSteps`, `orderSteps`, com teste) |
 | Ordem | `OrdensCompra/prototype/purchaseOrderEntity.ts` (`quotation`), `PurchaseOrderEntityList.tsx`, `PurchaseOrderEntityDetail.tsx` |
@@ -131,7 +155,15 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 7. **Perfil Simples:** Solicitação **0015** → "Aceitar e cotar" pede Operação e um fornecedor → a Cotação já vem
    Finalizada (etapas Pedido → Cotação → Ordem) com uma Ordem ao preço da Solicitação.
 8. Tela única de Solicitações: o seletor de visões não tem "Em compra" nem "Recebimento".
-9. Testes: `npx vitest run src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao/prototype src/pages/Administrativo/OrdensCompra`.
+9. **Adicionar fornecedor (Onda 5):** COT-0003 → "Adicionar Fornecedor": a lista não traz Posto, Cerrado nem
+   AgroNutri (já estão); escolher Campo Forte → a aba passa a "(4)", "1 de 4" e Campo Forte "Aguardando" (conferido no
+   navegador em 02/12).
+10. **Cancelar cotação (Onda 5):** COT-0003 → "Cancelar cotação" → justificativa → a situação vira "Cancelada", o
+    motivo aparece nos dados, somem "Cancelar cotação", "Finalizar e gerar ordens" e "Adicionar Fornecedor" (detalhe
+    conferido no navegador em 02/12). Pela regra de filtro, a COT-0003 sai de "Em andamento" e fica em "Todas". A
+    COT-0001 (Finalizada) não tem o botão.
+11. **Coluna Tipo (Onda 5):** tela única → Rejeitadas: a 0018 (Emergencial) aparece como "Produto".
+12. Testes: `npx vitest run src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao/prototype src/pages/Administrativo/OrdensCompra`.
 
 ## A fazer
 
@@ -140,12 +172,13 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
       "Convertida em cotação"), "finalizar e gerar ordens" (uma Ordem por fornecedor com o preço cotado) e
       `quotation_uuid` na Ordem.
 - [ ] **Backend:** histórico de envio e senha do link públicos validados no servidor (ver Onda 3).
-- [ ] **Front:** cancelar a Cotação (a situação já existe nas regras e na tela; falta a ação).
+- [x] **Front:** cancelar a Cotação (Onda 5, 02/12): ação no detalhe, com justificativa, só enquanto não Finalizada.
+- [ ] **Backend:** cancelar a Cotação (situação, justificativa, quem e quando) e devolver o motivo no detalhe.
 - [ ] **Front (Onda 6):** a Cotação pedir o mínimo de cotações da faixa de valor e a aprovação por alçada (dupla ciência
       no Completo) antes de finalizar; hoje as aprovações de demonstração seguem na Solicitação.
-- [ ] **Front (Onda 5):** aba "Origem" na Ordem, Operação por item.
-- [ ] **Front:** editar fornecedores e prazo depois de criada a Cotação (hoje: "Adicionar fornecedor" da aba antiga, que
-      chama a API real e não grava na demonstração).
+- [x] **Front (Onda 5, 02/12):** aba "Origem" na Ordem, Operação por item (ver o doc da Ordem).
+- [x] **Front (Onda 5, 02/12):** "Adicionar fornecedor" grava nos dados de demonstração com o protótipo ligado.
+- [ ] **Front:** editar o prazo de resposta e remover fornecedor depois de criada a Cotação.
 
 ### Pendências de decisão
 
@@ -159,4 +192,5 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 | Data | Commit | O que mudou |
 |---|---|---|
-| 02/12/2026 | (este commit) | Doc criado com a Onda 4: Cotação como entidade e tela própria (lista, nova direta, detalhe, finalizar e gerar ordens), "Aceitar e cotar" na Solicitação, origem da Ordem, etapas por perfil e dados de demonstração |
+| 02/12/2026 | (commit da Onda 4) | Doc criado com a Onda 4: Cotação como entidade e tela própria (lista, nova direta, detalhe, finalizar e gerar ordens), "Aceitar e cotar" na Solicitação, origem da Ordem, etapas por perfil e dados de demonstração |
+| 02/12/2026 | (este commit) | Onda 5 (sobras da Onda 4): "Cancelar cotação" com justificativa; "Adicionar fornecedor" gravando nos dados de demonstração; coluna Tipo das listas antigas e da Autorização com Produto/Serviço (`RequestTypeBadge`); a Ordem mostra a Cotação na aba "Origem" |

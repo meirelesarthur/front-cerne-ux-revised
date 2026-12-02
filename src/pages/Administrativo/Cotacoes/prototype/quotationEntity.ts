@@ -69,6 +69,9 @@ export interface QuotationEntity extends QuotationEntitySummary {
    */
   support_uuid: string;
   finished_at: string | null;
+  /** Onda 5 (02/12/2026): "Cancelar cotação" (só enquanto não finalizada), com a justificativa. */
+  cancelled_at?: string | null;
+  cancel_note?: string | null;
   items: QuotationEntityItem[];
   orders: QuotationGeneratedOrder[];
 }
@@ -109,6 +112,12 @@ export async function finishQuotation(uuid: string, orders: AwardOrder[]): Promi
   const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/finish`, {
     orders: orders.map((order) => ({ quotation_uuid: order.quotation_uuid, items: order.items })),
   });
+  return data.data;
+}
+
+/** "Cancelar cotação" (Onda 5, sobra da Onda 4): a Cotação fica Cancelada e deixa de receber respostas. */
+export async function cancelQuotation(uuid: string, justify: string): Promise<QuotationEntity> {
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/cancel`, { justify });
   return data.data;
 }
 

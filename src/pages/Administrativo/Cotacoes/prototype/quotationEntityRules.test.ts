@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildDirectQuotationPayload,
+  canCancelQuotation,
   canFinishQuotation,
   countQuotationViews,
   type DirectQuotationForm,
@@ -118,5 +119,14 @@ describe('cotação direta (sem solicitação)', () => {
       provider_uuids: ['p1', 'p2'],
       items: [{ description: 'Óleo 15W-40', quantity: 12 }],
     });
+  });
+});
+
+describe('cancelar cotação (Onda 5, sobra da Onda 4)', () => {
+  it('só enquanto não finalizada nem cancelada', () => {
+    expect(canCancelQuotation({ status: 'aberta' })).toBe(true);
+    expect(canCancelQuotation({ status: 'em_analise' })).toBe(true);
+    expect(canCancelQuotation({ status: 'finalizada' })).toBe(false);
+    expect(canCancelQuotation({ status: 'cancelada' })).toBe(false);
   });
 });

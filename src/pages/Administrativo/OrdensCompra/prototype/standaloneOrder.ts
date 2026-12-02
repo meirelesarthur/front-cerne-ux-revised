@@ -5,14 +5,27 @@
 // de Operações, só as ativas de entrada), uma previsão de entrega da ordem e
 // os itens com quantidade e valor unitário. Reunião de Suprimentos de
 // 01/12/2026: a marcação saiu (Onda 1) e a Operação substituiu a categoria
-// (Onda 2). Regra pura, testada: validação e montagem do envio.
+// (Onda 2). Onda 5 (02/12/2026):
+//   - cada item tem a sua Operação (padrão = a da Ordem); o mesmo produto pode
+//     vir em outra linha com uma operação de bonificação (tipo que não gera
+//     financeiro): ela fica fora do total financeiro e das parcelas e o valor
+//     unitário é só informativo (pode ficar vazio);
+//   - as parcelas viram uma TABELA editável (vencimento e valor): nascem iguais
+//     a partir do nº de parcelas, do 1º vencimento e do intervalo e podem ser
+//     ajustadas; a conferência "soma das parcelas × total" é a mesma do detalhe
+//     (`paymentCheck`). Mudar nº, 1º vencimento ou intervalo gera de novo.
+// Regra pura, testada: validação, total, parcelas e montagem do envio.
 // -----------------------------------------------------------------------------
+
+import { paymentCheck } from '../../Solicitacao/prototype/prototypeFields';
 
 export interface StandaloneOrderItemForm {
   key: string;
   description: string;
   quantity: number | null;
   unit_price: number | null;
+  /** Onda 5: Operação da linha; `null` = a mesma da Ordem. */
+  operation_uuid?: string | null;
 }
 
 /** Entrega combinada com o fornecedor (opcional: só vai se tiver o local). */
@@ -24,7 +37,7 @@ export interface StandaloneDeliveryForm {
   note: string;
 }
 
-/** Pagamento (opcional: só vai se tiver a condição): parcelas iguais a partir do 1º vencimento. */
+/** Pagamento (opcional: só vai se tiver a condição): parcelas a partir do 1º vencimento. */
 export interface StandalonePaymentForm {
   condition: string;
   installments: number | null;
@@ -33,6 +46,11 @@ export interface StandalonePaymentForm {
   freight: number | null;
   insurance: number | null;
   other: number | null;
+  /**
+   * Onda 5: parcelas ajustadas à mão na tabela. `null`/ausente = automáticas (iguais, geradas de nº de
+   * parcelas, 1º vencimento e intervalo, e acompanham o total).
+   */
+  rows?: InstallmentRow[] | null;
 }
 
 export interface StandaloneOrderForm {
@@ -57,7 +75,7 @@ export interface StandaloneOrderPayload {
   farm_uuid: string;
   operation_uuid: string;
   delivery_forecast: string | null;
-  items: { description: string; quantity: number; unit_price: number }[];
+  items: { description: string; quantity: number; unit_price: number; operation_uuid: string }[];
   delivery: {
     freight_type: 'CIF' | 'FOB';
     place: string;
@@ -78,7 +96,17 @@ export type StandaloneOrderError =
   | 'operation'
   | 'items'
   | 'itemIncomplete'
-  | 'paymentIncomplete';
+  | 'paymentIncomplete'
+  | 'installmentIncomplete'
+  | 'installmentsMismatch';
+
+/**
+ * A Operação gera financeiro? Quem chama sabe pelas opções do seletor (`generates_financial` do Tipo).
+ * Sem a função, toda linha é financeira (comportamento de antes da Onda 5).
+ */
+export type GeneratesFinancial = (operationUuid: string | null) => boolean;
+
+const ALWAYS_FINANCIAL: GeneratesFinancial = () => true;
 
 /** Soma `days` dias a uma data `yyyy-MM-dd` (sem fuso). */
 function addDays(date: string, days: number): string {
@@ -107,11 +135,13 @@ const expensesOf = (p: StandalonePaymentForm) => ({
 });
 
 let seq = 0;
-export const newStandaloneItem = (): StandaloneOrderItemForm => ({
+export const newStandaloneItem = (patch: Partial<Omit<StandaloneOrderItemForm, 'key'>> = {}): StandaloneOrderItemForm => ({
   key: `novo-${++seq}`,
   description: '',
   quantity: null,
   unit_price: null,
+  operation_uuid: null,
+  ...patch,
 });
 
 export const emptyStandaloneOrder = (): StandaloneOrderForm => ({
@@ -121,50 +151,121 @@ export const emptyStandaloneOrder = (): StandaloneOrderForm => ({
   delivery_forecast: '',
   items: [newStandaloneItem()],
   delivery: { freight_type: 'CIF', place: '', carrier: '', needs_unloading: false, note: '' },
-  payment: { condition: '', installments: 1, first_due: '', interval_days: 30, freight: null, insurance: null, other: null },
+  payment: { condition: '', installments: 1, first_due: '', interval_days: 30, freight: null, insurance: null, other: null, rows: null },
 });
 
+/** Operação efetiva da linha: a dela ou, sem ela, a da Ordem. */
+export function itemOperation(form: Pick<StandaloneOrderForm, 'operation_uuid'>, item: StandaloneOrderItemForm): string | null {
+  return item.operation_uuid ?? form.operation_uuid;
+}
+
 const isBlank = (item: StandaloneOrderItemForm) => !item.description.trim() && !item.quantity && !item.unit_price;
-const isComplete = (item: StandaloneOrderItemForm) =>
-  !!item.description.trim() && (item.quantity ?? 0) > 0 && (item.unit_price ?? 0) > 0;
+
+/** Completa: descrição e quantidade; valor unitário só é exigido na linha que gera financeiro. */
+function isComplete(item: StandaloneOrderItemForm, financial: boolean) {
+  return !!item.description.trim() && (item.quantity ?? 0) > 0 && (!financial || (item.unit_price ?? 0) > 0);
+}
+
+const completeItems = (form: StandaloneOrderForm, generatesFinancial: GeneratesFinancial) =>
+  form.items.filter((item) => isComplete(item, generatesFinancial(itemOperation(form, item))));
+
+/** A linha é de bonificação (não gera financeiro)? */
+export function isBonusItem(
+  form: Pick<StandaloneOrderForm, 'operation_uuid'>,
+  item: StandaloneOrderItemForm,
+  generatesFinancial: GeneratesFinancial = ALWAYS_FINANCIAL
+): boolean {
+  return !generatesFinancial(itemOperation(form, item));
+}
+
+/** Total FINANCEIRO da ordem: só linhas completas cuja Operação gera financeiro. */
+export function standaloneOrderTotal(form: StandaloneOrderForm, generatesFinancial: GeneratesFinancial = ALWAYS_FINANCIAL): number {
+  const total = completeItems(form, generatesFinancial)
+    .filter((item) => generatesFinancial(itemOperation(form, item)))
+    .reduce((sum, item) => sum + (item.quantity ?? 0) * (item.unit_price ?? 0), 0);
+  return Math.round(total * 100) / 100;
+}
+
+/** Valor só informativo das linhas de bonificação. */
+export function standaloneOrderBonusTotal(form: StandaloneOrderForm, generatesFinancial: GeneratesFinancial = ALWAYS_FINANCIAL): number {
+  const total = completeItems(form, generatesFinancial)
+    .filter((item) => !generatesFinancial(itemOperation(form, item)))
+    .reduce((sum, item) => sum + (item.quantity ?? 0) * (item.unit_price ?? 0), 0);
+  return Math.round(total * 100) / 100;
+}
+
+/** Valor a parcelar: total financeiro + despesas (frete, seguro, outras). */
+export function standaloneOrderPayable(form: StandaloneOrderForm, generatesFinancial: GeneratesFinancial = ALWAYS_FINANCIAL): number {
+  const e = expensesOf(form.payment);
+  return standaloneOrderTotal(form, generatesFinancial) + e.freight + e.insurance + e.other;
+}
+
+/** Parcelas da tabela: as ajustadas à mão ou, sem elas, as iguais geradas do nº, 1º vencimento e intervalo. */
+export function standaloneInstallments(form: StandaloneOrderForm, generatesFinancial: GeneratesFinancial = ALWAYS_FINANCIAL): InstallmentRow[] {
+  if (form.payment.rows) return form.payment.rows;
+  return buildInstallments(
+    standaloneOrderPayable(form, generatesFinancial),
+    form.payment.installments ?? 0,
+    form.payment.first_due,
+    form.payment.interval_days ?? 30
+  );
+}
+
+/** Ajusta uma parcela (vencimento ou valor); a tabela passa a ser "à mão". */
+export function editInstallment(
+  rows: InstallmentRow[],
+  seqToEdit: number,
+  patch: Partial<Pick<InstallmentRow, 'due_date' | 'value'>>
+): InstallmentRow[] {
+  return rows.map((row) => (row.seq === seqToEdit ? { ...row, ...patch } : row));
+}
+
+/** Conferência "soma das parcelas × total" (mesma regra do detalhe, `paymentCheck`). */
+export function standaloneInstallmentsCheck(form: StandaloneOrderForm, generatesFinancial: GeneratesFinancial = ALWAYS_FINANCIAL) {
+  return paymentCheck(standaloneOrderTotal(form, generatesFinancial), {
+    condition: form.payment.condition,
+    installments: standaloneInstallments(form, generatesFinancial),
+    expenses: expensesOf(form.payment),
+  });
+}
 
 /** Primeiro problema do formulário, na ordem em que aparece na tela; `null` quando dá para salvar. */
-export function validateStandaloneOrder(form: StandaloneOrderForm): StandaloneOrderError | null {
+export function validateStandaloneOrder(
+  form: StandaloneOrderForm,
+  generatesFinancial: GeneratesFinancial = ALWAYS_FINANCIAL
+): StandaloneOrderError | null {
   if (!form.provider_uuid) return 'provider';
   if (!form.farm_uuid) return 'farm';
   if (!form.operation_uuid) return 'operation';
   const filled = form.items.filter((item) => !isBlank(item));
   if (filled.length === 0) return 'items';
-  if (filled.some((item) => !isComplete(item))) return 'itemIncomplete';
-  // Com condição de pagamento, precisa de nº de parcelas e 1º vencimento.
+  if (filled.some((item) => !isComplete(item, generatesFinancial(itemOperation(form, item))))) return 'itemIncomplete';
+  // Com condição de pagamento, precisa de nº de parcelas e 1º vencimento, e as parcelas conferem com o total.
   const p = form.payment;
-  if (p.condition.trim() && (!(p.installments ?? 0) || !p.first_due)) return 'paymentIncomplete';
+  if (!p.condition.trim()) return null;
+  if (!(p.installments ?? 0) || !p.first_due) return 'paymentIncomplete';
+  const rows = standaloneInstallments(form, generatesFinancial);
+  if (rows.some((row) => !row.due_date || !(row.value > 0))) return 'installmentIncomplete';
+  if (standaloneInstallmentsCheck(form, generatesFinancial).diff !== 0) return 'installmentsMismatch';
   return null;
 }
 
-/** Valor a parcelar: itens + despesas (frete, seguro, outras). */
-export function standaloneOrderPayable(form: StandaloneOrderForm): number {
-  const e = expensesOf(form.payment);
-  return standaloneOrderTotal(form) + e.freight + e.insurance + e.other;
-}
-
-/** Total da ordem (só linhas completas). */
-export function standaloneOrderTotal(form: StandaloneOrderForm): number {
-  return form.items.filter(isComplete).reduce((sum, item) => sum + (item.quantity ?? 0) * (item.unit_price ?? 0), 0);
-}
-
-/** Monta o envio: ignora linhas em branco; exige um formulário válido. */
-export function buildStandaloneOrderPayload(form: StandaloneOrderForm): StandaloneOrderPayload {
-  if (validateStandaloneOrder(form)) throw new Error('Ordem avulsa inválida');
+/** Monta o envio: ignora linhas em branco; exige um formulário válido. Cada item leva a sua Operação. */
+export function buildStandaloneOrderPayload(
+  form: StandaloneOrderForm,
+  generatesFinancial: GeneratesFinancial = ALWAYS_FINANCIAL
+): StandaloneOrderPayload {
+  if (validateStandaloneOrder(form, generatesFinancial)) throw new Error('Ordem avulsa inválida');
   return {
     provider_uuid: form.provider_uuid as string,
     farm_uuid: form.farm_uuid as string,
     operation_uuid: form.operation_uuid as string,
     delivery_forecast: form.delivery_forecast || null,
-    items: form.items.filter(isComplete).map((item) => ({
+    items: completeItems(form, generatesFinancial).map((item) => ({
       description: item.description.trim(),
       quantity: item.quantity as number,
-      unit_price: item.unit_price as number,
+      unit_price: item.unit_price ?? 0,
+      operation_uuid: itemOperation(form, item) as string,
     })),
     delivery: form.delivery.place.trim()
       ? {
@@ -178,12 +279,7 @@ export function buildStandaloneOrderPayload(form: StandaloneOrderForm): Standalo
     payment: form.payment.condition.trim()
       ? {
           condition: form.payment.condition.trim(),
-          installments: buildInstallments(
-            standaloneOrderPayable(form),
-            form.payment.installments ?? 1,
-            form.payment.first_due,
-            form.payment.interval_days ?? 30
-          ),
+          installments: standaloneInstallments(form, generatesFinancial),
           expenses: expensesOf(form.payment),
         }
       : null,

@@ -101,7 +101,6 @@ export function PrototypePaymentPanel({
   }));
   rows.push({ key: 'total', kind: 'total', cells: { seq: text.scheduled, value: formatCurrencyBRL(check.scheduled) } });
 
-  const ok = check.diff === 0;
   return (
     <Box pt={4}>
       <RequestTabHeader title={text.tab} />
@@ -115,31 +114,42 @@ export function PrototypePaymentPanel({
       <RequestTabHeader title={text.installments} count={payment.installments.length} />
       <SimpleTable columns={columns} rows={rows} ariaLabel={text.installments} />
 
-      <Flex
-        mt={4}
-        px={4}
-        py={3}
-        gap={3}
-        align="center"
-        wrap="wrap"
-        borderRadius="lg"
-        bg={ok ? 'secondary' : 'feedBack.error'}
-        color={ok ? 'green.700' : 'feedBack.errorMain'}
-      >
-        <Icon name={ok ? 'check-circle' : 'warning'} size="sm" />
-        <Text fontWeight="semibold">
-          {ok
-            ? text.matches
-            : (check.diff > 0 ? text.missing : text.over).replace(
-                '{value}',
-                formatCurrencyBRL(Math.abs(check.diff))
-              )}
-        </Text>
-        <Text fontSize="sm" color="fg.muted" ml="auto">
-          {`${text.itemsTotal} ${formatCurrencyBRL(check.expected - check.expenses)} + ${text.expenses.toLowerCase()} ${formatCurrencyBRL(check.expenses)} = ${formatCurrencyBRL(check.expected)}`}
-        </Text>
-      </Flex>
+      <PaymentCheckBanner check={check} />
     </Box>
+  );
+}
+
+/**
+ * Conferência "soma das parcelas × (itens + despesas)" (`paymentCheck`). Fonte única: aba Pagamento da
+ * Ordem e tabela de parcelas da Ordem avulsa (Onda 5, 02/12/2026).
+ */
+export function PaymentCheckBanner({ check }: { check: ReturnType<typeof paymentCheck> }) {
+  const { languageGB } = useLanguage();
+  const text = languageGB.requestPurchases.requestPurchase.form.prototype.payment;
+  const ok = check.diff === 0;
+  return (
+    <Flex
+      mt={4}
+      px={4}
+      py={3}
+      gap={3}
+      align="center"
+      wrap="wrap"
+      borderRadius="lg"
+      bg={ok ? 'secondary' : 'feedBack.error'}
+      color={ok ? 'green.700' : 'feedBack.errorMain'}
+      role="status"
+    >
+      <Icon name={ok ? 'check-circle' : 'warning'} size="sm" />
+      <Text fontWeight="semibold">
+        {ok
+          ? text.matches
+          : (check.diff > 0 ? text.missing : text.over).replace('{value}', formatCurrencyBRL(Math.abs(check.diff)))}
+      </Text>
+      <Text fontSize="sm" color="fg.muted" ml="auto">
+        {`${text.itemsTotal} ${formatCurrencyBRL(check.expected - check.expenses)} + ${text.expenses.toLowerCase()} ${formatCurrencyBRL(check.expenses)} = ${formatCurrencyBRL(check.expected)}`}
+      </Text>
+    </Flex>
   );
 }
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { itemKindOfType, itemKindTypeOptions, LEGACY_TYPE_OF_KIND, REQUEST_ITEM_KINDS } from './requestItemKind';
+import {
+  itemKindOfType,
+  itemKindTypeOptions,
+  LEGACY_TYPE_OF_KIND,
+  REQUEST_ITEM_KINDS,
+  requestTypeLabel,
+} from './requestItemKind';
 
 describe('produto ou serviço da Solicitação (01/12/2026)', () => {
   it('são duas escolhas e cada uma grava um tipo legado', () => {
@@ -29,5 +35,14 @@ describe('produto ou serviço da Solicitação (01/12/2026)', () => {
       { label: 'Produto', value: 'P' },
       { label: 'Serviço', value: 'S' },
     ]);
+  });
+
+  it('coluna Tipo das listas: Produto/Serviço com o protótipo; o rótulo da API sem ele — Onda 5', () => {
+    const names = { produto: 'Produto', servico: 'Serviço' };
+    expect(requestTypeLabel('U', 'Emergencial', names, true)).toBe('Produto');
+    expect(requestTypeLabel('M', 'Manutenção', names, true)).toBe('Serviço');
+    expect(requestTypeLabel('R', 'Reembolso', names, true)).toBe('Reembolso');
+    expect(requestTypeLabel('U', 'Emergencial', names, false)).toBe('Emergencial');
+    expect(requestTypeLabel('Z', null, names, true)).toBe('');
   });
 });

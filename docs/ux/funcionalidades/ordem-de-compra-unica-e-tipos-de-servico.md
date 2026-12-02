@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 02/12/2026 · Status: feito + protótipo (não portar) + proposta
+Atualizado em 02/12/2026 (Onda 5) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu)
@@ -266,7 +266,9 @@ o "Receber" original (API real) fica escondido.
   telefone, fazenda, data, **previsão de entrega da ordem** com "Definir/Alterar previsão", total, ~~Categoria ·
   marcação~~ **Operação** (01/12/2026)); **Origem** com link para a Solicitação (abre na aba Vínculos) ou "começou sozinha"; abas **Itens**
   (qtde, unitário, total, **Recebido**, **Saldo**), **Entrega**, **Pagamento** e **Notas fiscais**; rodapé
-  **Registrar recebimento** (parcial fica "Compra Efetuada", sem saldo vira "Compra Recebida") e **Cancelar saldo**.
+  **Registrar recebimento** (~~parcial fica "Compra Efetuada"~~ — 02/12, Onda 5: "Parcialmente recebida"; sem saldo
+  vira "Compra Recebida") e **Cancelar saldo**. **02/12 (Onda 5):** a Origem virou a última aba e cada linha tem a sua
+  Operação (ver "Ordem de compra — Onda 5" abaixo).
 - **Nova ordem avulsa** `/administrativo/ordens-de-compra/ordens/nova`: fornecedor, fazenda, previsão,
   ~~categoria (obrigatória) e marcação~~ — **01/12/2026: Operação (obrigatória; só as ativas de entrada)**, itens (descrição, quantidade inteira e valor unitário, com total na hora), **Entrega**
   (só grava com o local) e **Pagamento** (só grava com a condição; parcelas iguais sobre itens + despesas, em
@@ -301,6 +303,48 @@ o "Receber" original (API real) fica escondido.
   itens") e, embaixo, subtotal, frete, desconto, total, prazo e condição. Regra `Solicitacao/prototype/quotationMap.ts`
   (com teste); rota simulada `/request-purchases/{uuid}/prototype/quotation-map`. Kit: `CustomDialog`, `SimpleTable`,
   `StatusTag`.
+
+### Ordem de compra — Onda 5 da reunião de 01/12 (protótipo, não portar, 02/12)
+
+Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (Onda 5, premissas P5-x).
+
+- **Aba "Origem"** no fim, depois de Notas fiscais: "Gerada a partir da cotação COT-xxxx" (link), o código, a data e o
+  comprador da Cotação; na avulsa, "Ordem avulsa: começou sozinha, sem cotação." O bloco Origem saiu do topo. A Ordem
+  mostra só a Cotação (o passo anterior), não a Solicitação. `quotation` do `purchaseOrderEntity.ts` ganhou `date` e
+  `buyer`.
+- **Operação por linha:** cada item tem a sua Operação (padrão = a da Ordem). No detalhe, a coluna "Operação" mostra a
+  da linha; a linha cuja Operação é de um tipo que **não gera financeiro** (no cadastro de demonstração, "Bonificação de
+  fornecedor", tipo "Bonificação recebida") leva a etiqueta **"Bonificação"**, valor unitário e total em cinza (só
+  informativos) e fica **fora do "Total financeiro"**; embaixo aparece "Bonificação (informativo)". O "Total" dos
+  dados da ordem, da lista, da aba Pagamento e da aba Notas fiscais passou a ser o **total financeiro**.
+- **Ordem avulsa — compra + bonificação:** cada linha tem o seletor "Operação" (vazio = "Mesma da ordem"); o botão
+  **"Adicionar bonificação"** cria uma linha com a primeira operação que não gera financeiro e a descrição da última
+  linha preenchida (o mesmo produto). Na bonificação o valor unitário é opcional. O envio leva `operation_uuid` em
+  cada item. Total financeiro e "Bonificação (informativo)" embaixo dos itens.
+- **Ordem avulsa — parcelas em tabela:** com a condição de pagamento, as parcelas aparecem numa **tabela editável**
+  (vencimento e valor na própria linha, como as condições de pagamento da cotação pública), nascidas iguais do nº de
+  parcelas, do 1º vencimento e do intervalo sobre **total financeiro + despesas**. Ajustar uma parcela deixa a tabela
+  "à mão" ("Recalcular parcelas" volta às iguais; mudar nº, 1º vencimento, intervalo ou despesas gera de novo).
+  Embaixo, a mesma conferência "soma das parcelas × total" da aba Pagamento (`PaymentCheckBanner`, extraído de
+  `PrototypePaymentPanel`). Não grava com parcela sem vencimento/valor nem com a soma diferente do total. ~~Frase de
+  prévia "N parcela(s) de R$ X — total R$ Y" (26/11)~~ — substituída (chave `installmentsPreview` removida).
+- **Recebimento por linha e "Parcialmente recebida":** o "Registrar recebimento" lista cada linha com saldo (compra e
+  bonificação separadas, com a operação e a etiqueta). Enquanto houver saldo em qualquer linha a Ordem fica
+  **"Parcialmente recebida"** (situação 7 por baixo, rótulo do mock) e continua aberta; zerando tudo, "Compra Recebida".
+  ~~Parcial ficava "Compra Efetuada" (26/11)~~.
+- **Lista:** coluna **"Saldo"** — "Com saldo (n)" (linhas com saldo) ou "Sem saldo". O filtro de Ordens com saldo é a
+  visão "Abertas"; o relatório de Ordens com saldo é backend (plano, Onda 5).
+- **Dados de demonstração:** **OC-0030** (avulsa, AgroNutri, Santa Rita): 10 galões de adjuvante em "Compra de
+  defensivos" e 2 do mesmo produto em "Bonificação de fornecedor"; total financeiro R$ 890,00 em 2 parcelas de
+  R$ 445,00. O seletor de Operações devolve `generates_financial` do tipo (`fiscalOperationsDemo.ts`).
+- Arquivos: regra pura `OrdensCompra/prototype/purchaseOrderLines.ts` (saldo por linha, total financeiro, bonificação,
+  linhas com saldo, situação do recebimento; com teste, usada também pelo mock); `standaloneOrder.ts` (operação por
+  item, bonificação, parcelas editáveis e conferência; com teste); `StandaloneInstallmentsTable.tsx` (novo);
+  `PurchaseOrderEntityDetail.tsx`, `PurchaseOrderStandaloneForm.tsx`, `PurchaseOrderEntityList.tsx`,
+  `purchaseOrderEntity.ts`; `Solicitacao/prototype/PrototypeFinancePanels.tsx` (`PaymentCheckBanner`),
+  `PrototypeOrderActions.tsx` (etiqueta e operação no recebimento); `operationService.ts` (`generates_financial` na
+  opção); mock `purchaseOrdersDemo.ts` e `fiscalOperationsDemo.ts`. Kit: `SimpleTable`, `StatusTag`, `RepeaterList`,
+  `Select`, `MaskedInput`, `InputReadOnly`, `Tabs`.
 
 ### Ajustes globais de 26/11
 
@@ -359,6 +403,18 @@ o "Receber" original (API real) fica escondido.
 7. Na Solicitação 0012 não aparecem mais as abas Entrega, Pagamento e Notas fiscais.
 8. Recarregar a página volta tudo ao estado inicial.
 
+**Ordem de compra — Onda 5 (02/12; conferido no navegador em 02/12)**
+
+1. Lista das Ordens: coluna "Saldo" ("Com saldo (2)" na OC-0030 e na OC-0012-1).
+2. **OC-0030:** linhas "Compra de defensivos" (10) e "Bonificação de fornecedor" (2, etiqueta "Bonificação"); "Total
+   financeiro" R$ 890,00 e "Bonificação (informativo)" R$ 178,00. "Registrar recebimento" com 8 e 1 → saldos 2 e 1, a
+   Ordem fica "Parcialmente recebida" e os botões continuam (aberta).
+3. Aba **Origem**: OC-0012-1 mostra COT-0001 (link), 03/11/2026 e Carlos Menezes; a OC-0030 mostra "Ordem avulsa".
+4. **Nova ordem avulsa:** item 10 × R$ 89,00, "Adicionar bonificação" (vem "Bonificação de fornecedor" e a mesma
+   descrição) com 2; condição "30/60 dias", 2 parcelas, 1º vencimento → tabela com 2 × R$ 445,00 e "Parcelas conferem
+   com o total"; mudar a 1ª para R$ 500,00 → "Parcelado R$ 55,00 a mais" e "Recalcular parcelas"; ajustar a 2ª para
+   R$ 390,00 → confere; "Criar ordem" → OC-0032 com as duas linhas e as parcelas R$ 500,00 e R$ 390,00.
+
 **Etapas e mapa de cotações (27/11)**
 
 1. "Fluxo da ordem de compra": três cartões com caminhos diferentes (2, 4 e 5 etapas), todos terminando em "Ordem de
@@ -378,7 +434,8 @@ o "Receber" original (API real) fica escondido.
 - `npx vitest run src/pages/Administrativo/Solicitacao src/pages/Administrativo/OrdensCompra`
   (inclui `quotationRanking.test.ts`, `OrdensCompra/purchaseOrderViews.test.ts` e os testes do protótipo em
   `Solicitacao/prototype/`: `purchaseOrderSteps`, `duplicateOrder`, `prototypeFields`, `purchaseOrderCategories`,
-  `generateOrders`; e da Ordem em `OrdensCompra/prototype/`: `purchaseOrderEntity`, `standaloneOrder`).
+  `generateOrders`; e da Ordem em `OrdensCompra/prototype/`: `purchaseOrderEntity`, `standaloneOrder`,
+  `purchaseOrderLines` — Onda 5).
 - `npx vitest run src/config` (menu, permissões e trilha do topo).
 - `npx vitest run src/components/Suprimentos/emergencyRow.test.ts src/components/Table.getRowHighlight.test.tsx`
 - `npx tsc --noEmit -p .`
@@ -437,6 +494,13 @@ o "Receber" original (API real) fica escondido.
 - [ ] **Front:** a Central "Trabalho e compras" ainda tem o card "Ordem de compra" abrindo o formulário de
   Solicitação; renomear para "Solicitação de compra" ou levar à Ordem (ver doc do Apontamento).
 - [ ] **Front:** editar entrega e pagamento depois de criada a Ordem (hoje só na criação da avulsa).
+- [ ] **Backend (Onda 5):** `operation_uuid` por item da Ordem; total financeiro e parcelas só com as linhas cuja
+  Operação gera financeiro; saldo por linha; situação "Parcialmente recebida"; parcelas com vencimento e valor livres
+  (validar a soma); `date` e `buyer` da Cotação de origem no detalhe da Ordem.
+- [ ] **Backend/fiscal (Onda 5):** conciliar os itens da nota da SEFAZ com as linhas da Ordem (compra e bonificação);
+  relatório de Ordens com saldo.
+- [ ] **Front:** Operação por linha também nas Ordens geradas pela Cotação (hoje herdam a da Cotação; só a avulsa
+  escolhe por linha).
 
 **App**
 
@@ -502,7 +566,8 @@ o "Receber" original (API real) fica escondido.
 | 01/12/2026 | `b8c3435` | Título, subtítulo e rótulo de acessibilidade da tela única (`hub`) passam de "Ordens de compra" para "Solicitações de compra" nos 3 idiomas; a Ordem de compra é entidade própria e pode nascer sem Solicitação |
 | 01/12/2026 | `56bef00` | Onda 1 da reunião de 01/12: com o protótipo, Parâmetros SLA saem do menu e da rota e "Relatório SLA" sai das listas; marcação sai da Solicitação, da Ordem avulsa, do detalhe e do mock; seções Categorias e Marcações saem da tela Fluxo. Regras antigas riscadas |
 | 01/12/2026 | `5563339` | Onda 2 da reunião de 01/12: Operação no lugar da Categoria na Ordem (avulsa, detalhe, lista e mock); "Produto ou serviço" no lugar dos 11 tipos na Solicitação; Categoria e Prioridade fora da Solicitação. Regras de Categoria riscadas |
-| 02/12/2026 | (este commit) | Onda 4 da reunião de 01/12: "Solicitação gera N Ordens" riscada (a Cotação gera as Ordens); a Ordem mostra a Cotação de origem (`quotation`, link "Cotação COT-xxxx"; origem "Da cotação" ou "Avulsas"); etapas por perfil com a Cotação também no Simples e a Ciência depois da Cotação; "Em compra" e "Recebimento" fora da tela única com o protótipo |
+| 02/12/2026 | (este commit) | Onda 5 da reunião de 01/12: aba "Origem" no fim (Cotação com data e comprador); Operação por linha, compra + bonificação do mesmo produto, total financeiro sem a bonificação; parcelas em tabela editável na avulsa com a conferência; recebimento por linha e "Parcialmente recebida"; coluna "Saldo" na lista; OC-0030 de demonstração. Regras antigas riscadas |
+| 02/12/2026 | (commit da Onda 4) | Onda 4 da reunião de 01/12: "Solicitação gera N Ordens" riscada (a Cotação gera as Ordens); a Ordem mostra a Cotação de origem (`quotation`, link "Cotação COT-xxxx"; origem "Da cotação" ou "Avulsas"); etapas por perfil com a Cotação também no Simples e a Ciência depois da Cotação; "Em compra" e "Recebimento" fora da tela única com o protótipo |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

@@ -73,12 +73,24 @@ export const DEMO_OPERATION = {
   pecas: operationUuid(11),
   aplicacaoTerceiros: operationUuid(12),
   energia: operationUuid(13),
+  /** Onda 5 (02/12): linha de bonificação da Ordem (tipo "Bonificação recebida", não gera financeiro). */
+  bonificacao: operationUuid(6),
 } as const;
 
 /** Operação (uuid e nome) para a Ordem de compra; `null` quando não existe. Lê o estado atual (em memória). */
 export function demoOperationRef(uuid: string | null | undefined): { uuid: string; name: string } | null {
   const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;
   return found ? { uuid: found.uuid, name: found.name } : null;
+}
+
+/**
+ * O Tipo da operação gera financeiro? (Onda 5, 02/12: a linha de bonificação da Ordem não entra no total
+ * financeiro nem nas parcelas). Operação desconhecida conta como financeira.
+ */
+export function demoOperationGeneratesFinancial(uuid: string | null | undefined): boolean {
+  const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;
+  const type = found ? types.find((t) => t.uuid === found.operation_type_uuid) : undefined;
+  return type ? type.generates_financial : true;
 }
 
 let typeCounter = 0;
@@ -243,7 +255,13 @@ const operationRoutes: MockRoute[] = [
         .filter((o) => o.operation_type && types.find((t) => t.uuid === o.operation_type?.uuid)?.is_enabled)
         .filter((o) => !direction || o.operation_type?.direction === direction)
         .sort(byName)
-        .map((o) => ({ uuid: o.uuid, name: o.name, operation_type: o.operation_type?.name ?? null }));
+        // Onda 5 (02/12): `generates_financial` do tipo, para a Ordem saber se a linha entra no total.
+        .map((o) => ({
+          uuid: o.uuid,
+          name: o.name,
+          operation_type: o.operation_type?.name ?? null,
+          generates_financial: o.operation_type?.generates_financial ?? true,
+        }));
       return { body: rows };
     },
   },

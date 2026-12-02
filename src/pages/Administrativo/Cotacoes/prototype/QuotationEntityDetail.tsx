@@ -10,14 +10,16 @@
 //   - Itens;
 //   - Ordens de compra: as Ordens que a Cotação gerou e os itens em ordem
 //     (`itemCoverage`). A Cotação mostra as Ordens; a Ordem mostra a Cotação.
-// Rodapé: "Finalizar e gerar ordens" (`FinishQuotationDialog`).
+// Rodapé: "Finalizar e gerar ordens" (`FinishQuotationDialog`) e, desde a Onda 5
+// (02/12/2026, sobra da Onda 4), "Cancelar cotação" (com justificativa), só
+// enquanto não finalizada: a Cotação fica Cancelada e não gera Ordens.
 // Rota `/administrativo/ordens-de-compra/cotacoes/:uuid`.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
 
 import { Box, Flex, SimpleGrid, Spinner, Tabs, Text } from '@chakra-ui/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
@@ -34,6 +36,7 @@ import formatDate from '@/utils/formatDate';
 import { columnsForm } from '@/constants/coluns-form';
 
 import { itemCoverage } from '../../Solicitacao/prototype/generateOrders';
+import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
 import { CodeLink, ProcessParty, ProcessStepsBar } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
 import { quotationSteps } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import { RequestQuotationTab } from '../../Solicitacao/RequestQuotationTab';
@@ -42,12 +45,18 @@ import { purchaseOrderEntityPath, purchaseOrderStatusColor } from '../../OrdensC
 
 import { FinishQuotationDialog } from './FinishQuotationDialog';
 import {
+  cancelQuotation,
   fetchQuotation,
   QUOTATION_ENTITY_PATH,
   quotationEntityQueryKey,
   requestViewPath,
 } from './quotationEntity';
-import { canFinishQuotation, legacyRequestStatusOf, quotationStatusColor } from './quotationEntityRules';
+import {
+  canCancelQuotation,
+  canFinishQuotation,
+  legacyRequestStatusOf,
+  quotationStatusColor,
+} from './quotationEntityRules';
 
 const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
@@ -61,6 +70,8 @@ export default function QuotationEntityDetail() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<QuotationTab>('suppliers');
   const [finishOpen, setFinishOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
     queryKey: quotationEntityQueryKey.detail(uuid),
@@ -153,6 +164,9 @@ export default function QuotationEntityDetail() {
       footer={
         <>
           <Button title={text.back} variant="secondary" type="button" onClick={() => navigate(QUOTATION_ENTITY_PATH)} />
+          {canCancelQuotation(data) && (
+            <Button title={text.cancelButton} variant="outline" type="button" onClick={() => setCancelOpen(true)} />
+          )}
           {canFinishQuotation(data) && (
             <Button title={text.finishButton} type="button" onClick={() => setFinishOpen(true)} />
           )}
@@ -184,6 +198,9 @@ export default function QuotationEntityDetail() {
         <InputReadOnly label={text.date} value={formatDate(data.date)} />
         <InputReadOnly label={text.deadline} value={data.deadline ? formatDate(data.deadline) : text.noDeadline} />
         <InputReadOnly label={text.profile} value={form.statusBar.profiles[data.flow_profile]} />
+        {data.status === 'cancelada' && data.cancel_note && (
+          <InputReadOnly label={text.cancelNote} value={data.cancel_note} />
+        )}
       </SimpleGrid>
 
       {/* "Cada um mostra só o passo anterior": a Cotação mostra a Solicitação de origem. */}
@@ -254,6 +271,17 @@ export default function QuotationEntityDetail() {
         onClose={() => setFinishOpen(false)}
         quotation={data}
         onDone={() => setTab('orders')}
+      />
+      {/* Onda 5: cancelar com confirmação e justificativa; a lista e o detalhe recarregam juntos. */}
+      <PrototypeJustifyDialog
+        isOpen={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        title={text.cancelTitle}
+        description={text.cancelDescription}
+        onConfirm={async (justify) => {
+          await cancelQuotation(uuid, justify);
+          await queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list });
+        }}
       />
     </FormContainer>
   );

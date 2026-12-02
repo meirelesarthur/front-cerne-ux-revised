@@ -1,6 +1,6 @@
 # Suprimentos — alinhamento da reunião de 01/12 e plano em ondas
 
-Atualizado em 02/12/2026 · Status: proposta + protótipo (Ondas 0 a 4 feitas no front; não portar)
+Atualizado em 02/12/2026 · Status: proposta + protótipo (Ondas 0 a 5 feitas no front; não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (regras de
 26/11 que esta reunião muda), [cotacao-de-compra.md](cotacao-de-compra.md) (a Cotação como tela própria, Onda 4),
@@ -106,6 +106,14 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   origem; a tela única perdeu "Em compra" e "Recebimento"; etapas por perfil nas três telas. Sobras da Onda 2:
   Prioridade fora das demais listas e da Autorização, filtro de Tipo com Produto/Serviço, sem a linha rosada do
   Emergencial. Detalhe em "A fazer › Onda 4" e em [cotacao-de-compra.md](cotacao-de-compra.md).
+- **Onda 5 (02/12, protótipo):** na Ordem de compra, a aba **"Origem"** no fim (a Cotação com data e comprador, ou
+  "Avulsa"); **Operação por linha** e compra + **bonificação** do mesmo produto (a bonificação fica fora do total
+  financeiro e das parcelas); **parcelas em tabela editável** na avulsa com a conferência "soma × total"; **recebimento
+  por linha** e "**Parcialmente recebida**" enquanto houver saldo; coluna "Saldo" na lista; OC-0030 de demonstração.
+  Sobras da Onda 4: **Cancelar cotação**; "Adicionar fornecedor" gravando na demonstração; coluna Tipo das listas
+  antigas e da Autorização com Produto/Serviço. Detalhe em "A fazer › Onda 5",
+  [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) e
+  [cotacao-de-compra.md](cotacao-de-compra.md).
 
 ## Como validar
 
@@ -259,17 +267,61 @@ Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração. Detal
   "Finalizar e gerar ordens".
 - **P4-8 — A Ordem leva a Operação da Cotação** (uma por Cotação). Operação por item é da Onda 5.
 
-### Onda 5 — Ordem de compra (depende da Onda 4)
+### Onda 5 — Ordem de compra (depende da Onda 4; front feito em 02/12)
 
-- [ ] **Front:** aba "Origem" no fim, depois de Notas fiscais, com a Cotação de origem (ou "Avulsa").
-- [ ] **Front:** parcelamento em tabela na Ordem avulsa (mesmo componente da cotação), com parcelas editáveis e
-      conferência com o total.
-- [ ] **Front:** itens com Operação por linha e a possibilidade de repetir o produto em compra e em bonificação; saldo
-      por linha.
-- [ ] **Front:** recebimento por item da nota: a Ordem fica "Parcialmente recebida" enquanto houver saldo.
+Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração. Detalhe em
+[ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) ("Ordem de compra — Onda 5").
+
+- [x] **Front:** aba "Origem" no fim, depois de Notas fiscais, com a Cotação de origem (link, código, data e comprador)
+      ou "Avulsa". O bloco Origem saiu do topo do detalhe.
+- [x] **Front:** parcelamento em tabela na Ordem avulsa: `SimpleTable` com vencimento e valor editáveis na linha (como
+      as condições de pagamento da cotação pública), parcelas iguais geradas do nº, 1º vencimento e intervalo,
+      "Recalcular parcelas" e a conferência "soma × total" (`PaymentCheckBanner`, a mesma da aba Pagamento; regra
+      `paymentCheck`). Regras `standaloneInstallments`, `editInstallment`, `standaloneInstallmentsCheck` e a validação
+      (`installmentIncomplete`, `installmentsMismatch`) em `standaloneOrder.ts`, com teste.
+- [x] **Front:** itens com Operação por linha (padrão = a da Ordem) e a possibilidade de repetir o produto em compra e em
+      bonificação ("Adicionar bonificação" na avulsa); saldo por linha. A linha cujo tipo de operação não gera
+      financeiro leva a etiqueta "Bonificação", valor só informativo, e fica fora do total financeiro e das parcelas.
+      Regra `OrdensCompra/prototype/purchaseOrderLines.ts` (com teste), usada pela tela e pelo mock.
+- [x] **Front:** recebimento por linha (compra e bonificação separadas): a Ordem fica "Parcialmente recebida" enquanto
+      houver saldo em qualquer linha; zerando tudo, "Compra Recebida".
+- [x] **Front (simples):** coluna "Saldo" na lista das Ordens ("Com saldo (n)" ou "Sem saldo"); o filtro é a visão
+      "Abertas".
+- [x] **Front (mock):** **OC-0030** (avulsa, AgroNutri): 10 galões de adjuvante em compra e 2 em bonificação; parcelas
+      2 × R$ 445,00. O seletor de Operações devolve `generates_financial` do tipo.
 - [ ] **Backend/fiscal:** conciliar os itens da nota da SEFAZ com os itens da Ordem; relatório de Ordens com saldo.
-- Conferência: Ordem com 10 em compra e 2 em bonificação; recebendo 8 e 1, os saldos ficam em 2 e 1 e a Ordem continua
-  aberta.
+- [ ] **Backend:** `operation_uuid` por item, total financeiro sem as linhas que não geram financeiro, saldo por linha,
+      situação "Parcialmente recebida" e parcelas livres validadas pela soma.
+- **Sobras da Onda 4 (feitas na Onda 5):**
+  - [x] **Cancelar Cotação** no detalhe (com confirmação e justificativa), só enquanto não Finalizada; fica Cancelada.
+  - [x] **"Adicionar fornecedor"** na aba de cotações grava nos dados de demonstração com o protótipo
+        (`AddQuotationProviderDialog`; antes chamava a API real).
+  - [x] **Coluna Tipo** de Meus processos, Cotações antigas, Compras, Rejeitados e Recebimentos e campo Tipo da
+        Autorização com Produto/Serviço (`RequestTypeBadge`, regra `requestTypeLabel` em `requestItemKind.ts`, com teste).
+- Conferência (feita no navegador em 02/12): **OC-0030** com 10 em compra e 2 em bonificação; recebendo 8 e 1, os
+  saldos ficam em 2 e 1 e a Ordem segue "Parcialmente recebida" (aberta). Aba Origem da OC-0012-1: COT-0001,
+  03/11/2026, Carlos Menezes. Nova avulsa com compra + bonificação e parcelas R$ 500,00 + R$ 390,00 → OC-0032.
+  COT-0003: "Adicionar fornecedor" (Campo Forte, "1 de 4") e "Cancelar cotação" → Cancelada com o motivo.
+
+**Premissas da Onda 5 (revisáveis, a confirmar com o dono)**
+
+- **P5-1 — Bonificação é pelo tipo da operação:** a linha é bonificação quando o Tipo de operação dela não gera
+  financeiro (`generates_financial = false`; no cadastro de demonstração, "Bonificação recebida"). Não há campo
+  "bonificação" próprio no item.
+- **P5-2 — Valor da bonificação é informativo:** a linha guarda o valor unitário (opcional na avulsa; vazio = R$ 0,00)
+  e mostra o total em cinza; não entra no total financeiro, nas parcelas nem na conferência das notas.
+- **P5-3 — "Total" da Ordem = total financeiro** em todo lugar (dados, lista, Pagamento, Notas fiscais e Cotação →
+  Ordens geradas).
+- **P5-4 — "Parcialmente recebida" é a situação 7 por baixo**, com rótulo próprio (como a "Convertida em cotação",
+  P4-2), quando algo foi recebido e ainda há saldo; sem nada recebido, segue "Aguardando a Compra"/"Compra Efetuada".
+  A API deve ganhar a situação de verdade.
+- **P5-5 — Parcelas não podem divergir do total:** a avulsa não grava com a soma diferente de total financeiro +
+  despesas nem com parcela sem vencimento ou valor. Mudar nº, 1º vencimento, intervalo ou despesas gera de novo
+  (descarta o ajuste à mão).
+- **P5-6 — Operação por linha só na avulsa:** as Ordens geradas pela Cotação herdam a Operação da Cotação em todas as
+  linhas (P4-8); escolher por linha nelas fica para quando a Cotação tiver itens com Operação.
+- **P5-7 — Cotação cancelada não volta** e não gera Ordens; a Solicitação de origem continua "Convertida em cotação".
+- **P5-8 — Coluna Tipo:** também em Recebimentos (que já tinha o filtro Produto/Serviço), além das listas pedidas.
 
 ### Onda 6 — Parametrizações (independente das Ondas 4 e 5)
 
@@ -315,4 +367,5 @@ Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração. Detal
 | 01/12/2026 | `56bef00` | Onda 1 feita (SLA escondido com o protótipo, marcação fora de tudo, tela Fluxo sem Categorias e Marcações; botão de copiar link mantido) |
 | 01/12/2026 | (este commit) | Onda 2 feita (Operação na Ordem avulsa, no detalhe e na lista; "Produto ou serviço" na Solicitação; Categoria e Prioridade fora da Solicitação; `operation_uuid` no mock das Ordens) |
 | 01/12/2026 | `52b73aa` | Onda 3 feita no front (Enviar por fornecedor com WhatsApp, e-mail e histórico; senha no link público; aviso da senha nas mensagens; CNPJ/CPF e vendedores no mock; "Copiar link" removido) |
-| 02/12/2026 | (este commit) | Onda 4 feita no front (Cotação como entidade e tela própria; "Aceitar e cotar" e "Convertida em cotação"; "Finalizar e gerar ordens" com o preço cotado; Ordem com a Cotação de origem; sem "Em compra" e "Recebimento" na tela única; etapas por perfil nas três telas; sobras da Onda 2) e premissas P4-1 a P4-8 |
+| 02/12/2026 | (este commit) | Onda 5 feita no front (aba Origem no fim; Operação por linha e compra + bonificação com total financeiro; parcelas em tabela editável na avulsa; recebimento por linha e "Parcialmente recebida"; coluna Saldo; OC-0030) e sobras da Onda 4 (Cancelar cotação, "Adicionar fornecedor" na demonstração, coluna Tipo Produto/Serviço nas listas antigas e na Autorização); premissas P5-1 a P5-8 |
+| 02/12/2026 | (commit da Onda 4) | Onda 4 feita no front (Cotação como entidade e tela própria; "Aceitar e cotar" e "Convertida em cotação"; "Finalizar e gerar ordens" com o preço cotado; Ordem com a Cotação de origem; sem "Em compra" e "Recebimento" na tela única; etapas por perfil nas três telas; sobras da Onda 2) e premissas P4-1 a P4-8 |

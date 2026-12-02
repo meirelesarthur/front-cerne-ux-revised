@@ -56,3 +56,17 @@ export function itemKindOfType(type: string | null | undefined): RequestItemKind
   if (SERVICE_TYPES.includes(type)) return 'servico';
   return null;
 }
+
+/**
+ * Texto da coluna/campo Tipo (fonte única, Onda 5 — sobra da Onda 4): com o protótipo ligado, "Produto"
+ * ou "Serviço"; o tipo que não é nenhum dos dois (R, A, B) e o protótipo desligado mostram o rótulo da API.
+ */
+export function requestTypeLabel(
+  type: string | null | undefined,
+  apiLabel: string | null | undefined,
+  names: Record<RequestItemKind, string>,
+  prototype: boolean
+): string {
+  const kind = prototype ? itemKindOfType(type) : null;
+  return kind ? names[kind] : apiLabel ?? '';
+}

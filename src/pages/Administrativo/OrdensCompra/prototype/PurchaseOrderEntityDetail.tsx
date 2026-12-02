@@ -7,6 +7,13 @@
 // Abas que são da Ordem (saíram da Solicitação): Itens (com Recebido e Saldo),
 // Entrega, Pagamento e Notas fiscais. Ações no rodapé: "Registrar recebimento"
 // (NF + quantidades) e "Cancelar saldo". Rota `/administrativo/ordens-de-compra/ordens/:uuid`.
+// Onda 5 (reunião de 01/12/2026, feita em 02/12):
+//   - a origem saiu do topo e virou a aba "Origem", a última (depois de Notas
+//     fiscais): a Cotação (link, código, data e comprador) ou "Avulsa";
+//   - cada linha mostra a sua Operação; a de bonificação tem a etiqueta
+//     "Bonificação", valor só informativo e fica fora do total financeiro;
+//   - o recebimento é por linha (compra e bonificação separadas); com saldo em
+//     qualquer linha a Ordem segue "Parcialmente recebida".
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -49,10 +56,11 @@ import {
   purchaseOrderStatusColor,
   registerPurchaseOrderReceipt,
 } from './purchaseOrderEntity';
+import { lineIsFinancial, nonFinancialTotal } from './purchaseOrderLines';
 
 const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
-type OrderTab = 'items' | 'delivery' | 'payment' | 'invoices';
+type OrderTab = 'items' | 'delivery' | 'payment' | 'invoices' | 'origin';
 
 export default function PurchaseOrderEntityDetail() {
   const { languageGB } = useLanguage();
@@ -87,6 +95,8 @@ export default function PurchaseOrderEntityDetail() {
   const columns: SimpleTableColumn[] = [
     { key: 'index', header: '#' },
     { key: 'product', header: text.item },
+    // Onda 5: a Operação é da linha (padrão = a da Ordem).
+    { key: 'operation', header: text.itemOperation },
     { key: 'quantity', header: text.quantity, align: 'right' },
     { key: 'unit', header: text.unitPrice, align: 'right' },
     { key: 'total', header: text.total, align: 'right' },
@@ -95,6 +105,7 @@ export default function PurchaseOrderEntityDetail() {
   ];
   const rows: SimpleTableRow[] = data.items.map((item, index) => {
     const balance = purchaseOrderItemBalance(item);
+    const bonus = !lineIsFinancial(item);
     return {
       key: item.uuid,
       cells: {
@@ -109,9 +120,20 @@ export default function PurchaseOrderEntityDetail() {
             )}
           </Box>
         ),
+        operation: (
+          <Flex direction="column" align="flex-start" gap={1} minW="160px">
+            <Text fontSize="sm">{item.operation?.name ?? data.operation?.name ?? '—'}</Text>
+            {bonus && <StatusTag size="sm" label={text.bonusTag} color="blue.600" />}
+          </Flex>
+        ),
         quantity: qty(item.quantity),
-        unit: formatCurrencyBRL(item.unit_price),
-        total: <Text fontWeight="semibold">{formatCurrencyBRL(item.total)}</Text>,
+        unit: <Text color={bonus ? 'fg.muted' : undefined}>{formatCurrencyBRL(item.unit_price)}</Text>,
+        // Bonificação: valor só informativo (fora do total financeiro).
+        total: bonus ? (
+          <Text color="fg.muted">{formatCurrencyBRL(item.total)}</Text>
+        ) : (
+          <Text fontWeight="semibold">{formatCurrencyBRL(item.total)}</Text>
+        ),
         received: qty(item.received_quantity),
         balance: item.cancelled ? (
           <StatusTag size="sm" label={proto.actions.cancelled} color="semanticNeutral.400" />
@@ -123,13 +145,25 @@ export default function PurchaseOrderEntityDetail() {
       },
     };
   });
-  rows.push({ key: 'total', kind: 'total', cells: { product: text.total, total: formatCurrencyBRL(data.total) } });
+  const bonusTotal = nonFinancialTotal(data.items);
+  rows.push({ key: 'total', kind: 'total', cells: { product: text.financialTotal, total: formatCurrencyBRL(data.total) } });
+  if (bonusTotal > 0) {
+    rows.push({
+      key: 'bonus',
+      cells: {
+        product: <Text color="fg.muted">{text.bonusTotal}</Text>,
+        total: <Text color="fg.muted">{formatCurrencyBRL(bonusTotal)}</Text>,
+      },
+    });
+  }
 
+  // Onda 5: "Origem" é a última aba, depois de Notas fiscais.
   const tabs: { key: OrderTab; label: string }[] = [
     { key: 'items', label: text.itemsTitle },
     { key: 'delivery', label: proto.delivery.tab },
     { key: 'payment', label: proto.payment.tab },
     { key: 'invoices', label: proto.invoices.tab },
+    { key: 'origin', label: text.originTab },
   ];
 
   return (
@@ -164,27 +198,13 @@ export default function PurchaseOrderEntityDetail() {
           label={text.forecast}
           value={data.delivery_forecast ? formatDate(data.delivery_forecast) : text.forecastPending}
         />
-        <InputReadOnly label={text.total} value={formatCurrencyBRL(data.total)} />
+        <InputReadOnly label={text.financialTotal} value={formatCurrencyBRL(data.total)} />
         {/* 01/12/2026 (Onda 2): a Operação no lugar da categoria. */}
         <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
       </SimpleGrid>
       <Text fontSize="sm" color="fg.muted" mt={2}>
         {text.forecastHint}
       </Text>
-
-      {/* Onda 4 (01/12/2026): a origem é a Cotação ("Cotação COT-xxxx") ou "Avulsa"; a Ordem mostra
-          só o passo anterior. A aba "Origem" depois de Notas fiscais é da Onda 5. */}
-      <Box mt={8}>
-        <RequestTabHeader title={text.originTitle} />
-        {data.quotation ? (
-          <Flex gap={2} align="baseline" wrap="wrap">
-            <Text>{text.originFrom}</Text>
-            <CodeLink to={quotationEntityPath(data.quotation.uuid)}>{data.quotation.code}</CodeLink>
-          </Flex>
-        ) : (
-          <RequestTabEmpty>{text.originStandalone}</RequestTabEmpty>
-        )}
-      </Box>
 
       <Box mt={8}>
         {/* @ts-ignore - custom variant (mesmo uso da Solicitação) */}
@@ -216,16 +236,45 @@ export default function PurchaseOrderEntityDetail() {
           <Tabs.Content value="invoices">
             <PrototypeInvoicesPanel invoices={data.invoices} itemsTotal={data.total} />
           </Tabs.Content>
+          {/* @ts-ignore */}
+          <Tabs.Content value="origin">
+            {/* Onda 5 (reunião de 01/12/2026): a Cotação de origem (link, código, data e comprador) ou
+                "Avulsa". A Ordem mostra só o passo anterior (a Cotação), não a Solicitação. */}
+            <Box pt={4}>
+              <RequestTabHeader title={text.originTitle} />
+              {data.quotation ? (
+                <>
+                  <Flex gap={2} align="baseline" wrap="wrap" mb={5}>
+                    <Text>{text.originFrom}</Text>
+                    <CodeLink to={quotationEntityPath(data.quotation.uuid)}>{data.quotation.code}</CodeLink>
+                  </Flex>
+                  <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
+                    <InputReadOnly label={text.originQuotation} value={data.quotation.code} />
+                    <InputReadOnly
+                      label={text.originQuotationDate}
+                      value={data.quotation.date ? formatDate(data.quotation.date) : '—'}
+                    />
+                    <InputReadOnly label={text.originBuyer} value={data.quotation.buyer?.name ?? '—'} />
+                  </SimpleGrid>
+                </>
+              ) : (
+                <RequestTabEmpty>{text.originStandalone}</RequestTabEmpty>
+              )}
+            </Box>
+          </Tabs.Content>
         </Tabs.Root>
       </Box>
 
       <PrototypeReceiptDialog
         isOpen={dialog === 'receipt'}
         onClose={() => setDialog(null)}
+        // Onda 5: uma linha por item da Ordem (compra e bonificação separadas), cada uma com o seu saldo.
         items={data.items.map((item) => ({
           uuid: item.uuid,
           name: item.product ?? item.description,
           balance: purchaseOrderItemBalance(item),
+          detail: item.operation?.name ?? data.operation?.name ?? undefined,
+          tag: lineIsFinancial(item) ? undefined : text.bonusTag,
         }))}
         onSubmit={async (payload) => {
           await registerPurchaseOrderReceipt(uuid, payload);

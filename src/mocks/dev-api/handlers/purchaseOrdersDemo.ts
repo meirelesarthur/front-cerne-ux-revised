@@ -20,11 +20,18 @@ import type { MockResult, MockRoute } from '../index';
 import { evaluateQuotationUnlock, onlyDigits } from '@/utils/requestQuotationPassword';
 
 import {
+  isQuotationOpen,
   quotationStatusOf,
   type QuotationStoredStatus,
 } from '@/pages/Administrativo/Cotacoes/prototype/quotationEntityRules';
 
-import { DEMO_OPERATION, demoOperationRef } from './fiscalOperationsDemo';
+import {
+  financialTotal,
+  pendingLines,
+  receiptState,
+} from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderLines';
+
+import { DEMO_OPERATION, demoOperationGeneratesFinancial, demoOperationRef } from './fiscalOperationsDemo';
 
 const ME = { uuid: '00000000-0000-4000-8000-0000000000aa', name: 'Usuário UX (dev)' };
 const ANA = { uuid: 'demo-user-ana', name: 'Ana Paula Ribeiro' };
@@ -1064,6 +1071,16 @@ const actionRoutes: MockRoute[] = [
     });
     addMovement(o, o.status, `Ordem reaberta: ${body.justify ?? ''}`);
   }),
+  // "Adicionar fornecedor" na aba de cotações (sobra da Onda 4, feita na Onda 5, 02/12): com o protótipo,
+  // grava nos dados de demonstração (antes chamava a API real). O fornecedor entra "Aguardando"; repetido
+  // é ignorado. `{ provider_uuid }`.
+  actionRoute('add-provider', (o, body) => {
+    const key = (Object.keys(PROVIDERS) as (keyof typeof PROVIDERS)[]).find(
+      (k) => PROVIDERS[k].uuid === body.provider_uuid
+    );
+    if (!key || (o.quotations ?? []).some((q) => q.provider === key)) return;
+    o.quotations = [...(o.quotations ?? []), { provider: key, status: 1, total: 0 }];
+  }),
   // ~~Gerar ordens (26/11) na Solicitação~~ — saiu na Onda 4 (01/12): quem gera as Ordens é a
   // Cotação ("Finalizar e gerar ordens", rota `/prototype/quotations/{uuid}/finish`).
   //
@@ -1141,6 +1158,11 @@ interface DemoPurchaseOrderItem {
   quantity: number;
   unitPrice: number;
   requestItemUuid?: string;
+  /**
+   * Onda 5 (02/12): Operação da LINHA; sem ela, a da Ordem. A bonificação ("Bonificação de fornecedor",
+   * tipo que não gera financeiro) fica fora do total financeiro e das parcelas.
+   */
+  operation_uuid?: string | null;
 }
 
 /** Estado que muda com as ações da Ordem (avulsa ou entrada em `generated`). */
@@ -1238,6 +1260,35 @@ const STANDALONE_ORDERS: DemoStandaloneOrder[] = [
       { description: 'Filtro de combustível', product: 'Filtro JD RE533026', quantity: 4, unitPrice: 145 },
     ],
   },
+  // Onda 5 (02/12): COMPRA + BONIFICAÇÃO do mesmo produto (exemplo da reunião de 01/12). 10 galões em
+  // compra e 2 em bonificação; recebendo 8 e 1, os saldos ficam 2 e 1 e a Ordem segue "Parcialmente
+  // recebida". As parcelas consideram só a compra (10 × R$ 89,00 = R$ 890,00).
+  {
+    uuid: 'demo-oc-avulsa-0030',
+    code: 'OC-0030',
+    provider: 'agronutri',
+    status: 6,
+    date: '2026-12-01',
+    farm: SANTA_RITA,
+    operation_uuid: DEMO_OPERATION.defensivos,
+    forecast: '2026-12-08',
+    delivery: { freight_type: 'CIF', place: 'Fazenda Santa Rita — depósito de defensivos', needs_unloading: true },
+    payment: {
+      condition: '30/60 dias',
+      installments: installments([445, 445], '2026-12-31', 30),
+      expenses: { freight: 0, insurance: 0, other: 0 },
+    },
+    items: [
+      { description: 'Adjuvante agrícola (galão 5 L)', product: 'Adjuvante Fixa+ 5 L', quantity: 10, unitPrice: 89 },
+      {
+        description: 'Adjuvante agrícola (galão 5 L) — bonificação',
+        product: 'Adjuvante Fixa+ 5 L',
+        quantity: 2,
+        unitPrice: 89,
+        operation_uuid: DEMO_OPERATION.bonificacao,
+      },
+    ],
+  },
 ];
 
 function purchaseOrders(): DemoPurchaseOrder[] {
@@ -1289,22 +1340,50 @@ const poStatus = (po: DemoPurchaseOrder) => po.target.status ?? 6;
 const poReceived = (po: DemoPurchaseOrder, index: number) => po.target.received?.[index] ?? 0;
 const poCancelled = (po: DemoPurchaseOrder, index: number) => (po.target.cancelled ?? []).includes(index);
 
+/** Onda 5 (02/12): Operação da linha (a dela ou a da Ordem). */
+const poItemOperation = (po: DemoPurchaseOrder, item: DemoPurchaseOrderItem) => item.operation_uuid ?? po.operation_uuid ?? null;
+
+/** Linhas para as regras de `purchaseOrderLines.ts` (saldo, total financeiro, recebimento). */
+const poLines = (po: DemoPurchaseOrder) =>
+  po.items.map((item, index) => ({
+    quantity: item.quantity,
+    unit_price: item.unitPrice,
+    received_quantity: poReceived(po, index),
+    cancelled: poCancelled(po, index),
+    generates_financial: demoOperationGeneratesFinancial(poItemOperation(po, item)),
+  }));
+
+/** Onda 5: aberta com algo recebido e saldo em alguma linha ⇒ "Parcialmente recebida". */
+const PARTIAL_LABEL = 'Parcialmente recebida';
+
 function purchaseOrderSummary(po: DemoPurchaseOrder) {
+  const lines = poLines(po);
+  const partial = [6, 7].includes(poStatus(po)) && receiptState(lines) === 'partial';
   return {
     uuid: po.uuid,
     code: po.code,
     provider: { uuid: PROVIDERS[po.provider].uuid, name: PROVIDERS[po.provider].name },
     status: poStatus(po),
-    status_label: STATUS_LABEL[poStatus(po)],
+    status_label: partial ? PARTIAL_LABEL : STATUS_LABEL[poStatus(po)],
     date: po.date,
     farm: po.farm,
     delivery_forecast: po.target.forecast ?? null,
     // Onda 4 (01/12): a Ordem mostra só a Cotação de onde veio (não a Solicitação); `null` = avulsa.
-    quotation: po.quotation ? { uuid: quotationUuid(po.quotation), code: quotationCode(po.quotation) } : null,
+    // Onda 5 (02/12): com a data e o comprador, para a aba "Origem".
+    quotation: po.quotation
+      ? {
+          uuid: quotationUuid(po.quotation),
+          code: quotationCode(po.quotation),
+          date: po.quotation.date,
+          buyer: po.quotation.buyer,
+        }
+      : null,
     flow_profile: po.quotation ? supportOf(po.quotation)?.profile ?? 'padrao' : 'padrao',
     operation: demoOperationRef(po.operation_uuid),
     items_count: po.items.length,
-    total: po.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
+    // Onda 5: total FINANCEIRO (a bonificação fica fora).
+    total: financialTotal(lines),
+    pending_lines: [6, 7].includes(poStatus(po)) ? pendingLines(lines) : 0,
   };
 }
 
@@ -1327,6 +1406,9 @@ function purchaseOrderDetail(po: DemoPurchaseOrder) {
       received_quantity: poReceived(po, index),
       cancelled: poCancelled(po, index),
       request_item_uuid: item.requestItemUuid ?? null,
+      // Onda 5 (02/12): Operação da linha e se ela gera financeiro (bonificação não gera).
+      operation: demoOperationRef(poItemOperation(po, item)),
+      generates_financial: demoOperationGeneratesFinancial(poItemOperation(po, item)),
     })),
   };
 }
@@ -1397,11 +1479,15 @@ const purchaseOrderRoutes: MockRoute[] = [
             }
           : undefined,
         payment: input.payment ?? undefined,
-        items: (input.items ?? []).map((item: { description: string; quantity: number; unit_price: number }) => ({
-          description: String(item.description),
-          quantity: Number(item.quantity),
-          unitPrice: Number(item.unit_price),
-        })),
+        // Onda 5 (02/12): cada item com a sua Operação (a bonificação vai em outra linha).
+        items: (input.items ?? []).map(
+          (item: { description: string; quantity: number; unit_price: number; operation_uuid?: string | null }) => ({
+            description: String(item.description),
+            quantity: Number(item.quantity),
+            unitPrice: Number(item.unit_price) || 0,
+            operation_uuid: item.operation_uuid && item.operation_uuid !== input.operation_uuid ? item.operation_uuid : null,
+          })
+        ),
       };
       STANDALONE_ORDERS.push(order);
       return { status: 201, body: purchaseOrderDetail({ ...order, target: order }) };
@@ -1410,7 +1496,8 @@ const purchaseOrderRoutes: MockRoute[] = [
   purchaseOrderAction('forecast', (po, body) => {
     po.target.forecast = String(body.date ?? '') || undefined;
   }),
-  // Recebimento (parcial ou total) com a NF: soma ao recebido, liga a NF e, sem saldo, conclui.
+  // Recebimento (parcial ou total) com a NF: soma ao recebido POR LINHA (compra e bonificação separadas,
+  // Onda 5), liga a NF e, sem saldo em nenhuma linha, conclui; senão fica "Parcialmente recebida".
   purchaseOrderAction('receipt', (po, body) => {
     const invoice = body.invoice ?? {};
     const received = { ...(po.target.received ?? {}) };
@@ -1484,6 +1571,9 @@ interface DemoQuotationEntity {
   /** Operação (a mesma da Onda 2), obrigatória na Cotação. */
   operation_uuid: string | null;
   finishedAt?: string;
+  /** Onda 5 (02/12): "Cancelar cotação" (só enquanto não finalizada), com a justificativa. */
+  cancelledAt?: string;
+  cancelNote?: string;
 }
 
 const QUOTATIONS: DemoQuotationEntity[] = [
@@ -1569,6 +1659,8 @@ function quotationDetail(q: DemoQuotationEntity) {
     // A aba de cotações, o mapa e o envio trabalham pelo uuid do registro de apoio.
     support_uuid: uuidOf(support.n),
     finished_at: q.finishedAt ?? null,
+    cancelled_at: q.cancelledAt ?? null,
+    cancel_note: q.cancelNote ?? null,
     items: support.items.map((item, index) => ({
       uuid: `${uuidOf(support.n)}-i${index}`,
       product: item.product ?? null,
@@ -1594,6 +1686,22 @@ function quotationDetail(q: DemoQuotationEntity) {
 const quotationByUuid = (uuid: string) => QUOTATIONS.find((q) => quotationUuid(q) === uuid);
 
 const quotationEntityRoutes: MockRoute[] = [
+  // Cancelar a Cotação (sobra da Onda 4, feita na Onda 5, 02/12): só enquanto não finalizada; `{ justify }`.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/quotations\/([^/]+)\/cancel$/,
+    handler: ({ match, body }) => {
+      const q = quotationByUuid(match[1]);
+      if (!q) return { status: 404, body: null };
+      if (!isQuotationOpen(quotationStatus(q))) {
+        return { status: 422, body: null, asError: true, message: 'Cotação já encerrada.' };
+      }
+      q.stored = 'cancelada';
+      q.cancelledAt = new Date().toISOString();
+      q.cancelNote = String(parseBody(body).justify ?? '').trim() || undefined;
+      return { body: quotationDetail(q) };
+    },
+  },
   // Finalizar e gerar ordens: `{ orders: [{ quotation_uuid, items: [{ item_uuid, quantity, unit_price }] }] }`.
   {
     method: 'post',

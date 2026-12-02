@@ -33,6 +33,14 @@ export function canFinishQuotation(quotation: { status: QuotationEntityStatus; a
   return isQuotationOpen(quotation.status) && quotation.answered > 0;
 }
 
+/**
+ * "Cancelar cotação" (Onda 5, 02/12/2026, sobra da Onda 4): só enquanto não finalizada (Aberta ou Em
+ * análise). Cancelada não volta no protótipo.
+ */
+export function canCancelQuotation(quotation: { status: QuotationEntityStatus }): boolean {
+  return isQuotationOpen(quotation.status);
+}
+
 /** Cor da situação (tokens do tema, como na lista das Ordens). */
 export function quotationStatusColor(status: QuotationEntityStatus): string {
   if (status === 'finalizada') return 'green.700';

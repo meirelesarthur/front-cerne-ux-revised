@@ -50,6 +50,7 @@ import { GridSettingsFloatingPanel } from '@/components/GridSettings/GridSetting
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { IconButtonTable } from '@/components/IconButtonTable';
 import { emergencyRowHighlight } from '@/components/Suprimentos/emergencyRow';
+import { RequestTypeBadge } from '@/components/Suprimentos/RequestTypeBadge';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 import { invalidateSupplyQueries } from '@/components/Suprimentos/invalidateSupplyQueries';
 import { openSlaReport } from '@/components/Suprimentos/slaReport';
@@ -382,11 +383,8 @@ export default function ComprasList() {
       // Acréscimos do novo (D-01 manter): Tipo, Status e Prioridade.
       columnHelper.accessor('type_label', {
         header: text.list.table.type,
-        cell: ({ row }) => (
-          <Badge colorPalette="gray" variant="subtle" py={1} px={3}>
-            {row.original.type_label}
-          </Badge>
-        ),
+        // Onda 5 (sobra da Onda 4): Produto/Serviço com o protótipo ligado (`RequestTypeBadge`).
+        cell: ({ row }) => <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} />,
         meta: { ...styleColumTable.sm, gridLabel: text.list.table.type },
       }),
       // PROTÓTIPO (reunião de 01/12/2026, Onda 4, sobra da Onda 2): a Prioridade sai da lista

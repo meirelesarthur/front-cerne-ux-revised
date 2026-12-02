@@ -88,6 +88,10 @@
 //     (`prototype/QuotationSendDialog`: WhatsApp ou e-mail por contato e histórico);
 //     sem o protótipo, o WhatsApp de antes continua;
 //   - o botão "Copiar link público da cotação" saiu (trocado pelo envio por e-mail).
+//
+// -- Onda 5 (02/12/2026, sobra da Onda 4) --
+//   - com `PURCHASE_ORDER_PROTOTYPE`, "Adicionar fornecedor" grava nos dados de
+//     demonstração (`prototype/AddQuotationProviderDialog`); sem ele, a API real.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -115,6 +119,7 @@ import { IconButtonTable } from '@/components/IconButtonTable';
 import { QuotationsMapButton } from '@/components/Suprimentos/QuotationsMapButton';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
+import { AddQuotationProviderDialog } from './prototype/AddQuotationProviderDialog';
 import { QuotationMapDialog } from './prototype/QuotationMapDialog';
 import { QuotationSendDialog } from './prototype/QuotationSendDialog';
 import { canSendToAuthorization } from '@/components/Suprimentos/supplyActionRules';
@@ -298,7 +303,15 @@ export function RequestQuotationTab({
   const detailDisclosure = useDisclosure();
   const [viewingQuotationUuid, setViewingQuotationUuid] = useState<string | null>(null);
 
+  // PROTÓTIPO (Onda 5, 02/12/2026, sobra da Onda 4): com o protótipo ligado, "Adicionar fornecedor"
+  // grava nos dados de demonstração (`prototype/AddQuotationProviderDialog`); sem ele, segue a API real.
+  const [addProviderOpen, setAddProviderOpen] = useState(false);
+
   function handleAddProvider() {
+    if (PURCHASE_ORDER_PROTOTYPE) {
+      setAddProviderOpen(true);
+      return;
+    }
     setEditingQuotation(null);
     quotationFormDisclosure.onOpen();
   }
@@ -764,6 +777,15 @@ export function RequestQuotationTab({
         requestPurchaseUuid={requestPurchaseUuid}
         quotation={editingQuotation}
       />
+
+      {PURCHASE_ORDER_PROTOTYPE && (
+        <AddQuotationProviderDialog
+          isOpen={addProviderOpen}
+          onClose={() => setAddProviderOpen(false)}
+          requestPurchaseUuid={requestPurchaseUuid}
+          existingProviderUuids={items.map((quotation) => quotation.provider?.uuid ?? '').filter(Boolean)}
+        />
+      )}
 
       <RequestQuotationDetailDialog
         isOpen={detailDisclosure.open}

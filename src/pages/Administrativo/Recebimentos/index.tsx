@@ -22,7 +22,7 @@
 import type { ComponentProps, ElementType } from 'react';
 import { useMemo, useState } from 'react';
 
-import { Badge, Box, Flex, Icon, Text, useDisclosure } from '@chakra-ui/react';
+import { Box, Flex, Icon, Text, useDisclosure } from '@chakra-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createColumnHelper } from '@tanstack/react-table';
 import {
@@ -43,6 +43,7 @@ import { ContainerGrid } from '@/components/ContainerGrid';
 import { GridSettingsFloatingPanel } from '@/components/GridSettings/GridSettingsFloatingPanel';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { emergencyRowHighlight } from '@/components/Suprimentos/emergencyRow';
+import { RequestTypeBadge } from '@/components/Suprimentos/RequestTypeBadge';
 import { invalidateSupplyQueries } from '@/components/Suprimentos/invalidateSupplyQueries';
 import { openSlaReport } from '@/components/Suprimentos/slaReport';
 import { StepBackDialog } from '@/components/Suprimentos/StepBackDialog';
@@ -198,11 +199,8 @@ export default function RecebimentosList() {
       }),
       columnHelper.accessor('type_label', {
         header: text.list.table.type,
-        cell: ({ row }) => (
-          <Badge colorPalette="gray" variant="subtle" py={1} px={3}>
-            {row.original.type_label}
-          </Badge>
-        ),
+        // Onda 5 (sobra da Onda 4): Produto/Serviço com o protótipo ligado (`RequestTypeBadge`).
+        cell: ({ row }) => <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} />,
         meta: { ...styleColumTable.sm, gridLabel: text.list.table.type },
       }),
       columnHelper.accessor('request_date', {

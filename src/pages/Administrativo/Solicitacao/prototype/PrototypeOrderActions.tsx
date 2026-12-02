@@ -25,6 +25,7 @@ import { Input } from '@/components/Form/Input';
 import { MaskedInput } from '@/components/Form/MaskedInput';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { Textarea } from '@/components/Form/Textarea';
+import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -108,6 +109,10 @@ export interface PrototypeReceiptItem {
   uuid: string;
   name: string;
   balance: number;
+  /** Onda 5 (02/12/2026): a Operação da linha, abaixo do nome. */
+  detail?: string;
+  /** Onda 5: etiqueta da linha (ex.: "Bonificação"); compra e bonificação são recebidas separadas. */
+  tag?: string;
 }
 
 /** "Registrar recebimento": NF + quantidade por item (padrão = saldo). Desde 26/11 é ação da ORDEM. */
@@ -204,11 +209,14 @@ export function PrototypeReceiptDialog({
               borderRadius="lg"
             >
               <Box flex="1" minW={0}>
-                <Text fontWeight="medium" lineClamp="1">
-                  {item.name}
-                </Text>
+                <Flex gap={2} align="center" minW={0}>
+                  <Text fontWeight="medium" lineClamp="1">
+                    {item.name}
+                  </Text>
+                  {item.tag && <StatusTag size="sm" label={item.tag} color="blue.600" />}
+                </Flex>
                 <Text fontSize="sm" color="fg.muted">
-                  {`${text.balance}: ${item.balance.toLocaleString('pt-BR')}`}
+                  {[item.detail, `${text.balance}: ${item.balance.toLocaleString('pt-BR')}`].filter(Boolean).join(' · ')}
                 </Text>
               </Box>
               <Box w="140px">

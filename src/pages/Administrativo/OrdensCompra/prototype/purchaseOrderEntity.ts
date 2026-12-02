@@ -21,6 +21,8 @@ import type {
 import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import { PURCHASE_ORDERS_PATH } from '../purchaseOrderViews';
 
+import { lineBalance } from './purchaseOrderLines';
+
 /** Lista e detalhe da Ordem de compra (a lista de Solicitações segue em `PURCHASE_ORDERS_PATH`). */
 export const PURCHASE_ORDER_ENTITY_PATH = `${PURCHASE_ORDERS_PATH}/ordens`;
 
@@ -40,7 +42,13 @@ export interface PurchaseOrderSummary {
    * de uma Cotação ou é avulsa, nunca direto da Solicitação; mostra só a Cotação, o passo anterior).
    * ~~`request` (Solicitação de origem, 26/11)~~ — substituído na Onda 4.
    */
-  quotation: { uuid: string; code: string } | null;
+  quotation: {
+    uuid: string;
+    code: string;
+    /** Onda 5 (02/12/2026): data e comprador da Cotação, para a aba "Origem" da Ordem. */
+    date?: string | null;
+    buyer?: { uuid: string; name: string } | null;
+  } | null;
   /** Perfil do fluxo da Cotação de origem (etapas no topo); avulsa = Padrão. */
   flow_profile?: PurchaseOrderFlowProfile;
   /**
@@ -49,7 +57,10 @@ export interface PurchaseOrderSummary {
    */
   operation: { uuid: string; name: string } | null;
   items_count: number;
+  /** Total FINANCEIRO: só as linhas cuja Operação gera financeiro (Onda 5; a bonificação fica fora). */
   total: number;
+  /** Linhas que ainda têm saldo (coluna "Saldo" da lista; relatório de Ordens com saldo é backend). */
+  pending_lines?: number;
 }
 
 export interface PurchaseOrderEntityItem {
@@ -58,10 +69,18 @@ export interface PurchaseOrderEntityItem {
   product: string | null;
   quantity: number;
   unit_price: number;
+  /** Quantidade × unitário. Na linha de bonificação o valor é só informativo. */
   total: number;
   received_quantity: number;
   cancelled: boolean;
   request_item_uuid: string | null;
+  /**
+   * Onda 5 (reunião de 01/12/2026): a Operação da LINHA (padrão = a da Ordem). O mesmo produto pode
+   * vir em duas linhas, uma em compra e outra em bonificação; cada uma com o seu saldo.
+   */
+  operation?: { uuid: string; name: string } | null;
+  /** O Tipo da operação da linha gera financeiro? `false` = bonificação (fora do total e das parcelas). */
+  generates_financial?: boolean;
 }
 
 /** Entrega, pagamento, NFs e recebimento são da ORDEM (fornecedor único), 26/11. */
@@ -73,9 +92,9 @@ export interface PurchaseOrderEntity extends PurchaseOrderSummary {
   items: PurchaseOrderEntityItem[];
 }
 
-/** Saldo do item: o que falta receber (0 quando cancelado). */
+/** Saldo do item: o que falta receber (0 quando cancelado). Regra em `purchaseOrderLines.ts`. */
 export function purchaseOrderItemBalance(item: PurchaseOrderEntityItem): number {
-  return item.cancelled ? 0 : Math.max(0, item.quantity - item.received_quantity);
+  return lineBalance(item);
 }
 
 /** Ainda há o que receber? (para "Registrar recebimento" e "Cancelar saldo"). */

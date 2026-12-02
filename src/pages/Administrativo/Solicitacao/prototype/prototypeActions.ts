@@ -36,3 +36,11 @@ export function cancelPrototypeItem(uuid: string, itemUuid: string, justify: str
 export function reopenPrototypeOrder(uuid: string, justify: string) {
   return api.V2.post(`${base(uuid)}/reopen`, { justify });
 }
+
+/**
+ * "Adicionar fornecedor" na aba de cotações (Onda 5, 02/12/2026, sobra da Onda 4): com o protótipo,
+ * grava nos dados de demonstração (o fornecedor entra "Aguardando"); sem ele, segue a API real.
+ */
+export function addPrototypeQuotationProvider(uuid: string, providerUuid: string) {
+  return api.V2.post(`${base(uuid)}/add-provider`, { provider_uuid: providerUuid });
+}

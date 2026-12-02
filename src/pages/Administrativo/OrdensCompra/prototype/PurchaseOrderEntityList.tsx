@@ -66,6 +66,8 @@ export default function PurchaseOrderEntityList() {
     { key: 'quotation', header: text.quotation },
     { key: 'farm', header: text.farm },
     { key: 'forecast', header: text.forecast },
+    // Onda 5 (02/12/2026): quantas linhas ainda têm saldo (o relatório de Ordens com saldo é backend).
+    { key: 'balance', header: text.balanceColumn },
     { key: 'total', header: text.total, align: 'right' },
   ];
 
@@ -85,6 +87,17 @@ export default function PurchaseOrderEntityList() {
       ),
       farm: order.farm.description,
       forecast: order.delivery_forecast ? formatDate(order.delivery_forecast) : text.forecastPending,
+      balance: order.pending_lines ? (
+        <StatusTag
+          size="sm"
+          label={text.withBalance.replace('{count}', String(order.pending_lines))}
+          color="orange.600"
+        />
+      ) : (
+        <Text as="span" color="fg.muted">
+          {text.noBalance}
+        </Text>
+      ),
       total: <Text fontWeight="semibold">{formatCurrencyBRL(order.total)}</Text>,
     },
   }));

@@ -308,6 +308,17 @@ export interface ModuleRequestPurchases {
           openQuotation: string;
           linksTitle: string;
           noQuotation: string;
+          /** Onda 5 (02/12/2026, sobras da Onda 4): cancelar a Cotação e adicionar fornecedor no protótipo. */
+          cancelButton: string;
+          cancelTitle: string;
+          cancelDescription: string;
+          cancelNote: string;
+          addProviderTitle: string;
+          addProviderDescription: string;
+          addProviderLabel: string;
+          addProviderConfirm: string;
+          addProviderDone: string;
+          addProviderNone: string;
         };
         purchaseOrder: {
           listTitle: string;
@@ -361,9 +372,30 @@ export interface ModuleRequestPurchases {
           installmentsCount: string;
           firstDue: string;
           intervalDays: string;
-          installmentsPreview: string;
           /** Reunião de 01/12/2026 (Onda 2): Operação no lugar da categoria. */
           operation: string;
+          /** Onda 5 (02/12/2026): aba Origem no fim, com a Cotação de origem. */
+          originTab: string;
+          originQuotation: string;
+          originQuotationDate: string;
+          originBuyer: string;
+          /** Onda 5: Operação por linha, compra + bonificação, total financeiro e saldo. */
+          itemOperation: string;
+          itemOperationSame: string;
+          bonusTag: string;
+          bonusHint: string;
+          addBonus: string;
+          financialTotal: string;
+          bonusTotal: string;
+          balanceColumn: string;
+          withBalance: string;
+          noBalance: string;
+          /** Onda 5: parcelas em tabela editável na Ordem avulsa. */
+          installmentsTitle: string;
+          installmentsAuto: string;
+          installmentsEdited: string;
+          installmentsEmpty: string;
+          recalcInstallments: string;
           errors: {
             provider: string;
             farm: string;
@@ -371,6 +403,8 @@ export interface ModuleRequestPurchases {
             items: string;
             itemIncomplete: string;
             paymentIncomplete: string;
+            installmentIncomplete: string;
+            installmentsMismatch: string;
           };
         };
         quotationMap: {
