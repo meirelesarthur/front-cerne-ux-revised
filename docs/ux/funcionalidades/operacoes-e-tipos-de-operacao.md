@@ -16,7 +16,8 @@ Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 > compra — ver a regra logo abaixo de "Campos novos da Operação".
 
 **Decisões do dono de 02/12/2026 (convergência Suprimentos × fiscal; `convergencia-suprimentos-fiscal.md`, seções 3,
-4 e 5.1; Doc. 2: ESP-03, T-26, ESP-08, ESP-22)**
+4 e 5.1; Doc. 2: ESP-03, T-26, ESP-08. Na versão 1.6 dos documentos fiscais, a ESP-22, a UT-22 e a T-16 deixaram de
+existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para a ESP-03)**
 
 - **02/12 — Tipos de operação = lista fixa da plataforma, só consulta** (ESP-03, regra 1; T-26). O cliente não cria,
   não edita e não exclui tipos: saem Novo, Editar e Excluir; a lista e a ficha (`/:uuid`) são só leitura;
@@ -41,7 +42,7 @@ Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   (`/options?direction=entrada`) e o que as Alçadas listam (com financeiro).
 - **02/12 — Operação = a natureza de operação evoluída** (mesmo conceito; na API, **a mesma tabela**, D-15 — só o Tipo
   é novo).
-- **02/12 — Nova operação nasce de um modelo** (ESP-08, regra 9; ESP-22, regra 8): o formulário começa pela escolha
+- **02/12 — Nova operação nasce de um modelo** (ESP-08, regras 9 e 15 a 18, versão 1.6): o formulário começa pela escolha
   do modelo (lista de modelos por tipo, ex.: "Compra de defensivos — Compra de insumos"), que define o tipo e
   preenche o nome (ajustável) e os padrões da compra. O tipo não muda depois; na edição, o **modelo de origem** aparece
   só leitura (ou "Sem modelo (cadastro anterior)").
@@ -51,7 +52,7 @@ Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 - **02/12 — Campos novos da Operação:** **"Categoria financeira padrão"** (opcional; só nos tipos de compra que geram
   financeiro; a classificação Custeio/Investimento vem da categoria, D-21; ~~pré-preenche o rateio da Ordem na próxima
   leva~~ — feito na leva 2 da Ordem, abaixo) e **"Exige ordem de compra na entrada"** (interruptor; só nos tipos de
-  entrada de compra; ESP-22, regra 5).
+  entrada de compra; ESP-08, regras 15 a 18, versão 1.6).
 - **02/12/2026 (dono, leva 2 da Ordem) — A categoria padrão é a 1ª origem do rateio da Ordem** (ESP-30, regra 5:
   Operação → produto → fornecedor → categoria na fazenda), só nas linhas que viram custo na compra (item sem armazém e
   serviço; Q-22/ESP-34). A Operação **não tem centro de custo**: o centro vem da fazenda da Ordem. Sem produto
