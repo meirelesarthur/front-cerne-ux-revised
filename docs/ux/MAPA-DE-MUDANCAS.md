@@ -1,15 +1,15 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `62bbf45` · 1143 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `e0cc783` · 1152 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
 | Área | Novos | Alterados | Removidos |
 |---|---:|---:|---:|
 | `src/pages/Operacional` | 5 | 200 | 1 |
-| `src/pages/CadastrosBase` | 24 | 171 | 1 |
-| `src/pages/Administrativo` | 75 | 95 | 1 |
+| `src/pages/CadastrosBase` | 25 | 171 | 1 |
+| `src/pages/Administrativo` | 83 | 95 | 1 |
 | `src/pages/BaseRegistrations` | 1 | 137 | 0 |
 | `src/constants` | 12 | 54 | 0 |
 | `src/components/ui` | 45 | 3 | 0 |
@@ -186,14 +186,22 @@
 - `src/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.test.ts`
 - `src/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.ts`
 - `src/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParametersService.ts`
+- `src/pages/Administrativo/OrdensCompra/prototype/CostApportionmentPanel.tsx`
+- `src/pages/Administrativo/OrdensCompra/prototype/LinkInvoiceDialog.tsx`
+- `src/pages/Administrativo/OrdensCompra/prototype/PhysicalConferenceDialog.tsx`
 - `src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderEntityDetail.tsx`
 - `src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderEntityList.tsx`
 - `src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderStandaloneForm.tsx`
 - `src/pages/Administrativo/OrdensCompra/prototype/StandaloneInstallmentsTable.tsx`
+- `src/pages/Administrativo/OrdensCompra/prototype/costApportionment.test.ts`
+- `src/pages/Administrativo/OrdensCompra/prototype/costApportionment.ts`
+- `src/pages/Administrativo/OrdensCompra/prototype/costApportionmentService.ts`
 - `src/pages/Administrativo/OrdensCompra/prototype/purchaseOrderEntity.test.ts`
 - `src/pages/Administrativo/OrdensCompra/prototype/purchaseOrderEntity.ts`
 - `src/pages/Administrativo/OrdensCompra/prototype/purchaseOrderLines.test.ts`
 - `src/pages/Administrativo/OrdensCompra/prototype/purchaseOrderLines.ts`
+- `src/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving.test.ts`
+- `src/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving.ts`
 - `src/pages/Administrativo/OrdensCompra/prototype/purchaseStage.test.ts`
 - `src/pages/Administrativo/OrdensCompra/prototype/purchaseStage.ts`
 - `src/pages/Administrativo/OrdensCompra/prototype/standaloneOrder.test.ts`
@@ -238,11 +246,12 @@
 - `src/pages/Administrativo/Solicitacao/quotationRanking.ts`
 - `src/pages/BaseRegistrations/ServiceExpenses/serviceExpenseRoutes.ts`
 - `src/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateOperacao.tsx`
-- `src/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateTipoOperacao.tsx`
-- `src/pages/CadastrosBase/OperacoesFiscais/EffectBadges.tsx`
 - `src/pages/CadastrosBase/OperacoesFiscais/HeaderTable.tsx`
 - `src/pages/CadastrosBase/OperacoesFiscais/OperacoesList.tsx`
+- `src/pages/CadastrosBase/OperacoesFiscais/OperationTypeFacts.tsx`
+- `src/pages/CadastrosBase/OperacoesFiscais/TipoOperacaoFicha.tsx`
 - `src/pages/CadastrosBase/OperacoesFiscais/TiposOperacaoList.tsx`
+- `src/pages/CadastrosBase/OperacoesFiscais/financialCategories.ts`
 - `src/pages/CadastrosBase/OperacoesFiscais/operationRules.test.ts`
 - `src/pages/CadastrosBase/OperacoesFiscais/operationRules.ts`
 - `src/pages/CadastrosBase/OperacoesFiscais/operationService.ts`
@@ -302,20 +311,20 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 
 | Componente | Arquivo | Para quê | Consumidores |
 |---|---|---|---:|
-| `toaster` | `src/components/ui/toaster.tsx` |  | 464 |
+| `toaster` | `src/components/ui/toaster.tsx` |  | 465 |
 | `PageHeader` | `src/components/ui/PageHeader.tsx` | Título de página (DS `PageHeader`): título 24px em negrito, contador opcional em pílula e | 178 |
 | `ButtonFilter` | `src/components/ButtonFilter.tsx` | Botão "Filtros" das listagens (DS `FilterButton`): borda 1.5px; com filtros ativos vira verde | 96 |
 | `ListToolbar` | `src/components/ui/ListToolbar.tsx` | Barra das listagens (DS `ListToolbar`): busca inline + botão "Filtros" na mesma linha. | 88 |
-| `StatusTag` | `src/components/ui/StatusTag.tsx` | Tag de SITUAÇÃO para a própria linha da tabela: pílula com o fundo na cor da situação e o texto | 45 |
+| `StatusTag` | `src/components/ui/StatusTag.tsx` | Tag de SITUAÇÃO para a própria linha da tabela: pílula com o fundo na cor da situação e o texto | 44 |
 | `switch` | `src/components/ui/switch.tsx` |  | 38 |
 | `checkbox` | `src/components/ui/checkbox.tsx` |  | 28 |
 | `Icon` | `src/components/ui/Icon.tsx` | Ícone do sistema — porte fiel de `Icon.tsx` do design system `cerne`. Única forma de | 27 |
-| `SimpleTable` | `src/components/ui/SimpleTable.tsx` | Tabela de leitura (sem paginação/ordenação): cabeçalho em caixa-alta no padrão do DS, linhas com | 23 |
+| `SimpleTable` | `src/components/ui/SimpleTable.tsx` | Tabela de leitura (sem paginação/ordenação): cabeçalho em caixa-alta no padrão do DS, linhas com | 26 |
 | `FormSection` | `src/components/FormSection/index.tsx` | Adaptação Chakra v3 (não cópia) do `FormSection` do design system `cerne` | 15 |
 | `tooltip` | `src/components/ui/tooltip.tsx` |  | 14 |
+| `ToggleRow` | `src/components/ui/ToggleRow.tsx` | Campo booleano em linha (DS `ToggleRow`): interruptor + rótulo e, opcional, ícone de ajuda com | 10 |
 | `Badge` | `src/components/ui/Badge.tsx` | Selo de status/classificação — porte fiel de `Badge.tsx` do design system `cerne`: | 9 |
-| `ToggleRow` | `src/components/ui/ToggleRow.tsx` | Campo booleano em linha (DS `ToggleRow`): interruptor + rótulo e, opcional, ícone de ajuda com | 9 |
-| `RepeaterList` | `src/components/ui/RepeaterList.tsx` | Lista dinâmica (adicionar/remover linhas) — DS `RepeaterList`. A moldura (vazio tracejado, | 6 |
+| `RepeaterList` | `src/components/ui/RepeaterList.tsx` | Lista dinâmica (adicionar/remover linhas) — DS `RepeaterList`. A moldura (vazio tracejado, | 7 |
 | `StepBody` | `src/components/ui/StepBody.tsx` | Corpo de uma etapa de wizard (DS): conteúdo centralizado, largura máxima 760px. | 6 |
 | `steps` | `src/components/ui/steps.tsx` | ----------------------------------------------------------------------------- | 5 |
 | `DashboardGrid` | `src/components/ui/DashboardGrid.tsx` | ----------------------------------------------------------------------------- | 4 |
@@ -331,6 +340,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `HubPage` | `src/components/ui/HubPage.tsx` | ----------------------------------------------------------------------------- | 2 |
 | `ImageEditorDialog` | `src/components/ui/ImageEditorDialog.tsx` | Modal "Editar imagem" (referência de UX do pedido): prévia quadrada do recorte, régua de escala, | 2 |
 | `ModuleLinkCard` | `src/components/ui/ModuleLinkCard.tsx` | Card que leva a um módulo: ícone, título, uma linha de apoio e, opcionalmente, uma tag de | 2 |
+| `RemainingBalance` | `src/components/ui/RemainingBalance.tsx` | Indicador "ao vivo" de saldo de uma divisão (rateio): mostra quanto já foi distribuído do | 2 |
 | `StepTrack` | `src/components/ui/StepTrack.tsx` | Linha de ETAPAS de um processo (ex.: Pedido → Cotação → Aprovação → …): um | 2 |
 | `SummaryPanel` | `src/components/ui/SummaryPanel.tsx` | Painel de RESUMO escuro, fixo à direita de um configurador (modelo "simulador"): título com | 2 |
 | `password-input` | `src/components/ui/password-input.tsx` |  | 2 |
@@ -356,7 +366,6 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `ReconciliationRow` | `src/components/ui/ReconciliationRow.tsx` | Linha de transação bancária na fila de conciliação: ícone de direção (entrada/saída), | 1 |
 | `ReconciliationSummary` | `src/components/ui/ReconciliationSummary.tsx` | Faixa de resumo da conciliação: indicadores em R$ (com dica) + anel de progresso. | 1 |
 | `ReconciliationWorkspace` | `src/components/ui/ReconciliationWorkspace.tsx` | Casca mestre–detalhe da conciliação (evolução do `ReconciliationWorkspace` do DS, que | 1 |
-| `RemainingBalance` | `src/components/ui/RemainingBalance.tsx` | Indicador "ao vivo" de saldo de uma divisão (rateio): mostra quanto já foi distribuído do | 1 |
 | `ToggleCard` | `src/components/ui/ToggleCard.tsx` | Cartão de seleção (DS `ToggleSection variant="card"`): ícone + caixa de marcar no topo, título e | 1 |
 | `provider` | `src/components/ui/provider.tsx` |  | 0 |
 | `toaster-original-chakra` | `src/components/ui/toaster-original-chakra.tsx` |  | 0 |
@@ -565,7 +574,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/Administrativo/OrdensCompra/parametrizacoes/ApproverForm.tsx`
   - `src/pages/CadastrosBase/CentroCusto/CreateOrUpdateCentroCusto.tsx`
   - `src/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateOperacao.tsx`
-  - `src/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateTipoOperacao.tsx`
+  - `src/pages/CadastrosBase/OperacoesFiscais/TipoOperacaoFicha.tsx`
   - `src/pages/CadastrosBase/PlanAccount/CreateOrUpdatePlanAccount.tsx`
   - `src/pages/CadastrosBase/Produtos/Catalogo/ProductFormFields.tsx`
   - `src/pages/CadastrosBase/Produtos/Catalogo/ProdutoEstoqueFinanceiroTab.tsx`
@@ -579,10 +588,11 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/Public/RequestQuotation/RequestQuotationPublicForm.tsx`
 
 ### ToggleRow (interruptor em linha)
-8 telas.
+9 telas.
   - `src/pages/Administrativo/OrdensCompra/parametrizacoes/ApproverForm.tsx`
+  - `src/pages/Administrativo/OrdensCompra/prototype/PhysicalConferenceDialog.tsx`
   - `src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderStandaloneForm.tsx`
-  - `src/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateTipoOperacao.tsx`
+  - `src/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateOperacao.tsx`
   - `src/pages/CadastrosBase/Pessoas/steps/StepCliente.tsx`
   - `src/pages/CadastrosBase/PlanAccount/CreateOrUpdatePlanAccount.tsx`
   - `src/pages/CadastrosBase/Safra/CreateOrUpdateSafra.tsx`
@@ -594,9 +604,10 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/CadastrosBase/Pessoas/steps/StepDadosBasicos.tsx`
 
 ### RepeaterList (lista repetível)
-6 telas.
+7 telas.
   - `src/pages/Administrativo/Cotacoes/prototype/QuotationNewForm.tsx`
   - `src/pages/Administrativo/OrdensCompra/parametrizacoes/QuoteBandsSettings.tsx`
+  - `src/pages/Administrativo/OrdensCompra/prototype/CostApportionmentPanel.tsx`
   - `src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderStandaloneForm.tsx`
   - `src/pages/CadastrosBase/Pessoas/steps/StepCliente.tsx`
   - `src/pages/CadastrosBase/Pessoas/steps/StepFornecedor.tsx`
@@ -616,7 +627,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/CadastrosBase/Fazendas/steps/StepIdentificacao.tsx`
 
 ### SimpleTable (tabela simples do kit)
-23 telas.
+26 telas.
   - `src/pages/Administrativo/Cotacoes/prototype/FinishQuotationDialog.tsx`
   - `src/pages/Administrativo/Cotacoes/prototype/QuotationApprovalPanel.tsx`
   - `src/pages/Administrativo/Cotacoes/prototype/QuotationEntityDetail.tsx`
@@ -625,6 +636,9 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/Administrativo/OrdensCompra/parametrizacoes/ApprovalRoundPanel.tsx`
   - `src/pages/Administrativo/OrdensCompra/parametrizacoes/ApprovalRuleLevels.tsx`
   - `src/pages/Administrativo/OrdensCompra/parametrizacoes/ApproversList.tsx`
+  - `src/pages/Administrativo/OrdensCompra/prototype/CostApportionmentPanel.tsx`
+  - `src/pages/Administrativo/OrdensCompra/prototype/LinkInvoiceDialog.tsx`
+  - `src/pages/Administrativo/OrdensCompra/prototype/PhysicalConferenceDialog.tsx`
   - `src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderEntityDetail.tsx`
   - `src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderEntityList.tsx`
   - `src/pages/Administrativo/OrdensCompra/prototype/StandaloneInstallmentsTable.tsx`
@@ -792,3 +806,6 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 01d0fbd merge: tipos de servico e servicos alinhados ao oficial na branch suprimentos
 - 914be5b docs(ux): faixa de 1 aprovacao com hierarquia confirmada pelo dono
 - 62bbf45 feat(suprimentos): solicitacao, cotacao e ordem como etapas de um objeto unico e operacao como tipo da solicitacao
+- 5de57b4 docs(ux): mapa de mudancas regenerado com objeto unico, alcadas em tabela e tipos de servico
+- c6a0c73 feat(suprimentos): tipos de operacao fixos, operacao a partir de modelo, uso da compra e categoria financeira padrao em operacoes e servicos
+- e0cc783 feat(suprimentos): rateio do custo na ordem, vincular nota com casamento item a item e conferencia fisica
