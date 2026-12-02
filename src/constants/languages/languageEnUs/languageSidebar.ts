@@ -55,6 +55,8 @@ export const languageSidebar: Sidebar = {
     'cad-fis-reg': 'Tax Rules',
     'cad-fis-cnt': 'Accountant',
     'cad-fis-nat': 'Transaction Nature',
+    'cad-fis-ope': 'Operations',
+    'cad-fis-tpo': 'Operation types',
     'cad-fis-inf': 'Additional Information',
     'cad-fis-pla': 'Chart of Accounts',
     'cad-agricolas': 'Farming',

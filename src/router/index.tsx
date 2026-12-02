@@ -2502,6 +2502,15 @@ const ServicosAgricolasList = lazy(() => import('@/pages/CadastrosBase/ServicosA
 const CreateOrUpdateServicoAgricola = lazy(
   () => import('@/pages/CadastrosBase/ServicosAgricolas/CreateOrUpdateServico')
 );
+// Protótipo (01/12, não portar): Operações e Tipos de operação (Cadastros › Fiscais).
+const OperacoesFiscaisList = lazy(() => import('@/pages/CadastrosBase/OperacoesFiscais/OperacoesList'));
+const CreateOrUpdateOperacaoFiscal = lazy(
+  () => import('@/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateOperacao')
+);
+const TiposOperacaoList = lazy(() => import('@/pages/CadastrosBase/OperacoesFiscais/TiposOperacaoList'));
+const CreateOrUpdateTipoOperacao = lazy(
+  () => import('@/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateTipoOperacao')
+);
 
 // ---- Privado: Cadastros Base — Agrupadores (Grouper) ----
 // Listagem em árvore (TASK-FE-030) + formulário create/edit (TASK-FE-031).
@@ -5552,6 +5561,24 @@ export function AppRoutes() {
             }
           />
         )}
+        {/* Protótipo (01/12, não portar): Operações e Tipos de operação (Cadastros › Fiscais),
+            com as permissões da natureza de operação. `/novo` vem ANTES de `/:uuid`. O caminho de
+            Operações é provisório: `/cadastros-base/operacoes` é a operação agrícola. */}
+        {PURCHASE_ORDER_PROTOTYPE &&
+          [
+            { path: '/cadastros-base/operacoes-fiscais', page: OperacoesFiscaisList },
+            { path: '/cadastros-base/operacoes-fiscais/novo', page: CreateOrUpdateOperacaoFiscal },
+            { path: '/cadastros-base/operacoes-fiscais/:uuid', page: CreateOrUpdateOperacaoFiscal },
+            { path: '/cadastros-base/tipos-de-operacao', page: TiposOperacaoList },
+            { path: '/cadastros-base/tipos-de-operacao/novo', page: CreateOrUpdateTipoOperacao },
+            { path: '/cadastros-base/tipos-de-operacao/:uuid', page: CreateOrUpdateTipoOperacao },
+          ].map(({ path, page }) => (
+            <Route
+              key={path}
+              path={path}
+              element={<RequirePermission permission="natop_view">{lazyRoute(page)}</RequirePermission>}
+            />
+          ))}
         {PURCHASE_ORDER_PROTOTYPE && (
           <Route
             path="/cadastros-base/servicos-agricolas/:uuid"

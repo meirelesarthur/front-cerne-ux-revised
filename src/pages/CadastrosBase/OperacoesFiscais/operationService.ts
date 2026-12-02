@@ -1,0 +1,140 @@
+// src/pages/CadastrosBase/OperacoesFiscais/operationService.ts
+// -----------------------------------------------------------------------------
+// PROTÓTIPO (01/12/2026, não portar) — chamadas de Operações e Tipos de operação. Só existem no
+// simulador (`mocks/dev-api/handlers/fiscalOperationsDemo.ts`); a API de verdade ainda não existe.
+// Caminhos próprios, que não colidem com `/operations` (operação agrícola) nem com a natureza de
+// operação de hoje.
+// -----------------------------------------------------------------------------
+
+import api from '@/services/api';
+
+import type { Response, ResponsePagination } from '@/@types/response-api';
+
+import { type PrototypeOption, toGridResponse } from '../TiposServico/serviceTypeService';
+import type { OperationTypeRule } from './operationRules';
+
+export const OPERATIONS_ROUTE = '/cadastros-base/operacoes-fiscais';
+export const OPERATION_TYPES_ROUTE = '/cadastros-base/tipos-de-operacao';
+
+export const OPERATION_TYPES_PATH = '/prototype/operation-types';
+export const OPERATIONS_PATH = '/prototype/fiscal-operations';
+
+export const operationTypeQueryKey = {
+  list: 'prototype-operation-types-list',
+  detail: 'prototype-operation-types-detail',
+  options: 'prototype-operation-types-options',
+} as const;
+
+export const operationQueryKey = {
+  list: 'prototype-fiscal-operations-list',
+  detail: 'prototype-fiscal-operations-detail',
+} as const;
+
+export interface OperationTypeItem extends OperationTypeRule {
+  uuid: string;
+  name: string;
+  description: string | null;
+  is_enabled: boolean;
+  /** Quantas operações usam este tipo (só leitura; trava a exclusão). */
+  operations_count?: number;
+}
+
+export type OperationTypePayload = Omit<OperationTypeItem, 'uuid' | 'operations_count'>;
+
+/** Opção do seletor de tipo: traz a regra para o resumo "O que esta operação faz". */
+export type OperationTypeOption = PrototypeOption & OperationTypeRule;
+
+export interface OperationItem {
+  uuid: string;
+  name: string;
+  description: string | null;
+  is_enabled: boolean;
+  operation_type: OperationTypeOption | null;
+}
+
+export interface OperationPayload {
+  name: string;
+  description: string | null;
+  is_enabled: boolean;
+  operation_type_uuid: string;
+}
+
+export interface SearchFilter {
+  search?: string;
+}
+
+interface ListEnvelope<T> {
+  success: boolean;
+  message: string;
+  data: T[];
+  meta?: { total?: number; per_page?: number; current_page?: number; last_page?: number };
+}
+
+type ListParams = { page?: number; per_page?: number } & SearchFilter;
+
+// ---- Tipos de operação --------------------------------------------------------
+
+export async function listOperationTypes(params: ListParams): Promise<ResponsePagination<OperationTypeItem[]>> {
+  const { data } = await api.V2.get<ListEnvelope<OperationTypeItem>>(OPERATION_TYPES_PATH, {
+    page: params.page,
+    per_page: params.per_page,
+    search: params.search || undefined,
+  });
+  return toGridResponse(data);
+}
+
+export async function listOperationTypeOptions(): Promise<OperationTypeOption[]> {
+  const { data } = await api.V2.get<Response<OperationTypeOption[]>>(`${OPERATION_TYPES_PATH}/options`);
+  return data.data ?? [];
+}
+
+export async function getOperationType(uuid: string) {
+  const { data } = await api.V2.get<Response<OperationTypeItem>>(`${OPERATION_TYPES_PATH}/${uuid}`);
+  return data;
+}
+
+export async function createOperationType(payload: OperationTypePayload) {
+  const { data } = await api.V2.post<Response<OperationTypeItem>>(OPERATION_TYPES_PATH, payload);
+  return data;
+}
+
+export async function updateOperationType(uuid: string, payload: OperationTypePayload) {
+  const { data } = await api.V2.put<Response<OperationTypeItem>>(`${OPERATION_TYPES_PATH}/${uuid}`, payload);
+  return data;
+}
+
+export async function deleteOperationType(uuid: string) {
+  const { data } = await api.V2.delete(`${OPERATION_TYPES_PATH}/${uuid}`);
+  return data;
+}
+
+// ---- Operações ----------------------------------------------------------------
+
+export async function listOperations(params: ListParams): Promise<ResponsePagination<OperationItem[]>> {
+  const { data } = await api.V2.get<ListEnvelope<OperationItem>>(OPERATIONS_PATH, {
+    page: params.page,
+    per_page: params.per_page,
+    search: params.search || undefined,
+  });
+  return toGridResponse(data);
+}
+
+export async function getOperation(uuid: string) {
+  const { data } = await api.V2.get<Response<OperationItem>>(`${OPERATIONS_PATH}/${uuid}`);
+  return data;
+}
+
+export async function createOperation(payload: OperationPayload) {
+  const { data } = await api.V2.post<Response<OperationItem>>(OPERATIONS_PATH, payload);
+  return data;
+}
+
+export async function updateOperation(uuid: string, payload: OperationPayload) {
+  const { data } = await api.V2.put<Response<OperationItem>>(`${OPERATIONS_PATH}/${uuid}`, payload);
+  return data;
+}
+
+export async function deleteOperation(uuid: string) {
+  const { data } = await api.V2.delete(`${OPERATIONS_PATH}/${uuid}`);
+  return data;
+}

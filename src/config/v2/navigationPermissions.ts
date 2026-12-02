@@ -174,6 +174,9 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   'cad-fis-reg': { permission: 'tax-rules_view' },
   'cad-fis-cnt': { permission: 'ctdr_view' },
   'cad-fis-nat': { permission: 'natop_view' },
+  // Protótipo (01/12, não portar): Operações e Tipos de operação usam as permissões da natureza de operação.
+  'cad-fis-ope': { permission: 'natop_view' },
+  'cad-fis-tpo': { permission: 'natop_view' },
   'cad-fis-inf': { permission: 'additional-info_view' },
   'cad-fis-pla': { permission: 'plan-accounts_view' },
   'cad-agr-ope': { permission: 'operations_view' },

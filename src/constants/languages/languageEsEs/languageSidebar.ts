@@ -55,6 +55,8 @@ export const languageSidebar: Sidebar = {
     'cad-fis-reg': 'Reglas Fiscales',
     'cad-fis-cnt': 'Contador',
     'cad-fis-nat': 'Naturaleza de Operación',
+    'cad-fis-ope': 'Operaciones',
+    'cad-fis-tpo': 'Tipos de operación',
     'cad-fis-inf': 'Información Complementaria',
     'cad-fis-pla': 'Plan de Cuentas',
     'cad-agricolas': 'Agrícolas',

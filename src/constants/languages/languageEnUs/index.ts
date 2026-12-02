@@ -162,6 +162,7 @@ import { languageWriteOff } from './languageWriteOff';
 import { languageXmlDocuments } from './languageXmlDocuments';
 import { languageOperations } from './languageOperations';
 import { languageServiceTypes } from './languageServiceTypes';
+import { languageFiscalOperations } from './languageFiscalOperations';
 import { languagePackages } from './languagePackages';
 import { languageParameterAnimal } from './languageParameterAnimal';
 import { languageParameters } from './languageParameters';
@@ -390,6 +391,9 @@ export const languageEnUs: Pick<LanguagesDate, 'US'> = {
     },
     serviceTypes: {
       ...languageServiceTypes,
+    },
+    fiscalOperations: {
+      ...languageFiscalOperations,
     },
     categoryMatrix: {
       ...languageCategoryMatrix,

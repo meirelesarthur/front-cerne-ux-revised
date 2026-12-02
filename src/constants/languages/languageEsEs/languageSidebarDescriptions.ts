@@ -46,6 +46,8 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-reg': 'Reglas de impuestos aplicadas en facturas.',
   'cad-fis-cnt': 'Datos del contador para exportaciones fiscales.',
   'cad-fis-nat': 'Naturalezas de operación usadas en facturas.',
+  'cad-fis-ope': 'Nombre de la operación en la orden de compra y en las facturas; la regla viene del tipo.',
+  'cad-fis-tpo': 'Dirección, producto o servicio y lo que genera cada operación.',
   'cad-fis-inf': 'Textos estándar impresos en facturas.',
   'cad-fis-pla': 'Plan de cuentas contable de la empresa.',
   // Registros Base › Agrícolas

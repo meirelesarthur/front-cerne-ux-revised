@@ -502,6 +502,24 @@ export const menuModules: NavModule[] = [
             path: '/cadastros-base/natureza-operacao',
             icon: 'git-branch',
           },
+          // Protótipo (01/12, não portar; reunião de Suprimentos): Operação = o nome que a pessoa lê
+          // (sucede a natureza de operação); Tipo de operação = onde mora a regra.
+          ...(PURCHASE_ORDER_PROTOTYPE
+            ? [
+                {
+                  id: 'cad-fis-ope',
+                  label: 'Operações',
+                  path: '/cadastros-base/operacoes-fiscais',
+                  icon: 'git-branch' as IconName,
+                },
+                {
+                  id: 'cad-fis-tpo',
+                  label: 'Tipos de operação',
+                  path: '/cadastros-base/tipos-de-operacao',
+                  icon: 'settings-sliders' as IconName,
+                },
+              ]
+            : []),
           {
             id: 'cad-fis-inf',
             label: 'Informações Complementares',
