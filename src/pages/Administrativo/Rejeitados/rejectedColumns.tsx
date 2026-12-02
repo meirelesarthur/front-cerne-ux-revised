@@ -15,7 +15,7 @@ import { FiClock, FiEye } from 'react-icons/fi';
 
 import { Actions } from '@/components/Action';
 import { StatusTag } from '@/components/ui/StatusTag';
-import { RequestTypeBadge } from '@/components/Suprimentos/RequestTypeBadge';
+import { operationOfRow, RequestTypeBadge, requestTypeColumnLabel } from '@/components/Suprimentos/RequestTypeBadge';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import formatDate from '@/utils/formatDate';
@@ -46,6 +46,8 @@ type RequestPurchaseText = {
     filters: { status: string };
     actions: { view: string; slaReport: string };
   };
+  /** PROTÓTIPO (02/12/2026): rótulo da coluna Operação (o "tipo" da Solicitação). */
+  form: { prototype: { operation: { label: string } } };
 };
 
 export interface RejectedColumnsOptions {
@@ -160,10 +162,12 @@ export function buildRejectedColumns({
     }),
     // Acréscimos do novo (D-01 manter): Tipo, Status e Prioridade.
     columnHelper.accessor('type_label', {
-      header: text.list.table.type,
-      // Onda 5 (sobra da Onda 4): Produto/Serviço com o protótipo ligado (`RequestTypeBadge`).
-      cell: ({ row }) => <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} />,
-      meta: { ...styleColumTable.sm, gridLabel: text.list.table.type },
+      header: requestTypeColumnLabel(text, text.list.table.type),
+      // Onda 5: Produto/Serviço com o protótipo; 02/12/2026: a Operação (`RequestTypeBadge`, fonte única).
+      cell: ({ row }) => (
+        <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} operation={operationOfRow(row.original)} />
+      ),
+      meta: { ...styleColumTable.sm, gridLabel: requestTypeColumnLabel(text, text.list.table.type) },
     }),
     // PROTÓTIPO (reunião de 01/12/2026, Onda 4, sobra da Onda 2): a Prioridade sai da lista
     // (premissa revisável, pendência 3 do plano).

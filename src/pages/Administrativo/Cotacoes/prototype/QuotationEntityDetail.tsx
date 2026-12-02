@@ -5,8 +5,8 @@
 // resposta, Operação, perfil), a ORIGEM (link para a Solicitação ou "Cotação
 // direta") e as abas:
 //   - Fornecedores: a mesma aba de cotações da Solicitação (`RequestQuotationTab`),
-//     com o envio da Onda 3 e o mapa de cotações; trabalha pelo registro de
-//     apoio (`support_uuid`, ver `quotationEntity.ts`);
+//     com o envio da Onda 3 e o mapa de cotações; trabalha pelo uuid do próprio
+//     pedido (~~registro de apoio `support_uuid`~~, 02/12/2026);
 //   - Itens;
 //   - Ordens de compra: as Ordens que a Cotação gerou e os itens em ordem
 //     (`itemCoverage`). A Cotação mostra as Ordens; a Ordem mostra a Cotação.
@@ -20,6 +20,13 @@
 // Fusão com Autorizadores (02/12/2026): no perfil Completo, antes, "Aguardando
 // ciência" com os encarregados do solicitante (`QuotationScienceStage`); a
 // Ciência é a etapa de verdade entre Cotação e Aprovação na faixa do topo.
+// Decisão do dono (02/12/2026, objeto único): a Cotação é a etapa Cotação do
+// pedido — mesmo uuid e código da Solicitação. A Operação vem da Solicitação e
+// pode ser trocada enquanto Aberta (ou Em análise). A origem é a etapa
+// Solicitação do mesmo pedido (data e solicitante, com link). Finalizada, o
+// pedido anda para a Ordem: a tela fica para leitura, com o aviso "Este pedido
+// agora está em Ordem de compra" (`StageNotice`), e a aba das Ordens mostra o
+// pedido e os filhos por fornecedor ("0022-2"…).
 // Rota `/administrativo/ordens-de-compra/cotacoes/:uuid`.
 // -----------------------------------------------------------------------------
 
@@ -31,9 +38,11 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
+import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
+import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -42,10 +51,13 @@ import formatDate from '@/utils/formatDate';
 
 import { columnsForm } from '@/constants/coluns-form';
 
+import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+
 import { itemCoverage } from '../../Solicitacao/prototype/generateOrders';
 import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
 import { CodeLink, ProcessParty, ProcessStepsBar } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
 import { quotationSteps } from '../../Solicitacao/prototype/purchaseOrderSteps';
+import { StageNotice } from '../../Solicitacao/prototype/StageNotice';
 import { RequestQuotationTab } from '../../Solicitacao/RequestQuotationTab';
 import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 import { purchaseOrderEntityPath, purchaseOrderStatusColor } from '../../OrdensCompra/prototype/purchaseOrderEntity';
@@ -54,6 +66,7 @@ import { FinishQuotationDialog } from './FinishQuotationDialog';
 import { QuotationApprovalRound, QuotationParametersBlock, QuotationScienceStage } from './QuotationApprovalPanel';
 import {
   cancelQuotation,
+  changeQuotationOperation,
   fetchQuotation,
   QUOTATION_ENTITY_PATH,
   quotationEntityQueryKey,
@@ -86,6 +99,28 @@ export default function QuotationEntityDetail() {
     queryFn: () => fetchQuotation(uuid),
     enabled: !!uuid,
   });
+
+  // 02/12/2026: a Operação vem da Solicitação e pode ser trocada enquanto a Cotação está aberta.
+  const operationEditable = !!data && data.stage === 'cotacao' && (data.status === 'aberta' || data.status === 'em_analise');
+  const { data: operations = [] } = useQuery({
+    queryKey: [operationQueryKey.options, 'entrada'],
+    queryFn: () => listOperationOptions('entrada'),
+    enabled: operationEditable,
+  });
+  const operationOptions = operations.map((o) => ({ label: o.name, value: o.uuid }));
+  const [changingOperation, setChangingOperation] = useState(false);
+
+  async function changeOperation(operationUuid: string) {
+    if (!data || operationUuid === data.operation?.uuid) return;
+    setChangingOperation(true);
+    try {
+      await changeQuotationOperation(uuid, operationUuid);
+      await queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list });
+      toaster.success({ title: text.operationChanged });
+    } finally {
+      setChangingOperation(false);
+    }
+  }
 
   if (isLoading || !data) {
     return (
@@ -192,6 +227,8 @@ export default function QuotationEntityDetail() {
         </>
       }
     >
+      {/* 02/12/2026 (objeto único): finalizada, o pedido anda para a Ordem — aqui fica para leitura. */}
+      {data.stage !== 'cotacao' && <StageNotice stage={data.stage} uuid={data.uuid} code={data.code} />}
       <ProcessStepsBar
         steps={quotationSteps(data.status, data.flow_profile, { scienceSkipped: data.science_skipped })}
         ariaLabel={text.stepsAriaLabel}
@@ -213,7 +250,22 @@ export default function QuotationEntityDetail() {
       <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
         <InputReadOnly label={text.description} value={data.description} />
         <InputReadOnly label={text.farm} value={data.farm.description} />
-        <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
+        {/* 02/12/2026: herdada da Solicitação; troca enquanto a Cotação está aberta (o tipo acompanha). */}
+        {operationEditable ? (
+          <Select
+            name="quotation_operation"
+            label={text.operation}
+            options={operationOptions}
+            value={operationOptions.find((o) => o.value === data.operation?.uuid) ?? null}
+            onChange={(option) => option && changeOperation(option.value)}
+            tooltip={text.operationHint}
+            isDisabled={changingOperation}
+            loading={changingOperation}
+            noClearable
+          />
+        ) : (
+          <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
+        )}
         <InputReadOnly label={text.date} value={formatDate(data.date)} />
         <InputReadOnly label={text.deadline} value={data.deadline ? formatDate(data.deadline) : text.noDeadline} />
         <InputReadOnly label={text.profile} value={form.statusBar.profiles[data.flow_profile]} />
@@ -222,14 +274,20 @@ export default function QuotationEntityDetail() {
         )}
       </SimpleGrid>
 
-      {/* "Cada um mostra só o passo anterior": a Cotação mostra a Solicitação de origem. */}
+      {/* "Cada um mostra só o passo anterior": a Cotação mostra a etapa Solicitação do mesmo pedido
+          (02/12/2026: mesmo código; o link abre a Solicitação para leitura, com o aviso da etapa atual). */}
       <Box mt={8}>
         <RequestTabHeader title={text.originTitle} />
         {data.origin ? (
           <Flex gap={2} align="baseline" wrap="wrap">
             <Text>{text.originFrom}</Text>
             <CodeLink to={requestViewPath(data.origin.uuid)}>{data.origin.code}</CodeLink>
-            <Text color="fg.muted">— {data.origin.description}</Text>
+            <Text color="fg.muted">
+              —{' '}
+              {text.originRequest
+                .replace('{date}', data.origin.date ? formatDate(data.origin.date) : '—')
+                .replace('{requester}', data.origin.requester?.name ?? '—')}
+            </Text>
           </Flex>
         ) : (
           <RequestTabEmpty>{text.originDirect}</RequestTabEmpty>
@@ -257,9 +315,10 @@ export default function QuotationEntityDetail() {
           </Tabs.List>
           {/* @ts-ignore */}
           <Tabs.Content value="suppliers">
-            {/* Mesma aba da Solicitação, pelo registro de apoio: envio (Onda 3), mapa e respostas. */}
+            {/* Mesma aba da Solicitação, pelo uuid do próprio pedido (02/12/2026, objeto único; ~~registro
+                de apoio~~): envio (Onda 3), mapa e respostas. */}
             <RequestQuotationTab
-              requestPurchaseUuid={data.support_uuid}
+              requestPurchaseUuid={data.uuid}
               requestPurchaseStatus={legacyRequestStatusOf(data.status)}
               requestPurchaseCode={data.code}
               requestPurchaseDescription={data.description}

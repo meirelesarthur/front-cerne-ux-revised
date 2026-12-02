@@ -10,6 +10,8 @@ import { requestPurchaseStatus } from '@/constants/RequestPurchases/request-purc
 
 import type { RequestItemRow, RequestPurchaseData } from '@/@types/v2/RequestPurchases';
 
+import type { PurchaseStage, StageEntry } from '../../OrdensCompra/prototype/purchaseStage';
+
 import type { PurchaseOrderCancelStep, PurchaseOrderFlowProfile, QuotationStepStatus } from './purchaseOrderSteps';
 
 export interface PurchaseOrderDelivery {
@@ -77,17 +79,22 @@ export interface PurchaseOrderPrototypeFields {
   delivery_forecast?: string | null;
   delivery?: PurchaseOrderDelivery | null;
   /**
-   * Cotação em que a Solicitação foi convertida ("Aceitar e cotar", Onda 4, 01/12/2026); `null` enquanto
-   * não virou cotação. ~~Ordens geradas pela Solicitação (`generated_orders`, 26/11)~~: desde a Onda 4 as
-   * Ordens nascem da Cotação e aparecem nela, não na Solicitação.
+   * Decisão do dono (02/12/2026): Solicitação, Cotação e Ordem são ETAPAS DO MESMO OBJETO (mesmo uuid e
+   * código). `stage` é a etapa atual; `born`, onde ele nasceu; `stage_history`, quem moveu e quando.
+   * ~~`converted_quotation` (Onda 4: a Cotação COT-xxxx em que a Solicitação virou, "Convertida em
+   * cotação")~~ — o objeto não termina, ele muda de etapa.
    */
-  converted_quotation?: {
-    uuid: string;
-    code: string;
+  stage?: PurchaseStage;
+  born?: PurchaseStage;
+  stage_history?: StageEntry[];
+  /** Situação da etapa Cotação, quando o objeto passou por ela (para a faixa de etapas). */
+  quotation_stage?: {
     status: QuotationStepStatus;
     /** 02/12/2026: Completo sem encarregado do solicitante — a ciência foi pulada. */
     science_skipped?: boolean;
   } | null;
+  /** Decisão do dono (02/12/2026): a Operação é o "tipo" da Solicitação (o tipo legado sai dela). */
+  operation?: { uuid: string; name: string } | null;
 }
 
 /** Campos de protótipo no item. */

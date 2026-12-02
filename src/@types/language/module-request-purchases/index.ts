@@ -224,7 +224,8 @@ export interface ModuleRequestPurchases {
           listSubtitle: string;
           newButton: string;
           viewsAriaLabel: string;
-          views: { andamento: string; finalizadas: string; todas: string };
+          /** 02/12/2026 (objeto único): a finalizada já é Ordem; ~~`finalizadas`~~ deu lugar a `canceladas`. */
+          views: { andamento: string; canceladas: string; todas: string };
           originAriaLabel: string;
           origins: { todas: string; solicitacao: string; direta: string };
           searchPlaceholder: string;
@@ -265,7 +266,12 @@ export interface ModuleRequestPurchases {
           noDeadline: string;
           originTitle: string;
           originFrom: string;
+          /** 02/12/2026 (objeto único): a etapa Solicitação do mesmo pedido — data e solicitante. */
+          originRequest: string;
           originDirect: string;
+          /** 02/12/2026: a Cotação herda a Operação da Solicitação e pode trocar enquanto Aberta. */
+          operationHint: string;
+          operationChanged: string;
           itemsTitle: string;
           item: string;
           quantity: string;
@@ -312,11 +318,8 @@ export interface ModuleRequestPurchases {
           acceptConfirm: string;
           acceptDone: string;
           acceptErrors: { operation: string; suppliers: string };
-          convertedTitle: string;
-          convertedText: string;
-          openQuotation: string;
-          linksTitle: string;
-          noQuotation: string;
+          // ~~convertedTitle, convertedText, openQuotation, linksTitle, noQuotation~~ (Onda 4: "Convertida
+          // em cotação") — 02/12/2026: o objeto muda de etapa; o aviso é o `stage` (abaixo).
           /** Onda 5 (02/12/2026, sobras da Onda 4): cancelar a Cotação e adicionar fornecedor no protótipo. */
           cancelButton: string;
           cancelTitle: string;
@@ -420,8 +423,7 @@ export interface ModuleRequestPurchases {
           status: string;
           code: string;
           provider: string;
-          /** Onda 4: coluna e origem "Cotação" (antes, a Solicitação). */
-          quotation: string;
+          // ~~`quotation` (coluna "Cotação", Onda 4)~~ — 02/12/2026: a coluna é "Origem" (`originTab`).
           farm: string;
           forecast: string;
           forecastPending: string;
@@ -439,6 +441,10 @@ export interface ModuleRequestPurchases {
           originTitle: string;
           originFrom: string;
           originStandalone: string;
+          /** 02/12/2026: o filho por fornecedor mostra o pai ("0022-2" → "0022"). */
+          originSplit: string;
+          originSplitShort: string;
+          originParent: string;
           itemsTitle: string;
           item: string;
           quantity: string;
@@ -613,11 +619,36 @@ export interface ModuleRequestPurchases {
           toastDone: string;
           cancelled: string;
         };
-        /** Reunião de 01/12/2026 (Onda 2): a Solicitação só diz se é produto ou serviço. */
+        /**
+         * Reunião de 01/12/2026 (Onda 2): produto ou serviço dos tipos legados. Decisão do dono de 02/12/2026:
+         * ~~o campo "Produto ou serviço" da Solicitação (`label`, `placeholder`)~~ virou a Operação (`operation`).
+         */
         itemKind: {
+          names: { produto: string; servico: string };
+        };
+        /**
+         * Decisão do dono (02/12/2026): o "tipo" da Solicitação e da Cotação é a Operação — campo da
+         * Solicitação, coluna e filtro das listas.
+         */
+        operation: {
           label: string;
           placeholder: string;
-          names: { produto: string; servico: string };
+          required: string;
+          lockedOnEdit: string;
+          /** Itens antes da Operação (no lugar de `itemsSection.chooseTypeFirst`). */
+          chooseFirst: string;
+        };
+        /**
+         * Decisão do dono (02/12/2026): Solicitação, Cotação e Ordem de compra são etapas de um mesmo
+         * objeto — o nome de cada etapa, a coluna "Etapa" e o aviso "Este pedido agora está em <etapa>".
+         */
+        stage: {
+          names: { solicitacao: string; cotacao: string; ordem: string };
+          column: string;
+          nowIn: string;
+          nowInHint: string;
+          open: string;
+          movedToast: string;
         };
         settings: {
           pageTitle: string;

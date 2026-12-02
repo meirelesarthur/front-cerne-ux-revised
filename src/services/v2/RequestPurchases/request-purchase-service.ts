@@ -124,6 +124,8 @@ async function listRequestPurchases(
     scope: params.scope || undefined,
     search: params.search || undefined,
     type: params.type || undefined,
+    // PROTÓTIPO (02/12/2026): filtro pela Operação — proposta para a API; sem ela, é ignorado.
+    operation_uuid: params.operation_uuid || undefined,
     status: params.status ?? undefined,
     date_from: params.date_from || undefined,
     date_to: params.date_to || undefined,
@@ -354,6 +356,8 @@ async function listMyProcesses(
       per_page: params.per_page,
       search: params.search || undefined,
       type: params.type || undefined,
+      // PROTÓTIPO (02/12/2026): filtro pela Operação — proposta para a API; sem ela, é ignorado.
+      operation_uuid: params.operation_uuid || undefined,
       status: params.status ?? undefined,
       date_from: params.date_from || undefined,
       date_to: params.date_to || undefined,
@@ -386,6 +390,8 @@ async function listRejectedRequestPurchases(
     per_page: params.per_page,
     search: params.search || undefined,
     type: params.type || undefined,
+    // PROTÓTIPO (02/12/2026): filtro pela Operação — proposta para a API; sem ela, é ignorado.
+    operation_uuid: params.operation_uuid || undefined,
     status: params.status ?? undefined,
     date_from: params.date_from || undefined,
     date_to: params.date_to || undefined,
@@ -430,6 +436,8 @@ async function listRequestPurchasesInQuotation(
       per_page: params.per_page,
       search: params.search || undefined,
       type: params.type || undefined,
+      // PROTÓTIPO (02/12/2026): filtro pela Operação — proposta para a API; sem ela, é ignorado.
+      operation_uuid: params.operation_uuid || undefined,
       status: params.status ?? undefined,
       date_from: params.date_from || undefined,
       date_to: params.date_to || undefined,
@@ -541,6 +549,8 @@ async function listInPurchase(
       per_page: params.per_page,
       search: params.search || undefined,
       type: params.type || undefined,
+      // PROTÓTIPO (02/12/2026): filtro pela Operação — proposta para a API; sem ela, é ignorado.
+      operation_uuid: params.operation_uuid || undefined,
       status: params.status ?? undefined,
       date_from: params.date_from || undefined,
       date_to: params.date_to || undefined,

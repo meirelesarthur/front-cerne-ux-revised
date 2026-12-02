@@ -55,7 +55,7 @@ import { requestPurchaseStatusOptions } from '@/constants/RequestPurchases/optio
 import { requestPurchaseTypeOptions } from '@/constants/RequestPurchases/options/request-purchase-type-options';
 import type { RequestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
 
-import { itemKindTypeOptions } from './prototype/requestItemKind';
+import { operationFilterOption, useOperationFilterOptions } from './prototype/useOperationFilterOptions';
 
 // `listFarms` de `farm-admin-service.ts` (CRUD administrativo, `GET /farms`,
 // paginado REAL) — NÃO confundir com `listFarms` de `farm-service.ts`
@@ -84,6 +84,8 @@ interface FilterFormValues {
   user_uuid: Option<string> | null;
   priority: Option<number> | null;
   responsible_uuid: Option<string> | null;
+  /** PROTÓTIPO (02/12/2026): a Operação no lugar do Tipo. */
+  operation_uuid: Option<string> | null;
 }
 
 const pristineFormValues: FilterFormValues = {
@@ -96,6 +98,7 @@ const pristineFormValues: FilterFormValues = {
   user_uuid: null,
   priority: null,
   responsible_uuid: null,
+  operation_uuid: null,
 };
 
 // ADITIVO (TASK-CQ-FE-13) — `statusOptions` opcional, default = lista
@@ -151,10 +154,10 @@ export function FilterSideSolicitacao({
   const isVisible = (field: SolicitacaoFilterField) =>
     visibleFields.includes(field) && !(PURCHASE_ORDER_PROTOTYPE && field === 'priority');
   const supplyFilters = languageGB.requestPurchases.requestPurchase.supply.filters;
-  // PROTÓTIPO (Onda 4, sobra da Onda 2): o filtro de Tipo oferece só Produto e Serviço.
-  const typeOptions = PURCHASE_ORDER_PROTOTYPE
-    ? itemKindTypeOptions(languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.names)
-    : requestPurchaseTypeOptions.options(languageGB);
+  // PROTÓTIPO — decisão do dono (02/12/2026): o filtro de Tipo vira o filtro de OPERAÇÃO (o "tipo" da
+  // Solicitação). ~~Só Produto e Serviço (Onda 4)~~.
+  const typeOptions = requestPurchaseTypeOptions.options(languageGB);
+  const operationOptions = useOperationFilterOptions(isOpen);
   const resolvedStatusOptions = statusOptions ?? requestPurchaseStatusOptions.options(languageGB);
   const priorityOptions = requestPurchasePriorityOptions.options(languageGB);
 
@@ -181,6 +184,7 @@ export function FilterSideSolicitacao({
             label: rawFilter.responsible_label ?? rawFilter.responsible_uuid,
           }
         : null,
+      operation_uuid: operationFilterOption(rawFilter?.operation_uuid, rawFilter?.operation_label, operationOptions),
     };
   }
 
@@ -207,6 +211,8 @@ export function FilterSideSolicitacao({
       priority: data.priority?.value ?? undefined,
       responsible_uuid: data.responsible_uuid?.value || undefined,
       responsible_label: data.responsible_uuid?.label,
+      operation_uuid: data.operation_uuid?.value || undefined,
+      operation_label: data.operation_uuid?.label,
     });
     onClose();
   }
@@ -250,7 +256,23 @@ export function FilterSideSolicitacao({
             />
           )}
 
-          {isVisible('type') && (
+          {/* PROTÓTIPO (02/12/2026): a Operação no lugar do Tipo (o "tipo" da Solicitação). */}
+          {isVisible('type') && PURCHASE_ORDER_PROTOTYPE && (
+            <Controller
+              name="operation_uuid"
+              control={control}
+              render={({ field: { name, value, onChange } }) => (
+                <Select
+                  label={languageGB.requestPurchases.requestPurchase.form.prototype.operation.label}
+                  name={name}
+                  value={value}
+                  onChange={onChange}
+                  options={operationOptions}
+                />
+              )}
+            />
+          )}
+          {isVisible('type') && !PURCHASE_ORDER_PROTOTYPE && (
             <Controller
               name="type"
               control={control}

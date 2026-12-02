@@ -14,8 +14,10 @@ import {
   validateDirectQuotation,
 } from './quotationEntityRules';
 
+// Decisão do dono (02/12/2026, objeto único): a lista é da etapa Cotação, com o código do objeto (o mesmo
+// da Solicitação); a finalizada já andou para a Ordem. ~~COT-0001…COT-0009~~.
 const base: QuotationListRow = {
-  code: 'COT-0002',
+  code: '0013',
   status: 'em_analise',
   description: 'Semente de soja — talhões 4 a 9',
   origin: { code: '0013' },
@@ -26,17 +28,16 @@ const base: QuotationListRow = {
 
 const rows: QuotationListRow[] = [
   base,
-  { ...base, code: 'COT-0001', status: 'finalizada', origin: { code: '0012' } },
   {
     ...base,
-    code: 'COT-0004',
+    code: '0023',
     status: 'aberta',
     description: 'Lubrificantes e graxa',
     origin: null,
     farm: { description: 'Fazenda Boa Vista' },
     operation: { name: 'Compra de combustíveis e lubrificantes' },
   },
-  { ...base, code: 'COT-0009', status: 'cancelada' },
+  { ...base, code: '0014', status: 'cancelada', description: 'Diesel S10', origin: { code: '0014' } },
 ];
 
 describe('cotação (entidade própria)', () => {
@@ -67,25 +68,25 @@ describe('cotação (entidade própria)', () => {
     expect(quotationStatusColor('em_analise')).toBe('blue.600');
   });
 
-  it('filtra por visão e origem', () => {
-    const codes = (view: 'andamento' | 'finalizadas' | 'todas', origin: 'todas' | 'solicitacao' | 'direta') =>
+  it('filtra por visão e origem (02/12/2026: Em andamento, Canceladas e Todas)', () => {
+    const codes = (view: 'andamento' | 'canceladas' | 'todas', origin: 'todas' | 'solicitacao' | 'direta') =>
       filterQuotations(rows, { view, origin, search: '' }).map((r) => r.code);
-    expect(codes('andamento', 'todas')).toEqual(['COT-0002', 'COT-0004']);
-    expect(codes('finalizadas', 'todas')).toEqual(['COT-0001']);
-    expect(codes('todas', 'direta')).toEqual(['COT-0004']);
-    expect(codes('todas', 'solicitacao')).toEqual(['COT-0002', 'COT-0001', 'COT-0009']);
+    expect(codes('andamento', 'todas')).toEqual(['0013', '0023']);
+    expect(codes('canceladas', 'todas')).toEqual(['0014']);
+    expect(codes('todas', 'direta')).toEqual(['0023']);
+    expect(codes('todas', 'solicitacao')).toEqual(['0013', '0014']);
   });
 
   it('busca por código, descrição, solicitação, fazenda, operação ou comprador', () => {
     const find = (search: string) => filterQuotations(rows, { view: 'todas', origin: 'todas', search }).map((r) => r.code);
-    expect(find('0012')).toEqual(['COT-0001']);
-    expect(find('lubrificantes')).toEqual(['COT-0004']);
-    expect(find('boa vista')).toEqual(['COT-0004']);
-    expect(find('carlos')).toHaveLength(4);
+    expect(find('0013')).toEqual(['0013']);
+    expect(find('lubrificantes')).toEqual(['0023']);
+    expect(find('boa vista')).toEqual(['0023']);
+    expect(find('carlos')).toHaveLength(3);
   });
 
   it('conta as visões', () => {
-    expect(countQuotationViews(rows)).toEqual({ andamento: 2, finalizadas: 1, todas: 4 });
+    expect(countQuotationViews(rows)).toEqual({ andamento: 2, canceladas: 1, todas: 3 });
   });
 });
 

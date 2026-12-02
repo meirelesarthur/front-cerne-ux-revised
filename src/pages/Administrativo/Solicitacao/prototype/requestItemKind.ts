@@ -13,6 +13,9 @@
 // saem DE VEZ da Solicitação — não só da criação: `?tipo=R|A|B` é ignorado, não há
 // leitura própria (a coluna Tipo fica vazia) e nenhuma Solicitação de demonstração
 // usa esses tipos. ~~R, A e B aparecem com o próprio nome, só leitura~~.
+// Decisão do dono (02/12/2026, objeto único): ~~o campo "Produto ou serviço"~~ — o "tipo" da
+// Solicitação e da Cotação passa a ser a OPERAÇÃO; o tipo legado sai do Tipo de operação dela
+// (`legacyTypeOfOperationKind`). A leitura de produto/serviço dos tipos legados continua (dados antigos).
 // Regra pura, testada.
 // -----------------------------------------------------------------------------
 
@@ -45,12 +48,33 @@ const SERVICE_TYPES: string[] = [
   requestPurchaseType.manutencao,
 ];
 
+// ~~`itemKindTypeOptions` (filtro de Tipo com só Produto/Serviço, Onda 4)~~ — decisão do dono de
+// 02/12/2026: listas e filtros mostram e filtram pela OPERAÇÃO (`usePrototypeOperationFilter`).
+
 /**
- * Opções do filtro de Tipo das listas com o protótipo ligado (Onda 4, sobra da Onda 2): só Produto e
- * Serviço, com o tipo legado por baixo (P e S); a demonstração acha também os tipos antigos de cada grupo.
+ * Decisão do dono (02/12/2026): o "tipo" da Solicitação e da Cotação é a OPERAÇÃO. Por baixo, para a API
+ * atual, grava o tipo legado derivado do "Produto ou serviço" do Tipo de operação: produto → P,
+ * serviço → S e "ambos" → P (premissa). Sem Tipo de operação, `null`.
  */
-export function itemKindTypeOptions(names: Record<RequestItemKind, string>): { label: string; value: RequestPurchaseType }[] {
-  return REQUEST_ITEM_KINDS.map((kind) => ({ label: names[kind], value: LEGACY_TYPE_OF_KIND[kind] }));
+export function legacyTypeOfOperationKind(
+  kind: 'produto' | 'servico' | 'ambos' | null | undefined
+): RequestPurchaseType | null {
+  if (kind === 'servico') return LEGACY_TYPE_OF_KIND.servico;
+  if (kind === 'produto' || kind === 'ambos') return LEGACY_TYPE_OF_KIND.produto;
+  return null;
+}
+
+/**
+ * Atalho legado `?tipo=` com a Operação (02/12/2026): o tipo do atalho restringe as Operações do seletor
+ * às de mesmo "produto ou serviço" (`ambos` entra nas de produto, como grava P). Sem atalho, todas.
+ */
+export function operationMatchesType(
+  kind: 'produto' | 'servico' | 'ambos' | null | undefined,
+  type: string | null | undefined
+): boolean {
+  const wanted = itemKindOfType(type);
+  if (!wanted) return true;
+  return legacyTypeOfOperationKind(kind) === LEGACY_TYPE_OF_KIND[wanted];
 }
 
 /** Produto ou serviço de um tipo legado; `null` para vazio, desconhecido ou R, A e B. */

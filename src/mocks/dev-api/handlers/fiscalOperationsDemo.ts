@@ -59,6 +59,8 @@ let operations: DemoOperation[] = [
   { uuid: operationUuid(11), name: 'Compra de peças de reposição', description: null, is_enabled: true, operation_type_uuid: typeUuid(1) },
   { uuid: operationUuid(12), name: 'Aplicação por terceiros', description: 'Pulverização terrestre ou aérea contratada.', is_enabled: true, operation_type_uuid: typeUuid(5) },
   { uuid: operationUuid(13), name: 'Compra de energia elétrica', description: null, is_enabled: true, operation_type_uuid: typeUuid(1) },
+  // 02/12/2026 (objeto único de compra): a 0020 (colheita manual por equipe temporária) virou Ordem de compra.
+  { uuid: operationUuid(14), name: 'Mão de obra de terceiros (diárias)', description: 'Equipe temporária contratada por diária.', is_enabled: true, operation_type_uuid: typeUuid(5) },
 ];
 
 /** Uuids fixos das operações de demonstração, para as Ordens de compra (`purchaseOrdersDemo.ts`). */
@@ -73,6 +75,7 @@ export const DEMO_OPERATION = {
   pecas: operationUuid(11),
   aplicacaoTerceiros: operationUuid(12),
   energia: operationUuid(13),
+  maoDeObraTerceiros: operationUuid(14),
   /** Onda 5 (02/12): linha de bonificação da Ordem (tipo "Bonificação recebida", não gera financeiro). */
   bonificacao: operationUuid(6),
 } as const;
@@ -107,6 +110,16 @@ export function demoOperationGeneratesFinancial(uuid: string | null | undefined)
   const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;
   const type = found ? types.find((t) => t.uuid === found.operation_type_uuid) : undefined;
   return type ? type.generates_financial : true;
+}
+
+/**
+ * "Produto ou serviço" do Tipo da operação (02/12/2026, objeto único de compra): o tipo legado da
+ * Solicitação sai daqui (produto → P, serviço → S, ambos → P). Operação desconhecida: `null`.
+ */
+export function demoOperationItemKind(uuid: string | null | undefined): OperationTypeRule['item_kind'] | null {
+  const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;
+  const type = found ? types.find((t) => t.uuid === found.operation_type_uuid) : undefined;
+  return type ? type.item_kind : null;
 }
 
 let typeCounter = 0;
@@ -277,6 +290,8 @@ const operationRoutes: MockRoute[] = [
           name: o.name,
           operation_type: o.operation_type?.name ?? null,
           generates_financial: o.operation_type?.generates_financial ?? true,
+          // 02/12/2026 (objeto único): o tipo legado da Solicitação sai do "produto ou serviço" do Tipo.
+          item_kind: o.operation_type?.item_kind ?? 'produto',
         }));
       return { body: rows };
     },

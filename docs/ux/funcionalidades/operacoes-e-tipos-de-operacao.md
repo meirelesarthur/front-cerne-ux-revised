@@ -29,6 +29,12 @@ Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   redirecionamento (mantém o resto do caminho: `/novo` e `/:uuid`).
 - **02/12 — Os campos fiscais da natureza (CFOP, tributação, finalidade da nota e afins) migram para a Operação e o
   Tipo de operação na frente fiscal.** O protótipo ainda não tem esses campos (ver "A fazer").
+- **02/12 — A Operação é o "tipo" da Solicitação e da Cotação** (decisão do dono): ela pauta as mecânicas por trás —
+  produto ou serviço vem do Tipo de operação dela, a alçada usa o tipo de operação e, no futuro, as restrições de
+  produto. Na Solicitação, o campo ~~"Produto ou serviço"~~ virou **Operação** (as ativas de entrada); por baixo, para a
+  API de hoje, grava o tipo legado derivado do "produto ou serviço" do Tipo: **produto → P, serviço → S, ambos → P**.
+  A Cotação herda a Operação da Solicitação (pode trocar enquanto aberta); a Ordem já tinha (cabeçalho e linha).
+  Detalhe em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md).
 - ~~**Provisório:** as telas ficam em Cadastros › Fiscais, ao lado de Natureza de Operação, e usam as permissões dela
   (`natop_*`). O caminho de Operações é `/cadastros-base/operacoes-fiscais`, porque `/cadastros-base/operacoes` é a
   operação agrícola.~~ Substituída em 02/12/2026 pelas três regras acima. As telas continuam em Cadastros › Fiscais e
@@ -80,9 +86,9 @@ kit), `HeaderTable.tsx` (botão Novo e clique na linha).
 
 **Dados de demonstração (não portar):** `src/mocks/dev-api/handlers/fiscalOperationsDemo.ts`, caminhos
 `/prototype/operation-types` e `/prototype/fiscal-operations`. São 7 tipos (Compra para consumo, Compra de insumos,
-Compra de imobilizado, Bonificação recebida, Serviço tomado, Frete sobre compra, Venda de produção) e 13 operações
+Compra de imobilizado, Bonificação recebida, Serviço tomado, Frete sobre compra, Venda de produção) e 14 operações
 (4 entraram na Onda 2, para as Ordens de compra de demonstração: combustíveis e lubrificantes, peças de reposição,
-aplicação por terceiros e energia elétrica).
+aplicação por terceiros e energia elétrica; 02/12, mão de obra de terceiros, para a 0020). ~~13 operações~~.
 
 **Seletor de Operação da Ordem de compra (Onda 2, 01/12):** `GET /prototype/fiscal-operations/options?direction=entrada`
 devolve só as operações ativas, de tipo ativo, com a direção pedida (`{ uuid, name, operation_type }`). Serviço
@@ -90,7 +96,12 @@ devolve só as operações ativas, de tipo ativo, com a direção pedida (`{ uui
 `purchaseOrdersDemo.ts` usa para pôr a operação nas Ordens. **02/12 (Onda 5):** a opção traz também
 `generates_financial` (do Tipo): a Ordem de compra usa para saber se a linha é **bonificação** (fora do total financeiro
 e das parcelas). O mock ganhou `DEMO_OPERATION.bonificacao` ("Bonificação de fornecedor") e
-`demoOperationGeneratesFinancial`.
+`demoOperationGeneratesFinancial`. **02/12 (objeto único de compra):** a opção traz também `item_kind` (o "produto ou
+serviço" do Tipo), de onde a Solicitação tira o tipo legado (`legacyTypeOfOperationKind` em
+`Solicitacao/prototype/requestItemKind.ts`, com teste; o atalho `?tipo=` restringe as opções com `operationMatchesType`);
+o mock exporta `demoOperationItemKind` e ganhou a 14ª operação, "Mão de obra de terceiros (diárias)" (Serviço tomado),
+para a 0020 (colheita por equipe temporária), que virou Ordem de compra. As mesmas opções alimentam o **filtro de
+Operação** das listas de Suprimentos (`useOperationFilterOptions`).
 
 ## Como validar
 
@@ -102,6 +113,9 @@ e das parcelas). O mock ganhou `DEMO_OPERATION.bonificacao` ("Bonificação de f
    lista com a operação nova.
 5. Ordens de compra › Nova ordem avulsa: o seletor Operação lista só as operações ativas de entrada (não aparece
    "Venda de soja").
+5a. (02/12, objeto único) Solicitações de compra › Novo: o campo é **Operação** (as mesmas opções); escolher "Compra de
+   fertilizantes" grava o tipo P por baixo. Com `?tipo=S`, só aparecem as operações de serviço. Conferido no navegador
+   em 02/12/2026 (nova solicitação 0032 com "Compra de fertilizantes"; coluna e filtro Operação na lista).
 6. (02/12) Cadastros › Fiscais não tem "Natureza de Operação"; "Operações" abre `/cadastros-base/operacoes`. Abrir
    `/cadastros-base/natureza-operacao` (ou `/natureza-operacao/novo`) leva às Operações; abrir
    `/cadastros-base/operacoes-fiscais/novo` leva a `/cadastros-base/operacoes/novo`. Conferido no navegador em
@@ -122,7 +136,10 @@ e das parcelas). O mock ganhou `DEMO_OPERATION.bonificacao` ("Bonificação de f
 - [ ] **Frente fiscal:** levar os campos da natureza de operação (CFOP, tributação, finalidade da nota e afins) para a
   Operação e o Tipo de operação; definir permissões próprias no lugar de `natop_*`.
 - [x] **Front:** usar a Operação na Ordem de compra, no lugar de Tipo e Categoria (Onda 2 do plano, 01/12).
-- [ ] **Front:** usar a Operação na Cotação, quando ela virar tela própria (Onda 4 do plano).
+- [x] **Front:** usar a Operação na Cotação, quando ela virar tela própria (Onda 4 do plano). 02/12: também na
+      Solicitação, no lugar de "Produto ou serviço" (decisão do dono), e como coluna e filtro das listas.
+- [ ] **Backend:** `operation_uuid` no POST/PUT de `/request-purchases` e no filtro das listas; tipo legado derivado do
+      Tipo de operação (ou o `type` deixa de ser pedido).
 - [ ] **Front:** restringir os tipos de operação pelo tipo de produto do item (Onda 4 do plano).
 - [ ] **Frente fiscal:** detalhe por tipo de operação (CFOP por cenário, tributação por UF, operação vinculada,
   finalidade da nota), conforme o levantamento fiscal.
@@ -138,3 +155,4 @@ e das parcelas). O mock ganhou `DEMO_OPERATION.bonificacao` ("Bonificação de f
 | 01/12/2026 | (commit da Onda 2) | Onda 2: opções de Operação por direção para a Ordem de compra (`/options?direction=`), 4 operações novas de demonstração |
 | 02/12/2026 | (este commit) | Onda 5: `generates_financial` na opção de Operação (linha de bonificação da Ordem de compra) |
 | 02/12/2026 | (commit das decisões de 02/12) | Decisão do dono: "Natureza de Operação" passa a se chamar "Operações" — `cad-fis-nat` sai do menu com o protótipo e a rota da natureza redireciona; Operações em `/cadastros-base/operacoes` (antes da rota agrícola, ponto de merge), `/operacoes-fiscais` só redireciona; campos fiscais da natureza migram para Operação/Tipo na frente fiscal; pendências de produto decididas |
+| 02/12/2026 | (commit do objeto único) | Decisão do dono: a Operação é o "tipo" da Solicitação e da Cotação (tipo legado derivado do Tipo: produto → P, serviço → S, ambos → P); `item_kind` na opção, `demoOperationItemKind`, 14ª operação de demonstração; filtro de Operação nas listas |

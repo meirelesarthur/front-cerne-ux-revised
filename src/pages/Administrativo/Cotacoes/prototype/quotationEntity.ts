@@ -5,6 +5,11 @@
 // `/prototype/quotations*` e `/request-purchases/{uuid}/prototype/accept-and-quote`,
 // que só existem nos dados de demonstração (`mocks/dev-api/handlers/purchaseOrdersDemo.ts`).
 // Regras puras em `quotationEntityRules.ts` e `quotationAward.ts` (com teste).
+// Decisão do dono (02/12/2026): a Cotação é a ETAPA Cotação do objeto único de
+// compra (`OrdensCompra/prototype/purchaseStage.ts`): o mesmo uuid e o mesmo
+// código da Solicitação (0022) e, depois de finalizar, da Ordem. ~~COT-xxxx e o
+// registro de apoio (`support_uuid`)~~: a aba de cotações, o mapa e o envio
+// trabalham pelo uuid do próprio objeto.
 // -----------------------------------------------------------------------------
 
 import api from '@/services/api';
@@ -13,6 +18,7 @@ import type { AutoApprovalRule } from '../../Solicitacao/prototype/autoApprovalW
 import type { GeneratedOrder } from '../../Solicitacao/prototype/generateOrders';
 import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import type { FinishRoute } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
+import type { PurchaseStage, StageEntry } from '../../OrdensCompra/prototype/purchaseStage';
 import { PURCHASE_ORDERS_PATH } from '../../OrdensCompra/purchaseOrderViews';
 
 import type { AwardOrder } from './quotationAward';
@@ -29,8 +35,19 @@ export const requestViewPath = (uuid: string) => `/administrativo/solicitacao/${
 export interface QuotationEntitySummary extends QuotationListRow {
   uuid: string;
   status: QuotationEntityStatus;
-  /** Solicitação de origem; `null` = Cotação direta (sem Solicitação). */
-  origin: { uuid: string; code: string; description: string } | null;
+  /** 02/12/2026: a etapa em que o objeto está agora (a lista só traz a Cotação; o detalhe pode ser Ordem). */
+  stage: PurchaseStage;
+  /**
+   * A etapa Solicitação do mesmo objeto (o passo anterior), quando ele nasceu nela: data do pedido e
+   * solicitante. `null` = Cotação direta (nasceu na Cotação).
+   */
+  origin: {
+    uuid: string;
+    code: string;
+    description: string;
+    date?: string | null;
+    requester?: { uuid: string; name: string } | null;
+  } | null;
   farm: { uuid: string; description: string };
   buyer: { uuid: string; name: string } | null;
   /** Operação (a mesma da Onda 2), obrigatória na Cotação. */
@@ -64,13 +81,11 @@ export interface QuotationGeneratedOrder extends GeneratedOrder {
 }
 
 export interface QuotationEntity extends QuotationEntitySummary {
-  /**
-   * Registro de apoio (`uuid` de Solicitação) com os itens e as respostas dos fornecedores: a aba de
-   * cotações, o mapa e o envio (Onda 3) trabalham por ele. Na Cotação que veio de uma Solicitação, é a
-   * própria Solicitação; na direta, um registro oculto (não aparece nas listas). Só no protótipo.
-   */
-  support_uuid: string;
+  // ~~`support_uuid` (registro de apoio com os itens e as respostas, Onda 4)~~ — 02/12/2026: o objeto é
+  // um só; a aba de cotações, o mapa e o envio (Onda 3) trabalham pelo `uuid` dele.
   finished_at: string | null;
+  /** 02/12/2026: o histórico das etapas do objeto (quem moveu e quando). */
+  stage_history?: StageEntry[];
   /** Onda 5 (02/12/2026): "Cancelar cotação" (só enquanto não finalizada), com a justificativa. */
   cancelled_at?: string | null;
   cancel_note?: string | null;
@@ -235,13 +250,35 @@ export async function decideQuotationScience(
   return data.data;
 }
 
+/**
+ * 02/12/2026: a Cotação herda a Operação da Solicitação e pode trocar enquanto Aberta (ou Em análise —
+ * por baixo, as duas são "aberta"; premissa). O tipo legado acompanha a Operação nova.
+ */
+export async function changeQuotationOperation(uuid: string, operationUuid: string): Promise<QuotationEntity> {
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/operation`, {
+    operation_uuid: operationUuid,
+  });
+  return data.data;
+}
+
 export interface AcceptAndQuotePayload {
   provider_uuids: string[];
   operation_uuid: string;
   deadline: string | null;
 }
 
-/** Solicitação → "Aceitar e cotar": nasce a Cotação e a Solicitação fica "Convertida em cotação". */
-export function acceptAndQuote(requestUuid: string, payload: AcceptAndQuotePayload) {
-  return api.V2.post(`/request-purchases/${requestUuid}/prototype/accept-and-quote`, payload);
+/**
+ * Solicitação → "Aceitar e cotar" (02/12/2026, objeto único): o MESMO objeto muda para a etapa Cotação,
+ * com o mesmo código (no Simples, já finaliza e vira Ordem). Devolve o detalhe no formato da Solicitação,
+ * com a etapa nova. ~~Nascia a Cotação COT-xxxx e a Solicitação ficava "Convertida em cotação"~~.
+ */
+export async function acceptAndQuote(
+  requestUuid: string,
+  payload: AcceptAndQuotePayload
+): Promise<{ uuid: string; code: string; stage: PurchaseStage }> {
+  const { data } = await api.V2.post<{ data: { uuid: string; code: string; stage: PurchaseStage } }>(
+    `/request-purchases/${requestUuid}/prototype/accept-and-quote`,
+    payload
+  );
+  return data.data;
 }

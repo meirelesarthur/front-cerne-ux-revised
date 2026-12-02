@@ -45,6 +45,7 @@ import {
   visiblePurchaseOrderViews,
 } from './purchaseOrderViews';
 import { usePurchaseOrderViewCounts } from './usePurchaseOrderViewCounts';
+import { type PurchaseStage, stagePath } from './prototype/purchaseStage';
 
 // Ícone de cada visão nas tags (papéis de `src/design/icons.ts`).
 const VIEW_ICONS: Record<PurchaseOrderViewKey, IconName> = {
@@ -129,12 +130,15 @@ export default function OrdensCompraHub() {
             fixedFilter={activeView?.fixedFilter}
             // Clique na linha abre a ordem (decisão do dono, 25/11): em "Para eu
             // aprovar", a tela de autorização; nas demais, a visualização.
+            // PROTÓTIPO (02/12/2026, objeto único): o pedido que já andou ("Criadas por mim" traz
+            // qualquer etapa) abre direto na tela da etapa atual (mesmo uuid).
             onRowOpen={(row) => {
               if (!row.uuid) return;
+              const stage = PURCHASE_ORDER_PROTOTYPE ? (row as { stage?: PurchaseStage }).stage : undefined;
               navigate(
                 active === 'aprovar'
                   ? `/administrativo/autorizacao/${row.uuid}`
-                  : `/administrativo/solicitacao/${row.uuid}/visualizar`
+                  : stagePath(stage ?? 'solicitacao', row.uuid)
               );
             }}
           >

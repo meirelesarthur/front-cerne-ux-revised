@@ -8,6 +8,9 @@
 // Situação: Aberta (aguardando as respostas), Em análise (ao menos um
 // fornecedor respondeu), Finalizada (gerou as Ordens) e Cancelada. Aberta e Em
 // análise não são gravadas separadas: "Em análise" sai das respostas.
+// Decisão do dono (02/12/2026): a Cotação é uma ETAPA do objeto único — ao
+// finalizar, o objeto anda para a Ordem (mesmo código); "Finalizada" fica só
+// no detalhe do passo anterior (a lista é da etapa Cotação).
 // -----------------------------------------------------------------------------
 
 // Onda 6 (02/12/2026): "Aguardando aprovação" — finalizada acima da aprovação automática, espera os
@@ -104,14 +107,21 @@ export interface QuotationListRow {
   buyer: { name: string } | null;
 }
 
-/** Visões da lista: em andamento (Aberta e Em análise), finalizadas e todas. */
-export type QuotationListView = 'andamento' | 'finalizadas' | 'todas';
+/**
+ * Visões da lista: em andamento (Aberta, Em análise, Aguardando ciência ou aprovação), canceladas e
+ * todas. Decisão do dono (02/12/2026, objeto único): a lista é só a etapa Cotação — a finalizada já
+ * andou para a Ordem (mesmo código), então ~~"Finalizadas"~~ deu lugar a "Canceladas" (a cancelada fica
+ * na etapa Cotação).
+ */
+export type QuotationListView = 'andamento' | 'canceladas' | 'todas';
+
+export const QUOTATION_LIST_VIEWS: QuotationListView[] = ['andamento', 'canceladas', 'todas'];
 
 /** Origem: da Solicitação, direta (sem Solicitação) ou qualquer. */
 export type QuotationListOrigin = 'todas' | 'solicitacao' | 'direta';
 
 const inView = (status: QuotationEntityStatus, view: QuotationListView) =>
-  view === 'todas' || (view === 'andamento' ? isQuotationOpen(status) : status === 'finalizada');
+  view === 'todas' || (view === 'andamento' ? isQuotationOpen(status) : status === 'cancelada');
 
 export function filterQuotations<T extends QuotationListRow>(
   rows: T[],
@@ -173,7 +183,7 @@ export function buildDirectQuotationPayload(form: DirectQuotationForm) {
 export function countQuotationViews(rows: QuotationListRow[]): Record<QuotationListView, number> {
   return {
     andamento: rows.filter((row) => inView(row.status, 'andamento')).length,
-    finalizadas: rows.filter((row) => inView(row.status, 'finalizadas')).length,
+    canceladas: rows.filter((row) => inView(row.status, 'canceladas')).length,
     todas: rows.length,
   };
 }

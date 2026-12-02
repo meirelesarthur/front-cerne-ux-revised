@@ -75,6 +75,8 @@ async function listRequestAuthorizations(
     search: params.search || undefined,
     status: params.status ?? undefined,
     type: params.type || undefined,
+    // PROTÓTIPO (02/12/2026): filtro pela Operação — proposta para a API; sem ela, é ignorado.
+    operation_uuid: params.operation_uuid || undefined,
     start_date: params.start_date || undefined,
     end_date: params.end_date || undefined,
   });

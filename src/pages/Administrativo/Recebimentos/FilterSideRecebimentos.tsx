@@ -30,7 +30,10 @@ import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
-import { itemKindTypeOptions } from '@/pages/Administrativo/Solicitacao/prototype/requestItemKind';
+import {
+  operationFilterOption,
+  useOperationFilterOptions,
+} from '@/pages/Administrativo/Solicitacao/prototype/useOperationFilterOptions';
 
 import { requestPurchaseTypeOptions } from '@/constants/RequestPurchases/options/request-purchase-type-options';
 import type { RequestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
@@ -57,6 +60,8 @@ interface FilterFormValues {
   farm_uuid: Option<string> | null;
   type: Option<RequestPurchaseType> | null;
   responsible_uuid: Option<string> | null;
+  /** PROTÓTIPO (02/12/2026): a Operação no lugar do Tipo. */
+  operation_uuid: Option<string> | null;
 }
 
 const pristineFormValues: FilterFormValues = {
@@ -68,6 +73,7 @@ const pristineFormValues: FilterFormValues = {
   farm_uuid: null,
   type: null,
   responsible_uuid: null,
+  operation_uuid: null,
 };
 
 export function FilterSideRecebimentos({
@@ -80,10 +86,10 @@ export function FilterSideRecebimentos({
 }: FilterModalProps<RequestReceiptFilterForm>) {
   const text = languageGB.requestReceipts.requestReceipt.filter;
   const statusOptions = requestReceiptStatusOptions.options(languageGB);
-  // PROTÓTIPO (Onda 4, sobra da Onda 2): o filtro de Tipo oferece só Produto e Serviço.
-  const typeOptions = PURCHASE_ORDER_PROTOTYPE
-    ? itemKindTypeOptions(languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.names)
-    : requestPurchaseTypeOptions.options(languageGB);
+  // PROTÓTIPO — decisão do dono (02/12/2026): o filtro de Tipo vira o filtro de OPERAÇÃO (o "tipo" da
+  // Solicitação). ~~Só Produto e Serviço (Onda 4)~~.
+  const typeOptions = requestPurchaseTypeOptions.options(languageGB);
+  const operationOptions = useOperationFilterOptions(isOpen);
 
   function toInternalValues(rawFilter?: RequestReceiptFilterForm | null): FilterFormValues {
     return {
@@ -104,6 +110,7 @@ export function FilterSideRecebimentos({
             label: rawFilter.responsible_label ?? rawFilter.responsible_uuid,
           }
         : null,
+      operation_uuid: operationFilterOption(rawFilter?.operation_uuid, rawFilter?.operation_label, operationOptions),
     };
   }
 
@@ -129,6 +136,8 @@ export function FilterSideRecebimentos({
       type: data.type?.value || undefined,
       responsible_uuid: data.responsible_uuid?.value || undefined,
       responsible_label: data.responsible_uuid?.label,
+      operation_uuid: data.operation_uuid?.value || undefined,
+      operation_label: data.operation_uuid?.label,
     });
     onClose();
   }
@@ -173,19 +182,36 @@ export function FilterSideRecebimentos({
             )}
           />
 
-          <Controller
-            name="type"
-            control={control}
-            render={({ field: { name, value, onChange } }) => (
-              <Select
-                label={text.type}
-                name={name}
-                value={value}
-                onChange={onChange}
-                options={typeOptions}
-              />
-            )}
-          />
+          {/* PROTÓTIPO (02/12/2026): a Operação no lugar do Tipo. */}
+          {PURCHASE_ORDER_PROTOTYPE ? (
+            <Controller
+              name="operation_uuid"
+              control={control}
+              render={({ field: { name, value, onChange } }) => (
+                <Select
+                  label={languageGB.requestPurchases.requestPurchase.form.prototype.operation.label}
+                  name={name}
+                  value={value}
+                  onChange={onChange}
+                  options={operationOptions}
+                />
+              )}
+            />
+          ) : (
+            <Controller
+              name="type"
+              control={control}
+              render={({ field: { name, value, onChange } }) => (
+                <Select
+                  label={text.type}
+                  name={name}
+                  value={value}
+                  onChange={onChange}
+                  options={typeOptions}
+                />
+              )}
+            />
+          )}
 
           <Controller
             name="start_date"

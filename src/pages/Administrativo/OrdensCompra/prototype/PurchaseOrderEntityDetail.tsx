@@ -18,6 +18,11 @@
 // "Aguardando aprovação" — o painel comum da alçada (`ApprovalRoundPanel`, o mesmo
 // da Cotação) com a vez de cada um e o histórico; sem "Registrar recebimento"
 // até aprovar. Recusada, mostra o motivo.
+// Decisão do dono (02/12/2026, objeto único): a Ordem é a etapa Ordem do pedido
+// — o mesmo código da Solicitação e da Cotação. A aba "Origem" mostra o passo
+// anterior: a etapa Cotação do mesmo pedido (data e comprador, com link para a
+// Cotação, que fica para leitura); no filho por fornecedor ("0022-2"), o pai;
+// na avulsa, "Avulsa".
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -60,6 +65,7 @@ import {
   fetchPurchaseOrder,
   PURCHASE_ORDER_ENTITY_PATH,
   type PurchaseOrderEntity,
+  purchaseOrderEntityPath,
   purchaseOrderEntityQueryKey,
   purchaseOrderHasBalance,
   purchaseOrderItemBalance,
@@ -207,8 +213,8 @@ export default function PurchaseOrderEntityDetail() {
       }
     >
       {/* Onda 4: etapas do perfil também na Ordem (a última, "Ordem de compra", é a dela). A avulsa
-          não passou por pedido nem cotação: sem a faixa. */}
-      {data.quotation && (
+          não passou por pedido nem cotação: sem a faixa. 02/12/2026: o filho por fornecedor tem a do pai. */}
+      {(data.quotation || data.parent) && (
         <ProcessStepsBar steps={orderSteps(data.status, data.flow_profile ?? 'padrao')} ariaLabel={statusBar.stepsAriaLabel} />
       )}
 
@@ -293,10 +299,31 @@ export default function PurchaseOrderEntityDetail() {
           {/* @ts-ignore */}
           <Tabs.Content value="origin">
             {/* Onda 5 (reunião de 01/12/2026): a Cotação de origem (link, código, data e comprador) ou
-                "Avulsa". A Ordem mostra só o passo anterior (a Cotação), não a Solicitação. */}
+                "Avulsa". A Ordem mostra só o passo anterior (a Cotação), não a Solicitação. 02/12/2026
+                (objeto único): a Cotação é a etapa anterior do MESMO pedido (mesmo código); o filho por
+                fornecedor mostra o pai. */}
             <Box pt={4}>
               <RequestTabHeader title={text.originTitle} />
-              {data.quotation ? (
+              {data.parent ? (
+                <>
+                  <Text mb={5}>
+                    {(() => {
+                      const [before, after = ''] = text.originSplit.split('{code}');
+                      return (
+                        <>
+                          {before}
+                          <CodeLink to={purchaseOrderEntityPath(data.parent.uuid)}>{data.parent.code}</CodeLink>
+                          {after}
+                        </>
+                      );
+                    })()}
+                  </Text>
+                  <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
+                    <InputReadOnly label={text.originParent} value={data.parent.code} />
+                    <InputReadOnly label={text.date} value={formatDate(data.date)} />
+                  </SimpleGrid>
+                </>
+              ) : data.quotation ? (
                 <>
                   <Flex gap={2} align="baseline" wrap="wrap" mb={5}>
                     <Text>{text.originFrom}</Text>

@@ -61,7 +61,7 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { DeniedRequestsModal } from '@/components/Suprimentos/DeniedRequestsModal';
 import { emergencyRowHighlight } from '@/components/Suprimentos/emergencyRow';
-import { RequestTypeBadge } from '@/components/Suprimentos/RequestTypeBadge';
+import { operationOfRow, RequestTypeBadge, requestTypeColumnLabel } from '@/components/Suprimentos/RequestTypeBadge';
 import { canSlaReport, openSlaReport } from '@/components/Suprimentos/slaReport';
 import { StepBackDialog } from '@/components/Suprimentos/StepBackDialog';
 import {
@@ -113,6 +113,7 @@ import { useEmbeddedList } from '@/components/EmbeddedList';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import { isDeliveryLate, type PurchaseOrderPrototypeFields } from './prototype/prototypeFields';
+import { StageLink } from './prototype/StageNotice';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { useListSearch } from '@/hooks/useListSearch';
@@ -179,6 +180,8 @@ export default function SolicitacaoList() {
   // `scope=all` (`fixedFilter`); chave de cache própria para não se misturar
   // com "Criadas por mim".
   const fixedFilter = useEmbeddedList()?.fixedFilter;
+  // PROTÓTIPO (02/12/2026): "Criadas por mim" (sem `scope=all`) traz o pedido em qualquer etapa.
+  const showStageColumn = PURCHASE_ORDER_PROTOTYPE && fixedFilter?.scope !== 'all';
   const requestPurchasesList = useCustomGridQuery<
     RequestPurchaseListItem,
     RequestPurchaseFilterForm
@@ -266,21 +269,34 @@ export default function SolicitacaoList() {
           gridLabel: languageGB.requestPurchases.requestPurchase.list.table.code,
         },
       }),
-      // PROTÓTIPO (01/12/2026, Onda 2): a coluna mostra "Produto" ou "Serviço"
-      // (o tipo legado que não é nenhum dos dois aparece com o próprio nome).
+      // PROTÓTIPO — decisão do dono (02/12/2026): a coluna é a OPERAÇÃO (o "tipo" da Solicitação),
+      // em texto (~~"Produto" ou "Serviço", Onda 2~~). Fonte única: `RequestTypeBadge`.
       columnHelper.accessor('type_label', {
-        header: PURCHASE_ORDER_PROTOTYPE
-          ? languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.label
-          : languageGB.requestPurchases.requestPurchase.list.table.type,
-        // Onda 5: a mesma etiqueta das outras listas (fonte única, `RequestTypeBadge`).
-        cell: ({ row }) => <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} />,
+        header: requestTypeColumnLabel(text, text.list.table.type),
+        cell: ({ row }) => (
+          <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} operation={operationOfRow(row.original)} />
+        ),
         meta: {
           ...styleColumTable.sm,
-          gridLabel: PURCHASE_ORDER_PROTOTYPE
-            ? languageGB.requestPurchases.requestPurchase.form.prototype.itemKind.label
-            : languageGB.requestPurchases.requestPurchase.list.table.type,
+          gridLabel: requestTypeColumnLabel(text, text.list.table.type),
         },
       }),
+      // PROTÓTIPO (02/12/2026, objeto único): em "Criadas por mim" o solicitante vê os seus pedidos em
+      // qualquer etapa (premissa); a coluna "Etapa" leva à tela certa. Nas outras visões, só a etapa
+      // Solicitação (a coluna não aparece).
+      ...(showStageColumn
+        ? [
+            columnHelper.accessor((row) => (row as RequestPurchaseListItem & PurchaseOrderPrototypeFields).stage ?? '', {
+              id: 'stage',
+              header: text.form.prototype.stage.column,
+              cell: ({ row }) => {
+                const stage = (row.original as RequestPurchaseListItem & PurchaseOrderPrototypeFields).stage ?? 'solicitacao';
+                return <StageLink stage={stage} uuid={row.original.uuid} />;
+              },
+              meta: { ...styleColumTable.sm, gridLabel: text.form.prototype.stage.column },
+            }),
+          ]
+        : []),
       // Ordem padrão pedida pelo dono (task-packet): Código · Tipo · Dt.
       // Pedido · Descrição/Chamado · Duração · Solicitante · Responsável
       // Atual · Fazenda. Status/Prioridade NÃO fazem parte dessa ordem, mas
@@ -508,7 +524,7 @@ export default function SolicitacaoList() {
         },
       }),
     ],
-    [navigate, isDeleting, languageGB, canView, supplyContext, showSlaReport, text]
+    [navigate, isDeleting, languageGB, canView, supplyContext, showSlaReport, text, showStageColumn]
   );
 
   const gridSettings = useGridSettings<RequestPurchaseListItem>({

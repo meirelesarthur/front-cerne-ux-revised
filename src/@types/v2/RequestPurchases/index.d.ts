@@ -456,6 +456,9 @@ export interface RequestPurchaseFilterForm {
   priority?: number;
   responsible_uuid?: string;
   responsible_label?: string;
+  /** PROTÓTIPO (decisão do dono de 02/12/2026): filtro pela Operação — proposta para a API (`operation_uuid`). */
+  operation_uuid?: string;
+  operation_label?: string;
 }
 
 /** Shape efetivamente enviado à querystring de `GET /request-purchases`. */

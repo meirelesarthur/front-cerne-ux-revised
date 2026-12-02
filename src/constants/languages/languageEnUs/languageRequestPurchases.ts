@@ -171,10 +171,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         // Meeting of 12/01/2026 (Wave 4): the Quotation as its own entity and screen.
         quotationEntity: {
           listTitle: 'Quotations',
-          listSubtitle: 'Price request to several suppliers: created from a request or directly, and it generates the purchase orders.',
+          listSubtitle:
+            'Requests in the Quotation stage: the same code as the request (or direct, without a request). When finished, the request moves on to Purchase order.',
           newButton: 'New quotation',
           viewsAriaLabel: 'Quotation views',
-          views: { andamento: 'In progress', finalizadas: 'Finished', todas: 'All' },
+          views: { andamento: 'In progress', canceladas: 'Cancelled', todas: 'All' },
           originAriaLabel: 'Quotation origin',
           origins: { todas: 'Any origin', solicitacao: 'From a request', direta: 'Direct' },
           searchPlaceholder: 'Search by code, description, request, farm, operation or buyer',
@@ -201,7 +202,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           direct: 'Direct',
           answeredOf: '{answered} of {invited}',
           detailTitle: 'Quotation',
-          detailSubtitle: 'Price request to suppliers; when finished, it generates one purchase order per chosen supplier.',
+          detailSubtitle:
+            'Price request to suppliers. When finished, the request moves on to Purchase order; with more than one supplier, the others become child requests.',
           back: 'Back',
           generalTitle: 'Quotation details',
           farm: 'Farm',
@@ -212,14 +214,18 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           profile: 'Flow profile',
           noDeadline: 'No deadline',
           originTitle: 'Origin',
-          originFrom: 'Came from request',
+          originFrom: 'Came from the Request stage of the same request',
+          originRequest: 'Requested on {date}, by {requester}.',
           originDirect: 'Direct quotation: it started without a request.',
+          operationHint: 'Inherited from the request; it can be changed while the quotation is open.',
+          operationChanged: 'Quotation operation changed.',
           itemsTitle: 'Items',
           item: 'Product / description',
           quantity: 'Qty',
           suppliersTitle: 'Suppliers and answers',
           ordersTitle: 'Generated purchase orders',
-          noOrders: 'The quotation has not generated purchase orders yet. When finished, one order per chosen supplier is created.',
+          noOrders:
+            'The quotation has not become a purchase order yet. When finished, the request moves on to Purchase order with the highest-value supplier; each other supplier becomes a child request (e.g. 0022-2).',
           orderProvider: 'Supplier',
           orderStatus: 'Status',
           orderItems: 'Items',
@@ -232,7 +238,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishButton: 'Finish and generate orders',
           finishTitle: 'Finish and generate orders',
           finishDescription:
-            'Choose the supplier for each item. The suggestion is the lowest quoted price; each chosen supplier becomes a purchase order, with the price it quoted.',
+            'Choose the supplier for each item. The suggestion is the lowest quoted price. The request becomes the order of the highest-value supplier (same code) and each other supplier becomes a child request, always with the quoted price.',
           finishSupplier: 'Supplier',
           finishPrice: '{price}/unit',
           finishNoOne: 'Nobody quoted this item',
@@ -241,7 +247,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishWithout: '{count} item(s) will have no order.',
           finishConfirm: 'Generate {count} order(s)',
           finishCancel: 'Cancel',
-          finishDone: 'Quotation finished: {count} purchase order(s) generated.',
+          finishDone: 'Quotation finished: the request moved on to Purchase order ({count} order(s)).',
           finishErrors: {
             empty: 'Choose the supplier of at least one item.',
             notQuoted: 'A chosen supplier did not quote the item.',
@@ -265,21 +271,15 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           acceptButton: 'Accept and quote',
           acceptTitle: 'Accept and quote',
           acceptDescription:
-            'The request ends here ("Converted into quotation") and the quotation is created with the checked suppliers. Sending, the quotation map and the orders are on the quotation screen.',
+            'The request moves on to the Quotation stage with the same code (it leaves the Requests list and shows up in Quotations), with the checked suppliers. The operation comes from the request and can be changed. Sending, the quotation map and the orders are on the quotation screen.',
           acceptSimple:
-            'Simple profile: the quotation is automatic — one supplier, no link and no minimum, with the request value. The purchase order is created right away.',
-          acceptConfirm: 'Accept and create the quotation',
-          acceptDone: 'Quotation {code} created from the request.',
+            'Simple profile: the quotation is automatic — one supplier, no link and no minimum, with the request value — and the request moves straight on to Purchase order.',
+          acceptConfirm: 'Accept and quote',
+          acceptDone: 'Request {code} moved on to {stage}.',
           acceptErrors: {
             operation: 'Choose the operation.',
             suppliers: 'Check at least one supplier.',
           },
-          convertedTitle: 'Converted into quotation',
-          convertedText:
-            'This request became quotation {code}. The quotation map, sending to suppliers and the purchase orders are on the quotation screen.',
-          openQuotation: 'Open quotation {code}',
-          linksTitle: 'Quotation',
-          noQuotation: 'This request has not become a quotation yet.',
           cancelButton: 'Cancel quotation',
           cancelTitle: 'Cancel quotation',
           cancelDescription:
@@ -324,7 +324,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             '{approved} of {required} approval(s) — level {type} · {band}, value {value}. The purchase orders are created when the required number approves.',
           rejectTitle: 'Reject the quotation ({name})',
           rejectDescription: 'The quotation goes back to "Under review" and generates no purchase orders. Enter the reason.',
-          finishedToast: 'Approval complete: {count} purchase order(s) generated.',
+          finishedToast: 'Approval complete: the request moved on to Purchase order ({count} order(s)).',
           approvalLogTitle: 'Acknowledgment and approval history',
           // Merge with Authorizers (12/02/2026): approver farms and the supervisor acknowledgment.
           finishScience:
@@ -381,17 +381,17 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         },
         purchaseOrder: {
           listTitle: 'Purchase orders',
-          listSubtitle: 'One order per supplier; created from a quotation or standalone.',
+          listSubtitle:
+            'Requests in the Purchase order stage, one supplier each: they come from the quotation (same code; the other suppliers become child requests, like 0022-2) or are standalone.',
           viewsAriaLabel: 'Purchase order views',
           views: { abertas: 'Open', aprovacao: 'In approval', recebidas: 'Received', todas: 'All' },
           originAriaLabel: 'Purchase order origin',
           origins: { todas: 'Any origin', cotacao: 'From a quotation', avulsa: 'Standalone' },
-          searchPlaceholder: 'Search by code, supplier, quotation, farm or operation',
+          searchPlaceholder: 'Search by code (or the parent request code), supplier, farm or operation',
           empty: 'No purchase orders in this view.',
           status: 'Status',
           code: 'Code',
           provider: 'Supplier',
-          quotation: 'Quotation',
           farm: 'Farm',
           forecast: 'Delivery forecast',
           forecastPending: 'To be set',
@@ -407,8 +407,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           setForecast: 'Set forecast',
           forecastHint: 'The forecast belongs to the order, not to each item: there is only one supplier.',
           originTitle: 'Origin',
-          originFrom: 'Generated from quotation',
+          originFrom: 'Came from the Quotation stage of the same request',
           originStandalone: 'Standalone order: it started on its own, without a quotation.',
+          originSplit: 'Child request of {code}: created when the quotation was finished, with another supplier.',
+          originSplitShort: 'Split from {code}',
+          originParent: 'Parent request',
           itemsTitle: 'Items',
           item: 'Product / description',
           quantity: 'Qty',
@@ -592,12 +595,29 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           cancelled: 'Cancelled',
         },
         itemKind: {
-          label: 'Product or service',
-          placeholder: 'Choose product or service',
           names: {
             produto: 'Product',
             servico: 'Service',
           },
+        },
+        // Owner's decision (12/02/2026): the request and quotation "type" is the Operation.
+        operation: {
+          label: 'Operation',
+          placeholder: 'Choose the operation',
+          required: 'Choose the operation.',
+          lockedOnEdit:
+            'The operation defines the request type and does not change after saving; in the quotation it can be changed while it is open.',
+          chooseFirst: 'Choose the operation in General Data to add items.',
+        },
+        // Owner's decision (12/02/2026): Request, Quotation and Purchase order are stages of the same request.
+        stage: {
+          names: { solicitacao: 'Request', cotacao: 'Quotation', ordem: 'Purchase order' },
+          column: 'Stage',
+          nowIn: 'This request is now in {stage}.',
+          nowInHint:
+            'Request, Quotation and Purchase order are stages of the same request ({code}). Here is what happened in this stage; it moves on in the {stage} screen.',
+          open: 'Open in {stage}',
+          movedToast: 'Request {code} moved on to {stage}.',
         },
         settings: {
           pageTitle: 'Purchase flow',

@@ -209,17 +209,17 @@ import { PrototypeItemsTable } from './prototype/PrototypeItemsTable';
 import { PrototypeApprovalsTable } from './prototype/PrototypeApprovalsTable';
 import { DuplicateOrderDialog } from './prototype/DuplicateOrderDialog';
 import { PrototypeOrderActions } from './prototype/PrototypeOrderActions';
-import { ConvertedQuotationCard } from './prototype/ConvertedQuotationCard';
+import { StageNotice } from './prototype/StageNotice';
 import {
-  itemKindOfType,
-  LEGACY_TYPE_OF_KIND,
+  legacyTypeOfOperationKind,
+  operationMatchesType,
   prototypeInitialRequestType,
-  REQUEST_ITEM_KINDS,
-  type RequestItemKind,
 } from './prototype/requestItemKind';
 import { isDuplicateOrderState } from './prototype/duplicateOrder';
+import { setPrototypeRequestOperation } from './prototype/prototypeActions';
 import type { PrototypePurchaseOrder } from './prototype/prototypeFields';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
+import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
 // Mapeamento de campo → aba (0 Dados Gerais / 1 Itens / 2 Anexos) — usado só
 // pelo `onInvalid` para navegar até a 1ª aba com erro. "Histórico" (3) nunca
@@ -278,11 +278,20 @@ export default function CreateOrUpdateSolicitacao() {
   }, [requestPurchaseId, navigate]);
 
   const text = languageGB.requestPurchases.requestPurchase;
-  // Protótipo (01/12/2026, Onda 2): "Produto ou serviço" no lugar dos 11 tipos.
-  const itemKindOptions: Option<string>[] = REQUEST_ITEM_KINDS.map((kind) => ({
-    label: text.form.prototype.itemKind.names[kind],
-    value: kind,
-  }));
+  // Protótipo — decisão do dono (02/12/2026): o "tipo" da Solicitação é a OPERAÇÃO (~~"Produto ou
+  // serviço", Onda 2~~). Só as ativas de entrada; o atalho legado `?tipo=` restringe às de mesmo produto
+  // ou serviço. Por baixo, o tipo legado sai do Tipo de operação (produto → P, serviço → S, ambos → P).
+  const [operationUuid, setOperationUuid] = useState<string | null>(null);
+  const [operationMissing, setOperationMissing] = useState(false);
+  const operationsQuery = useQuery({
+    queryKey: [operationQueryKey.options, 'entrada'],
+    queryFn: () => listOperationOptions('entrada'),
+    enabled: PURCHASE_ORDER_PROTOTYPE && !isViewRoute,
+    refetchOnWindowFocus: false,
+  });
+  const operationOptions: Option<string>[] = (operationsQuery.data ?? [])
+    .filter((option) => operationMatchesType(option.item_kind, initialRequestType))
+    .map((option) => ({ label: option.name, value: option.uuid }));
 
   const canCreate = can('request-purchases_create');
   const canEdit = can('request-purchases_edit');
@@ -433,6 +442,8 @@ export default function CreateOrUpdateSolicitacao() {
     if (!PURCHASE_ORDER_PROTOTYPE || isEditing || !isDuplicateOrderState(location.state)) return;
     const { values, duplicateOf } = location.state;
     reset({ ...getValues(), ...values });
+    // 02/12/2026: a cópia leva a Operação (o "tipo" da Solicitação).
+    setOperationUuid(duplicateOf.operation?.uuid ?? null);
     toaster.info({
       title: text.form.prototype.duplicate.toastTitle,
       description: text.form.prototype.duplicate.toastDescription.replace('{code}', duplicateOf.code ?? '—'),
@@ -451,6 +462,13 @@ export default function CreateOrUpdateSolicitacao() {
   const isLoading = isEditing && checkLoadingStatus([requestPurchaseQuery as any]);
   const requestPurchaseData = (requestPurchaseQuery as any)?.data as
     RequestPurchaseData | undefined;
+  // PROTÓTIPO (02/12/2026, objeto único): a etapa atual e a Operação gravada.
+  const prototypeData = requestPurchaseData as PrototypePurchaseOrder | undefined;
+  const currentStage = prototypeData?.stage ?? 'solicitacao';
+  const movedOn = PURCHASE_ORDER_PROTOTYPE && isEditing && !!prototypeData && currentStage !== 'solicitacao';
+  useEffect(() => {
+    if (PURCHASE_ORDER_PROTOTYPE && isEditing) setOperationUuid(prototypeData?.operation?.uuid ?? null);
+  }, [isEditing, prototypeData?.operation?.uuid]);
 
   // Regra de negócio (paridade com o legado, index.blade.php:119): a edição só
   // é permitida enquanto a solicitação estiver no status inicial "Solicitação".
@@ -472,7 +490,13 @@ export default function CreateOrUpdateSolicitacao() {
     if (isEditing && requestPurchaseId) {
       return await updateRequestPurchase(requestPurchaseId, payload);
     }
-    return await createRequestPurchase(payload);
+    const created = await createRequestPurchase(payload);
+    // PROTÓTIPO (02/12/2026): a Operação vai logo depois de criar (o serviço de produção não a manda).
+    const createdUuid = (created as { data?: { uuid?: string } })?.data?.uuid;
+    if (PURCHASE_ORDER_PROTOTYPE && createdUuid && operationUuid) {
+      await setPrototypeRequestOperation(createdUuid, operationUuid);
+    }
+    return created;
   }
 
   const requestPurchaseMutation = useRequest({
@@ -499,6 +523,14 @@ export default function CreateOrUpdateSolicitacao() {
   // `true` quando HÁ chaves — o `!` é OBRIGATÓRIO, mirror
   // `CreateOrUpdateDiagnosisPregnancy.tsx`).
   async function onSubmit(data: RequestPurchaseFormType) {
+    // PROTÓTIPO (02/12/2026): a Operação é obrigatória na criação (o `?tipo=` legado pode ter escolhido o
+    // tipo sem a Operação).
+    if (PURCHASE_ORDER_PROTOTYPE && !isEditing && !operationUuid) {
+      setOperationMissing(true);
+      generalRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toaster.error({ title: text.form.title.create, description: text.form.prototype.operation.required, duration: 6000 });
+      return;
+    }
     if (isEditing && !isEmpty(dirtyFields)) {
       navigate(-1);
     } else {
@@ -527,10 +559,15 @@ export default function CreateOrUpdateSolicitacao() {
       }
     }
 
-    const firstErrorMessage = Object.values(formErrors).find(
-      (fieldError): fieldError is { message?: string } =>
-        !!fieldError && typeof fieldError === 'object' && 'message' in fieldError
-    )?.message;
+    // PROTÓTIPO (02/12/2026): sem tipo é sem Operação (o tipo legado sai dela) — a mensagem é a da Operação.
+    if (PURCHASE_ORDER_PROTOTYPE && formErrors.type) setOperationMissing(true);
+    const firstErrorMessage =
+      PURCHASE_ORDER_PROTOTYPE && formErrors.type
+        ? text.form.prototype.operation.required
+        : Object.values(formErrors).find(
+            (fieldError): fieldError is { message?: string } =>
+              !!fieldError && typeof fieldError === 'object' && 'message' in fieldError
+          )?.message;
 
     toaster.error({
       title: isEditing ? text.form.title.edit : text.form.title.create,
@@ -789,6 +826,11 @@ export default function CreateOrUpdateSolicitacao() {
         </>
       }
     >
+      {/* PROTÓTIPO (02/12/2026, objeto único): o pedido já andou para a Cotação ou a Ordem — esta tela
+          fica para leitura, com o link para a etapa atual (mesmo uuid). */}
+      {movedOn && prototypeData && (
+        <StageNotice stage={currentStage} uuid={prototypeData.uuid} code={prototypeData.code ?? '—'} />
+      )}
       {/* PROTÓTIPO (só com dados de demonstração): etapas do processo,
           fornecedor e comprador no topo da ordem já salva. */}
       {PURCHASE_ORDER_PROTOTYPE && isEditing && requestPurchaseData && (
@@ -838,35 +880,45 @@ export default function CreateOrUpdateSolicitacao() {
                 name="type"
                 control={control}
                 render={({ field, fieldState }) => {
-                  // PROTÓTIPO (reunião de 01/12/2026, Onda 2): no lugar dos 11 tipos, só
-                  // "Produto ou serviço". Por baixo grava o tipo legado (P ou S) para não
-                  // quebrar a API. Decisão do dono (02/12/2026): Reembolso, Adiantamento e
-                  // Despesa fixa saíram de vez — ~~apareciam com o próprio nome, só leitura~~.
+                  // PROTÓTIPO — decisão do dono (02/12/2026): o "tipo" da Solicitação é a OPERAÇÃO
+                  // (~~"Produto ou serviço", Onda 2~~). Por baixo grava o tipo legado derivado do Tipo
+                  // de operação (produto → P, serviço → S, ambos → P) para não quebrar a API; a
+                  // Operação vai depois de salvar (`setPrototypeRequestOperation`). Reembolso,
+                  // Adiantamento e Despesa fixa saíram de vez (02/12). Não muda depois de salva (o
+                  // tipo é imutável na API); na Cotação, pode trocar enquanto aberta.
                   if (PURCHASE_ORDER_PROTOTYPE) {
-                    const kind = itemKindOfType(field.value?.value);
+                    const savedOperation = prototypeData?.operation ?? null;
+                    const options =
+                      savedOperation && !operationOptions.some((option) => option.value === savedOperation.uuid)
+                        ? [{ label: savedOperation.name, value: savedOperation.uuid }, ...operationOptions]
+                        : operationOptions;
                     return (
                       <Select
-                        label={text.form.prototype.itemKind.label}
-                        placeholder={text.form.prototype.itemKind.placeholder}
-                        name={field.name}
-                        value={itemKindOptions.find((option) => option.value === kind) ?? null}
+                        label={text.form.prototype.operation.label}
+                        placeholder={text.form.prototype.operation.placeholder}
+                        name="operation_uuid"
+                        value={options.find((option) => option.value === operationUuid) ?? null}
                         onChange={(option: Option<string> | null) => {
-                          const next = option
-                            ? requestPurchaseTypeOptions.getOption(
-                                LEGACY_TYPE_OF_KIND[option.value as RequestItemKind],
-                                languageGB
-                              )
-                            : null;
-                          field.onChange(next ?? null);
-                          handleTypeChange(next ?? null);
+                          setOperationUuid(option?.value ?? null);
+                          setOperationMissing(false);
+                          const kind = (operationsQuery.data ?? []).find((o) => o.uuid === option?.value)?.item_kind;
+                          const legacyType = legacyTypeOfOperationKind(kind);
+                          const next = legacyType ? requestPurchaseTypeOptions.getOption(legacyType, languageGB) : null;
+                          // Só recomeça os itens quando o tipo legado muda (produto ↔ serviço).
+                          if ((next?.value ?? null) !== (field.value?.value ?? null)) {
+                            field.onChange(next ?? null);
+                            handleTypeChange(next ?? null);
+                          }
                         }}
-                        options={itemKindOptions}
-                        error={fieldState.error?.message}
-                        tooltip={isEditing ? text.form.hints.typeLockedOnEdit : undefined}
+                        options={options}
+                        error={
+                          fieldState.error || operationMissing ? text.form.prototype.operation.required : undefined
+                        }
+                        tooltip={isEditing ? text.form.prototype.operation.lockedOnEdit : undefined}
                         isRequired
                         noClearable
                         isDisabled={isEditing || !canSave || isLoading}
-                        loading={isLoading}
+                        loading={isLoading || operationsQuery.isLoading}
                       />
                     );
                   }
@@ -1094,12 +1146,11 @@ export default function CreateOrUpdateSolicitacao() {
           {isEditing && (
             // @ts-ignore
             <Tabs.Content value="4">
-              {/* PROTÓTIPO (Onda 4, 01/12/2026): convertida em cotação, a aba vira um resumo com
-                  link; o mapa de cotações e o envio ficam na tela da Cotação. */}
-              {PURCHASE_ORDER_PROTOTYPE && (requestPurchaseData as PrototypePurchaseOrder | undefined)?.converted_quotation ? (
-                <ConvertedQuotationCard
-                  quotation={(requestPurchaseData as PrototypePurchaseOrder).converted_quotation}
-                />
+              {/* PROTÓTIPO (02/12/2026, objeto único): o pedido seguiu para a Cotação (ou a Ordem) — o mapa
+                  de cotações, o envio e as respostas ficam na tela da etapa atual. ~~Resumo "Convertida em
+                  cotação" com o link COT-xxxx (Onda 4)~~. */}
+              {movedOn && prototypeData ? (
+                <StageNotice stage={currentStage} uuid={prototypeData.uuid} code={prototypeData.code ?? '—'} inTab />
               ) : (
                 <RequestQuotationTab
                   requestPurchaseUuid={requestPurchaseId as string}

@@ -18,6 +18,21 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 
 ### Decisões do dono (02/12/2026)
 
+- **02/12 — Solicitação, Cotação e Ordem de compra são etapas de UM MESMO OBJETO** (no banco, um registro só: hoje
+  `request_purchases`). As três telas continuam, mas **funcionam como filtros por etapa**: ao mudar de etapa, o objeto
+  "anda" de uma tela para a outra com **um código só** (0022 é Solicitação, depois Cotação, depois Ordem; ~~COT-xxxx e
+  OC-xxxx~~). Três pontos de partida (Nova solicitação, Nova cotação, Nova ordem avulsa). "Aceitar e cotar" muda a
+  etapa para Cotação (~~"Convertida em cotação"~~); "Finalizar e gerar ordens" muda para Ordem. Com mais de um
+  fornecedor (premissa), o objeto fica com o de **maior valor** e os outros viram **filhos** "0022-2", "0022-3"… com
+  vínculo com o pai. Abrir pelo endereço uma etapa que já passou mostra "Este pedido agora está em <etapa>" com o link;
+  "Criadas por mim" lista o solicitante em qualquer etapa, com a coluna "Etapa" (premissa). A Origem mostra o passo
+  anterior (a Ordem, a Cotação; a Cotação, a Solicitação; o filho, o pai). Mapa etapa × situação da API e o que falta
+  nela em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) ("Objeto único de
+  compra").
+- **02/12 — O "tipo" na Solicitação e na Cotação é a OPERAÇÃO** (pauta produto/serviço, alçada e restrições futuras).
+  Na Solicitação, ~~"Produto ou serviço"~~ virou o seletor **Operação** (ativas de entrada; por baixo, o tipo legado
+  derivado do Tipo de operação: produto → P, serviço → S, ambos → P; `?tipo=` legado continua). Listas e filtros
+  mostram e filtram por Operação. A Cotação herda a Operação (pode trocar enquanto Aberta). Substitui a pendência 2.
 - **02/12 — Ordem de compra avulsa acima da aprovação automática passa pela alçada**, com a mesma regra da Cotação
   (parametrizações da Onda 6 e fusão de Aprovadores): tipo de operação da Ordem, faixa pelo **total financeiro da Ordem**
   (sem bonificação), aprovadores da faixa que controlam a fazenda da Ordem, ordem pela hierarquia e 2ª aprovação pelo
@@ -27,7 +42,8 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   premissas (PA-1 a PA-5) em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md).
 - **02/12 — Reembolso, Adiantamento e Despesa fixa saem de vez da Solicitação** (não só da criação): filtros, leitura,
   listas, dados de demonstração e textos. Os "tipos e categorias" de compra dão lugar a **Operação e Tipo de
-  operação**; na Solicitação fica só "Produto ou serviço" (pendência 2 decidida).
+  operação**; ~~na Solicitação fica só "Produto ou serviço" (pendência 2 decidida)~~ — no mesmo dia, a Operação virou
+  o "tipo" da Solicitação (acima).
 - **02/12 — O perfil do fluxo é por contratante:** um perfil por cliente, que vale para todas as fazendas dele (ver
   "O processo de compra" e [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md)).
 - **02/12 — "Natureza de Operação" passa a se chamar "Operações"** (mesmo conceito: a Operação é a antiga natureza de
@@ -40,9 +56,11 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 ### O processo de compra
 
 - **01/12 — São três coisas separadas, cada uma com a sua tela:** Solicitação de compra, Cotação e Ordem de compra. Dá
-  para começar em qualquer uma das três.
+  para começar em qualquer uma das três. **02/12 (dono):** ~~três coisas separadas~~ — três **etapas do mesmo objeto**,
+  com as três telas como filtros por etapa (ver "Decisões do dono").
 - **01/12 — Fluxo 1 (completo):** uma área ou fazenda abre a **Solicitação**. O comprador aceita e já informa os
-  fornecedores. Nesse momento a Solicitação termina ("virou cotação") e nasce a **Cotação**. Os fornecedores respondem
+  fornecedores. Nesse momento ~~a Solicitação termina ("virou cotação") e nasce a **Cotação**~~ (02/12: o pedido passa
+  para a etapa **Cotação**, com o mesmo código). Os fornecedores respondem
   pelo link público. O comprador analisa, escolhe o fornecedor e finaliza a Cotação. Daí nasce a **Ordem de compra**.
   Quando a nota fiscal chega, os itens da nota são ligados aos itens da Ordem, e o ciclo termina.
 - **01/12 — Fluxo 2:** abrir a **Cotação direto**, sem Solicitação.
@@ -62,7 +80,8 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 
 - **01/12 — Tipo e Categoria saem e viram um campo só, a Operação**, na Cotação e na Ordem de compra.
   ~~Categoria e marcação aparecem na Solicitação e na Ordem (DEC-003, emenda 1-B, 26/11).~~ Substituída em 01/12.
-- **01/12 — Na Solicitação não há Operação:** ela só diz se é **produto ou serviço**.
+- ~~**01/12 — Na Solicitação não há Operação:** ela só diz se é **produto ou serviço**.~~ **Substituída em 02/12
+  (dono):** o "tipo" da Solicitação é a **Operação** (o tipo legado sai do Tipo de operação dela).
 - **01/12 — Marcação sai de tudo:** urgência, regularização e "emergencial". A marcação emergencial era um atalho para
   pular etapas; quem tem pressa abre a Ordem avulsa.
 - **01/12 — Urgência sai da Ordem de compra.**
@@ -151,11 +170,18 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   contratante** (textos do Fluxo de compra); **Natureza de Operação → Operações** (`cad-fis-nat` fora do menu,
   redirecionamentos, Operações em `/cadastros-base/operacoes`); limpezas (menos etiquetas, "Ciência do encarregado" na
   0016, chave `cheapest` removida). Detalhe em "A fazer › Decisões do dono de 02/12".
+- **Objeto único de compra (02/12, protótipo):** uma coleção só no mock (`stage`, `born`, histórico das etapas,
+  `parent`, Operação); as rotas de Solicitação, Cotação e Ordem viraram visões dela; códigos únicos (0022, 0022-2;
+  ~~COT-xxxx, OC-xxxx~~); aviso "Este pedido agora está em <etapa>"; "Criadas por mim" com a coluna Etapa; Operação no
+  lugar de "Produto ou serviço" na Solicitação e como coluna e filtro das listas; Nova solicitação gravando na
+  demonstração. Detalhe em "A fazer › Objeto único de compra".
 
 ## Como validar
 
 - Cada onda abaixo traz a sua conferência. No fim, a apresentação percorre os três fluxos com os dados de
-  demonstração: Solicitação → Cotação → Ordem; Cotação direta → Ordem; Ordem avulsa.
+  demonstração: Solicitação → Cotação → Ordem; Cotação direta → Ordem; Ordem avulsa. Desde 02/12 é o **mesmo pedido**
+  andando de tela em tela (roteiro em "A fazer › Objeto único de compra"). Os códigos COT-xxxx e OC-xxxx citados nas
+  conferências das Ondas 4 a 6 eram os de antes do objeto único (hoje: o código do pedido).
 
 ## A fazer
 
@@ -426,6 +452,40 @@ Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração.
   Menezes)" com o aviso da fazenda → recusa da Ana com motivo → "Recusada"; frete acima de R$ 15.000 bloqueado (sem
   alçada); menu Fiscais sem Natureza de Operação e os redirecionamentos; `?tipo=R` sem tipo; 0019/0020 como Serviço.
 
+### Objeto único de compra — decisões do dono de 02/12 (feitas no front em 02/12)
+
+Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração. Detalhe (mapa etapa × situação da API, o que
+falta na API, premissas PO-1 a PO-8, dados) em
+[ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) ("Objeto único de compra").
+
+- [x] **Front (regra):** `OrdensCompra/prototype/purchaseStage.ts` (com teste) — transição de etapa (`nextStage`),
+      filtro por etapa (`inStage`), passo anterior (`previousStageEntry`), divisão por fornecedor
+      (`splitOrdersBySupplier`), código dos filhos (`childCode`, `nextChildSeq`), tela da etapa (`stagePath`) e o mapa
+      etapa × situação (`STAGE_API_STATUSES`, `stagesOfApiStatus`); Operação → tipo legado
+      (`legacyTypeOfOperationKind`, `operationMatchesType` em `requestItemKind.ts`, com teste).
+- [x] **Front (mock):** uma coleção só de objetos de compra (`PURCHASES`) com `stage`, `born`, histórico das etapas,
+      `parent` e Operação; rotas de Solicitação, Cotação e Ordem como visões dela (caminhos mantidos); Nova solicitação,
+      editar e próximo código gravando na demonstração; numeração única. ~~`ORDERS`, `QUOTATIONS`,
+      `STANDALONE_ORDERS`, registro de apoio~~.
+- [x] **Front (Solicitação):** campo **Operação** no lugar de "Produto ou serviço"; aviso da etapa atual (`StageNotice`)
+      no topo e na aba Cotações; faixa de etapas pela etapa atual; "Aceitar e cotar" com a Operação herdada e abrindo a
+      etapa nova; "Criadas por mim" com a coluna **Etapa**; clique na linha abre a etapa atual.
+- [x] **Front (Cotação e Ordem):** listas por etapa e códigos do pedido; Cotação com Operação trocável enquanto aberta,
+      origem = etapa Solicitação, visões Em andamento/Canceladas/Todas; Ordem com a coluna "Origem" (da cotação,
+      divisão de <pai>, avulsa) e a aba Origem mostrando a Cotação, o pai (no filho) ou "Avulsa".
+- [x] **Front (listas e filtros):** coluna **Operação** (texto) nas listas da tela única e na Autorização; filtro de
+      Operação (`operation_uuid`, os serviços repassam — proposta para a API).
+- [ ] **Backend:** etapa explícita, filhos por fornecedor, listas por etapa, Operação no registro e no filtro (ver o
+      doc da Ordem).
+- Conferência (feita no navegador em 02/12, navegando pelo menu — recarregar volta ao inicial): Nova solicitação com
+  Operação → **0032** em "Criadas por mim" (Etapa: Solicitação) → "Aceitar e cotar" (Operação herdada, 2 fornecedores)
+  → **Cotação 0032** (origem "Veio da etapa Solicitação do mesmo pedido"), fora de "Todas" das Solicitações e dentro de
+  Cotações; **0022** → Aceitar e cotar → Finalizar com o milho na AgroNutri → ciência e duas aprovações → Ordem **0022**
+  (AgroNutri) + filho **0022-2** (Campo Forte); aba Origem da 0022 (Cotação, data e comprador) e da 0023-2 (pai);
+  **0023** gera direto 0023 + 0023-2; Nova cotação direta → 0032 e troca da Operação; Nova ordem avulsa → 0033; 0015
+  (Simples) abre direto a Ordem 0015; endereço da Solicitação 0012 (já Ordem) com o aviso; filtro de Operação "Compra
+  de sementes" → só a 0022.
+
 **Premissas da Onda 6 (revisáveis, a confirmar com o dono):** P6-1 a P6-10 em
 [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) — menu e permissão; "pendente" = Cotações abertas ou em
 análise, ao salvar, perfil único (não por fazenda); faixas com limite de cima inclusive e a última aberta; dupla ciência
@@ -439,13 +499,18 @@ fixos do mock.
    disse que a Ordem nunca nasce direto da Solicitação. Recomendação: no Simples, a Cotação existe mas é automática
    (um fornecedor, sem link e sem mínimo); assim a Ordem sempre tem uma Cotação de origem. **Aplicada como premissa na
    Onda 4 (P4-5), a confirmar.**
-2. **Solicitação: "Produto ou serviço" ou Operação.** A reunião começou dizendo que tudo vira Operação e depois disse
+2. ~~**Solicitação: "Produto ou serviço" ou Operação.** A reunião começou dizendo que tudo vira Operação e depois disse
    que a Solicitação não precisa de Operação. Recomendação: a Solicitação só diz produto ou serviço; a Operação entra
-   na Cotação. **Aplicada como premissa na Onda 2 (01/12), a confirmar.** ~~Em aberto: o que fazer com Reembolso,
+   na Cotação. Aplicada como premissa na Onda 2 (01/12), a confirmar.~~ **Decidida em 02/12/2026 (dono): Operação** —
+   o "tipo" da Solicitação e da Cotação é a Operação (feito no protótipo). ~~Em aberto: o que fazer com Reembolso,
    Adiantamento e Despesa fixa (hoje só por `?tipo=` ou em pedidos antigos).~~ Decidida em 02/12/2026: saem de vez da
    Solicitação; a Operação e o Tipo de operação substituem tipos e categorias de compra. ~~E com a linha rosada do
    Emergencial~~ — Onda 4 (02/12): a linha deixa de ser destacada com o protótipo, e o filtro de Tipo das listas passa a
-   oferecer só Produto/Serviço.
+   oferecer ~~só Produto/Serviço~~ (02/12, objeto único: as Operações).
+8. **Objeto único (02/12):** confirmar as premissas PO-1 a PO-8 (filho por fornecedor pelo maior valor, "Criadas por
+   mim" em qualquer etapa, aviso no lugar do redirecionamento, "ambos" → P, Operação travada na Solicitação salva e
+   trocável na Cotação aberta ou em análise, Solicitação nova na Santa Rita, cancelada fica na Cotação, o que o filho
+   herda) — em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md).
 3. **Prioridade da Solicitação** (Alta, Média, Baixa). A reunião tirou a urgência da Ordem e disse "acho que em
    nenhuma". Recomendação: tirar também da Solicitação e da lista, e confirmar com o dono. **Aplicada como premissa
    na Onda 2 (01/12)** no formulário, na lista e no filtro da Solicitação; **na Onda 4 (02/12)** também nas outras
@@ -473,3 +538,4 @@ fixos do mock.
 | 02/12/2026 | (commit de Tipos de serviço e Serviços) | Fora das ondas, frente paralela: decisões do dono de 02/12 para Tipos de serviço e Serviços (Operação agrícola fora do menu e da rota `/cadastros-base/operacoes`, que fica livre para as Operações fiscais; 1:N; Uso fora; Valor/Hectare e Tipo de custo no Serviço; parâmetros no Tipo), alinhamento com o oficial e Apontamento com `service_type_uuid`/`service_uuid`. Detalhe em [tipos-de-servico-e-servicos.md](tipos-de-servico-e-servicos.md) |
 | 02/12/2026 | (commit da Onda 4) | Onda 4 feita no front (Cotação como entidade e tela própria; "Aceitar e cotar" e "Convertida em cotação"; "Finalizar e gerar ordens" com o preço cotado; Ordem com a Cotação de origem; sem "Em compra" e "Recebimento" na tela única; etapas por perfil nas três telas; sobras da Onda 2) e premissas P4-1 a P4-8 |
 | 02/12/2026 | (commit das decisões de 02/12) | Decisões do dono de 02/12 registradas e feitas no front: Ordem avulsa com alçada (painel comum com a Cotação), Reembolso/Adiantamento/Despesa fixa fora de vez, perfil por contratante, Natureza de Operação → Operações (menu, rota e redirecionamentos); limpezas; pendências 2 e 6 decididas |
+| 02/12/2026 | (commit do objeto único) | Decisões do dono de 02/12: Solicitação, Cotação e Ordem como etapas de um mesmo objeto (um código só, filtros por etapa, filhos por fornecedor, aviso da etapa atual, "Criadas por mim" com Etapa) e a Operação como o "tipo" da Solicitação e da Cotação (coluna e filtro nas listas); regras antigas riscadas; pendência 2 decidida (Operação); pendência 8 (premissas PO-1 a PO-8) |

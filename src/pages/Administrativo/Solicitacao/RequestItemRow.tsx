@@ -38,6 +38,8 @@ import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
+
 import { requestPurchaseType } from '@/constants/RequestPurchases/request-purchase-type';
 
 import {
@@ -593,7 +595,12 @@ export function RequestItemRow({
 
       {fields.length === 0 ? (
         <RequestTabEmpty>
-          {selectedType || isDisabled ? itemText.emptyLabel : itemText.chooseTypeFirst}
+          {selectedType || isDisabled
+            ? itemText.emptyLabel
+            : PURCHASE_ORDER_PROTOTYPE
+              ? // PROTÓTIPO (02/12/2026): o "tipo" da Solicitação é a Operação.
+                text.prototype.operation.chooseFirst
+              : itemText.chooseTypeFirst}
         </RequestTabEmpty>
       ) : (
         <SimpleTable columns={columns} rows={rows} ariaLabel={text.tabs.items} />

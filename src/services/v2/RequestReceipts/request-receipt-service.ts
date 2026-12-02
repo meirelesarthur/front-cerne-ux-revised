@@ -73,6 +73,8 @@ async function listRequestReceipts(
     user_uuid: params.user_uuid || undefined,
     farm_uuid: params.farm_uuid || undefined,
     type: params.type || undefined,
+    // PROTÓTIPO (02/12/2026): filtro pela Operação — proposta para a API; sem ela, é ignorado.
+    operation_uuid: params.operation_uuid || undefined,
     responsible_uuid: params.responsible_uuid || undefined,
   });
 

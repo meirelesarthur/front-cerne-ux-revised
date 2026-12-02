@@ -33,6 +33,7 @@ import type {
 import { PURCHASE_ORDERS_PATH } from '../purchaseOrderViews';
 
 import { lineBalance } from './purchaseOrderLines';
+import type { PurchaseStage, StageEntry } from './purchaseStage';
 
 /** Lista e detalhe da Ordem de compra (a lista de Solicitações segue em `PURCHASE_ORDERS_PATH`). */
 export const PURCHASE_ORDER_ENTITY_PATH = `${PURCHASE_ORDERS_PATH}/ordens`;
@@ -49,9 +50,10 @@ export interface PurchaseOrderSummary {
   farm: { uuid: string; description: string };
   delivery_forecast: string | null;
   /**
-   * Cotação de origem; `null` quando a Ordem é avulsa (reunião de 01/12/2026, Onda 4: a Ordem nasce
-   * de uma Cotação ou é avulsa, nunca direto da Solicitação; mostra só a Cotação, o passo anterior).
-   * ~~`request` (Solicitação de origem, 26/11)~~ — substituído na Onda 4.
+   * A etapa anterior: a Cotação (reunião de 01/12/2026, Onda 4: a Ordem nasce de uma Cotação ou é avulsa,
+   * nunca direto da Solicitação; mostra só o passo anterior). Decisão do dono de 02/12/2026 (objeto
+   * único): é a etapa Cotação do MESMO objeto — mesmo uuid e mesmo código. `null` na avulsa e no filho por
+   * fornecedor (o filho mostra o pai). ~~`request` (Solicitação de origem, 26/11)~~.
    */
   quotation: {
     uuid: string;
@@ -60,6 +62,14 @@ export interface PurchaseOrderSummary {
     date?: string | null;
     buyer?: { uuid: string; name: string } | null;
   } | null;
+  /**
+   * 02/12/2026: o pai do objeto-filho por fornecedor ("0022-2" mostra a "0022"). Premissa: ao finalizar
+   * com mais de um fornecedor, o objeto fica com o de maior valor e os outros nascem filhos na etapa Ordem.
+   */
+  parent?: { uuid: string; code: string } | null;
+  /** 02/12/2026: a etapa atual (a lista só traz a Ordem) e onde o objeto nasceu. */
+  stage?: PurchaseStage;
+  born?: PurchaseStage;
   /** Perfil do fluxo da Cotação de origem (etapas no topo); avulsa = Padrão. */
   flow_profile?: PurchaseOrderFlowProfile;
   /**
@@ -119,6 +129,8 @@ export interface PurchaseOrderEntity extends PurchaseOrderSummary {
   approval_log?: ApprovalLogEntryView[];
   /** 02/12/2026: motivo da recusa (avulsa recusada). */
   rejection_note?: string | null;
+  /** 02/12/2026 (objeto único): o histórico das etapas (quem moveu e quando). */
+  stage_history?: StageEntry[];
 }
 
 /**
@@ -239,6 +251,19 @@ const VIEW_STATUS: Record<Exclude<PurchaseOrderEntityView, 'todas'>, number[]> =
 /** Origem: só as que nasceram de Cotação (Onda 4), só as avulsas, ou as duas. */
 export type PurchaseOrderOrigin = 'todas' | 'cotacao' | 'avulsa';
 
+/**
+ * De onde a Ordem veio (02/12/2026, objeto único): da etapa Cotação do mesmo objeto, da DIVISÃO por
+ * fornecedor (o filho "0022-2", que também saiu de uma Cotação) ou avulsa (nasceu na etapa Ordem).
+ */
+export type PurchaseOrderOriginKind = 'cotacao' | 'divisao' | 'avulsa';
+
+export function purchaseOrderOriginOf(
+  order: Pick<PurchaseOrderSummary, 'quotation' | 'parent'>
+): PurchaseOrderOriginKind {
+  if (order.parent) return 'divisao';
+  return order.quotation ? 'cotacao' : 'avulsa';
+}
+
 export function filterPurchaseOrders(
   orders: PurchaseOrderSummary[],
   { view, origin, search }: { view: PurchaseOrderEntityView; origin: PurchaseOrderOrigin; search: string }
@@ -246,13 +271,15 @@ export function filterPurchaseOrders(
   const term = search.trim().toLocaleLowerCase('pt-BR');
   return orders.filter((order) => {
     if (view !== 'todas' && !VIEW_STATUS[view].includes(order.status)) return false;
-    if (origin === 'cotacao' && !order.quotation) return false;
-    if (origin === 'avulsa' && order.quotation) return false;
+    // "Da cotação" inclui os filhos por fornecedor (saíram da mesma Cotação).
+    const kind = purchaseOrderOriginOf(order);
+    if (origin === 'cotacao' && kind === 'avulsa') return false;
+    if (origin === 'avulsa' && kind !== 'avulsa') return false;
     if (!term) return true;
     return [
       order.code,
       order.provider.name,
-      order.quotation?.code ?? '',
+      order.parent?.code ?? '',
       order.farm.description,
       order.operation?.name ?? '',
     ].some((value) =>

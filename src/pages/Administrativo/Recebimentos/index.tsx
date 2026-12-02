@@ -43,7 +43,7 @@ import { ContainerGrid } from '@/components/ContainerGrid';
 import { GridSettingsFloatingPanel } from '@/components/GridSettings/GridSettingsFloatingPanel';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { emergencyRowHighlight } from '@/components/Suprimentos/emergencyRow';
-import { RequestTypeBadge } from '@/components/Suprimentos/RequestTypeBadge';
+import { operationOfRow, RequestTypeBadge, requestTypeColumnLabel } from '@/components/Suprimentos/RequestTypeBadge';
 import { invalidateSupplyQueries } from '@/components/Suprimentos/invalidateSupplyQueries';
 import { openSlaReport } from '@/components/Suprimentos/slaReport';
 import { StepBackDialog } from '@/components/Suprimentos/StepBackDialog';
@@ -198,10 +198,15 @@ export default function RecebimentosList() {
         meta: { ...styleColumTable.sm, gridLabel: text.list.table.code },
       }),
       columnHelper.accessor('type_label', {
-        header: text.list.table.type,
-        // Onda 5 (sobra da Onda 4): Produto/Serviço com o protótipo ligado (`RequestTypeBadge`).
-        cell: ({ row }) => <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} />,
-        meta: { ...styleColumTable.sm, gridLabel: text.list.table.type },
+        header: requestTypeColumnLabel(languageGB.requestPurchases.requestPurchase, text.list.table.type),
+        // Onda 5: Produto/Serviço com o protótipo; 02/12/2026: a Operação (`RequestTypeBadge`, fonte única).
+        cell: ({ row }) => (
+          <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} operation={operationOfRow(row.original)} />
+        ),
+        meta: {
+          ...styleColumTable.sm,
+          gridLabel: requestTypeColumnLabel(languageGB.requestPurchases.requestPurchase, text.list.table.type),
+        },
       }),
       columnHelper.accessor('request_date', {
         header: sortableHeader(text.list.table.requestDate, 'request_date'),

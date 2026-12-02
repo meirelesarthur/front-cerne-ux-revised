@@ -17,6 +17,9 @@
 // "Aguardando ciência". Regra vigente de 02/12: o valor que vale é o TOTAL DAS
 // ESCOLHAS (`finishPlan`) — define a faixa de cotação (mínimo), a alçada e a
 // aprovação automática, recalculados a cada troca de fornecedor.
+// Decisão do dono (02/12/2026, objeto único): ao gerar, o PEDIDO anda para a
+// etapa Ordem com o fornecedor de maior valor (mesmo código); cada outro
+// fornecedor vira um pedido-filho ("0022-2"…) — premissa `splitOrdersBySupplier`.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
@@ -33,6 +36,8 @@ import { toaster } from '@/components/ui/toaster';
 import { useLanguage } from '@/hooks/useLanguage';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
+
+import { queryKey } from '@/constants/query-key';
 
 import { fetchQuotationMap } from '../../Solicitacao/prototype/QuotationMapDialog';
 import { buildQuotationMap } from '../../Solicitacao/prototype/quotationMap';
@@ -81,9 +86,10 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // 02/12/2026 (objeto único): o mapa é o do próprio pedido (~~registro de apoio `support_uuid`~~).
   const { data, isLoading } = useQuery({
-    queryKey: ['prototype-quotation-map', quotation.support_uuid],
-    queryFn: () => fetchQuotationMap(quotation.support_uuid),
+    queryKey: ['prototype-quotation-map', quotation.uuid],
+    queryFn: () => fetchQuotationMap(quotation.uuid),
     enabled: isOpen,
   });
   const map = useMemo(() => (data ? buildQuotationMap(data) : null), [data]);
@@ -173,6 +179,8 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list }),
         queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list }),
+        // 02/12/2026: o pedido mudou de etapa ("Criadas por mim" mostra a etapa).
+        queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchasesList] }),
       ]);
       onClose();
       if (result.status === 'aguardando_ciencia') {
@@ -185,7 +193,7 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         });
         return;
       }
-      toaster.success({ title: text.finishDone.replace('{count}', String(orders.length)) });
+      toaster.success({ title: text.finishDone.replace('{count}', String(result.orders.length || orders.length)) });
       onDone?.();
     } finally {
       setBusy(false);

@@ -1,13 +1,15 @@
 // src/pages/Administrativo/Cotacoes/prototype/QuotationEntityList.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (reunião de Suprimentos de 01/12/2026, Onda 4) — lista das
-// COTAÇÕES (entidade própria). Visões Em andamento / Finalizadas / Todas,
-// origem (da Solicitação ou direta) e busca. Colunas: situação, código (abre o
-// detalhe), descrição, origem (Solicitação, com link, ou "Direta"), operação,
-// convidados, respondidas, menor valor e prazo de resposta. Botão "Nova
-// cotação" (sem Solicitação, fluxo 2 da reunião). Rota
-// `/administrativo/ordens-de-compra/cotacoes` (menu `adm-sup-cota`). Mesmo
-// desenho da lista das Ordens (`OrdensCompra/prototype/PurchaseOrderEntityList.tsx`).
+// COTAÇÕES. Decisão do dono (02/12/2026): é um FILTRO POR ETAPA do objeto único
+// de compra — só os pedidos na etapa Cotação, com o código deles (o mesmo da
+// Solicitação); ao finalizar, o pedido anda para a Ordem e sai daqui. Visões Em
+// andamento / Canceladas / Todas (~~Finalizadas~~), origem (da Solicitação ou
+// direta) e busca. Colunas: situação, código (abre o detalhe), descrição,
+// origem ("Da solicitação" ou "Direta", em texto), operação, convidados,
+// respondidas, menor valor e prazo de resposta. Botão "Nova cotação" (sem
+// Solicitação, fluxo 2 da reunião). Rota `/administrativo/ordens-de-compra/cotacoes`
+// (menu `adm-sup-cota`). Mesmo desenho da lista das Ordens.
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
@@ -31,16 +33,11 @@ import formatDate from '@/utils/formatDate';
 
 import { CodeLink } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
 
-import {
-  fetchQuotations,
-  QUOTATION_NEW_PATH,
-  quotationEntityPath,
-  quotationEntityQueryKey,
-  requestViewPath,
-} from './quotationEntity';
+import { fetchQuotations, QUOTATION_NEW_PATH, quotationEntityPath, quotationEntityQueryKey } from './quotationEntity';
 import {
   countQuotationViews,
   filterQuotations,
+  QUOTATION_LIST_VIEWS,
   type QuotationListOrigin,
   type QuotationListView,
   quotationStatusColor,
@@ -80,7 +77,7 @@ export default function QuotationEntityList() {
       status: (
         <StatusTag size="sm" label={text.statuses[quotation.status]} color={quotationStatusColor(quotation.status)} />
       ),
-      // o código não quebra de linha (COT-0001 numa linha só)
+      // o código não quebra de linha (o do pedido: o mesmo da Solicitação e, depois, da Ordem)
       code: (
         <Box whiteSpace="nowrap">
           <CodeLink to={quotationEntityPath(quotation.uuid)}>{quotation.code}</CodeLink>
@@ -96,11 +93,10 @@ export default function QuotationEntityList() {
           </Text>
         </Box>
       ),
-      origin: quotation.origin ? (
-        <CodeLink to={requestViewPath(quotation.origin.uuid)}>{quotation.origin.code}</CodeLink>
-      ) : (
-        <Text as="span" color="fg.muted">
-          {text.direct}
+      // 02/12/2026: o código é o mesmo da Solicitação — a origem é texto (o detalhe tem o link).
+      origin: (
+        <Text as="span" color={quotation.origin ? undefined : 'fg.muted'} whiteSpace="nowrap">
+          {quotation.origin ? text.origins.solicitacao : text.direct}
         </Text>
       ),
       operation: (
@@ -139,7 +135,7 @@ export default function QuotationEntityList() {
       </Flex>
       <Flex gap={3} wrap="wrap" align="center" mb={3}>
         <ViewSelect
-          options={(['andamento', 'finalizadas', 'todas'] as QuotationListView[]).map((key) => ({
+          options={QUOTATION_LIST_VIEWS.map((key) => ({
             key,
             label: text.views[key],
             count: counts[key],

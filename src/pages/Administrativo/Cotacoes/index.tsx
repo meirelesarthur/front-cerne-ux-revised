@@ -86,7 +86,7 @@ import { GridSettingsFloatingPanel } from '@/components/GridSettings/GridSetting
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { DeniedRequestsModal } from '@/components/Suprimentos/DeniedRequestsModal';
 import { emergencyRowHighlight } from '@/components/Suprimentos/emergencyRow';
-import { RequestTypeBadge } from '@/components/Suprimentos/RequestTypeBadge';
+import { operationOfRow, RequestTypeBadge, requestTypeColumnLabel } from '@/components/Suprimentos/RequestTypeBadge';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 import { invalidateSupplyQueries } from '@/components/Suprimentos/invalidateSupplyQueries';
 import { openSlaReport } from '@/components/Suprimentos/slaReport';
@@ -399,10 +399,12 @@ export default function CotacoesList() {
       }),
       // Acréscimos do novo (D-01 manter): Tipo, Prioridade e Status.
       columnHelper.accessor('type_label', {
-        header: text.list.table.type,
-        // Onda 5 (sobra da Onda 4): Produto/Serviço com o protótipo ligado (`RequestTypeBadge`).
-        cell: ({ row }) => <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} />,
-        meta: { ...styleColumTable.sm, gridLabel: text.list.table.type },
+        header: requestTypeColumnLabel(text, text.list.table.type),
+        // Onda 5: Produto/Serviço com o protótipo; 02/12/2026: a Operação (`RequestTypeBadge`, fonte única).
+        cell: ({ row }) => (
+          <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} operation={operationOfRow(row.original)} />
+        ),
+        meta: { ...styleColumTable.sm, gridLabel: requestTypeColumnLabel(text, text.list.table.type) },
       }),
       // PROTÓTIPO (reunião de 01/12/2026, Onda 4, sobra da Onda 2): a Prioridade sai da lista
       // (premissa revisável, pendência 3 do plano).

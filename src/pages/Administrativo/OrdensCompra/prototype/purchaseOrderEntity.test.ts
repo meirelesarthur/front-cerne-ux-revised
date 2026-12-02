@@ -8,20 +8,24 @@ import {
   purchaseOrderEntityPath,
   purchaseOrderHasBalance,
   purchaseOrderItemBalance,
+  purchaseOrderOriginOf,
   type PurchaseOrderSummary,
   purchaseOrderStatusColor,
 } from './purchaseOrderEntity';
 
+// Decisão do dono (02/12/2026, objeto único): a Ordem tem o código do objeto (o mesmo da Solicitação e da
+// Cotação); o filho por fornecedor é "0022-2". ~~OC-0013-1, OC-0031, COT-0002~~.
 const base: PurchaseOrderSummary = {
   uuid: 'oc1',
-  code: 'OC-0013-1',
-  provider: { uuid: 'p1', name: 'AgroNutri Insumos Ltda' },
+  code: '0022',
+  provider: { uuid: 'p1', name: 'Sementes Brasil Central' },
   status: 6,
   status_label: 'Aguardando a Compra',
   date: '2026-11-26',
   farm: { uuid: 'f1', description: 'Fazenda Santa Rita' },
   delivery_forecast: null,
-  quotation: { uuid: 'cot1', code: 'COT-0002' },
+  quotation: { uuid: 'oc1', code: '0022' },
+  parent: null,
   operation: { uuid: 'op1', name: 'Compra de sementes' },
   items_count: 1,
   total: 1000,
@@ -32,49 +36,64 @@ const orders: PurchaseOrderSummary[] = [
   {
     ...base,
     uuid: 'oc2',
-    code: 'OC-0031',
+    code: '0031',
     provider: { uuid: 'p2', name: 'Posto Estrada Real' },
     quotation: null,
     operation: { uuid: 'op2', name: 'Compra de combustíveis e lubrificantes' },
   },
-  { ...base, uuid: 'oc3', code: 'OC-0029', status: 8, quotation: null, farm: { uuid: 'f2', description: 'Fazenda Boa Vista' } },
+  { ...base, uuid: 'oc3', code: '0029', status: 8, quotation: null, farm: { uuid: 'f2', description: 'Fazenda Boa Vista' } },
+  // Filho por fornecedor da 0022 (nasceu na etapa Ordem; mostra o pai).
+  {
+    ...base,
+    uuid: 'oc4',
+    code: '0022-2',
+    provider: { uuid: 'p3', name: 'Campo Forte Fertilizantes' },
+    quotation: null,
+    parent: { uuid: 'oc1', code: '0022' },
+  },
 ];
 
-describe('ordem de compra (entidade própria)', () => {
+describe('ordem de compra (etapa Ordem do objeto único)', () => {
   it('filtra por visão', () => {
-    expect(filterPurchaseOrders(orders, { view: 'abertas', origin: 'todas', search: '' }).map((o) => o.uuid)).toEqual(['oc1', 'oc2']);
+    expect(filterPurchaseOrders(orders, { view: 'abertas', origin: 'todas', search: '' }).map((o) => o.uuid)).toEqual(['oc1', 'oc2', 'oc4']);
     expect(filterPurchaseOrders(orders, { view: 'recebidas', origin: 'todas', search: '' }).map((o) => o.uuid)).toEqual(['oc3']);
   });
 
-  it('filtra pela origem: da cotação ou avulsa (Onda 4)', () => {
-    expect(filterPurchaseOrders(orders, { view: 'todas', origin: 'cotacao', search: '' }).map((o) => o.uuid)).toEqual(['oc1']);
+  it('origem: da Cotação, da divisão por fornecedor ou avulsa (02/12/2026)', () => {
+    expect(orders.map(purchaseOrderOriginOf)).toEqual(['cotacao', 'avulsa', 'avulsa', 'divisao']);
+  });
+
+  it('filtra pela origem: "Da cotação" inclui os filhos por fornecedor', () => {
+    expect(filterPurchaseOrders(orders, { view: 'todas', origin: 'cotacao', search: '' }).map((o) => o.uuid)).toEqual(['oc1', 'oc4']);
     expect(filterPurchaseOrders(orders, { view: 'todas', origin: 'avulsa', search: '' }).map((o) => o.uuid)).toEqual(['oc2', 'oc3']);
   });
 
-  it('busca por código, fornecedor, cotação, fazenda ou operação', () => {
+  it('busca por código, fornecedor, pai, fazenda ou operação', () => {
     const find = (search: string) => filterPurchaseOrders(orders, { view: 'todas', origin: 'todas', search }).map((o) => o.uuid);
     expect(find('posto')).toEqual(['oc2']);
-    expect(find('cot-0002')).toEqual(['oc1']);
+    // O código do pai acha o pai e os filhos.
+    expect(find('0022')).toEqual(['oc1', 'oc4']);
+    expect(find('0022-2')).toEqual(['oc4']);
     expect(find('boa vista')).toEqual(['oc3']);
     expect(find('combustíveis')).toEqual(['oc2']);
   });
 
   it('conta as visões', () => {
-    expect(countPurchaseOrderViews(orders)).toEqual({ abertas: 2, aprovacao: 0, recebidas: 1, todas: 3 });
+    expect(countPurchaseOrderViews(orders)).toEqual({ abertas: 3, aprovacao: 0, recebidas: 1, todas: 4 });
   });
 
   it('avulsa em aprovação (02/12/2026): visão própria; a recusada só em "Todas"', () => {
     const withApproval: PurchaseOrderSummary[] = [
       ...orders,
-      { ...base, uuid: 'oc4', code: 'OC-0032', status: 3, quotation: null },
-      { ...base, uuid: 'oc5', code: 'OC-0033', status: 5, quotation: null },
+      { ...base, uuid: 'oc5', code: '0032', status: 3, quotation: null },
+      { ...base, uuid: 'oc6', code: '0033', status: 5, quotation: null },
     ];
     const ids = (view: 'abertas' | 'aprovacao' | 'recebidas' | 'todas') =>
       filterPurchaseOrders(withApproval, { view, origin: 'todas', search: '' }).map((o) => o.uuid);
-    expect(ids('aprovacao')).toEqual(['oc4']);
-    expect(ids('abertas')).toEqual(['oc1', 'oc2']);
-    expect(ids('todas')).toContain('oc5');
-    expect(countPurchaseOrderViews(withApproval)).toEqual({ abertas: 2, aprovacao: 1, recebidas: 1, todas: 5 });
+    expect(ids('aprovacao')).toEqual(['oc5']);
+    expect(ids('abertas')).toEqual(['oc1', 'oc2', 'oc4']);
+    expect(ids('todas')).toContain('oc6');
+    expect(countPurchaseOrderViews(withApproval)).toEqual({ abertas: 3, aprovacao: 1, recebidas: 1, todas: 6 });
     // Sem "Registrar recebimento" enquanto aguarda aprovação ou depois de recusada.
     const item = { uuid: 'i', description: 'x', product: null, quantity: 10, unit_price: 1, total: 10, received_quantity: 0, cancelled: false, request_item_uuid: null };
     expect(purchaseOrderHasBalance({ status: 3, items: [item] })).toBe(false);

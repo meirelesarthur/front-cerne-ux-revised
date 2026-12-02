@@ -96,6 +96,9 @@ export interface RequestReceiptFilterForm {
   type?: string;
   responsible_uuid?: string;
   responsible_label?: string;
+  /** PROTÓTIPO (decisão do dono de 02/12/2026): filtro pela Operação — proposta para a API (`operation_uuid`). */
+  operation_uuid?: string;
+  operation_label?: string;
 }
 
 export interface RequestReceiptFilterRequest extends RequestReceiptFilterForm {}

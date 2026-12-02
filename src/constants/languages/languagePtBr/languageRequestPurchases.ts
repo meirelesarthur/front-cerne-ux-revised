@@ -171,10 +171,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         // Reunião de 01/12/2026 (Onda 4): a Cotação como entidade e tela própria.
         quotationEntity: {
           listTitle: 'Cotações',
-          listSubtitle: 'Pedido de preço a vários fornecedores: nasce da solicitação ou direto e gera as ordens de compra.',
+          listSubtitle:
+            'Pedidos na etapa Cotação: o mesmo código da solicitação (ou direto, sem solicitação). Ao finalizar, o pedido segue para Ordem de compra.',
           newButton: 'Nova cotação',
           viewsAriaLabel: 'Visões das cotações',
-          views: { andamento: 'Em andamento', finalizadas: 'Finalizadas', todas: 'Todas' },
+          views: { andamento: 'Em andamento', canceladas: 'Canceladas', todas: 'Todas' },
           originAriaLabel: 'Origem das cotações',
           origins: { todas: 'Qualquer origem', solicitacao: 'Da solicitação', direta: 'Diretas' },
           searchPlaceholder: 'Buscar por código, descrição, solicitação, fazenda, operação ou comprador',
@@ -201,7 +202,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           direct: 'Direta',
           answeredOf: '{answered} de {invited}',
           detailTitle: 'Cotação',
-          detailSubtitle: 'Pedido de preço aos fornecedores; ao finalizar, gera uma ordem de compra por fornecedor escolhido.',
+          detailSubtitle:
+            'Pedido de preço aos fornecedores. Ao finalizar, o pedido segue para Ordem de compra; com mais de um fornecedor, os outros viram pedidos-filho.',
           back: 'Voltar',
           generalTitle: 'Dados da cotação',
           farm: 'Fazenda',
@@ -212,14 +214,18 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           profile: 'Perfil do fluxo',
           noDeadline: 'Sem prazo',
           originTitle: 'Origem',
-          originFrom: 'Veio da solicitação',
+          originFrom: 'Veio da etapa Solicitação do mesmo pedido',
+          originRequest: 'Pedido de {date}, por {requester}.',
           originDirect: 'Cotação direta: começou sem solicitação.',
+          operationHint: 'Herdada da solicitação; pode ser trocada enquanto a cotação estiver aberta.',
+          operationChanged: 'Operação da cotação trocada.',
           itemsTitle: 'Itens',
           item: 'Produto / descrição',
           quantity: 'Qtde',
           suppliersTitle: 'Fornecedores e respostas',
           ordersTitle: 'Ordens de compra geradas',
-          noOrders: 'A cotação ainda não gerou ordens de compra. Ao finalizar, nasce uma ordem por fornecedor escolhido.',
+          noOrders:
+            'A cotação ainda não virou ordem de compra. Ao finalizar, o pedido segue para Ordem de compra com o fornecedor de maior valor; cada outro fornecedor vira um pedido-filho (ex.: 0022-2).',
           orderProvider: 'Fornecedor',
           orderStatus: 'Situação',
           orderItems: 'Itens',
@@ -232,7 +238,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishButton: 'Finalizar e gerar ordens',
           finishTitle: 'Finalizar e gerar ordens',
           finishDescription:
-            'Escolha o fornecedor de cada item. A sugestão é o menor preço cotado; cada fornecedor escolhido vira uma ordem de compra, com o preço que ele cotou.',
+            'Escolha o fornecedor de cada item. A sugestão é o menor preço cotado. O pedido vira a ordem do fornecedor de maior valor (mesmo código) e cada outro fornecedor vira um pedido-filho, sempre com o preço cotado.',
           finishSupplier: 'Fornecedor',
           finishPrice: '{price}/un.',
           finishNoOne: 'Ninguém cotou este item',
@@ -241,7 +247,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishWithout: '{count} item(ns) ficam sem ordem.',
           finishConfirm: 'Gerar {count} ordem(ns)',
           finishCancel: 'Cancelar',
-          finishDone: 'Cotação finalizada: {count} ordem(ns) de compra gerada(s).',
+          finishDone: 'Cotação finalizada: o pedido seguiu para Ordem de compra ({count} ordem(ns)).',
           finishErrors: {
             empty: 'Escolha o fornecedor de ao menos um item.',
             notQuoted: 'Um fornecedor escolhido não cotou o item.',
@@ -265,21 +271,15 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           acceptButton: 'Aceitar e cotar',
           acceptTitle: 'Aceitar e cotar',
           acceptDescription:
-            'A solicitação termina aqui ("Convertida em cotação") e nasce a cotação com os fornecedores marcados. O envio, o mapa de cotações e as ordens ficam na tela da cotação.',
+            'O pedido segue para a etapa Cotação com o mesmo código (sai da lista de Solicitações e aparece em Cotações), com os fornecedores marcados. A operação vem da solicitação e pode ser trocada. O envio, o mapa de cotações e as ordens ficam na tela da cotação.',
           acceptSimple:
-            'Perfil Simples: a cotação é automática — um fornecedor, sem link e sem mínimo, com o valor da solicitação. A ordem de compra nasce na hora.',
-          acceptConfirm: 'Aceitar e criar a cotação',
-          acceptDone: 'Cotação {code} criada a partir da solicitação.',
+            'Perfil Simples: a cotação é automática — um fornecedor, sem link e sem mínimo, com o valor da solicitação — e o pedido segue direto para Ordem de compra.',
+          acceptConfirm: 'Aceitar e cotar',
+          acceptDone: 'O pedido {code} seguiu para {stage}.',
           acceptErrors: {
             operation: 'Escolha a operação.',
             suppliers: 'Marque ao menos um fornecedor.',
           },
-          convertedTitle: 'Convertida em cotação',
-          convertedText:
-            'Esta solicitação virou a cotação {code}. O mapa de cotações, o envio aos fornecedores e as ordens de compra ficam na tela da cotação.',
-          openQuotation: 'Abrir a cotação {code}',
-          linksTitle: 'Cotação',
-          noQuotation: 'Esta solicitação ainda não virou cotação.',
           cancelButton: 'Cancelar cotação',
           cancelTitle: 'Cancelar cotação',
           cancelDescription:
@@ -324,7 +324,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             '{approved} de {required} aprovação(ões) — alçada {type} · {band}, valor {value}. As ordens de compra nascem quando o número necessário aprovar.',
           rejectTitle: 'Recusar a cotação ({name})',
           rejectDescription: 'A cotação volta para "Em análise" e não gera ordens de compra. Informe o motivo.',
-          finishedToast: 'Aprovação completa: {count} ordem(ns) de compra gerada(s).',
+          finishedToast: 'Aprovação completa: o pedido seguiu para Ordem de compra ({count} ordem(ns)).',
           approvalLogTitle: 'Histórico de ciência e aprovações',
           // Fusão com Autorizadores (02/12/2026): fazendas do aprovador e ciência do encarregado.
           finishScience:
@@ -381,17 +381,17 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         },
         purchaseOrder: {
           listTitle: 'Ordens de compra',
-          listSubtitle: 'Uma ordem por fornecedor; nasce de uma cotação ou é avulsa.',
+          listSubtitle:
+            'Pedidos na etapa Ordem de compra, um fornecedor cada: vêm da cotação (mesmo código; os outros fornecedores viram pedidos-filho, como 0022-2) ou são avulsos.',
           viewsAriaLabel: 'Visões das ordens de compra',
           views: { abertas: 'Abertas', aprovacao: 'Em aprovação', recebidas: 'Recebidas', todas: 'Todas' },
           originAriaLabel: 'Origem das ordens de compra',
           origins: { todas: 'Qualquer origem', cotacao: 'Da cotação', avulsa: 'Avulsas' },
-          searchPlaceholder: 'Buscar por código, fornecedor, cotação, fazenda ou operação',
+          searchPlaceholder: 'Buscar por código (ou do pedido-pai), fornecedor, fazenda ou operação',
           empty: 'Nenhuma ordem de compra nesta visão.',
           status: 'Situação',
           code: 'Código',
           provider: 'Fornecedor',
-          quotation: 'Cotação',
           farm: 'Fazenda',
           forecast: 'Previsão de entrega',
           forecastPending: 'A definir',
@@ -407,8 +407,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           setForecast: 'Definir previsão',
           forecastHint: 'A previsão é da ordem, não de cada item: o fornecedor é um só.',
           originTitle: 'Origem',
-          originFrom: 'Gerada a partir da cotação',
+          originFrom: 'Veio da etapa Cotação do mesmo pedido',
           originStandalone: 'Ordem avulsa: começou sozinha, sem cotação.',
+          originSplit: 'Pedido-filho de {code}: nasceu ao finalizar a cotação, com outro fornecedor.',
+          originSplitShort: 'Divisão de {code}',
+          originParent: 'Pedido-pai',
           itemsTitle: 'Itens',
           item: 'Produto / descrição',
           quantity: 'Qtde',
@@ -591,12 +594,29 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           cancelled: 'Cancelado',
         },
         itemKind: {
-          label: 'Produto ou serviço',
-          placeholder: 'Escolha produto ou serviço',
           names: {
             produto: 'Produto',
             servico: 'Serviço',
           },
+        },
+        // Decisão do dono (02/12/2026): o "tipo" da Solicitação e da Cotação é a Operação.
+        operation: {
+          label: 'Operação',
+          placeholder: 'Escolha a operação',
+          required: 'Escolha a operação.',
+          lockedOnEdit:
+            'A operação define o tipo do pedido e não muda depois de salvo; na cotação, ela pode ser trocada enquanto estiver aberta.',
+          chooseFirst: 'Escolha a operação em Dados Gerais para adicionar itens.',
+        },
+        // Decisão do dono (02/12/2026): Solicitação, Cotação e Ordem são etapas do mesmo pedido.
+        stage: {
+          names: { solicitacao: 'Solicitação', cotacao: 'Cotação', ordem: 'Ordem de compra' },
+          column: 'Etapa',
+          nowIn: 'Este pedido agora está em {stage}.',
+          nowInHint:
+            'Solicitação, Cotação e Ordem de compra são etapas do mesmo pedido ({code}). Aqui fica o que aconteceu nesta etapa; o andamento segue na tela de {stage}.',
+          open: 'Abrir em {stage}',
+          movedToast: 'O pedido {code} seguiu para {stage}.',
         },
         settings: {
           pageTitle: 'Fluxo de compra',

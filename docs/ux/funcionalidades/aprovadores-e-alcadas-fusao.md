@@ -281,15 +281,18 @@ Recarregue a página antes (os dados de demonstração voltam ao inicial).
    link "Abrir a ficha"; Salvar → "Marina Duarte precisa de um encarregado vinculado: esta faixa (alçada 2, nível 2)
    exige dupla aprovação." (não salva). ~~Botão "Abrir a ficha de Marina Duarte" embaixo da tela~~ (02/12, níveis em
    tabela).
-6. **Roteiro da Cotação (Completo):** Solicitação **0022** → "Aceitar e cotar" (Compra de sementes) → COT-0005, bloco
+6. **Roteiro da Cotação (Completo):** Solicitação **0022** → "Aceitar e cotar" (a Operação "Compra de sementes" vem da
+   Solicitação) → a **Cotação 0022** (o mesmo pedido, na etapa Cotação; ~~COT-0005~~ até o objeto único de 02/12), bloco
    com "Valor da cotação (estimativa)", Ciência do João, aprovadores João e Carlos e "Não aprovam nesta fazenda: Beatriz
    Lemos" → "Finalizar e gerar ordens": total R$ 82.270,50, faixa "Acima de R$ 50.000,00 — exige 3" e "vai primeiro
    para Aguardando ciência (João Batista Lima…) e depois para Aguardando aprovação (2 aprovação(ões))"; trocar o adubo
    para "Sem ordem" recalcula (R$ 46.030,50, faixa de R$ 10 mil a R$ 50 mil, 1 aprovação); voltar → "Enviar para
    aprovação" → **Aguardando ciência** (etapa Ciência) → "Dar ciência como João Batista Lima" → **Aguardando aprovação**
    0 de 2 (João e Carlos liberados) → "Aprovar como João Batista Lima" → "Agora: 2ª aprovação, de Marina Duarte
-   (encarregado de João Batista Lima)", só a Marina com o botão → "Aprovar como Marina Duarte" → Finalizada, 3 Ordens;
-   histórico com a ciência e as duas aprovações.
+   (encarregado de João Batista Lima)", só a Marina com o botão → "Aprovar como Marina Duarte" → Finalizada: o pedido
+   segue para Ordem de compra — **0022** (Sementes Brasil, o fornecedor de maior valor) e os filhos **0022-2** (Campo
+   Forte) e **0022-3** (AgroNutri) (02/12/2026, objeto único; ~~3 Ordens OC-xxxx~~); histórico com a ciência e as duas
+   aprovações.
 7. **Variante:** no passo 6, aprovar primeiro como Carlos → a 2ª é da Ana, com o aviso "Ana Paula Ribeiro não controla
    a Fazenda Santa Rita; a aprovação vale assim mesmo."
 8. **Devolver:** na "Aguardando ciência", "Devolver" com motivo → volta para Em análise; o histórico mostra "Devolveu".
@@ -335,3 +338,4 @@ aprova, dupla aprovação pelo encarregado, valor pelo total escolhido.
 | 02/12/2026 | (commit das decisões) | Decisões do dono: menu antigo removido, encarregado na ficha do Aprovador, alçada só por tipo de operação nas fazendas do aprovador, condicional substituído, mínimo só nas faixas, dados apagados sem conversão |
 | 02/12/2026 | (este commit) | Fusão aplicada no protótipo: tela Aprovadores (lista e ficha, CRUD), menu antigo escondido e redirecionado, aprovadores só nas fazendas que controlam, Ciência do encarregado como etapa ("Aguardando ciência"); decisões do dono do mesmo dia: a ciência não aprova, dupla aprovação = aprovador + encarregado dele (com validação nas Alçadas), valor pelo total escolhido ao finalizar |
 | 02/12/2026 | (commit das decisões de 02/12) | Rodada de aprovação extraída para o painel comum `ApprovalRoundPanel` (Cotação e Ordem avulsa, decisão do dono de 02/12); decisão e "Aguardando" em texto, não etiqueta |
+| 02/12/2026 | (commit do objeto único) | Roteiro da 0022 com o objeto único (a Cotação é a 0022; finalizada, vira a Ordem 0022 e os filhos 0022-2 e 0022-3); ~~COT-0005~~. Detalhe em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) |

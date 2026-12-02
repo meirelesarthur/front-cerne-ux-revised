@@ -141,6 +141,12 @@ export interface OperationOption {
    * não entra no total financeiro nem nas parcelas). Ausente = gera.
    */
   generates_financial?: boolean;
+  /**
+   * "Produto ou serviço" do Tipo (decisão do dono de 02/12/2026): a Operação é o "tipo" da Solicitação e
+   * da Cotação, e o tipo legado da API sai daqui (`legacyTypeOfOperationKind`: produto → P, serviço → S,
+   * ambos → P).
+   */
+  item_kind?: OperationTypeRule['item_kind'];
 }
 
 /** Operações ativas; com `direction`, só as do tipo com essa direção (a Ordem de compra pede `entrada`). */

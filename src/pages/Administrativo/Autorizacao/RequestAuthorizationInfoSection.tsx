@@ -16,7 +16,7 @@
 
 import { Box, SimpleGrid, Text } from '@chakra-ui/react';
 
-import { useRequestTypeText } from '@/components/Suprimentos/RequestTypeBadge';
+import { operationOfRow, requestTypeColumnLabel, useRequestTypeText } from '@/components/Suprimentos/RequestTypeBadge';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -77,8 +77,12 @@ export function RequestAuthorizationInfoSection({ data }: RequestAuthorizationIn
           value={data.request_date ? formatDate(data.request_date) : NO_DATA}
         />
         <InfoField label={text.duration} value={data.duration_label ?? NO_DATA} />
-        {/* PROTÓTIPO (Onda 5, sobra da Onda 4): Produto/Serviço com o protótipo (`requestItemKind.ts`). */}
-        <InfoField label={text.type} value={typeText(data.type, data.type_label) || NO_DATA} />
+        {/* PROTÓTIPO — decisão do dono (02/12/2026): a Operação (o "tipo" da Solicitação), fonte única
+            `RequestTypeBadge`. ~~Produto/Serviço (Onda 5)~~. */}
+        <InfoField
+          label={requestTypeColumnLabel(languageGB.requestPurchases.requestPurchase, text.type)}
+          value={typeText(data.type, data.type_label, operationOfRow(data)) || NO_DATA}
+        />
         {/* PROTÓTIPO (reunião de 01/12/2026, Onda 4, sobra da Onda 2): sem Prioridade (pendência 3). */}
         {!PURCHASE_ORDER_PROTOTYPE && <InfoField label={text.priority} value={data.priority_label ?? NO_DATA} />}
         <InfoField label={text.nfe} value={data.nfe ?? NO_DATA} />

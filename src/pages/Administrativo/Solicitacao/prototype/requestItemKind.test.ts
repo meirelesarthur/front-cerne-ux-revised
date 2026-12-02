@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   itemKindOfType,
-  itemKindTypeOptions,
   LEGACY_TYPE_OF_KIND,
+  legacyTypeOfOperationKind,
+  operationMatchesType,
   prototypeInitialRequestType,
   REQUEST_ITEM_KINDS,
   requestTypeLabel,
@@ -31,11 +32,31 @@ describe('produto ou serviço da Solicitação (01/12/2026)', () => {
     for (const kind of REQUEST_ITEM_KINDS) expect(itemKindOfType(LEGACY_TYPE_OF_KIND[kind])).toBe(kind);
   });
 
-  it('filtro de Tipo das listas: só Produto (P) e Serviço (S) — Onda 4', () => {
-    expect(itemKindTypeOptions({ produto: 'Produto', servico: 'Serviço' })).toEqual([
-      { label: 'Produto', value: 'P' },
-      { label: 'Serviço', value: 'S' },
-    ]);
+  // ~~Filtro de Tipo das listas com só Produto (P) e Serviço (S) — Onda 4~~: desde 02/12/2026 o filtro é
+  // pela Operação.
+
+  it('decisão do dono (02/12/2026): a Operação dá o tipo legado — produto → P, serviço → S, ambos → P', () => {
+    expect(legacyTypeOfOperationKind('produto')).toBe('P');
+    expect(legacyTypeOfOperationKind('servico')).toBe('S');
+    expect(legacyTypeOfOperationKind('ambos')).toBe('P');
+    expect(legacyTypeOfOperationKind(null)).toBeNull();
+    expect(legacyTypeOfOperationKind(undefined)).toBeNull();
+  });
+
+  it('atalho legado `?tipo=`: restringe as Operações ao mesmo produto ou serviço', () => {
+    // Sem atalho: todas.
+    for (const kind of ['produto', 'servico', 'ambos'] as const) expect(operationMatchesType(kind, null)).toBe(true);
+    // ?tipo=S (e os tipos legados de serviço): só as de serviço.
+    expect(operationMatchesType('servico', 'S')).toBe(true);
+    expect(operationMatchesType('servico', 'M')).toBe(true);
+    expect(operationMatchesType('produto', 'S')).toBe(false);
+    expect(operationMatchesType('ambos', 'S')).toBe(false);
+    // ?tipo=P: as de produto e as "ambos" (que gravam P).
+    expect(operationMatchesType('produto', 'P')).toBe(true);
+    expect(operationMatchesType('ambos', 'U')).toBe(true);
+    expect(operationMatchesType('servico', 'P')).toBe(false);
+    // Tipo fora de produto/serviço (R, A, B): ignorado, como o atalho.
+    expect(operationMatchesType('servico', 'R')).toBe(true);
   });
 
   it('coluna Tipo das listas: Produto/Serviço com o protótipo; o rótulo da API sem ele — Onda 5', () => {

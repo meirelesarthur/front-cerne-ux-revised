@@ -6,9 +6,10 @@
 //     item; padrão = saldo) e `PrototypeJustifyDialog` (cancelar saldo,
 //     cancelar item, reabrir), usados pela tela da Ordem;
 //   - `PrototypeOrderActions`, no rodapé da Solicitação: "Aceitar e cotar"
-//     (Onda 4, 01/12/2026: nasce a Cotação e a Solicitação termina "Convertida
-//     em cotação") e "Reabrir". ~~"Gerar ordens de compra" (26/11)~~ saiu da
-//     Solicitação na Onda 4: as Ordens nascem da Cotação.
+//     (decisão do dono de 02/12/2026: o MESMO pedido muda para a etapa Cotação;
+//     ~~nascia a Cotação e a Solicitação terminava "Convertida em cotação"~~) e
+//     "Reabrir". ~~"Gerar ordens de compra" (26/11)~~ saiu da Solicitação na Onda
+//     4: as Ordens nascem da Cotação.
 // As ações chamam rotas que só existem nos dados de demonstração
 // (`prototypeActions.ts`) e recarregam a tela; cada uma vai para a linha do tempo.
 // -----------------------------------------------------------------------------
@@ -255,13 +256,14 @@ export function PrototypeOrderActions({ data }: { data: PrototypePurchaseOrder }
   const refresh = useRefreshPurchaseOrder(data.uuid);
   const [open, setOpen] = useState<'reopen' | 'accept' | null>(null);
 
-  // Onda 4: "Aceitar e cotar" enquanto a Solicitação não virou cotação, para quem pode cotar.
-  const canAccept =
-    !data.converted_quotation && ACCEPTABLE_STATUS.has(data.status) && can('request-quotation_create');
+  // Onda 4: "Aceitar e cotar" para quem pode cotar. 02/12/2026 (objeto único): só enquanto o pedido está
+  // na etapa Solicitação (~~enquanto não virou cotação~~ — ele muda de etapa, `nextStage`).
+  const inRequestStage = (data.stage ?? 'solicitacao') === 'solicitacao';
+  const canAccept = inRequestStage && ACCEPTABLE_STATUS.has(data.status) && can('request-quotation_create');
 
-  // Reabrir não vale para a Solicitação convertida (o processo segue na Cotação).
+  // Reabrir só na etapa Solicitação (depois, o processo segue na Cotação e na Ordem).
   const canReopen =
-    !data.converted_quotation &&
+    inRequestStage &&
     (data.status === requestPurchaseStatus.pedidoFinalizado ||
       data.status === requestPurchaseStatus.pedidoCancelado);
 

@@ -14,18 +14,22 @@ import { buildAuthorizerOption } from '../requestPurchaseLabels';
 
 /** Estado de navegação que o formulário de criação lê para vir preenchido. */
 export interface DuplicateOrderState {
-  duplicateOf: { code: string | null };
+  /**
+   * Decisão do dono (02/12/2026): a Operação é o "tipo" da Solicitação — a cópia leva a mesma (fora do
+   * formulário do react-hook-form, como o campo da tela).
+   */
+  duplicateOf: { code: string | null; operation?: { uuid: string; name: string } | null };
   values: Partial<RequestPurchaseForm>;
 }
 
 export function buildDuplicateState(
-  data: RequestPurchaseData,
+  data: RequestPurchaseData & { operation?: { uuid: string; name: string } | null },
   selectedItemUuids: string[],
   today: string
 ): DuplicateOrderState {
   const selected = new Set(selectedItemUuids);
   return {
-    duplicateOf: { code: data.code },
+    duplicateOf: { code: data.code, operation: data.operation ?? null },
     values: {
       type: { label: data.type_label, value: data.type },
       request_date: today,

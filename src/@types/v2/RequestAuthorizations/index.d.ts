@@ -92,6 +92,9 @@ export interface RequestAuthorizationFilterForm {
   type?: string;
   start_date?: string;
   end_date?: string;
+  /** PROTÓTIPO (decisão do dono de 02/12/2026): filtro pela Operação — proposta para a API (`operation_uuid`). */
+  operation_uuid?: string;
+  operation_label?: string;
 }
 
 export interface RequestAuthorizationFilterRequest extends RequestAuthorizationFilterForm {}

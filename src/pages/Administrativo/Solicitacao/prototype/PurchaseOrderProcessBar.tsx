@@ -6,9 +6,11 @@
 //   - `ProcessStepsBar`: a faixa genérica, usada pela Solicitação, pela
 //     Cotação e pela Ordem (Onda 4, 01/12/2026: "etapas por perfil mostradas
 //     nas três telas").
-//   - `PurchaseOrderProcessBar`: a da Solicitação — Comprador e a Cotação em
-//     que ela virou (link). 26/11: Fornecedor e Previsão saíram (são da Ordem);
-//     Onda 4: "Ordens de compra geradas" saiu (as Ordens são da Cotação).
+//   - `PurchaseOrderProcessBar`: a da Solicitação — Comprador e a ETAPA atual do
+//     pedido (link para a tela dela). 26/11: Fornecedor e Previsão saíram (são da
+//     Ordem); Onda 4: "Ordens de compra geradas" saiu (as Ordens são da Cotação).
+//     Decisão do dono (02/12/2026, objeto único): ~~a Cotação COT-xxxx em que ela
+//     virou~~ — o pedido muda de etapa; a faixa mostra onde ele está agora.
 // `flow_profile` e `buyer` ainda não existem na API: vêm dos dados de
 // demonstração (`mocks/dev-api/handlers/purchaseOrdersDemo.ts`).
 // -----------------------------------------------------------------------------
@@ -24,10 +26,9 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import type { RequestPurchaseData } from '@/@types/v2/RequestPurchases';
 
-import { quotationEntityPath } from '../../Cotacoes/prototype/quotationEntity';
-
-import { type PurchaseOrderStep, purchaseOrderSteps, quotationSteps } from './purchaseOrderSteps';
+import { orderSteps, type PurchaseOrderStep, purchaseOrderSteps, quotationSteps } from './purchaseOrderSteps';
 import type { PurchaseOrderPrototypeFields } from './prototypeFields';
+import { StageLink } from './StageNotice';
 
 function PartyLabel({ children }: { children: string }) {
   return (
@@ -129,12 +130,17 @@ export function PurchaseOrderProcessBar({ data }: PurchaseOrderProcessBarProps) 
   const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
   const text = languageGB.requestPurchases.requestPurchase.form.statusBar;
   const profile = data.flow_profile ?? 'padrao';
-  const quotation = data.converted_quotation ?? null;
+  const stage = data.stage ?? 'solicitacao';
+  const quotation = data.quotation_stage ?? null;
 
-  // Onda 4: convertida em cotação, a Solicitação mostra as etapas da Cotação (o processo segue nela).
-  const steps = quotation
-    ? quotationSteps(quotation.status, profile, { scienceSkipped: quotation.science_skipped })
-    : purchaseOrderSteps(data.status, profile, data.cancelled_at_step);
+  // 02/12/2026 (objeto único): a faixa mostra onde o pedido está — na Ordem, as etapas da Ordem; na
+  // Cotação, as da Cotação; na Solicitação, pela situação dela.
+  const steps =
+    stage === 'ordem'
+      ? orderSteps(data.status, profile)
+      : stage === 'cotacao' && quotation
+        ? quotationSteps(quotation.status, profile, { scienceSkipped: quotation.science_skipped })
+        : purchaseOrderSteps(data.status, profile, data.cancelled_at_step);
 
   return (
     <ProcessStepsBar
@@ -143,13 +149,7 @@ export function PurchaseOrderProcessBar({ data }: PurchaseOrderProcessBarProps) 
       parties={
         <>
           <ProcessParty label={text.buyer} value={data.buyer?.name} empty={text.notDefined} />
-          <ProcessParty
-            label={proto.quotationEntity.linksTitle}
-            value={
-              quotation ? <CodeLink to={quotationEntityPath(quotation.uuid)}>{quotation.code}</CodeLink> : undefined
-            }
-            empty={proto.links.noneShort}
-          />
+          <ProcessParty label={proto.stage.column} value={<StageLink stage={stage} uuid={data.uuid} />} empty="—" />
         </>
       }
     />

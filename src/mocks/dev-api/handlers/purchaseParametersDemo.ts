@@ -142,8 +142,9 @@ export interface DemoFlowParameters {
   auto_approval: AutoApprovalRule;
 }
 
-// Aprovação automática até R$ 15.000 no mês (período fechado): a COT-0004 (lubrificantes, ~R$ 11 mil)
-// gera direto; a Cotação da 0022 (~R$ 82 mil, insumos) vai para a alçada.
+// Aprovação automática até R$ 15.000 no mês (período fechado): a Cotação direta 0023 (lubrificantes,
+// ~R$ 11 mil; ~~COT-0004~~ até o objeto único de 02/12) gera direto; a 0022 (~R$ 82 mil, insumos) vai
+// para a alçada.
 let flow: DemoFlowParameters = {
   profile: 'padrao',
   auto_approval: { value: 15000, period: 'mensal', counting: 'fechado' },

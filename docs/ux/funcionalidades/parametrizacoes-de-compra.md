@@ -89,8 +89,9 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   acima): tudo — faixa de cotação, alçada e aprovação automática — pelo **total escolhido** ao finalizar; o melhor
   preço de cada item é só a estimativa do detalhe ("estimativa; vale o total escolhido ao finalizar").
 - **P6-6 — Aprovação automática:** a soma do prazo conta as Cotações finalizadas sem aprovador (por Cotação). Valor de
-  demonstração **R$ 15.000 no mês, período fechado** (~~R$ 10.000, só na tela e sem gravar~~), para a COT-0004
-  (~R$ 11 mil) gerar direto e a Cotação da 0022 (~R$ 82 mil) ir para a alçada.
+  demonstração **R$ 15.000 no mês, período fechado** (~~R$ 10.000, só na tela e sem gravar~~), para a Cotação direta
+  **0023** (~~COT-0004~~; desde o objeto único de 02/12/2026, o código é o do pedido) (~R$ 11 mil) gerar direto e a
+  Cotação da 0022 (~R$ 82 mil) ir para a alçada.
 - **P6-7 — Recusa:** uma recusa encerra a rodada; a Cotação volta a "Em análise", não gera Ordens e pode ser finalizada
   de novo (nova rodada). O histórico guarda todas as decisões, com o motivo.
 - **P6-8 — Sem alçada para o tipo:** a Cotação acima da aprovação automática **não finaliza** e diz qual tipo falta
@@ -119,7 +120,7 @@ Proposta (a tela de produção **não foi apagada**):
 | `user`, `is_active`, `farms[].farm_uuid` | **Ficam:** quem pode aprovar e em quais fazendas. A lista de aprovadores das Alçadas = autorizadores ativos da fazenda da Cotação. |
 | `max_value` e `farms[].level` | **Saem** para as Alçadas: a faixa de valor e o nível passam a ser da alçada (tipo de operação × faixa), não da pessoa. |
 | `number_quotes` | **Sai** para as Faixas de cotação (o mínimo é da faixa de valor, não do aprovador). |
-| `is_conditional` + `rules[]` (tipo de chamado) | **A decidir** (pendência 4): o "tipo de chamado" da Solicitação virou "Produto ou serviço" e a Operação; a condição tende a ser substituída pelo tipo de operação da alçada. |
+| `is_conditional` + `rules[]` (tipo de chamado) | **A decidir** (pendência 4): o "tipo de chamado" da Solicitação virou ~~"Produto ou serviço" e~~ a Operação (decisão do dono de 02/12/2026: a Operação é o "tipo" da Solicitação e da Cotação); a condição tende a ser substituída pelo tipo de operação da alçada. |
 | `expense_organizer` | Fica (não é alçada). |
 
 ## O que mudou
@@ -241,9 +242,10 @@ Proposta (a tela de produção **não foi apagada**):
   encarregado de quem aprovou: João → Marina, Carlos → Ana; ~~Marina e João (2 de 2)~~). Compra para consumo — até R$
   20.000: João; acima: Ana ou Marina (1). Serviço tomado — qualquer valor: Ana. Imobilizado e Frete sem alçada.
 - **Aprovadores (02/12):** ver a tabela em [aprovadores-e-alcadas-fusao.md](aprovadores-e-alcadas-fusao.md).
-- Na Cotação: COT-0002 (R$ 108.800, 2 respondidas) não finaliza (o total escolhido exige 3 — 02/12: o "Finalizar" abre e
-  o diálogo bloqueia); COT-0004 (R$ 11.112, consumo) gera direto; a Cotação da 0022 (R$ 82.270,50, insumos; 02/12:
-  perfil Completo) passa pela ciência do João e pede 2 aprovações (João ou Carlos, depois o encarregado de quem aprovou).
+- Na Cotação (02/12/2026, objeto único: o código é o do pedido; ~~COT-0002, COT-0004~~): a **0013** (R$ 108.800, 2
+  respondidas) não finaliza (o total escolhido exige 3 — 02/12: o "Finalizar" abre e o diálogo bloqueia); a **0023**
+  (direta, R$ 11.112, consumo) gera direto; a 0022 (R$ 82.270,50, insumos; 02/12: perfil Completo) passa pela ciência do
+  João e pede 2 aprovações (João ou Carlos, depois o encarregado de quem aprovou).
 
 ## Como validar
 
@@ -273,9 +275,10 @@ Proposta (a tela de produção **não foi apagada**):
 5. **Fluxo de compra:** "Quem aprova" mostra as 4 alçadas nível por nível (inclusive a nova); escolher "Completo" mostra
    o aviso "o que está pendente segue no fluxo novo"; sem as seções de cotação por faixa e de níveis fixos. (02/12) O
    Completo diz "Ciência do encarregado do solicitante depois da cotação".
-6. **Na Cotação:** ver os passos 12 a 14 de [cotacao-de-compra.md](cotacao-de-compra.md) (COT-0002 bloqueada no diálogo;
-   COT-0004 gera direto; COT-0005 da 0022 com ciência, dupla aprovação pelo encarregado e recusa).
-7. **OC-0030:** a etiqueta "Bonificação" em azul claro.
+6. **Na Cotação:** ver os passos 12 a 14 de [cotacao-de-compra.md](cotacao-de-compra.md) (0013 bloqueada no diálogo;
+   0023 gera direto; a Cotação 0022 com ciência, dupla aprovação pelo encarregado e recusa). ~~COT-0002, COT-0004,
+   COT-0005~~ (02/12/2026: o código é o do pedido).
+7. **Ordem 0030** (~~OC-0030~~): a etiqueta "Bonificação" em azul claro.
 8. Passos 2, 3 e 5 a 7 conferidos no navegador em 02/12/2026 (a troca de perfil foi conferida só até o aviso, sem
    salvar). Em 02/12 (fusão): o bloqueio do passo 3, o texto do Completo e o passo 14 da Cotação conferidos de novo. Em
    02/12 (níveis em tabela): o passo 4 inteiro e, do passo 3, a alçada nova sem nível, o "Adicionar" sem aprovador e o
@@ -332,3 +335,4 @@ Proposta (a tela de produção **não foi apagada**):
 | 02/12/2026 | (commit da fusão) | Fusão com Autorizadores: tela Aprovadores, aprovadores do cadastro (só ativos, só nas fazendas que controlam), Ciência como etapa do Completo (não aprova), dupla aprovação = aprovador + encarregado (validação nas Alçadas), valor pelo total escolhido ao finalizar; P6-4, P6-5 e P6-10 substituídas; pendências 3 a 5 decididas |
 | 02/12/2026 | (commit das decisões de 02/12) | Decisões do dono: perfil do fluxo por contratante (pendência 1 decidida; textos da tela de Fluxo nos 3 idiomas); Ordem avulsa acima da aprovação automática passa pela alçada (pendência 6 decidida; textos das Alçadas e do "Quem aprova") |
 | 02/12/2026 | (commit dos níveis em tabela) | Pedido do dono: níveis de cada alçada como linha de cadastro (Até · Aprovadores múltiplos · Necessários · Adicionar) acima de uma tabela (`SimpleTable`); o sistema ordena, recalcula as faixas e junta valor repetido; editar carrega nos campos ("Salvar nível"/"Cancelar"); avisos de encarregado (bloqueia), inativo e sem fazenda na linha do nível com "Abrir a ficha"; `approvalTierLevels.ts` com teste; `tierMissingSupervisor` em `purchaseParameters.ts`; textos nos 3 idiomas + tipo. ~~Cartão por nível com campos em linha (`RepeaterList`) e quadro de avisos embaixo~~ |
+| 02/12/2026 | (commit do objeto único) | Decisão do dono (Solicitação, Cotação e Ordem são etapas de um mesmo objeto, um código só): roteiros com os códigos do pedido (0013, 0023, 0022, 0030; ~~COT-0002, COT-0004, COT-0005, OC-0030~~); a Operação é o "tipo" da Solicitação (pendência 4). Detalhe em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) |

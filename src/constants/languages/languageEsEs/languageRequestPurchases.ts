@@ -171,10 +171,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         // Reunión del 01/12/2026 (Ola 4): la Cotización como entidad y pantalla propia.
         quotationEntity: {
           listTitle: 'Cotizaciones',
-          listSubtitle: 'Pedido de precio a varios proveedores: nace de la solicitud o directo y genera las órdenes de compra.',
+          listSubtitle:
+            'Pedidos en la etapa Cotización: el mismo código de la solicitud (o directo, sin solicitud). Al finalizar, el pedido sigue a Orden de compra.',
           newButton: 'Nueva cotización',
           viewsAriaLabel: 'Vistas de las cotizaciones',
-          views: { andamento: 'En curso', finalizadas: 'Finalizadas', todas: 'Todas' },
+          views: { andamento: 'En curso', canceladas: 'Canceladas', todas: 'Todas' },
           originAriaLabel: 'Origen de las cotizaciones',
           origins: { todas: 'Cualquier origen', solicitacao: 'De la solicitud', direta: 'Directas' },
           searchPlaceholder: 'Buscar por código, descripción, solicitud, finca, operación o comprador',
@@ -201,7 +202,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           direct: 'Directa',
           answeredOf: '{answered} de {invited}',
           detailTitle: 'Cotización',
-          detailSubtitle: 'Pedido de precio a los proveedores; al finalizar, genera una orden de compra por proveedor elegido.',
+          detailSubtitle:
+            'Pedido de precio a los proveedores. Al finalizar, el pedido sigue a Orden de compra; con más de un proveedor, los demás se vuelven pedidos hijo.',
           back: 'Volver',
           generalTitle: 'Datos de la cotización',
           farm: 'Finca',
@@ -212,14 +214,18 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           profile: 'Perfil del flujo',
           noDeadline: 'Sin plazo',
           originTitle: 'Origen',
-          originFrom: 'Vino de la solicitud',
+          originFrom: 'Vino de la etapa Solicitud del mismo pedido',
+          originRequest: 'Pedido del {date}, por {requester}.',
           originDirect: 'Cotización directa: empezó sin solicitud.',
+          operationHint: 'Heredada de la solicitud; se puede cambiar mientras la cotización esté abierta.',
+          operationChanged: 'Operación de la cotización cambiada.',
           itemsTitle: 'Ítems',
           item: 'Producto / descripción',
           quantity: 'Cant.',
           suppliersTitle: 'Proveedores y respuestas',
           ordersTitle: 'Órdenes de compra generadas',
-          noOrders: 'La cotización aún no generó órdenes de compra. Al finalizar, nace una orden por proveedor elegido.',
+          noOrders:
+            'La cotización aún no se volvió orden de compra. Al finalizar, el pedido sigue a Orden de compra con el proveedor de mayor valor; cada otro proveedor se vuelve un pedido hijo (ej.: 0022-2).',
           orderProvider: 'Proveedor',
           orderStatus: 'Situación',
           orderItems: 'Ítems',
@@ -232,7 +238,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishButton: 'Finalizar y generar órdenes',
           finishTitle: 'Finalizar y generar órdenes',
           finishDescription:
-            'Elija el proveedor de cada ítem. La sugerencia es el menor precio cotizado; cada proveedor elegido se vuelve una orden de compra, con el precio que cotizó.',
+            'Elija el proveedor de cada ítem. La sugerencia es el menor precio cotizado. El pedido se vuelve la orden del proveedor de mayor valor (mismo código) y cada otro proveedor se vuelve un pedido hijo, siempre con el precio cotizado.',
           finishSupplier: 'Proveedor',
           finishPrice: '{price}/un.',
           finishNoOne: 'Nadie cotizó este ítem',
@@ -241,7 +247,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishWithout: '{count} ítem(s) quedan sin orden.',
           finishConfirm: 'Generar {count} orden(es)',
           finishCancel: 'Cancelar',
-          finishDone: 'Cotización finalizada: {count} orden(es) de compra generada(s).',
+          finishDone: 'Cotización finalizada: el pedido siguió a Orden de compra ({count} orden(es)).',
           finishErrors: {
             empty: 'Elija el proveedor de al menos un ítem.',
             notQuoted: 'Un proveedor elegido no cotizó el ítem.',
@@ -265,21 +271,15 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           acceptButton: 'Aceptar y cotizar',
           acceptTitle: 'Aceptar y cotizar',
           acceptDescription:
-            'La solicitud termina aquí ("Convertida en cotización") y nace la cotización con los proveedores marcados. El envío, el mapa de cotizaciones y las órdenes están en la pantalla de la cotización.',
+            'El pedido sigue a la etapa Cotización con el mismo código (sale de la lista de Solicitudes y aparece en Cotizaciones), con los proveedores marcados. La operación viene de la solicitud y se puede cambiar. El envío, el mapa de cotizaciones y las órdenes están en la pantalla de la cotización.',
           acceptSimple:
-            'Perfil Simple: la cotización es automática — un proveedor, sin enlace y sin mínimo, con el valor de la solicitud. La orden de compra nace en el acto.',
-          acceptConfirm: 'Aceptar y crear la cotización',
-          acceptDone: 'Cotización {code} creada a partir de la solicitud.',
+            'Perfil Simple: la cotización es automática — un proveedor, sin enlace y sin mínimo, con el valor de la solicitud — y el pedido sigue directo a Orden de compra.',
+          acceptConfirm: 'Aceptar y cotizar',
+          acceptDone: 'El pedido {code} siguió a {stage}.',
           acceptErrors: {
             operation: 'Elija la operación.',
             suppliers: 'Marque al menos un proveedor.',
           },
-          convertedTitle: 'Convertida en cotización',
-          convertedText:
-            'Esta solicitud se convirtió en la cotización {code}. El mapa de cotizaciones, el envío a los proveedores y las órdenes de compra están en la pantalla de la cotización.',
-          openQuotation: 'Abrir la cotización {code}',
-          linksTitle: 'Cotización',
-          noQuotation: 'Esta solicitud aún no se convirtió en cotización.',
           cancelButton: 'Cancelar cotización',
           cancelTitle: 'Cancelar cotización',
           cancelDescription:
@@ -324,7 +324,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             '{approved} de {required} aprobación(es) — nivel {type} · {band}, valor {value}. Las órdenes de compra nacen cuando aprueba el número necesario.',
           rejectTitle: 'Rechazar la cotización ({name})',
           rejectDescription: 'La cotización vuelve a "En análisis" y no genera órdenes de compra. Informe el motivo.',
-          finishedToast: 'Aprobación completa: {count} orden(es) de compra generada(s).',
+          finishedToast: 'Aprobación completa: el pedido siguió a Orden de compra ({count} orden(es)).',
           approvalLogTitle: 'Historial de conocimiento y aprobaciones',
           // Fusión con Autorizadores (02/12/2026): fincas del aprobador y conocimiento del encargado.
           finishScience:
@@ -381,17 +381,17 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         },
         purchaseOrder: {
           listTitle: 'Órdenes de compra',
-          listSubtitle: 'Una orden por proveedor; nace de una cotización o es suelta.',
+          listSubtitle:
+            'Pedidos en la etapa Orden de compra, un proveedor cada uno: vienen de la cotización (mismo código; los demás proveedores se vuelven pedidos hijo, como 0022-2) o son sueltos.',
           viewsAriaLabel: 'Vistas de las órdenes de compra',
           views: { abertas: 'Abiertas', aprovacao: 'En aprobación', recebidas: 'Recibidas', todas: 'Todas' },
           originAriaLabel: 'Origen de las órdenes de compra',
           origins: { todas: 'Cualquier origen', cotacao: 'De la cotización', avulsa: 'Sueltas' },
-          searchPlaceholder: 'Buscar por código, proveedor, cotización, finca u operación',
+          searchPlaceholder: 'Buscar por código (o el del pedido padre), proveedor, finca u operación',
           empty: 'Ninguna orden de compra en esta vista.',
           status: 'Situación',
           code: 'Código',
           provider: 'Proveedor',
-          quotation: 'Cotización',
           farm: 'Finca',
           forecast: 'Previsión de entrega',
           forecastPending: 'A definir',
@@ -407,8 +407,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           setForecast: 'Definir previsión',
           forecastHint: 'La previsión es de la orden, no de cada ítem: el proveedor es uno solo.',
           originTitle: 'Origen',
-          originFrom: 'Generada a partir de la cotización',
+          originFrom: 'Vino de la etapa Cotización del mismo pedido',
           originStandalone: 'Orden suelta: empezó sola, sin cotización.',
+          originSplit: 'Pedido hijo de {code}: nació al finalizar la cotización, con otro proveedor.',
+          originSplitShort: 'División de {code}',
+          originParent: 'Pedido padre',
           itemsTitle: 'Ítems',
           item: 'Producto / descripción',
           quantity: 'Cant.',
@@ -592,12 +595,29 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           cancelled: 'Cancelado',
         },
         itemKind: {
-          label: 'Producto o servicio',
-          placeholder: 'Elija producto o servicio',
           names: {
             produto: 'Producto',
             servico: 'Servicio',
           },
+        },
+        // Decisión del dueño (02/12/2026): el "tipo" de la solicitud y de la cotización es la Operación.
+        operation: {
+          label: 'Operación',
+          placeholder: 'Elija la operación',
+          required: 'Elija la operación.',
+          lockedOnEdit:
+            'La operación define el tipo del pedido y no cambia después de guardado; en la cotización se puede cambiar mientras esté abierta.',
+          chooseFirst: 'Elija la operación en Datos Generales para agregar ítems.',
+        },
+        // Decisión del dueño (02/12/2026): Solicitud, Cotización y Orden son etapas del mismo pedido.
+        stage: {
+          names: { solicitacao: 'Solicitud', cotacao: 'Cotización', ordem: 'Orden de compra' },
+          column: 'Etapa',
+          nowIn: 'Este pedido ahora está en {stage}.',
+          nowInHint:
+            'Solicitud, Cotización y Orden de compra son etapas del mismo pedido ({code}). Aquí queda lo que pasó en esta etapa; el avance sigue en la pantalla de {stage}.',
+          open: 'Abrir en {stage}',
+          movedToast: 'El pedido {code} siguió a {stage}.',
         },
         settings: {
           pageTitle: 'Flujo de compra',

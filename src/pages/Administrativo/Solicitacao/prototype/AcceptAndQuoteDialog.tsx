@@ -1,13 +1,15 @@
 // src/pages/Administrativo/Solicitacao/prototype/AcceptAndQuoteDialog.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (reunião de Suprimentos de 01/12/2026, Onda 4) — "Aceitar e cotar":
-// o comprador aceita a Solicitação, escolhe os fornecedores e a Operação, e
-// nasce a COTAÇÃO; a Solicitação termina "Convertida em cotação", com link para
-// ela. Substitui o "Gerar ordens de compra" da Solicitação (26/11): as Ordens
-// nascem da Cotação.
+// o comprador aceita a Solicitação e escolhe os fornecedores. Decisão do dono
+// (02/12/2026, objeto único): o MESMO pedido muda para a etapa Cotação, com o
+// mesmo código (sai da lista de Solicitações e aparece em Cotações); a Operação
+// vem da Solicitação e pode ser trocada aqui. ~~Nascia a Cotação COT-xxxx e a
+// Solicitação terminava "Convertida em cotação"~~. Substitui o "Gerar ordens de
+// compra" da Solicitação (26/11): as Ordens nascem da Cotação.
 // Perfil Simples (premissa da pendência 1): a Cotação é automática — um
-// fornecedor só, sem link e sem mínimo, com o valor da Solicitação — e já
-// gera a Ordem. Rota simulada `/request-purchases/{uuid}/prototype/accept-and-quote`.
+// fornecedor só, sem link e sem mínimo, com o valor da Solicitação — e o pedido
+// já anda para a Ordem. Rota simulada `/request-purchases/{uuid}/prototype/accept-and-quote`.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -31,10 +33,12 @@ import { listRequestQuotationsByPurchase } from '@/services/v2/RequestQuotations
 
 import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
-import { acceptAndQuote, quotationEntityPath, quotationEntityQueryKey } from '../../Cotacoes/prototype/quotationEntity';
+import { acceptAndQuote, quotationEntityQueryKey } from '../../Cotacoes/prototype/quotationEntity';
 import { fetchStandaloneOrderOptions, purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
+import { stagePath } from '../../OrdensCompra/prototype/purchaseStage';
 
 import type { PrototypePurchaseOrder } from './prototypeFields';
+import { useStageName } from './StageNotice';
 
 interface AcceptAndQuoteDialogProps {
   isOpen: boolean;
@@ -47,6 +51,7 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
   const text = languageGB.requestPurchases.requestPurchase.form.prototype.quotationEntity;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const stageName = useStageName();
   const simple = (data.flow_profile ?? 'padrao') === 'simples';
 
   const [providers, setProviders] = useState<string[]>([]);
@@ -76,10 +81,11 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
     if (!isOpen) return;
     const already = (existing ?? []).map((q) => q.provider?.uuid).filter(Boolean) as string[];
     setProviders(simple ? already.slice(0, 1) : already);
-    setOperation(null);
+    // 02/12/2026: a Cotação herda a Operação da Solicitação (pode trocar aqui e, depois, enquanto aberta).
+    setOperation(data.operation?.uuid ?? null);
     setDeadline('');
     setTried(false);
-  }, [isOpen, existing, simple]);
+  }, [isOpen, existing, simple, data.operation?.uuid]);
 
   const providerOptions = (options?.providers ?? []).map((p) => ({ label: p.name, value: p.uuid }));
   const operationOptions = (operations ?? []).map((o) => ({ label: o.name, value: o.uuid }));
@@ -90,12 +96,11 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
     if (error || !operation) return;
     setBusy(true);
     try {
-      const response = await acceptAndQuote(data.uuid, {
+      const moved = await acceptAndQuote(data.uuid, {
         provider_uuids: providers,
         operation_uuid: operation,
         deadline: deadline || null,
       });
-      const quotation = (response.data as { data?: PrototypePurchaseOrder })?.data?.converted_quotation;
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchase, data.uuid] }),
         queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchasesList] }),
@@ -105,9 +110,11 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
         queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list }),
       ]);
       onClose();
-      if (quotation) {
-        toaster.success({ title: text.acceptDone.replace('{code}', quotation.code) });
-        navigate(quotationEntityPath(quotation.uuid));
+      // 02/12/2026 (objeto único): o mesmo pedido, agora na Cotação (no Simples, já na Ordem): abre a tela
+      // da etapa atual, com o mesmo uuid.
+      if (moved?.stage && moved.stage !== 'solicitacao') {
+        toaster.success({ title: text.acceptDone.replace('{code}', moved.code).replace('{stage}', stageName(moved.stage)) });
+        navigate(stagePath(moved.stage, moved.uuid));
       }
     } finally {
       setBusy(false);
