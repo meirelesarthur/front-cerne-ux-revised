@@ -80,7 +80,12 @@ export default function QuotationEntityList() {
       status: (
         <StatusTag size="sm" label={text.statuses[quotation.status]} color={quotationStatusColor(quotation.status)} />
       ),
-      code: <CodeLink to={quotationEntityPath(quotation.uuid)}>{quotation.code}</CodeLink>,
+      // o código não quebra de linha (COT-0001 numa linha só)
+      code: (
+        <Box whiteSpace="nowrap">
+          <CodeLink to={quotationEntityPath(quotation.uuid)}>{quotation.code}</CodeLink>
+        </Box>
+      ),
       description: (
         <Box minW="200px">
           <Text lineClamp="1" title={quotation.description}>
@@ -98,7 +103,11 @@ export default function QuotationEntityList() {
           {text.direct}
         </Text>
       ),
-      operation: quotation.operation?.name ?? '—',
+      operation: (
+        <Text minW="180px" lineClamp="2" title={quotation.operation?.name}>
+          {quotation.operation?.name ?? '—'}
+        </Text>
+      ),
       invited: quotation.invited,
       answered: text.answeredOf
         .replace('{answered}', String(quotation.answered))
