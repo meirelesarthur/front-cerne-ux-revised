@@ -53,7 +53,9 @@ const colors: SemanticTokensColors = {
   supplyStatus2: { value: '#FEC02C' },
   supplyStatus3: { value: '#B8860B' },
   supplyStatus4: { value: '#8DCDA3' },
-  supplyStatus5: { value: '#FF69B4' },
+  // Pedido Não Aprovado: laranja sóbrio no lugar do rosa do legado (#FF69B4) — decisão do dono, 26/11;
+  // distinto do vermelho de Cancelado (status 10) e com contraste para texto branco.
+  supplyStatus5: { value: '#C2410C' },
   supplyStatus6: { value: '#038F59' },
   supplyStatus7: { value: '#00FFFF' },
   supplyStatus8: { value: '#0336FF' },

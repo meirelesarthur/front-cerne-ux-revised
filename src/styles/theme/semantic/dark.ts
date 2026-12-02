@@ -51,7 +51,7 @@ const colors: SemanticTokensColors = {
   supplyStatus2: { value: '#FEC02C' },
   supplyStatus3: { value: '#D4A017' },
   supplyStatus4: { value: '#8DCDA3' },
-  supplyStatus5: { value: '#FF69B4' },
+  supplyStatus5: { value: '#E07A3F' }, // Pedido Não Aprovado: laranja sóbrio (26/11)
   supplyStatus6: { value: '#10B981' },
   supplyStatus7: { value: '#22D3EE' },
   supplyStatus8: { value: '#5B7BFF' },

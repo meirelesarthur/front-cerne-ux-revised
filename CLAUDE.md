@@ -26,13 +26,28 @@
 5. [`docs/ux/alinhamento-ds.md`](docs/ux/alinhamento-ds.md) (divergências DS × front), [`componentes-ds.md`](docs/ux/componentes-ds.md) (kit portado),
    [`auditoria-leis-ds.md`](docs/ux/auditoria-leis-ds.md), [`revisao-ondas-3-5.md`](docs/ux/revisao-ondas-3-5.md), [`README.md`](docs/ux/README.md) (ambiente local e mocks).
 
-## As 5 Leis do DS (resumo operacional)
+## As 6 Leis do projeto (resumo operacional; 1–5 vêm do DS, a 6 é deste front)
 
 1. **Component-first** — tela só **compõe**. Todo visual reutilizável vive em `src/components/ui/` (ou no componente central já existente). Nunca estilize por cima na tela.
 2. **Fonte única / propagação** — mude no tema, recipe ou kit **uma vez**; as telas herdam. Se você está repetindo estilo em 2 telas, falta um componente.
 3. **Tokenização** — sem hex/rgba/px soltos. Cores = tokens semânticos em `src/styles/theme/semantic/{light,dark}.ts` (**declare nos dois** + `src/@types/theme.d.ts`). Fontes pela escala de `chakra.config.ts`.
 4. **Commits atômicos** por funcionalidade, mensagem `tipo(escopo): descrição` em português sem acento (`feat(ui):`, `fix(ui):`, `docs(ux):`, `feat(dev-api):`). Co-autoria de IA no rodapé.
 5. **Tokens W3C DTCG** — não atendida neste front (tokens vivem no tema Chakra); registrada em `auditoria-leis-ds.md`.
+6. **Doc por funcionalidade fiel às regras** (decisão do dono, 26/11/2026) — toda mudança de tela, regra ou decisão
+   atualiza `docs/ux/funcionalidades/<slug>.md` **no mesmo commit**, nesta estrutura e nesta ordem:
+   1. **Cabeçalho:** título; linha `Atualizado em <data> · Status: <feito | protótipo (não portar) | proposta | em uso>`;
+      `Relacionados:` (outros docs, se houver).
+   2. **Regras vigentes** — o que vale hoje, em frases curtas, cada decisão do dono com data. Decisão trocada fica
+      ~~riscada~~ com "Substituída em <data>" e aponta a nova: **nunca dois textos vigentes que se contradizem**, nem
+      dentro do doc nem entre docs (o doc mais novo corrige o mais antigo no mesmo commit).
+   3. **O que mudou** — por tela ou ação: o que a pessoa vê e os arquivos (caminhos relativos), citando os componentes
+      do kit usados ou criados.
+   4. **Como validar** — passos curtos (rota, dados de teste, o que conferir) e os testes automáticos.
+   5. **A fazer** — caixas `- [ ]` com dono implícito (front, backend, app, produto); **Pendências de decisão** à parte.
+   6. **Registro de edições** — tabela `Data | Commit | O que mudou`, mais nova por último.
+   Seção sem conteúdo fica com "—" (não some). Linguagem simples em PT-BR, sem jargão de IA; nada que contradiga as
+   leis 1–4 (kit, tokens, i18n); infraestrutura de dev e protótipo sempre marcadas "não portar"; nunca dado real,
+   credencial ou dump. Conferência: `docs/ux/auditoria-leis-ds.md` (linha da lei 6).
 
 ## Regras de arquitetura que você deve seguir
 
