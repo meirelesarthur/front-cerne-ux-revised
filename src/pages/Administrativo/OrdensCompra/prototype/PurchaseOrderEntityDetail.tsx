@@ -23,6 +23,16 @@
 // anterior: a etapa Cotação do mesmo pedido (data e comprador, com link para a
 // Cotação, que fica para leitura); no filho por fornecedor ("0022-2"), o pai;
 // na avulsa, "Avulsa".
+// Decisões do dono (02/12/2026, leva 2 da Ordem):
+//   - aba Itens: cada linha diz onde nasce o custo (item de armazém: "O custo
+//     nasce na saída do estoque…"; sem armazém e serviço: na compra) e, embaixo,
+//     o RATEIO do custo (só item sem armazém e serviço; `CostApportionmentSection`);
+//   - na aprovação, o ordenador de despesas na vez ajusta o rateio
+//     (`CostApportionmentDialog`); os demais veem em leitura;
+//   - ~~"Registrar recebimento"~~ vira "VINCULAR NOTA" (`LinkInvoiceDialog`, o
+//     único que baixa o saldo; divergência de preço vai para a alçada) e
+//     "CONFERÊNCIA FÍSICA" (`PhysicalConferenceDialog`, registra a chegada sem
+//     mexer no saldo; a lista fica na aba Entrega).
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -51,26 +61,32 @@ import {
   PrototypeInvoicesPanel,
   PrototypePaymentPanel,
 } from '../../Solicitacao/prototype/PrototypeFinancePanels';
-import { PrototypeJustifyDialog, PrototypeReceiptDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
+import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
 import { CodeLink, ProcessStepsBar } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
 import { orderSteps } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import { quotationEntityPath } from '../../Cotacoes/prototype/quotationEntity';
 import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 import { ApprovalRoundPanel } from '../parametrizacoes/ApprovalRoundPanel';
+import type { PersonRef } from '../parametrizacoes/purchaseParameters';
 import { bandLabel } from '../parametrizacoes/purchaseParametersService';
 
+import { costInPurchase } from './costApportionment';
+import { CostApportionmentDialog, CostApportionmentSection, CostModeNote } from './CostApportionmentPanel';
+import { apportionmentPayload, saveApportionment } from './costApportionmentService';
+import { LinkInvoiceDialog } from './LinkInvoiceDialog';
+import { PhysicalConferenceDialog, PhysicalConferencesSection } from './PhysicalConferenceDialog';
 import {
   cancelPurchaseOrderBalance,
   decidePurchaseOrderApproval,
   fetchPurchaseOrder,
   PURCHASE_ORDER_ENTITY_PATH,
   type PurchaseOrderEntity,
+  purchaseOrderCostLines,
   purchaseOrderEntityPath,
   purchaseOrderEntityQueryKey,
   purchaseOrderHasBalance,
   purchaseOrderItemBalance,
   purchaseOrderStatusColor,
-  registerPurchaseOrderReceipt,
 } from './purchaseOrderEntity';
 import { lineIsFinancial, nonFinancialTotal } from './purchaseOrderLines';
 import { STANDALONE_ORDER_STATUS } from './standaloneOrder';
@@ -89,7 +105,9 @@ export default function PurchaseOrderEntityDetail() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<OrderTab>('items');
-  const [dialog, setDialog] = useState<'receipt' | 'cancelBalance' | null>(null);
+  const [dialog, setDialog] = useState<'invoice' | 'conference' | 'cancelBalance' | null>(null);
+  // Leva 2 (02/12/2026): o ordenador de despesas na vez que está ajustando o rateio.
+  const [adjustingAs, setAdjustingAs] = useState<PersonRef | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: purchaseOrderEntityQueryKey.detail(uuid),
@@ -100,13 +118,20 @@ export default function PurchaseOrderEntityDetail() {
   // A lista e o detalhe compartilham o prefixo da chave: um invalidate atualiza os dois.
   const refresh = () => queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list });
 
-  // 02/12/2026: depois de uma decisão na alçada — completa, a Ordem fica ativa (aguardando a compra).
-  async function afterDecision(result: PurchaseOrderEntity) {
+  // 02/12/2026: depois de uma decisão na alçada — completa, a Ordem fica ativa (aguardando a compra). Leva 2:
+  // na divergência de preço da nota, completa = a nota vinculada (o saldo baixa).
+  async function afterDecision(result: PurchaseOrderEntity, invoiceNumber?: string) {
     await refresh();
-    if (result.status === STANDALONE_ORDER_STATUS.active) {
-      toaster.success({ title: text.approvalDone.replace('{code}', result.code) });
-    } else if (result.status === STANDALONE_ORDER_STATUS.awaitingApproval) {
+    if (result.status === STANDALONE_ORDER_STATUS.awaitingApproval) {
       toaster.success({ title: proto.approvalRound.approvedToast });
+    } else if (invoiceNumber) {
+      // Recusa da divergência: o aviso é o do diálogo de justificativa; aprovação: a nota foi vinculada.
+      if (result.invoices.some((nf) => nf.number === invoiceNumber)) {
+        toaster.success({ title: proto.invoiceLink.approvalDone.replace('{number}', invoiceNumber).replace('{code}', result.code) });
+        setTab('invoices');
+      }
+    } else if (result.status === STANDALONE_ORDER_STATUS.active) {
+      toaster.success({ title: text.approvalDone.replace('{code}', result.code) });
     }
     // Recusa: o aviso é o do próprio diálogo de justificativa.
   }
@@ -120,6 +145,11 @@ export default function PurchaseOrderEntityDetail() {
   }
 
   const canReceive = purchaseOrderHasBalance(data);
+  // Leva 2 (02/12/2026): linhas com o rateio (só item sem armazém e serviço têm divisões).
+  const costLines = purchaseOrderCostLines(data);
+  const hasCostLines = costLines.some((line) => costInPurchase(line.cost_mode));
+  const invoiceRound = data.approval?.reason === 'invoice';
+  const pending = data.pending_invoice ?? null;
 
   const columns: SimpleTableColumn[] = [
     { key: 'index', header: '#' },
@@ -147,6 +177,8 @@ export default function PurchaseOrderEntityDetail() {
                 {item.description}
               </Text>
             )}
+            {/* Leva 2 (02/12/2026): onde nasce o custo — armazém (na saída do estoque) ou na compra. */}
+            <CostModeNote mode={item.cost_mode} />
           </Box>
         ),
         operation: (
@@ -208,7 +240,12 @@ export default function PurchaseOrderEntityDetail() {
           {canReceive && (
             <Button title={proto.actions.cancelBalance} variant="outline" type="button" onClick={() => setDialog('cancelBalance')} />
           )}
-          {canReceive && <Button title={proto.receipt.button} type="button" onClick={() => setDialog('receipt')} />}
+          {/* Leva 2 (02/12/2026): ~~"Registrar recebimento"~~ — a conferência física (chegada, sem mexer no
+              saldo) e "Vincular nota" (o único que baixa o saldo). */}
+          {canReceive && (
+            <Button title={proto.conference.button} variant="outline" type="button" onClick={() => setDialog('conference')} />
+          )}
+          {canReceive && <Button title={proto.invoiceLink.button} type="button" onClick={() => setDialog('invoice')} />}
         </>
       }
     >
@@ -247,9 +284,21 @@ export default function PurchaseOrderEntityDetail() {
         round={data.status === STANDALONE_ORDER_STATUS.awaitingApproval ? data.approval ?? null : null}
         summary={
           data.approval
-            ? text.approvalWaiting
-                .replace('{approved}', String(data.approval.approved))
-                .replace('{required}', String(data.approval.required))
+            ? // Leva 2 (02/12/2026): a rodada da divergência de preço da nota tem resumo próprio.
+              (invoiceRound && pending
+                ? proto.invoiceLink.approvalSummary
+                    .replace('{number}', pending.number)
+                    .replace(
+                      '{lines}',
+                      pending.divergences
+                        .map(
+                          (d) =>
+                            `${d.name}: ${formatCurrencyBRL(d.order_price)} → ${formatCurrencyBRL(d.invoice_price)}, +${d.diff_percent.toLocaleString('pt-BR')}%`
+                        )
+                        .join('; ')
+                    )
+                : text.approvalWaiting.replace('{approved}', String(data.approval.approved)).replace('{required}', String(data.approval.required))
+              )
                 .replace('{type}', data.approval.operation_type?.name ?? '—')
                 .replace('{band}', bandLabel(data.approval.band, bandTemplates, formatCurrencyBRL))
                 .replace('{value}', formatCurrencyBRL(data.approval.value))
@@ -258,12 +307,16 @@ export default function PurchaseOrderEntityDetail() {
         log={data.approval_log ?? []}
         logTitle={text.approvalLogTitle}
         farm={data.farm}
-        rejectTitle={text.rejectTitle}
-        rejectDescription={text.rejectDescription}
-        onApprove={async (approverUuid) => afterDecision(await decidePurchaseOrderApproval(uuid, 'approve', approverUuid))}
-        onReject={async (approverUuid, note) =>
-          afterDecision(await decidePurchaseOrderApproval(uuid, 'reject', approverUuid, note))
+        rejectTitle={invoiceRound ? proto.invoiceLink.rejectTitle : text.rejectTitle}
+        rejectDescription={invoiceRound ? proto.invoiceLink.rejectDescription : text.rejectDescription}
+        onApprove={async (approverUuid) =>
+          afterDecision(await decidePurchaseOrderApproval(uuid, 'approve', approverUuid), pending?.number)
         }
+        onReject={async (approverUuid, note) =>
+          afterDecision(await decidePurchaseOrderApproval(uuid, 'reject', approverUuid, note), pending?.number)
+        }
+        // Leva 2 (02/12/2026): o ordenador de despesas na vez ajusta o rateio antes de aprovar.
+        apportionment={hasCostLines ? { onAdjust: setAdjustingAs } : undefined}
       />
 
       <Box mt={8}>
@@ -282,11 +335,15 @@ export default function PurchaseOrderEntityDetail() {
           <Tabs.Content value="items">
             <Box pt={4}>
               <SimpleTable columns={columns} rows={rows} ariaLabel={text.itemsTitle} />
+              {/* Leva 2 (02/12/2026): rateio do custo (só item sem armazém e serviço), em leitura. */}
+              <CostApportionmentSection lines={costLines} />
             </Box>
           </Tabs.Content>
           {/* @ts-ignore */}
           <Tabs.Content value="delivery">
             <PrototypeDeliveryPanel delivery={data.delivery} />
+            {/* Leva 2 (02/12/2026): a chegada física (não mexe no saldo). */}
+            <PhysicalConferencesSection conferences={data.conferences} />
           </Tabs.Content>
           {/* @ts-ignore */}
           <Tabs.Content value="payment">
@@ -346,21 +403,38 @@ export default function PurchaseOrderEntityDetail() {
         </Tabs.Root>
       </Box>
 
-      <PrototypeReceiptDialog
-        isOpen={dialog === 'receipt'}
+      {/* Leva 2 (02/12/2026): ~~`PrototypeReceiptDialog` ("Registrar recebimento")~~. */}
+      <LinkInvoiceDialog
+        isOpen={dialog === 'invoice'}
         onClose={() => setDialog(null)}
-        // Onda 5: uma linha por item da Ordem (compra e bonificação separadas), cada uma com o seu saldo.
-        items={data.items.map((item) => ({
-          uuid: item.uuid,
-          name: item.product ?? item.description,
-          balance: purchaseOrderItemBalance(item),
-          detail: item.operation?.name ?? data.operation?.name ?? undefined,
-          tag: lineIsFinancial(item) ? undefined : text.bonusTag,
-        }))}
-        onSubmit={async (payload) => {
-          await registerPurchaseOrderReceipt(uuid, payload);
+        order={data}
+        onDone={async (result) => {
           await refresh();
-          setTab('invoices');
+          // Vinculada: a nota aparece em Notas fiscais. Com divergência, a Ordem fica na alçada (topo).
+          if (result.status !== STANDALONE_ORDER_STATUS.awaitingApproval) setTab('invoices');
+        }}
+      />
+      <PhysicalConferenceDialog
+        isOpen={dialog === 'conference'}
+        onClose={() => setDialog(null)}
+        order={data}
+        onDone={async () => {
+          await refresh();
+          setTab('delivery');
+        }}
+      />
+      <CostApportionmentDialog
+        isOpen={!!adjustingAs}
+        onClose={() => setAdjustingAs(null)}
+        lines={costLines}
+        farmUuid={data.farm.uuid}
+        editorName={adjustingAs?.name ?? ''}
+        onSave={async (lines) => {
+          if (!adjustingAs) return;
+          await saveApportionment('purchase-orders', uuid, adjustingAs.uuid, apportionmentPayload(lines));
+          await refresh();
+          toaster.success({ title: proto.costApportionment.saved });
+          setTab('items');
         }}
       />
       <PrototypeJustifyDialog

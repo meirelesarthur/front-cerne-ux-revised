@@ -50,8 +50,8 @@ const category = (n: number, name: string, classification: FinancialClassificati
 });
 
 /**
- * Categorias financeiras fictícias (D-21), para a Operação, o Serviço e, na próxima leva, o rateio da
- * Ordem de compra. Só leitura.
+ * Categorias financeiras fictícias (D-21), para a Operação, o Serviço, os produtos de demonstração e o
+ * rateio da Ordem de compra (02/12/2026). Só leitura.
  */
 export const DEMO_FINANCIAL_CATEGORIES: readonly DemoFinancialCategory[] = [
   category(1, 'Insumos agrícolas', 'custeio'),
@@ -298,8 +298,16 @@ export function demoOperationItemKind(uuid: string | null | undefined): Operatio
 }
 
 /**
- * Categoria financeira padrão da operação (02/12/2026; o rateio da Ordem parte dela na próxima leva).
- * `null` quando a operação não existe ou não tem categoria.
+ * O Tipo da operação movimenta estoque? (02/12/2026, rateio da Ordem: premissa — a linha SEM produto
+ * cadastrado conta como item de armazém quando o tipo movimenta estoque). Operação desconhecida: `false`.
+ */
+export function demoOperationMovesStock(uuid: string | null | undefined): boolean {
+  return typeOfOperation(findOperation(uuid))?.moves_stock ?? false;
+}
+
+/**
+ * Categoria financeira padrão da operação (02/12/2026): a primeira origem do rateio da Ordem de compra
+ * (ESP-30, regra 5). `null` quando a operação não existe ou não tem categoria.
  */
 export function demoOperationDefaultCategory(uuid: string | null | undefined): DemoFinancialCategory | null {
   return demoFinancialCategory(findOperation(uuid)?.financial_category_uuid);

@@ -12,6 +12,9 @@ Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 
 ## Regras vigentes
 
+> 02/12/2026 (leva 2 da Ordem): a "Categoria financeira padrão" da Operação passou a alimentar o rateio da Ordem de
+> compra — ver a regra logo abaixo de "Campos novos da Operação".
+
 **Decisões do dono de 02/12/2026 (convergência Suprimentos × fiscal; `convergencia-suprimentos-fiscal.md`, seções 3,
 4 e 5.1; Doc. 2: ESP-03, T-26, ESP-08, ESP-22)**
 
@@ -46,8 +49,15 @@ Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   (sem acento, sem caixa, palavras de ligação e plural simples ignorados — `findSimilarOperation`), a tela mostra um
   aviso com link para ela. **Não bloqueia.**
 - **02/12 — Campos novos da Operação:** **"Categoria financeira padrão"** (opcional; só nos tipos de compra que geram
-  financeiro; a classificação Custeio/Investimento vem da categoria, D-21; pré-preenche o rateio da Ordem na próxima
-  leva) e **"Exige ordem de compra na entrada"** (interruptor; só nos tipos de entrada de compra; ESP-22, regra 5).
+  financeiro; a classificação Custeio/Investimento vem da categoria, D-21; ~~pré-preenche o rateio da Ordem na próxima
+  leva~~ — feito na leva 2 da Ordem, abaixo) e **"Exige ordem de compra na entrada"** (interruptor; só nos tipos de
+  entrada de compra; ESP-22, regra 5).
+- **02/12/2026 (dono, leva 2 da Ordem) — A categoria padrão é a 1ª origem do rateio da Ordem** (ESP-30, regra 5:
+  Operação → produto → fornecedor → categoria na fazenda), só nas linhas que viram custo na compra (item sem armazém e
+  serviço; Q-22/ESP-34). A Operação **não tem centro de custo**: o centro vem da fazenda da Ordem. Sem produto
+  cadastrado na linha, o **"Movimenta estoque"** do Tipo decide se ela conta como item de armazém (premissa PR-2).
+  Detalhe em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) ("Custo,
+  rateio e saldo da Ordem").
 - **02/12 — Seção "Dados fiscais" só leitura,** com uma frase: "Chegam com a reestruturação fiscal: CFOP do cenário,
   finalidade da NF-e, regras por UF e mensagens." Sem campos falsos.
 - **02/12 — A lista de Operações mostra** Nome, Tipo de operação, Direção, Uso da compra, Categoria padrão e Status
@@ -223,6 +233,9 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
 6b. (02/12) Suprimentos › Alçadas de aprovação: o seletor de tipo oferece só os de compra que geram financeiro
    (Compra para consumo, de insumos, para revenda, de imobilizado, para entrega futura, Serviço tomado, Frete sobre
    compra); Devolução de venda não aparece. As alçadas de demonstração abrem como antes.
+6c. (02/12, leva 2 da Ordem) Ordem **0031**, aba Itens → "Rateio do custo": o diesel nasce com a categoria padrão da
+   Operação "Compra de combustíveis e lubrificantes" (Combustíveis e lubrificantes · Custeio · origem Operação) e o
+   centro "Geral — Santa Rita" (da fazenda, não da Operação). Conferido no navegador em 02/12/2026.
 7. (02/12) Cadastros › Fiscais não tem "Natureza de Operação"; "Operações" abre `/cadastros-base/operacoes`. Abrir
    `/cadastros-base/natureza-operacao` (ou `/natureza-operacao/novo`) leva às Operações; abrir
    `/cadastros-base/operacoes-fiscais/novo` leva a `/cadastros-base/operacoes/novo`. Conferido no navegador em
@@ -249,8 +262,9 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
   (lista fixa), `template` (modelo de origem; os modelos já são linhas globais da mesma tabela), `financial_category_uuid`
   e `requires_purchase_order`. O Tipo de operação é tabela nova da plataforma, com tipos de produto aceitos e regras de
   vínculo (ESP-03). Hoje só no simulador.
-- [ ] **Front (próxima leva):** rateio da Ordem de compra partindo da categoria padrão da Operação
-  (`demoOperationDefaultCategory`, `DEMO_FINANCIAL_CATEGORIES`), com a classificação Custeio/Investimento em leitura.
+- [x] **Front (leva 2 da Ordem, 02/12/2026):** rateio da Ordem de compra partindo da categoria padrão da Operação
+  (`demoOperationDefaultCategory`, `DEMO_FINANCIAL_CATEGORIES`), com a classificação Custeio/Investimento em leitura;
+  `demoOperationMovesStock` para a linha sem produto (doc da Ordem).
 - [ ] **Front:** "Exige ordem de compra na entrada" ainda não tem efeito na nota de entrada (ESP-19); hoje só é
   gravado.
 - [ ] **Validar com o especialista:** a tabela de tipos de produto aceitos e de vínculos (montada pela equipe Cerne a
@@ -278,3 +292,4 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
 | 02/12/2026 | (commit das decisões de 02/12) | Decisão do dono: "Natureza de Operação" passa a se chamar "Operações" — `cad-fis-nat` sai do menu com o protótipo e a rota da natureza redireciona; Operações em `/cadastros-base/operacoes` (antes da rota agrícola, ponto de merge), `/operacoes-fiscais` só redireciona; campos fiscais da natureza migram para Operação/Tipo na frente fiscal; pendências de produto decididas |
 | 02/12/2026 | (commit do objeto único) | Decisão do dono: a Operação é o "tipo" da Solicitação e da Cotação (tipo legado derivado do Tipo: produto → P, serviço → S, ambos → P); `item_kind` na opção, `demoOperationItemKind`, 14ª operação de demonstração; filtro de Operação nas listas |
 | 02/12/2026 | (commit da leva fiscal) | Decisões do dono (convergência com a fiscal): Tipos de operação viram lista fixa só de consulta (16 tipos, ficha só leitura com tipos de produto aceitos e vínculos; sem Novo/Editar/Excluir); efeitos só financeiro e estoque; "Finalidade" vira "Uso da compra" (sem "Outros", só compra); Operação = natureza evoluída (D-15), nasce de modelo, aviso de duplicidade, "Categoria financeira padrão" e "Exige ordem de compra na entrada", seção "Dados fiscais"; categorias financeiras de demonstração (D-21) e rota `/prototype/financial-categories/options`; opções de entrada só com tipos de compra; Alçadas só com tipos de compra; sem etiquetas (`EffectBadges` removido) |
+| 02/12/2026 | (commit da leva 2 da Ordem) | A categoria padrão da Operação vira a 1ª origem do rateio da Ordem (só item sem armazém e serviço; centro de custo da fazenda, nunca da Operação); `demoOperationMovesStock` (linha sem produto); "A fazer (próxima leva)" do rateio marcado como feito |

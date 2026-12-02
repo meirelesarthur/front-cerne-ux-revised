@@ -12,7 +12,9 @@
 //     <pessoa>" / "Devolver" (com motivo, volta para "Em análise"). A ciência
 //     não aprova (decisão do dono de 02/12/2026);
 //   - `QuotationApprovalRound`: com a Cotação "Aguardando aprovação", a rodada da
-//     alçada e o histórico (ciência, devolução, aprovação e recusa). Desde
+//     alçada, o rateio do custo dos itens escolhidos (leva 2, 02/12/2026: o
+//     ordenador de despesas na vez ajusta antes de aprovar) e o histórico
+//     (ciência, devolução, aprovação e recusa). Desde
 //     02/12/2026 é o painel COMUM `OrdensCompra/parametrizacoes/ApprovalRoundPanel`
 //     (o mesmo da Ordem avulsa, decisão do dono de 02/12/2026); aqui ficam só o
 //     resumo, a recusa e o que acontece ao decidir (as Ordens só nascem quando o
@@ -36,12 +38,16 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 
 import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
+import { costInPurchase } from '../../OrdensCompra/prototype/costApportionment';
+import { CostApportionmentDialog, CostApportionmentSection } from '../../OrdensCompra/prototype/CostApportionmentPanel';
+import { apportionmentPayload, saveApportionment } from '../../OrdensCompra/prototype/costApportionmentService';
 import { purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
 import {
   ApprovalRoundPanel,
   ExcludedApprovers,
   ParameterNotice,
 } from '../../OrdensCompra/parametrizacoes/ApprovalRoundPanel';
+import type { PersonRef } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
 import {
   APPROVAL_TIERS_PATH,
   bandLabel,
@@ -264,12 +270,19 @@ export function QuotationScienceStage({ quotation }: { quotation: QuotationEntit
  * Rodada de aprovação ("Aguardando aprovação") e histórico de decisões da Cotação, pelo painel comum
  * (`ApprovalRoundPanel`, o mesmo da Ordem avulsa desde 02/12/2026). Aqui ficam o resumo, a recusa
  * ("volta para Em análise") e o que acontece ao decidir: com o número necessário, nascem as Ordens.
+ * Leva 2 (decisões do dono de 02/12/2026): com a rodada aberta, o RATEIO do custo dos itens escolhidos
+ * (só item sem armazém e serviço) em leitura; o ordenador de despesas na vez ajusta antes de aprovar, e o
+ * ajuste segue para a Ordem.
  */
 export function QuotationApprovalRound({ quotation, onDecided }: { quotation: QuotationEntity; onDecided?: () => void }) {
   const { text, templates, round: shared } = useTexts();
+  const { languageGB } = useLanguage();
   const refreshLists = useRefresh();
+  const [adjustingAs, setAdjustingAs] = useState<PersonRef | null>(null);
   // Na "Aguardando ciência" a rodada já existe, mas só aparece depois da ciência.
   const round = quotation.status === 'aguardando_aprovacao' ? quotation.approval ?? null : null;
+  const costLines = round ? quotation.cost_lines ?? [] : [];
+  const hasCostLines = costLines.some((line) => costInPurchase(line.cost_mode));
 
   async function refresh(result: QuotationEntity) {
     await refreshLists();
@@ -283,25 +296,43 @@ export function QuotationApprovalRound({ quotation, onDecided }: { quotation: Qu
   }
 
   return (
-    <ApprovalRoundPanel
-      round={round}
-      summary={
-        round
-          ? text.approvalWaiting
-              .replace('{approved}', String(round.approved))
-              .replace('{required}', String(round.required))
-              .replace('{type}', round.operation_type?.name ?? '—')
-              .replace('{band}', bandLabel(round.band, templates, money))
-              .replace('{value}', money(round.value))
-          : undefined
-      }
-      log={quotation.approval_log ?? []}
-      logTitle={text.approvalLogTitle}
-      farm={quotation.farm}
-      rejectTitle={text.rejectTitle}
-      rejectDescription={text.rejectDescription}
-      onApprove={async (uuid) => refresh(await decideQuotationApproval(quotation.uuid, 'approve', uuid))}
-      onReject={async (uuid, note) => refresh(await decideQuotationApproval(quotation.uuid, 'reject', uuid, note))}
-    />
+    <>
+      <ApprovalRoundPanel
+        round={round}
+        summary={
+          round
+            ? text.approvalWaiting
+                .replace('{approved}', String(round.approved))
+                .replace('{required}', String(round.required))
+                .replace('{type}', round.operation_type?.name ?? '—')
+                .replace('{band}', bandLabel(round.band, templates, money))
+                .replace('{value}', money(round.value))
+            : undefined
+        }
+        log={quotation.approval_log ?? []}
+        logTitle={text.approvalLogTitle}
+        farm={quotation.farm}
+        rejectTitle={text.rejectTitle}
+        rejectDescription={text.rejectDescription}
+        onApprove={async (uuid) => refresh(await decideQuotationApproval(quotation.uuid, 'approve', uuid))}
+        onReject={async (uuid, note) => refresh(await decideQuotationApproval(quotation.uuid, 'reject', uuid, note))}
+        apportionment={hasCostLines ? { onAdjust: setAdjustingAs } : undefined}
+      />
+      {/* Leva 2 (02/12/2026): o rateio dos itens escolhidos, em leitura, enquanto a rodada está aberta. */}
+      {round && costLines.length > 0 && <CostApportionmentSection lines={costLines} />}
+      <CostApportionmentDialog
+        isOpen={!!adjustingAs}
+        onClose={() => setAdjustingAs(null)}
+        lines={costLines}
+        farmUuid={quotation.farm.uuid}
+        editorName={adjustingAs?.name ?? ''}
+        onSave={async (lines) => {
+          if (!adjustingAs) return;
+          await saveApportionment<QuotationEntity>('quotations', quotation.uuid, adjustingAs.uuid, apportionmentPayload(lines));
+          await refreshLists();
+          toaster.success({ title: languageGB.requestPurchases.requestPurchase.form.prototype.costApportionment.saved });
+        }}
+      />
+    </>
   );
 }

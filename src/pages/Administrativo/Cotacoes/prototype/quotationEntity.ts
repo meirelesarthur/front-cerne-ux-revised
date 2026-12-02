@@ -18,6 +18,7 @@ import type { AutoApprovalRule } from '../../Solicitacao/prototype/autoApprovalW
 import type { GeneratedOrder } from '../../Solicitacao/prototype/generateOrders';
 import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import type { FinishRoute } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
+import type { CostLineView } from '../../OrdensCompra/prototype/costApportionment';
 import type { PurchaseStage, StageEntry } from '../../OrdensCompra/prototype/purchaseStage';
 import { PURCHASE_ORDERS_PATH } from '../../OrdensCompra/purchaseOrderViews';
 
@@ -104,6 +105,12 @@ export interface QuotationEntity extends QuotationEntitySummary {
   science_skipped?: boolean;
   /** Onda 6: todas as decisões (de todas as rodadas); desde 02/12, também ciência e devolução. */
   approval_log?: QuotationApprovalEntry[];
+  /**
+   * Leva 2 (decisões do dono de 02/12/2026): enquanto há rodada, os itens escolhidos com o RATEIO do custo
+   * (só item sem armazém e serviço). O ordenador de despesas na vez ajusta antes de aprovar; o ajuste segue
+   * para a Ordem.
+   */
+  cost_lines?: CostLineView[];
 }
 
 type NamedRef = { uuid: string; name: string };

@@ -3,8 +3,9 @@
 // PROTÓTIPO (lote 4 — F4) — abas "Pagamento" (condição, parcelas, despesas e a
 // conferência parcelas × total, regra `paymentCheck`) e "Notas fiscais" (NFs
 // de entrada ligadas à ordem, com a soma ao lado do total). `payment` e
-// `invoices[]` ainda não existem na API (vêm dos dados de demonstração; o
-// "Registrar recebimento" acrescenta NFs).
+// `invoices[]` ainda não existem na API (vêm dos dados de demonstração;
+// ~~o "Registrar recebimento" acrescenta NFs~~ — desde as decisões do dono de
+// 02/12/2026, o "Vincular nota" da Ordem, com os itens vinculados de cada nota).
 // -----------------------------------------------------------------------------
 
 import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react';
@@ -163,12 +164,15 @@ export function PrototypeInvoicesPanel({
   const { languageGB } = useLanguage();
   const text = languageGB.requestPurchases.requestPurchase.form.prototype.invoices;
 
+  // 02/12/2026 ("Vincular nota"): a coluna dos itens vinculados só aparece quando alguma nota os tem.
+  const withItems = invoices.some((nf) => nf.items?.length);
   const columns: SimpleTableColumn[] = [
     { key: 'issuer', header: text.issuer },
     { key: 'number', header: text.number },
     { key: 'series', header: text.series },
     { key: 'issued', header: text.issuedAt },
     { key: 'entered', header: text.enteredAt },
+    ...(withItems ? [{ key: 'items', header: text.items, minWidth: '220px' }] : []),
     { key: 'value', header: text.value, align: 'right' },
   ];
   const total = invoices.reduce((sum, nf) => sum + nf.value, 0);
@@ -180,6 +184,15 @@ export function PrototypeInvoicesPanel({
       series: nf.series,
       issued: formatDate(nf.issued_at),
       entered: formatDate(nf.entered_at),
+      items: (
+        <Flex direction="column" gap={1}>
+          {(nf.items ?? []).map((item) => (
+            <Text key={item.item_uuid} fontSize="sm">
+              {`${item.name}: ${item.quantity.toLocaleString('pt-BR')} × ${formatCurrencyBRL(item.unit_price)}`}
+            </Text>
+          ))}
+        </Flex>
+      ),
       value: <Text fontWeight="semibold">{formatCurrencyBRL(nf.value)}</Text>,
     },
   }));

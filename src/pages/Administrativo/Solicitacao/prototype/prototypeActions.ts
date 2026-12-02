@@ -13,11 +13,9 @@
 
 import api from '@/services/api';
 
-/** "Registrar recebimento" (NF + quantidade por item), usado pela tela da Ordem. */
-export interface PrototypeReceiptPayload {
-  invoice: { number: string; series: string; issued_at: string; value: number };
-  items: { item_uuid: string; quantity: number }[];
-}
+// ~~`PrototypeReceiptPayload` ("Registrar recebimento": NF + quantidade por item)~~ — decisão do dono de
+// 02/12/2026: o saldo da Ordem só baixa pela nota vinculada (`OrdensCompra/prototype/purchaseOrderEntity.ts`,
+// `linkPurchaseOrderInvoice`); a chegada física virou a "Conferência física".
 
 const base = (uuid: string) => `/request-purchases/${uuid}/prototype`;
 

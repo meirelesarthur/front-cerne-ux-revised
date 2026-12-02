@@ -9,13 +9,18 @@
 // pela alçada (mesma regra da Cotação) — nasce "Aguardando aprovação" (3) e só
 // fica ativa (6) quando aprovada; recusada (5) com motivo. Prévia do caminho na
 // criação (`fetchStandaloneApprovalPreview`) e "Aprovar como"/"Recusar".
+// Decisões do dono (02/12/2026, leva 2 da Ordem): cada linha diz onde nasce o
+// custo (`cost_mode`) e traz o RATEIO (só item sem armazém e serviço); "Vincular
+// nota" (`linkPurchaseOrderInvoice`) é o único que baixa o saldo — com divergência
+// de preço, a Ordem vai para a alçada (`approval.reason = 'invoice'`); a
+// "Conferência física" (`registerPurchaseOrderConference`) registra a chegada sem
+// mexer no saldo (só conclui serviço sem nota). ~~`registerPurchaseOrderReceipt`~~.
 // Tipos, chamadas e regras puras (testadas).
 // -----------------------------------------------------------------------------
 
 import api from '@/services/api';
 
 import type { AutoApprovalRule } from '../../Solicitacao/prototype/autoApprovalWindow';
-import type { PrototypeReceiptPayload } from '../../Solicitacao/prototype/prototypeActions';
 
 import type { StandaloneOrderPayload } from './standaloneOrder';
 import type {
@@ -32,7 +37,9 @@ import type {
 } from '../parametrizacoes/purchaseParameters';
 import { PURCHASE_ORDERS_PATH } from '../purchaseOrderViews';
 
+import type { ApportionmentRow, CostLineView, LineCostMode } from './costApportionment';
 import { lineBalance } from './purchaseOrderLines';
+import type { ReceivingLine } from './purchaseOrderReceiving';
 import type { PurchaseStage, StageEntry } from './purchaseStage';
 
 /** Lista e detalhe da Ordem de compra (a lista de Solicitações segue em `PURCHASE_ORDERS_PATH`). */
@@ -102,6 +109,15 @@ export interface PurchaseOrderEntityItem {
   operation?: { uuid: string; name: string } | null;
   /** O Tipo da operação da linha gera financeiro? `false` = bonificação (fora do total e das parcelas). */
   generates_financial?: boolean;
+  /**
+   * Decisão do dono (02/12/2026): onde nasce o custo — na compra (item sem armazém ou serviço, com
+   * rateio), na saída do estoque (item de armazém) ou nenhum (bonificação).
+   */
+  cost_mode?: LineCostMode;
+  /** Rateio da linha (só item sem armazém e serviço): categoria, centro de custo, percentual e origem. */
+  apportionment?: ApportionmentRow[];
+  /** Ajustado pelo ordenador de despesas na aprovação (quem e quando). */
+  apportionment_adjusted?: { by: { uuid: string; name: string }; at: string } | null;
 }
 
 /**
@@ -109,6 +125,11 @@ export interface PurchaseOrderEntityItem {
  * a alçada (tipo de operação + faixa do total financeiro), quem pode aprovar e as decisões.
  */
 export interface PurchaseOrderApprovalRound extends ApprovalRoundView {
+  /**
+   * Por que a Ordem espera a alçada: a avulsa acima da aprovação automática (`creation`) ou, desde a
+   * leva 2 de 02/12/2026, a nota vinculada com preço acima da tolerância (`invoice`).
+   */
+  reason?: 'creation' | 'invoice';
   requested_at: string;
   value: number;
   operation_type: { uuid: string; name: string } | null;
@@ -131,6 +152,32 @@ export interface PurchaseOrderEntity extends PurchaseOrderSummary {
   rejection_note?: string | null;
   /** 02/12/2026 (objeto único): o histórico das etapas (quem moveu e quando). */
   stage_history?: StageEntry[];
+  /**
+   * Leva 2 (02/12/2026): a nota que espera a alçada por divergência de preço — o saldo só baixa quando
+   * aprovada; recusada, a nota não é vinculada.
+   */
+  pending_invoice?: PendingInvoice | null;
+  /** Leva 2 (02/12/2026): conferências físicas (chegada), que não mexem no saldo. */
+  conferences?: PurchaseOrderConference[];
+}
+
+/** Nota com divergência de preço esperando a alçada. */
+export interface PendingInvoice {
+  number: string;
+  series: string;
+  issued_at: string;
+  value: number;
+  /** As linhas com preço acima da tolerância. */
+  divergences: { item_uuid: string; name: string; order_price: number; invoice_price: number; diff_percent: number }[];
+}
+
+/** Conferência física (o antigo recebimento): quem, quando, observação e as quantidades. */
+export interface PurchaseOrderConference {
+  uuid: string;
+  checked_at: string;
+  checked_by: { uuid: string; name: string };
+  note: string | null;
+  items: { item_uuid: string; name: string; quantity: number; concluded: boolean }[];
 }
 
 /**
@@ -155,7 +202,7 @@ export function purchaseOrderItemBalance(item: PurchaseOrderEntityItem): number 
   return lineBalance(item);
 }
 
-/** Ainda há o que receber? (para "Registrar recebimento" e "Cancelar saldo"). */
+/** Ainda há o que receber? (para "Vincular nota", "Conferência física" e "Cancelar saldo"). */
 export function purchaseOrderHasBalance(order: Pick<PurchaseOrderEntity, 'items' | 'status'>): boolean {
   return [6, 7].includes(order.status) && order.items.some((item) => purchaseOrderItemBalance(item) > 0);
 }
@@ -179,6 +226,8 @@ export async function fetchPurchaseOrder(uuid: string): Promise<PurchaseOrderEnt
 export interface StandaloneOrderOptions {
   providers: { uuid: string; name: string }[];
   farms: { uuid: string; description: string }[];
+  /** Leva 2 (02/12/2026): pessoas para o "Conferido por" da conferência física. */
+  people?: { uuid: string; name: string }[];
 }
 
 export async function fetchStandaloneOrderOptions(): Promise<StandaloneOrderOptions> {
@@ -198,8 +247,58 @@ export function setPurchaseOrderForecast(uuid: string, date: string) {
   return api.V2.post(`/prototype/purchase-orders/${uuid}/forecast`, { date });
 }
 
-export function registerPurchaseOrderReceipt(uuid: string, payload: PrototypeReceiptPayload) {
-  return api.V2.post(`/prototype/purchase-orders/${uuid}/receipt`, payload);
+// ~~`registerPurchaseOrderReceipt` ("Registrar recebimento", que baixava o saldo)~~ — decisão do dono de
+// 02/12/2026: o saldo só baixa pela nota vinculada; a chegada física virou a conferência.
+
+/** "Vincular nota" (02/12/2026): a nota e os itens dela; o servidor casa de novo e decide. */
+export interface LinkInvoicePayload {
+  invoice: { number: string; series: string; issued_at: string; provider_uuid: string };
+  items: { product: string; operation_uuid: string | null; quantity: number; unit_price: number }[];
+}
+
+export async function linkPurchaseOrderInvoice(uuid: string, payload: LinkInvoicePayload): Promise<PurchaseOrderEntity> {
+  const { data } = await api.V2.post<{ data: PurchaseOrderEntity }>(`/prototype/purchase-orders/${uuid}/link-invoice`, payload);
+  return data.data;
+}
+
+/** "Conferência física" (02/12/2026): registra a chegada; só o serviço marcado "concluir" baixa o saldo. */
+export interface ConferencePayload {
+  checked_by_uuid: string;
+  checked_at: string;
+  note: string | null;
+  items: { item_uuid: string; quantity: number; concludes: boolean }[];
+}
+
+export async function registerPurchaseOrderConference(uuid: string, payload: ConferencePayload): Promise<PurchaseOrderEntity> {
+  const { data } = await api.V2.post<{ data: PurchaseOrderEntity }>(`/prototype/purchase-orders/${uuid}/conference`, payload);
+  return data.data;
+}
+
+/** Linhas da Ordem como a conferência da nota lê (operação da linha já resolvida). */
+export function purchaseOrderReceivingLines(order: Pick<PurchaseOrderEntity, 'items' | 'operation'>): ReceivingLine[] {
+  return order.items.map((item) => ({
+    uuid: item.uuid,
+    product: item.product ?? item.description,
+    operation_uuid: item.operation?.uuid ?? order.operation?.uuid ?? null,
+    quantity: item.quantity,
+    received_quantity: item.received_quantity,
+    cancelled: item.cancelled,
+    unit_price: item.unit_price,
+    generates_financial: item.generates_financial,
+  }));
+}
+
+/** Linhas da Ordem para o rateio (aba Itens e aprovação). */
+export function purchaseOrderCostLines(order: Pick<PurchaseOrderEntity, 'items' | 'operation'>): CostLineView[] {
+  return order.items.map((item) => ({
+    uuid: item.uuid,
+    name: item.product ?? item.description,
+    operation: item.operation ?? order.operation ?? null,
+    total: item.total,
+    cost_mode: item.cost_mode ?? 'purchase',
+    apportionment: item.apportionment ?? [],
+    adjusted: item.apportionment_adjusted ?? null,
+  }));
 }
 
 export function cancelPurchaseOrderBalance(uuid: string, justify: string) {

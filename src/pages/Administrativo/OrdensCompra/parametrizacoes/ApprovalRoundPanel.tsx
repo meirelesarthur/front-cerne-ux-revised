@@ -19,6 +19,10 @@
 // Cada tela passa o resumo, o título do histórico, a recusa (título e texto) e
 // o que fazer ao decidir (chamada, recarga e aviso). No protótipo escolhe-se a
 // pessoa; na API, é quem está logado.
+// Decisão do dono (02/12/2026, leva 2 da Ordem): com `apportionment`, quem está
+// NA VEZ e é ORDENADOR DE DESPESAS (ficha do Aprovador) ganha "Ajustar rateio"
+// antes de aprovar (`canAdjustApportionment`); os demais veem o rateio em
+// leitura. A tela abre o editor (`CostApportionmentDialog`).
 // -----------------------------------------------------------------------------
 
 import { type ReactNode, useState } from 'react';
@@ -34,6 +38,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
+import { canAdjustApportionment } from '../prototype/costApportionment';
 
 import { approverValidAt } from './approvers';
 import {
@@ -42,6 +47,7 @@ import {
   approvalStages,
   approvalTurn,
   approvalWaitingFor,
+  type PersonRef,
 } from './purchaseParameters';
 import { fetchApprovers, purchaseParametersQueryKey } from './purchaseParametersService';
 
@@ -124,6 +130,11 @@ export interface ApprovalRoundPanelProps {
   rejectDescription: string;
   onApprove: (approverUuid: string) => Promise<void>;
   onReject: (approverUuid: string, note: string) => Promise<void>;
+  /**
+   * Leva 2 (02/12/2026): há rateio para ajustar (linhas com custo na compra). O ordenador de despesas na
+   * vez ganha "Ajustar rateio" na linha dele; a tela abre o editor como essa pessoa.
+   */
+  apportionment?: { onAdjust: (person: PersonRef) => void };
 }
 
 /** Rodada de aprovação pela alçada (vez de cada um) e o histórico de decisões. */
@@ -137,12 +148,15 @@ export function ApprovalRoundPanel({
   rejectDescription,
   onApprove,
   onReject,
+  apportionment,
 }: ApprovalRoundPanelProps) {
   const text = useApprovalRoundTexts();
+  const { languageGB } = useLanguage();
+  const costText = languageGB.requestPurchases.requestPurchase.form.prototype.costApportionment;
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<{ uuid: string; name: string } | null>(null);
   // Cadastro de Aprovadores: hierarquia ("É encarregado de"), ativos e fazendas.
-  const { data: registry = [] } = useQuery({
+  const { data: registry = [], isSuccess: registryReady } = useQuery({
     queryKey: purchaseParametersQueryKey.approvers,
     queryFn: fetchApprovers,
     enabled: !!round,
@@ -180,6 +194,11 @@ export function ApprovalRoundPanel({
     turn.kind === 'supervisor'
       ? turn.approvers.filter((uuid) => !approverValidAt(registry.find((a) => a.user_uuid === uuid), farm.uuid))
       : [];
+  // Leva 2 (02/12/2026): quem na vez é ordenador de despesas ajusta o rateio (os demais, leitura).
+  const inTurn = (uuid: string) => turn.kind !== 'done' && turn.approvers.includes(uuid);
+  const canAdjust = (uuid: string) =>
+    !!apportionment && canAdjustApportionment(registry.find((a) => a.user_uuid === uuid), inTurn(uuid));
+  const organizersInTurn = people.filter(canAdjust);
 
   const columns: SimpleTableColumn[] = [
     { key: 'approver', header: text.approver },
@@ -223,6 +242,16 @@ export function ApprovalRoundPanel({
         at: entry ? dateTime(entry.at) : '—',
         actions: open ? (
           <Flex gap={2} justify="flex-end" wrap="wrap">
+            {canAdjust(person.uuid) && (
+              <Button
+                title={costText.adjust}
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={() => apportionment?.onAdjust(person)}
+                disabled={!!busy}
+              />
+            )}
             <Button
               title={text.approveAs.replace('{name}', person.name)}
               size="sm"
@@ -302,6 +331,14 @@ export function ApprovalRoundPanel({
             </ParameterNotice>
           ))}
           <ExcludedApprovers people={round.excluded} />
+          {/* Só depois de ler o cadastro (quem é ordenador), para não avisar errado enquanto carrega. */}
+          {apportionment && registryReady && (
+            <Text fontSize="sm" color="fg.muted" mt={3}>
+              {organizersInTurn.length
+                ? costText.organizersHint.replace('{names}', organizersInTurn.map(nameOf).join(', '))
+                : costText.noOrganizerHint}
+            </Text>
+          )}
         </>
       )}
       {log.length > 0 && (

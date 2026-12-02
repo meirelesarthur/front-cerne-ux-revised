@@ -58,6 +58,11 @@ export interface PurchaseOrderInvoice {
   issued_at: string;
   entered_at: string;
   value: number;
+  /**
+   * Decisão do dono (02/12/2026, "Vincular nota"): o vínculo nota × ordem × item fica gravado — quanto
+   * cada item da nota baixou de cada linha e a que preço (ESP-19, regra 9).
+   */
+  items?: { item_uuid: string; name: string; quantity: number; unit_price: number }[];
 }
 
 /** Campos de protótipo na ordem (lista e detalhe). */

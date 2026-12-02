@@ -14,6 +14,7 @@
 //   GET|POST         /prototype/purchase-parameters/approvers
 //   GET|PUT|DELETE   /prototype/purchase-parameters/approvers/{user_uuid}
 //   GET              /prototype/purchase-parameters/approver-options
+//   GET              /prototype/cost-centers/options?farm_uuid=   (02/12/2026: rateio da Ordem)
 // As regras (validação, faixa de um valor, decisão ao finalizar, encarregados, fazendas) são as da
 // tela: `pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.ts` e `approvers.ts`.
 // Pessoas, fazendas e aprovadores FICTÍCIOS.
@@ -55,6 +56,55 @@ export const DEMO_FARMS = {
   SANTA_RITA: { uuid: '00000000-0000-4000-8000-000000000001', description: 'Fazenda Santa Rita' },
   BOA_VISTA: { uuid: 'demo-farm-boa-vista', description: 'Fazenda Boa Vista' },
 };
+
+/**
+ * Centros de custo de demonstração por fazenda (decisões do dono de 02/12/2026: o centro do rateio da
+ * Ordem vem da FAZENDA da Ordem, nunca da Operação). Premissa: cada fazenda tem um centro PADRÃO
+ * ("Geral — <fazenda>"), que nasce no rateio; o ordenador de despesas redistribui para os outros na
+ * aprovação. Nomes fictícios. Rota: `GET /prototype/cost-centers/options?farm_uuid=`.
+ */
+export interface DemoCostCenter {
+  uuid: string;
+  name: string;
+  farm_uuid: string;
+  is_default: boolean;
+}
+
+const costCenter = (n: number, name: string, farmUuid: string, isDefault = false): DemoCostCenter => ({
+  uuid: `demo-cc-${String(n).padStart(3, '0')}`,
+  name,
+  farm_uuid: farmUuid,
+  is_default: isDefault,
+});
+
+export const DEMO_COST_CENTERS: readonly DemoCostCenter[] = [
+  costCenter(1, 'Geral — Santa Rita', DEMO_FARMS.SANTA_RITA.uuid, true),
+  costCenter(2, 'Soja — Santa Rita', DEMO_FARMS.SANTA_RITA.uuid),
+  costCenter(3, 'Milho — Santa Rita', DEMO_FARMS.SANTA_RITA.uuid),
+  costCenter(4, 'Máquinas e oficina — Santa Rita', DEMO_FARMS.SANTA_RITA.uuid),
+  costCenter(5, 'Administração — Santa Rita', DEMO_FARMS.SANTA_RITA.uuid),
+  costCenter(6, 'Geral — Boa Vista', DEMO_FARMS.BOA_VISTA.uuid, true),
+  costCenter(7, 'Café — Boa Vista', DEMO_FARMS.BOA_VISTA.uuid),
+  costCenter(8, 'Máquinas e oficina — Boa Vista', DEMO_FARMS.BOA_VISTA.uuid),
+  costCenter(9, 'Administração — Boa Vista', DEMO_FARMS.BOA_VISTA.uuid),
+];
+
+const costCenterRef = (c: DemoCostCenter) => ({ uuid: c.uuid, name: c.name });
+
+/** Centro de custo PADRÃO da fazenda (uuid e nome); `null` quando a fazenda não tem. */
+export function demoFarmDefaultCostCenter(farmUuid: string | null | undefined): { uuid: string; name: string } | null {
+  const found = DEMO_COST_CENTERS.find((c) => c.farm_uuid === farmUuid && c.is_default);
+  return found ? costCenterRef(found) : null;
+}
+
+/** Centro de custo da fazenda pelo uuid; `null` quando não existe ou é de outra fazenda. */
+export function demoCostCenterOfFarm(
+  uuid: string | null | undefined,
+  farmUuid: string | null | undefined
+): { uuid: string; name: string } | null {
+  const found = DEMO_COST_CENTERS.find((c) => c.uuid === uuid && c.farm_uuid === farmUuid);
+  return found ? costCenterRef(found) : null;
+}
 
 const PEOPLE = Object.values(DEMO_PEOPLE);
 const FARMS = Object.values(DEMO_FARMS);
@@ -389,5 +439,16 @@ export function purchaseParametersRoutes(onProfileChange: (profile: PurchaseOrde
       },
     },
     ...approverRoutes,
+    // 02/12/2026: centros de custo da fazenda (o rateio da Ordem de compra escolhe entre eles).
+    {
+      method: 'get',
+      pattern: /^\/prototype\/cost-centers\/options$/,
+      handler: ({ params }) => ({
+        body: DEMO_COST_CENTERS.filter((c) => !params.farm_uuid || c.farm_uuid === params.farm_uuid).map((c) => ({
+          ...costCenterRef(c),
+          is_default: c.is_default,
+        })),
+      }),
+    },
   ];
 }

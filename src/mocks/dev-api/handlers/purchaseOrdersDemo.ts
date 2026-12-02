@@ -35,10 +35,28 @@ import {
 } from '@/pages/Administrativo/Cotacoes/prototype/quotationEntityRules';
 
 import {
+  type ApportionmentRow,
+  canAdjustApportionment,
+  checkApportionment,
+  costInPurchase,
+  defaultApportionment,
+  type LineCostMode,
+  lineCostMode,
+  sameApportionment,
+} from '@/pages/Administrativo/OrdensCompra/prototype/costApportionment';
+import {
   financialTotal,
+  lineIsFinancial,
   pendingLines,
   receiptState,
 } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderLines';
+import {
+  conferenceReceipt,
+  type InvoiceBlockReason,
+  matchInvoice,
+  type ReceivingLine,
+  validateConference,
+} from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving';
 import {
   childCode,
   nextStage,
@@ -73,13 +91,25 @@ import { legacyTypeOfOperationKind } from '@/pages/Administrativo/Solicitacao/pr
 import { awardTotal, buildAwardOrders, suggestAward } from '@/pages/Administrativo/Cotacoes/prototype/quotationAward';
 
 import {
+  DEMO_FINANCIAL_CATEGORY,
   DEMO_OPERATION,
+  demoFinancialCategory,
+  demoOperationDefaultCategory,
   demoOperationGeneratesFinancial,
   demoOperationItemKind,
+  demoOperationMovesStock,
   demoOperationRef,
   demoOperationTypeOf,
 } from './fiscalOperationsDemo';
-import { DEMO_FARMS, DEMO_PEOPLE, personName, purchaseParameters, purchaseParametersRoutes } from './purchaseParametersDemo';
+import {
+  DEMO_FARMS,
+  DEMO_PEOPLE,
+  demoCostCenterOfFarm,
+  demoFarmDefaultCostCenter,
+  personName,
+  purchaseParameters,
+  purchaseParametersRoutes,
+} from './purchaseParametersDemo';
 
 // Onda 6 (02/12): as pessoas de demonstração moram em `purchaseParametersDemo.ts` (também são os
 // aprovadores das Alçadas de aprovação). Desde a fusão com Autorizadores (02/12), as fazendas também
@@ -235,12 +265,24 @@ const TYPE_LABEL: Record<string, string> = {
 
 const PRIORITY_LABEL: Record<number, string> = { 0: 'Alta', 1: 'Média', 2: 'Baixa' };
 
+/**
+ * Rateio AJUSTADO pelo ordenador de despesas na aprovação (decisões do dono de 02/12/2026): as divisões e
+ * quem ajustou. Sem ele, a linha mostra o rateio que nasce dos padrões (`itemApportionment`).
+ */
+interface DemoApportionment {
+  rows: { category_uuid: string; cost_center_uuid: string; percent: number }[];
+  by: Person;
+  at: string;
+}
+
 interface DemoItem {
   description: string;
   quantity: number | null;
   amount: number;
   product?: string;
   cancelled?: boolean;
+  /** 02/12/2026: rateio ajustado na aprovação da Cotação (segue para a linha da Ordem). */
+  apportionment?: DemoApportionment;
 }
 
 interface DemoPayment {
@@ -257,6 +299,23 @@ interface DemoInvoice {
   issued_at: string;
   entered_at: string;
   value: number;
+  /** 02/12/2026 ("Vincular nota"): o vínculo nota × linha da Ordem (índice), quantidade e preço da nota. */
+  items?: { index: number; quantity: number; unitPrice: number }[];
+}
+
+/** 02/12/2026: nota com preço acima da tolerância, esperando a alçada (o saldo só baixa se aprovada). */
+interface DemoPendingInvoice {
+  record: DemoInvoice;
+  divergences: { index: number; orderPrice: number; invoicePrice: number; diffPercent: number }[];
+}
+
+/** 02/12/2026: conferência física (o antigo recebimento) — não mexe no saldo, salvo serviço sem nota. */
+interface DemoConference {
+  uuid: string;
+  at: string;
+  by: Person;
+  note?: string;
+  items: { index: number; quantity: number; concluded: boolean }[];
 }
 
 interface DemoDelivery {
@@ -382,6 +441,8 @@ interface DemoPurchaseOrderItem {
    * tipo que não gera financeiro) fica fora do total financeiro e das parcelas.
    */
   operation_uuid?: string | null;
+  /** 02/12/2026: rateio ajustado pelo ordenador de despesas na aprovação (da Cotação ou da Ordem). */
+  apportionment?: DemoApportionment;
 }
 
 /** Dados da etapa ORDEM (de UM fornecedor). */
@@ -404,10 +465,18 @@ interface DemoOrderStage {
    * (mesmo formato da Cotação, sem as Ordens), o histórico de decisões, o motivo da recusa e, dentro da
    * aprovação automática, o valor que entra na soma do prazo.
    */
-  approval?: Omit<DemoApprovalRound, 'orders'>;
+  approval?: Omit<DemoApprovalRound, 'orders'> & {
+    /** Por que espera a alçada: a avulsa acima da aprovação automática ou a divergência de preço da nota. */
+    reason?: 'creation' | 'invoice';
+  };
   approvalLog?: DemoApprovalEntry[];
   rejectionNote?: string;
   autoApproved?: { value: number; at: string };
+  /** 02/12/2026: a nota que espera a alçada por divergência de preço e a situação para onde a Ordem volta. */
+  pendingInvoice?: DemoPendingInvoice;
+  previousStatus?: number;
+  /** 02/12/2026: conferências físicas. */
+  conferences?: DemoConference[];
 }
 
 /**
@@ -483,12 +552,155 @@ const pad4 = (n: number) => String(n).padStart(4, '0');
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
 // -----------------------------------------------------------------------------
+// Decisões do dono (02/12/2026, leva 2 da Ordem): produtos de demonstração com ARMAZÉM ou não e a
+// categoria financeira padrão de cada um (a 2ª origem do rateio, depois da Operação; ESP-30, regra 5).
+// Defensivos, fertilizantes, sementes e os lubrificantes do estoque da oficina entram em armazém (o custo
+// nasce na saída do estoque, por requisição ou apontamento); combustível consumido direto, peças trocadas na
+// hora e material de escritório não (o custo nasce na compra, pelo rateio). Serviço nunca tem armazém.
+// Nomes fictícios; a chave é o nome do produto como aparece nos itens.
+// -----------------------------------------------------------------------------
+const CAT = DEMO_FINANCIAL_CATEGORY;
+const DEMO_PRODUCTS: Record<string, { warehouse: boolean; category: string | null }> = {
+  'NPK 20-05-20': { warehouse: true, category: CAT.insumos },
+  'Ureia 45%': { warehouse: true, category: CAT.insumos },
+  'Soja TMG 7063': { warehouse: true, category: CAT.insumos },
+  'Milho híbrido': { warehouse: true, category: CAT.insumos },
+  'Inoculante Azospirillum': { warehouse: true, category: CAT.insumos },
+  'Tratamento de sementes': { warehouse: true, category: CAT.insumos },
+  'NPK 08-28-16': { warehouse: true, category: CAT.insumos },
+  'Herbicida pré-emergente': { warehouse: true, category: CAT.insumos },
+  'Inseticida lagarta': { warehouse: true, category: CAT.insumos },
+  'Adjuvante Fixa+ 5 L': { warehouse: true, category: CAT.insumos },
+  'Óleo 15W-40': { warehouse: true, category: CAT.combustiveis },
+  'Óleo hidráulico 68': { warehouse: true, category: CAT.combustiveis },
+  'Graxa de lítio': { warehouse: true, category: CAT.combustiveis },
+  'Diesel S10': { warehouse: false, category: CAT.combustiveis },
+  'Rolamento 32212': { warehouse: false, category: CAT.manutencaoMaquinas },
+  'Retentor JD': { warehouse: false, category: CAT.manutencaoMaquinas },
+  'Filtro JD RE504836': { warehouse: false, category: CAT.manutencaoMaquinas },
+  'Filtro JD RE533026': { warehouse: false, category: CAT.manutencaoMaquinas },
+  'Motorredutor pivô': { warehouse: false, category: CAT.manutencaoMaquinas },
+  'Papel A4 (resma)': { warehouse: false, category: CAT.materialConsumo },
+};
+
+const normName = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim()
+    .toLowerCase();
+
+/** Produto do catálogo pelo nome (sem acento e sem caixa); a avulsa digitada com o nome exato casa. */
+const catalogProduct = (name: string | null | undefined) =>
+  name ? Object.keys(DEMO_PRODUCTS).find((key) => normName(key) === normName(name)) : undefined;
+
+/** Onde nasce o custo da linha (regra `lineCostMode`): pelo produto; sem ele, pelo Tipo da operação. */
+function itemCostMode(operationUuid: string | null, product: string | null | undefined): LineCostMode {
+  const known = product ? DEMO_PRODUCTS[product] : undefined;
+  return lineCostMode({
+    generates_financial: demoOperationGeneratesFinancial(operationUuid),
+    item_kind: demoOperationItemKind(operationUuid),
+    product_warehouse: known ? known.warehouse : null,
+    operation_moves_stock: demoOperationMovesStock(operationUuid),
+  });
+}
+
+/**
+ * Rateio da linha como a tela lê: o ajustado pelo ordenador (origem "Ajustado") ou o que nasce dos padrões —
+ * categoria da Operação → do produto (o Serviço da linha ainda não existe na Ordem; fornecedor e categoria
+ * na fazenda sem padrão no protótipo) e o centro padrão da FAZENDA. Linha que não vira custo na compra: vazio.
+ */
+function itemApportionment(
+  mode: LineCostMode,
+  operationUuid: string | null,
+  product: string | null | undefined,
+  farmUuid: string,
+  stored: DemoApportionment | undefined
+): { rows: ApportionmentRow[]; adjusted: { by: Person; at: string } | null } {
+  if (!costInPurchase(mode)) return { rows: [], adjusted: null };
+  if (stored) {
+    return {
+      rows: stored.rows.map((row) => ({
+        category: demoFinancialCategory(row.category_uuid),
+        cost_center: demoCostCenterOfFarm(row.cost_center_uuid, farmUuid),
+        percent: row.percent,
+        origin: 'adjusted',
+      })),
+      adjusted: { by: stored.by, at: stored.at },
+    };
+  }
+  const known = product ? DEMO_PRODUCTS[product] : undefined;
+  return {
+    rows: defaultApportionment(
+      mode,
+      {
+        operation: demoOperationDefaultCategory(operationUuid),
+        item: known ? { kind: 'product', category: demoFinancialCategory(known.category) } : null,
+      },
+      demoFarmDefaultCostCenter(farmUuid)
+    ),
+    adjusted: null,
+  };
+}
+
+/** Uma linha que recebe rateio ajustado: onde nasce o custo, o rateio atual e onde gravar. */
+interface ApportionmentTarget {
+  mode: LineCostMode;
+  current: ApportionmentRow[];
+  set: (value: DemoApportionment) => void;
+}
+
+/**
+ * Grava o rateio enviado pelo ordenador (`{ item_uuid, rows: [{ category_uuid, cost_center_uuid, percent }] }`):
+ * só linhas com custo na compra, categorias que existem, centros da fazenda e 100% por linha. Só marca
+ * "ajustado" a linha que mudou. Devolve a mensagem de erro, ou `null`.
+ */
+function saveApportionmentLines(
+  lines: unknown,
+  farmUuid: string,
+  targetOf: (itemUuid: string) => ApportionmentTarget | null,
+  by: Person
+): string | null {
+  const parsed: { target: ApportionmentTarget; rows: DemoApportionment['rows']; view: ApportionmentRow[] }[] = [];
+  for (const line of Array.isArray(lines) ? lines : []) {
+    const target = targetOf(String(line?.item_uuid ?? ''));
+    if (!target || !costInPurchase(target.mode)) return 'Esta linha não tem rateio na compra (item de armazém ou bonificação).';
+    const rows = (Array.isArray(line.rows) ? line.rows : []).map((row: Record<string, unknown>) => ({
+      category_uuid: String(row.category_uuid ?? ''),
+      cost_center_uuid: String(row.cost_center_uuid ?? ''),
+      percent: Number(row.percent) || 0,
+    }));
+    const view: ApportionmentRow[] = rows.map((row: DemoApportionment['rows'][number]) => ({
+      category: demoFinancialCategory(row.category_uuid),
+      cost_center: demoCostCenterOfFarm(row.cost_center_uuid, farmUuid),
+      percent: row.percent,
+      origin: 'adjusted',
+    }));
+    const check = checkApportionment(view);
+    if (check.error) {
+      return check.error === 'sum'
+        ? `O rateio de cada linha fecha 100% (a soma deu ${check.total}%).`
+        : 'Cada divisão do rateio precisa de categoria, centro de custo da fazenda e percentual.';
+    }
+    parsed.push({ target, rows, view });
+  }
+  if (parsed.length === 0) return 'Nada a ajustar.';
+  const at = new Date().toISOString();
+  parsed.forEach(({ target, rows, view }) => {
+    if (!sameApportionment(target.current, view)) target.set({ rows, by, at });
+  });
+  return null;
+}
+
+// -----------------------------------------------------------------------------
 // Dados de demonstração (02/12/2026). Cobrem:
 //   - 0012: nasceu Solicitação e já é Ordem (AgroNutri), com o filho 0012-2 (Campo Forte);
 //   - 0013 e 0014: viraram Cotação (Em análise); 0023: nasceu direto na Cotação;
 //   - 0015 (Simples) e 0022 (Completo, roteiro da aprovação): ainda na Solicitação;
 //   - 0016, 0017 e 0020: já são Ordem (passaram pela Cotação); 0029, 0030 e 0031: Ordens avulsas;
-//   - 0018 (recusada), 0019 (cancelada) e 0021 (ciência antes da cotação): dados antigos, na Solicitação.
+//   - 0018 (recusada), 0019 (cancelada) e 0021 (ciência antes da cotação): dados antigos, na Solicitação;
+//   - leva 2 (02/12): 0031 com linha sem armazém (rateio) e de armazém; 0024, Cotação de serviço
+//     aguardando a Ana (ordenadora de despesas), para o rateio ajustado na aprovação.
 // -----------------------------------------------------------------------------
 const PURCHASES: DemoPurchase[] = [
   {
@@ -582,7 +794,10 @@ const PURCHASES: DemoPurchase[] = [
       ],
       received: { 0: 20 },
       invoices: [
-        { uuid: 'demo-nf-12-1', issuer: 'AgroNutri Insumos Ltda', number: '77310', series: '1', issued_at: '2026-11-24', entered_at: '2026-11-25', value: 69600 },
+        {
+          uuid: 'demo-nf-12-1', issuer: 'AgroNutri Insumos Ltda', number: '77310', series: '1', issued_at: '2026-11-24', entered_at: '2026-11-25', value: 69600,
+          items: [{ index: 0, quantity: 20, unitPrice: 3480 }],
+        },
       ],
       payment: {
         condition: '30/60/90 dias da entrega',
@@ -838,7 +1053,10 @@ const PURCHASES: DemoPurchase[] = [
       items: [{ description: 'Frete rodoviário (t)', quantity: 600, unitPrice: 70, requestItemUuid: itemUuidOf(17, 0) }],
       received: { 0: 600 },
       invoices: [
-        { uuid: 'demo-nf-17-1', issuer: 'Transportes Rio Grande', number: '482117', series: '1', issued_at: '2026-10-16', entered_at: '2026-10-17', value: 42000 },
+        {
+          uuid: 'demo-nf-17-1', issuer: 'Transportes Rio Grande', number: '482117', series: '1', issued_at: '2026-10-16', entered_at: '2026-10-17', value: 42000,
+          items: [{ index: 0, quantity: 600, unitPrice: 70 }],
+        },
       ],
       payment: { condition: 'À vista na entrega', installments: installments([42000], '2026-10-17', 0, 1), expenses: NO_EXPENSES },
     },
@@ -1109,7 +1327,13 @@ const PURCHASES: DemoPurchase[] = [
       received: { 0: 4, 1: 4 },
       delivery: { freight_type: 'FOB', place: 'Retirada na TratorMaq (Uberlândia)', needs_unloading: false },
       invoices: [
-        { uuid: 'demo-nf-0029-1', issuer: 'TratorMaq Peças Agrícolas', number: '48213', series: '1', issued_at: '2026-11-20', entered_at: '2026-11-21', value: 1300 },
+        {
+          uuid: 'demo-nf-0029-1', issuer: 'TratorMaq Peças Agrícolas', number: '48213', series: '1', issued_at: '2026-11-20', entered_at: '2026-11-21', value: 1300,
+          items: [
+            { index: 0, quantity: 4, unitPrice: 180 },
+            { index: 1, quantity: 4, unitPrice: 145 },
+          ],
+        },
       ],
       items: [
         { description: 'Filtro de óleo do motor', product: 'Filtro JD RE504836', quantity: 4, unitPrice: 180 },
@@ -1162,6 +1386,8 @@ const PURCHASES: DemoPurchase[] = [
       ],
     },
   },
+  // Leva 2 (02/12/2026): linha SEM armazém (diesel consumido direto: custo na compra, com rateio) e linha
+  // de ARMAZÉM (óleo do estoque da oficina: custo na saída do estoque) na mesma Ordem.
   {
     n: 31,
     code: '0031',
@@ -1172,13 +1398,16 @@ const PURCHASES: DemoPurchase[] = [
     type: 'P',
     priority: 1,
     date: '2026-11-24',
-    description: 'Diesel S10 — tanque da Santa Rita',
+    description: 'Diesel S10 e óleo de motor — Santa Rita',
     justification: 'Ordem avulsa: compra recorrente do posto.',
     user: CARLOS,
     responsible: CARLOS,
     farm: SANTA_RITA,
     duration: '',
-    items: [{ description: 'Óleo diesel S10 (L)', quantity: 5000, amount: 31350, product: 'Diesel S10' }],
+    items: [
+      { description: 'Óleo diesel S10 (L)', quantity: 5000, amount: 31350, product: 'Diesel S10' },
+      { description: 'Óleo de motor 15W-40 (balde 20 L)', quantity: 4, amount: 1956, product: 'Óleo 15W-40' },
+    ],
     movements: [{ status: 6, user: CARLOS, at: '2026-11-24T08:00:00', elapsed: '', justify: 'Ordem avulsa, sem solicitação nem cotação.' }],
     profile: 'padrao',
     buyer: CARLOS,
@@ -1188,8 +1417,79 @@ const PURCHASES: DemoPurchase[] = [
       status: 6,
       forecast: '2026-11-29',
       delivery: { freight_type: 'CIF', place: 'Fazenda Santa Rita — tanque de combustível', carrier: 'Posto Estrada Real', needs_unloading: false },
-      payment: { condition: '28 dias da entrega', installments: installments([31350], '2026-12-27', 30), expenses: NO_EXPENSES },
-      items: [{ description: 'Óleo diesel S10 (L)', product: 'Diesel S10', quantity: 5000, unitPrice: 6.27 }],
+      payment: { condition: '28 dias da entrega', installments: installments([33306], '2026-12-27', 30), expenses: NO_EXPENSES },
+      items: [
+        { description: 'Óleo diesel S10 (L)', product: 'Diesel S10', quantity: 5000, unitPrice: 6.27 },
+        { description: 'Óleo de motor 15W-40 (balde 20 L)', product: 'Óleo 15W-40', quantity: 4, unitPrice: 489 },
+      ],
+    },
+  },
+  // Leva 2 (02/12/2026): Cotação DIRETA de serviço tomado na Boa Vista, já "Aguardando aprovação" da Ana
+  // (alçada Serviço tomado; ela é ordenadora de despesas): roteiro do rateio ajustado na aprovação. Aprovada,
+  // vira a Ordem 0024 (TratorMaq) com o rateio ajustado.
+  {
+    n: 24,
+    code: '0024',
+    stage: 'cotacao',
+    born: 'cotacao',
+    stages: [{ stage: 'cotacao', at: '2026-11-27T08:30:00', user: CARLOS }],
+    operation_uuid: DEMO_OPERATION.manutencaoTerceiros,
+    type: 'S',
+    priority: 1,
+    date: '2026-11-27',
+    description: 'Revisão do trator JD 6125J e da plantadeira — Boa Vista',
+    justification: 'Cotação direta do comprador: revisão antes do plantio.',
+    user: CARLOS,
+    responsible: CARLOS,
+    farm: BOA_VISTA,
+    duration: '',
+    items: [
+      { description: 'Revisão geral do motor — trator JD 6125J', quantity: 1, amount: 0 },
+      { description: 'Regulagem e troca de discos — plantadeira 12 linhas', quantity: 1, amount: 0 },
+    ],
+    movements: [
+      { status: 2, user: CARLOS, at: '2026-11-27T08:30:00', elapsed: '4d', justify: 'Cotação direta, sem solicitação.' },
+      {
+        status: 3, user: CARLOS, at: '2026-12-01T17:00:00', elapsed: '',
+        justify: 'Finalizada acima da aprovação automática: aguardando a alçada (1 aprovação(ões)).',
+      },
+    ],
+    quotations: [
+      {
+        provider: 'tratormaq', status: 3, total: 17400, discount: 0, date: '2026-11-28T10:00:00',
+        prices: [12800, 4600], freight: 0, deliveryDays: 5, payment: '30 dias',
+      },
+      {
+        provider: 'agrovale', status: 3, total: 18900, discount: 0, date: '2026-11-29T15:00:00',
+        prices: [13600, 5300], freight: 0, deliveryDays: 7, payment: '30 dias',
+      },
+    ],
+    profile: 'padrao',
+    buyer: CARLOS,
+    quote: {
+      stored: 'aguardando_aprovacao',
+      date: '2026-11-27',
+      deadline: '2026-11-30',
+      buyer: CARLOS,
+      approval: {
+        requested_at: '2026-12-01T17:00:00',
+        value: 17400,
+        operation_type: demoOperationTypeOf(DEMO_OPERATION.manutencaoTerceiros),
+        band: { from: null, to: null },
+        required: 1,
+        approver_uuids: [ANA.uuid],
+        excluded_uuids: [],
+        decisions: [],
+        orders: [
+          {
+            provider: 'tratormaq',
+            items: [
+              { index: 0, quantity: 1, unitPrice: 12800 },
+              { index: 1, quantity: 1, unitPrice: 4600 },
+            ],
+          },
+        ],
+      },
     },
   },
 ];
@@ -1660,7 +1960,10 @@ const solicitationActions: MockRoute[] = [
 
 // ---- Etapa Cotação → Ordem: finalizar e dividir por fornecedor -------------------------------------
 
-/** Linhas da Ordem a partir das escolhas (itens do objeto com o preço cotado). */
+/**
+ * Linhas da Ordem a partir das escolhas (itens do objeto com o preço cotado). 02/12/2026: o rateio ajustado
+ * na aprovação da Cotação segue para a linha da Ordem (herança entre as etapas, ESP-30, regra 6).
+ */
 function orderItemsOf(o: DemoPurchase, award: DemoAward): DemoPurchaseOrderItem[] {
   return award.items.map((row) => {
     const item = o.items[row.index];
@@ -1670,6 +1973,7 @@ function orderItemsOf(o: DemoPurchase, award: DemoAward): DemoPurchaseOrderItem[
       quantity: row.quantity,
       unitPrice: row.unitPrice,
       requestItemUuid: itemUuidOf(o.n, row.index),
+      apportionment: item.apportionment,
     };
   });
 }
@@ -1906,6 +2210,36 @@ function quotationApproval(quote: DemoQuoteStage) {
   };
 }
 
+/**
+ * 02/12/2026 (leva 2): as linhas da Cotação com o rateio, enquanto há rodada (ciência ou aprovação) — os
+ * itens escolhidos ao finalizar, com o valor escolhido. Só o item sem armazém e o serviço têm rateio; o
+ * ordenador de despesas na vez pode ajustar antes de aprovar, e o ajuste segue para a Ordem.
+ */
+function quotationCostLines(o: DemoPurchase) {
+  const round = o.quote?.approval;
+  if (!round || o.stage !== 'cotacao') return [];
+  const totals = new Map<number, number>();
+  round.orders.forEach((award) =>
+    award.items.forEach((row) => totals.set(row.index, (totals.get(row.index) ?? 0) + row.quantity * row.unitPrice))
+  );
+  return [...totals.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([index, total]) => {
+      const item = o.items[index];
+      const mode = itemCostMode(o.operation_uuid, item.product);
+      const view = itemApportionment(mode, o.operation_uuid, item.product, o.farm.uuid, item.apportionment);
+      return {
+        uuid: itemUuidOf(o.n, index),
+        name: item.product ?? item.description,
+        operation: demoOperationRef(o.operation_uuid),
+        total: round2(total),
+        cost_mode: mode,
+        apportionment: view.rows,
+        adjusted: view.adjusted,
+      };
+    });
+}
+
 /** Aplica a situação nova; com "finalizada", o objeto muda para a etapa Ordem com a rodada. */
 function moveTo(o: DemoPurchase, next: ReturnType<typeof nextApprovalStatus>, user: Person) {
   const quote = o.quote;
@@ -2028,14 +2362,55 @@ function purchaseOrderSummary(o: OrderedPurchase) {
   };
 }
 
+const poItemUuid = (o: OrderedPurchase, index: number) => `${uuidOf(o.n)}-it${index}`;
+const poItemName = (item: DemoPurchaseOrderItem) => item.product ?? item.description;
+
+/** 02/12/2026 (leva 2): onde nasce o custo de cada linha da Ordem. */
+const poCostMode = (o: OrderedPurchase, item: DemoPurchaseOrderItem) => itemCostMode(poItemOperation(o, item), item.product);
+
+/** Linhas da Ordem para "Vincular nota" e "Conferência física" (regras de `purchaseOrderReceiving.ts`). */
+function poReceivingLines(o: OrderedPurchase): (ReceivingLine & { cost_mode: LineCostMode })[] {
+  return o.order.items.map((item, index) => ({
+    uuid: poItemUuid(o, index),
+    product: poItemName(item),
+    operation_uuid: poItemOperation(o, item),
+    quantity: item.quantity,
+    received_quantity: poReceived(o, index),
+    cancelled: poCancelled(o, index),
+    unit_price: item.unitPrice,
+    generates_financial: demoOperationGeneratesFinancial(poItemOperation(o, item)),
+    cost_mode: poCostMode(o, item),
+  }));
+}
+
+/** Nota como a tela lê (com os itens vinculados: linha, quantidade e preço da nota). */
+const invoiceView = (o: OrderedPurchase, nf: DemoInvoice) => ({
+  uuid: nf.uuid,
+  issuer: nf.issuer,
+  number: nf.number,
+  series: nf.series,
+  issued_at: nf.issued_at,
+  entered_at: nf.entered_at,
+  value: nf.value,
+  items: (nf.items ?? []).map((row) => ({
+    item_uuid: poItemUuid(o, row.index),
+    name: o.order.items[row.index] ? poItemName(o.order.items[row.index]) : '—',
+    quantity: row.quantity,
+    unit_price: row.unitPrice,
+  })),
+});
+
 function purchaseOrderDetail(o: OrderedPurchase) {
   const round = poStatus(o) === STANDALONE_ORDER_STATUS.awaitingApproval ? o.order.approval : undefined;
   const delivery = o.order.delivery ?? o.delivery;
+  const pending = round?.reason === 'invoice' ? o.order.pendingInvoice : undefined;
   return {
     ...purchaseOrderSummary(o),
-    // 02/12/2026 (decisão do dono): rodada de aprovação da avulsa, histórico e motivo da recusa.
+    // 02/12/2026 (decisão do dono): rodada de aprovação da avulsa, histórico e motivo da recusa. Leva 2:
+    // a rodada também nasce da nota com preço acima da tolerância (`reason: 'invoice'`).
     approval: round
       ? {
+          reason: round.reason ?? 'creation',
           requested_at: round.requested_at,
           value: round.value,
           operation_type: round.operation_type,
@@ -2052,27 +2427,103 @@ function purchaseOrderDetail(o: OrderedPurchase) {
     provider_contact: { email: PROVIDERS[o.order.provider].email, phone: PROVIDERS[o.order.provider].cellphone },
     delivery: delivery ? { ...delivery, carrier: delivery.carrier ?? null, note: delivery.note ?? null } : null,
     payment: o.order.payment ?? null,
-    invoices: o.order.invoices ?? [],
-    items: o.order.items.map((item, index) => ({
-      uuid: `${uuidOf(o.n)}-it${index}`,
-      description: item.description,
-      product: item.product ?? null,
-      quantity: item.quantity,
-      unit_price: item.unitPrice,
-      total: item.quantity * item.unitPrice,
-      received_quantity: poReceived(o, index),
-      cancelled: poCancelled(o, index),
-      request_item_uuid: item.requestItemUuid ?? null,
-      // Onda 5 (02/12): Operação da linha e se ela gera financeiro (bonificação não gera).
-      operation: demoOperationRef(poItemOperation(o, item)),
-      generates_financial: demoOperationGeneratesFinancial(poItemOperation(o, item)),
+    invoices: (o.order.invoices ?? []).map((nf) => invoiceView(o, nf)),
+    // Leva 2 (02/12/2026): a nota que espera a alçada por divergência de preço.
+    pending_invoice: pending
+      ? {
+          number: pending.record.number,
+          series: pending.record.series,
+          issued_at: pending.record.issued_at,
+          value: pending.record.value,
+          divergences: pending.divergences.map((d) => ({
+            item_uuid: poItemUuid(o, d.index),
+            name: poItemName(o.order.items[d.index]),
+            order_price: d.orderPrice,
+            invoice_price: d.invoicePrice,
+            diff_percent: d.diffPercent,
+          })),
+        }
+      : null,
+    conferences: (o.order.conferences ?? []).map((c) => ({
+      uuid: c.uuid,
+      checked_at: c.at,
+      checked_by: c.by,
+      note: c.note ?? null,
+      items: c.items.map((row) => ({
+        item_uuid: poItemUuid(o, row.index),
+        name: poItemName(o.order.items[row.index]),
+        quantity: row.quantity,
+        concluded: row.concluded,
+      })),
     })),
+    items: o.order.items.map((item, index) => {
+      // Leva 2 (02/12/2026): onde nasce o custo e o rateio (só item sem armazém e serviço).
+      const mode = poCostMode(o, item);
+      const cost = itemApportionment(mode, poItemOperation(o, item), item.product, o.farm.uuid, item.apportionment);
+      return {
+        uuid: poItemUuid(o, index),
+        description: item.description,
+        product: item.product ?? null,
+        quantity: item.quantity,
+        unit_price: item.unitPrice,
+        total: round2(item.quantity * item.unitPrice),
+        received_quantity: poReceived(o, index),
+        cancelled: poCancelled(o, index),
+        request_item_uuid: item.requestItemUuid ?? null,
+        // Onda 5 (02/12): Operação da linha e se ela gera financeiro (bonificação não gera).
+        operation: demoOperationRef(poItemOperation(o, item)),
+        generates_financial: demoOperationGeneratesFinancial(poItemOperation(o, item)),
+        cost_mode: mode,
+        apportionment: cost.rows,
+        apportionment_adjusted: cost.adjusted,
+      };
+    }),
     stage_history: stageHistoryOf(o),
   };
 }
 
 const poItemIndex = (o: OrderedPurchase, itemUuid: string) =>
-  o.order.items.findIndex((_, index) => `${uuidOf(o.n)}-it${index}` === itemUuid);
+  o.order.items.findIndex((_, index) => poItemUuid(o, index) === itemUuid);
+
+/** Soma `receive` (por uuid da linha) ao recebido; a Ordem fica efetuada e, sem saldo, recebida (8). */
+function receiveOnOrder(o: OrderedPurchase, receive: Record<string, number>) {
+  const received = { ...(o.order.received ?? {}) };
+  Object.entries(receive).forEach(([itemUuid, quantity]) => {
+    const index = poItemIndex(o, itemUuid);
+    if (index < 0 || !(quantity > 0)) return;
+    received[index] = Math.min(o.order.items[index].quantity, (received[index] ?? 0) + quantity);
+  });
+  o.order.received = received;
+  if (poStatus(o) === 6 && Object.values(receive).some((quantity) => quantity > 0)) o.order.status = 7;
+  settlePurchaseOrder(o);
+}
+
+/** Vincula a nota: grava o vínculo nota × linha e baixa o saldo ("Parcialmente recebida" enquanto houver). */
+function linkInvoiceOnOrder(o: OrderedPurchase, record: DemoInvoice, user: Person) {
+  const receive = Object.fromEntries((record.items ?? []).map((row) => [poItemUuid(o, row.index), 0]));
+  (record.items ?? []).forEach((row) => {
+    receive[poItemUuid(o, row.index)] += row.quantity;
+  });
+  o.order.invoices = [...(o.order.invoices ?? []), record];
+  o.nfe = record.number;
+  receiveOnOrder(o, receive);
+  o.movements.push({
+    status: o.order.status,
+    user,
+    at: new Date().toISOString(),
+    elapsed: '',
+    justify: `NF ${record.number} vinculada${o.order.status === 8 ? '; recebimento concluído.' : '; recebimento parcial.'}`,
+  });
+}
+
+/** Motivos de bloqueio do "Vincular nota" (o servidor confere de novo o que a tela mostrou). */
+const INVOICE_BLOCK_MESSAGE: Record<InvoiceBlockReason, string> = {
+  supplier: 'Fornecedor da nota diferente do da ordem: não dá para vincular.',
+  duplicate: 'Esta nota (número e série) já está vinculada à ordem.',
+  unmatched: 'Item da nota sem linha de mesmo produto e operação na ordem.',
+  overBalance: 'Item da nota acima do saldo da linha.',
+  empty: 'Informe a quantidade de ao menos um item da nota.',
+};
 
 /** Sem saldo (tudo recebido ou cancelado) e algo recebido ⇒ Compra Recebida (8). */
 function settlePurchaseOrder(o: OrderedPurchase) {
@@ -2140,6 +2591,29 @@ function decideStandaloneApproval(o: OrderedPurchase, userUuid: string, decision
   round.decisions.push(entry);
   state.approvalLog = [...(state.approvalLog ?? []), entry];
   const progress = approvalProgress(round.decisions, round.required);
+  // Leva 2 (02/12/2026): a rodada da divergência de preço da nota. Completa, a nota é vinculada (o saldo
+  // baixa); recusada, a nota NÃO é vinculada. Nos dois casos a Ordem volta à situação de antes (a compra).
+  if (round.reason === 'invoice') {
+    if (!progress.rejected && !progress.complete) return true;
+    const pending = state.pendingInvoice;
+    state.status = state.previousStatus ?? 6;
+    state.approval = undefined;
+    state.pendingInvoice = undefined;
+    state.previousStatus = undefined;
+    const by = personRef(userUuid);
+    if (progress.rejected) {
+      o.movements.push({
+        status: state.status,
+        user: by,
+        at: entry.at,
+        elapsed: '',
+        justify: `Divergência de preço recusada na alçada: nota ${pending?.record.number ?? ''} não vinculada. ${note ?? ''}`.trim(),
+      });
+    } else if (pending) {
+      linkInvoiceOnOrder(o, pending.record, by);
+    }
+    return true;
+  }
   const next = nextStandaloneOrderStatus(
     poStatus(o),
     progress.rejected ? { type: 'reject' } : { type: 'approve', complete: progress.complete }
@@ -2186,6 +2660,8 @@ const purchaseOrderRoutes: MockRoute[] = [
       body: {
         providers: Object.values(PROVIDERS).map((p) => ({ uuid: p.uuid, name: p.name })),
         farms: FARMS,
+        // Leva 2 (02/12/2026): quem pode ser o "Conferido por" da conferência física.
+        people: Object.values(DEMO_PEOPLE),
       },
     }),
   },
@@ -2217,6 +2693,9 @@ const purchaseOrderRoutes: MockRoute[] = [
       const items: DemoPurchaseOrderItem[] = (input.items ?? []).map(
         (item: { description: string; quantity: number; unit_price: number; operation_uuid?: string | null }) => ({
           description: String(item.description),
+          // Leva 2 (02/12/2026): a descrição com o nome exato de um produto de demonstração vira o produto
+          // (armazém ou não); senão, vale o "movimenta estoque" do Tipo da operação (premissa).
+          product: catalogProduct(String(item.description)),
           quantity: Number(item.quantity),
           unitPrice: Number(item.unit_price) || 0,
           operation_uuid: item.operation_uuid && item.operation_uuid !== operationUuid ? item.operation_uuid : null,
@@ -2240,7 +2719,12 @@ const purchaseOrderRoutes: MockRoute[] = [
         responsible: ME,
         farm,
         duration: '',
-        items: items.map((item) => ({ description: item.description, quantity: item.quantity, amount: round2(item.quantity * item.unitPrice) })),
+        items: items.map((item) => ({
+          description: item.description,
+          product: item.product,
+          quantity: item.quantity,
+          amount: round2(item.quantity * item.unitPrice),
+        })),
         movements: [],
         profile: purchaseParameters.flow().profile,
         buyer: ME,
@@ -2283,6 +2767,7 @@ const purchaseOrderRoutes: MockRoute[] = [
       if (decision.route === 'auto') o.order.autoApproved = { value, at: now };
       if (decision.route === 'approval') {
         o.order.approval = {
+          reason: 'creation',
           requested_at: now,
           value,
           operation_type: demoOperationTypeOf(operationUuid),
@@ -2334,40 +2819,245 @@ const purchaseOrderRoutes: MockRoute[] = [
   orderAction('forecast', (o, body) => {
     o.order.forecast = String(body.date ?? '') || undefined;
   }),
-  // Recebimento (parcial ou total) com a NF: soma ao recebido POR LINHA (compra e bonificação separadas,
-  // Onda 5), liga a NF e, sem saldo em nenhuma linha, conclui; senão fica "Parcialmente recebida".
-  orderAction('receipt', (o, body) => {
-    const invoice = body.invoice ?? {};
-    const received = { ...(o.order.received ?? {}) };
-    (body.items ?? []).forEach((row: { item_uuid: string; quantity: number }) => {
-      const index = poItemIndex(o, row.item_uuid);
-      if (index < 0) return;
-      received[index] = Math.min(o.order.items[index].quantity, (received[index] ?? 0) + Number(row.quantity || 0));
-    });
-    o.order.received = received;
-    o.order.invoices = [
-      ...(o.order.invoices ?? []),
-      {
+  // ~~"receipt" (Registrar recebimento: NF + quantidades, baixava o saldo)~~ — decisões do dono de 02/12/2026
+  // (leva 2): o saldo só baixa pela NOTA VINCULADA e a chegada física virou a CONFERÊNCIA.
+  //
+  // "Vincular nota": `{ invoice: { number, series, issued_at, provider_uuid }, items: [{ product, operation_uuid,
+  // quantity, unit_price }] }`. Casa item a item (produto + operação; compra e bonificação separadas) com
+  // `matchInvoice`: fornecedor diferente, nota repetida, item sem linha ou acima do saldo → 422. Preço acima
+  // da tolerância → a Ordem vai para a ALÇADA (premissa: sempre, sem a aprovação automática) com o valor da
+  // Ordem pelos preços da nota; o saldo só baixa quando aprovada. Senão, vincula e baixa na hora.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/purchase-orders\/([^/]+)\/link-invoice$/,
+    handler: ({ match, body }) => {
+      const o = byUuid(match[1]);
+      if (!o || !hasOrder(o)) return { status: 404, body: null };
+      if (![6, 7].includes(poStatus(o))) {
+        return { status: 422, body: null, asError: true, message: 'A ordem não está aguardando entrega.' };
+      }
+      const input = parseBody(body);
+      const invoice = input.invoice ?? {};
+      const number = String(invoice.number ?? '').trim();
+      const series = String(invoice.series ?? '').trim() || '1';
+      if (!number) return { status: 422, body: null, asError: true, message: 'Informe o número da nota.' };
+      const items = (Array.isArray(input.items) ? input.items : []).map((item: Record<string, unknown>, index: number) => ({
+        key: String(index),
+        product: String(item.product ?? ''),
+        operation_uuid: item.operation_uuid ? String(item.operation_uuid) : null,
+        quantity: Number(item.quantity) || 0,
+        unit_price: Number(item.unit_price) || 0,
+      }));
+      const lines = poReceivingLines(o);
+      const result = matchInvoice({
+        order_provider_uuid: PROVIDERS[o.order.provider].uuid,
+        invoice_provider_uuid: invoice.provider_uuid ? String(invoice.provider_uuid) : null,
+        invoice_number: number,
+        invoice_series: series,
+        existing: (o.order.invoices ?? []).map((nf) => ({ number: nf.number, series: nf.series })),
+        items,
+        lines,
+      });
+      if (result.block_reason) {
+        return { status: 422, body: null, asError: true, message: INVOICE_BLOCK_MESSAGE[result.block_reason] };
+      }
+      const issuerKey = providerKeyOf(invoice.provider_uuid) ?? o.order.provider;
+      const record: DemoInvoice = {
         uuid: `demo-nf-${o.n}-${(o.order.invoices?.length ?? 0) + 1}`,
-        issuer: PROVIDERS[o.order.provider].name,
-        number: String(invoice.number ?? ''),
-        series: String(invoice.series ?? '1'),
-        issued_at: String(invoice.issued_at ?? new Date().toISOString().slice(0, 10)),
+        issuer: PROVIDERS[issuerKey].name,
+        number,
+        series,
+        issued_at: String(invoice.issued_at || new Date().toISOString().slice(0, 10)),
         entered_at: new Date().toISOString().slice(0, 10),
-        value: Number(invoice.value ?? 0),
-      },
-    ];
-    o.nfe = String(invoice.number ?? o.nfe ?? '');
-    if (poStatus(o) === 6) o.order.status = 7;
-    settlePurchaseOrder(o);
-    o.movements.push({
-      status: o.order.status,
-      user: ME,
-      at: new Date().toISOString(),
-      elapsed: '',
-      justify: `NF ${invoice.number ?? ''} registrada${o.order.status === 8 ? '; recebimento concluído.' : '; recebimento parcial.'}`,
-    });
-  }),
+        value: result.value,
+        items: items.flatMap((item: (typeof items)[number], index: number) => {
+          const row = result.rows[index];
+          if (!row.line || row.status === 'empty') return [];
+          return [{ index: poItemIndex(o, row.line.uuid), quantity: item.quantity, unitPrice: item.unit_price }];
+        }),
+      };
+      if (!result.needs_approval) {
+        linkInvoiceOnOrder(o, record, ME);
+        return { body: purchaseOrderDetail(o) };
+      }
+      // Divergência de preço: a alçada do tipo de operação da Ordem, pelo total financeiro com os preços da
+      // nota nas linhas que vieram nela (premissa), sem a aprovação automática e em qualquer perfil.
+      const notePrice = new Map<string, number>();
+      result.rows.forEach((row, index) => {
+        if (row.line && row.status !== 'empty') notePrice.set(row.line.uuid, items[index].unit_price);
+      });
+      const value = round2(
+        lines
+          .filter((line) => lineIsFinancial(line))
+          .reduce((sum, line) => sum + line.quantity * (notePrice.get(line.uuid) ?? line.unit_price), 0)
+      );
+      const flow = purchaseParameters.flow();
+      const decision = finishDecision({
+        ...standaloneDecisionInput(value, o.operation_uuid, o.farm.uuid),
+        profile: 'padrao',
+        auto: { ...flow.auto_approval, value: 0 },
+      });
+      if (decision.route !== 'approval') {
+        return {
+          status: 422,
+          body: null,
+          asError: true,
+          message:
+            decision.route === 'noRule'
+              ? 'Divergência de preço sem alçada para o tipo de operação da ordem: cadastre a alçada ou peça a nota com o preço combinado.'
+              : `Divergência de preço sem aprovador da alçada na ${o.farm.description}: ajuste a alçada ou peça a nota com o preço combinado.`,
+        };
+      }
+      const now = new Date().toISOString();
+      o.order.previousStatus = poStatus(o);
+      o.order.status = STANDALONE_ORDER_STATUS.awaitingApproval;
+      o.order.approval = {
+        reason: 'invoice',
+        requested_at: now,
+        value,
+        operation_type: demoOperationTypeOf(o.operation_uuid),
+        band: standaloneBand(o.operation_uuid, decision.tierIndex) ?? { from: null, to: null },
+        required: decision.required,
+        approver_uuids: decision.approver_uuids,
+        excluded_uuids: decision.excluded_uuids,
+        decisions: [],
+      };
+      o.order.pendingInvoice = {
+        record,
+        divergences: result.rows.flatMap((row, index) =>
+          row.line && row.status === 'priceAbove'
+            ? [
+                {
+                  index: poItemIndex(o, row.line.uuid),
+                  orderPrice: row.line.unit_price,
+                  invoicePrice: items[index].unit_price,
+                  diffPercent: row.price_diff_percent ?? 0,
+                },
+              ]
+            : []
+        ),
+      };
+      o.movements.push({
+        status: STANDALONE_ORDER_STATUS.awaitingApproval,
+        user: ME,
+        at: now,
+        elapsed: '',
+        justify: `NF ${number} com preço acima da tolerância: aguardando a alçada (${decision.required} aprovação(ões)).`,
+      });
+      return { body: purchaseOrderDetail(o) };
+    },
+  },
+  // "Conferência física": `{ checked_by_uuid, checked_at, note, items: [{ item_uuid, quantity, concludes }] }`.
+  // Registra a chegada SEM mexer no saldo; premissa: a linha de serviço marcada "concluir" (serviço sem nota)
+  // baixa o saldo dela.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/purchase-orders\/([^/]+)\/conference$/,
+    handler: ({ match, body }) => {
+      const o = byUuid(match[1]);
+      if (!o || !hasOrder(o)) return { status: 404, body: null };
+      if (![6, 7].includes(poStatus(o))) {
+        return { status: 422, body: null, asError: true, message: 'A ordem não está aguardando entrega.' };
+      }
+      const input = parseBody(body);
+      const lines = poReceivingLines(o);
+      const items = (Array.isArray(input.items) ? input.items : []).map((item: Record<string, unknown>) => ({
+        item_uuid: String(item.item_uuid ?? ''),
+        quantity: Number(item.quantity) || 0,
+        concludes: !!item.concludes,
+      }));
+      const checkedBy = input.checked_by_uuid ? String(input.checked_by_uuid) : null;
+      const checkedAt = String(input.checked_at ?? '');
+      const error = validateConference({ checked_by_uuid: checkedBy, checked_at: checkedAt, items }, lines);
+      if (error) {
+        const message = {
+          person: 'Escolha quem conferiu.',
+          date: 'Informe a data da conferência.',
+          items: 'Informe a quantidade de ao menos um item.',
+          overBalance: 'O serviço concluído não pode passar do saldo da linha.',
+        }[error];
+        return { status: 422, body: null, asError: true, message };
+      }
+      const receive = conferenceReceipt(lines, items);
+      const by = personRef(checkedBy as string);
+      o.order.conferences = [
+        ...(o.order.conferences ?? []),
+        {
+          uuid: `demo-conf-${o.n}-${(o.order.conferences?.length ?? 0) + 1}`,
+          at: checkedAt,
+          by,
+          note: String(input.note ?? '').trim() || undefined,
+          items: items
+            .filter((item: (typeof items)[number]) => item.quantity > 0)
+            .map((item: (typeof items)[number]) => ({
+              index: poItemIndex(o, item.item_uuid),
+              quantity: item.quantity,
+              concluded: !!receive[item.item_uuid],
+            }))
+            .filter((row: { index: number }) => row.index >= 0),
+        },
+      ];
+      const concluded = Object.keys(receive).length > 0;
+      if (concluded) receiveOnOrder(o, receive);
+      o.movements.push({
+        status: o.order.status,
+        user: by,
+        at: new Date().toISOString(),
+        elapsed: '',
+        justify: concluded
+          ? 'Conferência física: serviço sem nota concluído pela conferência.'
+          : 'Conferência física registrada (o saldo não muda; quem baixa é a nota vinculada).',
+      });
+      return { body: purchaseOrderDetail(o) };
+    },
+  },
+  // Rateio ajustado na aprovação (ESP-30, regra 7): `{ approver_uuid, lines: [{ item_uuid, rows }] }`. Só o
+  // ordenador de despesas NA VEZ da rodada da Ordem (avulsa ou divergência de nota).
+  {
+    method: 'post',
+    pattern: /^\/prototype\/purchase-orders\/([^/]+)\/apportionment$/,
+    handler: ({ match, body }) => {
+      const o = byUuid(match[1]);
+      if (!o || !hasOrder(o)) return { status: 404, body: null };
+      const input = parseBody(body);
+      const approverUuid = String(input.approver_uuid ?? '');
+      const round = o.order.approval;
+      const approvers = purchaseParameters.approvers();
+      const inTurn =
+        poStatus(o) === STANDALONE_ORDER_STATUS.awaitingApproval && !!round && canDecideApprovalNow(round, approvers, approverUuid);
+      if (!canAdjustApportionment(approvers.find((a) => a.user_uuid === approverUuid), inTurn)) {
+        return { status: 422, body: null, asError: true, message: 'Só o ordenador de despesas na vez ajusta o rateio.' };
+      }
+      const by = personRef(approverUuid);
+      const error = saveApportionmentLines(
+        input.lines,
+        o.farm.uuid,
+        (itemUuid) => {
+          const index = poItemIndex(o, itemUuid);
+          if (index < 0) return null;
+          const item = o.order.items[index];
+          const mode = poCostMode(o, item);
+          return {
+            mode,
+            current: itemApportionment(mode, poItemOperation(o, item), item.product, o.farm.uuid, item.apportionment).rows,
+            set: (value) => {
+              item.apportionment = value;
+            },
+          };
+        },
+        by
+      );
+      if (error) return { status: 422, body: null, asError: true, message: error };
+      o.movements.push({
+        status: poStatus(o),
+        user: by,
+        at: new Date().toISOString(),
+        elapsed: '',
+        justify: 'Rateio do custo ajustado pelo ordenador de despesas na aprovação.',
+      });
+      return { body: purchaseOrderDetail(o) };
+    },
+  },
   // Cancelar saldo: o que falta deixa de ser esperado.
   orderAction('cancel-balance', (o, body) => {
     o.order.cancelled = o.order.items
@@ -2440,6 +3130,8 @@ function quotationDetail(o: DemoPurchase) {
     // Onda 6 (02/12): faixa de cotação, alçada e a rodada de aprovação (só enquanto pode finalizar).
     parameters: open ? quotationParameters(o) : undefined,
     ...quotationApproval(quote),
+    // Leva 2 (02/12/2026): as linhas escolhidas com o rateio (só enquanto há rodada).
+    cost_lines: quotationCostLines(o),
     items: o.items.map((item, index) => ({
       uuid: itemUuidOf(o.n, index),
       product: item.product ?? null,
@@ -2632,6 +3324,57 @@ const quotationEntityRoutes: MockRoute[] = [
       },
     })
   ),
+  // Leva 2 (02/12/2026): rateio ajustado na aprovação da Cotação (ESP-30, regra 7) —
+  // `{ approver_uuid, lines: [{ item_uuid, rows }] }`; só o ordenador de despesas NA VEZ. Segue para a Ordem.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/quotations\/([^/]+)\/apportionment$/,
+    handler: ({ match, body }) => {
+      const o = quotationByUuid(match[1]);
+      if (!o || !o.quote) return { status: 404, body: null };
+      const input = parseBody(body);
+      const approverUuid = String(input.approver_uuid ?? '');
+      const round = o.quote.approval;
+      const approvers = purchaseParameters.approvers();
+      const inTurn =
+        o.stage === 'cotacao' &&
+        o.quote.stored === 'aguardando_aprovacao' &&
+        !!round &&
+        canDecideApprovalNow(round, approvers, approverUuid);
+      if (!canAdjustApportionment(approvers.find((a) => a.user_uuid === approverUuid), inTurn)) {
+        return { status: 422, body: null, asError: true, message: 'Só o ordenador de despesas na vez ajusta o rateio.' };
+      }
+      const chosen = new Set((round?.orders ?? []).flatMap((award) => award.items.map((row) => row.index)));
+      const by = personRef(approverUuid);
+      const error = saveApportionmentLines(
+        input.lines,
+        o.farm.uuid,
+        (itemUuid) => {
+          const index = o.items.findIndex((_, i) => itemUuidOf(o.n, i) === itemUuid);
+          if (index < 0 || !chosen.has(index)) return null;
+          const item = o.items[index];
+          const mode = itemCostMode(o.operation_uuid, item.product);
+          return {
+            mode,
+            current: itemApportionment(mode, o.operation_uuid, item.product, o.farm.uuid, item.apportionment).rows,
+            set: (value) => {
+              item.apportionment = value;
+            },
+          };
+        },
+        by
+      );
+      if (error) return { status: 422, body: null, asError: true, message: error };
+      o.movements.push({
+        status: 3,
+        user: by,
+        at: new Date().toISOString(),
+        elapsed: '',
+        justify: 'Rateio do custo ajustado pelo ordenador de despesas na aprovação.',
+      });
+      return { body: quotationDetail(o) };
+    },
+  },
   // 02/12 (fusão com Autorizadores): ciência do encarregado do solicitante (`acknowledge`) ou devolução
   // com motivo (`return`): `{ supervisor_uuid, note? }`.
   ...(['acknowledge', 'return'] as const).map(

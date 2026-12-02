@@ -1,6 +1,6 @@
 # Cotação de compra (tela própria)
 
-Atualizado em 02/12/2026 · Status: protótipo (não portar) + proposta para a API
+Atualizado em 02/12/2026 (leva 2 da Ordem: rateio na aprovação) · Status: protótipo (não portar) + proposta para a API
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano; esta é a Onda 4),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (Solicitação e Ordem),
@@ -62,6 +62,13 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - **02/12 — Vez de aprovar:** a 1ª aprovação é de um aprovador liberado da faixa (quem é encarregado de outro aprovador
   da faixa espera por ele); com 2 ou mais, a 2ª é do encarregado de quem aprovou primeiro (mesmo fora da faixa; se ele
   não controla a fazenda, aviso sem bloquear), e assim por diante.
+- **02/12/2026 (dono, leva 2 da Ordem) — Rateio do custo na aprovação:** com a Cotação "Aguardando aprovação", aparece o
+  **rateio** dos itens escolhidos — só o item **sem armazém** e o **serviço** (o item de armazém vira custo na saída do
+  estoque), nascido da categoria padrão da Operação (ou do produto) e do **centro de custo padrão da fazenda**, com a
+  classificação e a conta em leitura. Quem está **na vez** e é **ordenador de despesas** ajusta antes de aprovar
+  ("Ajustar rateio"); os demais veem em leitura. O ajuste **segue para a Ordem** (e para os filhos). Regras e premissas
+  (PR-1 a PR-10) em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md)
+  ("Custo, rateio e saldo da Ordem").
 - **Premissa (02/12, Onda 5) — Cancelar cotação:** só enquanto não Finalizada (Aberta ou Em análise), com
   justificativa obrigatória; a Cotação fica Cancelada, não gera Ordens e não volta (sem "reabrir" no protótipo). ~~A
   Solicitação de origem continua "Convertida em cotação".~~ 02/12/2026: o pedido cancelado fica na etapa Cotação
@@ -171,6 +178,12 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - Rotas simuladas: `POST /prototype/quotations/{uuid}/approve` e `/reject` (`{ approver_uuid, note }`; 02/12: fora da
   vez, 422); 02/12: `/acknowledge` e `/return` (`{ supervisor_uuid, note }`); o detalhe traz `parameters` (+ `science`
   e `approval.excluded`), `approval`, `science`, `science_skipped` e `approval_log`.
+- **02/12/2026 (leva 2 da Ordem) — rateio na aprovação:** embaixo do painel da rodada, a seção **"Rateio do custo"**
+  (leitura) com os itens escolhidos que viram custo na compra; na linha de quem está na vez e é ordenador de despesas,
+  **"Ajustar rateio"** abre o editor (`OrdensCompra/prototype/CostApportionmentPanel.tsx`, o mesmo da Ordem), e o painel
+  diz quem pode ajustar. O ajuste fica nos itens do pedido e vai para as linhas da Ordem ao finalizar. Rota simulada
+  `POST /prototype/quotations/{uuid}/apportionment` (`{ approver_uuid, lines }`; só o ordenador na vez, 100% por linha);
+  o detalhe traz `cost_lines`. Arquivo: `QuotationApprovalPanel.tsx` (`QuotationApprovalRound`).
 
 ### Na Solicitação
 
@@ -227,6 +240,9 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - **0013** — veio da Solicitação (semente de soja), Em análise, 2 de 2 respostas com preço por item.
 - **0014** — veio da Solicitação (diesel), Em análise, 1 de 3.
 - **0023** — direta (lubrificantes e graxa da Boa Vista), Em análise, 2 de 3 (um item sem estoque no Posto).
+- **0024** (02/12/2026, leva 2) — direta, serviço tomado na Boa Vista (revisão do trator e da plantadeira, R$
+  17.400,00), **Aguardando aprovação** da Ana (alçada Serviço tomado; ordenadora de despesas): roteiro do rateio
+  ajustado na aprovação; aprovada, vira a Ordem 0024 (TratorMaq).
 - **0012** — já passou pela Cotação (Finalizada, aprovada por João e Marina) e é a Ordem 0012 (AgroNutri), com o filho
   0012-2 (Campo Forte); a Cotação dela abre para leitura com o aviso da etapa atual.
 - A **0022** continua na Solicitação (com as respostas que o comprador já pediu) para o roteiro; a **0015** (perfil
@@ -238,7 +254,8 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 ## Como validar
 
 1. Menu Suprimentos: Solicitações de compra, **Cotações**, Ordens de compra e Parametrizações (Onda 6).
-2. **Cotações** (02/12: só a etapa Cotação, códigos do pedido): em "Em andamento" aparecem 0023, 0014 e 0013;
+2. **Cotações** (02/12: só a etapa Cotação, códigos do pedido): em "Em andamento" aparecem ~~0023, 0014 e 0013~~
+   0024, 0023, 0014 e 0013 (leva 2, 02/12);
    "Canceladas" vazia (~~"Finalizadas" mostra a COT-0001~~ — a finalizada já é Ordem); origem "Diretas" só a 0023; a
    busca "lubrificantes" acha a 0023.
 3. **Fluxo 1:** Solicitação **0022** → "Aceitar e cotar" (5 fornecedores já marcados; a Operação "Compra de sementes"
@@ -286,6 +303,12 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
     com o motivo no histórico. ~~"Aprovar como Marina Duarte" (1 de 2) → "Aprovar como João Batista Lima"~~ (Padrão, 2 de
     2). Conferido no navegador em 02/12 (roteiro, recálculo, devolver e a variante do Carlos).
 15. Testes: `npx vitest run src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao/prototype src/pages/Administrativo/OrdensCompra`.
+16. **Rateio na aprovação (02/12/2026, leva 2):** Cotação **0024** → "Rateio do custo" com os dois serviços (Manutenção de
+    máquinas · Custeio · Geral — Boa Vista · origem Operação) e "Rateio do custo: Ana Paula Ribeiro (ordenador de
+    despesas, na vez) pode ajustar…" → "Ajustar rateio" → o motor para "Máquinas e oficina — Boa Vista" → "Salvar
+    rateio" (só essa linha fica "Ajustado por Ana Paula Ribeiro…") → "Aprovar como Ana Paula Ribeiro" → Finalizada →
+    "Abrir em Ordem de compra" → a Ordem 0024 com o rateio ajustado. Na 0022 (insumos, só itens de armazém), o painel não
+    oferece o ajuste e a seção diz que nenhum item vira custo na compra. Conferido no navegador em 02/12/2026 (0024).
 
 ## A fazer
 
@@ -308,6 +331,10 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - [x] **Front (Onda 5, 02/12):** aba "Origem" na Ordem, Operação por item (ver o doc da Ordem).
 - [x] **Front (Onda 5, 02/12):** "Adicionar fornecedor" grava nos dados de demonstração com o protótipo ligado.
 - [ ] **Front:** editar o prazo de resposta e remover fornecedor depois de criada a Cotação.
+- [x] **Front (protótipo, 02/12/2026, leva 2):** rateio dos itens escolhidos na aprovação, ajustado pelo ordenador de
+      despesas na vez e herdado pela Ordem.
+- [ ] **Backend:** rateio por item na etapa Cotação (com quem ajustou e quando), herdado pelas linhas da Ordem e pelos
+      filhos ao finalizar; só o ordenador de despesas na vez ajusta (ESP-30, regras 6 e 7).
 
 ### Pendências de decisão
 
@@ -332,3 +359,4 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 02/12/2026 | (commit da fusão) | Fusão com Autorizadores: "Aguardando ciência" (encarregado do solicitante, Completo; não aprova), Ciência como etapa de verdade, aprovadores só da fazenda da Cotação, vez de aprovar (hierarquia e dupla aprovação pelo encarregado), valor pelo total escolhido ao finalizar (estimativa no detalhe), "Finalizar" decidido no diálogo; 0022 no perfil Completo |
 | 02/12/2026 | (commit das decisões de 02/12) | Rodada de aprovação extraída para o painel comum `ApprovalRoundPanel` (também da Ordem avulsa), textos comuns em `prototype.approvalRound`; decisão e "Aguardando" em texto, não etiqueta; "Fornecedor"/"Vendedor" e canal do envio em texto; R, A e B sem leitura própria na coluna Tipo; chave `quotationMap.cheapest` (sem uso) removida |
 | 02/12/2026 | (commit do objeto único) | Decisão do dono: a Cotação é a etapa Cotação do objeto único (um código só; ~~COT-xxxx~~, ~~"Convertida em cotação"~~, ~~registro de apoio~~); lista só da etapa, visões Em andamento/Canceladas/Todas; Operação herdada da Solicitação e trocável enquanto aberta; origem = etapa Solicitação do mesmo pedido; finalizar leva o pedido à Ordem (maior valor) com filhos por fornecedor; aviso "agora está em <etapa>"; roteiros e dados de demonstração com os códigos novos |
+| 02/12/2026 | (commit da leva 2 da Ordem) | Decisões do dono: rateio do custo dos itens escolhidos (só sem armazém e serviço) na Cotação que aguarda a alçada, ajustado pelo ordenador de despesas na vez ("Ajustar rateio" no painel comum) e herdado pela Ordem; Cotação 0024 de demonstração (serviço tomado, aguardando a Ana); roteiro 16 |

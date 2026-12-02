@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 02/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 02/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu)
@@ -49,8 +49,11 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 - **26/11 — A Operação é da Ordem de compra** (a entidade nova, de fornecedor único), não da Solicitação: a regra de
   24/11 foi escrita quando "Ordem de compra" era o nome da Solicitação; a decisão do dono confirma que o campo fica na
   Ordem (gerada ou avulsa) e segue dela para a despesa.
-- **24/11 — A Operação classifica o custo:** cada Operação tem categoria financeira e centro de custo padrão; na
-  autorização, o rateio vem preenchido com eles (100%) e quem organiza a despesa pode ajustar ou dividir, como hoje.
+- ~~**24/11 — A Operação classifica o custo:** cada Operação tem categoria financeira e centro de custo padrão; na
+  autorização, o rateio vem preenchido com eles (100%) e quem organiza a despesa pode ajustar ou dividir, como hoje.~~
+  **Substituída em 02/12/2026 (dono, leva 2 da Ordem):** a Operação tem só a **categoria financeira padrão** (o
+  **centro de custo é da fazenda**, nunca da Operação) e o rateio nasce na Ordem só para o que vira custo na compra —
+  ver "Custo, rateio e saldo da Ordem", abaixo.
 - **26/11 — Ordem de compra do tipo Serviço passa a usar Tipo de serviço e Serviço** (campo "Serviço" no item), em vez
   de texto livre. Ainda não está no protótipo nem na API (ver "A fazer").
 
@@ -88,6 +91,42 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 - **02/12/2026 — Tudo o que já funcionava continua:** ciência do encarregado e aprovação por alçada na Cotação
   (Completo/Padrão), Simples gerando a Ordem na hora, Ordem avulsa com alçada, envio ao fornecedor e link público com
   senha, mapa de cotações, bonificação, parcelas, recebimento parcial, mínimo de cotações e total escolhido.
+
+**Custo, rateio e saldo da Ordem (decisões do dono de 02/12/2026, leva 2 da Ordem; convergência com a fiscal)**
+
+Base: `CORE_WORKSPACE/06-Propostas_Evolucao/convergencia-suprimentos-fiscal.md` (seção 3, itens 4 e 5; seções 4, 5 e
+5.1) e o Doc. 2 fiscal (C-12, C-17, C-18, ESP-19, ESP-30 regra 5, ESP-34; Q-22, D-19, D-21).
+
+- **02/12/2026 — O rateio da Ordem (peça C-18) só vale para o custo que nasce na compra:** item **sem armazém** e
+  **serviço** (Q-22, ESP-34). Para cada linha assim, o rateio (categoria financeira, centro de custo e percentual)
+  **nasce dos padrões**, na ordem da ESP-30 (regra 5): **Operação (categoria padrão) → produto (ou o Serviço) →
+  fornecedor → categoria na fazenda**. O **centro de custo vem da fazenda da Ordem** (o centro padrão dela), nunca da
+  Operação. Cada divisão mostra a **origem** (Operação, Produto, Serviço… ou "Ajustado").
+- **02/12/2026 — Classificação e conta em leitura:** a classificação **Custeio/Investimento** aparece só para leitura,
+  herdada da categoria (D-21); a conta contábil é **"Definida pela categoria"** (D-19 = A).
+- **02/12/2026 — Fechamento:** cada **linha** da Ordem fecha **100%** (premissa PR-1); o erro aponta a divisão e a
+  diferença; nada é ajustado em silêncio (ESP-30, regras 2 e 10).
+- **02/12/2026 — Item de armazém não tem rateio na Ordem:** a linha mostra **"O custo nasce na saída do estoque
+  (requisição ou apontamento)."**; a de custo na compra, "O custo nasce na compra (veja o rateio)." A bonificação
+  (não gera financeiro) não tem rateio.
+- **02/12/2026 — O ordenador de despesas ajusta o rateio na aprovação:** no painel de aprovação (Cotação e Ordem), quem
+  está **na vez** e é **ordenador de despesas** (ficha do Aprovador) ganha **"Ajustar rateio"** antes de aprovar; os
+  demais veem o rateio **em leitura** (ESP-30, regra 7). O ajuste feito na Cotação **segue para a Ordem** (ESP-30,
+  regra 6).
+- **02/12/2026 — O saldo da Ordem só baixa pela nota vinculada:** ~~"Registrar recebimento" (NF + quantidades, baixava
+  o saldo)~~ virou **"Vincular nota"**: a nota (número, série, emissão, fornecedor) e os itens dela; a tela casa **item a
+  item** com as linhas da Ordem (**produto + operação**; compra e bonificação separadas) e mostra **nota × ordem × saldo
+  × recebido** (C-12, C-17). Ao confirmar, baixa o saldo e a nota entra na aba Notas fiscais com os itens vinculados.
+  - **Fornecedor diferente do da Ordem bloqueia**; a mesma nota (número + série) também; item sem linha de mesmo
+    produto e operação também (PR-7); **quantidade acima do saldo bloqueia**.
+  - **Divergência de preço acima da tolerância** (premissa PR-5: **2%**) marca a linha e manda a Ordem para a
+    **aprovação pela alçada** (o mesmo painel); o saldo só baixa quando aprovada (PR-6).
+- **02/12/2026 — "Conferência física"** (o antigo recebimento): registro da **chegada física sem mexer no saldo** — quem
+  conferiu, quando, observação e as quantidades conferidas; **opcional**. Premissa PR-9: para **serviço sem nota**, é o
+  único jeito de **concluir** a linha (o interruptor "Serviço sem nota: concluir a linha com esta conferência" baixa o
+  saldo dela).
+- **02/12/2026 — "Parcialmente recebida" continua**, agora movida pela nota vinculada (e pela conclusão do serviço sem
+  nota).
 
 **Solicitação de compra × Ordem de compra (conceito de 26/11, depois da conversa do dono com o CEO)**
 
@@ -397,8 +436,10 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
   Embaixo, a mesma conferência "soma das parcelas × total" da aba Pagamento (`PaymentCheckBanner`, extraído de
   `PrototypePaymentPanel`). Não grava com parcela sem vencimento/valor nem com a soma diferente do total. ~~Frase de
   prévia "N parcela(s) de R$ X — total R$ Y" (26/11)~~ — substituída (chave `installmentsPreview` removida).
-- **Recebimento por linha e "Parcialmente recebida":** o "Registrar recebimento" lista cada linha com saldo (compra e
-  bonificação separadas, com a operação e a etiqueta). Enquanto houver saldo em qualquer linha a Ordem fica
+- **Recebimento por linha e "Parcialmente recebida":** ~~o "Registrar recebimento" lista cada linha com saldo (compra e
+  bonificação separadas, com a operação e a etiqueta)~~ — desde a leva 2 de 02/12/2026, o saldo baixa pelo **"Vincular
+  nota"** (casamento item a item, compra e bonificação separadas) e a chegada é a **"Conferência física"** (ver "Leva 2
+  da Ordem", abaixo). Enquanto houver saldo em qualquer linha a Ordem fica
   **"Parcialmente recebida"** (situação 7 por baixo, rótulo do mock) e continua aberta; zerando tudo, "Compra Recebida".
   ~~Parcial ficava "Compra Efetuada" (26/11)~~.
 - **Lista:** coluna **"Saldo"** — "Com saldo (n)" (linhas com saldo) ou "Sem saldo". O filtro de Ordens com saldo é a
@@ -612,6 +653,106 @@ os filhos por fornecedor). Fornecedor novo: Transportes Rio Grande (frete da 001
 `convertedText`, `openQuotation`, `linksTitle`, `noQuotation`, `purchaseOrder.quotation`, `itemKind.label/placeholder`,
 `views.finalizadas`~~).
 
+### Leva 2 da Ordem — rateio do custo, "Vincular nota" e conferência física (protótipo, não portar, 02/12/2026)
+
+Decisões do dono de 02/12/2026 (regras em "Custo, rateio e saldo da Ordem", acima). Tudo só com
+`PURCHASE_ORDER_PROTOTYPE` e nos dados de demonstração.
+
+**Rateio do custo (C-18)**
+
+- **Aba Itens:** embaixo de cada produto, onde nasce o custo — "O custo nasce na saída do estoque (requisição ou
+  apontamento)." (armazém) ou "O custo nasce na compra (veja o rateio)." (sem armazém e serviço); a bonificação não tem
+  texto (a etiqueta já diz). Embaixo da tabela, a seção **"Rateio do custo"** (leitura): Item (com o total da linha e
+  "Ajustado por <nome> em <data>"), Categoria financeira, Classificação (Custeio/Investimento, da categoria), Conta
+  contábil ("Definida pela categoria"), Centro de custo, %, Valor e Origem. Sem linha com custo na compra: "Nenhum item
+  vira custo na compra: os itens de armazém viram custo na saída do estoque."
+- **Aprovação (Ordem e Cotação):** no painel comum (`ApprovalRoundPanel`, prop nova `apportionment`), quem está na vez e
+  é ordenador de despesas ganha **"Ajustar rateio"** na linha dele, e o painel diz "Rateio do custo: <nome> (ordenador
+  de despesas, na vez) pode ajustar antes de aprovar; os demais veem em leitura." (ou "ninguém na vez é ordenador…").
+  O editor (`CostApportionmentDialog`) divide cada linha por categoria e centro de custo **da fazenda**, com o
+  percentual (o valor é calculado), "Adicionar divisão" (já com o que falta para 100%), o saldo à vista
+  (`RemainingBalance` do kit: "Distribuído 60% / 100% · Faltam 40%") e o erro apontando a divisão ("Divisão 2: escolha
+  o centro de custo.", "A soma dá 60% (diferença de 40%)."). Só a linha que mudou fica "Ajustado".
+- **Cotação:** com a rodada aberta, a seção "Rateio do custo" dos itens escolhidos aparece embaixo do painel; o ajuste
+  segue para a Ordem (e para os filhos por fornecedor) ao finalizar.
+
+**Vincular nota e conferência física**
+
+- Rodapé da Ordem aberta: **"Cancelar saldo"**, **"Conferência física"** e **"Vincular nota"** (~~"Registrar
+  recebimento"~~).
+- **Vincular nota** (`LinkInvoiceDialog`): número, série, emissão e fornecedor (emitente, vem o da Ordem); a tabela
+  **"Itens da nota × ordem"** vem preenchida com as linhas que têm saldo (PR-10) — item da nota (produto, operação e a
+  etiqueta Bonificação), linha da ordem ("Linha 1"), pedido, recebido, saldo, **qtde na nota** e **vlr. nota**
+  (editáveis), vlr. ordem e a conferência por item: "Confere", "Fora desta nota", "Sem linha na ordem: bloqueia",
+  "Acima do saldo: bloqueia", "Preço 3,67% acima: vai para aprovação", "Preço X% abaixo da ordem". "Tirar" tira o item
+  da nota; "Incluir item na nota" (produto da ordem + operação) acrescenta outro. Embaixo, o motivo do bloqueio (ex.:
+  "A nota é de Campo Forte Fertilizantes e a ordem é de Posto Estrada Real: fornecedor diferente não vincula."), o aviso
+  da aprovação ou "Tudo confere…", e o valor da nota. O botão vira **"Vincular e enviar para aprovação"** com
+  divergência e fica desabilitado com bloqueio.
+- **Divergência na alçada:** a Ordem fica "Aguardando aprovação" com o resumo "Divergência de preço na nota 5600 (Diesel
+  S10: R$ 6,27 → R$ 6,50, +3,67%) — alçada Compra para consumo · Acima de R$ 20.000,00, valor R$ 34.456,00…", a vez de
+  cada um e "Recusar a divergência" (a nota não é vinculada; a Ordem volta para a compra). Aprovada, a nota é vinculada
+  e o saldo baixa.
+- **Conferência física** (`PhysicalConferenceDialog`): conferido por (pessoa), data, observação e a quantidade
+  conferida de cada linha em aberto; na linha de serviço, o interruptor "Serviço sem nota: concluir a linha com esta
+  conferência". A aba **Entrega** ganhou a lista **"Conferências físicas"** (quando, quem, itens conferidos — "(concluiu
+  a linha)" — e observação).
+- **Aba Notas fiscais:** coluna **"Itens vinculados"** ("Diesel S10: 3.000 × R$ 6,27"), quando a nota os tem.
+
+**Premissas (revisáveis, a confirmar com o dono)**
+
+- **PR-1 — Rateio fecha 100% por LINHA** da Ordem (não pela Ordem inteira): cada linha com custo na compra tem as suas
+  divisões.
+- **PR-2 — Sem produto cadastrado** (avulsa com descrição livre, Cotação direta), vale o "Movimenta estoque" do Tipo da
+  operação: Sim = item de armazém (ex.: Compra de insumos); Não = sem armazém (ex.: Compra para consumo). Na avulsa, a
+  descrição igual ao nome de um produto de demonstração usa o produto.
+- **PR-3 — Centro de custo padrão da fazenda:** cada fazenda tem um ("Geral — Santa Rita", "Geral — Boa Vista" na
+  demonstração). Fornecedor e categoria na fazenda ainda não têm padrão no protótipo (a regra já os aceita, nessa
+  ordem); o Serviço da linha ainda não existe na Ordem ("A fazer" de 26/11), então a 2ª origem hoje é o produto.
+- **PR-4 — Quem ajusta:** só o ordenador de despesas **na vez**, em qualquer rodada da alçada (avulsa, Cotação e
+  divergência de nota). No protótipo, quem lança a Ordem não ajusta o rateio (a ESP-30 permite; fica para a peça C-18
+  completa).
+- **PR-5 — Tolerância de preço: 2%** sobre o preço da ordem, por linha. Só **acima** vai para a alçada; abaixo, só
+  destaca. A bonificação não confere preço (o valor é informativo).
+- **PR-6 — A divergência vai sempre para a alçada** (sem a aprovação automática e em qualquer perfil, inclusive o
+  Simples): alçada do tipo de operação da Ordem, valor = total financeiro da Ordem com os preços da nota nas linhas que
+  vieram nela. Sem alçada ou sem aprovador na fazenda, a nota não vincula. Recusada, a nota não é vinculada e a Ordem
+  volta à situação de antes.
+- **PR-7 — Item da nota sem linha de mesmo produto e operação bloqueia** (inclusive bonificação numa Ordem sem linha de
+  bonificação); a mesma nota (número + série) não vincula duas vezes.
+- **PR-8 — Valor da nota = soma dos itens que geram financeiro** (a bonificação não entra).
+- **PR-9 — Conferência física:** opcional e sem efeito no saldo; só a linha de **serviço** pode ser concluída por ela,
+  até o saldo. A quantidade conferida de produto pode passar do pedido (é só o registro da chegada).
+- **PR-10 — Itens da nota preenchidos:** no protótipo, vêm das linhas com saldo (como se o XML tivesse sido lido); na
+  API, vêm do XML (ESP-19, regra 1).
+
+**Dados de demonstração**
+
+- Produtos com armazém ou não (`DEMO_PRODUCTS` em `purchaseOrdersDemo.ts`): defensivos, fertilizantes, sementes e os
+  lubrificantes do estoque da oficina = armazém; diesel, peças trocadas na hora (rolamento, retentor, filtros,
+  motorredutor) e material de escritório = sem armazém; serviço nunca tem armazém. Cada produto tem a categoria padrão.
+- Centros de custo por fazenda (`DEMO_COST_CENTERS` em `purchaseParametersDemo.ts`; rota
+  `GET /prototype/cost-centers/options?farm_uuid=`).
+- **0031** passou a ter duas linhas: diesel (sem armazém, rateio "Combustíveis e lubrificantes · Geral — Santa Rita")
+  e óleo 15W-40 (armazém); total R$ 33.306,00 em 1 parcela.
+- **0024** (nova): Cotação direta de serviço tomado na Boa Vista (revisão do trator e da plantadeira, R$ 17.400,00),
+  "Aguardando aprovação" da Ana (alçada Serviço tomado; ordenadora de despesas).
+- Notas antigas (0012, 0017, 0029) ganharam os itens vinculados.
+
+**Arquivos:** regras `OrdensCompra/prototype/costApportionment.ts` e `purchaseOrderReceiving.ts` (com teste, novos);
+telas `CostApportionmentPanel.tsx`, `LinkInvoiceDialog.tsx`, `PhysicalConferenceDialog.tsx` e chamadas
+`costApportionmentService.ts` (novos); `PurchaseOrderEntityDetail.tsx`, `purchaseOrderEntity.ts`
+(~~`registerPurchaseOrderReceipt`~~; `linkPurchaseOrderInvoice`, `registerPurchaseOrderConference`,
+`purchaseOrderCostLines`, `purchaseOrderReceivingLines`); `parametrizacoes/ApprovalRoundPanel.tsx` (prop
+`apportionment`); `Cotacoes/prototype/QuotationApprovalPanel.tsx`, `quotationEntity.ts` (`cost_lines`);
+`Solicitacao/prototype/PrototypeOrderActions.tsx` (~~`PrototypeReceiptDialog`~~), `prototypeActions.ts`
+(~~`PrototypeReceiptPayload`~~), `prototypeFields.ts` (itens da nota), `PrototypeFinancePanels.tsx` (coluna "Itens
+vinculados"); mock `purchaseOrdersDemo.ts` (~~rota `receipt`~~; `link-invoice`, `conference`, `apportionment` da Ordem e
+da Cotação), `purchaseParametersDemo.ts` (centros de custo), `fiscalOperationsDemo.ts` (`demoOperationMovesStock`);
+textos `prototype.costApportionment`, `prototype.invoiceLink`, `prototype.conference` e `invoices.items` (3 idiomas +
+tipo; ~~`prototype.receipt`~~). Kit: `SimpleTable`, `RepeaterList`, `RemainingBalance`, `Select`, `MaskedInput`,
+`NumberInput`, `ToggleRow`, `Badge`, `CustomDialog`, `ParameterNotice`.
+
 ### Ajustes globais de 26/11
 
 - **Trilha do topo:** `findItemByPath` (`config/v2/navigationTree.ts`) escolhe o item de menu **mais específico**
@@ -665,8 +806,9 @@ os filhos por fornecedor). Fornecedor novo: Transportes Rio Grande (frete da 001
    Finalizar e gerar ordens.
 3. Clicar no código da ordem: abre o detalhe da Ordem; a aba "Origem" da **0012** mostra a etapa Cotação do mesmo
    pedido (02/12/2026, objeto único; ~~"Gerada a partir da cotação COT-0001", a OC-0012-1~~).
-4. **0031** (avulsa; ~~OC-0031~~): "Registrar recebimento" de 3.000 → saldo 2.000, NF na aba Notas fiscais; "Cancelar
-   saldo" → "Compra Recebida" e os botões somem.
+4. **0031** (avulsa; ~~OC-0031~~): ~~"Registrar recebimento" de 3.000~~ (leva 2, 02/12: "Vincular nota" com o diesel
+   em 3.000 e o óleo tirado da nota) → saldo 2.000, NF na aba Notas fiscais; "Cancelar saldo" → "Compra Recebida" e os
+   botões somem.
 5. **0012-2** (~~OC-0012-1~~): a previsão de entrega aparece só para leitura (sem "Alterar previsão").
 6. "Nova ordem avulsa": salvar vazio acusa o fornecedor; preencher fornecedor, fazenda, ~~categoria~~ operação (01/12/2026), um item, local de
    entrega e condição com 3 parcelas → a Ordem abre com Entrega e Pagamento ("parcelas conferem com o total").
@@ -680,7 +822,8 @@ os filhos por fornecedor). Fornecedor novo: Transportes Rio Grande (frete da 001
    OC-0012-1~~.
 2. **0030:** linhas "Compra de defensivos" (10) e "Bonificação de fornecedor" (2, etiqueta "Bonificação" em azul
    claro — `Badge` `info`, Onda 6); "Total
-   financeiro" R$ 890,00 e "Bonificação (informativo)" R$ 178,00. "Registrar recebimento" com 8 e 1 → saldos 2 e 1, a
+   financeiro" R$ 890,00 e "Bonificação (informativo)" R$ 178,00. ~~"Registrar recebimento"~~ (leva 2, 02/12: "Vincular
+   nota", compra e bonificação casadas em linhas separadas) com 8 e 1 → saldos 2 e 1, a
    Ordem fica "Parcialmente recebida" e os botões continuam (aberta).
 3. Aba **Origem**: a 0012 mostra a Cotação 0012 (link), 03/11/2026 e Carlos Menezes; a 0012-2 mostra o pai 0012; a 0030
    mostra "Ordem avulsa". ~~OC-0012-1 mostra COT-0001~~.
@@ -748,6 +891,51 @@ os filhos por fornecedor). Fornecedor novo: Transportes Rio Grande (frete da 001
 12. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra/prototype/purchaseStage.test.ts
     src/pages/Administrativo/Solicitacao/prototype/requestItemKind.test.ts`.
 
+**Leva 2 da Ordem — rateio, "Vincular nota" e conferência física (02/12/2026; recarregue a página antes e navegue sem
+recarregar entre os passos de um mesmo roteiro)**
+
+1. **Item sem armazém × armazém:** Ordem **0031** → aba Itens: o diesel diz "O custo nasce na compra (veja o rateio)." e
+   o óleo 15W-40 "O custo nasce na saída do estoque (requisição ou apontamento)."; "Rateio do custo" só com o diesel:
+   Combustíveis e lubrificantes · Custeio · "Definida pela categoria" · Geral — Santa Rita · 100% · R$ 31.350,00 ·
+   origem Operação. **0016** (serviço): Serviços de terceiros · Custeio · origem Operação. **0030** (só armazém):
+   "Nenhum item vira custo na compra…".
+2. **Fornecedor diferente bloqueia:** 0031 → "Vincular nota" → número 5521 → Fornecedor (emitente) "Campo Forte" → "A
+   nota é de Campo Forte Fertilizantes e a ordem é de Posto Estrada Real: fornecedor diferente não vincula." e o botão
+   desabilitado.
+3. **Item sem linha bloqueia:** volte ao Posto; "Incluir item na nota" com Diesel S10 + "Bonificação de fornecedor",
+   quantidade 50 → "Sem linha na ordem: bloqueia". "Tirar" o item.
+4. **Casamento e saldo:** diesel 3.000, "Tirar" o óleo → "Tudo confere", valor R$ 18.810,00 → "Vincular nota" → a Ordem
+   fica **"Parcialmente recebida"**, a nota 5521 aparece em Notas fiscais com "Diesel S10: 3.000 × R$ 6,27" e o saldo do
+   diesel fica 2.000.
+5. **Nota repetida e divergência de preço:** "Vincular nota" com o número 5521 → "A nota 5521, série 1, já está
+   vinculada…"; troque para 5600, tire o óleo e ponha o diesel a R$ 6,50 → "Preço 3,67% acima: vai para aprovação" e o
+   botão "Vincular e enviar para aprovação" → a Ordem fica **"Aguardando aprovação"** com o resumo da divergência
+   (alçada Compra para consumo · Acima de R$ 20.000,00, valor R$ 34.456,00), a Marina na vez e a Ana fora da fazenda.
+6. **Ordenador ajusta o rateio:** na linha da Marina (ordenadora de despesas), "Ajustar rateio" → centro Soja e 60% →
+   "A soma dá 60% (diferença de 40%)." → "Adicionar divisão" (nasce com 40%, pede o centro) → Milho → "Fecha 100%" →
+   "Salvar rateio" → o rateio mostra Soja 60% (R$ 18.810,00) e Milho 40% (R$ 12.540,00), origem "Ajustado" e
+   "Ajustado por Marina Duarte em …".
+7. **Aprovação vincula:** "Aprovar como Marina Duarte" → a nota 5600 entra em Notas fiscais ("Diesel S10: 2.000 × R$
+   6,50"), o diesel fica sem saldo e a Ordem segue "Parcialmente recebida" (falta o óleo). Variante: "Recusar" com
+   motivo → a nota não é vinculada e a Ordem volta para a compra.
+8. **Conferência física sem saldo:** "Conferência física" → Conferido por Ana, óleo 4 → "Registrar conferência" → a
+   aba Entrega lista a conferência e a Ordem continua "Parcialmente recebida" (saldo do óleo 4).
+9. **Serviço sem nota:** Ordem **0016** → "Conferência física" → João, 420, ligar "Serviço sem nota: concluir a linha com
+   esta conferência" → "Compra Recebida", "(concluiu a linha)" na aba Entrega e os botões somem.
+10. **Cotação com rateio:** Cotação **0024** ("Aguardando aprovação" da Ana) → "Rateio do custo" com os dois serviços
+    (Manutenção de máquinas · Geral — Boa Vista) → "Ajustar rateio" (só na linha da Ana) → o motor para "Máquinas e
+    oficina — Boa Vista" → "Salvar rateio" (só essa linha fica "Ajustado") → "Aprovar como Ana Paula Ribeiro" →
+    "Abrir em Ordem de compra" → a Ordem 0024 traz o rateio ajustado.
+11. **Quem não é ordenador vê em leitura:** Nova ordem avulsa, Fazenda Santa Rita, operação "Compra de combustíveis e
+    lubrificantes", item "Diesel S10" 2.500 × R$ 6,27 (R$ 15.675,00: acima da aprovação automática, faixa até R$
+    20.000,00 da alçada de consumo) → "Criar e enviar para aprovação" → só o João (não é ordenador) está na vez: sem
+    "Ajustar rateio" e o aviso "ninguém na vez é ordenador de despesas, então ele fica em leitura"; o rateio aparece em
+    leitura na aba Itens. (Uma avulsa de "Compra de fertilizantes" com descrição livre não tem rateio: o tipo movimenta
+    estoque, então a linha conta como armazém — PR-2.)
+12. Conferido no navegador em 02/12/2026: passos 1 a 11.
+13. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra/prototype/costApportionment.test.ts
+    src/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving.test.ts`.
+
 **Etapas e mapa de cotações (27/11)**
 
 1. "Fluxo da ordem de compra": três cartões com caminhos diferentes (2, 4 e 5 etapas), todos terminando em "Ordem de
@@ -768,7 +956,7 @@ os filhos por fornecedor). Fornecedor novo: Transportes Rio Grande (frete da 001
   (inclui `quotationRanking.test.ts`, `OrdensCompra/purchaseOrderViews.test.ts` e os testes do protótipo em
   `Solicitacao/prototype/`: `purchaseOrderSteps`, `duplicateOrder`, `prototypeFields`, `purchaseOrderCategories`,
   `generateOrders`; e da Ordem em `OrdensCompra/prototype/`: `purchaseOrderEntity`, `standaloneOrder`,
-  `purchaseOrderLines` — Onda 5).
+  `purchaseOrderLines` — Onda 5; `costApportionment` e `purchaseOrderReceiving` — leva 2 de 02/12/2026).
 - `npx vitest run src/config` (menu, permissões e trilha do topo).
 - `npx vitest run src/components/Suprimentos/emergencyRow.test.ts src/components/Table.getRowHighlight.test.tsx`
 - `npx tsc --noEmit -p .`
@@ -836,7 +1024,8 @@ os filhos por fornecedor). Fornecedor novo: Transportes Rio Grande (frete da 001
   Operação gera financeiro; saldo por linha; situação "Parcialmente recebida"; parcelas com vencimento e valor livres
   (validar a soma); `date` e `buyer` da Cotação de origem no detalhe da Ordem.
 - [ ] **Backend/fiscal (Onda 5):** conciliar os itens da nota da SEFAZ com as linhas da Ordem (compra e bonificação);
-  relatório de Ordens com saldo.
+  relatório de Ordens com saldo. (02/12/2026, leva 2: o casamento item a item já está no protótipo — "Vincular nota";
+  falta a API e a leitura do XML.)
 - [ ] **Front:** Operação por linha também nas Ordens geradas pela Cotação (hoje herdam a da Cotação; só a avulsa
   escolhe por linha).
 - [x] **Front (protótipo, 02/12):** Ordem avulsa acima da aprovação automática pela alçada (caminho na criação, painel
@@ -847,6 +1036,28 @@ os filhos por fornecedor). Fornecedor novo: Transportes Rio Grande (frete da 001
   encarregados, motivo da recusa, histórico de decisões e a soma da aprovação automática com as Cotações.
 - [ ] **Backend (02/12):** recusar `type` R, A e B na criação de Solicitação de compra (hoje o enum da API ainda aceita
   os 11 tipos).
+
+**Leva 2 da Ordem — rateio, nota vinculada e conferência física (decisões do dono de 02/12/2026)**
+
+- [x] **Front (protótipo, 02/12):** rateio só do item sem armazém e do serviço, nascido dos padrões (Operação →
+  produto; centro da fazenda), com classificação e conta em leitura; ajuste pelo ordenador de despesas na vez (Ordem e
+  Cotação, herdado pela Ordem); "Vincular nota" com casamento item a item, bloqueios e divergência pela alçada;
+  "Conferência física" sem mexer no saldo (serviço sem nota conclui).
+- [ ] **Backend:** rateio por linha da Ordem (categoria, centro de custo da fazenda, percentual, origem, quem ajustou e
+  quando), com a mesma regra de 100% por linha na API e a herança Cotação → Ordem → nota → título (ESP-30, regras 2 e
+  6); centro de custo padrão da fazenda; produto com "entra em armazém" (ou o destino pelo tipo do produto, ESP-03) e
+  categoria padrão.
+- [ ] **Backend:** "vincular nota" — vínculo nota × ordem × item gravado, casamento por produto + operação, bloqueios
+  (fornecedor, nota repetida, sem linha, acima do saldo), divergência de preço pela alçada com a tolerância
+  parametrizável e baixa do saldo só pela nota (ESP-19, regras 3 a 5, 9 e 10).
+- [ ] **Backend:** conferência física (quem, quando, observação, quantidades) e a conclusão da linha de serviço sem nota.
+- [ ] **Front:** a peça C-18 única no kit (hoje `OrdensCompra/prototype/CostApportionmentPanel.tsx`, só protótipo), com
+  o ajuste por quem lança o documento (ESP-30, permissões) e a mesma peça na autorização, no "Gerar financeiro", na nota
+  e nos títulos.
+- [ ] **Front:** o Serviço na linha da Ordem (ver "Ordem do tipo Serviço", acima) — aí a 2ª origem do rateio da linha de
+  serviço passa a ser o Serviço.
+- [ ] **Fiscal:** a nota de entrada por conferência (ESP-19) lendo o XML no lugar dos itens preenchidos do protótipo; a
+  bonificação casando com a nota (convergência, seção 5.1, item 3).
 
 **App**
 
@@ -866,10 +1077,17 @@ os filhos por fornecedor). Fornecedor novo: Transportes Rio Grande (frete da 001
   01/12/2026 (a Categoria saiu; Manutenção cai em Serviço em "Produto ou serviço").
 - ~~O que a Operação da compra representa~~ — decidido: **classifica o custo**, preenchendo o rateio da autorização
   (anexo "Cadastro novo de Operações"). Falta decidir:
-  - se a Operação pode ter **mais de um** par categoria/centro padrão, já com percentuais;
-  - o que acontece quando a fazenda da ordem não tem o centro de custo da Operação (hoje a API recusa centro de custo
-    inválido para a fazenda);
-  - o campo `classification` da ordem: entender o uso atual antes de decidir se a Operação o substitui.
+  - se a Operação pode ter **mais de um** par categoria/centro padrão, já com percentuais; (02/12/2026: a Operação tem
+    só a categoria padrão — ver o item seguinte.)
+  - ~~o que acontece quando a fazenda da ordem não tem o centro de custo da Operação (hoje a API recusa centro de custo
+    inválido para a fazenda)~~ — sem objeto desde 02/12/2026 (dono): o centro de custo é da fazenda da Ordem, nunca da
+    Operação;
+  - o campo `classification` da ordem: entender o uso atual antes de decidir se a Operação o substitui. (02/12/2026: a
+    classificação Custeio/Investimento vem da categoria, D-21.)
+- **Leva 2 da Ordem (02/12/2026):** confirmar as premissas PR-1 a PR-10 (rateio 100% por linha; sem produto, vale o
+  "movimenta estoque" do tipo; centro padrão da fazenda; só o ordenador na vez ajusta; tolerância de 2% só acima;
+  divergência sempre na alçada, com o valor pelos preços da nota; item sem linha bloqueia; valor da nota sem a
+  bonificação; conferência só conclui serviço; itens da nota preenchidos no protótipo).
 - Nome final para evitar o conflito "Serviços" (cadastro) × "Serviço" (tipo da ordem). Sugestão: no cadastro,
   "Serviços (da fazenda)"; na ordem, "Serviço de terceiro". (02/12: o conflito com Gerais › "Serviços" acabou — ele
   virou "Despesas de Serviço", como no oficial.)
@@ -919,6 +1137,7 @@ os filhos por fornecedor). Fornecedor novo: Transportes Rio Grande (frete da 001
 | 02/12/2026 | (commit da Onda 4) | Onda 4 da reunião de 01/12: "Solicitação gera N Ordens" riscada (a Cotação gera as Ordens); a Ordem mostra a Cotação de origem (`quotation`, link "Cotação COT-xxxx"; origem "Da cotação" ou "Avulsas"); etapas por perfil com a Cotação também no Simples e a Ciência depois da Cotação; "Em compra" e "Recebimento" fora da tela única com o protótipo |
 | 02/12/2026 | (commit das decisões de 02/12) | Decisões do dono: Ordem avulsa acima da aprovação automática passa pela alçada (caminho na criação, "Aguardando aprovação"/"Recusada", painel comum com a Cotação, visão "Em aprovação"; premissas PA-1 a PA-5); Reembolso, Adiantamento e Despesa fixa fora de vez da Solicitação (`?tipo=`, leitura, mock 0019/0020); limpezas (menos etiquetas, "Ciência do encarregado" na 0016, `cheapest` removida) |
 | 02/12/2026 | (commit do objeto único) | Decisões do dono: Solicitação, Cotação e Ordem são etapas de um mesmo objeto (um código só, filtros por etapa, três pontos de partida, filhos por fornecedor "0022-2", aviso "agora está em <etapa>", histórico das etapas, "Criadas por mim" com a coluna Etapa) e a Operação é o "tipo" da Solicitação e da Cotação (coluna e filtro nas listas); mapa etapa × situação da API (proposta) e o que falta na API; mock com uma coleção só; premissas PO-1 a PO-8; roteiros com os códigos novos (~~COT-xxxx, OC-xxxx~~) |
+| 02/12/2026 | (commit da leva 2 da Ordem) | Decisões do dono (convergência com a fiscal): rateio do custo (C-18) só do item sem armazém e do serviço, nascido dos padrões (Operação → produto; centro da fazenda), classificação e conta em leitura, 100% por linha; item de armazém com "O custo nasce na saída do estoque"; ordenador de despesas na vez ajusta o rateio na aprovação (Ordem e Cotação, herdado); ~~"Registrar recebimento"~~ vira "Vincular nota" (casamento item a item, bloqueios, divergência de preço pela alçada) e "Conferência física" (sem mexer no saldo; serviço sem nota conclui); regra "A Operação classifica o custo" (24/11) riscada; premissas PR-1 a PR-10; dados 0031 (mista) e 0024 (Cotação de serviço) |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 
