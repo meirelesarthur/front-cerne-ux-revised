@@ -1,11 +1,12 @@
 # Suprimentos — alinhamento da reunião de 01/12 e plano em ondas
 
-Atualizado em 02/12/2026 · Status: proposta + protótipo (Ondas 0 a 5 feitas no front; não portar)
+Atualizado em 02/12/2026 · Status: proposta + protótipo (Ondas 0 a 6 feitas no front; não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (regras de
 26/11 que esta reunião muda), [cotacao-de-compra.md](cotacao-de-compra.md) (a Cotação como tela própria, Onda 4),
 [cotacao-publica-fornecedor.md](cotacao-publica-fornecedor.md) (link público),
-[operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (Onda 0, feita)
+[operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (Onda 0, feita),
+[parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Onda 6, feita)
 
 > Plano para deixar o protótipo de Suprimentos igual ao que foi combinado na reunião de alinhamento de Suprimentos e
 > Fiscal (transcrição de 01/12/2026). As regras abaixo são o que a reunião decidiu. Até cada onda ser feita, o
@@ -114,6 +115,13 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   antigas e da Autorização com Produto/Serviço. Detalhe em "A fazer › Onda 5",
   [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) e
   [cotacao-de-compra.md](cotacao-de-compra.md).
+- **Onda 6 (02/12, protótipo):** grupo **Parametrizações** em Suprimentos com **Fluxo de compra** (só perfil, com o
+  aviso "o que está pendente segue no fluxo novo", e aprovação automática; o "Quem aprova" é lido das alçadas, nível por
+  nível), **Faixas de cotação** (faixas livres e o mínimo de cotações respondidas) e **Alçadas de aprovação** (por tipo
+  de operação: faixas, aprovadores e quantos são necessários), as duas gravando na demonstração. Na **Cotação**:
+  "Finalizar e gerar ordens" só com o mínimo da faixa; acima da aprovação automática, **"Aguardando aprovação"** com os
+  aprovadores da alçada ("Aprovar como"/"Recusar", histórico com quem e quando). Etiqueta "Bonificação" no `Badge`
+  `info` do kit. Detalhe em "A fazer › Onda 6" e em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md).
 
 ## Como validar
 
@@ -262,7 +270,8 @@ Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração. Detal
 - **P4-5 — Perfil Simples (pendência 1):** a Cotação existe e é automática — um fornecedor, sem link, sem mínimo, com o
   valor da Solicitação — e já finaliza gerando a Ordem no "Aceitar e cotar" (conferido com a 0015).
 - **P4-6 — Aprovações e alçadas continuam na Solicitação** nos dados antigos (0012, 0016, 0018, 0021) até a Onda 6;
-  a Cotação ainda não pede aprovação antes de finalizar.
+  ~~a Cotação ainda não pede aprovação antes de finalizar~~ — Onda 6 (02/12): a Cotação pede a aprovação da alçada
+  acima da aprovação automática; as aprovações antigas ficam como dado histórico.
 - **P4-7 — Na Cotação, "Enviar para autorização" some** da aba de cotações (age sobre a Solicitação); o próximo passo é
   "Finalizar e gerar ordens".
 - **P4-8 — A Ordem leva a Operação da Cotação** (uma por Cotação). Operação por item é da Onda 5.
@@ -323,16 +332,46 @@ Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração. Detal
 - **P5-7 — Cotação cancelada não volta** e não gera Ordens; a Solicitação de origem continua "Convertida em cotação".
 - **P5-8 — Coluna Tipo:** também em Recebimentos (que já tinha o filtro Produto/Serviço), além das listas pedidas.
 
-### Onda 6 — Parametrizações (independente das Ondas 4 e 5)
+### Onda 6 — Parametrizações (independente das Ondas 4 e 5; front feito em 02/12)
 
-- [ ] **Front:** grupo "Parametrizações" em Suprimentos com Fluxo de compra, Faixas de cotação e Alçadas de aprovação.
-- [ ] **Front:** Fluxo de compra só com o perfil (os 3 cartões e o aviso ao trocar) e a aprovação automática.
-- [ ] **Front:** Faixas de cotação em tela própria (faixas livres de valor e o mínimo de cotações em cada uma).
-- [ ] **Front:** Alçadas de aprovação: por tipo de operação, faixas de valor, aprovadores por faixa e quantidade
-      necessária. Juntar com "Autorizadores" (`cad-pes-aut`).
-- [ ] **Front:** a tela de Fluxo mostra as alçadas cadastradas no lugar do texto fixo.
-- Conferência: cadastrar 3 faixas de cotação e 3 alçadas; a Cotação de R$ 60.000 exige 3 cotações e pede 2
-  aprovadores.
+Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração. Detalhe em
+[parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) e [cotacao-de-compra.md](cotacao-de-compra.md).
+
+- [x] **Front:** grupo "Parametrizações" em Suprimentos (`adm-sup-par`, o pai não navega) com Fluxo de compra
+      (`adm-sup-flx`), Faixas de cotação (`adm-sup-fxc`) e Alçadas de aprovação (`adm-sup-alc`); mesmas permissões do
+      antigo "Fluxo da ordem de compra", nenhuma nova.
+- [x] **Front:** Fluxo de compra só com o perfil (os 3 cartões e o aviso ao trocar: "o que está pendente segue no fluxo
+      novo") e a aprovação automática; "Salvar" grava na demonstração. Saíram a "Cotação por faixa" e a tabela fixa de
+      alçada.
+- [x] **Front:** Faixas de cotação em tela própria: faixas livres (adiciona e remove; sem buraco nem sobreposição por
+      construção) e o mínimo de cotações respondidas em cada uma, com validação. Regra pura
+      `OrdensCompra/parametrizacoes/purchaseParameters.ts` (com teste).
+- [x] **Front:** Alçadas de aprovação: por tipo de operação (os de entrada que geram financeiro), faixas, aprovadores por
+      faixa (seleção múltipla) e quantidade necessária (2 = dupla ciência). Junção com "Autorizadores" (`cad-pes-aut`,
+      que já guarda pessoa, fazendas, nível, alçada máxima e nº de cotações) documentada; tela de produção intocada.
+- [x] **Front:** a tela de Fluxo mostra as alçadas cadastradas, nível por nível, no lugar do texto fixo.
+- [x] **Front (Cotação):** "Finalizar e gerar ordens" só com o mínimo de cotações respondidas da faixa do valor (aviso
+      do que falta; Simples sem mínimo); acima da aprovação automática, "Aguardando aprovação" com os aprovadores da
+      alçada (tipo da Operação + faixa), "Aprovar como <pessoa>"/"Recusar" e histórico (quem e quando); as Ordens nascem
+      com o número necessário de aprovações; dentro da aprovação automática, gera direto. Bloco "Faixa de cotação e
+      alçada" no detalhe.
+- [x] **Front (ajuste da Onda 5):** etiqueta "Bonificação" no `Badge` do kit, variante `info` (antes o token da
+      situação 7, verde).
+- [ ] **Backend:** parâmetros por fazenda, faixas, alçadas, a rodada de aprovação da Cotação e a junção com
+      Autorizadores (ver o doc das parametrizações).
+- Conferência (feita no navegador em 02/12): faixas (adicionar, remover, erro de ordem, salvar) e alçadas (nova alçada
+  de imobilizado, erro sem aprovador, salvar) gravando; o Fluxo mostra as 4 alçadas e o aviso ao trocar o perfil.
+  **COT-0002** (R$ 108.800, 2 respondidas) exige 3 e fica bloqueada; **COT-0004** (R$ 11.112) gera 2 Ordens direto
+  (aprovação automática até R$ 15.000); **0022 → COT-0005** (R$ 82.270,50, 4 respondidas, insumos) vai para
+  "Aguardando aprovação" com Marina e João; as duas aprovações geram 3 Ordens; uma recusa devolve a "Em análise".
+  (A conferência original falava em R$ 60.000; com os dados de demonstração, a Cotação da 0022 cumpre o mesmo papel.)
+
+**Premissas da Onda 6 (revisáveis, a confirmar com o dono):** P6-1 a P6-10 em
+[parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) — menu e permissão; "pendente" = Cotações abertas ou em
+análise, ao salvar, perfil único (não por fazenda); faixas com limite de cima inclusive e a última aberta; dupla ciência
+no Completo; valor da Cotação = melhor de cada item (a alçada usa o total escolhido); aprovação automática de R$ 15.000
+na demonstração; recusa devolve a "Em análise"; sem alçada não finaliza; "Aprovar como" só no protótipo; aprovadores
+fixos do mock.
 
 **Pendências de decisão**
 
@@ -367,5 +406,6 @@ Tudo **só com `PURCHASE_ORDER_PROTOTYPE`** e nos dados de demonstração. Detal
 | 01/12/2026 | `56bef00` | Onda 1 feita (SLA escondido com o protótipo, marcação fora de tudo, tela Fluxo sem Categorias e Marcações; botão de copiar link mantido) |
 | 01/12/2026 | (este commit) | Onda 2 feita (Operação na Ordem avulsa, no detalhe e na lista; "Produto ou serviço" na Solicitação; Categoria e Prioridade fora da Solicitação; `operation_uuid` no mock das Ordens) |
 | 01/12/2026 | `52b73aa` | Onda 3 feita no front (Enviar por fornecedor com WhatsApp, e-mail e histórico; senha no link público; aviso da senha nas mensagens; CNPJ/CPF e vendedores no mock; "Copiar link" removido) |
-| 02/12/2026 | (este commit) | Onda 5 feita no front (aba Origem no fim; Operação por linha e compra + bonificação com total financeiro; parcelas em tabela editável na avulsa; recebimento por linha e "Parcialmente recebida"; coluna Saldo; OC-0030) e sobras da Onda 4 (Cancelar cotação, "Adicionar fornecedor" na demonstração, coluna Tipo Produto/Serviço nas listas antigas e na Autorização); premissas P5-1 a P5-8 |
+| 02/12/2026 | (commit da Onda 6) | Onda 6 feita no front (grupo Parametrizações; Fluxo de compra só com perfil e aprovação automática, "Quem aprova" lido das alçadas; Faixas de cotação e Alçadas de aprovação em telas próprias gravando na demonstração; mínimo de cotações e "Aguardando aprovação" com a alçada na Cotação; etiqueta "Bonificação" no `Badge`); premissas P6-1 a P6-10 |
+| 02/12/2026 | (commit da Onda 5) | Onda 5 feita no front (aba Origem no fim; Operação por linha e compra + bonificação com total financeiro; parcelas em tabela editável na avulsa; recebimento por linha e "Parcialmente recebida"; coluna Saldo; OC-0030) e sobras da Onda 4 (Cancelar cotação, "Adicionar fornecedor" na demonstração, coluna Tipo Produto/Serviço nas listas antigas e na Autorização); premissas P5-1 a P5-8 |
 | 02/12/2026 | (commit da Onda 4) | Onda 4 feita no front (Cotação como entidade e tela própria; "Aceitar e cotar" e "Convertida em cotação"; "Finalizar e gerar ordens" com o preço cotado; Ordem com a Cotação de origem; sem "Em compra" e "Recebimento" na tela única; etapas por perfil nas três telas; sobras da Onda 2) e premissas P4-1 a P4-8 |

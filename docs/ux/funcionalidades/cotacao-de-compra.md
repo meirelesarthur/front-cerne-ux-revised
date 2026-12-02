@@ -24,8 +24,17 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   origem e as Ordens que gerou; a Solicitação mostra a Cotação em que virou.
 - **01/12 — A Operação é obrigatória na Cotação** (a mesma Operação dos documentos fiscais, Onda 2) e vai para as
   Ordens.
-- **01/12 — Situação:** Aberta (aguardando as respostas), Em análise (ao menos um fornecedor respondeu), Finalizada
-  (gerou as Ordens) e Cancelada.
+- **01/12 — Situação:** Aberta (aguardando as respostas), Em análise (ao menos um fornecedor respondeu), **Aguardando
+  aprovação** (Onda 6: finalizada acima da aprovação automática, espera a alçada), Finalizada (gerou as Ordens) e
+  Cancelada.
+- **01/12 (Onda 6, 02/12) — Sem o mínimo de cotações, a compra não avança:** "Finalizar e gerar ordens" só habilita
+  quando o nº de cotações **respondidas** atinge o mínimo da **faixa de cotação** do valor da Cotação (tela Faixas de
+  cotação). Perfil Simples: sem mínimo (cotação automática).
+- **01/12 (Onda 6, 02/12) — Aprovação por alçada:** ao finalizar, dentro da **aprovação automática** (valor + prazo +
+  contagem, Fluxo de compra) as Ordens nascem direto; acima dela a Cotação fica **"Aguardando aprovação"** com os
+  aprovadores da **alçada** do tipo da Operação e da faixa do valor, e as Ordens só nascem quando o **número necessário**
+  aprovar (2 = dupla ciência). Uma recusa devolve a Cotação para "Em análise". Sem alçada para o tipo, não finaliza.
+  Regras em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md).
 - **Premissa (02/12, Onda 5) — Cancelar cotação:** só enquanto não Finalizada (Aberta ou Em análise), com
   justificativa obrigatória; a Cotação fica Cancelada, não gera Ordens e não volta (sem "reabrir" no protótipo). A
   Solicitação de origem continua "Convertida em cotação".
@@ -39,7 +48,8 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ### Menu e rotas (protótipo)
 
-- Menu Suprimentos: Solicitações de compra, **Cotações** (`adm-sup-cota`), Ordens de compra, Fluxo da ordem de compra.
+- Menu Suprimentos: Solicitações de compra, **Cotações** (`adm-sup-cota`), Ordens de compra e, desde a Onda 6, o grupo
+  Parametrizações (Fluxo de compra, Faixas de cotação, Alçadas de aprovação). ~~Fluxo da ordem de compra~~.
 - Rotas: `/administrativo/ordens-de-compra/cotacoes` (lista), `/cotacoes/nova` (direta) e `/cotacoes/:uuid` (detalhe).
 - Permissão: `request-quotation_view` **ou** `request-buy_view` (`QUOTATION_ENTITY_PERMISSIONS` em
   `OrdensCompra/purchaseOrderViews.ts`); nenhuma permissão nova. "Aceitar e cotar" pede `request-quotation_create`.
@@ -85,6 +95,24 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - Embaixo: "N ordem(ns) de compra — total R$ X" e quantos itens ficam sem ordem. "Gerar N ordem(ns)" grava as Ordens
   (numeração das avulsas: OC-0032, OC-0033…), finaliza a Cotação e abre a aba das Ordens.
 
+### Faixa de cotação, alçada e aprovação (Onda 6, 02/12)
+
+- **Bloco "Faixa de cotação e alçada"** no detalhe (Aberta ou Em análise), com os botões "Faixas de cotação" e "Alçadas
+  de aprovação": **valor da Cotação** (o melhor preço de cada item, a sugestão do "Finalizar"), a **faixa de cotação**
+  ("Acima de R$ 50.000,00: exige 3 — 2 respondida(s)") e **quem aprova** (aprovação automática com o limite e o já
+  usado no prazo; a alçada "Compra de insumos · Acima de R$ 50.000,00: 2 de 2 — Marina Duarte, João Batista Lima"; ou
+  "sem alçada"). Faltando cotações, um aviso diz quantas faltam e o "Finalizar e gerar ordens" fica desabilitado.
+- **Finalizar e gerar ordens:** embaixo do total, o caminho pelo total escolhido — "gera direto" (Simples ou dentro da
+  aprovação automática) ou "fica Aguardando aprovação (N de M aprovadores)", com o botão **"Enviar para aprovação"**;
+  sem alçada para o tipo, o botão fica desabilitado. Mesma regra no servidor simulado (`finishDecision`).
+- **Aguardando aprovação:** faixa de etapas na Aprovação (no Completo, na Ciência até a 1ª aprovação); bloco
+  **"Aprovação da alçada"** com a alçada, o valor e a tabela dos aprovadores (decisão e quando) e, para quem ainda não
+  decidiu, **"Aprovar como <pessoa>"** e **"Recusar"** (com motivo). Com o número necessário, as Ordens nascem e a
+  Cotação fica Finalizada; a recusa devolve a "Em análise". **"Histórico de aprovações"**: quem aprovou ou recusou,
+  quando e o parecer (todas as rodadas). "Cancelar cotação" continua disponível enquanto aguarda.
+- Rotas simuladas: `POST /prototype/quotations/{uuid}/approve` e `/reject` (`{ approver_uuid, note }`); o detalhe traz
+  `parameters`, `approval` e `approval_log`.
+
 ### Na Solicitação
 
 - Rodapé: "**Aceitar e cotar**" (situação Solicitação, Cotação em andamento ou Analisar processo, ainda não convertida)
@@ -113,7 +141,8 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 | Peça | Onde |
 |---|---|
-| Regras puras (situação, filtros, contagem, Cotação direta) | `src/pages/Administrativo/Cotacoes/prototype/quotationEntityRules.ts` (com teste) |
+| Regras puras (situação, filtros, contagem, Cotação direta; Onda 6: "Aguardando aprovação" e o mínimo no `canFinishQuotation`) | `src/pages/Administrativo/Cotacoes/prototype/quotationEntityRules.ts` (com teste) |
+| Faixa de cotação, alçada e aprovação (Onda 6) | `Cotacoes/prototype/QuotationApprovalPanel.tsx` (`QuotationParametersBlock`, `QuotationApprovalRound`); regras `OrdensCompra/parametrizacoes/purchaseParameters.ts` (com teste) |
 | Escolha do vencedor por item e Ordens com o preço cotado | `Cotacoes/prototype/quotationAward.ts` (com teste; reaproveita `buildGenerateOrdersPayload`) |
 | Tipos, caminhos e chamadas | `Cotacoes/prototype/quotationEntity.ts` |
 | Telas | `Cotacoes/prototype/QuotationEntityList.tsx`, `QuotationNewForm.tsx`, `QuotationEntityDetail.tsx` (+ "Cancelar cotação", Onda 5), `FinishQuotationDialog.tsx` |
@@ -139,7 +168,7 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ## Como validar
 
-1. Menu Suprimentos: Solicitações de compra, **Cotações**, Ordens de compra, Fluxo da ordem de compra.
+1. Menu Suprimentos: Solicitações de compra, **Cotações**, Ordens de compra e Parametrizações (Onda 6).
 2. **Cotações:** em "Em andamento" aparecem COT-0004, COT-0003 e COT-0002; "Finalizadas" mostra a COT-0001; origem
    "Diretas" só a COT-0004; a busca "lubrificantes" acha a COT-0004.
 3. **Fluxo 1:** Solicitação **0022** → "Aceitar e cotar" (5 fornecedores já marcados, escolher a Operação) → abre a nova
@@ -163,7 +192,16 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
     conferido no navegador em 02/12). Pela regra de filtro, a COT-0003 sai de "Em andamento" e fica em "Todas". A
     COT-0001 (Finalizada) não tem o botão.
 11. **Coluna Tipo (Onda 5):** tela única → Rejeitadas: a 0018 (Emergencial) aparece como "Produto".
-12. Testes: `npx vitest run src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao/prototype src/pages/Administrativo/OrdensCompra`.
+12. **Mínimo de cotações (Onda 6):** COT-0002 (R$ 108.800,00, 2 de 2): "Acima de R$ 50.000,00: exige 3", aviso "Faltam 1"
+    e "Finalizar e gerar ordens" desabilitado.
+13. **Gera direto (Onda 6):** COT-0004 (R$ 11.112,00, faixa "De R$ 10.000 a R$ 50.000: exige 2", 2 respondidas) →
+    "Finalizar" diz "Dentro da aprovação automática" (até R$ 15.000 no mês) → "Gerar 2 ordem(ns)" → Finalizada.
+14. **Aprovação por alçada (Onda 6):** 0022 → "Aceitar e cotar" com "Compra de sementes" → COT-0005 (R$ 82.270,50, exige
+    3, 4 respondidas; "Compra de insumos · Acima de R$ 50.000,00: 2 de 2") → "Enviar para aprovação" → "Aguardando
+    aprovação" (etapa Aprovação) → "Aprovar como Marina Duarte" (1 de 2) → "Aprovar como João Batista Lima" → 3 Ordens
+    e Finalizada; o histórico mostra as duas aprovações com data e hora. Recusar (com motivo) devolve a "Em análise",
+    com o motivo no histórico. Conferido no navegador em 02/12.
+15. Testes: `npx vitest run src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao/prototype src/pages/Administrativo/OrdensCompra`.
 
 ## A fazer
 
@@ -174,8 +212,10 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - [ ] **Backend:** histórico de envio e senha do link públicos validados no servidor (ver Onda 3).
 - [x] **Front:** cancelar a Cotação (Onda 5, 02/12): ação no detalhe, com justificativa, só enquanto não Finalizada.
 - [ ] **Backend:** cancelar a Cotação (situação, justificativa, quem e quando) e devolver o motivo no detalhe.
-- [ ] **Front (Onda 6):** a Cotação pedir o mínimo de cotações da faixa de valor e a aprovação por alçada (dupla ciência
-      no Completo) antes de finalizar; hoje as aprovações de demonstração seguem na Solicitação.
+- [x] **Front (Onda 6, 02/12):** a Cotação pede o mínimo de cotações da faixa de valor e, acima da aprovação
+      automática, a aprovação por alçada (dupla ciência no Completo) antes de gerar as Ordens.
+- [ ] **Backend:** situação "Aguardando aprovação" na Cotação, rodada de aprovação (alçada, aprovadores, quantos), decisões
+      com quem e quando, e o aprovador sendo o usuário logado (no protótipo, "Aprovar como").
 - [x] **Front (Onda 5, 02/12):** aba "Origem" na Ordem, Operação por item (ver o doc da Ordem).
 - [x] **Front (Onda 5, 02/12):** "Adicionar fornecedor" grava nos dados de demonstração com o protótipo ligado.
 - [ ] **Front:** editar o prazo de resposta e remover fornecedor depois de criada a Cotação.
@@ -193,4 +233,5 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | Data | Commit | O que mudou |
 |---|---|---|
 | 02/12/2026 | (commit da Onda 4) | Doc criado com a Onda 4: Cotação como entidade e tela própria (lista, nova direta, detalhe, finalizar e gerar ordens), "Aceitar e cotar" na Solicitação, origem da Ordem, etapas por perfil e dados de demonstração |
-| 02/12/2026 | (este commit) | Onda 5 (sobras da Onda 4): "Cancelar cotação" com justificativa; "Adicionar fornecedor" gravando nos dados de demonstração; coluna Tipo das listas antigas e da Autorização com Produto/Serviço (`RequestTypeBadge`); a Ordem mostra a Cotação na aba "Origem" |
+| 02/12/2026 | (commit da Onda 6) | Onda 6: mínimo de cotações respondidas pela faixa de valor; "Aguardando aprovação" com os aprovadores da alçada (tipo da Operação + faixa), "Aprovar como"/"Recusar" e histórico; bloco "Faixa de cotação e alçada"; o "Finalizar" diz o caminho (direto ou aprovação) |
+| 02/12/2026 | (commit da Onda 5) | Onda 5 (sobras da Onda 4): "Cancelar cotação" com justificativa; "Adicionar fornecedor" gravando nos dados de demonstração; coluna Tipo das listas antigas e da Autorização com Produto/Serviço (`RequestTypeBadge`); a Ordem mostra a Cotação na aba "Origem" |

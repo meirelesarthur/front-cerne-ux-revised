@@ -300,6 +300,11 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   // Protótipo (Onda 4, 01/12/2026): Cotações, com as permissões de cotação e compra que já existem.
   'adm-sup-cota': { anyOf: QUOTATION_ENTITY_PERMISSIONS },
   'adm-sup-flx': { anyOf: PURCHASE_ORDER_PERMISSIONS },
+  // Protótipo (Onda 6, 02/12/2026): grupo "Parametrizações" (pai) e as telas de Faixas de cotação e
+  // Alçadas de aprovação, com as mesmas permissões do Fluxo de compra; nenhuma permissão nova.
+  'adm-sup-par': { anyOf: PURCHASE_ORDER_PERMISSIONS },
+  'adm-sup-fxc': { anyOf: PURCHASE_ORDER_PERMISSIONS },
+  'adm-sup-alc': { anyOf: PURCHASE_ORDER_PERMISSIONS },
   // Rejeitados/Cancelados: `rejected-requests_view`, igual ao legado (tela Blade
   // `rejected-requests`, papel próprio) e ao que `GET /request-purchases/rejected`
   // passou a exigir (T-081-API-03). Supera o GAP-UX-CPS-01 (execução 036), que

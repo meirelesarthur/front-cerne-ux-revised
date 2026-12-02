@@ -10,32 +10,48 @@
 // análise não são gravadas separadas: "Em análise" sai das respostas.
 // -----------------------------------------------------------------------------
 
-export type QuotationEntityStatus = 'aberta' | 'em_analise' | 'finalizada' | 'cancelada';
+// Onda 6 (02/12/2026): "Aguardando aprovação" — finalizada acima da aprovação automática, espera os
+// aprovadores da alçada (tipo de operação + faixa de valor) para gerar as Ordens.
+export type QuotationEntityStatus = 'aberta' | 'em_analise' | 'aguardando_aprovacao' | 'finalizada' | 'cancelada';
 
 /** O que fica gravado: a passagem de Aberta para Em análise vem das respostas. */
-export type QuotationStoredStatus = 'aberta' | 'finalizada' | 'cancelada';
+export type QuotationStoredStatus = 'aberta' | 'aguardando_aprovacao' | 'finalizada' | 'cancelada';
 
-export const QUOTATION_STATUSES: QuotationEntityStatus[] = ['aberta', 'em_analise', 'finalizada', 'cancelada'];
+export const QUOTATION_STATUSES: QuotationEntityStatus[] = [
+  'aberta',
+  'em_analise',
+  'aguardando_aprovacao',
+  'finalizada',
+  'cancelada',
+];
 
-/** Situação mostrada: Finalizada e Cancelada ficam; senão, Em análise assim que alguém responde. */
+/** Situação mostrada: as gravadas ficam; Aberta vira Em análise assim que alguém responde. */
 export function quotationStatusOf(stored: QuotationStoredStatus, answered: number): QuotationEntityStatus {
-  if (stored === 'finalizada' || stored === 'cancelada') return stored;
+  if (stored !== 'aberta') return stored;
   return answered > 0 ? 'em_analise' : 'aberta';
 }
 
-/** Ainda recebe respostas e pode ser finalizada (Aberta ou Em análise). */
+/** Ainda não terminou (Aberta, Em análise ou Aguardando aprovação): conta "em andamento" e pode ser cancelada. */
 export function isQuotationOpen(status: QuotationEntityStatus): boolean {
-  return status === 'aberta' || status === 'em_analise';
-}
-
-/** "Finalizar e gerar ordens": Cotação aberta com ao menos uma resposta. */
-export function canFinishQuotation(quotation: { status: QuotationEntityStatus; answered: number }): boolean {
-  return isQuotationOpen(quotation.status) && quotation.answered > 0;
+  return status === 'aberta' || status === 'em_analise' || status === 'aguardando_aprovacao';
 }
 
 /**
- * "Cancelar cotação" (Onda 5, 02/12/2026, sobra da Onda 4): só enquanto não finalizada (Aberta ou Em
- * análise). Cancelada não volta no protótipo.
+ * "Finalizar e gerar ordens": Cotação Aberta ou Em análise com ao menos uma resposta e, desde a Onda 6,
+ * com o mínimo de cotações respondidas da faixa de valor (`required_quotes`; 0 = sem mínimo).
+ */
+export function canFinishQuotation(quotation: {
+  status: QuotationEntityStatus;
+  answered: number;
+  required_quotes?: number;
+}): boolean {
+  const open = quotation.status === 'aberta' || quotation.status === 'em_analise';
+  return open && quotation.answered > 0 && quotation.answered >= (quotation.required_quotes ?? 0);
+}
+
+/**
+ * "Cancelar cotação" (Onda 5, 02/12/2026, sobra da Onda 4): só enquanto não finalizada (Aberta, Em
+ * análise ou, desde a Onda 6, Aguardando aprovação). Cancelada não volta no protótipo.
  */
 export function canCancelQuotation(quotation: { status: QuotationEntityStatus }): boolean {
   return isQuotationOpen(quotation.status);
@@ -45,15 +61,18 @@ export function canCancelQuotation(quotation: { status: QuotationEntityStatus })
 export function quotationStatusColor(status: QuotationEntityStatus): string {
   if (status === 'finalizada') return 'green.700';
   if (status === 'em_analise') return 'blue.600';
+  if (status === 'aguardando_aprovacao') return 'purple.600';
   if (status === 'cancelada') return 'semanticNeutral.400';
   return 'orange.600';
 }
 
 /** Situação da Cotação no formato da Solicitação (1–11), para reaproveitar a aba de cotações. */
 export function legacyRequestStatusOf(status: QuotationEntityStatus): number {
-  // 2 = "Cotação em andamento" (deixa adicionar fornecedor); 9 = encerrada; 10 = cancelada.
+  // 2 = "Cotação em andamento" (deixa adicionar fornecedor); 3 = aguardando aprovação; 9 = encerrada;
+  // 10 = cancelada.
   if (status === 'finalizada') return 9;
   if (status === 'cancelada') return 10;
+  if (status === 'aguardando_aprovacao') return 3;
   return 2;
 }
 

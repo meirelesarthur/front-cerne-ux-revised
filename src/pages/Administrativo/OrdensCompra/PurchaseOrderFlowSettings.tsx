@@ -1,21 +1,25 @@
 // src/pages/Administrativo/OrdensCompra/PurchaseOrderFlowSettings.tsx
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (lote 5 — F0 e F2 do plano) — "Fluxo da ordem de compra":
-//   1. diagrama do fluxo: uma linha de etapas por perfil (`StepTrack`, só as
-//      etapas que o perfil tem) e as exceções que valem em qualquer perfil (F0);
-//   2. perfil do fluxo (Simples, Padrão, Completo) — o escolhido destaca a
-//      linha do diagrama;
-//   3. (saiu em 01/12/2026: categorias e marcações — reunião de Suprimentos, Onda 1);
-//   4. cotação por faixa de valor (limites e quantidade, editáveis);
-//   5. aprovação automática por valor, prazo (diário, semanal, mensal, anual) e
-//      contagem (dias corridos ou período fechado), e níveis de alçada.
-// Só aparece com `PURCHASE_ORDER_PROTOTYPE`. Nada é gravado: "Salvar" mostra o
-// aviso de protótipo. Rota `/administrativo/ordens-de-compra/parametros`.
+// PROTÓTIPO — "Fluxo de compra" (menu Suprimentos › Parametrizações). Desde a
+// Onda 6 (reunião de 01/12/2026, 02/12/2026) só cuida de:
+//   1. diagrama do fluxo: uma linha de etapas por perfil (`StepTrack`) e as
+//      exceções que valem em qualquer perfil;
+//   2. perfil do fluxo (Simples, Padrão, Completo) — ao trocar, o aviso "o que
+//      está pendente segue no fluxo novo";
+//   3. aprovação automática por valor, prazo e contagem (`autoApprovalWindow.ts`)
+//      e o resumo "Quem aprova", LIDO das Alçadas de aprovação cadastradas
+//      (nível por nível), com o link para a tela delas.
+// ~~Cotação por faixa de valor e a tabela fixa de alçada~~ — saíram para as telas
+// "Faixas de cotação" e "Alçadas de aprovação" (Onda 6).
+// Só aparece com `PURCHASE_ORDER_PROTOTYPE`. "Salvar" grava nos dados de
+// demonstração (`/prototype/purchase-parameters/flow`). Rota
+// `/administrativo/ordens-de-compra/parametros`.
 // -----------------------------------------------------------------------------
 
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
-import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid, Spinner, Text } from '@chakra-ui/react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 
@@ -36,6 +40,8 @@ import formatDate from '@/utils/formatDate';
 
 import type { IconName } from '@/design/icons';
 
+import { listOperationTypeOptions, operationTypeQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+
 import {
   APPROVAL_COUNTINGS,
   APPROVAL_PERIODS,
@@ -48,7 +54,18 @@ import {
   type PurchaseOrderFlowProfile,
   profilePath,
 } from '../Solicitacao/prototype/purchaseOrderSteps';
-import { RequestTabHeader } from '../Solicitacao/RequestTabParts';
+import { RequestTabEmpty, RequestTabHeader } from '../Solicitacao/RequestTabParts';
+
+import { bandRange } from './parametrizacoes/purchaseParameters';
+import {
+  APPROVAL_TIERS_PATH,
+  bandLabel,
+  fetchApprovalRules,
+  fetchApprovers,
+  fetchFlowParameters,
+  purchaseParametersQueryKey,
+  saveFlowParameters,
+} from './parametrizacoes/purchaseParametersService';
 
 const PROFILES: PurchaseOrderFlowProfile[] = ['simples', 'padrao', 'completo'];
 
@@ -69,21 +86,54 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 export default function PurchaseOrderFlowSettings() {
   const { languageGB } = useLanguage();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
   const text = proto.settings;
+  const shared = proto.parameters;
   const steps = languageGB.requestPurchases.requestPurchase.form.statusBar;
 
+  const { data: saved, isLoading } = useQuery({
+    queryKey: purchaseParametersQueryKey.flow,
+    queryFn: fetchFlowParameters,
+  });
+  const { data: rules = [] } = useQuery({
+    queryKey: purchaseParametersQueryKey.approvalRules,
+    queryFn: fetchApprovalRules,
+  });
+  const { data: approvers = [] } = useQuery({
+    queryKey: purchaseParametersQueryKey.approvers,
+    queryFn: fetchApprovers,
+  });
+  const { data: types = [] } = useQuery({
+    queryKey: [operationTypeQueryKey.options],
+    queryFn: listOperationTypeOptions,
+  });
+
   const [profile, setProfile] = useState<PurchaseOrderFlowProfile>('padrao');
-  const [limits, setLimits] = useState<(number | null)[]>([1000, 5000, 50000]);
-  const [quotes, setQuotes] = useState<(number | null)[]>([0, 1, 2, 3]);
   // Aprovação automática (26/11): valor, prazo e contagem (`autoApprovalWindow.ts`).
   const [auto, setAuto] = useState<AutoApprovalRule>({ value: 10000, period: 'mensal', counting: 'fechado' });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (saved) {
+      setProfile(saved.profile);
+      setAuto(saved.auto_approval);
+    }
+  }, [saved]);
+
+  if (isLoading || !saved) {
+    return (
+      <Flex justify="center" py={16}>
+        <Spinner />
+      </Flex>
+    );
+  }
+
   const today = format(new Date(), 'yyyy-MM-dd');
   const periodOptions = APPROVAL_PERIODS.map((p) => ({ label: text.autoPeriods[p], value: p }));
   const countingOptions = APPROVAL_COUNTINGS.map((c) => ({ label: text.autoCountings[c], value: c }));
 
-  // ---- 1. diagrama (27/11): o caminho da Solicitação em cada perfil, numerado
-  // (todas "a fazer"); termina na Ordem de compra, que segue na tela dela.
+  // ---- 1. diagrama (27/11): o caminho de cada perfil, numerado (todas "a fazer").
   const flow = PROFILES.map((key) => ({
     key,
     items: profilePath(key).map((step) => ({
@@ -100,70 +150,45 @@ export default function PurchaseOrderFlowSettings() {
     { icon: 'rotate-back', text: text.exceptions.reopen },
   ];
 
-  // ---- 4. faixas de cotação
-  const money = (value: number | null) => formatCurrencyBRL(value ?? 0);
-  const rangeLabel = (index: number) => {
-    if (index === 0) return text.upTo.replace('{value}', money(limits.at(0) ?? 0));
-    if (index === limits.length) return text.above.replace('{value}', money(limits.at(-1) ?? 0));
-    return text.between.replace('{from}', money(limits.at(index - 1) ?? 0)).replace('{to}', money(limits.at(index) ?? 0));
-  };
-  const quoteColumns: SimpleTableColumn[] = [
-    { key: 'range', header: text.rangeColumn },
-    { key: 'limit', header: '' },
-    { key: 'quotes', header: text.quotesColumn },
-  ];
-  const quoteRows: SimpleTableRow[] = quotes.map((count, index) => ({
-    key: String(index),
-    cells: {
-      range: <Text fontWeight="medium">{rangeLabel(index)}</Text>,
-      limit:
-        index < limits.length ? (
-          <Box maxW="200px">
-            <MaskedInput
-              kind="currency"
-              name={`limit_${index}`}
-              aria-label={rangeLabel(index)}
-              value={limits.at(index) ?? null}
-              onValueChange={(value) => setLimits((current) => current.map((v, i) => (i === index ? value : v)))}
-              min={0}
-            />
-          </Box>
-        ) : null,
-      quotes: (
-        <Flex align="center" gap={3}>
-          <Box w="90px">
-            <MaskedInput
-              kind="integer"
-              name={`quotes_${index}`}
-              aria-label={text.quotesColumn}
-              value={count}
-              onValueChange={(value) => setQuotes((current) => current.map((v, i) => (i === index ? value : v)))}
-              min={0}
-            />
-          </Box>
-          {!count && <Text fontSize="sm" color="fg.muted">{text.noQuote}</Text>}
-        </Flex>
-      ),
-    },
-  }));
-
-  // ---- 5. alçada
+  // ---- 3. "Quem aprova" (Onda 6): lido das Alçadas de aprovação, nível por nível.
+  const money = (value: number) => formatCurrencyBRL(value);
+  const typeName = (uuid: string) => types.find((t) => t.uuid === uuid)?.name ?? uuid;
+  const personName = (uuid: string) => approvers.find((a) => a.uuid === uuid)?.name ?? uuid;
   const levelColumns: SimpleTableColumn[] = [
+    { key: 'type', header: text.typeColumn },
     { key: 'level', header: text.levelColumn },
+    { key: 'range', header: text.rangeColumn },
     { key: 'who', header: text.whoColumn },
-    { key: 'when', header: text.whenColumn },
+    { key: 'required', header: text.requiredColumn, align: 'right' },
   ];
-  const levelRows: SimpleTableRow[] = (['encarregado', 'diretoria', 'ciencia'] as const).map((key, index) => ({
-    key,
-    cells: {
-      level: <Text fontWeight="semibold">{index + 1}</Text>,
-      who: text.levels[key],
-      when: <Text color="fg.muted">{text.levelWhen[key]}</Text>,
-    },
-  }));
+  const levelRows: SimpleTableRow[] = rules.flatMap((rule) =>
+    rule.tiers.map((tier, index) => ({
+      key: `${rule.operation_type_uuid}-${index}`,
+      cells: {
+        type: index === 0 ? <Text fontWeight="semibold">{typeName(rule.operation_type_uuid)}</Text> : null,
+        level: <Text color="fg.muted">{index + 1}</Text>,
+        range: bandLabel(bandRange(rule.tiers, index), { ...shared, any: shared.anyValue }, money),
+        who: tier.approver_uuids.map(personName).join(', '),
+        required: text.requiredOf
+          .replace('{required}', String(tier.required ?? 1))
+          .replace('{total}', String(tier.approver_uuids.length)),
+      },
+    }))
+  );
 
-  function save() {
-    toaster.success({ title: text.toastTitle, description: text.toastDescription });
+  async function save() {
+    setBusy(true);
+    try {
+      await saveFlowParameters({ profile, auto_approval: auto });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: purchaseParametersQueryKey.flow }),
+        // O perfil novo vale para o que está pendente: a lista e o detalhe das Cotações recarregam.
+        queryClient.invalidateQueries({ queryKey: ['prototype-quotations'] }),
+      ]);
+      toaster.success({ title: text.toastTitle, description: text.toastDescription });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -173,7 +198,7 @@ export default function PurchaseOrderFlowSettings() {
       footer={
         <>
           <Button title={languageGB.defaltStrings.cancel} variant="secondary" type="button" onClick={() => navigate(-1)} />
-          <Button title={text.save} type="button" onClick={save} />
+          <Button title={text.save} type="button" onClick={save} loading={busy} disabled={busy} />
         </>
       }
     >
@@ -189,8 +214,7 @@ export default function PurchaseOrderFlowSettings() {
           {flow.map((row) => {
             const active = row.key === profile;
             return (
-              // 27/11: nome do perfil em cima e a linha de etapas na largura toda
-              // (com as faixas Solicitação | Ordem de compra, não cabia ao lado).
+              // 27/11: nome do perfil em cima e a linha de etapas na largura toda.
               <Flex
                 key={row.key}
                 direction="column"
@@ -267,15 +291,21 @@ export default function PurchaseOrderFlowSettings() {
             );
           })}
         </SimpleGrid>
-      </Section>
-
-      <Section title={text.quotesTitle} hint={text.quotesHint}>
-        <SimpleTable columns={quoteColumns} rows={quoteRows} ariaLabel={text.quotesTitle} />
+        {/* Reunião de 01/12: ao trocar o perfil, o que está pendente segue no fluxo novo. */}
+        {profile !== saved.profile && (
+          <Flex align="flex-start" gap={2} mt={4} px={4} py={3} borderRadius="lg" bg="feedBack.warn" color="feedBack.warnMain">
+            <Box pt="2px">
+              <Icon name="info" size="sm" />
+            </Box>
+            <Text fontSize="sm" fontWeight="medium">
+              {text.profileChanged.replace('{profile}', steps.profiles[profile])}
+            </Text>
+          </Flex>
+        )}
       </Section>
 
       <Section title={text.approvalTitle} hint={text.autoApproveHint}>
-        {/* 26/11: Valor + Prazo + Contagem (`autoApprovalWindow.ts`), no lugar de
-            valor por ordem × limite diário × transações por dia. */}
+        {/* 26/11: Valor + Prazo + Contagem (`autoApprovalWindow.ts`). */}
         <SimpleGrid columns={{ base: 1, md: 3 }} gap={4} maxW="960px">
           <MaskedInput
             kind="currency"
@@ -306,15 +336,28 @@ export default function PurchaseOrderFlowSettings() {
             noClearable
           />
         </SimpleGrid>
-        <Text fontSize="sm" color="fg.muted" mt={2} mb={5}>
+        <Text fontSize="sm" color="fg.muted" mt={2}>
           {text.autoWindowExample
             .replace('{start}', formatDate(approvalWindowStart(today, auto.period, auto.counting)))
             .replace('{today}', formatDate(today))}
         </Text>
-        <Text fontSize="sm" fontWeight="semibold" mb={2}>
-          {text.levelsTitle}
-        </Text>
-        <SimpleTable columns={levelColumns} rows={levelRows} ariaLabel={text.levelsTitle} />
+      </Section>
+
+      <Section title={text.whoTitle} hint={text.whoHint}>
+        {levelRows.length ? (
+          <SimpleTable columns={levelColumns} rows={levelRows} ariaLabel={text.whoTitle} />
+        ) : (
+          <RequestTabEmpty>{text.noRules}</RequestTabEmpty>
+        )}
+        <Flex mt={3}>
+          <Button
+            title={text.openApprovalTiers}
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={() => navigate(APPROVAL_TIERS_PATH)}
+          />
+        </Flex>
       </Section>
     </FormContainer>
   );

@@ -94,7 +94,10 @@ export const navDescriptions: Record<string, string> = {
   // Administrativo › Suprimentos
   'adm-sup-sla': 'Prazo esperado de cada etapa da compra.',
   'adm-sup-oc': 'Uma ordem por fornecedor, da solicitação ou avulsa, com previsão de entrega.',
-  'adm-sup-flx': 'Perfil do fluxo, categorias, cotação por valor e alçada.',
+  'adm-sup-par': 'Fluxo de compra, faixas de cotação e alçadas de aprovação.',
+  'adm-sup-flx': 'Perfil do fluxo e aprovação automática.',
+  'adm-sup-fxc': 'Quantas cotações cada faixa de valor exige.',
+  'adm-sup-alc': 'Quem aprova cada faixa de valor, por tipo de operação.',
   'adm-sup-meu': 'Ordens de compra sob sua responsabilidade.',
   'adm-sup-sol': 'Pedir, cotar, aprovar e gerar as ordens de compra, numa tela só.',
   'adm-sup-rej': 'Ordens não aprovadas ou canceladas.',

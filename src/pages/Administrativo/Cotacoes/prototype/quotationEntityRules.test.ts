@@ -130,3 +130,23 @@ describe('cancelar cotação (Onda 5, sobra da Onda 4)', () => {
     expect(canCancelQuotation({ status: 'cancelada' })).toBe(false);
   });
 });
+
+describe('aguardando aprovação e mínimo de cotações (Onda 6)', () => {
+  it('a situação gravada fica e conta como em andamento', () => {
+    expect(quotationStatusOf('aguardando_aprovacao', 3)).toBe('aguardando_aprovacao');
+    expect(canCancelQuotation({ status: 'aguardando_aprovacao' })).toBe(true);
+    expect(filterQuotations([{ ...base, status: 'aguardando_aprovacao' }], { view: 'andamento', origin: 'todas', search: '' })).toHaveLength(1);
+    expect(legacyRequestStatusOf('aguardando_aprovacao')).toBe(3);
+    expect(quotationStatusColor('aguardando_aprovacao')).toBe('purple.600');
+  });
+
+  it('não finaliza de novo enquanto aguarda a aprovação', () => {
+    expect(canFinishQuotation({ status: 'aguardando_aprovacao', answered: 4 })).toBe(false);
+  });
+
+  it('só finaliza com o mínimo de cotações respondidas da faixa', () => {
+    expect(canFinishQuotation({ status: 'em_analise', answered: 2, required_quotes: 3 })).toBe(false);
+    expect(canFinishQuotation({ status: 'em_analise', answered: 3, required_quotes: 3 })).toBe(true);
+    expect(canFinishQuotation({ status: 'em_analise', answered: 1, required_quotes: 0 })).toBe(true);
+  });
+});

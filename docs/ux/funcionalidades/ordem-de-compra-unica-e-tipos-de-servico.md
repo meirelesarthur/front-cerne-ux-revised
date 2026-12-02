@@ -96,6 +96,10 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
   barato no geral primeiro** (quem cotou todos os itens, do menor para o maior total; depois quem cotou parte; por
   último quem não respondeu), o **menor preço de cada item** em destaque e o "**melhor de cada item**" (total, quantos
   fornecedores e economia sobre o melhor total).
+- **02/12 (Onda 6) — Parametrizações separadas:** a tela ~~"Fluxo da ordem de compra"~~ virou **"Fluxo de compra"**
+  (só perfil e aprovação automática), dentro do grupo **Parametrizações** de Suprimentos, ao lado de **Faixas de
+  cotação** e **Alçadas de aprovação**. A Cotação passa a exigir o mínimo de cotações da faixa e, acima da aprovação
+  automática, a aprovação da alçada. Detalhe em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md).
 - **26/11 — Aprovação automática por Valor, Prazo e Contagem** (tela "Fluxo da ordem de compra", protótipo): a soma
   das ordens aprovadas sem aprovador dentro do **prazo** (diário, semanal, mensal ou anual) não passa do **valor**;
   acima dele, a ordem vai para o aprovador. A **contagem** decide a janela: **dias corridos** conta para trás a partir
@@ -345,6 +349,20 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
   `PrototypeOrderActions.tsx` (etiqueta e operação no recebimento); `operationService.ts` (`generates_financial` na
   opção); mock `purchaseOrdersDemo.ts` e `fiscalOperationsDemo.ts`. Kit: `SimpleTable`, `StatusTag`, `RepeaterList`,
   `Select`, `MaskedInput`, `InputReadOnly`, `Tabs`.
+- **Ajuste visual (Onda 6, 02/12):** a etiqueta **"Bonificação"** (detalhe, avulsa e "Registrar recebimento") passou a
+  ser o `Badge` do kit na variante **`info`** (azul claro). ~~`StatusTag` com o token `blue.600`, o mesmo da situação
+  7, que no tema é verde~~ — parecia situação. Arquivos: `PurchaseOrderEntityDetail.tsx`,
+  `PurchaseOrderStandaloneForm.tsx`, `Solicitacao/prototype/PrototypeOrderActions.tsx`.
+
+### Parametrizações de compra — Onda 6 da reunião de 01/12 (protótipo, não portar, 02/12)
+
+- Menu Suprimentos › **Parametrizações**: **Fluxo de compra** (`adm-sup-flx`, a antiga "Fluxo da ordem de compra"),
+  **Faixas de cotação** (`adm-sup-fxc`) e **Alçadas de aprovação** (`adm-sup-alc`). Telas, regras, dados de
+  demonstração e a junção com "Autorizadores" em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md); o que
+  muda na Cotação em [cotacao-de-compra.md](cotacao-de-compra.md).
+- A tabela fixa ~~"Níveis de alçada" (Encarregado, Diretoria acima de R$ 100.000, Ciência do gestor)~~ saiu: o
+  "Quem aprova" do Fluxo de compra é lido das Alçadas cadastradas. As aprovações antigas da Solicitação (0012, 0016,
+  0018, 0021) seguem como dado histórico de demonstração.
 
 ### Ajustes globais de 26/11
 
@@ -406,7 +424,8 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
 **Ordem de compra — Onda 5 (02/12; conferido no navegador em 02/12)**
 
 1. Lista das Ordens: coluna "Saldo" ("Com saldo (2)" na OC-0030 e na OC-0012-1).
-2. **OC-0030:** linhas "Compra de defensivos" (10) e "Bonificação de fornecedor" (2, etiqueta "Bonificação"); "Total
+2. **OC-0030:** linhas "Compra de defensivos" (10) e "Bonificação de fornecedor" (2, etiqueta "Bonificação" em azul
+   claro — `Badge` `info`, Onda 6); "Total
    financeiro" R$ 890,00 e "Bonificação (informativo)" R$ 178,00. "Registrar recebimento" com 8 e 1 → saldos 2 e 1, a
    Ordem fica "Parcialmente recebida" e os botões continuam (aberta).
 3. Aba **Origem**: OC-0012-1 mostra COT-0001 (link), 03/11/2026 e Carlos Menezes; a OC-0030 mostra "Ordem avulsa".
@@ -567,6 +586,7 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
 | 01/12/2026 | `56bef00` | Onda 1 da reunião de 01/12: com o protótipo, Parâmetros SLA saem do menu e da rota e "Relatório SLA" sai das listas; marcação sai da Solicitação, da Ordem avulsa, do detalhe e do mock; seções Categorias e Marcações saem da tela Fluxo. Regras antigas riscadas |
 | 01/12/2026 | `5563339` | Onda 2 da reunião de 01/12: Operação no lugar da Categoria na Ordem (avulsa, detalhe, lista e mock); "Produto ou serviço" no lugar dos 11 tipos na Solicitação; Categoria e Prioridade fora da Solicitação. Regras de Categoria riscadas |
 | 02/12/2026 | (este commit) | Onda 5 da reunião de 01/12: aba "Origem" no fim (Cotação com data e comprador); Operação por linha, compra + bonificação do mesmo produto, total financeiro sem a bonificação; parcelas em tabela editável na avulsa com a conferência; recebimento por linha e "Parcialmente recebida"; coluna "Saldo" na lista; OC-0030 de demonstração. Regras antigas riscadas |
+| 02/12/2026 | (commit da Onda 6) | Onda 6 da reunião de 01/12: "Fluxo da ordem de compra" vira "Fluxo de compra" no grupo Parametrizações, com Faixas de cotação e Alçadas de aprovação (doc próprio); tabela fixa de alçada riscada; etiqueta "Bonificação" no `Badge` `info` do kit |
 | 02/12/2026 | (commit da Onda 4) | Onda 4 da reunião de 01/12: "Solicitação gera N Ordens" riscada (a Cotação gera as Ordens); a Ordem mostra a Cotação de origem (`quotation`, link "Cotação COT-xxxx"; origem "Da cotação" ou "Avulsas"); etapas por perfil com a Cotação também no Simples e a Ciência depois da Cotação; "Em compra" e "Recebimento" fora da tela única com o protótipo |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)

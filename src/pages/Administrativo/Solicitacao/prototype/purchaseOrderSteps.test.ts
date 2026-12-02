@@ -67,6 +67,20 @@ describe('etapas da Cotação e da Ordem (Onda 4)', () => {
     expect(shown(quotationSteps('cancelada'))[1]).toBe('cotacao:stopped');
   });
 
+  it('aguardando aprovação fica na Aprovação; no Completo, na Ciência até a 1ª aprovação (Onda 6)', () => {
+    expect(shown(quotationSteps('aguardando_aprovacao'))).toEqual([
+      'pedido:done',
+      'cotacao:done',
+      'aprovacao:current',
+      'compra:todo',
+    ]);
+    expect(shown(quotationSteps('aguardando_aprovacao', 'completo'))[2]).toBe('ciencia:current');
+    expect(shown(quotationSteps('aguardando_aprovacao', 'completo', 1)).slice(2, 4)).toEqual([
+      'ciencia:done',
+      'aprovacao:current',
+    ]);
+  });
+
   it('ordem: em andamento até receber; recebida conclui; cancelada para', () => {
     expect(shown(orderSteps(6)).at(-1)).toBe('compra:current');
     expect(shown(orderSteps(7)).at(-1)).toBe('compra:current');

@@ -25,6 +25,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { Badge } from '@/components/ui/Badge';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 
@@ -123,7 +124,8 @@ export default function PurchaseOrderEntityDetail() {
         operation: (
           <Flex direction="column" align="flex-start" gap={1} minW="160px">
             <Text fontSize="sm">{item.operation?.name ?? data.operation?.name ?? '—'}</Text>
-            {bonus && <StatusTag size="sm" label={text.bonusTag} color="blue.600" />}
+            {/* Onda 6 (ajuste da Onda 5): variante própria do kit, não a cor da situação 7. */}
+            {bonus && <Badge label={text.bonusTag} variant="info" />}
           </Flex>
         ),
         quantity: qty(item.quantity),

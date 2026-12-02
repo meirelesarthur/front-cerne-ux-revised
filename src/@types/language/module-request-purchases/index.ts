@@ -229,7 +229,14 @@ export interface ModuleRequestPurchases {
           origins: { todas: string; solicitacao: string; direta: string };
           searchPlaceholder: string;
           empty: string;
-          statuses: { aberta: string; em_analise: string; finalizada: string; cancelada: string };
+          statuses: {
+            aberta: string;
+            em_analise: string;
+            /** Onda 6 (02/12/2026). */
+            aguardando_aprovacao: string;
+            finalizada: string;
+            cancelada: string;
+          };
           columns: {
             status: string;
             code: string;
@@ -319,6 +326,40 @@ export interface ModuleRequestPurchases {
           addProviderConfirm: string;
           addProviderDone: string;
           addProviderNone: string;
+          /** Onda 6 (02/12/2026): faixa de cotação, alçada e aprovação da Cotação. */
+          finishRoutes: { direct: string; auto: string; approval: string; noRule: string };
+          finishConfirmApproval: string;
+          finishSentToApproval: string;
+          parametersTitle: string;
+          valueLabel: string;
+          valueHint: string;
+          quoteBandLabel: string;
+          quoteRequired: string;
+          quoteNoMinimum: string;
+          quoteMissing: string;
+          approvalLabel: string;
+          approvalAuto: string;
+          approvalTier: string;
+          approvalNoRule: string;
+          approvalSimple: string;
+          openQuoteBands: string;
+          openApprovalTiers: string;
+          approvalTitle: string;
+          approvalWaiting: string;
+          approver: string;
+          decision: string;
+          decidedAt: string;
+          decisionNote: string;
+          approveAs: string;
+          rejectAs: string;
+          rejectTitle: string;
+          rejectDescription: string;
+          decisionApproved: string;
+          decisionRejected: string;
+          decisionPending: string;
+          approvedToast: string;
+          finishedToast: string;
+          approvalLogTitle: string;
         };
         purchaseOrder: {
           listTitle: string;
@@ -529,14 +570,8 @@ export interface ModuleRequestPurchases {
           profileHint: string;
           profiles: { simples: string; padrao: string; completo: string };
           selected: string;
-          quotesTitle: string;
-          quotesHint: string;
-          rangeColumn: string;
-          quotesColumn: string;
-          upTo: string;
-          between: string;
-          above: string;
-          noQuote: string;
+          /** Onda 6 (02/12/2026): aviso ao trocar o perfil ("o que está pendente segue no fluxo novo"). */
+          profileChanged: string;
           approvalTitle: string;
           autoApprove: string;
           autoApproveHint: string;
@@ -546,15 +581,72 @@ export interface ModuleRequestPurchases {
           autoPeriods: { diario: string; semanal: string; mensal: string; anual: string };
           autoCountings: { corridos: string; fechado: string };
           autoWindowExample: string;
-          levelsTitle: string;
+          /** Onda 6: "Quem aprova", lido das Alçadas de aprovação cadastradas (no lugar da tabela fixa). */
+          whoTitle: string;
+          whoHint: string;
+          typeColumn: string;
           levelColumn: string;
+          rangeColumn: string;
           whoColumn: string;
-          whenColumn: string;
-          levels: { encarregado: string; diretoria: string; ciencia: string };
-          levelWhen: { encarregado: string; diretoria: string; ciencia: string };
+          requiredColumn: string;
+          requiredOf: string;
+          noRules: string;
+          openApprovalTiers: string;
           save: string;
           toastTitle: string;
           toastDescription: string;
+        };
+        /** Onda 6 (02/12/2026): Faixas de cotação e Alçadas de aprovação (e o que as duas telas dividem). */
+        parameters: {
+          upTo: string;
+          between: string;
+          above: string;
+          anyValue: string;
+          addBand: string;
+          removeBand: string;
+          limitLabel: string;
+          lastBandHint: string;
+          bandErrors: { empty: string; limit: string; order: string; minQuotes: string };
+          save: string;
+          cancel: string;
+          saved: string;
+          quoteBands: {
+            pageTitle: string;
+            pageSubtitle: string;
+            bandsTitle: string;
+            bandsHint: string;
+            band: string;
+            minQuotes: string;
+            simpleNote: string;
+          };
+          approvalTiers: {
+            pageTitle: string;
+            pageSubtitle: string;
+            rulesTitle: string;
+            rulesHint: string;
+            addRule: string;
+            removeRule: string;
+            operationType: string;
+            operationTypePlaceholder: string;
+            level: string;
+            approvers: string;
+            approversPlaceholder: string;
+            required: string;
+            requiredHint: string;
+            empty: string;
+            authorizersTitle: string;
+            authorizersText: string;
+            openAuthorizers: string;
+            errors: {
+              type: string;
+              duplicate: string;
+              empty: string;
+              limit: string;
+              order: string;
+              approvers: string;
+              required: string;
+            };
+          };
         };
       };
       fields: {

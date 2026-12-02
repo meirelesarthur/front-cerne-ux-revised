@@ -3079,6 +3079,13 @@ const PurchaseOrderEntityDetail = lazy(
 const PurchaseOrderFlowSettings = lazy(
   () => import('@/pages/Administrativo/OrdensCompra/PurchaseOrderFlowSettings')
 );
+// Protótipo (reunião de 01/12/2026, Onda 6): Faixas de cotação e Alçadas de aprovação.
+const QuoteBandsSettings = lazy(
+  () => import('@/pages/Administrativo/OrdensCompra/parametrizacoes/QuoteBandsSettings')
+);
+const ApprovalTiersSettings = lazy(
+  () => import('@/pages/Administrativo/OrdensCompra/parametrizacoes/ApprovalTiersSettings')
+);
 // Protótipo (reunião de 01/12/2026, Onda 4): a Cotação como entidade e tela própria.
 const QuotationEntityList = lazy(() => import('@/pages/Administrativo/Cotacoes/prototype/QuotationEntityList'));
 const QuotationNewForm = lazy(() => import('@/pages/Administrativo/Cotacoes/prototype/QuotationNewForm'));
@@ -6644,6 +6651,27 @@ export function AppRoutes() {
             element={
               <RequirePermission anyOf={PURCHASE_ORDER_PERMISSIONS}>
                 {lazyRoute(PurchaseOrderFlowSettings)}
+              </RequirePermission>
+            }
+          />
+        )}
+        {/* Protótipo (Onda 6, 02/12): Parametrizações — Faixas de cotação e Alçadas de aprovação. */}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={`${PURCHASE_ORDERS_PATH}/parametros/faixas-de-cotacao`}
+            element={
+              <RequirePermission anyOf={PURCHASE_ORDER_PERMISSIONS}>
+                {lazyRoute(QuoteBandsSettings)}
+              </RequirePermission>
+            }
+          />
+        )}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={`${PURCHASE_ORDERS_PATH}/parametros/alcadas`}
+            element={
+              <RequirePermission anyOf={PURCHASE_ORDER_PERMISSIONS}>
+                {lazyRoute(ApprovalTiersSettings)}
               </RequirePermission>
             }
           />

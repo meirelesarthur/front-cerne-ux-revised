@@ -13,6 +13,10 @@
 // Rodapé: "Finalizar e gerar ordens" (`FinishQuotationDialog`) e, desde a Onda 5
 // (02/12/2026, sobra da Onda 4), "Cancelar cotação" (com justificativa), só
 // enquanto não finalizada: a Cotação fica Cancelada e não gera Ordens.
+// Onda 6 (02/12/2026): bloco "Faixa de cotação e alçada" (o mínimo de cotações
+// respondidas da faixa do valor e quem vai aprovar); "Finalizar e gerar ordens"
+// só habilita com o mínimo; acima da aprovação automática a Cotação fica
+// "Aguardando aprovação" com os aprovadores da alçada (`QuotationApprovalPanel`).
 // Rota `/administrativo/ordens-de-compra/cotacoes/:uuid`.
 // -----------------------------------------------------------------------------
 
@@ -44,6 +48,7 @@ import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabP
 import { purchaseOrderEntityPath, purchaseOrderStatusColor } from '../../OrdensCompra/prototype/purchaseOrderEntity';
 
 import { FinishQuotationDialog } from './FinishQuotationDialog';
+import { QuotationApprovalRound, QuotationParametersBlock } from './QuotationApprovalPanel';
 import {
   cancelQuotation,
   fetchQuotation,
@@ -150,6 +155,9 @@ export default function QuotationEntityDetail() {
     },
   }));
 
+  // Aberta ou Em análise: ainda pode ser finalizada (com resposta e o mínimo da faixa).
+  const awaitingFinish = (data.status === 'aberta' || data.status === 'em_analise') && data.answered > 0;
+
   const tabs: { key: QuotationTab; label: string; count?: number }[] = [
     { key: 'suppliers', label: text.suppliersTitle, count: data.invited },
     { key: 'items', label: text.itemsTitle, count: data.items.length },
@@ -167,14 +175,21 @@ export default function QuotationEntityDetail() {
           {canCancelQuotation(data) && (
             <Button title={text.cancelButton} variant="outline" type="button" onClick={() => setCancelOpen(true)} />
           )}
-          {canFinishQuotation(data) && (
-            <Button title={text.finishButton} type="button" onClick={() => setFinishOpen(true)} />
+          {/* Onda 6: só com o mínimo de cotações respondidas da faixa de valor. Fica visível e
+              desabilitado, com o que falta no bloco "Faixa de cotação e alçada". */}
+          {awaitingFinish && (
+            <Button
+              title={text.finishButton}
+              type="button"
+              onClick={() => setFinishOpen(true)}
+              disabled={!canFinishQuotation({ ...data, required_quotes: data.parameters?.quote.required })}
+            />
           )}
         </>
       }
     >
       <ProcessStepsBar
-        steps={quotationSteps(data.status, data.flow_profile)}
+        steps={quotationSteps(data.status, data.flow_profile, data.approval?.approved ?? 0)}
         ariaLabel={text.stepsAriaLabel}
         parties={
           <>
@@ -216,6 +231,11 @@ export default function QuotationEntityDetail() {
           <RequestTabEmpty>{text.originDirect}</RequestTabEmpty>
         )}
       </Box>
+
+      {/* Onda 6 (02/12): quantas cotações a faixa exige e a alçada que vai aprovar; depois de
+          finalizar acima da aprovação automática, os aprovadores e as decisões. */}
+      {(data.status === 'aberta' || data.status === 'em_analise') && <QuotationParametersBlock quotation={data} />}
+      <QuotationApprovalRound quotation={data} onDecided={() => setTab('orders')} />
 
       <Box mt={8}>
         {/* @ts-ignore - custom variant (mesmo uso da Solicitação) */}

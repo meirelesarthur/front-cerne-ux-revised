@@ -7,6 +7,10 @@
 // ordem. Nasce UMA Ordem por fornecedor escolhido, com o PREÇO COTADO
 // (`buildAwardOrders`, com teste); a Cotação fica Finalizada e lista as Ordens.
 // Substitui o "Gerar ordens de compra" da Solicitação (26/11).
+// Onda 6 (02/12/2026): pelo total escolhido, diz o caminho — gera direto
+// (Simples ou dentro da aprovação automática) ou vai para a alçada ("Enviar para
+// aprovação"; a Cotação fica "Aguardando aprovação" e as Ordens nascem quando o
+// número necessário de aprovadores aprovar). Sem alçada para o tipo, não finaliza.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
@@ -27,6 +31,8 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import { fetchQuotationMap } from '../../Solicitacao/prototype/QuotationMapDialog';
 import { buildQuotationMap } from '../../Solicitacao/prototype/quotationMap';
 import { purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
+import { finishDecision } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
+import { fetchApprovalRules, purchaseParametersQueryKey } from '../../OrdensCompra/parametrizacoes/purchaseParametersService';
 
 import {
   type AwardChoices,
@@ -76,18 +82,48 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
   const error = map ? validateAward(map, choices) : 'empty';
   const without = map ? itemsWithoutAward(map, choices) : 0;
 
+  // Onda 6 (02/12): pelo total escolhido, gera direto (Simples ou dentro da aprovação automática) ou vai
+  // para a alçada do tipo de operação; sem alçada para o tipo, não finaliza. Mesma regra do servidor.
+  const { data: rules = [] } = useQuery({
+    queryKey: purchaseParametersQueryKey.approvalRules,
+    queryFn: fetchApprovalRules,
+    enabled: isOpen,
+  });
+  const parameters = quotation.parameters;
+  const decision = parameters
+    ? finishDecision({
+        profile: quotation.flow_profile,
+        value: awardTotal(orders),
+        approvedInWindow: parameters.auto.used,
+        auto: parameters.auto,
+        rules,
+        operationTypeUuid: parameters.approval.operation_type?.uuid,
+      })
+    : null;
+  const routeText = decision
+    ? text.finishRoutes[decision.route]
+        .replace('{required}', String(decision.required))
+        .replace('{count}', String(decision.approver_uuids.length))
+    : '';
+
   async function confirm() {
     setTried(true);
-    if (error) return;
+    if (error || decision?.route === 'noRule') return;
     setBusy(true);
     try {
-      await finishQuotation(quotation.uuid, orders);
+      const result = await finishQuotation(quotation.uuid, orders);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list }),
         queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list }),
       ]);
-      toaster.success({ title: text.finishDone.replace('{count}', String(orders.length)) });
       onClose();
+      if (result.status === 'aguardando_aprovacao') {
+        toaster.success({
+          title: text.finishSentToApproval.replace('{required}', String(result.approval?.required ?? 0)),
+        });
+        return;
+      }
+      toaster.success({ title: text.finishDone.replace('{count}', String(orders.length)) });
       onDone?.();
     } finally {
       setBusy(false);
@@ -166,11 +202,15 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
           )}
           <Button title={text.finishCancel} variant="secondary" type="button" onClick={onClose} />
           <Button
-            title={text.finishConfirm.replace('{count}', String(orders.length))}
+            title={
+              decision?.route === 'approval'
+                ? text.finishConfirmApproval
+                : text.finishConfirm.replace('{count}', String(orders.length))
+            }
             type="button"
             onClick={confirm}
             loading={busy}
-            disabled={busy || !map}
+            disabled={busy || !map || decision?.route === 'noRule'}
           />
         </Flex>
       }
@@ -195,6 +235,20 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
                 .replace('{total}', formatCurrencyBRL(awardTotal(orders)))}
             </Text>
           </Flex>
+          {routeText && orders.length > 0 && (
+            <Box
+              mt={4}
+              px={4}
+              py={3}
+              borderRadius="lg"
+              bg={decision?.route === 'noRule' ? 'feedBack.warn' : 'secondary'}
+              color={decision?.route === 'noRule' ? 'feedBack.warnMain' : 'green.700'}
+            >
+              <Text fontSize="sm" fontWeight="medium">
+                {routeText}
+              </Text>
+            </Box>
+          )}
         </>
       )}
     </CustomDialog>

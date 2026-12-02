@@ -31,13 +31,26 @@ import {
   receiptState,
 } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderLines';
 
-import { DEMO_OPERATION, demoOperationGeneratesFinancial, demoOperationRef } from './fiscalOperationsDemo';
+import {
+  approvalProgress,
+  bandRange,
+  canDecideApproval,
+  finishDecision,
+  quoteRequirement,
+} from '@/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters';
 
-const ME = { uuid: '00000000-0000-4000-8000-0000000000aa', name: 'Usuário UX (dev)' };
-const ANA = { uuid: 'demo-user-ana', name: 'Ana Paula Ribeiro' };
-const JOAO = { uuid: 'demo-user-joao', name: 'João Batista Lima' };
-const CARLOS = { uuid: 'demo-user-carlos', name: 'Carlos Menezes' };
-const MARINA = { uuid: 'demo-user-marina', name: 'Marina Duarte' };
+import { approvalWindowStart } from '@/pages/Administrativo/Solicitacao/prototype/autoApprovalWindow';
+import { buildQuotationMap } from '@/pages/Administrativo/Solicitacao/prototype/quotationMap';
+import type { PurchaseOrderFlowProfile } from '@/pages/Administrativo/Solicitacao/prototype/purchaseOrderSteps';
+
+import { awardTotal, buildAwardOrders, suggestAward } from '@/pages/Administrativo/Cotacoes/prototype/quotationAward';
+
+import { DEMO_OPERATION, demoOperationGeneratesFinancial, demoOperationRef, demoOperationTypeOf } from './fiscalOperationsDemo';
+import { DEMO_PEOPLE, personName, purchaseParameters, purchaseParametersRoutes } from './purchaseParametersDemo';
+
+// Onda 6 (02/12): as pessoas de demonstração moram em `purchaseParametersDemo.ts` (também são os
+// autorizadores das Alçadas de aprovação).
+const { ME, ANA, JOAO, CARLOS, MARINA } = DEMO_PEOPLE;
 
 const SANTA_RITA = { uuid: '00000000-0000-4000-8000-000000000001', description: 'Fazenda Santa Rita' };
 const BOA_VISTA = { uuid: 'demo-farm-boa-vista', description: 'Fazenda Boa Vista' };
@@ -1574,6 +1587,32 @@ interface DemoQuotationEntity {
   /** Onda 5 (02/12): "Cancelar cotação" (só enquanto não finalizada), com a justificativa. */
   cancelledAt?: string;
   cancelNote?: string;
+  /** Onda 6 (02/12): rodada de aprovação em curso (acima da aprovação automática). */
+  approval?: DemoApprovalRound;
+  /** Onda 6: todas as decisões (aprovou / recusou), de todas as rodadas. */
+  approvalLog?: DemoApprovalEntry[];
+  /** Onda 6: finalizada dentro da aprovação automática (entra na soma do prazo). */
+  autoApproved?: { value: number; at: string };
+}
+
+/** Onda 6: decisão de um aprovador. */
+interface DemoApprovalEntry {
+  user_uuid: string;
+  decision: 'approved' | 'rejected';
+  at: string;
+  note?: string | null;
+}
+
+/** Onda 6: rodada de aprovação — a alçada (tipo + faixa), quem pode aprovar, quantos e as Ordens que esperam. */
+interface DemoApprovalRound {
+  requested_at: string;
+  value: number;
+  operation_type: { uuid: string; name: string } | null;
+  band: { from: number | null; to: number | null };
+  required: number;
+  approver_uuids: string[];
+  decisions: DemoApprovalEntry[];
+  orders: Parameters<typeof finishQuotation>[1];
 }
 
 const QUOTATIONS: DemoQuotationEntity[] = [
@@ -1624,6 +1663,155 @@ function finishQuotation(
   q.finishedAt = new Date().toISOString();
 }
 
+// ---------------------------------------------------------------------------
+// ONDA 6 (02/12/2026): as parametrizações ligadas à Cotação — mínimo de
+// cotações respondidas pela faixa de valor e aprovação pela alçada do tipo de
+// operação quando o valor passa da aprovação automática. Regras puras em
+// `OrdensCompra/parametrizacoes/purchaseParameters.ts`; parâmetros em
+// `purchaseParametersDemo.ts`.
+// ---------------------------------------------------------------------------
+
+/** Dados do mapa de cotações do registro de apoio (o mesmo da rota `quotation-map`). */
+function quotationMapData(o: DemoOrder) {
+  return {
+    items: o.items.map((item, index) => ({
+      uuid: `${uuidOf(o.n)}-i${index}`,
+      product: item.product ?? null,
+      description: item.description,
+      quantity: item.quantity ?? 0,
+    })),
+    suppliers: (o.quotations ?? []).map((q, index) => ({
+      uuid: `${uuidOf(o.n)}-q${index}`,
+      name: PROVIDERS[q.provider].name,
+      received: q.status === 3,
+      date: q.date ?? null,
+      prices: q.prices ?? o.items.map(() => null),
+      unavailable: q.unavailable ?? o.items.map(() => false),
+      total_reported: q.status === 3 ? q.total : null,
+      freight: q.freight ?? 0,
+      discount: q.discount ?? 0,
+      delivery_days: q.deliveryDays ?? null,
+      payment_condition: q.payment ?? null,
+    })),
+  };
+}
+
+/**
+ * Valor da Cotação (premissa P6-5): o total da sugestão do "Finalizar e gerar ordens" — o menor preço
+ * de cada item, o "melhor de cada item" do mapa. Sem preço por item, o menor total recebido.
+ */
+function quotationValue(q: DemoQuotationEntity): number {
+  const support = supportOf(q);
+  if (!support) return 0;
+  const map = buildQuotationMap(quotationMapData(support));
+  const total = awardTotal(buildAwardOrders(map, suggestAward(map)));
+  if (total > 0) return total;
+  const received = (support.quotations ?? []).filter((r) => r.status === 3).map((r) => r.total - (r.discount ?? 0));
+  return received.length ? Math.min(...received) : 0;
+}
+
+const profileOf = (q: DemoQuotationEntity): PurchaseOrderFlowProfile => supportOf(q)?.profile ?? 'padrao';
+
+/** Soma do que foi finalizado na aprovação automática dentro do prazo (valor + prazo + contagem). */
+function autoApprovedInWindow(): number {
+  const { auto_approval: auto } = purchaseParameters.flow();
+  const today = new Date().toISOString().slice(0, 10);
+  const start = approvalWindowStart(today, auto.period, auto.counting);
+  return QUOTATIONS.reduce(
+    (sum, q) => (q.autoApproved && q.autoApproved.at.slice(0, 10) >= start ? sum + q.autoApproved.value : sum),
+    0
+  );
+}
+
+/** O que acontece ao finalizar a Cotação com o valor `value`. */
+function decisionFor(q: DemoQuotationEntity, value: number) {
+  return finishDecision({
+    profile: profileOf(q),
+    value,
+    approvedInWindow: autoApprovedInWindow(),
+    auto: purchaseParameters.flow().auto_approval,
+    rules: purchaseParameters.approvalRules(),
+    operationTypeUuid: demoOperationTypeOf(q.operation_uuid)?.uuid,
+  });
+}
+
+const personRef = (uuid: string) => ({ uuid, name: personName(uuid) });
+
+/** O que a Cotação mostra das parametrizações: a faixa de cotação e a alçada que vai aprovar. */
+function quotationParameters(q: DemoQuotationEntity) {
+  const value = quotationValue(q);
+  const profile = profileOf(q);
+  const bands = purchaseParameters.quoteBands();
+  const requirement = quoteRequirement(bands, value, answeredOf(q), profile);
+  const decision = decisionFor(q, value);
+  const type = demoOperationTypeOf(q.operation_uuid);
+  const rule = purchaseParameters.approvalRules().find((r) => r.operation_type_uuid === type?.uuid);
+  const { auto_approval: auto } = purchaseParameters.flow();
+  return {
+    value,
+    quote: {
+      required: requirement.required,
+      missing: requirement.missing,
+      band: requirement.bandIndex >= 0 ? bandRange(bands, requirement.bandIndex) : null,
+    },
+    approval: {
+      route: decision.route,
+      operation_type: type,
+      band: rule && decision.tierIndex >= 0 ? bandRange(rule.tiers, decision.tierIndex) : null,
+      required: decision.required,
+      approvers: decision.approver_uuids.map(personRef),
+    },
+    auto: { value: auto.value, period: auto.period, counting: auto.counting, used: autoApprovedInWindow() },
+  };
+}
+
+/** Rodada de aprovação e histórico de decisões, como a tela lê. */
+function quotationApproval(q: DemoQuotationEntity) {
+  const round = q.approval;
+  return {
+    approval: round
+      ? {
+          requested_at: round.requested_at,
+          value: round.value,
+          operation_type: round.operation_type,
+          band: round.band,
+          required: round.required,
+          approvers: round.approver_uuids.map(personRef),
+          decisions: round.decisions.map((d) => ({ ...d, user: personRef(d.user_uuid) })),
+          approved: approvalProgress(round.decisions, round.required).approved,
+        }
+      : null,
+    approval_log: (q.approvalLog ?? []).map((d) => ({ ...d, user: personRef(d.user_uuid) })),
+  };
+}
+
+/** "Aprovar como" / "Recusar como": registra; com o número necessário, gera as Ordens; recusa volta à análise. */
+function decideApproval(q: DemoQuotationEntity, userUuid: string, decision: 'approved' | 'rejected', note?: string) {
+  const round = q.approval;
+  if (!round || !canDecideApproval(round.approver_uuids, round.decisions, userUuid)) return false;
+  const entry: DemoApprovalEntry = { user_uuid: userUuid, decision, at: new Date().toISOString(), note: note || null };
+  round.decisions.push(entry);
+  q.approvalLog = [...(q.approvalLog ?? []), entry];
+  const progress = approvalProgress(round.decisions, round.required);
+  if (progress.rejected) {
+    // Premissa P6-7: a recusa encerra a rodada; a Cotação volta a "Em análise" e não gera Ordens.
+    q.approval = undefined;
+    q.stored = 'aberta';
+  } else if (progress.complete) {
+    q.approval = undefined;
+    finishQuotation(q, round.orders);
+  }
+  return true;
+}
+
+/** Aplica o perfil novo ao que está pendente (Cotações abertas ou em análise), premissa P6-2. */
+function applyProfileToPending(profile: PurchaseOrderFlowProfile) {
+  QUOTATIONS.filter((q) => q.stored === 'aberta').forEach((q) => {
+    const support = supportOf(q);
+    if (support) support.profile = profile;
+  });
+}
+
 function quotationSummary(q: DemoQuotationEntity) {
   const support = supportOf(q);
   const origin = q.origin ? ORDERS.find((o) => o.n === q.origin) : undefined;
@@ -1661,6 +1849,9 @@ function quotationDetail(q: DemoQuotationEntity) {
     finished_at: q.finishedAt ?? null,
     cancelled_at: q.cancelledAt ?? null,
     cancel_note: q.cancelNote ?? null,
+    // Onda 6 (02/12): faixa de cotação, alçada e a rodada de aprovação.
+    parameters: quotationParameters(q),
+    ...quotationApproval(q),
     items: support.items.map((item, index) => ({
       uuid: `${uuidOf(support.n)}-i${index}`,
       product: item.product ?? null,
@@ -1697,6 +1888,7 @@ const quotationEntityRoutes: MockRoute[] = [
         return { status: 422, body: null, asError: true, message: 'Cotação já encerrada.' };
       }
       q.stored = 'cancelada';
+      q.approval = undefined;
       q.cancelledAt = new Date().toISOString();
       q.cancelNote = String(parseBody(body).justify ?? '').trim() || undefined;
       return { body: quotationDetail(q) };
@@ -1730,10 +1922,71 @@ const quotationEntityRoutes: MockRoute[] = [
       if (!orders.some((order) => order.items.length > 0)) {
         return { status: 422, body: null, asError: true, message: 'Escolha o fornecedor de ao menos um item.' };
       }
+      // Onda 6 (02/12): sem o mínimo de cotações respondidas da faixa, a compra não avança.
+      const parameters = quotationParameters(q);
+      if (parameters.quote.missing > 0) {
+        return {
+          status: 422,
+          body: null,
+          asError: true,
+          message: `Faltam ${parameters.quote.missing} cotação(ões) respondida(s) para a faixa de valor.`,
+        };
+      }
+      // Valor das Ordens escolhidas: dentro da aprovação automática gera direto; acima, vai para a alçada.
+      const value = Math.round(
+        orders.reduce((sum, order) => sum + order.items.reduce((s, row) => s + row.quantity * row.unitPrice, 0), 0) * 100
+      ) / 100;
+      const decision = decisionFor(q, value);
+      if (decision.route === 'noRule') {
+        const type = demoOperationTypeOf(q.operation_uuid);
+        return {
+          status: 422,
+          body: null,
+          asError: true,
+          message: `Sem alçada de aprovação para o tipo de operação ${type?.name ?? 'da cotação'}.`,
+        };
+      }
+      if (decision.route === 'approval') {
+        const type = demoOperationTypeOf(q.operation_uuid);
+        const rule = purchaseParameters.approvalRules().find((r) => r.operation_type_uuid === type?.uuid);
+        q.stored = 'aguardando_aprovacao';
+        q.approval = {
+          requested_at: new Date().toISOString(),
+          value,
+          operation_type: type,
+          band: rule ? bandRange(rule.tiers, decision.tierIndex) : { from: null, to: null },
+          required: decision.required,
+          approver_uuids: decision.approver_uuids,
+          decisions: [],
+          orders,
+        };
+        return { body: quotationDetail(q) };
+      }
+      if (decision.route === 'auto') q.autoApproved = { value, at: new Date().toISOString() };
       finishQuotation(q, orders);
       return { body: quotationDetail(q) };
     },
   },
+  // Onda 6 (02/12): aprovar ou recusar a Cotação que aguarda a alçada: `{ approver_uuid, note? }`.
+  ...(['approve', 'reject'] as const).map(
+    (action): MockRoute => ({
+      method: 'post',
+      pattern: new RegExp(`^/prototype/quotations/([^/]+)/${action}$`),
+      handler: ({ match, body }) => {
+        const q = quotationByUuid(match[1]);
+        if (!q) return { status: 404, body: null };
+        const input = parseBody(body);
+        const done = decideApproval(
+          q,
+          String(input.approver_uuid ?? ''),
+          action === 'approve' ? 'approved' : 'rejected',
+          String(input.note ?? '').trim() || undefined
+        );
+        if (!done) return { status: 422, body: null, asError: true, message: 'Aprovação não disponível para esta pessoa.' };
+        return { body: quotationDetail(q) };
+      },
+    })
+  ),
   // Cotação direta (sem Solicitação): `{ description, farm_uuid, operation_uuid, deadline, provider_uuids, items: [{ description, quantity }] }`.
   {
     method: 'post',
@@ -1779,7 +2032,8 @@ const quotationEntityRoutes: MockRoute[] = [
         })),
         movements: [{ status: 2, user: ME, at: new Date().toISOString(), elapsed: '' }],
         quotations: providers.map((provider) => ({ provider, status: 1 as const, total: 0 })),
-        profile: 'padrao',
+        // Onda 6 (02/12): a Cotação direta nasce no perfil do Fluxo de compra.
+        profile: purchaseParameters.flow().profile,
         buyer: ME,
       };
       ORDERS.push(support);
@@ -1946,6 +2200,8 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
   ...purchaseOrderRoutes,
   // Cotação como entidade própria (Onda 4, 01/12).
   ...quotationEntityRoutes,
+  // Parametrizações de compra (Onda 6, 02/12): fluxo, faixas de cotação e alçadas.
+  ...purchaseParametersRoutes(applyProfileToPending),
   ...actionRoutes,
   // Listas específicas antes do detalhe `/{uuid}`.
   listRoute(/^\/request-purchases\/my-processes$/, (o) => o.responsible.uuid === ME.uuid && ![9, 10].includes(o.status)),
@@ -2077,29 +2333,7 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
     handler: ({ match }) => {
       const o = byUuid(match[1]);
       if (!o) return { status: 404, body: null };
-      return {
-        body: {
-          items: o.items.map((item, index) => ({
-            uuid: `${uuidOf(o.n)}-i${index}`,
-            product: item.product ?? null,
-            description: item.description,
-            quantity: item.quantity ?? 0,
-          })),
-          suppliers: (o.quotations ?? []).map((q, index) => ({
-            uuid: `${uuidOf(o.n)}-q${index}`,
-            name: PROVIDERS[q.provider].name,
-            received: q.status === 3,
-            date: q.date ?? null,
-            prices: q.prices ?? o.items.map(() => null),
-            unavailable: q.unavailable ?? o.items.map(() => false),
-            total_reported: q.status === 3 ? q.total : null,
-            freight: q.freight ?? 0,
-            discount: q.discount ?? 0,
-            delivery_days: q.deliveryDays ?? null,
-            payment_condition: q.payment ?? null,
-          })),
-        },
-      };
+      return { body: quotationMapData(o) };
     },
   },
   {

@@ -113,15 +113,25 @@ export function purchaseOrderSteps(
 }
 
 /** Situação da Cotação (Onda 4); mesma lista de `quotationEntityRules.ts`, sem importar a tela. */
-export type QuotationStepStatus = 'aberta' | 'em_analise' | 'finalizada' | 'cancelada';
+export type QuotationStepStatus = 'aberta' | 'em_analise' | 'aguardando_aprovacao' | 'finalizada' | 'cancelada';
 
 /**
  * Etapas da COTAÇÃO (e da Solicitação que virou cotação): aberta ou em análise
  * fica na Cotação; finalizada já gerou as Ordens (etapa da Ordem concluída para
- * ela); cancelada para na Cotação.
+ * ela); cancelada para na Cotação. Onda 6 (02/12/2026): aguardando aprovação
+ * fica na Aprovação — no Completo, na Ciência até a primeira aprovação (dupla
+ * ciência: o 1º aprovador dá ciência, o 2º aprova).
  */
-export function quotationSteps(status: QuotationStepStatus, profile: PurchaseOrderFlowProfile = 'padrao'): PurchaseOrderStep[] {
+export function quotationSteps(
+  status: QuotationStepStatus,
+  profile: PurchaseOrderFlowProfile = 'padrao',
+  approved = 0
+): PurchaseOrderStep[] {
   if (status === 'finalizada') return stepsAt('compra', profile, 'done');
+  if (status === 'aguardando_aprovacao') {
+    if (profile === 'simples') return stepsAt('cotacao', profile, 'current');
+    return stepsAt(profile === 'completo' && approved === 0 ? 'ciencia' : 'aprovacao', profile, 'current');
+  }
   return stepsAt('cotacao', profile, status === 'cancelada' ? 'stopped' : 'current');
 }
 

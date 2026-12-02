@@ -26,8 +26,8 @@ import { MaskedInput } from '@/components/Form/MaskedInput';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { Badge } from '@/components/ui/Badge';
 import { RepeaterList } from '@/components/ui/RepeaterList';
-import { StatusTag } from '@/components/ui/StatusTag';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { toaster } from '@/components/ui/toaster';
 
@@ -254,7 +254,7 @@ export default function PurchaseOrderStandaloneForm() {
                 </SimpleGrid>
                 {bonus && (
                   <Flex gap={2} align="center" mt={2} wrap="wrap">
-                    <StatusTag size="sm" label={text.bonusTag} color="blue.600" />
+                    <Badge label={text.bonusTag} variant="info" />
                     <Text fontSize="sm" color="fg.muted">
                       {text.bonusHint}
                     </Text>

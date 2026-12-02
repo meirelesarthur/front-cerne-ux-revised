@@ -832,11 +832,35 @@ export const menuModules: NavModule[] = [
                       path: '/administrativo/ordens-de-compra/ordens',
                       icon: 'cart' as IconName,
                     },
+                    // Reunião de 01/12/2026 (Onda 6): três parametrizações separadas, num grupo.
+                    // "Fluxo da ordem de compra" virou "Fluxo de compra" (só perfil e aprovação
+                    // automática); faixas de cotação e alçadas ganharam telas próprias. O pai não
+                    // navega (nó com `children`, ver `SecondaryNav`).
                     {
-                      id: 'adm-sup-flx',
-                      label: 'Fluxo da ordem de compra',
+                      id: 'adm-sup-par',
+                      label: 'Parametrizações',
                       path: '/administrativo/ordens-de-compra/parametros',
                       icon: 'settings-sliders' as IconName,
+                      children: [
+                        {
+                          id: 'adm-sup-flx',
+                          label: 'Fluxo de compra',
+                          path: '/administrativo/ordens-de-compra/parametros',
+                          icon: 'route' as IconName,
+                        },
+                        {
+                          id: 'adm-sup-fxc',
+                          label: 'Faixas de cotação',
+                          path: '/administrativo/ordens-de-compra/parametros/faixas-de-cotacao',
+                          icon: 'list-checks' as IconName,
+                        },
+                        {
+                          id: 'adm-sup-alc',
+                          label: 'Alçadas de aprovação',
+                          path: '/administrativo/ordens-de-compra/parametros/alcadas',
+                          icon: 'shield-check' as IconName,
+                        },
+                      ],
                     },
                   ]
                 : []),

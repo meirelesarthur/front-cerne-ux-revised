@@ -93,7 +93,10 @@ export const navDescriptions: Record<string, string> = {
   // Administrative › Supplies
   'adm-sup-sla': 'Expected time for each purchase step.',
   'adm-sup-oc': 'One order per supplier, from a request or standalone, with a delivery forecast.',
-  'adm-sup-flx': 'Flow profile, categories, quotation by value and approval levels.',
+  'adm-sup-par': 'Purchase flow, quotation ranges and approval levels.',
+  'adm-sup-flx': 'Flow profile and automatic approval.',
+  'adm-sup-fxc': 'How many quotes each value range requires.',
+  'adm-sup-alc': 'Who approves each value range, by operation type.',
   'adm-sup-meu': 'Purchase orders under your responsibility.',
   'adm-sup-sol': 'Request, quote, approve and generate purchase orders, in one screen.',
   'adm-sup-rej': 'Orders not approved or canceled.',

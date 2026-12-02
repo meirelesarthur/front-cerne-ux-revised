@@ -9,8 +9,10 @@
 
 import api from '@/services/api';
 
+import type { AutoApprovalRule } from '../../Solicitacao/prototype/autoApprovalWindow';
 import type { GeneratedOrder } from '../../Solicitacao/prototype/generateOrders';
 import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
+import type { FinishRoute } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
 import { PURCHASE_ORDERS_PATH } from '../../OrdensCompra/purchaseOrderViews';
 
 import type { AwardOrder } from './quotationAward';
@@ -74,6 +76,50 @@ export interface QuotationEntity extends QuotationEntitySummary {
   cancel_note?: string | null;
   items: QuotationEntityItem[];
   orders: QuotationGeneratedOrder[];
+  /** Onda 6 (02/12/2026): faixa de cotação e alçada que valem para esta Cotação. */
+  parameters?: QuotationParameters;
+  /** Onda 6: rodada de aprovação em curso ("Aguardando aprovação"). */
+  approval?: QuotationApprovalRound | null;
+  /** Onda 6: todas as decisões dos aprovadores (de todas as rodadas). */
+  approval_log?: QuotationApprovalEntry[];
+}
+
+type NamedRef = { uuid: string; name: string };
+type PersonRef = NamedRef;
+type BandRef = { from: number | null; to: number | null };
+
+/** Onda 6: o que a Cotação mostra das parametrizações (Faixas de cotação, Alçadas e aprovação automática). */
+export interface QuotationParameters {
+  /** Valor da Cotação: o melhor preço de cada item (a sugestão do "Finalizar e gerar ordens"). */
+  value: number;
+  quote: { required: number; missing: number; band: BandRef | null };
+  approval: {
+    route: FinishRoute;
+    operation_type: NamedRef | null;
+    band: BandRef | null;
+    required: number;
+    approvers: PersonRef[];
+  };
+  auto: AutoApprovalRule & { used: number };
+}
+
+export interface QuotationApprovalEntry {
+  user_uuid: string;
+  user: PersonRef;
+  decision: 'approved' | 'rejected';
+  at: string;
+  note?: string | null;
+}
+
+export interface QuotationApprovalRound {
+  requested_at: string;
+  value: number;
+  operation_type: NamedRef | null;
+  band: BandRef;
+  required: number;
+  approvers: PersonRef[];
+  decisions: QuotationApprovalEntry[];
+  approved: number;
 }
 
 export const quotationEntityQueryKey = {
@@ -118,6 +164,23 @@ export async function finishQuotation(uuid: string, orders: AwardOrder[]): Promi
 /** "Cancelar cotação" (Onda 5, sobra da Onda 4): a Cotação fica Cancelada e deixa de receber respostas. */
 export async function cancelQuotation(uuid: string, justify: string): Promise<QuotationEntity> {
   const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/cancel`, { justify });
+  return data.data;
+}
+
+/**
+ * Onda 6 (02/12/2026): aprovar ou recusar a Cotação que aguarda a alçada. No protótipo, quem decide é
+ * escolhido na tela ("Aprovar como <pessoa>"); na API, é quem está logado.
+ */
+export async function decideQuotationApproval(
+  uuid: string,
+  action: 'approve' | 'reject',
+  approverUuid: string,
+  note?: string
+): Promise<QuotationEntity> {
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/${action}`, {
+    approver_uuid: approverUuid,
+    note: note ?? null,
+  });
   return data.data;
 }
 

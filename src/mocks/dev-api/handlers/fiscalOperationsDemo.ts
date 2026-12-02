@@ -77,6 +77,22 @@ export const DEMO_OPERATION = {
   bonificacao: operationUuid(6),
 } as const;
 
+/** Onda 6 (02/12): uuids fixos dos Tipos de operação, para as Alçadas de aprovação de demonstração. */
+export const DEMO_OPERATION_TYPE = {
+  consumo: typeUuid(1),
+  insumos: typeUuid(2),
+  imobilizado: typeUuid(3),
+  servico: typeUuid(5),
+  frete: typeUuid(6),
+} as const;
+
+/** Onda 6: o Tipo (uuid e nome) da operação — a alçada é por tipo; `null` quando não existe. */
+export function demoOperationTypeOf(uuid: string | null | undefined): { uuid: string; name: string } | null {
+  const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;
+  const type = found ? types.find((t) => t.uuid === found.operation_type_uuid) : undefined;
+  return type ? { uuid: type.uuid, name: type.name } : null;
+}
+
 /** Operação (uuid e nome) para a Ordem de compra; `null` quando não existe. Lê o estado atual (em memória). */
 export function demoOperationRef(uuid: string | null | undefined): { uuid: string; name: string } | null {
   const found = uuid ? operations.find((o) => o.uuid === uuid) : undefined;

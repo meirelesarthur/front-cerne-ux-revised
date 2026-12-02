@@ -25,7 +25,7 @@ import { Input } from '@/components/Form/Input';
 import { MaskedInput } from '@/components/Form/MaskedInput';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { Textarea } from '@/components/Form/Textarea';
-import { StatusTag } from '@/components/ui/StatusTag';
+import { Badge } from '@/components/ui/Badge';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -213,7 +213,8 @@ export function PrototypeReceiptDialog({
                   <Text fontWeight="medium" lineClamp="1">
                     {item.name}
                   </Text>
-                  {item.tag && <StatusTag size="sm" label={item.tag} color="blue.600" />}
+                  {/* Onda 6: etiqueta (ex.: Bonificação) com variante própria do kit. */}
+                  {item.tag && <Badge label={item.tag} variant="info" />}
                 </Flex>
                 <Text fontSize="sm" color="fg.muted">
                   {[item.detail, `${text.balance}: ${item.balance.toLocaleString('pt-BR')}`].filter(Boolean).join(' · ')}
