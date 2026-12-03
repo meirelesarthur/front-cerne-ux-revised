@@ -1,0 +1,150 @@
+# Emissores NFe
+
+Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peça C-09 do kit (portável)
+
+Relacionados: [produtos.md](produtos.md) (onda F4, mesma entrega), [kit-fiscal.md](kit-fiscal.md) (C-05, C-09, C-03,
+C-15, C-16, C-04), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4; assistente de implantação na F9,
+emissão e eventos na F6)
+
+> Fontes (fora deste repositório): Doc. 2 v1.6, T-04 e ESP-12 (regras 1 a 9, aceites 1 a 6; T-24 absorvida), critério
+> geral 9, premissas D-04, D-18, CF-08 e Q-12. O texto deles não é repetido aqui.
+
+## Regras vigentes
+
+**Protótipo, onda F4 (03/12/2026; ESP-12).** Sem a flag, lista, cadastro, certificado e Parametrizações continuam os de
+produção.
+
+- A lista mostra, sem abrir o registro, ambiente, certificado e validade (vencido ou perto de vencer em destaque, com a
+  data), série padrão e situação, com os filtros "Todos", "Em homologação" e "Certificado a vencer" (regra 1; aceite 1).
+- O detalhe abre em leitura; "Editar" só com `issue_edit`. Contador e Faturista ficam em leitura, sem as ações de
+  ambiente (regra 9; PF4-16).
+- "Vai emitir nota?": com "Não", os campos de emissão saem e a captura de documentos recebidos continua (regra 2).
+- Em homologação, a faixa "Homologação — notas sem validade fiscal" (C-09) fica sempre visível no topo (critério geral
+  9); em produção, não aparece.
+- A produção é ativada por emissor, sem chave geral (Q-12), por uma ação própria com confirmação reforçada (C-05,
+  `activate_production`): "Notas emitidas a partir de agora têm validade fiscal", o resumo (emissor, série padrão e
+  próximo número, certificado) e o motivo obrigatório (regra 3; PF4-9).
+- Sem certificado válido, sem série padrão ativa ou sem nota de teste autorizada em homologação, a ativação fica
+  bloqueada com o motivo, o próximo passo e o atalho (C-16): "Emitir nota de teste" abre a emissão de NF-e; "Editar"
+  leva à série padrão (aceite 2).
+- "Voltar para homologação" também é reforçada (`change_environment`) e pede motivo; as notas já autorizadas continuam
+  valendo e a nota de teste já feita também (PF4-14).
+- O certificado é só simulado (nome e validade), nunca arquivo (PF4-15); avisa 30 dias antes de vencer (regra 4;
+  PF4-8).
+- Trocar o regime pede confirmação reforçada (C-05, `change_regime`) com o impacto: Operações que mudam a situação do
+  ICMS, produtos com tributação própria e notas em digitação do emissor (C-03; PF4-17). Ao salvar, vigência (C-15) e
+  motivo; o histórico guarda antes, depois, autor e motivo com valores legíveis (aceite 3).
+- Toda gravação do emissor é parâmetro fiscal: `ChangeSaveDialog` com impacto, vigência e motivo obrigatório; a aba
+  "Histórico" mostra as gravações (C-04; ESP-04).
+- Séries: exatamente uma série padrão entre as ativas; número sem repetir; o último número nunca volta; série com nota
+  emitida não sai da lista (Doc. 2, T-24). Documento com dígito conferido (CPF ou CNPJ, inclusive alfanumérico) e ao
+  menos uma inscrição estadual quando emite (regra 8; PF4-7).
+- ICMS desonerado é opção do emissor (D-18), com "Vale para: este emissor", sem pedir fazenda; quem edita liga ou
+  desliga direto na leitura, com vigência e motivo (regra 5; PF4-10).
+- Emissor padrão por fazenda e por pessoa: cada uma tem um só; marcar num emissor tira do outro (regra 7; PF4-12).
+- Sem campos de escrituração (D-04) e sem padrões fiscais guardados no emissor (CF-08).
+- "Parametrizações do sistema" (`cad-ger-par`, Cadastros Base › Gerais) continua no menu até a D-14 e abre o ICMS
+  desonerado no emissor padrão de quem está logado; sem emissor padrão, abre a lista (aceite 4 parcial; PF4-13).
+- "Novo emissor" continua o cadastro de produção; o emissor criado nasce em homologação, sem nota de teste (PF4-11). O
+  assistente de implantação é da F9.
+- O simulador recusa o mesmo que a tela, com a mesma frase (critério geral 11): sem motivo, sem nome, série em uso,
+  ativação bloqueada.
+
+### Premissas revisáveis (decisões abertas assumidas na F4)
+
+| Código | Premissa | Onde mexe se mudar |
+|---|---|---|
+| PF4-7 | **Pede decisão do especialista.** A inscrição estadual é conferida só no mínimo (números, de 8 a 14 dígitos, sem repetir); o dígito por estado fica com a API | `documentNumberRules.ts` |
+| PF4-8 | O certificado passa a avisar 30 dias antes de vencer (lista, filtro "Certificado a vencer" e detalhe) | `issuerActivation.ts` (`CERTIFICATE_WARNING_DAYS`) |
+| PF4-9 | **Pede decisão do dono.** Ativar a produção vale na hora (sem agendar), pede motivo e exige certificado válido, série padrão ativa e nota de teste autorizada | `issuerActivation.ts` (`productionBlockers`), `IssuerActivationPanel.tsx` |
+| PF4-10 | O ICMS desonerado é um liga e desliga por emissor, sem detalhe por fazenda ou produto | `IssuerEditFields.tsx`, `EmissorDetail.tsx`, `issuersDemo.ts` |
+| PF4-11 | Emissor novo nasce em homologação, sem nota de teste | `issuersDemo.ts` (`POST /issuers`) |
+| PF4-12 | Cada fazenda e cada pessoa tem um emissor padrão só; marcar num emissor tira do outro | `issuersDemo.ts` |
+| PF4-13 | **Pede decisão do dono (junto da D-14).** "Parametrizações do sistema" abre o emissor padrão de quem está logado, na seção do ICMS desonerado, e passa a pedir `issue_view` no lugar de `tenant-parameters_edit` | `ParametrizacoesRedirect.tsx`, `router/index.tsx`, `navigationPermissions.ts` |
+| PF4-14 | **Pede decisão do dono.** Voltar para homologação mantém a nota de teste já autorizada; voltar à produção é "Ativar produção" de novo, com as mesmas travas | `issuersDemo.ts` (`back-to-homologation`) |
+| PF4-15 | Certificado simulado (nome e validade) no bloco "Ambiente e certificado"; com a flag, a rota `/cadastros-base/emissores/:uuid/certificado` abre o detalhe | `router/index.tsx` (`RedirectIssuerCertificate`) |
+| PF4-16 | Faturista (sem `issue_edit`) e Contador ficam em leitura no emissor, sem ativar nem voltar o ambiente | `EmissorDetail.tsx`, `IssuerActivationPanel.tsx`, `dev-demo-profiles.ts` |
+| PF4-17 | **Pede decisão do especialista.** O impacto da troca de regime conta as Operações ativas de saída (aproximação de "as que calculam o ICMS pelo regime"), os produtos com situação do ICMS própria e as notas em digitação do emissor | `fiscalOperationsDemo.ts` (`demoOutboundOperations`), `issuersDemo.ts` |
+
+## O que mudou
+
+**Onde fica:** Cadastros Base › Fiscais › Emissores NFe — rotas `/cadastros-base/emissores` (lista) e
+`/cadastros-base/emissores/:issuerUuid` (detalhe; `?editar=1` abre em edição, `?secao=icms-desonerado` rola até a
+seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações do sistema (`/cadastros-base/parametrizacoes`).
+
+| Tela | O que a pessoa vê |
+|---|---|
+| Lista | `PageHeader`, `ListToolbar` com busca e `SegmentedControl` (Todos, Em homologação, Certificado a vencer); colunas emissor, UF, regime, ambiente (badge), certificado (validade em destaque), série padrão e situação; a linha abre o detalhe; "Editar" só com `issue_edit` |
+| Detalhe — leitura | Faixa C-09 em homologação; cabeçalho com ambiente e situação; abas Dados e Histórico; seções Ambiente e certificado (com ativar ou voltar e o bloqueio C-16), Dados gerais, Séries da NF-e, Inscrições estaduais, Fazendas vinculadas, Contador, Captura de documentos recebidos, ICMS desonerado (interruptor) e Emissor padrão |
+| Detalhe — edição | Os mesmos blocos editáveis (sem ambiente nem certificado); troca de regime com a confirmação reforçada e o impacto; Salvar abre o `ChangeSaveDialog` |
+| Parametrizações do sistema | Abre o emissor padrão na seção do ICMS desonerado |
+
+- **Telas novas (não portar):** `src/pages/CadastrosBase/Emissores/prototype/` — `EmissoresList.tsx`,
+  `EmissorDetail.tsx`, `IssuerEditFields.tsx`, `IssuerActivationPanel.tsx`, `issuerView.tsx` (badges de ambiente e
+  certificado) e `ParametrizacoesRedirect.tsx`.
+- **Rotas e menu (só com a flag):** `src/router/index.tsx` (lista, detalhe, certificado e Parametrizações) e
+  `src/config/v2/navigationPermissions.ts` (`cad-ger-par` com `issue_view`). Nenhum item novo no menu.
+- **Kit usado:** `EnvironmentBanner` (C-09, nova), `ProportionalConfirmDialog` (C-05), `BlockNotice` (C-16, com a
+  segunda ação), `ChangeSaveDialog` (C-03 e C-15), `ChangeHistory` (C-04, pelo `RecordHistory` do protótipo),
+  `DetailGrid`/`ViewField`, `FormSection`, `FormContainer`, `ToggleRow`, `Badge`, `StatusTag`, `SimpleTable`,
+  `Select`, `MaskedInput`, `Checkbox`, `PageHeader`, `ListToolbar`, `SegmentedControl`, `QueryErrorState`. Mudanças do kit em
+  [kit-fiscal.md](kit-fiscal.md).
+- **Regras puras (portáveis):** `src/utils/issuerActivation.ts` (situação do certificado, travas da ativação, séries) e
+  `src/utils/documentNumberRules.ts` (CPF ou CNPJ com dígito, inscrição quando emite), com os testes.
+- **Serviço do protótipo (não portar):** `src/pages/Fiscal/prototype/issuerService.ts`, `issuerFormCheck.ts`
+  (conferência ao salvar, a mesma do simulador) e `fiscalTexts.ts`.
+- **Simulador (não portar):** `src/mocks/dev-api/handlers/issuersDemo.ts` — Joaquim Ferreira Lima (produtor pessoa
+  física, TO, regime normal, produção, certificado válido, nota de teste feita, ICMS desonerado ligado, série 2 com
+  nota emitida) e Agropecuária Boa Vista Ltda (GO, Simples Nacional, homologação, certificado vencendo em 20 dias, sem
+  nota de teste, uma nota em digitação); contadores e pessoas fictícios (e-mails `.test`); o "Novo" de produção cria
+  aqui. Teste `issuersDemo.test.ts`. Registrado em `src/mocks/dev-api/index.ts` atrás da flag.
+- **Textos:** módulo novo `fiscalIssuers` (`languageFiscalIssuers.ts` nos 3 idiomas, tipo `module-fiscal-issuers`,
+  registrado nos 3 índices e em `@types/language/index.d.ts`), com singular e plural ("1 Operação", "N Operações"; "1
+  nota", "N notas"; "Vence em N dias").
+
+## Como validar
+
+`yarn dev` com `VITE_DEV_MOCKS=true`; login `responsavel.fiscal@cerne-demo.test` (qualquer senha).
+
+1. Cadastros Base › Fiscais › Emissores NFe: os dois emissores com ambiente, certificado (o de GO em destaque, "Vence em
+   20 dias"), série padrão e situação; "Em homologação" e "Certificado a vencer" deixam só o de GO.
+2. Abrir o de GO: faixa de homologação fixa no topo; "Ativar produção" bloqueada com "Ainda não há nota de teste
+   autorizada em homologação." e o atalho "Emitir nota de teste".
+3. GO › Editar › trocar o regime para "Regime normal": confirmação reforçada com Operações, produtos e a nota em
+   digitação; Salvar pede o motivo; a aba Histórico mostra "Simples Nacional" → "Regime normal" com o motivo.
+4. Abrir o de TO: "Voltar para homologação" (reforçada, com motivo) e depois "Ativar produção" (reforçada, com resumo e
+   motivo); as duas gravações aparecem no Histórico.
+5. ICMS desonerado na leitura: mudar o interruptor abre o diálogo de gravação. Gerais › Parametrizações do sistema abre
+   o emissor padrão já nessa seção.
+6. Na edição do TO, tirar a série 2: recusa "A série 2 já tem nota emitida e continua na lista.".
+7. Entrar com `faturista@cerne-demo.test` ou `contador@cerne-demo.test`: lista sem "Editar", detalhe em leitura, sem
+   ativar nem voltar e com o interruptor do ICMS desonerado bloqueado.
+8. Com `VITE_FISCAL_PROTOTYPE=false`: lista, cadastro, certificado e Parametrizações de produção.
+
+Testes: `npx vitest run src/utils/issuerActivation.test.ts src/utils/documentNumberRules.test.ts
+src/mocks/dev-api/handlers/issuersDemo.test.ts src/components/ui/fiscalKitPieces.test.tsx` (41 testes) e
+`npx tsc --noEmit -p .`, verificados em 03/12/2026.
+
+Conferido no navegador em 03/12/2026 (flag ligada): passos 1 a 5 e 7. Não conferidos no navegador: o passo 6 (a recusa
+da série em uso foi provada só pelo teste do simulador) e o passo 8 (flag desligada, só pelo código).
+
+## A fazer
+
+- [ ] **Front (F6):** C-09 na emissão e nos eventos; "Emitir nota de teste" com o emissor já escolhido.
+- [ ] **Front (F9):** "Novo emissor" abrindo o assistente de implantação, com o certificado e a nota de teste.
+- [ ] **Front (protótipo):** conferir no navegador a recusa da série em uso.
+- [ ] **Backend:** emissor com ambiente por emissor, ativação com as travas e motivo, impacto da troca de regime,
+  ICMS desonerado no emissor, emissor padrão único por fazenda e por pessoa, histórico com motivo e vigência; leitura
+  do certificado real (envio e validade).
+- [ ] **Especialista fiscal:** conferir a inscrição estadual por estado (PF4-7) e o que entra no impacto da troca de
+  regime (PF4-17).
+
+**Pendências de decisão:** PF4-9, PF4-13 e PF4-14 (dono); PF4-7 e PF4-17 (especialista); D-14 (lugar no menu de
+Parametrizações do sistema, aceite 4 completo); as demais premissas PF4-8, PF4-10 a PF4-12, PF4-15 e PF4-16 são
+revisáveis.
+
+## Registro de edições
+
+| Data | Commit | O que mudou |
+|---|---|---|
+| 03/12/2026 | (commit da onda F4 fiscal) | Doc novo: lista e detalhe dos Emissores NFe (ESP-12), ativar produção e voltar para homologação, troca de regime com impacto, ICMS desonerado no emissor, Parametrizações do sistema abrindo o emissor padrão, simulador e premissas PF4-7 a PF4-17 |

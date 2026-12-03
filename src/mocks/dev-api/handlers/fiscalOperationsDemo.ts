@@ -23,6 +23,8 @@
 
 import type { MockRoute } from '../index';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import type {
   FinancialCategoryOption,
   FinancialClassification,
@@ -249,7 +251,40 @@ let operations: DemoOperation[] = [
   fromTemplate(13, 8),
   // 02/12/2026 (objeto único de compra): a 0020 (colheita manual por equipe temporária) virou Ordem de compra.
   fromTemplate(14, 14, { description: 'Equipe temporária contratada por diária.' }),
+  // Onda F4 da fila fiscal (03/12/2026): saídas ativas, para "Operações em que o produto pode ser usado". Só com
+  // `FISCAL_PROTOTYPE`: com a flag fiscal desligada, a lista de Operações fica como antes.
+  ...(FISCAL_PROTOTYPE ? [fromTemplate(15, 23), fromTemplate(16, 24)] : []),
 ];
+
+/**
+ * Onda F4 da fila fiscal (03/12/2026): Operações ativas cujo Tipo aceita o tipo de produto fiscal (ESP-11,
+ * regra 3 e aceite 4: o produto mostra onde pode ser usado, coerente com o tipo dele). Em ordem de nome.
+ */
+export function demoOperationsAcceptingProductType(
+  productType: FiscalProductType | null | undefined
+): { uuid: string; name: string; type_name: string; direction: OperationTypeRule['direction'] }[] {
+  if (!productType) return [];
+  return operations
+    .filter((o) => o.is_enabled)
+    .flatMap((o) => {
+      const type = TYPES.find((t) => t.uuid === o.operation_type_uuid);
+      return type && (type.accepted_product_types ?? []).includes(productType)
+        ? [{ uuid: o.uuid, name: o.name, type_name: type.name, direction: type.direction }]
+        : [];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/**
+ * Onda F4 da fila fiscal (03/12/2026): Operações ativas de saída (as que calculam a situação do ICMS pelo regime
+ * do emissor). É o impacto da troca de regime do emissor (ESP-12, regra 4 e aceite 3).
+ */
+export function demoOutboundOperations(): { uuid: string; name: string }[] {
+  return operations
+    .filter((o) => o.is_enabled && TYPES.find((t) => t.uuid === o.operation_type_uuid)?.direction === 'saida')
+    .map((o) => ({ uuid: o.uuid, name: o.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
 
 /** Uuids fixos das operações de demonstração, para as Ordens de compra (`purchaseOrdersDemo.ts`). */
 export const DEMO_OPERATION = {

@@ -19,14 +19,20 @@ export interface CompletenessIndicatorProps {
   missing: string[];
   /** Rótulo do estado pronto (padrão "Pronto para nota"). */
   readyLabel?: string;
+  /**
+   * Onda F4 (03/12/2026, aditivo): o registro não precisa de nota (ex.: "Não sai com nota" no produto). Com o
+   * rótulo, a peça mostra o estado neutro no lugar de pronto ou incompleto.
+   */
+  notApplicableLabel?: string;
   loading?: boolean;
 }
 
-export function CompletenessIndicator({ missing, readyLabel, loading }: CompletenessIndicatorProps) {
+export function CompletenessIndicator({ missing, readyLabel, notApplicableLabel, loading }: CompletenessIndicatorProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.completeness;
 
   if (loading) return <Skeleton height="22px" width="120px" borderRadius="full" />;
+  if (notApplicableLabel) return <Badge label={notApplicableLabel} variant="neutral" />;
 
   const { ready, count } = completenessOf(missing);
   if (ready) return <Badge label={readyLabel ?? text.ready} variant="success" />;

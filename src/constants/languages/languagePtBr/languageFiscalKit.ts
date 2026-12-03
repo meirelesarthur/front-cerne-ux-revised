@@ -54,6 +54,10 @@ export const languageFiscalKit: ModuleFiscalKit = {
     missingMany: 'Faltam {count} informações',
     missingList: 'Falta: {items}',
   },
+  environment: {
+    homologation: 'Homologação — notas sem validade fiscal',
+    hint: 'As notas deste emissor são de teste e não valem perante a Receita. Para emitir de verdade, ative a produção no emissor.',
+  },
   advanced: {
     show: 'Mostrar',
     hide: 'Recolher',

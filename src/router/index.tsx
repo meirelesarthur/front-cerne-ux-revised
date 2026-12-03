@@ -1308,6 +1308,17 @@ const PlanoContaPrototypeDetail = lazy(() => import('@/pages/CadastrosBase/PlanA
 const CatalogoPlanoContasPrototype = lazy(
   () => import('@/pages/Configuracoes/CatalogoPlanoContas/prototype/CatalogoPlanoContas')
 );
+// Protótipo fiscal (onda F4, 03/12/2026; não portar): lista de produtos com a completude para nota e o formulário
+// com a etapa Fiscal nova (T-09, ESP-11) atrás de `FISCAL_PROTOTYPE`.
+const ProdutosPrototypeList = lazy(() => import('@/pages/CadastrosBase/Produtos/Catalogo/prototype/ProdutosList'));
+const ProdutoFormPrototype = lazy(() => import('@/pages/CadastrosBase/Produtos/Catalogo/prototype/ProdutoFormPrototype'));
+// Protótipo fiscal (onda F4, 03/12/2026; não portar): lista e detalhe dos Emissores NFe (T-04, ESP-12) e
+// "Parametrizações do sistema" abrindo o ICMS desonerado no emissor padrão, atrás de `FISCAL_PROTOTYPE`.
+const EmissoresPrototypeList = lazy(() => import('@/pages/CadastrosBase/Emissores/prototype/EmissoresList'));
+const EmissorPrototypeDetail = lazy(() => import('@/pages/CadastrosBase/Emissores/prototype/EmissorDetail'));
+const ParametrizacoesPrototypeRedirect = lazy(
+  () => import('@/pages/CadastrosBase/Emissores/prototype/ParametrizacoesRedirect')
+);
 
 // ---- Privado: Cadastros Base — Armazéns (Warehouses) ----
 // ---- Privado: Doc. Fiscal/Entrada (Invoice, domínio PRÓPRIO — sub-rota
@@ -3662,6 +3673,12 @@ function RedirectLegacyFiscalOperations() {
   return <Navigate to={rest ? `${FISCAL_OPERATIONS_ROUTE}/${rest}` : FISCAL_OPERATIONS_ROUTE} replace />;
 }
 
+/** Protótipo fiscal (onda F4): o certificado é simulado (nome e validade) e aparece no detalhe do emissor. */
+function RedirectIssuerCertificate() {
+  const { issuerUuid } = useParams();
+  return <Navigate to={`/cadastros-base/emissores/${issuerUuid}`} replace />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -5202,7 +5219,7 @@ export function AppRoutes() {
           path="/cadastros-base/emissores"
           element={
             <RequirePermission permission="issue_view">
-              {lazyRoute(EmissoresList)}
+              {lazyRoute(FISCAL_PROTOTYPE ? EmissoresPrototypeList : EmissoresList)}
             </RequirePermission>
           }
         />
@@ -5218,16 +5235,20 @@ export function AppRoutes() {
           path="/cadastros-base/emissores/:issuerUuid"
           element={
             <RequirePermission permission="issue_view">
-              {lazyRoute(CreateOrUpdateEmissor)}
+              {lazyRoute(FISCAL_PROTOTYPE ? EmissorPrototypeDetail : CreateOrUpdateEmissor)}
             </RequirePermission>
           }
         />
         <Route
           path="/cadastros-base/emissores/:issuerUuid/certificado"
           element={
-            <RequirePermission permission="issue_edit">
-              {lazyRoute(CertificadoEmissor)}
-            </RequirePermission>
+            FISCAL_PROTOTYPE ? (
+              <RedirectIssuerCertificate />
+            ) : (
+              <RequirePermission permission="issue_edit">
+                {lazyRoute(CertificadoEmissor)}
+              </RequirePermission>
+            )
           }
         />
 
@@ -5910,8 +5931,8 @@ export function AppRoutes() {
         <Route
           path="/cadastros-base/parametrizacoes"
           element={
-            <RequirePermission permission="tenant-parameters_edit">
-              {lazyRoute(Parametrizacoes)}
+            <RequirePermission permission={FISCAL_PROTOTYPE ? 'issue_view' : 'tenant-parameters_edit'}>
+              {lazyRoute(FISCAL_PROTOTYPE ? ParametrizacoesPrototypeRedirect : Parametrizacoes)}
             </RequirePermission>
           }
         />
@@ -6356,7 +6377,8 @@ export function AppRoutes() {
           path="/cadastros-base/produtos"
           element={
             <RequirePermission permission="products_view">
-              {lazyRoute(ProdutosCatalogoList)}
+              {/* Protótipo fiscal (onda F4; não portar): lista com a completude para nota. */}
+              {lazyRoute(FISCAL_PROTOTYPE ? ProdutosPrototypeList : ProdutosCatalogoList)}
             </RequirePermission>
           }
         />
@@ -6364,7 +6386,7 @@ export function AppRoutes() {
           path="/cadastros-base/produtos/novo"
           element={
             <RequirePermission permission="products_create">
-              {lazyRoute(CreateOrUpdateProduto)}
+              {lazyRoute(FISCAL_PROTOTYPE ? ProdutoFormPrototype : CreateOrUpdateProduto)}
             </RequirePermission>
           }
         />
@@ -6450,7 +6472,7 @@ export function AppRoutes() {
           path="/cadastros-base/produtos/:productId"
           element={
             <RequirePermission permission="products_edit">
-              {lazyRoute(CreateOrUpdateProduto)}
+              {lazyRoute(FISCAL_PROTOTYPE ? ProdutoFormPrototype : CreateOrUpdateProduto)}
             </RequirePermission>
           }
         />

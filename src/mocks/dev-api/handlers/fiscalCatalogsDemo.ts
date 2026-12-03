@@ -11,9 +11,15 @@
 // longas; as VIGÊNCIAS são de demonstração (o CFOP 5929 aparece vencido só para mostrar a regra 2) e os CEST
 // precisam ser conferidos na carga real.
 //
+// Onda F4 (03/12/2026): listas da etapa fiscal do produto (ESP-11) — unidade tributável, código ANP de
+// combustível, benefício fiscal (cBenef, por UF), CST do IBS e da CBS e classificação tributária da reforma
+// (Q-07) — e NCM de máquinas e de ração. ANP, benefício e as duas da reforma são de DEMONSTRAÇÃO (premissa
+// PF4-4 em `docs/ux/funcionalidades/produtos.md`): conferir códigos e descrições na carga real.
+//
 // Caminhos:
 //   GET /prototype/fiscal-catalogs/:kind   (cfop, cst_icms, csosn, cst_pis_cofins, cst_ipi, origem, ncm, cest,
-//                                           finalidade_nfe, uf) — a lista inteira, com vigência; quem filtra
+//                                           finalidade_nfe, uf, unidade_tributavel, anp, beneficio,
+//                                           cst_ibs_cbs, cclass_trib) — a lista inteira, com vigência; quem filtra
 //                                           pelo contexto é o seletor (`selectableFiscalCodes`)
 //   GET /prototype/purchase-products       catálogo de produtos da busca de itens (Ordem, Cotação), com o tipo
 //                                           de produto fiscal (`demoPurchaseProducts`)
@@ -187,6 +193,58 @@ const NCM = plain('ncm', [
   ['2710.19.32', 'Óleos lubrificantes com aditivos'],
   ['3102.10.10', 'Ureia com teor de nitrogênio superior a 45% em peso'],
   ['3105.20.00', 'Adubos ou fertilizantes com os três elementos: nitrogênio, fósforo e potássio'],
+  // Onda F4: ração (revenda), pulverizador e plantadeira (imobilizado), filtro (peça de reposição).
+  ['2309.10.00', 'Alimentos para cães ou gatos, acondicionados para venda a retalho'],
+  ['8421.23.00', 'Aparelhos para filtrar óleos minerais nos motores de ignição por centelha ou por compressão'],
+  ['8424.49.00', 'Outros pulverizadores para agricultura ou horticultura'],
+  ['8432.31.10', 'Semeadores-adubadores para plantio direto'],
+]);
+
+// Onda F4 (03/12/2026): unidade tributável da nota (lista fechada, nunca texto livre).
+const UNIDADE_TRIBUTAVEL = plain('unidade_tributavel', [
+  ['KG', 'Quilograma'],
+  ['TON', 'Tonelada'],
+  ['SC', 'Saca'],
+  ['L', 'Litro'],
+  ['M3', 'Metro cúbico'],
+  ['UN', 'Unidade'],
+  ['PC', 'Peça'],
+  ['CX', 'Caixa'],
+]);
+
+// Código de produto da ANP (combustíveis e lubrificantes). DEMONSTRAÇÃO: conferir na carga real.
+const ANP = plain('anp', [
+  ['820101034', 'Óleo diesel B S10 — comum'],
+  ['820101012', 'Óleo diesel B S500 — comum'],
+  ['320102001', 'Gasolina C comum'],
+  ['810102001', 'Etanol hidratado combustível comum'],
+  ['620101001', 'Óleo lubrificante mineral para motores a diesel'],
+]);
+
+// Código de benefício fiscal (cBenef), por UF. DEMONSTRAÇÃO: códigos e descrições a conferir na carga real.
+const BENEFICIO = plain('beneficio', [
+  ['TO800001', 'TO — Isenção nas saídas internas de insumos agropecuários'],
+  ['TO800002', 'TO — Redução de base de cálculo nas saídas interestaduais de insumos agropecuários'],
+  ['GO821001', 'GO — Isenção nas saídas internas de insumos agropecuários'],
+  ['GO821002', 'GO — Redução de base de cálculo nas saídas de máquinas e implementos agrícolas'],
+]);
+
+// Reforma tributária (Q-07): CST do IBS e da CBS e classificação tributária. DEMONSTRAÇÃO.
+const CST_IBS_CBS = plain('cst_ibs_cbs', [
+  ['000', 'Tributação integral'],
+  ['200', 'Alíquota reduzida'],
+  ['400', 'Isenção'],
+  ['410', 'Imunidade e não incidência'],
+  ['510', 'Diferimento'],
+  ['550', 'Suspensão'],
+]);
+
+const CCLASS_TRIB = plain('cclass_trib', [
+  ['000001', 'Situações tributadas integralmente pelo IBS e pela CBS'],
+  ['200010', 'Insumos agropecuários e aquícolas, com redução de 60%'],
+  ['200020', 'Produtos agropecuários in natura, com redução de 60%'],
+  ['200030', 'Máquinas e implementos agrícolas, com redução de 60%'],
+  ['410001', 'Operações imunes ou sem incidência'],
 ]);
 
 // CEST de demonstração: conferir na carga real (Convênio ICMS 142/2018).
@@ -244,6 +302,11 @@ export const DEMO_FISCAL_CATALOGS: Record<FiscalCodeKind, FiscalCodeEntry[]> = {
   cest: CEST,
   finalidade_nfe: FINALIDADE_NFE,
   uf: UF,
+  unidade_tributavel: UNIDADE_TRIBUTAVEL,
+  anp: ANP,
+  beneficio: BENEFICIO,
+  cst_ibs_cbs: CST_IBS_CBS,
+  cclass_trib: CCLASS_TRIB,
 };
 
 export const fiscalCatalogsDemoRoutes: MockRoute[] = [

@@ -265,7 +265,21 @@ número; `*` = só o que falta.
 
 ### F4 — Produtos (etapa fiscal) e Emissores
 
-- [ ] **Front:** onda F4.
+- [x] **Front:** onda F4 (03/12/2026; detalhe em [produtos.md](produtos.md) e [emissores.md](emissores.md)).
+  Entregue: **Produtos** — etapa Fiscal nova com "Este produto sai com nota fiscal?", tipo de produto, NCM, CEST,
+  origem, unidade tributável, benefício e código ANP pelo C-02, "Tributação do produto" em "Avançado" (D-02, alt. a),
+  reforma recolhida com o selo (Q-07), completude (C-10), Operações em que pode ser usado, aplicar modelo e copiar com
+  prévia, Sim → Não com manter ou apagar, apagar com C-05 reforçada; gravação com impacto, vigência e motivo e o
+  histórico; lista com a completude e o filtro "Incompletos para nota"; bloco fiscal no detalhe. **Emissores NFe** —
+  lista com ambiente, certificado e validade, série padrão e situação; detalhe em leitura com "Editar", "Vai emitir
+  nota?", regime, séries, inscrições, fazendas, contador, captura, ICMS desonerado (D-18) e emissor padrão por fazenda
+  e pessoa; ativar produção por emissor (Q-12) com C-05 reforçada e bloqueio C-16; voltar para homologação; troca de
+  regime com o impacto (C-03); C-09 em homologação; sem escrituração (D-04) nem padrões fiscais (CF-08); "Novo" de
+  produção. **Parametrizações do sistema** abre o ICMS desonerado no emissor padrão. Contador e Faturista em leitura.
+  Aceites atendidos: ESP-11 aceites 1 a 5; ESP-12 aceites 1 a 3 e 4 parcial (o item do menu fica até a D-14); ESP-02
+  aceite 2 (produto); critério geral 9. Fora: certificado real, SEFAZ, unidade fiscal por UF (Q-16), assistente no
+  "Novo" (F9) e a etapa Fiscal no modal "Criar produto" do XML (F7). Flag desligada: conferida pelo código. Premissas
+  novas PF4-1 a PF4-6 e PF4-18 a PF4-20 em [produtos.md](produtos.md); PF4-7 a PF4-17 em [emissores.md](emissores.md).
 
 | | |
 |---|---|
@@ -385,3 +399,4 @@ número; `*` = só o que falta.
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 feita (caixa marcada, com o que entrou, os aceites atendidos e o que fica para as próximas ondas); logins de demonstração por perfil em "Como validar"; premissas novas PF1-1 a PF1-10 em [kit-fiscal.md](kit-fiscal.md) |
 | 02/12/2026 | (commit da onda F2 fiscal) | Onda F2 feita (F2a e F2b na mesma entrega): caixa marcada com o que entrou, os aceites atendidos e os parciais; premissas novas PF2-1 a PF2-16 em [categorias-financeiras.md](categorias-financeiras.md) |
 | 03/12/2026 | (commit da onda F3 fiscal) | Onda F3 feita: caixa marcada com o que entrou, os aceites atendidos, o parcial do menu (D-14) e o que ficou de fora; premissas novas PF3-1 a PF3-16 em [plano-de-contas.md](plano-de-contas.md); doc novo [catalogo-plano-de-contas.md](catalogo-plano-de-contas.md) |
+| 03/12/2026 | (commit da onda F4 fiscal) | Onda F4 feita: caixa marcada com o que entrou, os aceites atendidos, o parcial do menu (D-14) e o que ficou de fora; premissas novas PF4-1 a PF4-6 e PF4-18 a PF4-20 em [produtos.md](produtos.md) e PF4-7 a PF4-17 em [emissores.md](emissores.md) (doc novo) |

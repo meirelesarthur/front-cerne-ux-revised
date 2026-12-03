@@ -54,6 +54,10 @@ export const languageFiscalKit: ModuleFiscalKit = {
     missingMany: '{count} items missing',
     missingList: 'Missing: {items}',
   },
+  environment: {
+    homologation: 'Test environment — invoices have no tax validity',
+    hint: 'Invoices from this issuer are tests and are not valid before the tax authority. To issue real invoices, activate production on the issuer.',
+  },
   advanced: {
     show: 'Show',
     hide: 'Collapse',

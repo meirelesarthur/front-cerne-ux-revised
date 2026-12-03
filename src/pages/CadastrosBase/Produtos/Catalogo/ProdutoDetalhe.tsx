@@ -74,6 +74,9 @@ import { isValidGuid } from '@/utils/guid';
 
 import { columnsForm } from '@/constants/coluns-form';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
+import { ProductFiscalSummary } from './prototype/ProductFiscalSummary';
 import { ProductReadOnlyField } from './ProductReadOnlyField';
 import { usePackageOptionsList, useProductForm } from './useProducts';
 
@@ -315,7 +318,8 @@ export default function ProdutoDetalhe() {
                   formato de label do Select em `CreateOrUpdateProduto.tsx`. */}
               {/* UT-000781: NCM em 2 colunas (lg) — preenche a sobra da linha e
                   segue o NCM largo do form; abaixo de lg, 1 coluna. */}
-              <GridItem colSpan={{ base: 1, lg: 2 }}>
+              {/* Protótipo fiscal (onda F4): o NCM vai para o bloco "Classificação fiscal". */}
+              <GridItem colSpan={{ base: 1, lg: 2 }} hidden={FISCAL_PROTOTYPE}>
                 <ProductReadOnlyField
                   label={text.form.fields.ncm}
                   value={
@@ -484,6 +488,9 @@ export default function ProdutoDetalhe() {
               </Skeleton>
             </Box>
           </Box>
+
+          {/* Protótipo fiscal (onda F4, não portar): classificação fiscal, Operações e histórico. */}
+          {FISCAL_PROTOTYPE && productId && <ProductFiscalSummary productUuid={productId} />}
         </Flex>
       </Box>
     </FormContainer>

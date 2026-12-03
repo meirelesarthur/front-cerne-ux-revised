@@ -25,7 +25,13 @@ export type FiscalCodeKind =
   | 'ncm'
   | 'cest'
   | 'finalidade_nfe'
-  | 'uf';
+  | 'uf'
+  // Onda F4 (03/12/2026): listas da etapa fiscal do produto (ESP-11; ESP-02, regra 4: nunca texto livre).
+  | 'unidade_tributavel'
+  | 'anp'
+  | 'beneficio'
+  | 'cst_ibs_cbs'
+  | 'cclass_trib';
 
 export const FISCAL_CODE_KINDS: FiscalCodeKind[] = [
   'cfop',
@@ -38,6 +44,11 @@ export const FISCAL_CODE_KINDS: FiscalCodeKind[] = [
   'cest',
   'finalidade_nfe',
   'uf',
+  'unidade_tributavel',
+  'anp',
+  'beneficio',
+  'cst_ibs_cbs',
+  'cclass_trib',
 ];
 
 export type FiscalDirection = 'entrada' | 'saida';

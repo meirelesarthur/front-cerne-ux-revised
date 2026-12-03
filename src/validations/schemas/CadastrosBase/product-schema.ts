@@ -86,7 +86,16 @@ const PRODUCT_MEASUREMENT_FACTOR_TRIO_EXCLUDED_EDGES: [string, string][] = [
   ['factor_type', 'factor'],
 ];
 
-export const productSchema = (languageGB: LanguageDate) => {
+/**
+ * Opções do schema. `ncmInFiscalStep` (PROTÓTIPO FISCAL, onda F4, 03/12/2026; não portar enquanto a API não
+ * existir): o NCM sai da Identificação e passa para a etapa Fiscal, obrigatório só quando o produto sai com nota
+ * (ESP-11, regra 1) — a regra do grupo "Produção" deixa de valer para o NCM. Sem a opção, nada muda.
+ */
+export interface ProductSchemaOptions {
+  ncmInFiscalStep?: boolean;
+}
+
+export const productSchema = (languageGB: LanguageDate, options: ProductSchemaOptions = {}) => {
   const v = fieldValidationSchema(languageGB);
   const messages = languageGB.products.product.form.validation;
 
@@ -171,13 +180,15 @@ export const productSchema = (languageGB: LanguageDate) => {
       // schema `yup.mixed()` inalterado (mesmo tratamento de
       // `cultivation_uuid`/`financial_category_uuid` abaixo), só o valor
       // enviado ao payload mudou (sem conversão `Number(...)` no componente).
-      ncm_uuid: yup
-        .mixed()
-        .nullable()
-        .when('group_uuid', {
-          is: isProductionGroup,
-          then: (schema) => schema.required(messages.ncmRequiredForProductionGroup),
-        }),
+      ncm_uuid: options.ncmInFiscalStep
+        ? yup.mixed().nullable()
+        : yup
+            .mixed()
+            .nullable()
+            .when('group_uuid', {
+              is: isProductionGroup,
+              then: (schema) => schema.required(messages.ncmRequiredForProductionGroup),
+            }),
       cultivation_uuid: yup
         .mixed()
         .nullable()
@@ -346,7 +357,7 @@ export const productSchema = (languageGB: LanguageDate) => {
  * @param {LanguageDate} languageGB - Pacote de idioma ativo (mensagens de validação i18n).
  * @return {Function} Resolver ligado ao schema do módulo.
  */
-export const productSchemaResolver = (languageGB: LanguageDate) =>
-  yupResolver(productSchema(languageGB));
+export const productSchemaResolver = (languageGB: LanguageDate, options: ProductSchemaOptions = {}) =>
+  yupResolver(productSchema(languageGB, options));
 
 export default productSchemaResolver;

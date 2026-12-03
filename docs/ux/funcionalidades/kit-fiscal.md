@@ -4,7 +4,9 @@ Atualizado em 03/12/2026 · Status: feito (peças do kit, portáveis) + protóti
 usuários de demonstração)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
-C-18 e o diálogo de gravação; a F3, o aviso do diálogo, a segunda ação da C-16 e a importação na C-05 reforçada),
+C-18 e o diálogo de gravação; a F3, o aviso do diálogo, a segunda ação da C-16 e a importação na C-05 reforçada; a F4,
+a C-09 e os acréscimos da C-05, C-10, C-14, `ViewField` e `PercentInput`), [produtos.md](produtos.md),
+[emissores.md](emissores.md),
 [plano-de-contas.md](plano-de-contas.md), [rateio-unico.md](rateio-unico.md),
 [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (exportar, glossário, modo leitura),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (busca de itens pelo tipo de
@@ -37,14 +39,20 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
 - **C-05 `ProportionalConfirmDialog`** (sobre o `CustomDialog`): simples para o reversível; reforçada (resumo + "Li o
   resumo e quero continuar.") só em cancelar nota, inutilizar numeração, ativar produção, trocar regime ou ambiente do
   emissor, apagar a classificação fiscal do produto (regra 4; `confirmationLevel`) e, desde a F3, importar o plano de
-  contas excluindo contas (ESP-32, regra 18; premissa PF3-7, decisão do dono em aberto).
+  contas excluindo contas (ESP-32, regra 18; premissa PF3-7, decisão do dono em aberto). Desde a F4, aceita a largura
+  (`size`: `sm`, `md` ou `lg`); sem ela, a largura sai do nível, como antes (`lg` quando a descrição traz uma prévia
+  em tabela, como em "Aplicar modelo" e "Copiar de outro produto").
 - **C-07 = `HintIcon`** (já existia): ajuda em até 3 linhas, "o que é, quando usar, o que acontece se mudar" (regra 3).
 - **C-08 `GuidedEmptyState`:** lista de configuração vazia diz em uma linha o que guarda e oferece "Usar modelo" ou
   "Criar a partir de modelo"; sem permissão, a ação fica desabilitada com o motivo na dica (ESP-05, regra 7).
+- **C-09 `EnvironmentBanner`** (onda F4, 03/12/2026): em homologação, a faixa "Homologação — notas sem validade
+  fiscal" fica sempre visível no topo do conteúdo, fixa ao rolar, com a explicação na dica (C-07); em produção, não
+  aparece (critério geral 9). Usada no emissor (F4); servirá à emissão e aos eventos (F6).
 - **C-10 `CompletenessIndicator`:** "Pronto para nota" ou "Falta 1 informação" / "Faltam N informações", com o que falta
-  na dica.
+  na dica. Desde a F4, com `notApplicableLabel`, mostra o estado neutro (ex.: "Não sai com nota" no produto).
 - **C-14 `AdvancedSection`:** recolhida por padrão, lembra a escolha (no navegador), avisa erro e valor alterado mesmo
-  recolhida (regra 6); o conteúdo continua montado.
+  recolhida (regra 6); o conteúdo continua montado. Desde a F4, aceita um selo neutro no cabeçalho, visível mesmo
+  recolhida (`badge`; ex.: "Ainda não obrigatório para você" na reforma tributária do produto, Q-07).
 - **C-15 `EffectiveDateField`:** "Vale a partir de" com "Agora" (hoje) ou uma data; data passada é recusada no campo; a
   dica diz que notas emitidas não mudam (ESP-04, regra 3).
 - **C-16 `BlockNotice`:** motivo, próximo passo e o botão para o caminho certo; nunca só um campo desabilitado (regra
@@ -58,17 +66,23 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   "Rateio padrão da categoria" e "Ajustado" (`APPORTIONMENT_VALUE_ORIGINS`), só nas linhas da C-18.
 - **Gravação de configuração `ChangeSaveDialog`** (onda F2): impacto (C-03), vigência (C-15) e motivo num diálogo só,
   com o motivo obrigatório em parâmetro fiscal (`reasonRequired`) e a recusa do servidor no campo certo. Usado por
-  categorias e centros (F2) e pelo plano de contas (F3); servirá a produto e emissor (F4) e a Operação, mensagem e
-  exceção (F5). Desde a F3, mostra um aviso antes do impacto (`warning`, pela C-16; ex.: a conta do catálogo deixa de
+  categorias e centros (F2), pelo plano de contas (F3) e pela classificação fiscal do produto e o emissor (F4); servirá
+  a Operação, mensagem e exceção (F5). Desde a F3, mostra um aviso antes do impacto (`warning`, pela C-16; ex.: a conta do catálogo deixa de
   receber as atualizações).
 - **`ViewField`/`DetailGrid` com `hint`** (onda F2, aditivo): ajuda (C-07) ao lado do rótulo nos campos em leitura.
-- As demais peças nascem no kit na onda que as usa: C-09 (F4), C-11 (F5), C-06 (F6), C-12 (F7), C-17 (F8), C-13 (F10).
+  Desde a F4, valor que não é texto (selo, etiqueta) vai num bloco, e não dentro de parágrafo (HTML válido).
+- **`PercentInput` com `onClear` e `tooltip`** (onda F4, aditivo): com `onClear`, apagar todos os dígitos deixa o campo
+  vazio (ex.: alíquota do ICMS do produto, que vazia usa a da Operação); sem a prop, devolve 0 como antes. `tooltip`
+  põe a ajuda no rótulo, como nos outros campos.
+- As demais peças nascem no kit na onda que as usa: C-11 (F5), C-06 (F6), C-12 (F7), C-17 (F8), C-13 (F10).
 
 **Catálogos fiscais oficiais (ESP-02; base)**
 
 - Uma fonte única de demonstração (`fiscalCatalogsDemo.ts`): CFOP, CST do ICMS (regime normal), CSOSN (Simples
-  Nacional), CST de PIS/COFINS e de IPI (por direção), origem, NCM e CEST do agro, finalidades da NF-e e UFs. O cliente
-  só consulta: não existe gravação de lista (aceite 5).
+  Nacional), CST de PIS/COFINS e de IPI (por direção), origem, NCM e CEST do agro, finalidades da NF-e e UFs. Desde a
+  F4, também unidade tributável, código ANP, benefício fiscal (por UF), CST do IBS e da CBS e classificação tributária
+  da reforma (de demonstração; premissa PF4-4 em [produtos.md](produtos.md)). O cliente só consulta: não existe
+  gravação de lista (aceite 5).
 - Regras puras em `src/utils/fiscalCodeRules.ts` (portável): vigência, contexto, recusa de texto livre
   (`checkFiscalCode`) e direção e destino do CFOP pelo primeiro dígito (`cfopFacts`).
 
@@ -176,6 +190,14 @@ e-mail escolhe o perfil; o perfil fica guardado com a sessão e sai no logout), 
 [plano-de-contas.md](plano-de-contas.md), [catalogo-plano-de-contas.md](catalogo-plano-de-contas.md). Usuário de
 demonstração novo (não portar): `gestor.plataforma@cerne-demo.test` (Renata Lobo, papel `Gestor_Plataf`).
 
+**Onda F4 (03/12/2026):** `src/components/ui/EnvironmentBanner.tsx` (C-09, novo); `CompletenessIndicator.tsx`
+(`notApplicableLabel`), `AdvancedSection.tsx` (`badge`), `ProportionalConfirmDialog.tsx` (`size`),
+`src/components/Form/ViewField.tsx` (valor em bloco) e `PercentInput.tsx` (`onClear`, `tooltip`), todas aditivas;
+`fiscalKitPieces.test.tsx` com os estados novos (C-09 visível e oculta, selo da C-14 recolhida, estado neutro da C-10,
+`onClear` com e sem a prop, selo do `ViewField` fora de parágrafo); textos `fiscalKit.environment` (3 idiomas e tipo);
+`src/utils/fiscalCodeRules.ts` com as cinco listas novas e `fiscalCatalogsDemo.ts` com o conteúdo delas. Telas que
+usam: [produtos.md](produtos.md), [emissores.md](emissores.md).
+
 **Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
@@ -211,9 +233,12 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
   fazenda sem centro; C-18 nasceu no kit (02/12/2026).
 - [x] **Front (F3):** `ChangeSaveDialog` com aviso e C-04 no plano de contas; C-05 reforçada na importação que exclui
   contas; C-16 com segunda ação no aviso do catálogo (03/12/2026).
-- [ ] **Front (F4 em diante):** usar as peças nas telas de cada onda — `ChangeSaveDialog` ao salvar parâmetro fiscal (F4:
-  produto e emissor; F5: Operação, mensagem e exceção), C-02 nos campos de código (F4, F5), C-10 nas listas (F4, F5),
-  C-14 na tributação (F5), C-05 nas ações críticas (F4, F6), C-08 nas listas de configuração vazias.
+- [x] **Front (F4):** `ChangeSaveDialog` ao salvar a classificação do produto e o emissor; C-02 na etapa Fiscal; C-10 na
+  lista de produtos; C-14 na tributação e na reforma do produto; C-05 reforçada em ativar produção, voltar para
+  homologação, trocar regime e apagar a classificação; C-16 na ativação bloqueada; C-09 nasceu no kit (03/12/2026).
+- [ ] **Front (F5 em diante):** usar as peças nas telas de cada onda — `ChangeSaveDialog` ao salvar Operação, mensagem e
+  exceção (F5), C-02 nos campos de código (F5), C-10 nas listas (F5), C-14 na tributação da Operação (F5), C-05 nas
+  ações críticas (F6), C-09 na emissão e nos eventos (F6), C-08 nas listas de configuração vazias.
 - [ ] **Front (F5):** a Operação ganha detalhe em leitura com "Editar" (hoje o modo leitura é o formulário desabilitado,
   com "Cancelar").
 - [ ] **Front (F6):** varredura completa dos textos (ESP-07, aceite 1) e o seletor de NF-e lendo a mesma fonte.
@@ -233,3 +258,4 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); D-14 (lugar do glossá
 | 02/12/2026 | (commit da onda F1 fiscal) | Doc novo: flag `FISCAL_PROTOTYPE`, peças C-01 a C-16 do kit (as da F1), catálogos fiscais de demonstração, registro de alterações, glossário "O que significa?", usuários de demonstração por perfil, fim da limpeza de alta fidelidade e premissas PF1-1 a PF1-10 |
 | 02/12/2026 | (commit da onda F2 fiscal) | C-18 `CostApportionment` e `ChangeSaveDialog` no kit; C-01 com as origens do rateio (PF2-1); `hint` no `ViewField`/`DetailGrid`; caixa da F2 marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F3 fiscal) | C-05 reforçada também na importação que exclui contas (PF3-7); `ChangeSaveDialog` com `warning`; C-16 com `secondaryAction`; usuário de demonstração do gestor da plataforma; caixa da F3 marcada em "A fazer" |
+| 03/12/2026 | (commit da onda F4 fiscal) | C-09 `EnvironmentBanner` no kit; C-05 com `size`, C-10 com `notApplicableLabel`, C-14 com `badge`, `ViewField` com valor em bloco e `PercentInput` com `onClear` e `tooltip` (aditivos); cinco listas novas nos catálogos fiscais; caixa da F4 marcada em "A fazer" |

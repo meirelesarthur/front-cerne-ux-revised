@@ -36,6 +36,8 @@ interface PercentInputProps extends Omit<ChakraInputProps, 'onChange' | 'value'>
   isRequired?: boolean;
   error?: string;
   helperText?: string;
+  /** Onda fiscal F4 (aditivo): explicação no ícone de ajuda do rótulo, como nos outros campos do `Field`. */
+  tooltip?: string;
   /** Valor numérico puro (ex.: 12.5) — nunca a string mascarada. */
   value?: number | null;
   /** Devolve o valor numérico puro já convertido (nunca a string mascarada). */
@@ -50,6 +52,12 @@ interface PercentInputProps extends Omit<ChakraInputProps, 'onChange' | 'value'>
    * acima do teto chegar ao form, nem por um frame.
    */
   maxValue?: number;
+  /**
+   * Onda fiscal F4 (03/12/2026, aditivo) — campo que aceita ficar vazio (ex.: alíquota do ICMS do produto, que
+   * vazia usa a da Operação). COM a prop: apagar todos os dígitos chama `onClear` no lugar de `onValueChange(0)`.
+   * SEM a prop: comportamento idêntico ao anterior.
+   */
+  onClear?: () => void;
 }
 
 const DEFAULT_MAX_RAW_DIGITS = 4;
@@ -89,7 +97,7 @@ function numberToDigits(value: number, maxRawDigits: number): string {
 
 export const PercentInput = forwardRef<HTMLInputElement, PercentInputProps>(
   (
-    { name, label, isRequired, error, helperText, value, onValueChange, maxValue, ...rest },
+    { name, label, isRequired, error, helperText, tooltip, value, onValueChange, maxValue, onClear, ...rest },
     ref
   ) => {
     const maxRawDigits = maxRawDigitsFor(maxValue);
@@ -101,6 +109,10 @@ export const PercentInput = forwardRef<HTMLInputElement, PercentInputProps>(
 
     function handleChange(event: ChangeEvent<HTMLInputElement>) {
       const rawDigits = onlyDigits(event.target.value, maxRawDigits);
+      if (!rawDigits && onClear) {
+        onClear();
+        return;
+      }
       const rawNumber = digitsToNumber(rawDigits);
       const clamped = maxValue != null ? Math.min(rawNumber, maxValue) : rawNumber;
       onValueChange?.(clamped);
@@ -124,13 +136,15 @@ export const PercentInput = forwardRef<HTMLInputElement, PercentInputProps>(
 
       if (selectionStart !== selectionEnd) {
         // Seleção múltipla cobrindo o sufixo: trata como "limpar tudo".
-        onValueChange?.(digitsToNumber(''));
+        if (onClear) onClear();
+        else onValueChange?.(digitsToNumber(''));
         return;
       }
 
       const currentDigits = onlyDigits(displayValue, maxRawDigits);
       const nextDigits = currentDigits.slice(0, -1);
-      onValueChange?.(digitsToNumber(nextDigits));
+      if (!nextDigits && onClear) onClear();
+      else onValueChange?.(digitsToNumber(nextDigits));
     }
 
     return (
@@ -138,6 +152,7 @@ export const PercentInput = forwardRef<HTMLInputElement, PercentInputProps>(
         label={label}
         errorText={error}
         helperText={helperText}
+        tooltip={tooltip}
         isRequired={isRequired}
         invalid={!!error}
       >

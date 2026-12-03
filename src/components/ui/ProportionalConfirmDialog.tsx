@@ -36,6 +36,9 @@ export interface ProportionalConfirmDialogProps {
   /** Ação destrutiva (botão vermelho). */
   destructive?: boolean;
   loading?: boolean;
+  /** Largura do diálogo; o padrão sai do nível (`sm` simples, `md` reforçada). Aditivo (onda F4): use `lg` quando a
+   *  descrição traz uma prévia em tabela. */
+  size?: 'sm' | 'md' | 'lg';
 }
 
 export function ProportionalConfirmDialog({
@@ -49,6 +52,7 @@ export function ProportionalConfirmDialog({
   confirmLabel,
   destructive,
   loading,
+  size,
 }: ProportionalConfirmDialogProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.confirm;
@@ -67,7 +71,7 @@ export function ProportionalConfirmDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      size={reinforced ? 'md' : 'sm'}
+      size={size ?? (reinforced ? 'md' : 'sm')}
       preventCloseOnOutside={reinforced}
       footer={
         <>

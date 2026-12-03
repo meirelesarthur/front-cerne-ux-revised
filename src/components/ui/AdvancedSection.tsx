@@ -32,6 +32,11 @@ export interface AdvancedSectionProps {
   hasChanges?: boolean;
   /** Há erro de validação dentro da seção. */
   hasErrors?: boolean;
+  /**
+   * Onda F4 (03/12/2026, aditivo): selo neutro no cabeçalho, visível mesmo recolhida (ex.: "Ainda não
+   * obrigatório para você" na reforma tributária do produto, Q-07).
+   */
+  badge?: string;
   children: ReactNode;
 }
 
@@ -63,6 +68,7 @@ export function AdvancedSection({
   defaultOpen = false,
   hasChanges,
   hasErrors,
+  badge,
   children,
 }: AdvancedSectionProps) {
   const { languageGB } = useLanguage();
@@ -111,6 +117,7 @@ export function AdvancedSection({
           {hint && <HintIcon label={hint} size={14} />}
         </Flex>
         <Flex gap={2} wrap="wrap" justify="flex-end">
+          {badge && <Badge label={badge} variant="neutral" />}
           {hasErrors && <Badge label={text.errors} variant="danger" />}
           {hasChanges && <Badge label={text.changed} variant="info" />}
         </Flex>

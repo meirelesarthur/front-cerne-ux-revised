@@ -31,6 +31,7 @@ import {
   QUOTATION_ENTITY_PERMISSIONS,
 } from '@/pages/Administrativo/OrdensCompra/purchaseOrderViews';
 
+import { FISCAL_PROTOTYPE } from './fiscalPrototype';
 import { UNIFIED_PURCHASE_ORDERS_ENABLED } from './purchaseOrdersFeature';
 
 export interface NavPermissionRule {
@@ -231,7 +232,9 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   'cad-ger-est': { permission: 'states_view' },
   'cad-ger-svc': { permission: 'service_view' }, // NOVO
   'cad-ger-rev': { permission: 'reversal_view' },
-  'cad-ger-par': { permission: 'tenant-parameters_edit' },
+  // Protótipo fiscal (onda F4, 03/12/2026; não portar): com `FISCAL_PROTOTYPE`, o item abre o ICMS desonerado no
+  // emissor padrão (D-18) e segue a permissão dos Emissores.
+  'cad-ger-par': { permission: FISCAL_PROTOTYPE ? 'issue_view' : 'tenant-parameters_edit' },
   // Marcadores (Marker, TASK-MK-FE-01) — slug legado DEC-006, já catalogado
   // em permissionsCatalog.json (linhas 574-577), nenhum slug novo cunhado.
   // Item movido de `cad-gerais` para o módulo de topo `configuracoes`

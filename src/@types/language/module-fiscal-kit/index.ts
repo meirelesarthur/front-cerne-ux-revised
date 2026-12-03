@@ -77,6 +77,12 @@ export interface ModuleFiscalKit {
     /** Dica: "Falta: {items}". */
     missingList: string;
   };
+  /** C-09: faixa de ambiente (onda F4, 03/12/2026): sempre visível em homologação. */
+  environment: {
+    homologation: string;
+    /** Dica (C-07) da faixa. */
+    hint: string;
+  };
   /** C-14: seção avançada. */
   advanced: {
     show: string;

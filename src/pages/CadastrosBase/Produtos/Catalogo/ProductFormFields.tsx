@@ -15,6 +15,8 @@
 // legado "+ Criar Produto"); o Modal nunca passa (fica `undefined`).
 // -----------------------------------------------------------------------------
 
+import type { ReactNode } from 'react';
+
 import { Box, EmptyState, GridItem, Icon, SimpleGrid, VStack } from '@chakra-ui/react';
 import { Controller } from 'react-hook-form';
 import { FiBox } from 'react-icons/fi';
@@ -74,6 +76,10 @@ export type ProductFormFieldsProps = ReturnType<typeof useProductFormController>
    *  passa `false` e monta os mesmos botões no footer FIXO do `FormContainer`
    *  via `ProductFormFooter` (padrão EST-07, mirror do wizard Equipamento). */
   renderFooter?: boolean;
+  /** PROTÓTIPO FISCAL (onda F4, 03/12/2026; não portar): conteúdo da etapa Fiscal no lugar da aba fiscal de
+   *  produção. Com ele, o NCM sai da Identificação (fica na etapa Fiscal, pelo seletor C-02). Sem ele, nada
+   *  muda. Só `prototype/ProdutoFormPrototype.tsx` passa. */
+  fiscalStep?: ReactNode;
 };
 
 // Botões do rodapé do wizard de Produto — extraídos para serem montados tanto
@@ -159,6 +165,7 @@ export function ProductFormFields({
   disablePortal,
   xmlNcmHintLabel,
   renderFooter = true,
+  fiscalStep,
 }: ProductFormFieldsProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.products.product;
@@ -498,7 +505,7 @@ export function ProductFormFields({
               )}
             />
 
-            <GridItem colSpan={{ base: 1, lg: 2 }}>
+            <GridItem colSpan={{ base: 1, lg: 2 }} hidden={!!fiscalStep}>
               <Controller
                 name="ncm_uuid"
                 control={control}
@@ -555,17 +562,21 @@ export function ProductFormFields({
         </Box>
 
         <Box hidden={tabValue !== '2'}>
-          <StepHeader title={text.form.stepTitles.fiscal} />
-          <ProdutoFiscalTab
-            control={control}
-            register={register}
-            errors={errors}
-            isLoading={!!isLoading}
-            canSave={canSave}
-            productData={productData}
-            setValue={setValue}
-            disablePortal={disablePortal}
-          />
+          {fiscalStep ?? (
+            <>
+              <StepHeader title={text.form.stepTitles.fiscal} />
+              <ProdutoFiscalTab
+                control={control}
+                register={register}
+                errors={errors}
+                isLoading={!!isLoading}
+                canSave={canSave}
+                productData={productData}
+                setValue={setValue}
+                disablePortal={disablePortal}
+              />
+            </>
+          )}
         </Box>
       
 

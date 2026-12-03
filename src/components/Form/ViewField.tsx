@@ -68,7 +68,8 @@ export function ViewField({ label, hint, value }: ViewFieldProps) {
           {hint && <HintIcon label={hint} size={12} />}
         </Flex>
       )}
-      <Text fontSize="sm" color="fg.default">
+      {/* Valor que não é texto (selo, lista) vai num `div`: `<p>` não aceita bloco dentro (onda F4 fiscal). */}
+      <Text as={typeof value === 'object' && value !== null ? 'div' : 'p'} fontSize="sm" color="fg.default">
         {hasValue(value) ? value : '—'}
       </Text>
     </Box>

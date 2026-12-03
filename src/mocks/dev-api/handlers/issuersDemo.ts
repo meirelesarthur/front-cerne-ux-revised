@@ -1,0 +1,519 @@
+// src/mocks/dev-api/handlers/issuersDemo.ts
+// -----------------------------------------------------------------------------
+// DEV ONLY (não portar) — PROTÓTIPO FISCAL, onda F4 (03/12/2026): Emissores NFe de demonstração (T-04, ESP-12;
+// T-24 absorvida). Ligado por `FISCAL_PROTOTYPE`. Tudo em memória. Nomes e documentos fictícios (dígitos
+// válidos, inventados); certificado só simulado (nome e validade), nunca arquivo.
+//
+// Emissores:
+//   - Joaquim Ferreira Lima (produtor pessoa física, TO): regime normal, em PRODUÇÃO, certificado válido, nota de
+//     teste autorizada, ICMS desonerado ligado, padrão da Fazenda Santa Rita e da Helena Prado;
+//   - Agropecuária Boa Vista Ltda (pessoa jurídica, GO): Simples Nacional, em HOMOLOGAÇÃO, certificado vencendo
+//     em 20 dias e SEM nota de teste (a ativação da produção fica bloqueada; ESP-12, aceite 2).
+//
+// Rotas (antes do mock sintético):
+//   GET  /prototype/issuers                         (search, view=homologation|attention, page, per_page)
+//   GET  /prototype/issuers/options                 fazendas, pessoas e contadores
+//   GET  /prototype/issuers/default                 emissor padrão de quem usa (Parametrizações do sistema)
+//   GET  /prototype/issuers/:uuid
+//   PUT  /prototype/issuers/:uuid                   recusa como a tela; grava no registro de alterações
+//   GET  /prototype/issuers/:uuid/regime-impact     (regime) Operações, produtos e notas afetados
+//   POST /prototype/issuers/:uuid/activate-production
+//   POST /prototype/issuers/:uuid/back-to-homologation
+//   POST /issuers                                   o "Novo" de produção cria aqui (nasce em homologação)
+// -----------------------------------------------------------------------------
+
+import type { MockRoute } from '../index';
+
+import { languageFiscalIssuers } from '@/constants/languages/languagePtBr/languageFiscalIssuers';
+import { languageFiscalKit } from '@/constants/languages/languagePtBr/languageFiscalKit';
+
+import { issuerActivationTexts } from '@/pages/Fiscal/prototype/fiscalTexts';
+import { firstIssuerFormMessage, issuerFormErrors, issuerFormTexts } from '@/pages/Fiscal/prototype/issuerFormCheck';
+import type {
+  IssuerAccountant,
+  IssuerDetailView,
+  IssuerEditable,
+  IssuerRef,
+  IssuerRegime,
+  IssuerRow,
+  IssuerSeriesView,
+} from '@/pages/Fiscal/prototype/issuerService';
+import type { ChangeValue } from '@/utils/changeLogRules';
+import { todayYmd } from '@/utils/fiscalCodeRules';
+import { addDaysYmd, certificateStatus, firstProductionBlockerMessage, type IssuerActivationInput } from '@/utils/issuerActivation';
+
+import { DEMO_CHANGE_AUTHOR, recordDemoChange, seedDemoChanges } from './changeLogDemo';
+import { demoOutboundOperations } from './fiscalOperationsDemo';
+import { DEMO_FARMS } from './purchaseParametersDemo';
+import { demoProductsWithIcmsTaxation } from './productFiscalDemo';
+
+const PT = languageFiscalIssuers;
+const FORM_TEXTS = issuerFormTexts(PT);
+const ACTIVATION_TEXTS = issuerActivationTexts(PT);
+const REASON_REQUIRED = languageFiscalKit.changeLog.errors.reason;
+
+const issuerUuid = (n: number) => `0f4e0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+const FARMS: IssuerRef[] = [
+  { uuid: DEMO_FARMS.SANTA_RITA.uuid, name: DEMO_FARMS.SANTA_RITA.description },
+  { uuid: DEMO_FARMS.BOA_VISTA.uuid, name: DEMO_FARMS.BOA_VISTA.description },
+];
+
+/** Pessoas que podem ter um emissor padrão (as do login de demonstração que emitem nota). */
+const FISCAL_USER = 'demo-user-fiscal';
+const USERS: IssuerRef[] = [
+  { uuid: FISCAL_USER, name: 'Helena Prado' },
+  { uuid: 'demo-user-faturista', name: 'Caio Nunes' },
+];
+
+const ACCOUNTANTS: IssuerAccountant[] = [
+  { uuid: 'demo-accountant-001', name: 'Sérgio Bastos', email: 'contador@cerne-demo.test' },
+  { uuid: 'demo-accountant-002', name: 'Marina Teles', email: 'marina.teles@cerne-demo.test' },
+];
+
+const series = (number: number, last_number: number, extra: Partial<IssuerSeriesView> = {}): IssuerSeriesView => ({
+  number,
+  last_number,
+  is_default: false,
+  is_active: true,
+  in_use: last_number > 0,
+  ...extra,
+});
+
+function initial(): IssuerDetailView[] {
+  const today = todayYmd();
+  return [
+    {
+      uuid: issuerUuid(1),
+      name: 'Joaquim Ferreira Lima',
+      trade_name: 'Fazenda Santa Rita',
+      document: '483.920.175-79',
+      uf: 'TO',
+      city: 'Porto Nacional',
+      issues_invoice: true,
+      regime: 'normal',
+      environment: 'producao',
+      certificate: { name: 'Certificado A1 — Joaquim Ferreira Lima', valid_until: '2027-08-31' },
+      test_invoice: { number: 1, authorized_at: '2026-10-14' },
+      series: [series(1, 1248, { is_default: true }), series(2, 37)],
+      state_registrations: ['290000012'],
+      farm_uuids: [DEMO_FARMS.SANTA_RITA.uuid],
+      accountant_uuid: 'demo-accountant-001',
+      capture_time: '06:00',
+      icms_relief: true,
+      default_farm_uuids: [DEMO_FARMS.SANTA_RITA.uuid],
+      default_user_uuids: [FISCAL_USER],
+      is_enabled: true,
+      draft_invoices: 3,
+    },
+    {
+      uuid: issuerUuid(2),
+      name: 'Agropecuária Boa Vista Ltda',
+      trade_name: 'Boa Vista Grãos',
+      document: '27.461.835/0001-03',
+      uf: 'GO',
+      city: 'Rio Verde',
+      issues_invoice: true,
+      regime: 'simples',
+      environment: 'homologacao',
+      certificate: { name: 'Certificado A1 — Agropecuária Boa Vista Ltda', valid_until: addDaysYmd(today, 20) },
+      test_invoice: null,
+      series: [series(1, 0, { is_default: true })],
+      state_registrations: ['104567890'],
+      farm_uuids: [DEMO_FARMS.BOA_VISTA.uuid],
+      accountant_uuid: 'demo-accountant-001',
+      capture_time: '07:30',
+      icms_relief: false,
+      default_farm_uuids: [DEMO_FARMS.BOA_VISTA.uuid],
+      default_user_uuids: [],
+      is_enabled: true,
+      draft_invoices: 1,
+    },
+  ];
+}
+
+let issuers: IssuerDetailView[] = initial();
+let counter = issuers.length;
+let seeded = false;
+
+const clone = (issuer: IssuerDetailView): IssuerDetailView => ({
+  ...issuer,
+  series: issuer.series.map((s) => ({ ...s })),
+  state_registrations: [...issuer.state_registrations],
+  farm_uuids: [...issuer.farm_uuids],
+  default_farm_uuids: [...issuer.default_farm_uuids],
+  default_user_uuids: [...issuer.default_user_uuids],
+});
+
+const find = (uuid: string) => issuers.find((i) => i.uuid === uuid);
+const label = (issuer: IssuerDetailView) => issuer.trade_name || issuer.name;
+
+const names = (uuids: readonly string[], refs: readonly IssuerRef[]) =>
+  uuids.map((uuid) => refs.find((r) => r.uuid === uuid)?.name ?? uuid).join(', ') || null;
+
+const seriesText = (list: readonly IssuerSeriesView[]) =>
+  list
+    .map((s) => {
+      const flags = [s.is_default ? PT.detail.fields.isDefault.toLowerCase() : null, s.is_active ? null : PT.status.inactive.toLowerCase()]
+        .filter(Boolean)
+        .join(', ');
+      return `${PT.list.series.replace('{number}', String(s.number))}${flags ? ` (${flags})` : ''}: ${s.last_number}`;
+    })
+    .join('; ') || null;
+
+/** Os valores do histórico chegam legíveis (nomes e rótulos), como nos outros cadastros do protótipo. */
+function readable(issuer: IssuerEditable): Record<string, ChangeValue> {
+  return {
+    name: issuer.name,
+    trade_name: issuer.trade_name || null,
+    document: issuer.document,
+    issues_invoice: issuer.issues_invoice ? PT.detail.yes : PT.detail.no,
+    regime: issuer.regime ? PT.regime[issuer.regime] : null,
+    series: seriesText(issuer.series),
+    state_registrations: issuer.state_registrations.join(', ') || null,
+    farms: names(issuer.farm_uuids, FARMS),
+    accountant: ACCOUNTANTS.find((a) => a.uuid === issuer.accountant_uuid)?.name ?? null,
+    capture_time: issuer.capture_time,
+    icms_relief: issuer.icms_relief ? PT.detail.yes : PT.detail.no,
+    default_farms: names(issuer.default_farm_uuids, FARMS),
+    default_users: names(issuer.default_user_uuids, USERS),
+    is_enabled: issuer.is_enabled ? PT.status.active : PT.status.inactive,
+  };
+}
+
+const HISTORY_FIELDS = Object.keys(PT.historyFields);
+
+function seedHistory() {
+  if (seeded) return;
+  seeded = true;
+  seedDemoChanges([
+    {
+      area: 'issuer',
+      record_uuid: issuerUuid(1),
+      record_label: 'Fazenda Santa Rita',
+      changes: [{ field: 'environment', before: PT.environment.homologacao, after: PT.environment.producao }],
+      author: DEMO_CHANGE_AUTHOR,
+      at: '2026-10-15T11:20:00.000Z',
+      effective_from: '2026-10-15',
+      reason: 'Nota de teste autorizada e conferida com o contador.',
+    },
+    {
+      area: 'issuer',
+      record_uuid: issuerUuid(1),
+      record_label: 'Fazenda Santa Rita',
+      changes: [{ field: 'icms_relief', before: PT.detail.no, after: PT.detail.yes }],
+      author: DEMO_CHANGE_AUTHOR,
+      at: '2026-11-18T14:05:00.000Z',
+      effective_from: '2026-11-18',
+      reason: 'Venda de insumo com isenção: o comprador pediu o ICMS desonerado na nota.',
+    },
+  ]);
+}
+
+function activationInput(issuer: IssuerDetailView): IssuerActivationInput {
+  return {
+    issues_invoice: issuer.issues_invoice,
+    environment: issuer.environment,
+    certificate_valid_until: issuer.certificate?.valid_until ?? null,
+    has_test_invoice: !!issuer.test_invoice,
+    series: issuer.series,
+  };
+}
+
+function toRow(issuer: IssuerDetailView): IssuerRow {
+  return {
+    uuid: issuer.uuid,
+    name: issuer.name,
+    trade_name: issuer.trade_name,
+    document: issuer.document,
+    uf: issuer.uf,
+    regime: issuer.regime,
+    environment: issuer.environment,
+    issues_invoice: issuer.issues_invoice,
+    certificate_valid_until: issuer.certificate?.valid_until ?? null,
+    default_series: issuer.series.find((s) => s.is_active && s.is_default)?.number ?? null,
+    is_enabled: issuer.is_enabled,
+  };
+}
+
+const parseBody = (body: unknown): Record<string, any> => {
+  if (typeof body === 'string') {
+    try {
+      return JSON.parse(body) as Record<string, any>;
+    } catch {
+      return {};
+    }
+  }
+  return (body as Record<string, any>) ?? {};
+};
+
+const norm = (value: unknown) =>
+  String(value ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+
+const MISSING = { status: 404, body: null };
+const refuse = (message: string, errors: Record<string, string[]> | null = null) => ({ status: 422, body: null, asError: true, message, errors });
+
+const strings = (value: unknown) => (Array.isArray(value) ? value.map((v) => String(v ?? '').trim()) : []);
+
+/** O que a tela mandou, só com as chaves editáveis. */
+function readEditable(raw: unknown, current: IssuerDetailView): IssuerEditable {
+  const body = (raw ?? {}) as Record<string, any>;
+  const regime: IssuerRegime | null = body.regime === 'simples' || body.regime === 'normal' ? body.regime : null;
+  const list: IssuerSeriesView[] = Array.isArray(body.series)
+    ? body.series.map((s: Record<string, any>) => {
+        const number = Number(s.number);
+        const previous = current.series.find((p) => p.number === number);
+        return {
+          number,
+          last_number: Number(s.last_number),
+          is_default: s.is_default === true,
+          is_active: s.is_active !== false,
+          in_use: previous?.in_use ?? false,
+        };
+      })
+    : current.series;
+  return {
+    name: String(body.name ?? '').trim(),
+    trade_name: String(body.trade_name ?? '').trim(),
+    document: String(body.document ?? '').trim(),
+    issues_invoice: body.issues_invoice === true,
+    regime,
+    series: list,
+    state_registrations: strings(body.state_registrations).filter((n) => n !== ''),
+    farm_uuids: strings(body.farm_uuids).filter((uuid) => FARMS.some((f) => f.uuid === uuid)),
+    accountant_uuid: ACCOUNTANTS.some((a) => a.uuid === body.accountant_uuid) ? String(body.accountant_uuid) : null,
+    capture_time: String(body.capture_time ?? '').trim(),
+    icms_relief: body.icms_relief === true,
+    default_farm_uuids: strings(body.default_farm_uuids),
+    default_user_uuids: strings(body.default_user_uuids).filter((uuid) => USERS.some((u) => u.uuid === uuid)),
+    is_enabled: body.is_enabled !== false,
+  };
+}
+
+/** Uma fazenda e uma pessoa têm um emissor padrão só: marcar aqui tira dos outros (ESP-12, regra 7). */
+function claimDefaults(owner: IssuerDetailView) {
+  issuers.forEach((other) => {
+    if (other.uuid === owner.uuid) return;
+    other.default_farm_uuids = other.default_farm_uuids.filter((uuid) => !owner.default_farm_uuids.includes(uuid));
+    other.default_user_uuids = other.default_user_uuids.filter((uuid) => !owner.default_user_uuids.includes(uuid));
+  });
+}
+
+/** Volta ao começo (testes). */
+export function resetIssuersDemo(): void {
+  issuers = initial();
+  counter = issuers.length;
+}
+
+export const issuersDemoRoutes: MockRoute[] = [
+  {
+    method: 'get',
+    pattern: /^\/prototype\/issuers$/,
+    handler: ({ params }) => {
+      seedHistory();
+      const search = norm(params.search);
+      const view = params.view as string | undefined;
+      const today = todayYmd();
+      const rows = issuers
+        .filter((issuer) => !search || norm(`${issuer.name} ${issuer.trade_name} ${issuer.document}`).includes(search))
+        .filter((issuer) => {
+          if (view === 'homologation') return issuer.issues_invoice && issuer.environment === 'homologacao';
+          if (view === 'attention') return issuer.issues_invoice && certificateStatus(issuer.certificate?.valid_until, today).status !== 'valid';
+          return true;
+        })
+        .map(toRow)
+        .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      const perPage = Number(params.per_page) || 25;
+      const page = Number(params.page) || 1;
+      return {
+        body: rows.slice((page - 1) * perPage, page * perPage),
+        meta: { current_page: page, last_page: Math.max(1, Math.ceil(rows.length / perPage)), per_page: perPage, total: rows.length },
+      };
+    },
+  },
+  {
+    method: 'get',
+    pattern: /^\/prototype\/issuers\/options$/,
+    handler: () => ({ body: { farms: FARMS, users: USERS, accountants: ACCOUNTANTS } }),
+  },
+  {
+    method: 'get',
+    pattern: /^\/prototype\/issuers\/default$/,
+    handler: () => {
+      const mine = issuers.find((i) => i.is_enabled && i.default_user_uuids.includes(FISCAL_USER));
+      const fallback = issuers.find((i) => i.is_enabled && i.issues_invoice);
+      const chosen = mine ?? fallback;
+      return { body: chosen ? { uuid: chosen.uuid } : null };
+    },
+  },
+  {
+    method: 'get',
+    pattern: /^\/prototype\/issuers\/([0-9a-f-]{36})$/,
+    handler: ({ match }) => {
+      seedHistory();
+      const issuer = find(match[1]);
+      return issuer ? { body: clone(issuer) } : MISSING;
+    },
+  },
+  {
+    method: 'put',
+    pattern: /^\/prototype\/issuers\/([0-9a-f-]{36})$/,
+    handler: ({ match, body }) => {
+      seedHistory();
+      const issuer = find(match[1]);
+      if (!issuer) return MISSING;
+      const input = parseBody(body);
+      const next = readEditable(input.issuer, issuer);
+      next.default_farm_uuids = next.default_farm_uuids.filter((uuid) => next.farm_uuids.includes(uuid));
+      const message = firstIssuerFormMessage(next, issuer.series, FORM_TEXTS);
+      if (message) {
+        const errors = issuerFormErrors(next, issuer.series, FORM_TEXTS);
+        const fields: Record<string, string[]> = {};
+        if (errors.name) fields.name = [errors.name];
+        if (errors.document) fields.document = [errors.document];
+        if (errors.regime) fields.regime = [errors.regime];
+        if (errors.capture_time) fields.capture_time = [errors.capture_time];
+        return refuse(message, fields);
+      }
+      // Série com nota emitida não sai da lista (ESP-12, regra 8).
+      const removedInUse = issuer.series.find((s) => s.in_use && !next.series.some((n) => n.number === s.number));
+      if (removedInUse) return refuse(PT.errors.seriesInUse.replace('{number}', String(removedInUse.number)));
+
+      const recorded = recordDemoChange({
+        area: 'issuer',
+        record_uuid: issuer.uuid,
+        record_label: label(issuer),
+        before: readable(issuer),
+        after: readable(next),
+        fields: HISTORY_FIELDS,
+        reason: input.reason ?? null,
+        effective_from: input.effective_from ?? todayYmd(),
+      });
+      if ('error' in recorded) return refuse(recorded.error);
+      Object.assign(issuer, next);
+      claimDefaults(issuer);
+      return { body: clone(issuer) };
+    },
+  },
+  {
+    method: 'get',
+    pattern: /^\/prototype\/issuers\/([0-9a-f-]{36})\/regime-impact$/,
+    handler: ({ match, params }) => {
+      const issuer = find(match[1]);
+      if (!issuer) return MISSING;
+      const changes = params.regime !== issuer.regime;
+      return {
+        body: {
+          operations: changes ? demoOutboundOperations().length : 0,
+          products: changes ? demoProductsWithIcmsTaxation() : 0,
+          drafts: issuer.draft_invoices,
+        },
+      };
+    },
+  },
+  {
+    method: 'post',
+    pattern: /^\/prototype\/issuers\/([0-9a-f-]{36})\/activate-production$/,
+    handler: ({ match, body }) => {
+      seedHistory();
+      const issuer = find(match[1]);
+      if (!issuer) return MISSING;
+      const blocked = firstProductionBlockerMessage(activationInput(issuer), ACTIVATION_TEXTS);
+      if (blocked) return refuse(blocked);
+      const reason = String(parseBody(body).reason ?? '').trim();
+      if (!reason) return refuse(REASON_REQUIRED, { reason: [REASON_REQUIRED] });
+      const recorded = recordDemoChange({
+        area: 'issuer',
+        record_uuid: issuer.uuid,
+        record_label: label(issuer),
+        before: { environment: PT.environment.homologacao },
+        after: { environment: PT.environment.producao },
+        fields: ['environment'],
+        reason,
+        effective_from: todayYmd(),
+      });
+      if ('error' in recorded) return refuse(recorded.error);
+      issuer.environment = 'producao';
+      return { body: clone(issuer) };
+    },
+  },
+  {
+    method: 'post',
+    pattern: /^\/prototype\/issuers\/([0-9a-f-]{36})\/back-to-homologation$/,
+    handler: ({ match, body }) => {
+      seedHistory();
+      const issuer = find(match[1]);
+      if (!issuer) return MISSING;
+      if (issuer.environment !== 'producao') return { body: clone(issuer) };
+      const reason = String(parseBody(body).reason ?? '').trim();
+      if (!reason) return refuse(REASON_REQUIRED, { reason: [REASON_REQUIRED] });
+      const recorded = recordDemoChange({
+        area: 'issuer',
+        record_uuid: issuer.uuid,
+        record_label: label(issuer),
+        before: { environment: PT.environment.producao },
+        after: { environment: PT.environment.homologacao },
+        fields: ['environment'],
+        reason,
+        effective_from: todayYmd(),
+      });
+      if ('error' in recorded) return refuse(recorded.error);
+      issuer.environment = 'homologacao';
+      // A nota de teste já autorizada continua valendo: voltar à produção é "Ativar produção" de novo, com as
+      // mesmas travas (certificado válido e série padrão; premissa PF4-14).
+      return { body: clone(issuer) };
+    },
+  },
+  {
+    // O "Novo emissor" continua o de produção (o assistente é da onda F9): o que ele grava entra aqui, em
+    // homologação e sem certificado.
+    method: 'post',
+    pattern: /^\/issuers$/,
+    handler: ({ body }) => {
+      const input = parseBody(body);
+      counter += 1;
+      const created: IssuerDetailView = {
+        uuid: issuerUuid(counter + 100),
+        name: String(input.razao_social ?? '').trim(),
+        trade_name: String(input.nome_fantasia ?? '').trim(),
+        document: String(input.cpf_cnpj ?? '').trim(),
+        uf: null,
+        city: null,
+        issues_invoice: input.issues_nfe === true,
+        regime: input.regime === 'simples_nacional' ? 'simples' : input.regime === 'normal' ? 'normal' : null,
+        environment: 'homologacao',
+        certificate: null,
+        test_invoice: null,
+        series: Array.isArray(input.nfe_series)
+          ? input.nfe_series.map((s: Record<string, any>) =>
+              series(Number(s.serie), Number(s.ultimo_numero) || 0, { is_default: s.is_default === true, is_active: s.is_active !== false, in_use: false })
+            )
+          : [],
+        state_registrations: strings(input.numbers).filter((n) => n !== ''),
+        farm_uuids: strings(input.farm_uuids).filter((uuid) => FARMS.some((f) => f.uuid === uuid)),
+        accountant_uuid: null,
+        capture_time: '06:00',
+        icms_relief: false,
+        default_farm_uuids: [],
+        default_user_uuids: [],
+        is_enabled: input.is_enabled !== false,
+        draft_invoices: 0,
+      };
+      issuers = [...issuers, created];
+      return {
+        status: 201,
+        body: {
+          uuid: created.uuid,
+          razao_social: created.name,
+          nome_fantasia: created.trade_name,
+          cpf_cnpj: created.document,
+          issues_nfe: created.issues_invoice,
+          is_enabled: created.is_enabled,
+        },
+      };
+    },
+  },
+];

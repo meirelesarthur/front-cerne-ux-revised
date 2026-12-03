@@ -1,0 +1,448 @@
+// src/pages/CadastrosBase/Emissores/prototype/EmissorDetail.tsx
+// -----------------------------------------------------------------------------
+// PROTÓTIPO FISCAL (onda F4, 03/12/2026; não portar enquanto a API não existir) — detalhe do EMISSOR NFe (T-04,
+// ESP-12; T-24 absorvida). Rota /cadastros-base/emissores/:issuerUuid, só com `FISCAL_PROTOTYPE`; sem a flag, o
+// cadastro de produção (`../CreateOrUpdateEmissor.tsx`).
+//   - abre em leitura; "Editar" só com `issue_edit` (quem só consulta, inclusive o Contador, fica em leitura;
+//     regra 9);
+//   - faixa de homologação (C-09) e, no bloco "Ambiente e certificado", ativar produção ou voltar para
+//     homologação (`IssuerActivationPanel`; regra 3, Q-12);
+//   - trocar o regime pede confirmação reforçada com o impacto (Operações, produtos e notas; C-05 e C-03) e, ao
+//     salvar, vigência e motivo (C-15; regra 4, aceite 3); o histórico guarda antes, depois, autor e motivo;
+//   - ICMS desonerado no emissor, com "Vale para: este emissor" e sem pedir fazenda (D-18; regra 5): quem edita
+//     liga ou desliga direto na leitura, com vigência e motivo. "Parametrizações do sistema" abre aqui
+//     (`?secao=icms-desonerado`).
+// -----------------------------------------------------------------------------
+
+import { useEffect, useMemo, useState } from 'react';
+
+import { Box, Flex, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+
+import { Button } from '@/components/Button';
+import { DetailGrid, type DetailItem } from '@/components/Form/DetailGrid';
+import { FormSection } from '@/components/FormSection';
+import { FormContainer } from '@/components/Layout/FormContainer';
+import { QueryErrorState } from '@/components/QueryErrorState';
+import { Badge } from '@/components/ui/Badge';
+import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
+import { EnvironmentBanner } from '@/components/ui/EnvironmentBanner';
+import type { ImpactItem } from '@/components/ui/ImpactPanel';
+import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
+import { SimpleTable } from '@/components/ui/SimpleTable';
+import { StatusTag } from '@/components/ui/StatusTag';
+import { toaster } from '@/components/ui/toaster';
+import { ToggleRow } from '@/components/ui/ToggleRow';
+
+import { useLanguage } from '@/hooks/useLanguage';
+import { usePermissions } from '@/hooks/usePermissions';
+
+import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
+
+import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
+import { hasIssuerFormErrors, type IssuerFormErrors, issuerFormErrors, issuerFormTexts } from '@/pages/Fiscal/prototype/issuerFormCheck';
+import {
+  getIssuer,
+  getIssuerOptions,
+  getIssuerRegimeImpact,
+  type IssuerDetailView,
+  type IssuerEditable,
+  issuerQueryKey,
+  type IssuerRegime,
+  ISSUERS_ROUTE,
+  saveIssuer,
+} from '@/pages/Fiscal/prototype/issuerService';
+import { RecordHistory } from '@/pages/Fiscal/prototype/RecordHistory';
+
+import { IssuerActivationPanel } from './IssuerActivationPanel';
+import { IssuerEditFields } from './IssuerEditFields';
+import { CertificateBadge, EnvironmentBadge, ymdToBr } from './issuerView';
+
+type Tab = 'data' | 'history';
+
+const NO_ERRORS: IssuerFormErrors = { registrations: {}, series: {} };
+
+function editableOf(issuer: IssuerDetailView): IssuerEditable {
+  return {
+    name: issuer.name,
+    trade_name: issuer.trade_name,
+    document: issuer.document,
+    issues_invoice: issuer.issues_invoice,
+    regime: issuer.regime,
+    series: issuer.series.map((s) => ({ ...s })),
+    state_registrations: [...issuer.state_registrations],
+    farm_uuids: [...issuer.farm_uuids],
+    accountant_uuid: issuer.accountant_uuid,
+    capture_time: issuer.capture_time,
+    icms_relief: issuer.icms_relief,
+    default_farm_uuids: [...issuer.default_farm_uuids],
+    default_user_uuids: [...issuer.default_user_uuids],
+    is_enabled: issuer.is_enabled,
+  };
+}
+
+export default function EmissorDetail() {
+  const { issuerUuid } = useParams<{ issuerUuid: string }>();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { can } = usePermissions();
+  const { languageGB } = useLanguage();
+  const text = languageGB.fiscalIssuers;
+  const S = text.detail.sections;
+  const F = text.detail.fields;
+  const H = text.detail.hints;
+
+  const canEdit = can('issue_edit');
+  const section = searchParams.get('secao');
+
+  const detailQuery = useQuery({
+    queryKey: [issuerQueryKey.detail, issuerUuid],
+    queryFn: () => getIssuer(issuerUuid as string),
+    enabled: !!issuerUuid,
+    refetchOnWindowFocus: false,
+  });
+  const optionsQuery = useQuery({
+    queryKey: [issuerQueryKey.options],
+    queryFn: getIssuerOptions,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+  const detail = detailQuery.data ?? null;
+  const options = optionsQuery.data;
+
+  const [mode, setMode] = useState<'view' | 'edit'>(searchParams.get('editar') === '1' && canEdit ? 'edit' : 'view');
+  const [tab, setTab] = useState<Tab>('data');
+  const [draft, setDraft] = useState<IssuerEditable | null>(null);
+  const [errors, setErrors] = useState<IssuerFormErrors>(NO_ERRORS);
+  /** Regime escolhido que espera a confirmação reforçada (`undefined` = nenhum). */
+  const [pendingRegime, setPendingRegime] = useState<IssuerRegime | undefined>(undefined);
+  const [saveOpen, setSaveOpen] = useState(false);
+
+  useEffect(() => {
+    if (detail) setDraft(editableOf(detail));
+  }, [detail]);
+
+  // "Parametrizações do sistema" e outros atalhos abrem direto numa seção.
+  useEffect(() => {
+    if (!section || !detail) return;
+    const timer = window.setTimeout(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+    return () => window.clearTimeout(timer);
+  }, [section, detail]);
+
+  const editing = mode === 'edit' && !!draft;
+  const impactRegime = pendingRegime ?? draft?.regime ?? null;
+  const regimeChanging = !!detail && !!impactRegime && !!detail.regime && impactRegime !== detail.regime;
+  const impactQuery = useQuery({
+    queryKey: [issuerQueryKey.impact, issuerUuid, impactRegime],
+    queryFn: () => getIssuerRegimeImpact(issuerUuid as string, impactRegime as IssuerRegime),
+    enabled: regimeChanging,
+    refetchOnWindowFocus: false,
+  });
+
+  const formTexts = useMemo(() => issuerFormTexts(text), [text]);
+
+  const patch = (change: Partial<IssuerEditable>) => {
+    setDraft((current) => (current ? { ...current, ...change } : current));
+    if (hasIssuerFormErrors(errors)) setErrors(NO_ERRORS);
+  };
+
+  function changeRegime(next: IssuerRegime | null) {
+    if (!detail || !draft) return;
+    if (!detail.regime || !next || next === detail.regime) patch({ regime: next });
+    else if (next !== draft.regime) setPendingRegime(next);
+  }
+
+  function startSave() {
+    if (!detail || !draft) return;
+    const found = issuerFormErrors(draft, detail.series, formTexts);
+    if (hasIssuerFormErrors(found)) {
+      setErrors(found);
+      toaster.error({ title: text.save.title, description: text.errors.fixBefore });
+      return;
+    }
+    if (JSON.stringify(editableOf(detail)) === JSON.stringify(draft)) {
+      setMode('view');
+      return;
+    }
+    setSaveOpen(true);
+  }
+
+  async function refresh() {
+    await queryClient.invalidateQueries({ queryKey: [issuerQueryKey.list] });
+    await queryClient.invalidateQueries({ queryKey: [issuerQueryKey.detail] });
+    await queryClient.invalidateQueries({ queryKey: [issuerQueryKey.defaultIssuer] });
+    await queryClient.invalidateQueries({ queryKey: ['prototype-change-log'] });
+  }
+
+  async function save(input: { reason: string | null; effective_from: string }): Promise<string | null> {
+    if (!detail || !draft) return null;
+    try {
+      await saveIssuer(detail.uuid, { issuer: draft, reason: input.reason, effective_from: input.effective_from });
+      await refresh();
+      toaster.success({ title: text.save.savedToast });
+      setSaveOpen(false);
+      setMode('view');
+      return null;
+    } catch (err) {
+      return extractApiErrorMessage(err) ?? text.errors.fixBefore;
+    }
+  }
+
+  function closeSave() {
+    setSaveOpen(false);
+    // O atalho do ICMS desonerado na leitura não deixa rascunho para trás.
+    if (mode === 'view' && detail) setDraft(editableOf(detail));
+  }
+
+  function cancel() {
+    if (detail) setDraft(editableOf(detail));
+    setErrors(NO_ERRORS);
+    setMode('view');
+  }
+
+  // ---- impacto (C-03) ----
+  const impact = impactQuery.data;
+  const regimeImpactLines = (texts: { operationsOne: string; operationsMany: string; productsOne: string; productsMany: string }) =>
+    impact
+      ? [
+          { key: 'operations', label: countLabel(impact.operations, texts.operationsOne, texts.operationsMany), count: impact.operations },
+          { key: 'products', label: countLabel(impact.products, texts.productsOne, texts.productsMany), count: impact.products },
+        ]
+      : [];
+  const drafts = detail?.draft_invoices ?? 0;
+  const draftsItem: ImpactItem[] = drafts ? [{ key: 'drafts', label: countLabel(drafts, text.save.draftsOne, text.save.draftsMany), count: drafts }] : [];
+  const saveImpact: ImpactItem[] = [...(regimeChanging && draft?.issues_invoice ? regimeImpactLines(text.save) : []), ...draftsItem];
+  const regimeSummary = impact
+    ? [
+        countLabel(impact.operations, text.regimeChange.operationsOne, text.regimeChange.operationsMany),
+        countLabel(impact.products, text.regimeChange.productsOne, text.regimeChange.productsMany),
+        countLabel(impact.drafts, text.regimeChange.draftsOne, text.regimeChange.draftsMany),
+      ]
+    : [];
+
+  // ---- leitura ----
+  const names = (uuids: string[], refs: { uuid: string; name: string }[] | undefined, empty: string) =>
+    uuids.map((uuid) => refs?.find((r) => r.uuid === uuid)?.name ?? uuid).join(', ') || empty;
+  const accountant = options?.accountants.find((a) => a.uuid === detail?.accountant_uuid);
+
+  const environmentSection = detail && detail.issues_invoice && (
+    <FormSection title={S.environment} hint={H.environment}>
+      <Stack gap={4}>
+        <DetailGrid
+          columns={{ base: 1, md: 2, lg: 4 }}
+          items={[
+            { label: F.environment, value: <EnvironmentBadge environment={detail.environment} /> },
+            { label: F.certificate, hint: H.certificate, value: detail.certificate?.name ?? text.certificate.none },
+            { label: F.certificateValidity, value: <CertificateBadge validUntil={detail.certificate?.valid_until} /> },
+            {
+              label: F.testInvoice,
+              hint: H.testInvoice,
+              value: detail.test_invoice
+                ? text.detail.testInvoiceDone
+                    .replace('{number}', String(detail.test_invoice.number))
+                    .replace('{date}', ymdToBr(detail.test_invoice.authorized_at))
+                : text.detail.testInvoiceNone,
+            },
+          ]}
+        />
+        {!editing && (
+          <IssuerActivationPanel
+            issuer={detail}
+            canEdit={canEdit}
+            onEdit={() => setMode('edit')}
+            onChanged={async () => {
+              await refresh();
+            }}
+          />
+        )}
+      </Stack>
+    </FormSection>
+  );
+
+  const generalItems: DetailItem[] = detail
+    ? [
+        { label: F.name, value: detail.name },
+        { label: F.tradeName, value: detail.trade_name || text.detail.none },
+        { label: F.document, value: detail.document },
+        { label: F.city, value: detail.city ? `${detail.city} — ${detail.uf ?? ''}` : (detail.uf ?? text.detail.none) },
+        { label: F.issuesInvoice, hint: H.issuesInvoice, value: detail.issues_invoice ? text.detail.yes : text.detail.no },
+        ...(detail.issues_invoice ? [{ label: F.regime, hint: H.regime, value: detail.regime ? text.regime[detail.regime] : text.detail.none }] : []),
+        { label: F.status, value: detail.is_enabled ? text.status.active : text.status.inactive },
+      ]
+    : [];
+
+  const dataView = detail && (
+    <Stack gap={6}>
+      {environmentSection}
+      <FormSection title={S.general}>
+        <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={generalItems} />
+      </FormSection>
+
+      {detail.issues_invoice && (
+        <FormSection title={S.series} hint={H.series}>
+          <SimpleTable
+            ariaLabel={S.series}
+            columns={[
+              { key: 'number', header: F.series },
+              { key: 'last', header: F.lastNumber },
+              { key: 'default', header: F.isDefault },
+              { key: 'active', header: F.isActive },
+            ]}
+            rows={detail.series.map((s) => ({
+              key: String(s.number),
+              cells: {
+                number: text.list.series.replace('{number}', String(s.number)),
+                last: String(s.last_number),
+                default: s.is_default ? text.detail.yes : text.detail.no,
+                active: s.is_active ? text.detail.yes : text.detail.no,
+              },
+            }))}
+          />
+        </FormSection>
+      )}
+
+      <FormSection title={S.registrations} hint={H.registrations}>
+        <Text fontSize="md">{detail.state_registrations.join(', ') || text.detail.none}</Text>
+      </FormSection>
+
+      <FormSection title={S.farms} hint={H.farms}>
+        <Text fontSize="md">{names(detail.farm_uuids, options?.farms, text.detail.noFarms)}</Text>
+      </FormSection>
+
+      <FormSection title={S.accountant} hint={H.accountant}>
+        <Text fontSize="md">{accountant ? `${accountant.name} · ${accountant.email}` : text.detail.none}</Text>
+      </FormSection>
+
+      <FormSection title={S.capture} hint={H.captureTime}>
+        <DetailGrid items={[{ label: F.captureTime, value: detail.capture_time }]} />
+      </FormSection>
+
+      {detail.issues_invoice && (
+        <FormSection title={S.icmsRelief}>
+          <Stack gap={2} id="icms-desonerado">
+            <ToggleRow
+              label={F.icmsRelief}
+              hint={H.icmsRelief}
+              checked={detail.icms_relief}
+              disabled={!canEdit}
+              onChange={(checked) => {
+                setDraft({ ...editableOf(detail), icms_relief: checked });
+                setSaveOpen(true);
+              }}
+            />
+            <Flex>
+              <Badge label={F.appliesTo} variant="info" />
+            </Flex>
+          </Stack>
+        </FormSection>
+      )}
+
+      {detail.issues_invoice && (
+        <FormSection title={S.defaults} hint={H.defaults}>
+          <DetailGrid
+            columns={{ base: 1, md: 2 }}
+            items={[
+              { label: F.defaultFarms, value: names(detail.default_farm_uuids, options?.farms, text.detail.noFarms) },
+              { label: F.defaultUsers, value: names(detail.default_user_uuids, options?.users, text.detail.noUsers) },
+            ]}
+          />
+        </FormSection>
+      )}
+    </Stack>
+  );
+
+  const editView = detail && draft && (
+    <Stack gap={6}>
+      {environmentSection}
+      <IssuerEditFields draft={draft} onChange={patch} onRegimeChange={changeRegime} errors={errors} options={options} />
+    </Stack>
+  );
+
+  const headerActions = detail && (
+    <Flex align="center" gap={3}>
+      {detail.issues_invoice && <EnvironmentBadge environment={detail.environment} />}
+      <StatusTag
+        size="sm"
+        label={!detail.is_enabled ? text.status.inactive : detail.issues_invoice ? text.status.active : text.status.notIssuing}
+        color={!detail.is_enabled ? 'semanticNeutral.400' : detail.issues_invoice ? 'green.600' : 'semanticNeutral.500'}
+      />
+      {mode === 'view' && canEdit && <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />}
+    </Flex>
+  );
+
+  return (
+    <FormContainer
+      title={detail ? detail.trade_name || detail.name : text.list.pageTitle}
+      subtitle={detail?.document}
+      headerActions={headerActions}
+      footer={
+        editing ? (
+          <Flex gap={3}>
+            <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} />
+            <Button title={text.actions.save} type="button" onClick={startSave} />
+          </Flex>
+        ) : (
+          <Button title={text.actions.back} variant="secondary" type="button" onClick={() => navigate(ISSUERS_ROUTE)} />
+        )
+      }
+    >
+      {detailQuery.isLoading && (
+        <Flex justify="center" py={16}>
+          <Spinner />
+        </Flex>
+      )}
+      {detailQuery.isError && <QueryErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />}
+      {detail && (
+        <>
+          <EnvironmentBanner environment={detail.issues_invoice ? detail.environment : null} />
+          <Tabs.Root value={tab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
+            <Tabs.List>
+              <Tabs.Trigger value="data">{text.detail.tabs.data}</Tabs.Trigger>
+              <Tabs.Trigger value="history">{text.detail.tabs.history}</Tabs.Trigger>
+            </Tabs.List>
+            <Tabs.Content value="data">
+              <Box pt={4}>{editing ? editView : dataView}</Box>
+            </Tabs.Content>
+            <Tabs.Content value="history">
+              <Box pt={4}>
+                <RecordHistory area="issuer" recordUuid={detail.uuid} fieldLabels={text.historyFields} />
+              </Box>
+            </Tabs.Content>
+          </Tabs.Root>
+        </>
+      )}
+
+      {detail && (
+        <ProportionalConfirmDialog
+          isOpen={pendingRegime !== undefined}
+          onClose={() => setPendingRegime(undefined)}
+          action="change_regime"
+          title={text.regimeChange.title}
+          description={text.regimeChange.description
+            .replace('{from}', detail.regime ? text.regime[detail.regime] : text.detail.none)
+            .replace('{to}', pendingRegime ? text.regime[pendingRegime] : text.detail.none)}
+          summary={regimeSummary}
+          confirmLabel={text.regimeChange.confirm}
+          loading={impactQuery.isLoading}
+          onConfirm={() => {
+            patch({ regime: pendingRegime ?? null });
+            setPendingRegime(undefined);
+          }}
+        />
+      )}
+      <ChangeSaveDialog
+        isOpen={saveOpen}
+        onClose={closeSave}
+        area="issuer"
+        title={text.save.title}
+        confirmLabel={text.save.confirm}
+        cancelLabel={text.actions.cancel}
+        impact={saveImpact}
+        impactLoading={regimeChanging && impactQuery.isLoading}
+        onConfirm={save}
+      />
+    </FormContainer>
+  );
+}

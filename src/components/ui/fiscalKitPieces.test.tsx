@@ -5,8 +5,10 @@ import { ChakraProvider } from '@chakra-ui/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DetailGrid } from '@/components/Form/DetailGrid';
+import { PercentInput } from '@/components/Form/PercentInput';
 import { system } from '@/theme';
 
 import { AdvancedSection } from './AdvancedSection';
@@ -14,6 +16,7 @@ import { BlockNotice } from './BlockNotice';
 import { ChangeHistory } from './ChangeHistory';
 import { CompletenessIndicator } from './CompletenessIndicator';
 import { EffectiveDateField } from './EffectiveDateField';
+import { EnvironmentBanner } from './EnvironmentBanner';
 import { ImpactPanel } from './ImpactPanel';
 import { ValueOrigin } from './ValueOrigin';
 
@@ -114,6 +117,24 @@ describe('C-10 CompletenessIndicator', () => {
     expect(screen.getByText('Pronto para nota')).toBeTruthy();
     expect(screen.getByText('Faltam 2 informações')).toBeTruthy();
   });
+
+  it('estado neutro quando o registro não precisa de nota (F4)', () => {
+    wrap(<CompletenessIndicator missing={['NCM']} notApplicableLabel="Não sai com nota" />);
+    expect(screen.getByText('Não sai com nota')).toBeTruthy();
+    expect(screen.queryByText('Falta 1 informação')).toBeNull();
+  });
+});
+
+describe('C-09 EnvironmentBanner', () => {
+  it('sempre visível em homologação', () => {
+    wrap(<EnvironmentBanner environment="homologacao" />);
+    expect(screen.getByText('Homologação — notas sem validade fiscal')).toBeTruthy();
+  });
+
+  it('não aparece em produção', () => {
+    wrap(<EnvironmentBanner environment="producao" />);
+    expect(screen.queryByTestId('environment-banner')).toBeNull();
+  });
 });
 
 describe('C-14 AdvancedSection', () => {
@@ -136,6 +157,42 @@ describe('C-14 AdvancedSection', () => {
       </AdvancedSection>
     );
     expect(screen.getByRole('button', { name: /Tributação/ }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('selo ao lado do título, visível com a seção recolhida (F4)', () => {
+    wrap(
+      <AdvancedSection title="Reforma tributária" storageKey="teste.reforma" badge="Ainda não obrigatório para você">
+        <span>conteúdo</span>
+      </AdvancedSection>
+    );
+    expect(screen.getByRole('button', { name: /Reforma tributária/ }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('Ainda não obrigatório para você')).toBeTruthy();
+  });
+});
+
+describe('PercentInput (aditivo F4)', () => {
+  it('com onClear, apagar tudo deixa o campo vazio em vez de 0,00%', () => {
+    const onClear = vi.fn();
+    const onValueChange = vi.fn();
+    wrap(<PercentInput name="icms" value={12} onValueChange={onValueChange} onClear={onClear} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('sem onClear, continua devolvendo 0 (comportamento de antes)', () => {
+    const onValueChange = vi.fn();
+    wrap(<PercentInput name="icms" value={12} onValueChange={onValueChange} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    expect(onValueChange).toHaveBeenCalledWith(0);
+  });
+});
+
+describe('DetailGrid com valor que não é texto (F4)', () => {
+  it('selo vai num bloco, não dentro de parágrafo', () => {
+    wrap(<DetailGrid items={[{ label: 'Ambiente', value: <div data-testid="selo">Produção</div> }, { label: 'UF', value: 'TO' }]} />);
+    expect(screen.getByTestId('selo').parentElement?.tagName).toBe('DIV');
+    expect(screen.getByText('TO').tagName).toBe('P');
   });
 });
 

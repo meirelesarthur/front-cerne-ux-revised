@@ -54,6 +54,10 @@ export const languageFiscalKit: ModuleFiscalKit = {
     missingMany: 'Faltan {count} datos',
     missingList: 'Falta: {items}',
   },
+  environment: {
+    homologation: 'Homologación — facturas sin validez fiscal',
+    hint: 'Las facturas de este emisor son de prueba y no valen ante la autoridad fiscal. Para emitir de verdad, active la producción en el emisor.',
+  },
   advanced: {
     show: 'Mostrar',
     hide: 'Contraer',

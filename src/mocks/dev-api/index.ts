@@ -28,6 +28,8 @@ import { purchaseOrderDemoRoutes } from './handlers/purchaseOrdersDemo';
 import { referenceRoutes } from './handlers/reference';
 import { serviceTypesApiReadRoutes, serviceTypesDemoRoutes } from './handlers/serviceTypesDemo';
 import { fiscalOperationsDemoRoutes } from './handlers/fiscalOperationsDemo';
+import { issuersDemoRoutes } from './handlers/issuersDemo';
+import { productFiscalDemoRoutes } from './handlers/productFiscalDemo';
 import { loadSynthetic, syntheticHandle } from './synthetic';
 
 export const DEV_MOCKS =
@@ -95,6 +97,9 @@ const routes: MockRoute[] = [
   // e registro de alterações. Só com `FISCAL_PROTOTYPE` (ver `config/v2/fiscalPrototype.ts`).
   ...(FISCAL_PROTOTYPE ? fiscalCatalogsDemoRoutes : []),
   ...(FISCAL_PROTOTYPE ? changeLogDemoRoutes : []),
+  // Protótipo fiscal (onda F4, 03/12/2026): produtos com a etapa Fiscal (T-09) e emissores de NF-e (T-04).
+  ...(FISCAL_PROTOTYPE ? productFiscalDemoRoutes : []),
+  ...(FISCAL_PROTOTYPE ? issuersDemoRoutes : []),
   ...farmRoutes,
   ...referenceRoutes,
 ];

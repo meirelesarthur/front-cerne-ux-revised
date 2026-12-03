@@ -170,6 +170,9 @@ export interface UseProductFormControllerProps {
    *  `ProductFormXmlNcmHint`). */
   xmlDescriptionHint?: string;
   xmlNcmHint?: ProductFormXmlNcmHint | null;
+  /** PROTÓTIPO FISCAL (onda F4, 03/12/2026; não portar): o NCM vai para a etapa Fiscal (ver
+   *  `ProductSchemaOptions`). Só o formulário do protótipo (`prototype/ProdutoFormPrototype.tsx`) passa. */
+  ncmInFiscalStep?: boolean;
 }
 
 export function useProductFormController({
@@ -179,6 +182,7 @@ export function useProductFormController({
   onPersisted,
   xmlDescriptionHint = '',
   xmlNcmHint = null,
+  ncmInFiscalStep = false,
 }: UseProductFormControllerProps) {
   const navigate = useNavigate();
   const { languageGB } = useLanguage();
@@ -202,7 +206,7 @@ export function useProductFormController({
     formState: { errors, dirtyFields },
   } = useForm<ProductFormType>({
     mode: 'onChange',
-    resolver: productSchemaResolver(languageGB) as any,
+    resolver: productSchemaResolver(languageGB, { ncmInFiscalStep }) as any,
     reValidateMode: 'onChange',
     defaultValues: {
       description: xmlDescriptionHint,
@@ -284,7 +288,7 @@ export function useProductFormController({
   // o gate condicional de `ncm_uuid` (D8, "Produção").
   const groupValue = watch('group_uuid');
   const categoryValue = watch('category_uuid');
-  const ncmRequiredForGroup = isProductionGroup(groupValue ?? undefined);
+  const ncmRequiredForGroup = !ncmInFiscalStep && isProductionGroup(groupValue ?? undefined);
 
   // Presence-aware de `product_package_uuids` — substitui
   // `dirtyFields.product_package_uuids` (armadilha RHF 7.51.2 com array, ver
