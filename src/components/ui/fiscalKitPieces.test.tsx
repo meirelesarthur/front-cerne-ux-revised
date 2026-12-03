@@ -442,4 +442,17 @@ describe('C-17 ItemBalance (F7a)', () => {
     expect(screen.getByText('8 t')).toBeTruthy();
     expect(screen.queryByText('A ordem não tem saldo.')).toBeNull();
   });
+
+  it('F8: a coluna de entrada recebe a linha e o saldo calculado pela peça', () => {
+    wrap(
+      <ItemBalance
+        ariaLabel="Saldo da nota"
+        labels={{ item: 'Item', original: 'Comprado', moved: 'Já devolvido', balance: 'Saldo' }}
+        rows={[{ key: 'a', label: 'Herbicida', original: 50, moved: 10, unit: 'UN' }]}
+        entry={{ header: 'Devolver', render: (row, balance) => `${row.label}: até ${balance}` }}
+      />
+    );
+    expect(screen.getByText('Devolver')).toBeTruthy();
+    expect(screen.getByText('Herbicida: até 40')).toBeTruthy();
+  });
 });

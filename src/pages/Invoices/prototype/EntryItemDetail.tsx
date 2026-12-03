@@ -4,6 +4,9 @@
 // conferência da nota de entrada (T-13, ESP-19): produto (memória do fornecedor, sugestão pela descrição, cadastrar a
 // partir do XML, completar o fiscal do produto), Operação de entrada (sugerida pela linha da ordem e editável, Q-06),
 // destino pelo tipo do produto e quando entra no custo (ESP-34), e o armazém só para o item que fica em estoque.
+// Onda F8 (03/12/2026; ESP-20): a Operação sugerida pelo CFOP aparece como "Do documento"; o item de entrega futura
+// fica "A receber pelas remessas" (sem armazém); o item de simples remessa escolhe a entrega futura que baixa, com a
+// mais antiga com saldo já proposta (selo "Proposta").
 // -----------------------------------------------------------------------------
 
 import { Box, Flex, SimpleGrid, Stack, Text } from '@chakra-ui/react';
@@ -11,6 +14,7 @@ import { Box, Flex, SimpleGrid, Stack, Text } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { DetailGrid } from '@/components/Form/DetailGrid';
 import { Select } from '@/components/Form/Select';
+import { Badge } from '@/components/ui/Badge';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { ValueOrigin } from '@/components/ui/ValueOrigin';
 
@@ -52,6 +56,11 @@ export interface EntryItemDetailProps {
   onWarehouse: (uuid: string | null) => void;
   onCreateProduct: () => void;
   onCompleteProduct: (product: { uuid: string; name: string }) => void;
+  /** Onda F8: entregas futuras que servem à remessa deste item (rótulo já com o saldo). */
+  deliveryOptions?: { uuid: string; label: string }[];
+  /** Onda F8: rótulo da entrega futura da remessa (leitura). */
+  deliveryLabel?: string | null;
+  onDelivery?: (uuid: string | null) => void;
   text: ModuleReceivedDocuments;
 }
 
@@ -71,13 +80,19 @@ export function EntryItemDetail({
   onWarehouse,
   onCreateProduct,
   onCompleteProduct,
+  deliveryOptions = [],
+  deliveryLabel = null,
+  onDelivery,
   text,
 }: EntryItemDetailProps) {
   const E = text.entry;
   const F = E.fields;
+  const D = E.delivery;
   const product = item.draft.product;
   const enters = item.row.enters;
   const fieldName = (field: string) => `items.${item.key}.${field}`;
+  const isFuture = item.delivery === 'future';
+  const isShipment = item.delivery === 'shipment';
 
   const productOptions: Option<string>[] = candidates.map((candidate) => ({
     value: productValue(candidate),
@@ -86,14 +101,21 @@ export function EntryItemDetail({
   const operationOptions: Option<string>[] = operations.map((operation) => ({ value: operation.uuid, label: operation.name }));
   const warehouseOptions: Option<string>[] = warehouses.map((warehouse) => ({ value: warehouse.uuid, label: warehouse.name }));
 
-  const destinationText = product ? `${E.destinations[item.destination]} · ${E.costTiming[item.timing]}` : '';
+  const destinationText = product
+    ? isFuture
+      ? D.futureDestination
+      : `${E.destinations[item.destination]} · ${E.costTiming[item.timing]}`
+    : '';
+  const destinationHint = isFuture ? D.futureHint : isShipment ? D.shipmentHint : E.destinationHint;
   const warehouseName = warehouses.find((warehouse) => warehouse.uuid === item.draft.warehouse_uuid)?.name ?? '';
   const showWarehouse = enters && item.needs_warehouse && !!product;
+  const deliverySelectOptions: Option<string>[] = deliveryOptions.map((option) => ({ value: option.uuid, label: option.label }));
 
   const productOrigin =
     item.draft.product_origin === 'memory' ? 'provider' : item.draft.product_origin === 'changed' ? 'changed' : null;
+  // Onda F8: a Operação sugerida pelo CFOP do documento também é "Do documento".
   const operationOrigin =
-    item.draft.operation_origin === 'order'
+    item.draft.operation_origin === 'order' || item.draft.operation_origin === 'cfop'
       ? 'document'
       : item.draft.operation_origin === 'memory'
         ? 'provider'
@@ -112,8 +134,9 @@ export function EntryItemDetail({
         items={[
           { itemKey: 'product', label: F.product, value: product?.name },
           { itemKey: 'operation', label: F.operation, value: item.operation?.name },
-          { itemKey: 'destination', label: F.destination, hint: E.destinationHint, value: destinationText },
+          { itemKey: 'destination', label: F.destination, hint: destinationHint, value: destinationText },
           ...(showWarehouse ? [{ itemKey: 'warehouse', label: F.warehouse, value: warehouseName }] : []),
+          ...(isShipment ? [{ itemKey: 'delivery', label: D.field, value: deliveryLabel ?? '—' }] : []),
         ]}
       />
     );
@@ -191,6 +214,25 @@ export function EntryItemDetail({
             <ValueOrigin origin={operationOrigin} />
           </Box>
         )}
+        {isShipment && enters && (
+          <Stack gap={2}>
+            <Select
+              name={fieldName('future_delivery')}
+              label={D.field}
+              tooltip={D.shipmentHint}
+              isRequired
+              options={deliverySelectOptions}
+              value={deliverySelectOptions.find((option) => option.value === item.future_delivery_uuid) ?? null}
+              onChange={(selected) => onDelivery?.((selected as Option<string> | null)?.value ?? null)}
+            />
+            {item.future_delivery_proposed && (
+              <Flex align="center" gap={1}>
+                <Badge label={D.proposed} variant="info" />
+                <HintIcon label={D.proposedHint} />
+              </Flex>
+            )}
+          </Stack>
+        )}
       </Stack>
 
       <Stack gap={3} minW={0}>
@@ -200,7 +242,7 @@ export function EntryItemDetail({
               <Text fontSize="xs" fontWeight="semibold" textTransform="uppercase" letterSpacing="0.06em" color="fg.muted">
                 {F.destination}
               </Text>
-              <HintIcon label={E.destinationHint} />
+              <HintIcon label={destinationHint} />
             </Flex>
             <Text fontSize="md">{destinationText}</Text>
           </Stack>

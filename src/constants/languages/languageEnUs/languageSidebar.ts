@@ -106,6 +106,7 @@ export const languageSidebar: Sidebar = {
     'adm-estoque': 'Inventory',
     'adm-est-dfe': 'Tax Document / Inbound',
     'adm-est-dfe2': 'Incoming e-Invoices',
+    'adm-est-ent': 'Future delivery',
     'adm-est-bai': 'Stock Write-off',
     'adm-est-req': 'Requisition / Outbound',
     'adm-est-dev': 'Return / Inbound',

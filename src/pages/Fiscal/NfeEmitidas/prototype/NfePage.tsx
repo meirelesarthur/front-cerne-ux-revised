@@ -11,7 +11,8 @@
 //     (regras 10 a 12); SEFAZ fora do ar deixa a nota salva para tentar de novo;
 //   - rascunho e duplicar (regra 11); valor fiscal alterado com permissão e motivo (regra 6); C-09 em homologação;
 //   - nota autorizada: leitura congelada, eventos (cancelar com C-05 reforçada, carta de correção), DANFE, XML e
-//     comprovantes a um clique, histórico.
+//     comprovantes a um clique, histórico;
+//   - onda F8: a nota autorizada com saldo oferece "Devolver" (devolução a partir do documento, ESP-16).
 // As outras telas que abrem a nota com dados prontos (venda, venda de animais, baixa de estoque, pesagem) e as
 // notas que não são do protótipo continuam na nota de produção (`../CreateOrUpdateNfe.tsx`). Sem a flag, a rota
 // é a de produção (nada muda).
@@ -86,6 +87,7 @@ import {
   transmitNfe,
 } from '@/pages/Fiscal/prototype/nfeService';
 import { useFiscalCatalogs } from '@/pages/Fiscal/prototype/productFiscalService';
+import { returnPath } from '@/pages/Fiscal/prototype/returnRules';
 
 import { NfeEmitDialog, type NfeEmitPhase } from './NfeEmitDialog';
 import { NfeEventDialog, type NfeEventKind } from './NfeEventDialogs';
@@ -249,6 +251,8 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   const canEvents = can('issue_edit');
   const canCompleteProduct = can('products_edit');
   const canDuplicate = can('nfe_create');
+  // Devolução a partir do documento (onda F8, premissa PF8-1): quem emite NF-e devolve.
+  const canReturn = can('nfe_create');
 
   // ---- rascunho ----
   const [draft, setDraft] = useState<NfeDraft>(() => ({
@@ -1157,6 +1161,14 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
           variant="secondary"
           type="button"
           onClick={() => void duplicate()}
+        />
+      )}
+      {detail?.status === 'authorized' && detail.returnable && canReturn && (
+        <Button
+          title={A.returnNote}
+          variant="secondary"
+          type="button"
+          onClick={() => navigate(returnPath('sale', detail.uuid))}
         />
       )}
       {editable && (

@@ -101,6 +101,7 @@ import {
 
 import { DEMO_CHANGE_AUTHOR } from './changeLogDemo';
 import { DEMO_FISCAL_CATALOGS } from './fiscalCatalogsDemo';
+import { demoOperationTypeLinks } from './fiscalOperationsDemo';
 import {
   type DemoNfeIssuer,
   demoDefaultNfeIssuerUuid,
@@ -799,6 +800,8 @@ function detailOf(note: StoredNfe): NfeDetail {
     duplicated_from: note.duplicated_from,
     created_at: note.created_at,
     updated_at: note.updated_at,
+    // Onda F8 (ESP-16): a nota autorizada cuja Operação tem devolução oferece "Devolver".
+    returnable: noteReturnable(note),
   };
 }
 
@@ -1456,6 +1459,117 @@ export function resetNfeDemo(): void {
 
 const find = (uuid: string) => notes.find((n) => n.uuid === uuid);
 
+// ---- onda F8 (03/12/2026; ESP-16): devolução de venda a partir da nota (a devolução mora em `returnsDemo.ts`) ------
+
+type ReturnedByItem = Record<string, { quantity: number; taxes: { icms: number; ipi: number; pis: number; cofins: number } }>;
+
+/** Linhas extras da lista (as devoluções emitidas a partir de nota), vindas de `returnsDemo.ts`. */
+let extraRows: () => NfeRow[] = () => [];
+/** Quanto já foi devolvido de cada item da nota, vindo de `returnsDemo.ts` (sem importar aquele arquivo daqui). */
+let returnedOf: (uuid: string) => ReturnedByItem = () => ({});
+
+export function registerExtraNfeRows(source: () => NfeRow[]): void {
+  extraRows = source;
+}
+
+export function registerNfeReturned(source: (uuid: string) => ReturnedByItem): void {
+  returnedOf = source;
+}
+
+/** Tempo e textos da transmissão simulada, para a devolução seguir o mesmo envio da F6. */
+export const DEMO_NFE_TRANSMISSION = { sendingMs: SENDING_MS, answerMs: ANSWER_MS, sefaz: SEFAZ } as const;
+
+/** Chave de acesso e protocolo de uma autorização simulada (formato oficial, dados fictícios). */
+export function demoNfeAuthorizationOf(
+  issuerUuid: string,
+  series: number,
+  number: number,
+  at: string
+): { access_key: string; protocol: string } | null {
+  const issuer = demoNfeIssuer(issuerUuid);
+  if (!issuer) return null;
+  return { access_key: accessKeyFor(issuer, series, number, at), protocol: protocolFor(issuer.uf, at) };
+}
+
+/** Protocolo de evento (cancelamento) no estado do emissor. */
+export const demoNfeEventProtocol = (issuerUuid: string, at: string): string => protocolFor(demoNfeIssuer(issuerUuid)?.uf ?? null, at);
+
+/** A mesma conferência do motivo do cancelamento da NF-e (15 a 255 caracteres). */
+export const demoNfeEventTextProblem = (text: string, max: number): string | null => eventTextProblem(text, max);
+
+/** Os clientes (para a troca de parceiro da devolução de venda). */
+export function demoNfeRecipients(): NfeRecipientOption[] {
+  return RECIPIENTS.map(publicRecipient);
+}
+
+function noteReturnItems(note: StoredNfe) {
+  const returned = returnedOf(note.uuid);
+  const products = demoFiscalProducts();
+  return (note.frozen?.items ?? []).map((item) => ({
+    key: item.key,
+    description: item.product_name,
+    supplier_description: item.product_code,
+    unit: (products.find((p) => p.uuid === item.product_uuid) as { unit?: string | null } | undefined)?.unit ?? item.fiscal.tax_unit ?? 'UN',
+    quantity: item.quantity,
+    unit_price: item.unit_price,
+    taxes: { icms: item.amounts.icms, ipi: 0, pis: item.amounts.pis, cofins: item.amounts.cofins },
+    returned: returned[item.key]?.quantity ?? 0,
+    returned_taxes: returned[item.key]?.taxes ?? { icms: 0, ipi: 0, pis: 0, cofins: 0 },
+  }));
+}
+
+/** O Tipo da Operação da nota (para "desfaz"). */
+const noteOperationType = (note: StoredNfe): string | null => demoNfeOperation(note.draft.operation_uuid)?.operation_type?.uuid ?? null;
+
+/** A nota oferece "Devolver": autorizada, com Operação que tem devolução e saldo em algum item (ESP-16, regra 1). */
+function noteReturnable(note: StoredNfe): boolean {
+  if (note.status !== 'authorized') return false;
+  const type = noteOperationType(note);
+  if (!type || !demoOperationTypeLinks(type).some((link) => link.kind === 'desfeito_por')) return false;
+  return noteReturnItems(note).some((item) => item.quantity - item.returned > 0.0005);
+}
+
+/** A NF-e autorizada como origem da devolução de venda (lida por `returnsDemo.ts`). */
+export function demoNfeReturnSource(uuid: string) {
+  seed();
+  const note = find(uuid);
+  if (!note) return null;
+  settle(note);
+  const resolved = resolvedOf(note);
+  const recipient = RECIPIENTS.find((r) => r.uuid === note.draft.recipient_uuid) ?? null;
+  const issuer = demoNfeIssuer(note.issuer_uuid);
+  const farmUuid = issuer?.farm_uuid ?? null;
+  const number = note.authorization?.number ?? note.number;
+  const series = note.authorization?.series ?? note.series;
+  const type = noteOperationType(note);
+  return {
+    uuid: note.uuid,
+    kind: 'nfe' as const,
+    label: number !== null ? fillNumber(number, series) : PT.list.noNumber,
+    number: number !== null ? String(number) : '',
+    series: series !== null ? String(series) : null,
+    access_key: note.authorization?.access_key ?? null,
+    partner: recipient
+      ? { uuid: recipient.uuid, name: recipient.name, document: recipient.document ?? '', uf: recipient.uf }
+      : { uuid: null, name: '—', document: '', uf: null },
+    issued_at: (note.authorization?.authorized_at ?? note.updated_at).slice(0, 10),
+    farm: farmUuid ? { uuid: farmUuid, name: FARM_NAMES[farmUuid] ?? '' } : null,
+    value: resolved.totals.total,
+    state:
+      note.status === 'authorized'
+        ? ('active' as const)
+        : note.status === 'cancelled'
+          ? ('cancelled' as const)
+          : ('notLaunched' as const),
+    operation_types: type ? [type] : [],
+    issuer_uuid: note.issuer_uuid,
+    items: noteReturnItems(note),
+  };
+}
+
+const fillNumber = (number: number, series: number | null) =>
+  `NF-e ${PT.list.numberSeries.replace('{number}', String(number)).replace('{series}', String(series ?? '—'))}`;
+
 // ---- rotas -------------------------------------------------------------------------------------------------------
 
 const BASE = '\\/prototype\\/nfe';
@@ -1479,8 +1593,8 @@ export const nfeDemoRoutes: MockRoute[] = [
       seed();
       const search = norm(params.search);
       const status = params.status as string | undefined;
-      const rows = notes
-        .map(rowOf)
+      // Onda F8: as devoluções emitidas a partir de nota entram na mesma lista.
+      const rows = [...notes.map(rowOf), ...extraRows()]
         .filter(
           (row) =>
             !status ||

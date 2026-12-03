@@ -8,13 +8,15 @@ Relacionados: [documentos-recebidos.md](documentos-recebidos.md) (de onde a nota
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) ("Vincular nota", saldo,
 PR-1 a PR-10), [rateio-unico.md](rateio-unico.md) (C-18), [produtos.md](produtos.md) (etapa Fiscal no painel lateral),
 [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) ("Exige ordem de compra na entrada"),
-[custo-no-consumo.md](custo-no-consumo.md) (a saída do item de estoque), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md)
-(ondas F7a e F7b)
+[custo-no-consumo.md](custo-no-consumo.md) (a saída do item de estoque), [entrega-futura.md](entrega-futura.md) e
+[devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md) (onda F8),
+[fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (ondas F7a, F7b e F8)
 
 > Fontes (fora deste repositório): Doc. 2 v1.6, T-13; ESP-19 (regras 1 a 12, aceites 1 a 8); ESP-34 (regras 1 a 4,
 > aceite 6); ESP-08 (aceite 12); ESP-23 (regra 9, aceite 4); ESP-25 (regras 5 e 6, aceite 4); ESP-30 (regra 6, aceites
-> 1 e 2 na parte da nota e do título); ESP-32 (aceite 7); decisões D-25 e D-26; premissas Q-06, Q-27 e PR-1 a PR-10;
-> fluxos F-05 e F-13. O texto deles não é repetido aqui.
+> 1 e 2 na parte da nota e do título); ESP-32 (aceite 7); ESP-20 (regras 1 a 5 e 9, aceites 1 a 5, na parte da nota);
+> ESP-16 (o "Devolver" da nota lançada); decisões D-25 e D-26; premissas Q-06, Q-27 e PR-1 a PR-10; fluxos F-05, F-06,
+> F-12 e F-13. O texto deles não é repetido aqui.
 
 ## Regras vigentes
 
@@ -65,15 +67,18 @@ XML já lido) continua na nota de produção (PF7-8).
 - "Cadastrar produto" (com `products_create`) abre o cadastro a partir do XML (`CreateProductFromXmlModal`); o produto
   novo entra no item. "Completar produto" (com `products_edit`), no produto sem tipo fiscal, abre a etapa Fiscal no
   painel lateral (F4) (PF7-15).
-- A Operação vem da linha da ordem casada ("Do documento"), senão da memória ("Do fornecedor"), e pode ser trocada. O
-  CFOP de bonificação (final 910) escolhe a linha de bonificação quando o mesmo produto tem as duas (PF7-9; Q-06).
+- A Operação vem da linha da ordem casada ("Do documento"), senão do CFOP da entrega futura ou da remessa ("Do
+  documento", desde a F8, PF8-5), senão da memória ("Do fornecedor"), e pode ser trocada. O CFOP de bonificação (final
+  910) escolhe a linha de bonificação quando o mesmo produto tem as duas (PF7-9; Q-06).
 
 **Destino e custo (ESP-34)**
 
 - O destino vem do tipo do produto: estoque, patrimônio ou despesa; a tela não pergunta "gera estoque?" (regra 6;
   aceite 5). Cada item diz quando entra no custo: "Fica em estoque e entra no custo quando sair", "Entra no custo
-  agora" ou "Entra no patrimônio" (ESP-34, regra 2; aceite 6).
-- O armazém só aparece no item de estoque, com o padrão do produto na fazenda da nota (PF7-16).
+  agora" ou "Entra no patrimônio" (ESP-34, regra 2; aceite 6). Desde a F8, o item de entrega futura diz "A receber
+  pelas remessas" (ver abaixo).
+- O armazém só aparece no item de estoque, com o padrão do produto na fazenda da nota (PF7-16); o item de entrega
+  futura não pede armazém (F8).
 
 **Impostos, parcelas e rateio**
 
@@ -100,7 +105,21 @@ XML já lido) continua na nota de produção (PF7-8).
 - Aba "Histórico": recebido ou enviado, manifestação, ignorado e de volta, rascunho, entrada confirmada, vinculada,
   enviada à alçada, aprovada, recusada, produto aprendido e associação corrigida, com autor e data.
 - Quem faz o quê: abrir pede `invoices_create`, `invoices_edit` ou `invoices_view`; conferir e confirmar,
-  `invoices_create` ou `invoices_edit`. O Contador vê a nota em leitura (sem decisões, sem "Confirmar entrada").
+  `invoices_create` ou `invoices_edit`; "Devolver" (F8), `nfe_create` (PF8-1). O Contador vê a nota em leitura (sem
+  decisões, sem "Confirmar entrada", sem "Devolver").
+
+**Entrega futura, simples remessa e devolução (onda F8, 03/12/2026; ESP-20 e ESP-16)** — detalhe e premissas em
+[entrega-futura.md](entrega-futura.md) e [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md).
+
+- Sem linha de ordem, o CFOP do documento sugere a Operação: final 922 entrega futura; 116 e 117 simples remessa
+  (PF8-5).
+- Entrega futura: gera o título, não mexe no estoque e abre o saldo a receber; a nota lançada mostra a seção "Entrega
+  futura" (C-17) com "Ver saldo de entrega futura".
+- Simples remessa: pede a entrega futura (a do mesmo fornecedor e produto com saldo vem "Proposta"); a seção "Entrega
+  futura" mostra a C-17 com "Esta remessa"; confirmar entra no estoque, baixa o saldo e não gera título. Acima do saldo
+  ou sem entrega futura com saldo, bloqueia (C-16). O saldo nunca fica negativo.
+- A confirmação diz o efeito de cada caso; o histórico registra a abertura e a baixa do saldo.
+- A nota lançada com saldo para devolver e Operação que tem devolução mostra "Devolver" no rodapé.
 
 **Contas a pagar (onda F7b, 03/12/2026; ESP-19, aceite 6; ESP-25; ESP-32, aceite 7)**
 
@@ -138,7 +157,7 @@ Saída) em [custo-no-consumo.md](custo-no-consumo.md).
 | PF7-8 | **Dono** | A nota que chega pelo fluxo de DF-e de produção, com o XML já lido (`dfeXmlDraft`), segue na nota de produção | `EntryInvoicePage.tsx` (`hasHandoff`) |
 | PF7-3 | **Dono e financeiro** | O rateio da nota cobre os itens de despesa e os de patrimônio; os de estoque ficam à parte, com o valor, e as duas partes somam o valor a pagar | `invoiceItemDestination.ts` (`destinationInApportionment`), `EntryPaymentSection.tsx` |
 | PF7-2 | **Especialista fiscal** | Item recusado não entra no destino, no valor nem no saldo, e a nota é lançada com os aceitos. O tratamento fiscal da recusa parcial (devolução ou recusa no recebimento) fica com o especialista | `conferEntryInvoice`, `entryInvoiceCheck.ts` |
-| PF7-9 | **Especialista fiscal (Q-06)** | Operação de entrada sugerida pela linha da ordem casada, depois pela memória do fornecedor, sempre editável; o CFOP final 910 escolhe a linha de bonificação | `entryInvoiceCheck.ts` (`suggestItemOperation`, `isBonusCfop`) |
+| PF7-9 | **Especialista fiscal (Q-06)** | Operação de entrada sugerida pela linha da ordem casada, depois (desde a F8) pelo CFOP da entrega futura e da remessa (PF8-5, em [entrega-futura.md](entrega-futura.md)), depois pela memória do fornecedor, sempre editável; o CFOP final 910 escolhe a linha de bonificação | `entryInvoiceCheck.ts` (`suggestItemOperation`, `isBonusCfop`) |
 | PF7-10 | **Especialista fiscal e financeiro (Q-27)** | A bonificação casa com a linha de bonificação da ordem (produto + Operação), entra no estoque pelo valor da nota (a confirmação mostra esse valor) e fica fora das parcelas, do rateio e do valor a pagar (PR-8) | `conferEntryInvoice`, `EntryInvoicePage.tsx` (`askConfirm`), `entryInvoiceFinance.ts` |
 | PF7-4 | Revisável | Item sem linha na ordem ou com linha sem saldo não pode ser aceito: só recusar ou pedir ajuste (segue a PR-7) | `conferEntryInvoice` |
 | PF7-5 | Revisável | A descrição sugere o produto a partir de 60% de semelhança; só sugere, nunca preenche | `supplierProductMemory.ts` (`DESCRIPTION_SUGGESTION_MIN`) |
@@ -227,6 +246,26 @@ novo no menu.
 - **Textos:** módulo novo `payables` (lista, título, histórico, recusas, "Gerar financeiro" e os atalhos), nos 3 idiomas
   e no tipo (`src/@types/language/module-payables`).
 
+**Entrega futura, simples remessa e "Devolver" (onda F8, 03/12/2026; não portar):**
+
+| Tela | O que a pessoa vê |
+|---|---|
+| Item de entrega futura | Destino "A receber pelas remessas", sem armazém, com a explicação na dica |
+| Item de remessa | Campo "Entrega futura" (`Select`) com "Proposta" (`Badge` e `HintIcon`); em leitura, a entrega futura no `DetailGrid` |
+| Seção "Entrega futura" (depois da Ordem) | C-17 da entrega futura (prévia antes de lançar; para a remessa, com a coluna "Esta remessa") e "Ver saldo de entrega futura" |
+| Confirmar | Linhas novas na C-05: "N itens ficam a receber pela entrega futura … O título a pagar nasce agora; o estoque não muda." e "Baixa … do saldo da NF-e …. Nenhum título novo." |
+| Lançada | "Abriu o saldo de entrega futura." ou "Baixou o saldo da entrega futura NF-e …."; "Devolver" no rodapé quando há saldo para devolver |
+
+- **Telas (não portar):** `EntryInvoicePage.tsx` (seção, confirmação, linhas do lançamento, histórico, recusas e
+  "Devolver") e `EntryItemDetail.tsx` (destino e campo da entrega futura).
+- **Conferência (não portar):** `entryInvoiceCheck.ts` (Operação pelo CFOP, item a receber, remessa com a entrega
+  proposta, recusas pela regra pura `utils/futureDeliveryBalance.ts`) com 5 testes novos em `entryInvoiceCheck.test.ts`.
+- **Simulador (não portar):** `receivedDocumentsDemo.ts` (documentos 012 a 019; detalhe em
+  [entrega-futura.md](entrega-futura.md) e [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md)).
+- **Kit:** C-17 com a coluna de entrada (`entry`, aditivo; usada na devolução).
+- **Textos:** `receivedDocuments.entry.delivery`, as linhas da confirmação e do histórico e o "Devolver", nos 3 idiomas
+  e no tipo.
+
 ## Como validar
 
 `yarn dev` com `VITE_DEV_MOCKS=true`; login `faturista@cerne-demo.test`, `responsavel.fiscal@cerne-demo.test` ou
@@ -264,6 +303,14 @@ menu, sem recarregar, para ver o efeito na Ordem.
     contábeis". "Todos" mostra também os pagos (CP-0001 e CP-0005).
 13. Com `contador@cerne-demo.test`: a lista e o título abrem, sem "Novo" e sem campos.
 
+**Entrega futura, remessa e devolução (F8)** — roteiros completos em [entrega-futura.md](entrega-futura.md) e
+[devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md).
+
+14. NF-e 8875 (remessa de 60): a 8801 vem "Proposta", a C-17 mostra "Esta remessa" 60; confirmar baixa o saldo sem
+    título; a 8862 (remessa de 70 para saldo de 60) é bloqueada.
+15. NF-e 8890 (entrega futura): "A receber pelas remessas"; confirmar gera o título e não mexe no estoque.
+16. NF-e 30144 (lançada): "Devolver" no rodapé; com `contador@cerne-demo.test`, sem "Devolver".
+
 Testes: `npx vitest run src/pages/Fiscal/prototype/entryInvoiceCheck.test.ts
 src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts src/components/ui/fiscalKitPieces.test.tsx
 src/utils/entryInvoiceFinance.test.ts src/utils/invoiceItemDestination.test.ts src/utils/supplierProductMemory.test.ts
@@ -278,6 +325,10 @@ cobre só o rascunho dela); o passo 10 (flag desligada, só pelo código); a rec
 na tela (a nota lançada não confirma de novo; a recusa está no teste do simulador) e a linha "Em aberto: R$ …" da lista
 (nenhum título de demonstração está pago em parte).
 
+Conferido no navegador em 03/12/2026 (F8, flag ligada, 1366 px): passos 14 a 16. Testes da F8:
+`npx vitest run src/pages/Fiscal/prototype/entryInvoiceCheck.test.ts src/utils/futureDeliveryBalance.test.ts
+src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers/returnsDemo.test.ts`.
+
 ## A fazer
 
 - [x] **Front (F7b, 03/12/2026):** o título em Contas a Pagar nascido da nota, com as parcelas e o rateio (ESP-19,
@@ -289,7 +340,9 @@ na tela (a nota lançada não confirma de novo; a recusa está no teste do simul
 - [ ] **Backend:** título a pagar nascido da nota confirmada (e da alçada aprovada), com as parcelas e o rateio da
   nota, a parte de estoque fora do rateio e a conta pela categoria; um título só por documento, recusado também ao
   gravar; fornecedor fora do cadastro (PF7-30); a lista por título com origem.
-- [ ] **Front (F8):** entrega futura e simples remessa nesta tela; "Devolver" a partir da nota de entrada.
+- [x] **Front (F8, 03/12/2026):** entrega futura e simples remessa nesta tela; "Devolver" a partir da nota de entrada
+  (detalhe em [entrega-futura.md](entrega-futura.md) e
+  [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md)).
 - [ ] **Front:** dados de equipamento só no item de equipamento (regra 11); o produto aprendendo a categoria e o centro
   padrão pela nota (regra 2, fim).
 - [ ] **Backend:** leitura do XML no lugar dos itens de demonstração; memória fornecedor + código (com a correção);
@@ -308,3 +361,4 @@ na tela (a nota lançada não confirma de novo; a recusa está no teste do simul
 |---|---|---|
 | 03/12/2026 | (commit da onda F7a fiscal) | Doc novo: nota de entrada por conferência no protótipo (documentos a lançar, ordem sugerida e casada por linha com C-12 e C-17, decisão por item, bloqueios C-16, memória do produto por fornecedor, cadastro e complemento do produto, Operação sugerida, destino e custo por item, impostos em leitura, parcelas e rateio herdados, confirmação proporcional, leitura do lançado, histórico, Contador em leitura, "Vincular nota" da Ordem pelo mesmo motor), simulador e premissas PF7-1 a PF7-17 |
 | 03/12/2026 | (commit da onda F7b fiscal) | Contas a pagar: o título nasce da nota confirmada (ou da alçada aprovada), um só por documento, com a parte de estoque à parte e o rateio em leitura com a conta da categoria; lista por título e título em leitura atrás da flag; "Ver título a pagar" na nota lançada; PF7-17 riscada (substituída pela PF7-24); premissas PF7-24, PF7-25, PF7-28 e PF7-30 |
+| 03/12/2026 | (commit da onda F8 fiscal) | Entrega futura (título sem estoque, saldo aberto) e simples remessa (estoque sem título, entrega proposta, recusas acima do saldo e sem entrega futura) na conferência; Operação pelo CFOP (PF8-5, PF7-9 ajustada); seção "Entrega futura" com a C-17; "Devolver" na nota lançada; caixa da F8 marcada em "A fazer" |

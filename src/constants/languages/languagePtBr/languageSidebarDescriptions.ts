@@ -111,6 +111,7 @@ export const navDescriptions: Record<string, string> = {
   // Administrativo › Estoque
   'adm-est-dfe': 'Lançar a nota de entrada no estoque.',
   'adm-est-dfe2': 'Notas recebidas para lançar no estoque.',
+  'adm-est-ent': 'O que falta receber das compras com entrega futura.',
   'adm-est-eis': 'Dar entrada de insumos no armazém.',
   'adm-est-bai': 'Baixar produtos do estoque.',
   'adm-est-req': 'Retirar produtos para uso na fazenda.',

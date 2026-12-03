@@ -3,7 +3,8 @@
 // PROTÓTIPO FISCAL (onda F6, 03/12/2026; não portar enquanto a API não existir) — emitir na própria tela (T-10,
 // ESP-15 regra 11): o resumo do que vai à SEFAZ (totais, tributos calculados e o ambiente, com os avisos que não
 // impedem) e, depois de "Transmitir", os estados do envio ("Enviando…", "Aguardando a resposta…"). A resposta
-// (autorizada, rejeitada ou SEFAZ fora do ar) fecha o diálogo e aparece na nota.
+// (autorizada, rejeitada ou SEFAZ fora do ar) fecha o diálogo e aparece na nota. Onda F8: a devolução a partir do
+// documento usa o mesmo diálogo, com a nota de origem e o IPI espelhado (props opcionais).
 // -----------------------------------------------------------------------------
 
 import { Box, Flex, Spinner, Stack, Text } from '@chakra-ui/react';
@@ -27,13 +28,18 @@ export interface NfeEmitDialogProps {
   isOpen: boolean;
   onClose: () => void;
   phase: NfeEmitPhase;
-  totals: NfeTotals;
+  /** Sem a base do ICMS (devolução, onda F8: os impostos vêm da nota de origem), a linha da base não aparece. */
+  totals: Omit<NfeTotals, 'icms_base'> & { icms_base?: number | null };
   /** Ambiente do emissor da nota (ESP-15, regra 11). */
   environment: 'producao' | 'homologacao' | null;
   /** Avisos que não impedem (já em grupos). */
   warnings: PreValidationGroup[];
   onTransmit: () => void;
   transmitting: boolean;
+  /** Nota de origem (devolução a partir do documento, onda F8). */
+  reference?: string;
+  /** IPI da nota, quando há (devolução de compra com IPI destacado, onda F8). */
+  ipi?: number;
 }
 
 export function NfeEmitDialog({
@@ -45,6 +51,8 @@ export function NfeEmitDialog({
   warnings,
   onTransmit,
   transmitting,
+  reference,
+  ipi,
 }: NfeEmitDialogProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.nfeEmission;
@@ -93,9 +101,13 @@ export function NfeEmitDialog({
           <DetailGrid
             columns={{ base: 1, md: 2 }}
             items={[
+              ...(reference ? [{ itemKey: 'reference', label: M.reference, value: reference }] : []),
               { itemKey: 'products', label: M.products, value: money(totals.products) },
-              { itemKey: 'icmsBase', label: M.icmsBase, value: money(totals.icms_base) },
+              ...(typeof totals.icms_base === 'number'
+                ? [{ itemKey: 'icmsBase', label: M.icmsBase, value: money(totals.icms_base) }]
+                : []),
               { itemKey: 'icms', label: M.icms, value: money(totals.icms) },
+              ...(ipi ? [{ itemKey: 'ipi', label: M.ipi, value: money(ipi) }] : []),
               { itemKey: 'pis', label: M.pis, value: money(totals.pis) },
               { itemKey: 'cofins', label: M.cofins, value: money(totals.cofins) },
               {

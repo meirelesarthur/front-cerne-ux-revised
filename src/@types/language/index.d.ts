@@ -158,6 +158,8 @@ import { ModuleTaxExceptions } from './module-tax-exceptions';
 import { ModuleNfeEmission } from './module-nfe-emission';
 import { ModuleReceivedDocuments } from './module-received-documents';
 import { ModulePayables } from './module-payables';
+import { ModuleFiscalReturn } from './module-fiscal-return';
+import { ModuleFutureDelivery } from './module-future-delivery';
 import { ModulePackages } from './module-packages';
 import { ModuleParameterAnimals } from './module-parameter-animals';
 import { ModuleParameters } from './module-parameters';
@@ -421,6 +423,8 @@ export interface LanguageDate {
   receivedDocuments: ModuleReceivedDocuments;
   /** Contas a pagar: título nascido da nota e do "Gerar financeiro" (ESP-19, ESP-25); onda F7b da fila fiscal (03/12/2026). */
   payables: ModulePayables;
+  fiscalReturn: ModuleFiscalReturn;
+  futureDelivery: ModuleFutureDelivery;
   /** Módulo de Estágio Reprodutivo (CategoryMatrix — Cadastros Base / Pecuária) */
   categoryMatrix: ModuleCategoryMatrix;
   /** Módulo de Estados (State — Cadastros Base / Geografia) */

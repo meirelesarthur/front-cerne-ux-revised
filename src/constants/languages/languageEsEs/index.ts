@@ -173,6 +173,8 @@ import { languageTaxExceptions } from './languageTaxExceptions';
 import { languageNfeEmission } from './languageNfeEmission';
 import { languageReceivedDocuments } from './languageReceivedDocuments';
 import { languagePayables } from './languagePayables';
+import { languageFiscalReturn } from './languageFiscalReturn';
+import { languageFutureDelivery } from './languageFutureDelivery';
 import { languagePackages } from './languagePackages';
 import { languageParameterAnimal } from './languageParameterAnimal';
 import { languageParameters } from './languageParameters';
@@ -421,6 +423,8 @@ export const languageEsEs: Pick<LanguagesDate, 'ES'> = {
     nfeEmission: languageNfeEmission,
     receivedDocuments: languageReceivedDocuments,
     payables: languagePayables,
+    fiscalReturn: languageFiscalReturn,
+    futureDelivery: languageFutureDelivery,
     categoryMatrix: {
       ...languageCategoryMatrix,
     },

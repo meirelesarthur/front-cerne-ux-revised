@@ -71,6 +71,11 @@ export interface ReceivedDocumentRow {
   manifest: ManifestState | null;
   launch: LaunchState;
   order: { uuid: string; code: string; relation: 'suggested' | 'linked' | 'awaiting' } | null;
+  /**
+   * Onda F8 (ESP-16): a nota lançada oferece "Devolver" (NF-e lançada, não cancelada, com Operação que tem
+   * devolução). O saldo de cada item é conferido na própria devolução.
+   */
+  returnable?: boolean;
 }
 
 export interface ReceivedListFilter {
@@ -168,11 +173,19 @@ export interface EntryDraftItem {
   /** Memória do fornecedor, ou escolhido por quem confere. */
   product_origin: 'memory' | 'changed' | null;
   operation_uuid: string | null;
-  /** Da linha da ordem (Q-06), da memória do fornecedor ou escolhida por quem confere. */
-  operation_origin: 'order' | 'memory' | 'changed' | null;
+  /**
+   * Da linha da ordem (Q-06), da memória do fornecedor, do CFOP do documento (onda F8: entrega futura e simples
+   * remessa) ou escolhida por quem confere.
+   */
+  operation_origin: 'order' | 'memory' | 'cfop' | 'changed' | null;
   decision: EntryDecision | null;
   warehouse_uuid: string | null;
   warehouse_origin: 'product' | 'changed' | null;
+  /**
+   * Onda F8 (ESP-20, regra 2): a entrega futura da simples remessa. `undefined` = a proposta (a mais antiga com saldo
+   * do mesmo fornecedor e produto); com valor, a escolhida por quem confere.
+   */
+  future_delivery_uuid?: string | null;
 }
 
 export interface EntryApportionmentRow {
@@ -214,7 +227,9 @@ export interface EntryHistoryEntry {
     | 'approved'
     | 'rejected'
     | 'memory_learned'
-    | 'memory_corrected';
+    | 'memory_corrected'
+    | 'delivery_opened'
+    | 'delivery_received';
   at: string;
   by: string;
   params: Record<string, string>;
@@ -247,6 +262,24 @@ export interface EntryDocumentDetail {
    * não foi lançada ou espera a alçada.
    */
   payable?: PayableRef | null;
+  /**
+   * Onda F8 (ESP-20): as entregas futuras do fornecedor (em aberto, e a que esta nota abriu ou baixou), para a
+   * conferência da simples remessa e o saldo (C-17).
+   */
+  future_deliveries?: EntryFutureDelivery[];
+  /** Onda F8 (ESP-16): a nota lançada oferece "Devolver". */
+  returnable?: boolean;
+}
+
+/** Entrega futura como a nota de entrada lê (ESP-20). */
+export interface EntryFutureDelivery {
+  uuid: string;
+  label: string;
+  document_uuid: string;
+  supplier_uuid: string | null;
+  issued_at: string;
+  status: 'open' | 'concluded' | 'closed';
+  items: { key: string; product: string; unit: string; purchased: number; received: number }[];
 }
 
 export interface EntryOperationOption {
@@ -258,6 +291,11 @@ export interface EntryOperationOption {
   moves_stock: boolean;
   item_kind: 'produto' | 'servico' | 'ambos';
   accepted_product_types: FiscalProductType[];
+  /**
+   * Onda F8 (ESP-20): o Tipo é entregue por outro (entrega futura: gera o título, não mexe no estoque e abre o
+   * saldo) ou entrega outro (simples remessa: baixa o saldo e entra no estoque, sem título).
+   */
+  delivery?: 'future' | 'shipment' | null;
 }
 
 export interface EntryProductOption {

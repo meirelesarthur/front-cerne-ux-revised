@@ -7,7 +7,8 @@
 //   - visões prontas ("A lançar", "Com divergência", ...) e os filtros salvos da pessoa (regra 6);
 //   - manifestação de um ou em lote (até 20; só NF-e), lançar pela nota de entrada por conferência (T-13), lançar
 //     retorno e animal pelos fluxos de hoje, ignorar com motivo e voltar para a fila, baixar e enviar o XML;
-//   - a ordem de compra sugerida (ou a vinculada) aparece na linha (regra 4).
+//   - a ordem de compra sugerida (ou a vinculada) aparece na linha (regra 4);
+//   - onda F8: a nota lançada com saldo oferece "Devolver" (devolução a partir do documento, ESP-16).
 // Quem só consulta (Contador) vê tudo e abre o documento em leitura; as ações seguem as permissões de hoje.
 // -----------------------------------------------------------------------------
 
@@ -15,7 +16,7 @@ import { useMemo, useState } from 'react';
 
 import { Box, Flex, Icon, Spinner, Stack, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FiCheckSquare, FiDownload, FiEye, FiFileText, FiRotateCcw, FiSlash } from 'react-icons/fi';
+import { FiCheckSquare, FiCornerUpLeft, FiDownload, FiEye, FiFileText, FiRotateCcw, FiSlash } from 'react-icons/fi';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Actions } from '@/components/Action';
@@ -55,6 +56,7 @@ import {
   restoreDocument,
   type SavedReceivedFilter,
 } from '@/pages/Fiscal/prototype/receivedDocumentsService';
+import { returnPath } from '@/pages/Fiscal/prototype/returnRules';
 
 import { dateBr, dateTimeBr, fill, money, useNfeAuthor } from '../../NfeEmitidas/prototype/nfeView';
 
@@ -82,6 +84,8 @@ export default function ReceivedDocumentsList() {
   const canLaunch = can('dfe_launch') || can('dfe_fiscal_launch') || can('nfse_launch');
   const canXml = can('dfe_xml') || can('dfe_fiscal_xml') || can('nfse_xml');
   const canUpload = can('dfe_create') || can('dfe_fiscal_create') || can('nfse_create');
+  // Devolução a partir do documento (onda F8, premissa PF8-1): quem emite NF-e devolve.
+  const canReturn = can('nfe_create');
 
   // ---- filtros ----
   const [view, setView] = useState<ReceivedView>('pending');
@@ -224,6 +228,11 @@ export default function ReceivedDocumentsList() {
           {pending && canLaunch && isNfe && (
             <Actions.Item icon={<Icon as={FiCheckSquare} />} onClick={() => navigate('/operacional/compra-animais/novo')}>
               {L.actions.launchAnimal}
+            </Actions.Item>
+          )}
+          {row.returnable && canReturn && (
+            <Actions.Item icon={<Icon as={FiCornerUpLeft} />} onClick={() => navigate(returnPath('entry', row.uuid))}>
+              {L.actions.returnDocument}
             </Actions.Item>
           )}
           {canManifest && isNfe && row.launch !== 'ignored' && (

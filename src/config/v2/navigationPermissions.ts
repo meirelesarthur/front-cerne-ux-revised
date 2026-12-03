@@ -334,6 +334,8 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   'adm-sup-rec': { permission: 'request-receipts_view' },
   'adm-est-dfe': { permission: 'invoices_view' },
   'adm-est-dfe2': { permission: 'dfe_view' },
+  // Protótipo fiscal (onda F8; não portar): o saldo de entrega futura lê as notas de entrada.
+  'adm-est-ent': { permission: 'invoices_view' },
   'adm-est-eis': { permission: 'input_entries_view' },
   'adm-est-bai': { permission: 'stock-writeoffs_view' },
   'adm-est-req': { permission: 'requisitions_view' },

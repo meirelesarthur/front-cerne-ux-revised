@@ -111,6 +111,7 @@ export const navDescriptions: Record<string, string> = {
   // Administrativo › Inventario
   'adm-est-dfe': 'Registrar la factura de entrada en inventario.',
   'adm-est-dfe2': 'Facturas recibidas para registrar en inventario.',
+  'adm-est-ent': 'Lo que falta recibir de las compras con entrega futura.',
   'adm-est-eis': 'Dar entrada de insumos al almacén.',
   'adm-est-bai': 'Dar de baja productos del inventario.',
   'adm-est-req': 'Retirar productos para uso en la finca.',

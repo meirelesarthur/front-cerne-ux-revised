@@ -356,6 +356,8 @@ export interface NfeDetail {
   duplicated_from: number | null;
   created_at: string;
   updated_at: string;
+  /** Onda F8 (ESP-16): a nota autorizada cuja Operação tem devolução, com saldo, oferece "Devolver". */
+  returnable?: boolean;
 }
 
 export interface NfeRow {
@@ -369,6 +371,8 @@ export interface NfeRow {
   total: number;
   date: string;
   environment: 'producao' | 'homologacao' | null;
+  /** Onda F8: a devolução emitida a partir de nota abre na própria tela da devolução. */
+  return_path?: string | null;
 }
 
 export type NfeListFilter = 'all' | 'draft' | 'authorized' | 'rejected' | 'cancelled';

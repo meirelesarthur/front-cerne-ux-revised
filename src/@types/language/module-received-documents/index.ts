@@ -26,7 +26,10 @@ export type EntryHistoryKind =
   | 'approved'
   | 'rejected'
   | 'memory_learned'
-  | 'memory_corrected';
+  | 'memory_corrected'
+  /** Onda F8: a nota abriu o saldo de entrega futura; a remessa baixou o saldo de uma entrega futura. */
+  | 'delivery_opened'
+  | 'delivery_received';
 
 /** Bloqueio (C-16): motivo e próximo passo. */
 export interface EntryBlockText {
@@ -93,6 +96,8 @@ export interface ModuleReceivedDocuments {
       downloadXml: string;
       ignore: string;
       restore: string;
+      /** Onda F8: devolução a partir do documento lançado (T-14). */
+      returnDocument: string;
     };
     toasts: { restored: string; filterSaved: string; filterDeleted: string };
   };
@@ -157,7 +162,7 @@ export interface ModuleReceivedDocuments {
     pickEmpty: string;
     pickOrderEmpty: string;
     tabs: { data: string; history: string };
-    sections: { document: string; order: string; items: string; taxes: string; payment: string };
+    sections: { document: string; order: string; items: string; taxes: string; payment: string; delivery: string };
     fields: {
       supplier: string;
       number: string;
@@ -175,7 +180,22 @@ export interface ModuleReceivedDocuments {
       dueDate: string;
       installmentValue: string;
     };
-    placeholders: { product: string; operation: string; warehouse: string };
+    placeholders: { product: string; operation: string; warehouse: string; delivery: string };
+    /** Onda F8 (ESP-20): entrega futura e simples remessa na conferência. */
+    delivery: {
+      field: string;
+      futureDestination: string;
+      futureHint: string;
+      shipmentHint: string;
+      option: string;
+      proposed: string;
+      proposedHint: string;
+      balanceAria: string;
+      thisShipment: string;
+      openPanel: string;
+      launchedFuture: string;
+      launchedShipment: string;
+    };
     noOrder: string;
     orderOption: string;
     orderSuggested: string;
@@ -233,9 +253,15 @@ export interface ModuleReceivedDocuments {
       openOperation: string;
       uploadXml: string;
       chooseDocument: string;
+      /** Onda F8: devolução a partir da nota lançada (T-14). */
+      returnDocument: string;
     };
     confirmDialog: {
       title: string;
+      /** Onda F8: entrega futura (fica a receber; o título nasce agora) e remessa (baixa o saldo). */
+      futureOne: string;
+      futureMany: string;
+      shipment: string;
       stockOne: string;
       stockMany: string;
       expenseOne: string;

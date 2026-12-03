@@ -83,7 +83,8 @@ describe('lista (ESP-18)', () => {
     const uuids = result.rows.map((row) => row.uuid);
     expect(uuids).not.toContain('demo-rd-007');
     expect(uuids).not.toContain('demo-rd-011');
-    expect(result.counts).toMatchObject({ pending: 9, divergent: 3, launched: 1, ignored: 1, awaitingApproval: 0, all: 11 });
+    // Onda F8: mais 8 notas (012 a 019), 4 delas lançadas pela própria confirmação na carga da semente.
+    expect(result.counts).toMatchObject({ pending: 13, divergent: 3, launched: 5, ignored: 1, awaitingApproval: 0, all: 19 });
     expect(list({ view: 'divergent' }).rows.map((row) => row.uuid).sort()).toEqual(['demo-rd-002', 'demo-rd-004', 'demo-rd-006']);
     expect(list({ view: 'all', kind: 'nfse' }).rows.map((row) => row.uuid)).toEqual(['demo-rd-009']);
     expect(rowOf('demo-rd-001').order).toMatchObject({ code: '0031', relation: 'suggested' });
@@ -93,7 +94,7 @@ describe('lista (ESP-18)', () => {
 
   it('busca por número, fornecedor e chave', () => {
     expect(list({ view: 'all', search: '30118' }).rows.map((row) => row.uuid)).toEqual(['demo-rd-003']);
-    expect(list({ view: 'all', search: 'campo forte' }).rows).toHaveLength(2);
+    expect(list({ view: 'all', search: 'campo forte' }).rows).toHaveLength(4);
     const key = rowOf('demo-rd-001').access_key as string;
     expect(key).toHaveLength(44);
     expect(list({ view: 'all', search: key }).rows.map((row) => row.uuid)).toEqual(['demo-rd-001']);

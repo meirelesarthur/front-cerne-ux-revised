@@ -19,6 +19,7 @@ import {
 import type {
   EntryDocItem,
   EntryDocumentDetail,
+  EntryFutureDelivery,
   EntryOptions,
   EntryOrderLine,
   EntryOrderView,
@@ -26,6 +27,7 @@ import type {
 
 import { languageFiscalKit } from '@/constants/languages/languagePtBr/languageFiscalKit';
 import { languageFiscalOperations } from '@/constants/languages/languagePtBr/languageFiscalOperations';
+import { languageFutureDelivery } from '@/constants/languages/languagePtBr/languageFutureDelivery';
 import { languageReceivedDocuments } from '@/constants/languages/languagePtBr/languageReceivedDocuments';
 
 const TEXTS: EntryProblemTexts = {
@@ -33,6 +35,8 @@ const TEXTS: EntryProblemTexts = {
   fiscalOperations: languageFiscalOperations,
   apportionment: languageFiscalKit.apportionment.errors,
   money: (value) => `R$ ${value.toFixed(2)}`,
+  futureDelivery: { ...languageFutureDelivery.blocks, close: languageFutureDelivery.close.errors },
+  quantity: (value) => String(value),
 };
 
 const FARM = { uuid: 'farm-1', name: 'Fazenda Teste' };
@@ -296,5 +300,114 @@ describe('entryInvoiceCheck — conferência', () => {
     const draft = initialEntryDraft(detail, OPTIONS);
     const result = check(detail, { ...draft, items: draft.items.map((row) => ({ ...row, warehouse_uuid: null })) });
     expect(result.problems).toEqual([{ code: 'warehouse', count: 1, keys: ['i1'] }]);
+  });
+});
+
+// ---- onda F8 (03/12/2026): entrega futura e simples remessa (ESP-20) --------------------------------------------
+
+const F8_OPTIONS: EntryOptions = {
+  ...OPTIONS,
+  operations: [
+    ...OPTIONS.operations,
+    {
+      uuid: 'op-futura',
+      name: 'Compra para entrega futura',
+      type_name: 'Compra para entrega futura',
+      requires_order: false,
+      generates_financial: true,
+      moves_stock: false,
+      item_kind: 'produto',
+      accepted_product_types: ['insumo'],
+      delivery: 'future',
+    },
+    {
+      uuid: 'op-remessa',
+      name: 'Simples remessa recebida',
+      type_name: 'Simples remessa recebida',
+      requires_order: false,
+      generates_financial: false,
+      moves_stock: true,
+      item_kind: 'produto',
+      accepted_product_types: ['insumo'],
+      delivery: 'shipment',
+    },
+  ],
+};
+
+const SOY = { uuid: 'p-ureia', name: 'Ureia 46%' };
+const FUTURE: EntryFutureDelivery = {
+  uuid: 'fd-1',
+  label: 'NF-e 900 · Série 1',
+  document_uuid: 'd-900',
+  supplier_uuid: SUPPLIER.uuid,
+  issued_at: '2026-10-05',
+  status: 'open',
+  items: [{ key: 'i1', product: SOY.name, unit: 'SC', purchased: 100, received: 40 }],
+};
+
+const f8Detail = (cfop: string, quantity: number) =>
+  detailOf(
+    [item({ supplier_code: 'UR-46', description: 'UREIA 46% GRANULADA', cfop, unit: 'SC', quantity, unit_price: 0, total: 0 })],
+    { orders: [], suggested_order_uuid: null, memory: [{ supplier_code: 'UR-46', product: SOY, operation_uuid: null }] }
+  );
+
+const f8Check = (detail: EntryDocumentDetail, deliveries: EntryFutureDelivery[] = [FUTURE]) => {
+  const draft = initialEntryDraft(detail, F8_OPTIONS);
+  return entryCheck({
+    document: detail.document,
+    launched: false,
+    draft,
+    orders: detail.orders,
+    options: F8_OPTIONS,
+    shares: {},
+    deliveries,
+  });
+};
+
+describe('entryInvoiceCheck — entrega futura e simples remessa (F8)', () => {
+  it('sem linha de ordem, o CFOP sugere a Operação (x922 entrega futura; x116/x117 remessa; PF8-5)', () => {
+    const delivery = { future: 'op-futura', shipment: 'op-remessa' };
+    expect(suggestItemOperation({ cfop: '6922' }, SOY, null, null, delivery)).toEqual({ operation_uuid: 'op-futura', origin: 'cfop' });
+    expect(suggestItemOperation({ cfop: '5.117' }, SOY, null, null, delivery)).toEqual({ operation_uuid: 'op-remessa', origin: 'cfop' });
+    expect(suggestItemOperation({ cfop: '6116' }, SOY, null, 'op-compra', delivery)).toEqual({ operation_uuid: 'op-remessa', origin: 'cfop' });
+    expect(suggestItemOperation({ cfop: '5102' }, SOY, null, 'op-compra', delivery)).toEqual({ operation_uuid: 'op-compra', origin: 'memory' });
+  });
+
+  it('entrega futura não pede armazém, não entra no estoque agora e fica a receber', () => {
+    const detail = detailOf(
+      [item({ supplier_code: 'UR-46', description: 'UREIA 46% GRANULADA', cfop: '6922', unit: 'SC', quantity: 100, unit_price: 315, total: 31500 })],
+      { orders: [], suggested_order_uuid: null, memory: [{ supplier_code: 'UR-46', product: SOY, operation_uuid: null }] }
+    );
+    const result = f8Check(detail, []);
+    expect(result.items[0]).toMatchObject({ delivery: 'future', needs_warehouse: false });
+    expect(result.future_items.map((row) => row.key)).toEqual(['i1']);
+    expect(result.problems.map((problem) => problem.code)).not.toContain('warehouse');
+    expect(result.value).toBe(31500);
+  });
+
+  it('a remessa propõe a entrega futura mais antiga com saldo e baixa dela', () => {
+    const result = f8Check(f8Detail('6117', 40));
+    expect(result.items[0]).toMatchObject({ delivery: 'shipment', future_delivery_uuid: 'fd-1', future_delivery_proposed: true });
+    expect(result.shipments).toEqual([{ key: 'i1', delivery_uuid: 'fd-1', item_key: 'i1', quantity: 40 }]);
+    expect(result.problems.map((problem) => problem.code)).not.toContain('shipment');
+  });
+
+  it('remessa acima do saldo é bloqueada com a frase do saldo; o saldo nunca fica negativo', () => {
+    const result = f8Check(f8Detail('6117', 70));
+    const problem = result.problems.find((candidate) => candidate.code === 'shipment');
+    expect(problem).toBeDefined();
+    expect(result.shipments).toEqual([]);
+    expect(entryProblemText(problem as NonNullable<typeof problem>, TEXTS).reason).toBe(
+      'A remessa de 70 SC de Ureia 46% passa do saldo de 60 SC da NF-e 900 · Série 1.'
+    );
+  });
+
+  it('remessa sem entrega futura com saldo é bloqueada', () => {
+    const result = f8Check(f8Detail('6117', 10), [{ ...FUTURE, status: 'closed' }]);
+    const problem = result.problems.find((candidate) => candidate.code === 'shipment');
+    expect(entryProblemText(problem as NonNullable<typeof problem>, TEXTS).reason).toBe(
+      'Não há entrega futura com saldo de Ureia 46% deste fornecedor.'
+    );
+    expect(result.items[0].future_delivery_uuid).toBeNull();
   });
 });

@@ -1,0 +1,182 @@
+// Devolução a partir do documento no simulador (onda F8 da fila fiscal, 03/12/2026; não portar): ESP-16, com a
+// nota de entrada e a NF-e emitida como origem, a mesma frase da tela (`returnBalance`) e o envio da F6. Fictício.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { languageFiscalReturn as PT } from '@/constants/languages/languagePtBr/languageFiscalReturn';
+import { languageNfeEmission } from '@/constants/languages/languagePtBr/languageNfeEmission';
+
+import type { NfeDetail, NfeRow } from '@/pages/Fiscal/prototype/nfeService';
+import type { ReceivedDocumentRow, ReceivedList } from '@/pages/Fiscal/prototype/receivedDocumentsService';
+import type { ReturnSource, ReturnView } from '@/pages/Fiscal/prototype/returnService';
+
+import type { MockRequest, MockResult, MockRoute } from '../index';
+
+vi.mock('@/config/v2/fiscalPrototype', () => ({ FISCAL_PROTOTYPE: true }));
+
+type ReturnsModule = typeof import('./returnsDemo');
+type DocsModule = typeof import('./receivedDocumentsDemo');
+type NfeModule = typeof import('./nfeDemo');
+let returns: ReturnsModule;
+let docs: DocsModule;
+let nfe: NfeModule;
+
+beforeEach(async () => {
+  vi.resetModules();
+  docs = await import('./receivedDocumentsDemo');
+  nfe = await import('./nfeDemo');
+  returns = await import('./returnsDemo');
+});
+
+function callOn(routes: MockRoute[], method: MockRequest['method'], path: string, body: unknown = null, params: Record<string, unknown> = {}): MockResult {
+  const route = routes.find((candidate) => candidate.method === method && candidate.pattern.test(path));
+  if (!route) throw new Error(`sem rota ${method} ${path}`);
+  return route.handler({ method, path, params, body, match: path.match(route.pattern) as RegExpMatchArray, header: () => undefined });
+}
+
+const author = { name: 'Helena Prado' };
+const source = (kind: 'entry' | 'sale', uuid: string) =>
+  callOn(returns.returnsDemoRoutes, 'get', '/prototype/returns/source', null, { kind, uuid }).body as ReturnSource;
+const emit = (body: Record<string, unknown>) => callOn(returns.returnsDemoRoutes, 'post', '/prototype/returns', { author, ...body });
+const view = (uuid: string) => callOn(returns.returnsDemoRoutes, 'get', `/prototype/returns/${uuid}`).body as ReturnView;
+const cancel = (uuid: string, reason: string) =>
+  callOn(returns.returnsDemoRoutes, 'post', `/prototype/returns/${uuid}/cancel`, { reason, author });
+const docRow = (uuid: string) =>
+  (callOn(docs.receivedDocumentsDemoRoutes, 'get', '/prototype/received-documents', null, { view: 'all' }).body as ReceivedList).rows.find(
+    (row) => row.uuid === uuid
+  ) as ReceivedDocumentRow;
+const nfeRows = () => callOn(nfe.nfeDemoRoutes, 'get', '/prototype/nfe', null, { per_page: 100 }).body as NfeRow[];
+const nfeByNumber = (number: number) => nfeRows().find((row) => row.number === number && !row.return_path) as NfeRow;
+const nfeDetail = (uuid: string) => callOn(nfe.nfeDemoRoutes, 'get', `/prototype/nfe/${uuid}`).body as NfeDetail;
+
+/** A devolução de compra pronta: 10 das 50 unidades do herbicida da NF-e 30144. */
+function entryReturn(quantity: number, extra: Record<string, unknown> = {}) {
+  const src = source('entry', 'demo-rd-012');
+  return emit({
+    kind: 'entry',
+    source_uuid: 'demo-rd-012',
+    operation_uuid: src.default_operation_uuid,
+    quantities: { i1: quantity },
+    partner_uuid: src.source.partner.uuid,
+    partner_reason: '',
+    can_change_partner: false,
+    reason: 'Produto entregue em excesso.',
+    notes: '',
+    freight: 'issuer',
+    ...extra,
+  });
+}
+
+describe('devolução de compra (ESP-16)', () => {
+  it('a origem traz o saldo, só as Operações que desfazem e o emissor da fazenda', () => {
+    const src = source('entry', 'demo-rd-012');
+    expect(src.source).toMatchObject({ label: 'NF-e 30144 · Série 1', state: 'active', partner: { name: 'Campo Forte Fertilizantes', uf: 'GO' } });
+    expect(src.items[0]).toMatchObject({ description: 'Herbicida pré-emergente', quantity: 50, returned: 0, unit: 'UN' });
+    expect(src.operations.length).toBeGreaterThan(0);
+    expect(src.operations.every((operation) => /devolu/i.test(operation.name))).toBe(true);
+    expect(src.operations.find((operation) => operation.uuid === src.default_operation_uuid)?.cfop).toMatch(/^52/);
+    expect(src.issuer).toMatchObject({ uf: 'GO', environment: 'homologacao' });
+    expect(docRow('demo-rd-012').returnable).toBe(true);
+    // A entrega futura e a remessa não têm devolução pelo Tipo.
+    expect(docRow('demo-rd-013').returnable).toBe(false);
+    expect(docRow('demo-rd-014').returnable).toBe(false);
+  });
+
+  it('devolve 10 das 50 com os impostos na proporção e o envio da F6', () => {
+    const created = entryReturn(10).body as ReturnView;
+    expect(created).toMatchObject({ status: 'processing', transmission: 'sending' });
+    expect(created.totals).toEqual({ products: 12400, icms: 868, ipi: 620, pis: 204.6, cofins: 942.4, total: 13020 });
+    returns.finishReturnsDemoTransmissions();
+    expect(view(created.uuid)).toMatchObject({ status: 'authorized', authorization: { environment: 'homologacao' } });
+    const src = source('entry', 'demo-rd-012');
+    expect(src.items[0]).toMatchObject({ returned: 10 });
+    expect(src.returns.map((item) => item.uuid)).toEqual([created.uuid]);
+    // Entra na lista de NF-e e abre na tela da devolução.
+    expect(nfeRows().find((row) => row.uuid === created.uuid)?.return_path).toBe('/administrativo/doc-fiscal/demo-rd-012/devolver');
+  });
+
+  it('acima do saldo é recusada com a frase da tela', () => {
+    entryReturn(10);
+    returns.finishReturnsDemoTransmissions();
+    expect(entryReturn(45).message).toBe(
+      PT.blocks.overBalance.reason.replace('{item}', 'Herbicida pré-emergente').replace('{balance}', '40').replace('{unit}', 'UN')
+    );
+  });
+
+  it('cancelar a devolução devolve o saldo; tudo devolvido, a nota deixa de oferecer "Devolver"', () => {
+    const created = entryReturn(50).body as ReturnView;
+    expect(cancel(created.uuid, 'Erro de digitação.').message).toBe(PT.errors.notAuthorized);
+    returns.finishReturnsDemoTransmissions();
+    expect(docRow('demo-rd-012').returnable).toBe(false);
+    expect(entryReturn(1).message).toBe(PT.blocks.exhausted.reason);
+    expect(cancel(created.uuid, 'curto').message).toBe(languageNfeEmission.events.errors.reasonMin.replace('{min}', '15'));
+    const cancelled = cancel(created.uuid, 'Devolução registrada em duplicidade.').body as ReturnView;
+    expect(cancelled).toMatchObject({ status: 'cancelled', cancellation: { by: author.name } });
+    expect(source('entry', 'demo-rd-012').items[0].returned).toBe(0);
+    expect(docRow('demo-rd-012').returnable).toBe(true);
+  });
+
+  it('troca de parceiro só com permissão e motivo; Operação que não desfaz é recusada', () => {
+    expect(entryReturn(5, { partner_uuid: 'demo-prov-agrovale' }).message).toBe(PT.blocks.partnerPermission.reason);
+    expect(entryReturn(5, { partner_uuid: 'demo-prov-agrovale', can_change_partner: true }).message).toBe(
+      PT.blocks.partnerReason.reason
+    );
+    const moved = entryReturn(5, {
+      partner_uuid: 'demo-prov-agrovale',
+      can_change_partner: true,
+      partner_reason: 'A devolução vai para a revenda que intermediou.',
+    }).body as ReturnView;
+    expect(moved).toMatchObject({ partner: { name: 'AgroVale Distribuidora' }, partner_reason: expect.stringContaining('revenda') });
+    expect(entryReturn(5, { operation_uuid: 'demo-op-003' }).message).toMatch(/não desfaz/);
+    expect(entryReturn(5, { reason: '' }).message).toBe(PT.blocks.reason.reason);
+  });
+});
+
+describe('devolução de venda (ESP-16)', () => {
+  it('a NF-e 1247 autorizada oferece "Devolver"; a 1245 cancelada, não', () => {
+    const authorized = nfeByNumber(1247);
+    const cancelled = nfeByNumber(1245);
+    expect(nfeDetail(authorized.uuid).returnable).toBe(true);
+    expect(nfeDetail(cancelled.uuid).returnable).toBe(false);
+    const src = source('sale', cancelled.uuid);
+    expect(src.source.state).toBe('cancelled');
+    expect(
+      emit({
+        kind: 'sale',
+        source_uuid: cancelled.uuid,
+        operation_uuid: src.operations[0]?.uuid ?? null,
+        quantities: { [src.items[0].key]: 100 },
+        partner_uuid: src.source.partner.uuid,
+        partner_reason: '',
+        can_change_partner: false,
+        reason: 'Teste.',
+        notes: '',
+        freight: 'none',
+      }).message
+    ).toBe(PT.blocks.cancelled.reason);
+  });
+
+  it('devolve parte da venda com a Operação de devolução de venda e o CFOP de entrada', () => {
+    const authorized = nfeByNumber(1247);
+    const src = source('sale', authorized.uuid);
+    expect(src.source).toMatchObject({ state: 'active', partner: { uf: 'GO' } });
+    expect(src.operations.length).toBeGreaterThan(0);
+    const operation = src.operations[0];
+    expect(operation.cfop).toMatch(/^2/);
+    const created = emit({
+      kind: 'sale',
+      source_uuid: authorized.uuid,
+      operation_uuid: operation.uuid,
+      quantities: { [src.items[0].key]: 5000 },
+      partner_uuid: src.source.partner.uuid,
+      partner_reason: '',
+      can_change_partner: false,
+      reason: 'Carga recusada por umidade.',
+      notes: '',
+      freight: 'recipient',
+    }).body as ReturnView;
+    expect(created.number).toBe(1249);
+    expect(created.lines[0]).toMatchObject({ quantity: 5000, value: 10900 });
+    returns.finishReturnsDemoTransmissions();
+    expect(source('sale', authorized.uuid).items[0].returned).toBe(5000);
+  });
+});

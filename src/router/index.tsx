@@ -38,6 +38,7 @@ import {
   SERVICE_TYPES_ROUTE,
   SERVICES_ROUTE,
 } from '@/pages/CadastrosBase/TiposServico/serviceTypeRoutes';
+import { ENTRY_RETURN_ROUTE, SALE_RETURN_ROUTE } from '@/pages/Fiscal/prototype/returnRules';
 import { SERVICE_ORDERS_ENABLED } from '@/config/v2/serviceOrdersFeature';
 import {
   PURCHASE_ORDER_PERMISSIONS,
@@ -1329,6 +1330,12 @@ const NfePrototypePage = lazy(() => import('@/pages/Fiscal/NfeEmitidas/prototype
 // Recebidas" e o favorito de DFe abrem a mesma lista (D-14); a nota com o XML já lido segue na de produção.
 const ReceivedDocumentsPrototypeList = lazy(() => import('@/pages/Fiscal/Dfe/prototype/ReceivedDocumentsList'));
 const EntryInvoicePrototypePage = lazy(() => import('@/pages/Invoices/prototype/EntryInvoicePage'));
+// Protótipo fiscal (onda F8, 03/12/2026; não portar): devolução a partir do documento (T-14, ESP-16), sem item de
+// menu, e o saldo de entrega futura (T-27, ESP-20) em Administrativo › Estoque, atrás de `FISCAL_PROTOTYPE`.
+const ReturnFromDocumentPrototypePage = lazy(() => import('@/pages/Fiscal/Devolucao/prototype/ReturnFromDocumentPage'));
+const FutureDeliveryPrototypePage = lazy(() => import('@/pages/Fiscal/EntregaFutura/prototype/FutureDeliveryPage'));
+/** O mesmo `FUTURE_DELIVERY_ROUTE` de `futureDeliveryService.ts` (aqui sem importar o cliente HTTP). */
+const FUTURE_DELIVERY_ROUTE = '/administrativo/entrega-futura';
 
 // ---- Privado: Cadastros Base — Armazéns (Warehouses) ----
 // ---- Privado: Doc. Fiscal/Entrada (Invoice, domínio PRÓPRIO — sub-rota
@@ -6650,6 +6657,29 @@ export function AppRoutes() {
             </RequirePermission>
           }
         />
+        {/* Protótipo fiscal (onda F8, 03/12/2026; não portar): devolução de compra a partir da nota de entrada (T-14,
+            ESP-16) e o saldo de entrega futura (T-27, ESP-20). Quem só consulta abre em leitura; a tela decide o
+            que pode emitir, cancelar ou encerrar. */}
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path={ENTRY_RETURN_ROUTE}
+            element={
+              <RequirePermission anyOf={['nfe_view', 'invoices_view']}>
+                {lazyRoute(ReturnFromDocumentPrototypePage)}
+              </RequirePermission>
+            }
+          />
+        )}
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path={FUTURE_DELIVERY_ROUTE}
+            element={
+              <RequirePermission permission="invoices_view">
+                {lazyRoute(FutureDeliveryPrototypePage)}
+              </RequirePermission>
+            }
+          />
+        )}
         <Route
           path="/administrativo/doc-fiscal/:invoiceId/visualizar"
           element={
@@ -8474,6 +8504,17 @@ export function AppRoutes() {
             <RequirePermission permission="nfe_view">{lazyRoute(NfeDetalhe)}</RequirePermission>
           }
         />
+        {/* Protótipo fiscal (onda F8, 03/12/2026; não portar): devolução de venda a partir da NF-e emitida (T-14). */}
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path={SALE_RETURN_ROUTE}
+            element={
+              <RequirePermission permission="nfe_view">
+                {lazyRoute(ReturnFromDocumentPrototypePage)}
+              </RequirePermission>
+            }
+          />
+        )}
         {/* Protótipo fiscal (onda F6): a nota abre em leitura para quem só consulta (`nfe_view`); a edição
             continua exigindo `nfe_edit` dentro da tela, e a nota que não é do protótipo exige `nfe_edit` como hoje. */}
         <Route

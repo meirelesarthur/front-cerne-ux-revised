@@ -150,6 +150,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
     goToField: 'Ir al campo',
     fixAtOrigin: 'Corregir en el origen',
     completeProduct: 'Completar producto',
+    returnNote: 'Devolver',
     openOperation: 'Abrir la Operación',
     danfe: 'DANFE',
     xml: 'XML',
@@ -301,6 +302,8 @@ export const languageNfeEmission: ModuleNfeEmission = {
     savedToast: 'Borrador guardado',
     createdToast: 'Factura creada',
     duplicatedToast: 'Factura duplicada. Revísela y emita.',
+    reference: 'Factura de origen',
+    ipi: 'IPI',
   },
   rejection: {
     title: 'La SEFAZ rechazó la factura',

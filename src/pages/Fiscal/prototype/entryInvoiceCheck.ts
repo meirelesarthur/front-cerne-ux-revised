@@ -12,8 +12,14 @@
 //   - destino pelo tipo do produto e quando entra no custo (`invoiceItemDestination`; ESP-34, regras 1 a 3);
 //   - parcelas e rateio herdados e revisáveis (`entryInvoiceFinance`; ESP-19, regra 8; ESP-30, regra 6);
 //   - o que impede confirmar (C-16), na ordem: documento já lançado, fornecedor, ordem cancelada, nota repetida,
-//     ordem exigida pela Operação (ESP-08, aceite 12), produto, Operação, tipo de produto aceito, divergência sem
-//     decisão, ajuste pedido, nada entra, armazém, parcelas e rateio.
+//     ordem exigida pela Operação (ESP-08, aceite 12), produto, Operação, tipo de produto aceito, remessa sem
+//     entrega futura ou acima do saldo, divergência sem decisão, ajuste pedido, nada entra, armazém, parcelas e
+//     rateio.
+//   - Onda F8 (03/12/2026; ESP-20): a Operação diz o efeito. Entrega futura gera o título e não mexe no estoque (sem
+//     armazém; o valor fica a receber); simples remessa entra no estoque e não gera título, vinculada à entrega
+//     futura proposta (a mais antiga com saldo do mesmo fornecedor e produto) pela regra pura
+//     `utils/futureDeliveryBalance.ts`; o saldo nunca fica negativo. A Operação é sugerida pelo CFOP do documento
+//     (x922 entrega futura; x116 e x117 simples remessa; premissa PF8-5) quando não há linha de ordem.
 // -----------------------------------------------------------------------------
 
 import {
@@ -45,6 +51,14 @@ import {
   missingWarehouses,
 } from '@/utils/invoiceItemDestination';
 import {
+  type FutureDeliveryProblemTexts,
+  proposeFutureDelivery,
+  shipmentCheck,
+  type ShipmentProblem,
+  shipmentProblemText,
+  type ShipmentReceive,
+} from '@/utils/futureDeliveryBalance';
+import {
   DESCRIPTION_SUGGESTION_MIN,
   descriptionSimilarity,
   normalizeSupplierCode,
@@ -70,6 +84,7 @@ import type {
   EntryDocumentDetail,
   EntryDraft,
   EntryDraftItem,
+  EntryFutureDelivery,
   EntryMemoryHit,
   EntryOperationOption,
   EntryOptions,
@@ -95,6 +110,18 @@ export const sameProductName = (a: string | null | undefined, b: string | null |
 
 /** CFOP de bonificação, doação ou brinde (x910): o item casa com a linha de bonificação da ordem. */
 export const isBonusCfop = (cfop: string | null | undefined) => !!cfop && /910$/.test(cfop.replace(/\D/g, ''));
+
+/** Onda F8: CFOP da compra para entrega futura (x922) e da simples remessa (x116, x117), do lado de quem vende. */
+export const isFutureDeliveryCfop = (cfop: string | null | undefined) => !!cfop && /922$/.test(cfop.replace(/\D/g, ''));
+export const isShipmentCfop = (cfop: string | null | undefined) => !!cfop && /11[67]$/.test(cfop.replace(/\D/g, ''));
+
+/** Onda F8: a primeira Operação de entrega futura e a de simples remessa das opções (sugestão pelo CFOP). */
+export function deliveryOperations(operations: readonly EntryOperationOption[]): { future: string | null; shipment: string | null } {
+  return {
+    future: operations.find((operation) => operation.delivery === 'future')?.uuid ?? null,
+    shipment: operations.find((operation) => operation.delivery === 'shipment')?.uuid ?? null,
+  };
+}
 
 export function memoryHit(memory: readonly EntryMemoryHit[], supplierCode: string): EntryMemoryHit | null {
   const code = normalizeSupplierCode(supplierCode);
@@ -139,8 +166,9 @@ export function suggestItemOperation(
   item: Pick<EntryDocItem, 'cfop'>,
   product: EntryProductRef | null,
   order: EntryOrderView | null,
-  memoryOperation: string | null
-): { operation_uuid: string | null; origin: 'order' | 'memory' | null } {
+  memoryOperation: string | null,
+  delivery: { future: string | null; shipment: string | null } = { future: null, shipment: null }
+): { operation_uuid: string | null; origin: 'order' | 'memory' | 'cfop' | null } {
   if (product && order) {
     const lines = order.lines.filter((line) => !line.cancelled && sameProductName(line.product, product.name));
     if (lines.length > 0) {
@@ -152,6 +180,9 @@ export function suggestItemOperation(
       if (line.operation_uuid) return { operation_uuid: line.operation_uuid, origin: 'order' };
     }
   }
+  // Onda F8: sem linha de ordem, o CFOP da entrega futura ou da simples remessa escolhe a Operação (PF8-5).
+  if (isFutureDeliveryCfop(item.cfop) && delivery.future) return { operation_uuid: delivery.future, origin: 'cfop' };
+  if (isShipmentCfop(item.cfop) && delivery.shipment) return { operation_uuid: delivery.shipment, origin: 'cfop' };
   return memoryOperation ? { operation_uuid: memoryOperation, origin: 'memory' } : { operation_uuid: null, origin: null };
 }
 
@@ -210,7 +241,7 @@ function itemDraftFor(
   options: EntryOptions,
   farmUuid: string | null
 ): EntryDraftItem {
-  const operation = suggestItemOperation(item, product, order, memory?.operation_uuid ?? null);
+  const operation = suggestItemOperation(item, product, order, memory?.operation_uuid ?? null, deliveryOperations(options.operations));
   const warehouse = defaultWarehouse(findProduct(options.products, product), farmUuid, options.warehouses);
   return {
     key: item.key,
@@ -254,7 +285,7 @@ export function withOrder(draft: EntryDraft, detail: EntryDocumentDetail, option
       const item = detail.document.items.find((candidate) => candidate.key === current.key);
       if (!item || current.operation_origin === 'changed') return { ...current, decision: null };
       const hit = memoryHit(detail.memory, item.supplier_code);
-      const operation = suggestItemOperation(item, current.product, order, hit?.operation_uuid ?? null);
+      const operation = suggestItemOperation(item, current.product, order, hit?.operation_uuid ?? null, deliveryOperations(options.operations));
       return { ...current, operation_uuid: operation.operation_uuid, operation_origin: operation.origin, decision: null };
     }),
     installments: null,
@@ -284,7 +315,7 @@ export function withProduct(
       const operation =
         current.operation_origin === 'changed'
           ? { operation_uuid: current.operation_uuid, origin: 'changed' as const }
-          : suggestItemOperation(item, product, order, hit?.operation_uuid ?? null);
+          : suggestItemOperation(item, product, order, hit?.operation_uuid ?? null, deliveryOperations(options.operations));
       const warehouse =
         current.warehouse_origin === 'changed'
           ? current.warehouse_uuid
@@ -317,6 +348,7 @@ export type EntryProblem =
   | { code: 'noProduct'; count: number }
   | { code: 'noOperation'; count: number }
   | { code: 'productType'; key: string; product: string; operation: EntryOperationOption }
+  | { code: 'shipment'; key: string; problem: ShipmentProblem }
   | { code: 'undecided'; count: number }
   | { code: 'adjust'; count: number }
   | { code: 'empty' }
@@ -340,6 +372,12 @@ export interface EntryCheckItem {
   /** Valor que vai para o financeiro (0 quando recusado ou bonificação). */
   value: number;
   type_refused: boolean;
+  /** Onda F8: efeito de entrega da Operação do item (entrega futura ou simples remessa). */
+  delivery: 'future' | 'shipment' | null;
+  /** Onda F8: a entrega futura da remessa (a escolhida ou a proposta); `null` fora da remessa ou sem nenhuma. */
+  future_delivery_uuid: string | null;
+  /** Onda F8: a entrega futura veio da proposta (não foi escolhida por quem confere). */
+  future_delivery_proposed: boolean;
 }
 
 export interface EntryCheck {
@@ -358,6 +396,10 @@ export interface EntryCheck {
   price_divergences: { line_uuid: string; invoice_price: number; diff_percent: number }[];
   /** Quanto baixa de cada linha da ordem. */
   receive: { line_uuid: string; quantity: number; unit_price: number }[];
+  /** Onda F8: quanto a remessa baixa de cada entrega futura. */
+  shipments: ShipmentReceive[];
+  /** Onda F8: itens que ficam a receber pela entrega futura que esta nota abre. */
+  future_items: EntryCheckItem[];
 }
 
 export interface EntryCheckInput {
@@ -368,6 +410,8 @@ export interface EntryCheckInput {
   options: EntryOptions;
   /** Rateio dos padrões por item (sem linha de ordem). */
   shares: Readonly<Record<string, readonly ApportionmentShare[]>>;
+  /** Onda F8: entregas futuras do fornecedor (para a simples remessa). */
+  deliveries?: readonly EntryFutureDelivery[];
 }
 
 const addDays = (ymd: string, days: number) => {
@@ -467,6 +511,14 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
     const value = row.enters && financial ? round2(doc.quantity * doc.unit_price) : 0;
     const typeRefused =
       !!product?.product_type && !!operation && !operation.accepted_product_types.includes(product.product_type);
+    // Onda F8: entrega futura não mexe no estoque agora (sem armazém); a remessa usa a entrega futura escolhida ou a
+    // proposta (a mais antiga com saldo do mesmo fornecedor e produto).
+    const delivery = operation?.delivery ?? null;
+    const chosen = itemDraft.future_delivery_uuid;
+    const proposed =
+      delivery === 'shipment' && chosen === undefined
+        ? proposeFutureDelivery(input.deliveries ?? [], document.supplier.uuid, itemDraft.product?.name ?? null)
+        : null;
     return {
       key: doc.key,
       doc,
@@ -477,12 +529,30 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
       row,
       destination,
       timing: itemCostTiming(destination),
-      needs_warehouse: destinationNeedsWarehouse(destination),
+      needs_warehouse: delivery !== 'future' && destinationNeedsWarehouse(destination),
       financial,
       value,
       type_refused: typeRefused,
+      delivery,
+      future_delivery_uuid: delivery === 'shipment' ? (chosen === undefined ? proposed : chosen) : null,
+      future_delivery_proposed: delivery === 'shipment' && chosen === undefined && !!proposed,
     };
   });
+
+  // Onda F8: a remessa precisa de entrega futura com saldo (ESP-20, regras 2, 3 e 7).
+  const shipping = shipmentCheck(
+    items
+      .filter((item) => item.row.enters && item.delivery === 'shipment')
+      .map((item) => ({
+        key: item.key,
+        product: item.draft.product?.name ?? null,
+        unit: item.doc.unit,
+        quantity: item.doc.quantity,
+        delivery_uuid: item.future_delivery_uuid,
+      })),
+    input.deliveries ?? [],
+    document.supplier.uuid
+  );
 
   const entering = items.filter((item) => item.row.enters);
   const totals = destinationTotals(entering.map((item) => ({ destination: item.destination, value: item.value })));
@@ -533,6 +603,10 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
   const refused = items.find((item) => item.row.enters && item.type_refused);
   if (refused?.operation && refused.product)
     problems.push({ code: 'productType', key: refused.key, product: refused.product.name, operation: refused.operation });
+  // Remessa sem produto fica no "falta o produto"; com produto, sem entrega futura ou acima do saldo, bloqueia.
+  shipping.problems
+    .filter((problem) => items.find((item) => item.key === problem.key)?.draft.product)
+    .forEach((problem) => problems.push({ code: 'shipment', key: problem.key, problem }));
   if (conference.undecided) problems.push({ code: 'undecided', count: conference.undecided });
   const adjust = conference.rows.filter((row) => row.decision === 'adjust').length;
   if (adjust) problems.push({ code: 'adjust', count: adjust });
@@ -542,7 +616,8 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
       key: item.key,
       destination: item.destination,
       warehouse_uuid: item.draft.warehouse_uuid,
-      enters: item.row.enters,
+      // Onda F8: a entrega futura não entra no estoque agora (o armazém é o da remessa).
+      enters: item.row.enters && item.delivery !== 'future',
     }))
   );
   if (missing.length) problems.push({ code: 'warehouse', count: missing.length, keys: missing });
@@ -579,6 +654,8 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
     receive: items
       .filter((item) => item.line && item.row.receive > 0)
       .map((item) => ({ line_uuid: item.line?.uuid as string, quantity: item.row.receive, unit_price: item.doc.unit_price })),
+    shipments: shipping.receive,
+    future_items: entering.filter((item) => item.delivery === 'future'),
   };
 }
 
@@ -589,6 +666,9 @@ export interface EntryProblemTexts {
   fiscalOperations: ProductFilterTexts;
   apportionment: ApportionmentProblemTexts;
   money: (value: number) => string;
+  /** Onda F8: a remessa sem entrega futura ou acima do saldo (`futureDelivery.blocks`). */
+  futureDelivery: FutureDeliveryProblemTexts;
+  quantity: (value: number) => string;
 }
 
 const fillText = (template: string, params: Record<string, string | number>) =>
@@ -626,6 +706,8 @@ export function entryProblemText(problem: EntryProblem, texts: EntryProblemTexts
         }),
         nextStep: B.productTypeNext,
       };
+    case 'shipment':
+      return shipmentProblemText(problem.problem, texts.futureDelivery, texts.quantity);
     case 'undecided':
       return { reason: countText(problem.count, B.undecided.reasonOne, B.undecided.reasonMany), nextStep: B.undecided.nextStep };
     case 'adjust':

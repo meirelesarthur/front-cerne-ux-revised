@@ -234,7 +234,7 @@ const TEMPLATES: DemoOperationTemplate[] = [
 function fromTemplate(
   n: number,
   templateNumber: number,
-  over: Partial<Pick<DemoOperation, 'name' | 'description' | 'is_enabled'>> = {}
+  over: Partial<Pick<DemoOperation, 'name' | 'description' | 'is_enabled' | 'requires_purchase_order'>> = {}
 ): DemoOperation {
   const template = TEMPLATES[templateNumber - 1];
   return {
@@ -244,7 +244,7 @@ function fromTemplate(
     is_enabled: over.is_enabled ?? true,
     operation_type_uuid: template.operation_type_uuid,
     financial_category_uuid: template.financial_category_uuid,
-    requires_purchase_order: template.requires_purchase_order,
+    requires_purchase_order: over.requires_purchase_order ?? template.requires_purchase_order,
     template_uuid: template.uuid,
   };
 }
@@ -272,7 +272,27 @@ const initialOperations = (): DemoOperation[] => [
   // Onda F5 (03/12/2026): as Operações parecidas (Venda de soja por estado, com a Venda de milho), o armazém e a
   // venda de imobilizado sem uso. Só com `FISCAL_PROTOTYPE`.
   ...(FISCAL_PROTOTYPE ? PACKAGE_EXTRA_OPERATIONS.map((o) => fromTemplate(o.n, o.template, o.name ? { name: o.name } : {})) : []),
+  // Onda F8 (03/12/2026): entrega futura e simples remessa na compra (ESP-20), devolução de venda (ESP-16) e a compra
+  // de defensivos no balcão (sem ordem) da nota que a devolução de compra usa. A entrega futura da revenda nasce sem
+  // ordem de compra (premissa PF8-6, em `entrega-futura.md`). Só com `FISCAL_PROTOTYPE`.
+  ...(FISCAL_PROTOTYPE
+    ? [
+        fromTemplate(21, 18, { requires_purchase_order: false }),
+        fromTemplate(22, 19),
+        fromTemplate(23, 20),
+        fromTemplate(24, 1, { name: 'Compra de defensivos no balcão', requires_purchase_order: false }),
+      ]
+    : []),
 ];
+
+/** Onda F8: as Operações da entrega futura, da simples remessa, da devolução de venda e da compra no balcão. */
+export const DEMO_F8_OPERATION = {
+  entregaFutura: operationUuid(21),
+  remessa: operationUuid(22),
+  devolucaoVenda: operationUuid(23),
+  defensivosBalcao: operationUuid(24),
+  devolucaoCompra: operationUuid(16),
+} as const;
 
 let operations: DemoOperation[] = initialOperations();
 

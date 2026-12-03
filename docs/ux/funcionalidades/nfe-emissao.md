@@ -7,7 +7,8 @@ Relacionados: [kit-fiscal.md](kit-fiscal.md) (C-06, `SidePanel`, C-01, C-05, C-0
 [emissores.md](emissores.md) (inutilização no emissor, nota de teste), [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)
 (CFOP, tributação e financeiro da Operação), [mensagens-da-nota.md](mensagens-da-nota.md) (mensagens por item),
 [regras-fiscais.md](regras-fiscais.md) (exceções), [produtos.md](produtos.md) (etapa Fiscal no painel lateral),
-[rateio-unico.md](rateio-unico.md) (C-18), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F6)
+[rateio-unico.md](rateio-unico.md) (C-18), [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md)
+("Devolver" e a emissão da devolução), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (ondas F6 e F8)
 
 > Fontes (fora deste repositório): Doc. 2 v1.6, T-10 e T-11; ESP-15 (regras 1 a 13, aceites 1 a 9); ESP-17 (regras 1
 > a 9, aceites 1 a 5); ESP-09 aceites 1, 3 e 5; ESP-04 aceite 1; ESP-02 aceites 1 e 4; ESP-12 aceites 5 e 6; ESP-07
@@ -22,7 +23,8 @@ a nota que não é do protótipo continuam na nota de produção (ESP-15, "Não 
 **Emissão (ESP-15)**
 
 - A nota começa por "O que você vai fazer?": a Operação é escolhida pela intenção ou pela busca (C-11), entre as de
-  saída ativas (devolução é da F8). Direção e finalidade vêm dela; o campo de direção não existe (regra 1).
+  saída ativas (a devolução começa pelo "Devolver" da nota de origem, F8). Direção e finalidade vêm dela; o campo de
+  direção não existe (regra 1).
 - O destino sai da UF do cliente comparada com a do emissor (dentro do estado, outro estado, exportação) e o CFOP vem da
   Operação para esse destino, com a descrição: a pessoa não escolhe CFOP (regra 2; aceite 1; H-01). Cenário que o
   Cerne não emite bloqueia já no rascunho, com o motivo e o caminho (C-16).
@@ -89,6 +91,16 @@ a nota que não é do protótipo continuam na nota de produção (ESP-15, "Não 
   clique na aba "Eventos e comprovantes" da nota, e o da inutilização na lista do emissor (regra 7; aceite 4).
 - Nenhum prazo nem condição legal na tela: quem recusa fora do prazo é a SEFAZ, e a recusa aparece como veio (regra 8;
   aceite 5).
+
+**Devolução a partir da NF-e (onda F8, 03/12/2026; ESP-16)** — detalhe e premissas em
+[devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md).
+
+- A nota autorizada cuja Operação tem devolução e que ainda tem saldo mostra "Devolver" no rodapé, só para quem emite
+  (`nfe_create`, PF8-1); a cancelada não mostra (ESP-16, aceite 6).
+- A devolução usa a emissão desta tela: o resumo de "Conferir e emitir" traz a nota de origem e, quando há, o IPI; a
+  base do ICMS só aparece quando a nota a tem.
+- A devolução emitida entra na lista com a Operação de devolução; a linha abre a tela da devolução, sem duplicar, DANFE
+  e XML.
 
 **Termos (ESP-07, aceite 1)**
 
@@ -159,6 +171,13 @@ produção. Nenhum item novo no menu.
   nos 3 índices e em `@types/language/index.d.ts`), com singular e plural ("1 pendência", "N pendências"; "1 parcela",
   "N parcelas"; "1 item muda", "N itens mudam").
 
+**Onda F8 (03/12/2026; não portar):** `NfePage.tsx` ("Devolver" no rodapé da autorizada com saldo), `NfeList.tsx` (a
+linha da devolução abre a devolução, sem duplicar nem arquivos), `NfeEmitDialog.tsx` (`reference` e `ipi` no resumo;
+`icms_base` opcional), `nfeService.ts` (`returnable` e `return_path`), `nfeDemo.ts` ("Devolver" pela Operação que
+desfaz e pelo saldo; devoluções na lista; a 1247 com saldo, a 1245 cancelada sem "Devolver"); textos
+`nfeEmission` "Devolver", "Nota de origem" e "IPI" (3 idiomas e tipo). A tela da devolução está em
+[devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md).
+
 ## Como validar
 
 `yarn dev` com `VITE_DEV_MOCKS=true`; login `faturista@cerne-demo.test` ou `responsavel.fiscal@cerne-demo.test`
@@ -184,6 +203,9 @@ produção. Nenhum item novo no menu.
    1246 autorizada; uma faixa livre passa pela confirmação reforçada e aparece no emissor com o comprovante.
 10. Com `contador@cerne-demo.test`: lista sem "Nova nota" e sem "Inutilizar numeração"; nota em leitura.
 11. Com `VITE_FISCAL_PROTOTYPE=false`: lista, nova nota e edição de produção.
+12. (F8) A 1247 autorizada: "Devolver" abre a devolução de venda; a 1245 cancelada não tem "Devolver"; com
+    `contador@cerne-demo.test`, a 1247 sem "Devolver". Uma devolução emitida aparece na lista e abre a devolução.
+    Roteiro completo em [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md).
 
 Testes: `npx vitest run src/mocks/dev-api/handlers/nfeDemo.test.ts src/utils/nfePreValidation.test.ts
 src/utils/nfeFinancialEffect.test.ts src/utils/voidNumberingRange.test.ts src/utils/fiscalValueOverride.test.ts
@@ -195,13 +217,15 @@ Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 10 (no 9
 usados e a inutilização de 1250 a 1251 no emissor). A 768 px, com o menu principal recolhido, a nota cabe sem rolagem
 lateral; com os dois menus abertos, a área útil fica com cerca de 250 px e as abas se encostam (o mesmo acontece no
 detalhe do emissor da F4). Não conferidos no navegador: os downloads de DANFE, XML e comprovantes (provados pelos
-testes do simulador) e o passo 11 (flag desligada, só pelo código e pelo `nfe-create-route.test.tsx`).
+testes do simulador) e o passo 11 (flag desligada, só pelo código e pelo `nfe-create-route.test.tsx`). Passo 12
+conferido no navegador em 03/12/2026 (1366 px).
 
 ## A fazer
 
 - [ ] **Front (kit):** abas que rolam na horizontal em tela estreita (recipe de `Tabs`), para a nota e o emissor com
   os dois menus abertos a 768 px.
-- [ ] **Front (F8):** "Devolver" a partir da NF-e emitida, pela emissão desta tela.
+- [x] **Front (F8, 03/12/2026):** "Devolver" a partir da NF-e emitida, pela emissão desta tela (detalhe em
+  [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md)).
 - [ ] **Front (F10):** permissões por tarefa no lugar de `issue_edit` e `natop_edit` (PF6-1, PF6-2).
 - [ ] **Backend:** emissão com a ordem da tributação e a origem de cada valor, pré-validação igual à da transmissão,
   rejeição explicada, eventos e inutilização (rota nova), DANFE, XML e comprovantes, título a receber com o rateio na
@@ -217,3 +241,4 @@ testes do simulador) e o passo 11 (flag desligada, só pelo código e pelo `nfe-
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F6 fiscal) | Doc novo: NFe Emitidas no protótipo (lista, nota por intenção, pré-validação C-06, painel lateral, emissão na tela, rejeição e SEFAZ fora do ar, rascunho e duplicar, valor alterado com motivo, financeiro e rateio, C-09), eventos (cancelar, carta de correção) e inutilização na lista e no emissor, simulador e premissas PF6-1 a PF6-12 |
+| 03/12/2026 | (commit da onda F8 fiscal) | "Devolver" na NF-e autorizada com saldo (não na cancelada; não para o Contador); devolução na lista abrindo a tela da devolução; resumo da emissão com a nota de origem e o IPI; caixa da F8 marcada em "A fazer" |

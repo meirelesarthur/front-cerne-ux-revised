@@ -6,6 +6,8 @@
 // vinculada na nota de entrada (F7a); devolução e entrega futura nas ondas seguintes. Portável.
 //
 // Estados: com saldo, saldo parcial, saldo zero (selo), tudo zerado (C-16 abaixo), sem itens (só o cabeçalho).
+// Onda F8 (03/12/2026): coluna opcional de entrada (`entry`) à direita do saldo — a tela põe ali o que vai movimentar
+// (ex.: a quantidade a devolver) e recebe o saldo calculado aqui, para limitar o campo. A conferência continua da tela.
 
 import type { ReactNode } from 'react';
 
@@ -38,6 +40,8 @@ export interface ItemBalanceProps {
   blockedNotice?: Omit<BlockNoticeProps, 'tone' | 'children'>;
   /** Formato da quantidade (padrão: até 3 casas, pt-BR). */
   formatQuantity?: (value: number) => string;
+  /** Coluna de entrada à direita do saldo (ex.: "Devolver"); recebe a linha e o saldo calculado pela peça. */
+  entry?: { header: string; render: (row: ItemBalanceRow, balance: number) => ReactNode; minWidth?: string };
 }
 
 const round3 = (value: number) => Math.round((Number(value) || 0) * 1000) / 1000;
@@ -54,7 +58,7 @@ export function itemBalanceExhausted(rows: Pick<ItemBalanceRow, 'original' | 'mo
 
 const defaultQuantity = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
-export function ItemBalance({ rows, ariaLabel, labels, blockedNotice, formatQuantity = defaultQuantity }: ItemBalanceProps) {
+export function ItemBalance({ rows, ariaLabel, labels, blockedNotice, formatQuantity = defaultQuantity, entry }: ItemBalanceProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.itemBalance;
   const columnLabels = { ...text.columns, ...labels };
@@ -63,6 +67,7 @@ export function ItemBalance({ rows, ariaLabel, labels, blockedNotice, formatQuan
     { key: 'original', header: columnLabels.original, align: 'right' },
     { key: 'moved', header: columnLabels.moved, align: 'right' },
     { key: 'balance', header: columnLabels.balance, align: 'right' },
+    ...(entry ? [{ key: 'entry', header: entry.header, align: 'right' as const, minWidth: entry.minWidth ?? '160px' }] : []),
   ];
   const withUnit = (value: number, unit?: string) => (unit ? `${formatQuantity(value)} ${unit}` : formatQuantity(value));
   const exhausted = itemBalanceExhausted(rows);
@@ -99,6 +104,7 @@ export function ItemBalance({ rows, ariaLabel, labels, blockedNotice, formatQuan
                     <Badge label={text.zero} variant="neutral" />
                   </Flex>
                 ),
+              ...(entry ? { entry: entry.render(row, balance) } : {}),
             },
           };
         })}

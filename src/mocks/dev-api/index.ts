@@ -28,6 +28,7 @@ import { purchaseOrderDemoRoutes } from './handlers/purchaseOrdersDemo';
 import { referenceRoutes } from './handlers/reference';
 import { serviceTypesApiReadRoutes, serviceTypesDemoRoutes } from './handlers/serviceTypesDemo';
 import { fiscalOperationsDemoRoutes } from './handlers/fiscalOperationsDemo';
+import { futureDeliveryDemoRoutes } from './handlers/futureDeliveryDemo';
 import { issuersDemoRoutes } from './handlers/issuersDemo';
 import { nfeDemoRoutes } from './handlers/nfeDemo';
 import { noteMessagesDemoRoutes } from './handlers/noteMessagesDemo';
@@ -36,6 +37,7 @@ import { payablesDemoRoutes } from './handlers/payablesDemo';
 import { productFiscalDemoRoutes } from './handlers/productFiscalDemo';
 import { receivedDocumentsDemoRoutes } from './handlers/receivedDocumentsDemo';
 import { requisitionsDemoRoutes } from './handlers/requisitionsDemo';
+import { returnsDemoRoutes } from './handlers/returnsDemo';
 import { taxExceptionsDemoRoutes } from './handlers/taxExceptionsDemo';
 import { loadSynthetic, syntheticHandle } from './synthetic';
 
@@ -123,6 +125,10 @@ const routes: MockRoute[] = [
   // Saída com o centro de custo obrigatório (ESP-34); com a flag, `/requisitions` sai do mock sintético.
   ...(FISCAL_PROTOTYPE ? payablesDemoRoutes : []),
   ...(FISCAL_PROTOTYPE ? requisitionsDemoRoutes : []),
+  // Protótipo fiscal (onda F8, 03/12/2026; não portar): devolução a partir do documento (T-14, ESP-16) e saldo de
+  // entrega futura (T-27, ESP-20).
+  ...(FISCAL_PROTOTYPE ? returnsDemoRoutes : []),
+  ...(FISCAL_PROTOTYPE ? futureDeliveryDemoRoutes : []),
   ...farmRoutes,
   ...referenceRoutes,
 ];

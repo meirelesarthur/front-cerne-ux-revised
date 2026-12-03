@@ -238,6 +238,11 @@ export const OPERATION_FISCAL_SEED: Record<number, OperationFiscalSeed> = {
   18: { usage_90d: 6, draft_invoices: 0 },
   19: { usage_90d: 2, draft_invoices: 0 },
   20: { usage_90d: 0, draft_invoices: 0 },
+  // Onda F8 (só com `FISCAL_PROTOTYPE`): as notas lançadas da semente (entrega futura NF-e 8801, remessa NF-e 8834,
+  // defensivos NF-e 30144); a devolução de venda (op 23) ainda sem nota.
+  21: { usage_90d: 1, draft_invoices: 0 },
+  22: { usage_90d: 1, draft_invoices: 0 },
+  24: { usage_90d: 1, draft_invoices: 0 },
 };
 
 /** Operações que a F5 acrescenta (só com `FISCAL_PROTOTYPE`): número, modelo e nome de exibição. */

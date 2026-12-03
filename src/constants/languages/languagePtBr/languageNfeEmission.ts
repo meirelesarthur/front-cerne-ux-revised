@@ -143,6 +143,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
     goToField: 'Ir para o campo',
     fixAtOrigin: 'Corrigir na origem',
     completeProduct: 'Completar produto',
+    returnNote: 'Devolver',
     openOperation: 'Abrir a Operação',
     danfe: 'DANFE',
     xml: 'XML',
@@ -293,6 +294,8 @@ export const languageNfeEmission: ModuleNfeEmission = {
     savedToast: 'Rascunho salvo',
     createdToast: 'Nota criada',
     duplicatedToast: 'Nota duplicada. Confira e emita.',
+    reference: 'Nota de origem',
+    ipi: 'IPI',
   },
   rejection: {
     title: 'A SEFAZ rejeitou a nota',

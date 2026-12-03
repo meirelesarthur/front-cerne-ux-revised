@@ -166,6 +166,8 @@ export interface ModuleNfeEmission {
     goToField: string;
     fixAtOrigin: string;
     completeProduct: string;
+    /** Onda F8: abre a devolução a partir desta nota (T-14). */
+    returnNote: string;
     openOperation: string;
     danfe: string;
     xml: string;
@@ -275,6 +277,9 @@ export interface ModuleNfeEmission {
     savedToast: string;
     createdToast: string;
     duplicatedToast: string;
+    /** Onda F8: nota de origem da devolução, no resumo (ESP-16, regra 10). */
+    reference: string;
+    ipi: string;
   };
   rejection: {
     title: string;

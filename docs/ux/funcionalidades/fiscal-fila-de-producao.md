@@ -390,7 +390,35 @@ número; `*` = só o que falta.
 
 ### F8 — Saldos: devolução e entrega futura
 
-- [ ] **Front:** onda F8.
+- [x] **Front:** onda F8 (03/12/2026; detalhe em [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md),
+  [entrega-futura.md](entrega-futura.md), [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md),
+  [nfe-emissao.md](nfe-emissao.md), [documentos-recebidos.md](documentos-recebidos.md) e [kit-fiscal.md](kit-fiscal.md)).
+  Entregue: **Devolução a partir do documento** — "Devolver" na nota de entrada lançada, no documento recebido lançado
+  e na NF-e autorizada, só com saldo e Operação que desfaz a origem (não na cancelada) e só para quem emite NF-e; rotas
+  da compra e da venda, sem item de menu; C-17 com comprado (ou vendido), já devolvido, saldo e a coluna "Devolver"
+  (aditiva no kit), com o erro no campo e o C-16 acima do saldo; só as Operações que desfazem a origem; impostos
+  proporcionais em leitura com "Do documento" (C-01), o IPI no total; troca de parceiro com permissão e motivo; motivo
+  da devolução obrigatório; emissão pelo diálogo da F6 (pré-validação, estados do envio, C-09 em homologação) com a
+  nota de origem no resumo; cancelamento (C-05 reforçada) que devolve o saldo; a devolução na lista de NF-e.
+  **Entrega futura** — item "Entrega futura" em Administrativo › Estoque, depois de "DFe Recebidas" (só com a flag);
+  visões Abertas, Concluídas, Encerradas e Todas; filtros por revenda, produto e safra; saldo por revenda; por nota, a
+  C-17 e as remessas; encerrar com motivo (C-05); remessa sem entrega futura em destaque, com "Vincular". **Nota de
+  entrada (F7)** — sem linha de ordem, o CFOP sugere a Operação (entrega futura ou simples remessa); a entrega futura
+  gera o título e não mexe no estoque; a remessa vinculada (proposta a mais antiga do mesmo fornecedor e produto) entra
+  no estoque sem título; acima do saldo ou sem entrega futura, bloqueada (C-16), com a mesma frase no simulador; o saldo
+  nunca fica negativo e o saldo zero conclui. Contador só lê em todas; a Faturista devolve e emite, sem trocar o
+  parceiro nem cancelar a devolução (como os eventos, PF6-1).
+  Aceites atendidos: ESP-16 aceites 1 a 7; ESP-20 aceites 1 a 6; ESP-03 aceite 4; ESP-01 aceite 3 (completo: a
+  devolução acima do saldo e a remessa sem entrega futura nesta onda, o produto não permitido desde a F1); H-09 e H-14
+  (pela regra: a tela e o simulador recusam a devolução acima do saldo e a remessa sem vínculo). Parciais: ESP-16 regra
+  4 (troca de produto não oferecida; só a de parceiro); ESP-20 regras 6 (o encerramento fica na entrega futura, com
+  quem, quando e o motivo, e não no histórico da nota), 7 (cancelar a remessa: a nota lançada ainda não tem
+  cancelamento) e 10 (o vínculo parte do CFOP, e não da marca "remessa" da DF-e); o lugar do item no menu (D-14). Fora:
+  nota complementar (Q-14); crédito com o fornecedor e abatimento do título da venda (PF8-11); DANFE e XML da
+  devolução; SEFAZ fora do ar e rejeição na devolução (PF8-14); SEFAZ real; entrega futura na venda; barter (D-17);
+  estoque de terceiro (Fu2). Flag desligada: conferida só pelo código. Premissas novas PF8-1 a PF8-4, PF8-8, PF8-11,
+  PF8-12 e PF8-14 em [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md) e PF8-5 a PF8-7, PF8-9,
+  PF8-10 e PF8-13 em [entrega-futura.md](entrega-futura.md) (docs novos).
 
 | | |
 |---|---|
@@ -459,3 +487,4 @@ número; `*` = só o que falta.
 | 03/12/2026 | (commit da onda F6 fiscal) | Onda F6 feita: caixa marcada com o que entrou, os aceites atendidos, os parciais (ESP-12 aceite 6, ESP-07 aceite 1) e o que ficou de fora; premissas novas PF6-1 a PF6-12 em [nfe-emissao.md](nfe-emissao.md) (doc novo) |
 | 03/12/2026 | (commit da onda F7a fiscal) | F7a concluída (a caixa da F7 só é marcada com a F7b): DFe Recebidas e nota de entrada por conferência, "Vincular nota" da Ordem pelo mesmo motor, C-12 e C-17 no kit. Aceites: ESP-18 1 (parcial, D-14) e 2 a 5; ESP-19 1 a 5, 7 e 8 (6 na F7b, no título); ESP-34 6 (3 na F7b); ESP-23 4; ESP-30 1 e 2 na parte da nota; ESP-08 12. Fica para a F7b: Contas a Pagar com o título da nota, "Gerar financeiro" do serviço sem nota, Requisição / Saída com centro de custo, ESP-25, ESP-32 aceite 7. Premissas novas PF7-1 a PF7-17 em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) e PF7-18 a PF7-23 em [documentos-recebidos.md](documentos-recebidos.md) (docs novos) |
 | 03/12/2026 | (commit da onda F7b fiscal) | Onda F7 feita (caixa marcada com o resumo da F7a e da F7b): Contas a Pagar por título com o título nascido da nota e do "Gerar financeiro" (um só por documento), "Gerar financeiro" na Ordem recebida sem nota, Operação por linha na Ordem da Cotação, permissões da Ordem, Requisição / Saída com centro de custo obrigatório. Aceites atendidos, parciais (ESP-18 1, ESP-30 3, H-08) e fora (ESP-34 1, 2, 4 e 5; ESP-23 6). Premissas novas PF7-24 a PF7-31; doc novo [custo-no-consumo.md](custo-no-consumo.md) |
+| 03/12/2026 | (commit da onda F8 fiscal) | Onda F8 feita: caixa marcada com o que entrou (devolução a partir da nota de entrada, do documento recebido e da NF-e; saldo de entrega futura; entrega futura e remessa na nota de entrada; coluna de entrada da C-17), os aceites atendidos (ESP-16 1 a 7, ESP-20 1 a 6, ESP-03 4, ESP-01 3, H-09, H-14), os parciais (ESP-16 regra 4; ESP-20 regras 6, 7 e 10; D-14) e o que ficou de fora; premissas novas PF8-1 a PF8-14 em [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md) e [entrega-futura.md](entrega-futura.md) (docs novos) |

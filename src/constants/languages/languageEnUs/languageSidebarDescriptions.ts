@@ -110,6 +110,7 @@ export const navDescriptions: Record<string, string> = {
   // Administrative › Inventory
   'adm-est-dfe': 'Post the incoming invoice to stock.',
   'adm-est-dfe2': 'Received invoices to post to stock.',
+  'adm-est-ent': 'What is still to be received from future-delivery purchases.',
   'adm-est-eis': 'Receive inputs into the warehouse.',
   'adm-est-bai': 'Write products off stock.',
   'adm-est-req': 'Take products out for farm use.',

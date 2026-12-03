@@ -5,10 +5,12 @@ Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_P
 Relacionados: [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) ("Lançar" abre a conferência),
 [kit-fiscal.md](kit-fiscal.md) (C-05, C-16, usuários de demonstração),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (ordem sugerida e
-vinculada), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F7a)
+vinculada), [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md) ("Devolver" no documento
+lançado), [entrega-futura.md](entrega-futura.md) (remessa e saldo), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md)
+(ondas F7a e F8)
 
-> Fontes (fora deste repositório): Doc. 2 v1.6, T-12; ESP-18 (regras 1 a 10, aceites 1 a 5); fluxo F-05. O texto
-> deles não é repetido aqui.
+> Fontes (fora deste repositório): Doc. 2 v1.6, T-12; ESP-18 (regras 1 a 10, aceites 1 a 5); ESP-16 (regra 1, aceite
+> 1); fluxo F-05. O texto deles não é repetido aqui.
 
 ## Regras vigentes
 
@@ -43,6 +45,16 @@ como estão.
   enviar XML, `dfe_create`, `dfe_fiscal_create` ou `nfse_create`; baixar XML, `dfe_xml`, `dfe_fiscal_xml` ou
   `nfse_xml`. O Contador vê a lista toda e abre o lançamento em leitura, sem manifestar, lançar nem ignorar.
 - Os textos de recusa da tela e do simulador são os mesmos (critério geral 11).
+
+**Onda F8 (03/12/2026; ESP-16).**
+
+- A NF-e lançada cuja Operação desfaz em devolução (compra) e que ainda tem saldo a devolver mostra "Devolver" no menu
+  da linha; ele abre a devolução a partir do documento (`/administrativo/doc-fiscal/:invoiceId/devolver`). Sem saldo,
+  com a nota cancelada ou com Operação sem devolução, a ação não aparece (ESP-16, regra 1; aceite 1).
+- "Devolver" pede `nfe_create` (quem emite NF-e devolve; PF8-1, em
+  [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md)). O Contador não vê a ação.
+- A remessa de entrega futura e a remessa sem entrega futura seguem a nota de entrada (saldo, estoque e título); a
+  marca "remessa" na lista ainda não existe (ESP-20, regra 10; ver "A fazer").
 
 ### Premissas revisáveis (decisões abertas assumidas na F7a)
 
@@ -91,6 +103,19 @@ As premissas PF7-1 a PF7-17 estão em [nota-de-entrada-por-conferencia.md](nota-
   `module-received-documents`, registrado nos 3 índices e em `@types/language/index.d.ts`), com singular e plural ("1
   selecionado", "N selecionados"; "Manifestação registrada.", "N documentos manifestados.").
 
+**Onda F8 (03/12/2026).**
+
+- **Lista:** `ReceivedDocumentsList.tsx` — item "Devolver" (ícone de devolução) no menu da linha, só quando o documento
+  vem com `returnable` e a pessoa tem `nfe_create`; o caminho sai de `returnPath` em
+  `src/pages/Fiscal/prototype/returnRules.ts`. Nenhuma peça nova do kit.
+- **Serviço e simulador (não portar):** `receivedDocumentsService.ts` ganhou `returnable` na linha e no detalhe;
+  `receivedDocumentsDemo.ts` calcula `returnable` (`entryReturnable`: NF-e lançada, Operação com devolução e saldo
+  a devolver), expõe a nota como origem da devolução (`demoEntryReturnSource`, lida por `returnsDemo.ts`) e traz as
+  sementes 012 a 019 (Campo Forte e AgroVale, CNPJ inventados): a compra de 50 herbicidas para a devolução de 10, a
+  entrega futura de 100 SC com a remessa de 40, a remessa sem entrega futura e a segunda revenda com saldo aberto.
+- **Textos:** `actions.returnDocument` ("Devolver", "Return", "Devolver") no módulo `receivedDocuments`, nos 3 idiomas e
+  no tipo `module-received-documents`.
+
 ## Como validar
 
 `yarn dev` com `VITE_DEV_MOCKS=true`; login `faturista@cerne-demo.test`, `responsavel.fiscal@cerne-demo.test` ou
@@ -108,22 +133,31 @@ As premissas PF7-1 a PF7-17 estão em [nota-de-entrada-por-conferencia.md](nota-
 7. Cadastros Base › Fiscais › NFSe Recebidas: abre esta lista no tipo NFS-e.
 8. Com `contador@cerne-demo.test`: sem caixas, sem "Enviar XML", ações só "Ver lançamento" e "Baixar XML".
 9. Com `VITE_FISCAL_PROTOTYPE=false`: a lista de DF-e e a de NFS-e de produção.
+10. Visão "Lançados", NF-e 30144 da Campo Forte: o menu da linha tem "Devolver", que abre a devolução com os 50
+    herbicidas. Com `contador@cerne-demo.test`, a ação não aparece.
 
 Testes: `src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts` (lista, visões, filtros salvos, manifestação,
-ignorar e voltar, envio de XML, conferência e confirmação pelo simulador) e `npx tsc --noEmit -p .`, verificados em
-03/12/2026.
+ignorar e voltar, envio de XML, conferência e confirmação pelo simulador), `returnsDemo.test.ts` (quando a nota
+lançada oferece "Devolver" e quando deixa de oferecer) e `npx tsc --noEmit -p .`, verificados em 03/12/2026.
 
 Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 5, 7 e 8. A 768 px, com o menu principal
 recolhido, a lista cabe; as colunas da direita ficam na rolagem da tabela. Não conferidos no navegador: o envio de XML
 (o navegador de teste não escolhe arquivo; provado pelo teste do simulador) e o passo 9 (flag desligada, só pelo
 código).
 
+Passo 10 conferido no navegador em 03/12/2026 (1366 px) com a Responsável fiscal; a ação escondida para o Contador foi
+conferida na nota de entrada e na NF-e, e na lista só pelo código (`canReturn`).
+
 ## A fazer
 
 - [ ] **Produto (D-14):** um item de menu só para documentos recebidos; sair os de Administrativo, Favoritos e
   Cadastros Base (ESP-18, regra 1).
+- [x] **Front (F8):** "Devolver" no documento lançado com saldo a devolver (ESP-16, regra 1).
 - [ ] **Front:** DANFE do documento recebido; marcas "pessoal" e "remessa" com a explicação (a de remessa segue a
-  ESP-20, na F8); estado vazio que leva à configuração da captura do emissor (ESP-18, regras 8 e 10).
+  ESP-20, regra 10, e ficou fora da F8); estado vazio que leva à configuração da captura do emissor (ESP-18, regras 8
+  e 10).
+- [ ] **Backend:** `returnable` na linha e no detalhe do documento (NF-e lançada, Operação com devolução e saldo a
+  devolver).
 - [ ] **Backend:** lista única de NF-e, CT-e e NFS-e com as duas situações e a ordem sugerida; manifestação em lote;
   ignorar com motivo e voltar; filtros salvos por pessoa; envio de XML que recusa o repetido; hora da última captura e
   da próxima tentativa.
@@ -136,3 +170,4 @@ são revisáveis.
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F7a fiscal) | Doc novo: DFe Recebidas no protótipo (lista única de NF-e, CT-e e NFS-e, situação da manifestação e do lançamento, ordem sugerida ou vinculada, visões e filtros salvos, manifestação em lote, ignorar e voltar, enviar e baixar XML, NFS-e e Favoritos redirecionando), simulador e premissas PF7-18 a PF7-23 |
+| 03/12/2026 | (commit da onda F8 fiscal) | "Devolver" no menu da linha do documento lançado com saldo (`nfe_create`, PF8-1); sementes 012 a 019 (devolução de 10 dos 50 herbicidas, entrega futura e remessas da AgroVale, saldo aberto da Campo Forte); passo 10 e caixa da F8 em "A fazer" |

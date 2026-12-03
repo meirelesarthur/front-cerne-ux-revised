@@ -28,6 +28,20 @@
 //   010 AgroNutri, NF-e 77501: adjuvante 10 + 2 de bonificação (CFOP 5910) → 0030 (Q-27, PR-7, PR-8);
 //   011 Sementes Brasil Central, NF-e 11873: ignorada com motivo.
 //
+// Onda F8 (03/12/2026; ESP-16 e ESP-20): a Operação diz o efeito. Entrega futura gera o título e abre o saldo em
+// `futureDeliveryDemo.ts`, sem mexer no estoque; simples remessa entra no estoque, baixa o saldo e não gera título
+// (a mesma regra pura da tela, `utils/futureDeliveryBalance.ts`). A nota lançada cuja Operação tem devolução oferece
+// "Devolver" (`returnable`; a devolução mora em `returnsDemo.ts`, que lê `demoEntryReturnSource`). As notas lançadas
+// da semente passam pela MESMA confirmação da tela na carga (`seedF8Launches`), com a data da semente:
+//   012 Campo Forte, NF-e 30144: 50 herbicidas a R$ 1.240 com ICMS, IPI, PIS e COFINS, lançada (devolução de 10);
+//   013 AgroVale, NF-e 8801: entrega futura de 100 SC de soja (CFOP 6922), lançada → saldo aberto e título;
+//   014 AgroVale, NF-e 8834: remessa de 40 SC (CFOP 6117), lançada → saldo de 60 SC;
+//   015 AgroVale, NF-e 8862: remessa de 70 SC, a lançar (passa do saldo: bloqueada);
+//   016 AgroVale, NF-e 8875: remessa de 60 SC, a lançar (zera o saldo e conclui a entrega futura);
+//   017 AgroVale, NF-e 8851: remessa de 20 SC de milho sem entrega futura (em destaque no painel do saldo);
+//   018 AgroVale, NF-e 8890: entrega futura de 50 SC de milho, a lançar (depois dela, a 017 casa);
+//   019 Campo Forte, NF-e 30090: entrega futura de 40 t de NPK 08-28-16 (Safra 2025/2026), lançada e em aberto.
+//
 // Caminhos (todos sob /prototype/received-documents):
 //   GET  /                lista (view, kind, search) com as contagens das visões e a última captura
 //   GET  /filters · POST /filters · DELETE /filters/:uuid   filtros salvos da pessoa (cabeçalho X-Prototype-User)
@@ -55,7 +69,9 @@ import {
   memoryHit,
   sameProductName,
   suggestOrder,
+  withOrder,
 } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
+import type { PendingShipment } from '@/pages/Fiscal/prototype/futureDeliveryService';
 import {
   isPendingLaunch,
   type LaunchState,
@@ -95,9 +111,25 @@ import { type ApportionmentCategory, type ApportionmentOrigin, round2 } from '@/
 import type { ApportionmentShare, EntryInstallment } from '@/utils/entryInvoiceFinance';
 import { todayYmd } from '@/utils/fiscalCodeRules';
 import type { PayableDraft } from '@/utils/payableFromPurchase';
+import { type ReturnSourceState, returnSourceExhausted, type ReturnTaxes } from '@/utils/returnBalance';
 import { rememberProduct, type SupplierProductMemoryEntry } from '@/utils/supplierProductMemory';
 
-import { DEMO_FINANCIAL_CATEGORY, DEMO_OPERATION, demoOperations, demoOperationTypeRule } from './fiscalOperationsDemo';
+import {
+  DEMO_F8_OPERATION,
+  DEMO_FINANCIAL_CATEGORY,
+  DEMO_OPERATION,
+  demoOperations,
+  demoOperationTypeLinks,
+  demoOperationTypeRule,
+} from './fiscalOperationsDemo';
+import {
+  demoFutureDeliveriesOf,
+  demoOpenFutureDelivery,
+  demoReceiveShipment,
+  FUTURE_DELIVERY_TEXTS,
+  registerPendingShipments,
+  resetFutureDeliveryDemo,
+} from './futureDeliveryDemo';
 import { demoApportionmentCategory } from './managementStructureDemo';
 import { demoCreatePayable, demoPayableOfDocument, demoPayableProblem, resetPayablesDemo } from './payablesDemo';
 import { demoCreatedProducts } from './productFiscalDemo';
@@ -143,11 +175,16 @@ const authorOf = (body: Record<string, any>) => String(body.author?.name ?? '').
 
 const money = (value: number) => `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+const quantityText = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+
 const PROBLEM_TEXTS: EntryProblemTexts = {
   blocks: PT.entry.blocks,
   fiscalOperations: languageFiscalOperations,
   apportionment: KIT.apportionment.errors,
   money,
+  // Onda F8: a remessa sem entrega futura ou acima do saldo (a mesma frase da tela).
+  futureDelivery: FUTURE_DELIVERY_TEXTS,
+  quantity: quantityText,
 };
 
 // ---- fornecedores, fazendas, produtos e armazéns ---------------------------------------------------------------
@@ -172,7 +209,16 @@ function entryOptions(): EntryOptions {
     .filter((operation) => operation.is_enabled)
     .flatMap((operation) => {
       const rule = demoOperationTypeRule(operation.uuid);
-      if (!rule || !isPurchaseType(rule)) return [];
+      if (!rule || rule.direction !== 'entrada') return [];
+      // Onda F8 (ESP-20): o Tipo entregue por outro é a entrega futura; o que entrega outro é a simples remessa (que
+      // não é compra, mas entra pela nota de entrada).
+      const links = demoOperationTypeLinks(rule.uuid);
+      const delivery = links.some((link) => link.kind === 'entregue_por')
+        ? ('future' as const)
+        : links.some((link) => link.kind === 'entrega')
+          ? ('shipment' as const)
+          : null;
+      if (!isPurchaseType(rule) && !delivery) return [];
       return [
         {
           uuid: operation.uuid,
@@ -183,6 +229,7 @@ function entryOptions(): EntryOptions {
           moves_stock: rule.moves_stock,
           item_kind: rule.item_kind,
           accepted_product_types: [...rule.accepted_product_types],
+          delivery,
         },
       ];
     })
@@ -225,6 +272,8 @@ const PROV = {
   sementes: 'demo-prov-sementes',
   riogrande: 'demo-prov-riogrande',
   tratormaq: 'demo-prov-tratormaq',
+  /** Onda F8: a revenda da entrega futura (de `purchaseOrdersDemo.ts`, sem ordem em aberto). */
+  agrovale: 'demo-prov-agrovale',
 } as const;
 
 const learned = (supplier: string, code: string, product: string, operation: string, at: string): SupplierProductMemoryEntry => ({
@@ -245,6 +294,11 @@ function initialMemory(): SupplierProductMemoryEntry[] {
     learned(PROV.agronutri, 'AN-ADJ-FIXA5', 'Adjuvante Fixa+ 5 L', DEMO_OPERATION.defensivos, '2026-09-02T15:40:00'),
     learned(PROV.cerrado, 'CA-INS-LAG-1L', 'Inseticida lagarta', DEMO_OPERATION.defensivos, '2026-08-21T11:05:00'),
     learned(PROV.riogrande, 'FRT-TON', 'Frete de insumos (t)', DEMO_OPERATION.freteInsumos, '2026-10-20T08:30:00'),
+    // Onda F8: a revenda e a Campo Forte já conhecidas (a Operação da entrega futura e da remessa vem do CFOP).
+    learned(PROV.agrovale, 'AV-SOJA-TMG7063', 'Soja TMG 7063', DEMO_F8_OPERATION.entregaFutura, '2025-09-12T10:00:00'),
+    learned(PROV.agrovale, 'AV-MILHO-AG8480', 'Milho híbrido', DEMO_F8_OPERATION.entregaFutura, '2025-09-12T10:00:00'),
+    learned(PROV.campoforte, 'CF-HERB-PRE20', 'Herbicida pré-emergente', DEMO_F8_OPERATION.defensivosBalcao, '2026-05-14T09:30:00'),
+    learned(PROV.campoforte, 'CF-NPK082816', 'NPK 08-28-16', DEMO_F8_OPERATION.entregaFutura, '2026-05-14T09:30:00'),
   ];
 }
 
@@ -388,6 +442,13 @@ const ADJUVANT_BONUS = { ncm: '38089329', cfop: '5910', unit: 'UN' };
 const FREIGHT = { ncm: null, cfop: '5356', unit: 't' };
 const SERVICE = { ncm: null, cfop: null, unit: 'SV' };
 const SEED = { ncm: '12019000', cfop: '5101', unit: 'SC' };
+// Onda F8: compra no balcão, entrega futura (x922) e simples remessa (x117) — CFOP de quem vende.
+const HERBICIDE = { ncm: '38089329', cfop: '5102', unit: 'UN' };
+const SOY_FUTURE = { ncm: '12019000', cfop: '6922', unit: 'SC' };
+const SOY_SHIPMENT = { ncm: '12019000', cfop: '6117', unit: 'SC' };
+const CORN_FUTURE = { ncm: '10051000', cfop: '6922', unit: 'SC' };
+const CORN_SHIPMENT = { ncm: '10051000', cfop: '6117', unit: 'SC' };
+const NPK_FUTURE = { ncm: '31052000', cfop: '6922', unit: 't' };
 
 function initialDocuments(): DemoReceivedDocument[] {
   const docs = [
@@ -548,6 +609,120 @@ function initialDocuments(): DemoReceivedDocument[] {
       manifest: 'awareness',
       items: [docItem('i1', 'SBC-SOJA-TMG', 'SEMENTE DE SOJA TMG 7063 IPRO', SEED, 40, 315)],
       duplicates: [{ due_date: '2026-12-27', value: 12600 }],
+    }),
+    // ---- Onda F8 (03/12/2026): devolução de compra e entrega futura ----
+    seedDocument({
+      n: 12,
+      kind: 'nfe',
+      number: '30144',
+      series: '1',
+      uf: '52',
+      provider: PROV.campoforte,
+      farm: BOA_VISTA,
+      issued_at: '2026-11-18',
+      manifest: 'confirmed',
+      items: [
+        docItem('i1', 'CF-HERB-PRE20', 'HERBICIDA PRE-EMERGENTE GL 20L', HERBICIDE, 50, 1240, {
+          icms: 4340,
+          ipi: 3100,
+          pis: 1023,
+          cofins: 4712,
+        }),
+      ],
+      duplicates: [
+        { due_date: '2026-12-18', value: 31000 },
+        { due_date: '2027-01-17', value: 31000 },
+      ],
+    }),
+    seedDocument({
+      n: 13,
+      kind: 'nfe',
+      number: '8801',
+      series: '1',
+      uf: '31',
+      provider: PROV.agrovale,
+      farm: SANTA_RITA,
+      issued_at: '2026-10-05',
+      manifest: 'confirmed',
+      items: [docItem('i1', 'AV-SOJA-TMG7063', 'SEMENTE SOJA TMG 7063 IPRO SC 40KG', SOY_FUTURE, 100, 315)],
+      duplicates: [
+        { due_date: '2026-12-04', value: 15750 },
+        { due_date: '2027-01-03', value: 15750 },
+      ],
+    }),
+    seedDocument({
+      n: 14,
+      kind: 'nfe',
+      number: '8834',
+      series: '1',
+      uf: '31',
+      provider: PROV.agrovale,
+      farm: SANTA_RITA,
+      issued_at: '2026-11-10',
+      manifest: 'confirmed',
+      items: [docItem('i1', 'AV-SOJA-TMG7063', 'SEMENTE SOJA TMG 7063 IPRO SC 40KG', SOY_SHIPMENT, 40, 315)],
+    }),
+    seedDocument({
+      n: 15,
+      kind: 'nfe',
+      number: '8862',
+      series: '1',
+      uf: '31',
+      provider: PROV.agrovale,
+      farm: SANTA_RITA,
+      issued_at: '2026-12-01',
+      manifest: 'awareness',
+      items: [docItem('i1', 'AV-SOJA-TMG7063', 'SEMENTE SOJA TMG 7063 IPRO SC 40KG', SOY_SHIPMENT, 70, 315)],
+    }),
+    seedDocument({
+      n: 16,
+      kind: 'nfe',
+      number: '8875',
+      series: '1',
+      uf: '31',
+      provider: PROV.agrovale,
+      farm: SANTA_RITA,
+      issued_at: '2026-12-02',
+      manifest: 'pending',
+      items: [docItem('i1', 'AV-SOJA-TMG7063', 'SEMENTE SOJA TMG 7063 IPRO SC 40KG', SOY_SHIPMENT, 60, 315)],
+    }),
+    seedDocument({
+      n: 17,
+      kind: 'nfe',
+      number: '8851',
+      series: '1',
+      uf: '31',
+      provider: PROV.agrovale,
+      farm: SANTA_RITA,
+      issued_at: '2026-11-26',
+      manifest: 'awareness',
+      items: [docItem('i1', 'AV-MILHO-AG8480', 'SEMENTE MILHO HIBRIDO AG 8480 SC 60 MIL', CORN_SHIPMENT, 20, 890)],
+    }),
+    seedDocument({
+      n: 18,
+      kind: 'nfe',
+      number: '8890',
+      series: '1',
+      uf: '31',
+      provider: PROV.agrovale,
+      farm: SANTA_RITA,
+      issued_at: '2026-12-02',
+      manifest: 'pending',
+      items: [docItem('i1', 'AV-MILHO-AG8480', 'SEMENTE MILHO HIBRIDO AG 8480 SC 60 MIL', CORN_FUTURE, 50, 890)],
+      duplicates: [{ due_date: '2027-01-01', value: 44500 }],
+    }),
+    seedDocument({
+      n: 19,
+      kind: 'nfe',
+      number: '30090',
+      series: '1',
+      uf: '52',
+      provider: PROV.campoforte,
+      farm: SANTA_RITA,
+      issued_at: '2026-06-20',
+      manifest: 'confirmed',
+      items: [docItem('i1', 'CF-NPK082816', 'FERTILIZANTE NPK 08-28-16 GRANULADO', NPK_FUTURE, 40, 3350)],
+      duplicates: [{ due_date: '2027-03-15', value: 134000 }],
     }),
   ];
   // 007: lançada e vinculada à 0012 (a nota 77310 da Ordem tem `document_uuid: 'demo-rd-007'`).
@@ -724,6 +899,9 @@ function baseDetail(doc: DemoReceivedDocument): Omit<EntryDocumentDetail, 'launc
     history: [...doc.history],
     // Onda F7b: o título a pagar que nasceu desta nota (atalho na tela).
     payable: demoPayableOfDocument(doc.uuid),
+    // Onda F8: as entregas futuras do fornecedor (e as que esta nota abriu ou baixou) e a ação "Devolver".
+    future_deliveries: demoFutureDeliveriesOf(doc.supplier.uuid, doc.uuid),
+    returnable: entryReturnable(doc),
   };
 }
 
@@ -808,7 +986,128 @@ function rowOf(doc: DemoReceivedDocument, options: EntryOptions): ReceivedDocume
     manifest: doc.manifest,
     launch: detail.launch,
     order,
+    returnable: detail.returnable ?? false,
   };
+}
+
+// ---- onda F8: devolução a partir da nota de entrada (a devolução mora em `returnsDemo.ts`) -----------------------
+
+/** Quanto já foi devolvido de cada item (vem de `returnsDemo.ts`, sem importar aquele arquivo daqui). */
+let returnedOf: (sourceUuid: string) => Record<string, { quantity: number; taxes: ReturnTaxes }> = () => ({});
+
+export function registerEntryReturned(source: (sourceUuid: string) => Record<string, { quantity: number; taxes: ReturnTaxes }>): void {
+  returnedOf = source;
+}
+
+const UF_BY_IBGE: Record<string, string> = { '17': 'TO', '31': 'MG', '51': 'MT', '52': 'GO' };
+
+/** Situação da nota para a devolução: lançada (ou vinculada) e não cancelada. */
+function entryReturnState(doc: DemoReceivedDocument): ReturnSourceState {
+  if (doc.ignored) return 'notLaunched';
+  const link = demoEntryLinkState(doc.uuid);
+  if (link?.state === 'linked') return 'active';
+  return doc.launch_record && doc.launch_record.state !== 'awaiting_approval' ? 'active' : 'notLaunched';
+}
+
+/** Os Tipos das Operações dos itens lançados. */
+function entryOperationTypes(doc: DemoReceivedDocument): string[] {
+  const items = doc.launch_record?.draft.items ?? [];
+  const types = items
+    .map((item) => demoOperationTypeRule(item.operation_uuid)?.uuid ?? null)
+    .filter((uuid): uuid is string => !!uuid);
+  return [...new Set(types)];
+}
+
+/** O Tipo da Operação da nota tem devolução (algum Tipo desfaz o dele; ESP-03, aceite 4). */
+const typeHasReturn = (typeUuid: string) => demoOperationTypeLinks(typeUuid).some((link) => link.kind === 'desfeito_por');
+
+function returnItemsOf(doc: DemoReceivedDocument) {
+  const returned = returnedOf(doc.uuid);
+  const drafts = new Map((doc.launch_record?.draft.items ?? []).map((item) => [item.key, item]));
+  return doc.items.map((item) => ({
+    key: item.key,
+    description: drafts.get(item.key)?.product?.name ?? item.description,
+    supplier_description: item.description,
+    unit: item.unit,
+    quantity: item.quantity,
+    unit_price: item.unit_price,
+    taxes: { icms: item.taxes.icms, ipi: item.taxes.ipi, pis: item.taxes.pis, cofins: item.taxes.cofins },
+    returned: returned[item.key]?.quantity ?? 0,
+    returned_taxes: returned[item.key]?.taxes ?? { icms: 0, ipi: 0, pis: 0, cofins: 0 },
+  }));
+}
+
+/** A nota oferece "Devolver": NF-e lançada, com Operação que tem devolução e saldo em algum item (ESP-16, regra 1). */
+function entryReturnable(doc: DemoReceivedDocument): boolean {
+  if (doc.kind !== 'nfe' || entryReturnState(doc) !== 'active') return false;
+  if (!entryOperationTypes(doc).some(typeHasReturn)) return false;
+  return !returnSourceExhausted(returnItemsOf(doc));
+}
+
+/** A nota de entrada como origem da devolução de compra (lida por `returnsDemo.ts`). */
+export function demoEntryReturnSource(uuid: string) {
+  const doc = findDocument(uuid);
+  if (!doc) return null;
+  detailOf(doc);
+  const uf = doc.access_key ? (UF_BY_IBGE[doc.access_key.slice(0, 2)] ?? null) : null;
+  return {
+    uuid: doc.uuid,
+    kind: doc.kind,
+    label: documentLabel(doc),
+    number: doc.number,
+    series: doc.series,
+    access_key: doc.access_key,
+    partner: { uuid: doc.supplier.uuid, name: doc.supplier.name, document: doc.supplier.document, uf },
+    issued_at: doc.issued_at,
+    farm: doc.farm ? { ...doc.farm } : null,
+    value: doc.value,
+    state: doc.kind === 'nfe' ? entryReturnState(doc) : ('notLaunched' as ReturnSourceState),
+    operation_types: entryOperationTypes(doc),
+    items: returnItemsOf(doc),
+  };
+}
+
+/** Os fornecedores para a troca de parceiro da devolução de compra. */
+export function demoEntryReturnPartners(): { uuid: string; name: string; document: string }[] {
+  return demoEntryProviders()
+    .map((provider) => ({ uuid: provider.uuid, name: provider.name, document: provider.document }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+// ---- onda F8: remessas a lançar sem entrega futura (painel do saldo) ---------------------------------------------
+
+function pendingShipments(): PendingShipment[] {
+  const options = entryOptions();
+  return documents.flatMap((doc) => {
+    if (doc.ignored || doc.launch_record) return [];
+    const base = baseDetail(doc);
+    const draft = doc.draft ?? initialEntryDraft({ ...base, launch: 'toLaunch' }, options);
+    const check = entryCheck({
+      document: base.document,
+      launched: false,
+      draft,
+      orders: base.orders,
+      options,
+      shares: {},
+      deliveries: base.future_deliveries,
+    });
+    return check.problems.flatMap((problem) => {
+      if (problem.code !== 'shipment' || problem.problem.code !== 'noDelivery') return [];
+      const item = check.items.find((candidate) => candidate.key === problem.key);
+      if (!item) return [];
+      return [
+        {
+          document_uuid: doc.uuid,
+          label: documentLabel(doc),
+          supplier: { uuid: doc.supplier.uuid, name: doc.supplier.name },
+          issued_at: doc.issued_at,
+          product: problem.problem.product,
+          quantity: item.doc.quantity,
+          unit: item.doc.unit,
+        },
+      ];
+    });
+  });
 }
 
 const plain = (value: string) =>
@@ -1024,30 +1323,70 @@ function defaultShares(
 
 // ---- confirmar a entrada -----------------------------------------------------------------------------------------
 
-function confirmEntry(doc: DemoReceivedDocument, draft: EntryDraft, by: string): MockResult {
+function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, at: string = nowIso()): MockResult {
   const options = entryOptions();
   const detail = detailOf(doc, options);
   if (detail.launch === 'ignored') return refuse(PT.entry.errors.notEditable);
   const launched = detail.launch === 'launched' || detail.launch === 'linked' || detail.launch === 'awaitingApproval';
   const shares = defaultShares(
     doc,
-    draft.items.map((item) => ({ key: item.key, operation_uuid: item.operation_uuid, product: item.product?.name ?? null }))
+    input.items.map((item) => ({ key: item.key, operation_uuid: item.operation_uuid, product: item.product?.name ?? null }))
   );
-  const check = entryCheck({ document: detail.document, launched, draft, orders: detail.orders, options, shares });
+  const check = entryCheck({
+    document: detail.document,
+    launched,
+    draft: input,
+    orders: detail.orders,
+    options,
+    shares,
+    deliveries: detail.future_deliveries,
+  });
   if (check.problems.length > 0) return refuse(entryProblemText(check.problems[0], PROBLEM_TEXTS).reason);
 
-  // Onda F7b (ESP-25, aceite 4): um título só por documento — confere antes de mexer no saldo da Ordem.
-  const payableBase = {
-    value: check.value,
-    stock: check.totals.stock,
-    installments: check.installments.map((row) => ({ ...row })),
-    apportionment: apportionmentLinesToRows(check.apportionment),
+  // Onda F8: a remessa grava a entrega futura em que baixou (a proposta vira a escolhida no registro).
+  const draft: EntryDraft = {
+    ...input,
+    items: input.items.map((item) => {
+      const checked = check.items.find((candidate) => candidate.key === item.key);
+      return checked?.delivery === 'shipment' ? { ...item, future_delivery_uuid: checked.future_delivery_uuid } : item;
+    }),
   };
-  const payableDraft = payableDraftOf({ ...doc, payable: payableBase }, check.order ? { uuid: check.order.uuid, code: check.order.code } : null);
+
+  // Onda F7b (ESP-25, aceite 4): um título só por documento — confere antes de mexer no saldo da Ordem. Onda F8: a
+  // nota sem valor financeiro (a simples remessa) não gera título (ESP-20, regra 4).
+  const payableBase =
+    check.value > 0
+      ? {
+          value: check.value,
+          stock: check.totals.stock,
+          installments: check.installments.map((row) => ({ ...row })),
+          apportionment: apportionmentLinesToRows(check.apportionment),
+        }
+      : null;
+  const payableDraft = payableBase
+    ? payableDraftOf({ ...doc, payable: payableBase }, check.order ? { uuid: check.order.uuid, code: check.order.code } : null)
+    : null;
   const payableRefused = payableDraft ? demoPayableProblem(payableDraft) : null;
   if (payableRefused) return refuse(payableRefused);
 
-  const at = nowIso();
+  // Onda F8 (ESP-20, regras 2 e 7): a remessa baixa o saldo da entrega futura; acima do saldo, nada muda.
+  const label = documentLabel(doc);
+  const shipped =
+    check.shipments.length > 0
+      ? demoReceiveShipment({
+          document_uuid: doc.uuid,
+          label,
+          issued_at: doc.issued_at,
+          at,
+          by,
+          receive: check.shipments.map((line) => {
+            const item = check.items.find((candidate) => candidate.key === line.key);
+            return { ...line, product: item?.draft.product?.name ?? '', unit: item?.doc.unit ?? '' };
+          }),
+        })
+      : null;
+  if (shipped && 'error' in shipped) return refuse(shipped.error);
+
   let state: EntryLaunchRecord['state'] = 'launched';
   let orderRef: EntryLaunchRecord['order'] = null;
   if (check.order && check.receive.length > 0) {
@@ -1074,6 +1413,27 @@ function confirmEntry(doc: DemoReceivedDocument, draft: EntryDraft, by: string):
   if (orderRef) doc.history.push({ kind: state === 'linked' ? 'linked' : 'approval', at, by, params: { code: orderRef.code } });
   // Onda F7b (ESP-19, aceite 6): lançada ou vinculada, o título nasce agora; na alçada, quando aprovada.
   if (state !== 'awaiting_approval') createDocumentPayable(doc, orderRef, by, at);
+
+  // Onda F8 (ESP-20, regra 1): a entrega futura abre o saldo a receber (o estoque entra com as remessas).
+  if (check.future_items.length > 0) {
+    demoOpenFutureDelivery({
+      document_uuid: doc.uuid,
+      label,
+      supplier: { ...doc.supplier },
+      farm: doc.farm ? { ...doc.farm } : null,
+      issued_at: doc.issued_at,
+      value: round2(check.future_items.reduce((sum, item) => sum + item.value, 0)),
+      items: check.future_items.map((item) => ({
+        key: item.key,
+        product: item.draft.product?.name ?? item.doc.description,
+        unit: item.doc.unit,
+        purchased: item.doc.quantity,
+      })),
+    });
+    doc.history.push({ kind: 'delivery_opened', at, by, params: { document: label } });
+  }
+  if (shipped && !('error' in shipped))
+    shipped.deliveries.forEach((delivery) => doc.history.push({ kind: 'delivery_received', at, by, params: { document: delivery.label } }));
 
   // Memória do produto por fornecedor (ESP-19, regra 2): aprende o par novo e registra a correção.
   if (doc.supplier.uuid) {
@@ -1322,12 +1682,38 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
   },
 ];
 
+// ---- onda F8: as notas lançadas da semente passam pela confirmação da tela -------------------------------------
+
+/** Lança a nota da semente pela mesma confirmação da tela, sem ordem, na data e com a pessoa da semente. */
+function seedLaunch(uuid: string, at: string): void {
+  const doc = findDocument(uuid);
+  if (!doc) return;
+  const options = entryOptions();
+  const base = baseDetail(doc);
+  const detail = { ...base, launch: 'toLaunch' as const };
+  const draft = withOrder(initialEntryDraft(detail, options), detail, options, null);
+  confirmEntry(doc, draft, 'Helena Prado', at);
+}
+
+function seedF8Launches(): void {
+  // Ordem de lançamento: a entrega futura antes da remessa dela.
+  seedLaunch(uuidOfDoc(19), '2026-06-22T09:40:00');
+  seedLaunch(uuidOfDoc(13), '2026-10-06T10:15:00');
+  seedLaunch(uuidOfDoc(14), '2026-11-11T08:50:00');
+  seedLaunch(uuidOfDoc(12), '2026-11-19T14:20:00');
+}
+
+seedF8Launches();
+registerPendingShipments(pendingShipments);
+
 /** Volta ao começo (testes). */
 export function resetReceivedDocumentsDemo(): void {
-  // Onda F7b: os títulos nascidos das notas voltam junto.
+  // Onda F7b: os títulos nascidos das notas voltam junto. Onda F8: as entregas futuras também.
   resetPayablesDemo();
+  resetFutureDeliveryDemo();
   documents = initialDocuments();
   memory = initialMemory();
   uploadCounter = 100;
   filtersInMemory = {};
+  seedF8Launches();
 }

@@ -106,6 +106,7 @@ export const languageSidebar: Sidebar = {
     'adm-estoque': 'Estoque',
     'adm-est-dfe': 'Doc. Fiscal / Entrada',
     'adm-est-dfe2': 'DFe Recebidas',
+    'adm-est-ent': 'Entrega futura',
     'adm-est-bai': 'Baixa de Estoque',
     'adm-est-req': 'Requisição / Saída',
     'adm-est-dev': 'Devolução / Entrada',

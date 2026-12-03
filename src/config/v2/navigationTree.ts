@@ -973,6 +973,11 @@ export const menuModules: NavModule[] = [
             path: '/fiscal/dfes',
             icon: 'inbox',
           },
+          // Protótipo fiscal (onda F8, 03/12/2026; T-27, ESP-20; não portar): o saldo de entrega futura, logo depois de
+          // "DFe Recebidas". Só com `FISCAL_PROTOTYPE`; item novo em grupo existente (menu congelado, D-14).
+          ...(FISCAL_PROTOTYPE
+            ? [{ id: 'adm-est-ent', label: 'Entrega futura', path: '/administrativo/entrega-futura', icon: 'truck' } satisfies NavSubItem]
+            : []),
           // Entrada de Insumos (InputEntry) — esteira 037. GAP DE MENU achado
           // nesta esteira: `adm-est-dfe` é o módulo Invoice/NFe (feature
           // diferente, tabela `invoices`), NÃO `input_entries` — item NOVO.

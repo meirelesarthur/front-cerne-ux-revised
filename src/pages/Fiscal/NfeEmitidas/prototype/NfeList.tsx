@@ -60,13 +60,16 @@ interface NfeGridFilter {
   status?: Exclude<NfeListFilter, 'all'>;
 }
 
+/** Caminho da linha: a devolução a partir do documento (onda F8) abre na tela da devolução da nota de origem. */
+const rowPath = (row: NfeRow) => row.return_path ?? `${NFE_ROUTE}/${row.uuid}`;
+
 /** Abre a nota da linha clicada (mesmo padrão das listas do protótipo). */
 function RowOpener() {
   const navigate = useNavigate();
   const { table } = useTable();
   const selected = table?.getSelectedRowModel()?.rows[0]?.original as NfeRow | undefined;
   useEffect(() => {
-    if (selected?.uuid) navigate(`${NFE_ROUTE}/${selected.uuid}`);
+    if (selected?.uuid) navigate(rowPath(selected));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.uuid]);
   return null;
@@ -192,18 +195,21 @@ export default function NfeList() {
         id: 'acoes',
         header: '',
         cell: ({ row }) => {
+          // A devolução a partir do documento abre na própria tela (sem duplicar nem baixar daqui).
+          const isReturn = !!row.original.return_path;
           const hasFiles =
-            row.original.status === 'authorized' || row.original.status === 'cancelled';
+            !isReturn &&
+            (row.original.status === 'authorized' || row.original.status === 'cancelled');
           return (
             <Flex justify="flex-end" onClick={(event) => event.stopPropagation()}>
               <Actions size="sm">
                 <Actions.Item
                   icon={<Icon as={FiEye} />}
-                  onClick={() => navigate(`${NFE_ROUTE}/${row.original.uuid}`)}
+                  onClick={() => navigate(rowPath(row.original))}
                 >
                   {list.actions.open}
                 </Actions.Item>
-                {canCreate && (
+                {canCreate && !isReturn && (
                   <Actions.Item
                     icon={<Icon as={FiCopy} />}
                     onClick={() => void duplicate(row.original)}

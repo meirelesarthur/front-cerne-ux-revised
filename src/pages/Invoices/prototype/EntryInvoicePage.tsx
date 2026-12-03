@@ -12,7 +12,10 @@
 //     pelo tipo do produto e quando entra no custo (ESP-34); armazém só para o item de estoque; Operação de entrada
 //     sugerida pela linha da ordem e editável (Q-06); impostos do documento só leitura; parcelas e rateio C-18
 //     herdados e revisáveis; rascunho; bonificação fora do valor (Q-27, PR-7, PR-8);
-//   - documento lançado (ou ignorado) e quem só consulta (Contador): a mesma tela em leitura, com o histórico.
+//   - documento lançado (ou ignorado) e quem só consulta (Contador): a mesma tela em leitura, com o histórico;
+//   - onda F8 (ESP-20, ESP-16): a Operação diz o efeito — entrega futura gera o título e abre o saldo (sem estoque),
+//     simples remessa baixa o saldo da entrega futura escolhida (ou proposta) e entra no estoque, sem título; a seção
+//     "Entrega futura" mostra o saldo (C-17) com o que esta remessa baixa; a nota lançada com saldo oferece "Devolver".
 // A conferência é a regra pura `entryInvoiceCheck.ts`, a mesma do simulador. Quem abre a nota com o XML já lido
 // (estado `dfeXmlDraft` da lista de produção) segue na nota de produção (`../CreateOrUpdateInvoice.tsx`).
 // -----------------------------------------------------------------------------
@@ -47,6 +50,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { round2 } from '@/utils/apportionmentRules';
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import { formatDocument } from '@/utils/format-document';
+import { deliveriesFor, deliveryItemBalance } from '@/utils/futureDeliveryBalance';
 
 import type { Option } from '@/@types/option';
 
@@ -63,6 +67,7 @@ import { UploadXmlDialog } from '@/pages/Fiscal/Dfe/prototype/ReceivedDocumentsD
 import { documentLabel, LaunchStateTag } from '@/pages/Fiscal/Dfe/prototype/receivedDocumentsView';
 import { NfeProductPanel } from '@/pages/Fiscal/NfeEmitidas/prototype/NfeProductPanel';
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
+import { FUTURE_DELIVERY_ROUTE, futureDeliveryQueryKey } from '@/pages/Fiscal/prototype/futureDeliveryService';
 import {
   entryCheck,
   type EntryProblem,
@@ -79,6 +84,7 @@ import {
   type EntryDocumentDetail,
   type EntryDraft,
   type EntryDraftItem,
+  type EntryFutureDelivery,
   type EntryHistoryEntry,
   entryInvoicePath,
   type EntryProductRef,
@@ -91,6 +97,7 @@ import {
   receivedDocumentsQueryKey,
   saveEntryDraft,
 } from '@/pages/Fiscal/prototype/receivedDocumentsService';
+import { returnPath } from '@/pages/Fiscal/prototype/returnRules';
 
 import { CreateProductFromXmlModal } from '../CreateProductFromXmlModal';
 import { dateBr, dateTimeBr, fill, money, quantityBr, useNfeAuthor } from '../../Fiscal/NfeEmitidas/prototype/nfeView';
@@ -121,7 +128,12 @@ const HISTORY_COLOR: Record<EntryHistoryEntry['kind'], string> = {
   rejected: 'red.600',
   memory_learned: 'purple.500',
   memory_corrected: 'purple.500',
+  delivery_opened: 'blue.600',
+  delivery_received: 'green.600',
 };
+
+/** Quantidade como a frase do simulador (até 3 casas). */
+const quantityText = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
 type Tab = 'data' | 'history';
 
@@ -334,6 +346,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
             orders: viewOrders,
             options,
             shares: sharesQuery.data ?? {},
+            deliveries: detail.future_deliveries ?? [],
           })
         : null,
     [detail, options, viewDraft, viewOrders, sharesQuery.data]
@@ -344,6 +357,8 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     fiscalOperations: languageGB.fiscalOperations,
     apportionment: languageGB.fiscalKit.apportionment.errors,
     money,
+    futureDelivery: { ...languageGB.futureDelivery.blocks, close: languageGB.futureDelivery.close.errors },
+    quantity: quantityText,
   };
 
   // ---- carregando / erro ----
@@ -408,6 +423,51 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     return problem ? entryProblemText(problem, problemTexts).reason : null;
   };
 
+  // ---- entrega futura e simples remessa (onda F8, ESP-20) ----
+  const D = E.delivery;
+  const futureDeliveries = detail.future_deliveries ?? [];
+  const deliveryByUuid = (uuid: string | null) => futureDeliveries.find((delivery) => delivery.uuid === uuid) ?? null;
+  const itemProduct = (item: (typeof check.items)[number]) => item.product?.name ?? item.draft.product?.name ?? null;
+  const sameName = (a: string | null, b: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+  const balanceOf = (delivery: EntryFutureDelivery, product: string | null) => {
+    const line = delivery.items.find((candidate) => sameName(candidate.product, product));
+    return line ? { line, balance: deliveryItemBalance(line) } : null;
+  };
+  const deliveryOptionsFor = (item: (typeof check.items)[number]) => {
+    const product = itemProduct(item);
+    const serving = deliveriesFor(futureDeliveries, doc.supplier.uuid, product) as EntryFutureDelivery[];
+    const chosen = deliveryByUuid(item.future_delivery_uuid);
+    const list = chosen && !serving.some((delivery) => delivery.uuid === chosen.uuid) ? [chosen, ...serving] : serving;
+    return list.map((delivery) => {
+      const found = balanceOf(delivery, product);
+      return {
+        uuid: delivery.uuid,
+        label: fill(D.option, {
+          document: delivery.label,
+          date: dateBr(delivery.issued_at),
+          balance: quantityText(found?.balance ?? 0),
+          unit: found?.line.unit ?? item.doc.unit,
+        }),
+      };
+    });
+  };
+  const shipmentItems = check.items.filter(
+    (item) => item.row.enters && item.delivery === 'shipment' && !!item.future_delivery_uuid
+  );
+  const ownDelivery = futureDeliveries.find((delivery) => delivery.document_uuid === documentUuid) ?? null;
+  const shownDeliveries = [
+    ...(ownDelivery ? [ownDelivery] : []),
+    ...futureDeliveries.filter(
+      (delivery) =>
+        delivery.uuid !== ownDelivery?.uuid && shipmentItems.some((item) => item.future_delivery_uuid === delivery.uuid)
+    ),
+  ];
+  /** Quanto esta remessa baixa de cada item da entrega futura. */
+  const thisShipment = (deliveryUuid: string, product: string) =>
+    shipmentItems
+      .filter((item) => item.future_delivery_uuid === deliveryUuid && sameName(itemProduct(item), product))
+      .reduce((sum, item) => sum + item.doc.quantity, 0);
+
   const launchNotice = (() => {
     if (ignored && detail.ignored)
       return {
@@ -423,6 +483,11 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     if (detail.launch === 'linked' && record.order) lines.push(fill(E.launchInfo.linked, { code: record.order.code }));
     if (detail.launch === 'awaitingApproval' && record.order)
       lines.push(fill(E.launchInfo.awaitingApproval, { code: record.order.code }));
+    // F8: o saldo de entrega futura aberto pela nota, ou a entrega futura baixada pela remessa.
+    if (ownDelivery) lines.push(D.launchedFuture);
+    shownDeliveries
+      .filter((delivery) => delivery.uuid !== ownDelivery?.uuid)
+      .forEach((delivery) => lines.push(fill(D.launchedShipment, { document: delivery.label })));
     // F7b: o título a pagar nascido da nota (ESP-19, aceite 6), com o atalho para ele.
     const payable = detail.payable ?? null;
     if (payable) lines.push(fill(languageGB.payables.links.entryLaunched, { code: payable.code }));
@@ -467,6 +532,9 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
         onWarehouse={(uuid) => patchItem(item.key, { warehouse_uuid: uuid, warehouse_origin: 'changed' }, false)}
         onCreateProduct={() => setCreateFor(item.key)}
         onCompleteProduct={(product) => setCompleting(product)}
+        deliveryOptions={item.delivery === 'shipment' ? deliveryOptionsFor(item) : undefined}
+        deliveryLabel={deliveryByUuid(item.future_delivery_uuid)?.label ?? null}
+        onDelivery={(uuid) => patchItem(item.key, { future_delivery_uuid: uuid }, false)}
         text={text}
       />
     ),
@@ -532,6 +600,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
       const result = await confirmEntry(documentUuid, draft, author);
       await afterChange(result.detail);
       await queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list });
+      await queryClient.invalidateQueries({ queryKey: [futureDeliveryQueryKey.list] });
       setConfirmOpen(false);
       const code = result.order_code ?? '';
       toaster.success({
@@ -550,19 +619,33 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   };
 
   const confirmLines = (() => {
-    const D = E.confirmDialog;
-    const entering = check.items.filter((item) => item.row.enters);
+    const CD = E.confirmDialog;
+    // Onda F8: a entrega futura não entra no estoque agora (linha própria abaixo).
+    const entering = check.items.filter((item) => item.row.enters && item.delivery !== 'future');
     const lines: string[] = [];
+    const sumOf = (list: typeof entering) =>
+      money(round2(list.reduce((sum, item) => sum + item.doc.quantity * item.doc.unit_price, 0)));
     const part = (destination: 'stock' | 'expense' | 'asset', one: string, many: string) => {
       const list = entering.filter((item) => item.destination === destination);
       if (list.length === 0) return;
-      const value = money(round2(list.reduce((sum, item) => sum + item.doc.quantity * item.doc.unit_price, 0)));
-      lines.push(fill(countLabel(list.length, one, many), { value }));
+      lines.push(fill(countLabel(list.length, one, many), { value: sumOf(list) }));
     };
-    part('stock', D.stockOne, D.stockMany);
-    part('expense', D.expenseOne, D.expenseMany);
-    part('asset', D.assetOne, D.assetMany);
-    if (order && check.receive.length > 0) lines.push(check.needs_approval ? D.approval : fill(D.order, { code: order.code }));
+    part('stock', CD.stockOne, CD.stockMany);
+    part('expense', CD.expenseOne, CD.expenseMany);
+    part('asset', CD.assetOne, CD.assetMany);
+    if (check.future_items.length > 0)
+      lines.push(fill(countLabel(check.future_items.length, CD.futureOne, CD.futureMany), { value: sumOf(check.future_items) }));
+    shipmentItems.forEach((item) =>
+      lines.push(
+        fill(CD.shipment, {
+          quantity: quantityText(item.doc.quantity),
+          unit: item.doc.unit,
+          product: itemProduct(item) ?? item.doc.description,
+          document: deliveryByUuid(item.future_delivery_uuid)?.label ?? '',
+        })
+      )
+    );
+    if (order && check.receive.length > 0) lines.push(check.needs_approval ? CD.approval : fill(CD.order, { code: order.code }));
     return lines;
   })();
 
@@ -581,6 +664,78 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
       description: entry.kind === 'manifested' && entry.params.reason ? entry.params.reason : undefined,
     };
   });
+
+  // ---- entrega futura (onda F8): o saldo que a nota abre ou baixa (C-17) ----
+  const FDB = languageGB.futureDelivery.balance;
+  const futurePreview = !ownDelivery && check.future_items.length > 0;
+  const deliverySection =
+    shownDeliveries.length > 0 || futurePreview ? (
+      <FormSection title={D.field} hint={shipmentItems.length > 0 ? D.shipmentHint : D.futureHint} columns={1}>
+        <Stack gap={4}>
+          {futurePreview && (
+            <ItemBalance
+              ariaLabel={fill(D.balanceAria, { document: title })}
+              labels={{ item: FDB.item, original: FDB.purchased, moved: FDB.received, balance: FDB.balance }}
+              formatQuantity={quantityText}
+              rows={check.future_items.map((item) => ({
+                key: item.key,
+                label: itemProduct(item) ?? item.doc.description,
+                original: item.doc.quantity,
+                moved: 0,
+                unit: item.doc.unit,
+              }))}
+            />
+          )}
+          {shownDeliveries.map((delivery) => {
+            const touched = delivery.uuid !== ownDelivery?.uuid;
+            return (
+              <Stack key={delivery.uuid} gap={2}>
+                {shownDeliveries.length > 1 || touched ? <Text fontWeight="semibold">{delivery.label}</Text> : null}
+                <ItemBalance
+                  ariaLabel={fill(D.balanceAria, { document: delivery.label })}
+                  labels={{ item: FDB.item, original: FDB.purchased, moved: FDB.received, balance: FDB.balance }}
+                  formatQuantity={quantityText}
+                  rows={delivery.items.map((line) => ({
+                    key: line.key,
+                    label: line.product,
+                    original: line.purchased,
+                    moved: line.received,
+                    unit: line.unit,
+                  }))}
+                  entry={
+                    touched
+                      ? {
+                          header: D.thisShipment,
+                          minWidth: '120px',
+                          render: (row) => {
+                            const quantity = thisShipment(delivery.uuid, String(row.label));
+                            return (
+                              <Text css={{ fontVariantNumeric: 'tabular-nums' }}>
+                                {quantity > 0 ? `${quantityText(quantity)} ${row.unit ?? ''}`.trim() : '—'}
+                              </Text>
+                            );
+                          },
+                        }
+                      : undefined
+                  }
+                />
+              </Stack>
+            );
+          })}
+          {shownDeliveries.length > 0 && (
+            <Flex>
+              <Button
+                title={D.openPanel}
+                variant="ghost"
+                size="sm"
+                type="button"
+                onClick={() => navigate(FUTURE_DELIVERY_ROUTE)}
+              />
+            </Flex>
+          )}
+        </Stack>
+      </FormSection>
+    ) : null;
 
   // ---- a tela ----
   const dataView = (
@@ -719,6 +874,8 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
         </Stack>
       </FormSection>
 
+      {deliverySection}
+
       <FormSection title={S.items} columns={1}>
         <ItemConference
           rows={conferenceRows}
@@ -786,6 +943,15 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const footer = (
     <>
       <Button title={E.actions.back} variant="secondary" type="button" onClick={() => navigate(RECEIVED_DOCUMENTS_ROUTE)} />
+      {/* Onda F8 (ESP-16; premissa PF8-1): a nota lançada com saldo oferece a devolução a partir do documento. */}
+      {detail.returnable && can('nfe_create') && (
+        <Button
+          title={E.actions.returnDocument}
+          variant="secondary"
+          type="button"
+          onClick={() => navigate(returnPath('entry', documentUuid))}
+        />
+      )}
       {editable && (
         <>
           <Button

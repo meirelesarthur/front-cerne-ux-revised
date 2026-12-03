@@ -145,6 +145,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
     goToField: 'Go to field',
     fixAtOrigin: 'Fix at the source',
     completeProduct: 'Complete product',
+    returnNote: 'Return',
     openOperation: 'Open the Operation',
     danfe: 'DANFE',
     xml: 'XML',
@@ -295,6 +296,8 @@ export const languageNfeEmission: ModuleNfeEmission = {
     savedToast: 'Draft saved',
     createdToast: 'Invoice created',
     duplicatedToast: 'Invoice duplicated. Check it and issue.',
+    reference: 'Source invoice',
+    ipi: 'IPI',
   },
   rejection: {
     title: 'SEFAZ rejected the invoice',

@@ -119,7 +119,8 @@ describe('lista por intenção (T-05)', () => {
 
   it('o filtro "sem uso" mostra só as Operações sem notas em 90 dias', () => {
     const unused = list({ unused: 'true' });
-    expect(unused.map((r) => r.uuid).sort()).toEqual([op(20), op(5), op(9)].sort());
+    // Onda F8: a devolução de venda (op 23) ainda sem nota.
+    expect(unused.map((r) => r.uuid).sort()).toEqual([op(20), op(5), op(9), op(23)].sort());
     expect(unused.every((r) => r.usage_90d === 0)).toBe(true);
   });
 

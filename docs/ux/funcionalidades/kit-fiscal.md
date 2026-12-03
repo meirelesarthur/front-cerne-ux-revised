@@ -6,9 +6,12 @@ usuários de demonstração)
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
 C-18 e o diálogo de gravação; a F3, o aviso do diálogo, a segunda ação da C-16 e a importação na C-05 reforçada; a F4,
 a C-09 e os acréscimos da C-05, C-10, C-14, `ViewField` e `PercentInput`; a F5, a C-11 e os acréscimos da C-01, C-02
-e C-16; a F6, a C-06 e o `SidePanel`; a F7a, a C-12 e a C-17), [produtos.md](produtos.md), [emissores.md](emissores.md),
+e C-16; a F6, a C-06 e o `SidePanel`; a F7a, a C-12 e a C-17; a F8, a coluna de entrada da C-17),
+[produtos.md](produtos.md), [emissores.md](emissores.md),
 [nfe-emissao.md](nfe-emissao.md), [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md),
-[documentos-recebidos.md](documentos-recebidos.md), [mensagens-da-nota.md](mensagens-da-nota.md),
+[documentos-recebidos.md](documentos-recebidos.md),
+[devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md), [entrega-futura.md](entrega-futura.md),
+[mensagens-da-nota.md](mensagens-da-nota.md),
 [regras-fiscais.md](regras-fiscais.md),
 [plano-de-contas.md](plano-de-contas.md), [rateio-unico.md](rateio-unico.md),
 [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (exportar, glossário, modo leitura),
@@ -53,8 +56,9 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   grupos e as frases vêm da tela), o que impede primeiro, cada pendência com o selo "Impede" ou "Aviso" e o caminho para
   resolver (até duas ações: "Ir para o campo", "Completar produto"); grupo sem pendência não aparece. Resumo de uma
   linha ("1 pendência impede seguir." / "N pendências…", avisos à parte) ou o da tela (`summary`). Estados: conferindo,
-  pronta ("Nada impede seguir."), com o que impede e só com avisos. Usada na emissão da NF-e (F6); serve também à
-  devolução (F8) e à nota de entrada (F7). Regra de contagem pura: `preValidationCounts`.
+  pronta ("Nada impede seguir."), com o que impede e só com avisos. Usada na emissão da NF-e (F6) e, pelo mesmo
+  diálogo de emissão, na da devolução (F8); serve também à nota de entrada (F7). Regra de contagem pura:
+  `preValidationCounts`.
 - **`SidePanel`** (onda F6, 03/12/2026): resolve algo sem sair da tela (completar o produto a partir da nota, corrigir
   na origem). Mesmo visual do painel de filtros: cartão à direita, cabeçalho com título, subtítulo e fechar, corpo com
   rolagem e rodapé fixo para as ações (`footer`); `size` `md` ou `lg`; em tela estreita ocupa a largura toda; o foco
@@ -93,11 +97,16 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   alçada). Embaixo de cada item, o espaço da tela (`detail`: produto, destino, armazém). Quem só consulta vê a mesma
   peça sem os botões (`readOnly`). Em tela estreita, os números passam para duas colunas. A regra que decide estado,
   divergência e decisões possíveis é da tela (na F7a, `conferEntryInvoice`); a peça só mostra. Usada na nota de entrada
-  (F7a); serve à devolução e à remessa (F8).
+  (F7a), inclusive na entrega futura e na remessa (F8). A devolução (F8) não precisou dela: o que se devolve é
+  escolhido na C-17.
 - **C-17 `ItemBalance`** (onda F7a, 03/12/2026): saldo por item — original, já movimentado e saldo, calculado na peça
   (nunca digitado, nunca negativo); saldo zero com o selo "Sem saldo"; quando nenhum item tem saldo, o aviso C-16 logo
   abaixo, com motivo, próximo passo e ação (`blockedNotice`). Rótulos das colunas trocáveis (`labels`; o padrão é Item,
-  Pedido, Recebido e Saldo). Usada na ordem da nota de entrada (F7a); serve à devolução e à entrega futura (F8).
+  Pedido, Recebido e Saldo). Usada na ordem da nota de entrada (F7a). Desde a F8, aceita uma coluna de entrada à
+  direita do saldo (`entry`: título, largura mínima e o conteúdo de cada linha, que recebe a linha e o saldo calculado
+  pela peça), onde a tela põe o que vai movimentar; sem a prop, como antes. Usada na devolução (Comprado ou Vendido, Já
+  devolvido, Saldo e a quantidade a devolver), no painel da entrega futura (Comprado, Recebido, Saldo) e na nota de
+  entrada da entrega futura e da remessa (com a coluna "Esta remessa").
 - **C-18 `CostApportionment`** (onda F2, 02/12/2026): rateio por categoria e centro, valor e percentual (um calcula o
   outro), conta e "Custeio / Investimento" da categoria em leitura, centros ligados primeiro, origem por linha (C-01),
   total e diferença à vista, a mesma regra de fechamento em todas as telas (`utils/apportionmentRules.ts`); leitura para
@@ -116,7 +125,7 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   põe a ajuda no rótulo, como nos outros campos.
 - As demais peças nascem no kit na onda que as usa: C-13 (F10). ~~C-11 (F5)~~ nasceu na F5 (03/12/2026); ~~C-06
   (F6)~~ nasceu na F6 (03/12/2026), com o `SidePanel`; ~~C-12 (F7)~~ e ~~C-17 (F8)~~ nasceram na F7a (03/12/2026), na
-  nota de entrada.
+  nota de entrada; a F8 só acrescentou a coluna de entrada da C-17.
 
 **Catálogos fiscais oficiais (ESP-02; base)**
 
@@ -270,6 +279,13 @@ linha; saldo nunca negativo, selo do saldo zero, aviso quando tudo zerou, sem av
 Nenhuma peça existente mudou. Telas que usam: [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md)
 (também C-01, C-05, C-14, C-16 e C-18).
 
+**Onda F8 (03/12/2026):** `src/components/ui/ItemBalance.tsx` (C-17) ganhou a coluna de entrada `entry`, aditiva;
+`fiscalKitPieces.test.tsx` com o estado novo (a coluna recebe a linha e o saldo calculado pela peça, com os rótulos
+trocados). Nenhuma peça nova; o `NumberInput` da devolução usa o `error` que já existia. Telas que usam:
+[devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md) (também C-01 "Do documento", C-05, C-09 e
+C-16, e a C-06 pelo diálogo de emissão), [entrega-futura.md](entrega-futura.md) (também C-05 e C-16) e
+[nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
+
 **Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
@@ -299,6 +315,10 @@ diálogos "Vincular nota fiscal" e "Conferência física" (hint).
 5c. (F7a) DFe Recebidas › 5640 › Lançar: a C-17 mostra o saldo da 0031 e a C-12 destaca o diesel "Preço 3,51% acima"
    com "Aceitar", "Recusar o item" e "Pedir ajuste"; com `contador@cerne-demo.test`, a mesma peça sem os botões. Roteiro
    completo em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
+5d. (F8) DFe Recebidas › 30144 › Devolver: a C-17 mostra Comprado 50, Já devolvido e Saldo, com a coluna "Devolver" à
+   direita; 55 é recusado no campo e no C-16. Na nota de entrada da remessa 8875, a C-17 da entrega futura traz "Esta
+   remessa". Roteiros em [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md) e
+   [entrega-futura.md](entrega-futura.md).
 6. Testes: `npx vitest run src/utils/fiscalCodeRules.test.ts src/utils/changeLogRules.test.ts src/components/ui
    src/pages/CadastrosBase/OperacoesFiscais src/services/v2/Auth` (`fiscalKitPieces.test.tsx` prova os estados das
    peças) e `npx tsc --noEmit -p .`.
@@ -325,6 +345,8 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
   `SidePanel` nasceram no kit (03/12/2026).
 - [x] **Front (F7a):** C-12 e C-17 nasceram no kit, na nota de entrada; C-01, C-05 simples, C-14, C-16 e C-18 na
   conferência (03/12/2026).
+- [x] **Front (F8):** C-17 com a coluna de entrada, na devolução, no painel da entrega futura e na remessa; C-01 "Do
+  documento", C-05, C-09 e C-16 na devolução (03/12/2026).
 - [x] **Front (F5):** a Operação ganha detalhe em leitura com "Editar" (`prototype/OperacaoDetail.tsx`, 03/12/2026);
   ~~hoje o modo leitura é o formulário desabilitado, com "Cancelar"~~ (vale só sem a flag).
 - [x] **Front (F6):** varredura completa dos textos (ESP-07, aceite 1) e o seletor de códigos da NF-e lendo a mesma
@@ -352,3 +374,4 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); PF6-11 (rótulos que s
 | 03/12/2026 | (commit da onda F5 fiscal) | C-11 `IntentSelect` no kit (busca palavra por palavra, também no grupo); C-01 com `name`, C-02 com `unavailableCodes`/`unavailableLabel`/`unavailableError` e C-16 com `items` (aditivos); CFOP do pacote padrão nos catálogos; nota do combobox no jsdom; caixas da F5 marcadas em "A fazer" |
 | 03/12/2026 | (commit da onda F6 fiscal) | C-06 `PreValidationPanel` e `SidePanel` no kit, com os estados no teste; C-09 e C-11 já usadas na NF-e; varredura completa do ESP-07, aceite 1, com o que sobra na premissa PF6-11; caixas da F6 marcadas em "A fazer" |
 | 03/12/2026 | (commit da onda F7a fiscal) | C-12 `ItemConference` e C-17 `ItemBalance` no kit, com os estados no teste (a C-17 nasceu na F7a, e não na F8: a ordem da nota de entrada já precisa do saldo); caixa da F7a marcada em "A fazer" |
+| 03/12/2026 | (commit da onda F8 fiscal) | C-17 com a coluna de entrada `entry` (aditiva), com o estado no teste; usos da F8 na C-06, C-12 e C-17 corrigidos (a devolução não usa a C-12); passo 5d; caixa da F8 marcada em "A fazer" |
