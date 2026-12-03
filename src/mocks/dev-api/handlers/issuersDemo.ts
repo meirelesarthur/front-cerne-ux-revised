@@ -20,6 +20,10 @@
 //   POST /prototype/issuers/:uuid/activate-production
 //   POST /prototype/issuers/:uuid/back-to-homologation
 //   POST /issuers                                   o "Novo" de produção cria aqui (nasce em homologação)
+//
+// Onda F9 (03/12/2026): o contratante de quem entra (`demoTenant.ts`). As listas, o emissor padrão e os emissores da
+// nota mostram só os do contratante; o emissor e o contador criados pelo assistente de implantação
+// (`fiscalSetupDemo.ts`) nascem marcados com ele. O certificado continua simulado (nome e validade).
 // -----------------------------------------------------------------------------
 
 import type { MockRoute } from '../index';
@@ -43,6 +47,7 @@ import { todayYmd } from '@/utils/fiscalCodeRules';
 import { addDaysYmd, certificateStatus, firstProductionBlockerMessage, type IssuerActivationInput } from '@/utils/issuerActivation';
 
 import { DEMO_CHANGE_AUTHOR, recordDemoChange, seedDemoChanges } from './changeLogDemo';
+import { demoTenantTag, inCurrentDemoTenant } from './demoTenant';
 import { demoOutboundOperations } from './fiscalOperationsDemo';
 import { DEMO_FARMS } from './purchaseParametersDemo';
 import { demoProductsWithIcmsTaxation } from './productFiscalDemo';
@@ -66,10 +71,18 @@ const USERS: IssuerRef[] = [
   { uuid: 'demo-user-faturista', name: 'Caio Nunes' },
 ];
 
-const ACCOUNTANTS: IssuerAccountant[] = [
+type StoredAccountant = IssuerAccountant & { tenant?: string };
+
+const initialAccountants = (): StoredAccountant[] => [
   { uuid: 'demo-accountant-001', name: 'Sérgio Bastos', email: 'contador@cerne-demo.test' },
   { uuid: 'demo-accountant-002', name: 'Marina Teles', email: 'marina.teles@cerne-demo.test' },
 ];
+
+/** Onda F9: o contador convidado pelo assistente entra aqui, marcado com o contratante. */
+let accountants: StoredAccountant[] = initialAccountants();
+
+const visibleAccountants = (): IssuerAccountant[] =>
+  accountants.filter(inCurrentDemoTenant).map(({ uuid, name, email }) => ({ uuid, name, email }));
 
 const series = (number: number, last_number: number, extra: Partial<IssuerSeriesView> = {}): IssuerSeriesView => ({
   number,
@@ -80,7 +93,10 @@ const series = (number: number, last_number: number, extra: Partial<IssuerSeries
   ...extra,
 });
 
-function initial(): IssuerDetailView[] {
+/** Onda F9: o emissor guardado leva o contratante (sem marca = Santa Rita). */
+type StoredIssuer = IssuerDetailView & { tenant?: string };
+
+function initial(): StoredIssuer[] {
   const today = todayYmd();
   return [
     {
@@ -132,12 +148,14 @@ function initial(): IssuerDetailView[] {
   ];
 }
 
-let issuers: IssuerDetailView[] = initial();
+let issuers: StoredIssuer[] = initial();
 let counter = issuers.length;
 let seeded = false;
 
-const clone = (issuer: IssuerDetailView): IssuerDetailView => ({
+const clone = ({ tenant: _tenant, ...issuer }: StoredIssuer): IssuerDetailView => ({
   ...issuer,
+  certificate: issuer.certificate ? { ...issuer.certificate } : null,
+  test_invoice: issuer.test_invoice ? { ...issuer.test_invoice } : null,
   series: issuer.series.map((s) => ({ ...s })),
   state_registrations: [...issuer.state_registrations],
   farm_uuids: [...issuer.farm_uuids],
@@ -146,6 +164,8 @@ const clone = (issuer: IssuerDetailView): IssuerDetailView => ({
 });
 
 const find = (uuid: string) => issuers.find((i) => i.uuid === uuid);
+/** Onda F9: os emissores do contratante de quem entra. */
+const visible = () => issuers.filter(inCurrentDemoTenant);
 const label = (issuer: IssuerDetailView) => issuer.trade_name || issuer.name;
 
 const names = (uuids: readonly string[], refs: readonly IssuerRef[]) =>
@@ -172,7 +192,7 @@ function readable(issuer: IssuerEditable): Record<string, ChangeValue> {
     series: seriesText(issuer.series),
     state_registrations: issuer.state_registrations.join(', ') || null,
     farms: names(issuer.farm_uuids, FARMS),
-    accountant: ACCOUNTANTS.find((a) => a.uuid === issuer.accountant_uuid)?.name ?? null,
+    accountant: accountants.find((a) => a.uuid === issuer.accountant_uuid)?.name ?? null,
     capture_time: issuer.capture_time,
     icms_relief: issuer.icms_relief ? PT.detail.yes : PT.detail.no,
     default_farms: names(issuer.default_farm_uuids, FARMS),
@@ -284,7 +304,7 @@ function readEditable(raw: unknown, current: IssuerDetailView): IssuerEditable {
     series: list,
     state_registrations: strings(body.state_registrations).filter((n) => n !== ''),
     farm_uuids: strings(body.farm_uuids).filter((uuid) => FARMS.some((f) => f.uuid === uuid)),
-    accountant_uuid: ACCOUNTANTS.some((a) => a.uuid === body.accountant_uuid) ? String(body.accountant_uuid) : null,
+    accountant_uuid: visibleAccountants().some((a) => a.uuid === body.accountant_uuid) ? String(body.accountant_uuid) : null,
     capture_time: String(body.capture_time ?? '').trim(),
     icms_relief: body.icms_relief === true,
     default_farm_uuids: strings(body.default_farm_uuids),
@@ -295,7 +315,7 @@ function readEditable(raw: unknown, current: IssuerDetailView): IssuerEditable {
 
 /** Uma fazenda e uma pessoa têm um emissor padrão só: marcar aqui tira dos outros (ESP-12, regra 7). */
 function claimDefaults(owner: IssuerDetailView) {
-  issuers.forEach((other) => {
+  visible().forEach((other) => {
     if (other.uuid === owner.uuid) return;
     other.default_farm_uuids = other.default_farm_uuids.filter((uuid) => !owner.default_farm_uuids.includes(uuid));
     other.default_user_uuids = other.default_user_uuids.filter((uuid) => !owner.default_user_uuids.includes(uuid));
@@ -313,7 +333,7 @@ export interface DemoFiscalIssuer {
 
 /** Onda F5: os emissores ativos que emitem nota (com UF e regime), em ordem de nome. */
 export function demoFiscalIssuers(): DemoFiscalIssuer[] {
-  return issuers
+  return visible()
     .filter((i) => i.is_enabled && i.issues_invoice && i.uf && i.regime)
     .map((i) => ({ uuid: i.uuid, name: label(i), uf: i.uf as string, regime: i.regime as IssuerRegime, draft_invoices: i.draft_invoices }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -386,7 +406,7 @@ export function demoNfeIssuer(uuid: string | null | undefined): DemoNfeIssuer | 
 
 /** Onda F6: os emissores ativos que emitem nota, em ordem de nome (a troca de emissor da nota lista estes). */
 export function demoNfeIssuers(): DemoNfeIssuer[] {
-  return issuers
+  return visible()
     .filter((i) => i.is_enabled && i.issues_invoice)
     .map(nfeIssuerOf)
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -394,8 +414,8 @@ export function demoNfeIssuers(): DemoNfeIssuer[] {
 
 /** Onda F6: o emissor padrão de quem emite (o mesmo de `/prototype/issuers/default`). */
 export function demoDefaultNfeIssuerUuid(): string | null {
-  const mine = issuers.find((i) => i.is_enabled && i.default_user_uuids.includes(FISCAL_USER));
-  const fallback = issuers.find((i) => i.is_enabled && i.issues_invoice);
+  const mine = visible().find((i) => i.is_enabled && i.default_user_uuids.includes(FISCAL_USER));
+  const fallback = visible().find((i) => i.is_enabled && i.issues_invoice);
   return (mine ?? fallback)?.uuid ?? null;
 }
 
@@ -441,6 +461,129 @@ export function demoSetNfeDraftCount(uuid: string, count: number): void {
 export function resetIssuersDemo(): void {
   issuers = initial();
   counter = issuers.length;
+  accountants = initialAccountants();
+}
+
+// ---- Onda F9 (03/12/2026): assistente de implantação fiscal (`fiscalSetupDemo.ts`) ------------------------------
+
+/** O emissor inteiro (cópia), de qualquer contratante; `null` quando não existe. */
+export function demoIssuerDetail(uuid: string | null | undefined): IssuerDetailView | null {
+  const issuer = uuid ? find(uuid) : undefined;
+  return issuer ? clone(issuer) : null;
+}
+
+/** Os emissores do contratante de quem entra (cópias), em ordem de nome. */
+export function demoVisibleIssuers(): IssuerDetailView[] {
+  return visible()
+    .map(clone)
+    .sort((a, b) => label(a).localeCompare(label(b), 'pt-BR'));
+}
+
+/** O emissor é do contratante de quem entra. */
+export const demoIssuerVisible = (uuid: string | null | undefined): boolean => !!uuid && visible().some((i) => i.uuid === uuid);
+
+/** Os contadores do contratante de quem entra. */
+export const demoIssuerAccountants = (): IssuerAccountant[] => visibleAccountants();
+
+/** O passo 1 do assistente: quem emite, "Vai emitir nota?", regime, UF, município e inscrição estadual. */
+export interface DemoSetupIssuerInput {
+  name: string;
+  trade_name: string;
+  document: string;
+  issues_invoice: boolean;
+  regime: IssuerRegime | null;
+  uf: string | null;
+  city: string | null;
+  state_registration: string;
+}
+
+/**
+ * Cria (nasce em homologação, sem certificado, série 1 como padrão, marcado com o contratante) ou atualiza o emissor
+ * do assistente. Quem confere é o simulador do assistente, com a regra pura do passo 1.
+ */
+export function demoSaveSetupIssuer(uuid: string | null, input: DemoSetupIssuerInput): IssuerDetailView {
+  const current = uuid ? find(uuid) : undefined;
+  const registrations = input.issues_invoice && input.state_registration.trim() ? [input.state_registration.trim()] : [];
+  if (current) {
+    current.name = input.name.trim();
+    current.trade_name = input.trade_name.trim();
+    current.document = input.document.trim();
+    current.issues_invoice = input.issues_invoice;
+    if (input.issues_invoice) {
+      current.regime = input.regime;
+      current.state_registrations = registrations;
+      if (!current.series.length) current.series = [series(1, 0, { is_default: true, in_use: false })];
+    }
+    current.uf = input.uf;
+    current.city = input.city;
+    return clone(current);
+  }
+  counter += 1;
+  const created: StoredIssuer = {
+    uuid: issuerUuid(counter + 100),
+    name: input.name.trim(),
+    trade_name: input.trade_name.trim(),
+    document: input.document.trim(),
+    uf: input.uf,
+    city: input.city,
+    issues_invoice: input.issues_invoice,
+    regime: input.issues_invoice ? input.regime : null,
+    environment: 'homologacao',
+    certificate: null,
+    test_invoice: null,
+    series: input.issues_invoice ? [series(1, 0, { is_default: true, in_use: false })] : [],
+    state_registrations: registrations,
+    farm_uuids: [],
+    accountant_uuid: null,
+    capture_time: '06:00',
+    icms_relief: false,
+    default_farm_uuids: [],
+    default_user_uuids: [],
+    is_enabled: true,
+    draft_invoices: 0,
+    ...demoTenantTag(),
+  };
+  issuers = [...issuers, created];
+  return clone(created);
+}
+
+/** O passo 2: o certificado verificado (nome e validade) e a série padrão com o último número usado. */
+export function demoSetSetupCertificate(
+  uuid: string,
+  certificate: { name: string; valid_until: string },
+  main: { number: number; last_number: number }
+): IssuerDetailView | null {
+  const issuer = find(uuid);
+  if (!issuer) return null;
+  issuer.certificate = { ...certificate };
+  const previous = issuer.series.find((s) => s.number === main.number);
+  const others = issuer.series.filter((s) => s.number !== main.number).map((s) => ({ ...s, is_default: false }));
+  issuer.series = [
+    { number: main.number, last_number: main.last_number, is_default: true, is_active: true, in_use: previous?.in_use ?? main.last_number > 0 },
+    ...others,
+  ].sort((a, b) => a.number - b.number);
+  return clone(issuer);
+}
+
+/** O passo 5: o contador do emissor (`null` = depois). */
+export function demoSetIssuerAccountant(uuid: string, accountantUuid: string | null): void {
+  const issuer = find(uuid);
+  if (issuer) issuer.accountant_uuid = accountantUuid;
+}
+
+/** O contador convidado (nome e e-mail); o mesmo e-mail no mesmo contratante não repete. */
+export function demoInviteAccountant(input: { name: string; email: string }): IssuerAccountant {
+  const email = input.email.trim().toLowerCase();
+  const existing = accountants.filter(inCurrentDemoTenant).find((a) => a.email.toLowerCase() === email);
+  if (existing) return { uuid: existing.uuid, name: existing.name, email: existing.email };
+  const created: StoredAccountant = {
+    uuid: `demo-accountant-${String(accountants.length + 1).padStart(3, '0')}`,
+    name: input.name.trim(),
+    email,
+    ...demoTenantTag(),
+  };
+  accountants = [...accountants, created];
+  return { uuid: created.uuid, name: created.name, email: created.email };
 }
 
 export const issuersDemoRoutes: MockRoute[] = [
@@ -452,7 +595,7 @@ export const issuersDemoRoutes: MockRoute[] = [
       const search = norm(params.search);
       const view = params.view as string | undefined;
       const today = todayYmd();
-      const rows = issuers
+      const rows = visible()
         .filter((issuer) => !search || norm(`${issuer.name} ${issuer.trade_name} ${issuer.document}`).includes(search))
         .filter((issuer) => {
           if (view === 'homologation') return issuer.issues_invoice && issuer.environment === 'homologacao';
@@ -472,14 +615,14 @@ export const issuersDemoRoutes: MockRoute[] = [
   {
     method: 'get',
     pattern: /^\/prototype\/issuers\/options$/,
-    handler: () => ({ body: { farms: FARMS, users: USERS, accountants: ACCOUNTANTS } }),
+    handler: () => ({ body: { farms: FARMS, users: USERS, accountants: visibleAccountants() } }),
   },
   {
     method: 'get',
     pattern: /^\/prototype\/issuers\/default$/,
     handler: () => {
-      const mine = issuers.find((i) => i.is_enabled && i.default_user_uuids.includes(FISCAL_USER));
-      const fallback = issuers.find((i) => i.is_enabled && i.issues_invoice);
+      const mine = visible().find((i) => i.is_enabled && i.default_user_uuids.includes(FISCAL_USER));
+      const fallback = visible().find((i) => i.is_enabled && i.issues_invoice);
       const chosen = mine ?? fallback;
       return { body: chosen ? { uuid: chosen.uuid } : null };
     },
@@ -603,14 +746,14 @@ export const issuersDemoRoutes: MockRoute[] = [
     },
   },
   {
-    // O "Novo emissor" continua o de produção (o assistente é da onda F9): o que ele grava entra aqui, em
-    // homologação e sem certificado.
+    // O cadastro de produção (`/cadastros-base/emissores/novo`) grava aqui, em homologação e sem certificado. Desde a
+    // F9, o "Novo" da lista abre o assistente de implantação; esta rota fica para quem abre o cadastro direto.
     method: 'post',
     pattern: /^\/issuers$/,
     handler: ({ body }) => {
       const input = parseBody(body);
       counter += 1;
-      const created: IssuerDetailView = {
+      const created: StoredIssuer = {
         uuid: issuerUuid(counter + 100),
         name: String(input.razao_social ?? '').trim(),
         trade_name: String(input.nome_fantasia ?? '').trim(),
@@ -636,6 +779,7 @@ export const issuersDemoRoutes: MockRoute[] = [
         default_user_uuids: [],
         is_enabled: input.is_enabled !== false,
         draft_invoices: 0,
+        ...demoTenantTag(),
       };
       issuers = [...issuers, created];
       return {

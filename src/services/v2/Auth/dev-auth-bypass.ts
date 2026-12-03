@@ -45,7 +45,31 @@ function devRoles(): string[] {
 // demonstração por perfil (`dev-demo-profiles.ts`: Responsável fiscal, Faturista, Contador em consulta). O
 // perfil fica guardado junto da sessão; outro e-mail = o usuário de dev de sempre.
 const PROFILE_KEY = 'dev-auth-demo-profile';
-const PROFILE_UUID_SUFFIX = { responsavel_fiscal: 'a1', faturista: 'b1', contador: 'c1', gestor_plataforma: 'd1' } as const;
+const PROFILE_UUID_SUFFIX = { responsavel_fiscal: 'a1', faturista: 'b1', contador: 'c1', gestor_plataforma: 'd1', implantacao: 'e1' } as const;
+
+// Onda F9 (03/12/2026): o perfil com contratante próprio (`implantacao@cerne-demo.test`) grava o contratante dos
+// dados de demonstração (a mesma chave da F3) e liga os Primeiros passos dele. Ao sair, ou ao entrar com outro
+// e-mail, a chave só sai se foi o login que a gravou (quem a gravou à mão no console continua com ela).
+const TENANT_KEY = 'dev-demo-tenant';
+const tourKey = (uuid: string) => `cerne-tour:v1:${uuid}`;
+const userUuid = (suffix: string) => `00000000-0000-4000-8000-0000000000${suffix}`;
+
+function leaveProfileTenant() {
+  const previous = storedProfile();
+  if (previous?.tenant) localStorage.removeItem(TENANT_KEY);
+}
+
+function enterProfile(profile: NonNullable<ReturnType<typeof demoProfileByEmail>>) {
+  if (profile.tenant) localStorage.setItem(TENANT_KEY, profile.tenant);
+  if (!profile.tour) return;
+  const key = tourKey(userUuid(PROFILE_UUID_SUFFIX[profile.key]));
+  try {
+    const current = JSON.parse(localStorage.getItem(key) ?? 'null') as Record<string, unknown> | null;
+    localStorage.setItem(key, JSON.stringify({ flows: {}, autoStart: null, ...(current ?? {}), enabled: true }));
+  } catch {
+    localStorage.setItem(key, JSON.stringify({ flows: {}, autoStart: null, enabled: true }));
+  }
+}
 
 function storedProfile() {
   if (!FISCAL_PROTOTYPE) return null;
@@ -60,7 +84,7 @@ function devUser() {
   const profile = storedProfile();
   const catalog = permissionsCatalog as string[];
   return {
-    uuid: `00000000-0000-4000-8000-0000000000${profile ? PROFILE_UUID_SUFFIX[profile.key] : 'aa'}`,
+    uuid: userUuid(profile ? PROFILE_UUID_SUFFIX[profile.key] : 'aa'),
     user_id: 0,
     name: profile?.name ?? 'Usuário UX (dev)',
     username: profile?.name ?? 'Usuário UX (dev)',
@@ -81,8 +105,11 @@ export const devHasSession = () => localStorage.getItem(SESSION_KEY) === '1';
 export function devLogin(email?: string) {
   localStorage.setItem(SESSION_KEY, '1');
   const profile = FISCAL_PROTOTYPE ? demoProfileByEmail(email) : null;
-  if (profile) localStorage.setItem(PROFILE_KEY, profile.key);
-  else localStorage.removeItem(PROFILE_KEY);
+  leaveProfileTenant();
+  if (profile) {
+    localStorage.setItem(PROFILE_KEY, profile.key);
+    enterProfile(profile);
+  } else localStorage.removeItem(PROFILE_KEY);
   const user = devUser();
   return ok({
     user: { uuid: user.uuid, name: user.name, email: user.email },
@@ -102,6 +129,7 @@ export function devProfile() {
 }
 
 export function devLogout() {
+  leaveProfileTenant();
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(PROFILE_KEY);
 }

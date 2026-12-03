@@ -1,0 +1,295 @@
+// src/@types/language/module-fiscal-setup/index.ts
+// -----------------------------------------------------------------------------
+// Textos do ASSISTENTE DE IMPLANTAÇÃO FISCAL e do CHECKLIST DE CONFIGURAÇÃO (ESP-14; T-02, T-03, H-03). Onda F9 da
+// fila fiscal (03/12/2026; protótipo, não portar enquanto a API não existir). As recusas (`errors` de cada passo e
+// `checklist.notApplicable.errors`) são as mesmas do simulador (critério geral 11), montadas pelas regras puras
+// `utils/fiscalSetupChecklist.ts` e `utils/activityToOperations.ts` (via `pages/Fiscal/prototype/fiscalSetupTexts.ts`).
+// -----------------------------------------------------------------------------
+
+export type FiscalSetupStepKey =
+  | 'issuer'
+  | 'certificate'
+  | 'activities'
+  | 'package'
+  | 'accountant'
+  | 'test_invoice'
+  | 'production';
+
+export type FiscalSetupActivityKey =
+  | 'sells_production'
+  | 'buys_inputs'
+  | 'uses_warehouse'
+  | 'rural_partnership'
+  | 'exports'
+  | 'transfers_between_farms'
+  | 'sells_assets'
+  | 'sells_with_tax_substitution'
+  | 'imports_inputs';
+
+export type FiscalChecklistItemKey =
+  | 'issuer'
+  | 'series'
+  | 'accountant'
+  | 'test_invoice'
+  | 'production'
+  | 'certificate'
+  | 'operations'
+  | 'operations_complete'
+  | 'messages'
+  | 'products'
+  | 'categories'
+  | 'cost_centers';
+
+export type FiscalChecklistAreaKey =
+  'issuer' | 'certificate' | 'operations' | 'messages' | 'products' | 'management';
+
+export interface ModuleFiscalSetup {
+  pageTitle: string;
+  pageSubtitle: string;
+  stepsLabel: string;
+  steps: Record<FiscalSetupStepKey, string>;
+  /** "Passo {current} de {total}" */
+  stepCounter: string;
+  actions: {
+    exit: string;
+    back: string;
+    next: string;
+    finish: string;
+    checklist: string;
+    otherIssuer: string;
+    retry: string;
+  };
+  switcher: {
+    label: string;
+    newIssuer: string;
+    /** "{name} · passo {step}" */
+    inProgress: string;
+    /** "{name} · concluído" */
+    finished: string;
+    /** "{name} · sem emissão" */
+    notIssuing: string;
+    unnamed: string;
+  };
+  /** Ao começar outro emissor com uma implantação parada no meio. */
+  resume: {
+    /** "A implantação de {name} parou no passo {step} ({label})." */
+    reason: string;
+    action: string;
+  };
+  /** "Começada por {name} em {date}" */
+  startedBy: string;
+  /** "Última alteração por {name} em {date}" */
+  updatedBy: string;
+  readOnly: {
+    reason: string;
+    nextStep: string;
+  };
+  loadError: string;
+  issuer: {
+    title: string;
+    subtitle: string;
+    issuesInvoice: string;
+    issuesInvoiceHint: string;
+    yes: string;
+    no: string;
+    name: string;
+    tradeName: string;
+    document: string;
+    regime: string;
+    regimeHint: string;
+    uf: string;
+    city: string;
+    stateRegistration: string;
+    stateRegistrationHint: string;
+    selectPlaceholder: string;
+    errors: {
+      name: string;
+      issuesInvoice: string;
+      regime: string;
+      uf: string;
+    };
+  };
+  certificate: {
+    title: string;
+    subtitle: string;
+    file: string;
+    fileHint: string;
+    dropzoneTitle: string;
+    dropzoneDragging: string;
+    changeFile: string;
+    removeFile: string;
+    errorType: string;
+    errorSize: string;
+    password: string;
+    passwordPlaceholder: string;
+    verify: string;
+    /** "{name}, válido até {date}." */
+    valid: string;
+    /** "Certificado em uso: {name}, válido até {date}." */
+    current: string;
+    expiredNextStep: string;
+    seriesTitle: string;
+    seriesHint: string;
+    series: string;
+    lastNumber: string;
+    lastNumberHint: string;
+    errors: {
+      file: string;
+      password: string;
+      certificateMissing: string;
+      /** `{date}` = último dia de validade */
+      certificateExpired: string;
+    };
+  };
+  activities: {
+    title: string;
+    subtitle: string;
+    labels: Record<FiscalSetupActivityKey, string>;
+    descriptions: Record<FiscalSetupActivityKey, string>;
+    unsupportedTitle: string;
+    unsupportedNextStep: string;
+    errors: {
+      none: string;
+      onlyUnsupported: string;
+    };
+  };
+  package: {
+    title: string;
+    subtitle: string;
+    /** "Para: {activities}" */
+    fromActivities: string;
+    messagesTitle: string;
+    messagesHint: string;
+    noMessages: string;
+    /** "{count} Operações marcadas" */
+    selectedOne: string;
+    selectedMany: string;
+    selectedNone: string;
+    /** "{created} Operações criadas e {messages} mensagens ligadas." */
+    acceptedToast: string;
+    errors: {
+      empty: string;
+      notOffered: string;
+    };
+  };
+  accountant: {
+    title: string;
+    subtitle: string;
+    choices: {
+      existing: string;
+      existingDescription: string;
+      invite: string;
+      inviteDescription: string;
+      later: string;
+      laterDescription: string;
+    };
+    accountant: string;
+    name: string;
+    email: string;
+    /** "Convite enviado para {email}." */
+    invitedToast: string;
+    /** "Contador do emissor: {name} · {email}" */
+    current: string;
+    errors: {
+      accountant: string;
+      name: string;
+      email: string;
+    };
+  };
+  testInvoice: {
+    title: string;
+    subtitle: string;
+    issuer: string;
+    operation: string;
+    recipient: string;
+    recipientValue: string;
+    item: string;
+    itemValue: string;
+    /** "Série {series}" */
+    series: string;
+    emit: string;
+    /** "Nota de teste {number} autorizada pela SEFAZ em {date}." */
+    authorized: string;
+    viewInvoice: string;
+    /** "A SEFAZ rejeitou a nota de teste {number}." */
+    rejectedTitle: string;
+    fixIssuer: string;
+    emitAgain: string;
+    inProduction: string;
+    errors: {
+      noOperation: string;
+      notIssuing: string;
+    };
+  };
+  production: {
+    title: string;
+    subtitle: string;
+    /** "{name} está em produção." */
+    active: string;
+    errors: {
+      notActive: string;
+      stepLocked: string;
+    };
+  };
+  done: {
+    issuingTitle: string;
+    /** "{name} está em produção. Confira no checklist o que ainda falta." */
+    issuingDescription: string;
+    notIssuingTitle: string;
+    /** "O Cerne continua capturando as notas recebidas por {name}." */
+    notIssuingDescription: string;
+  };
+  checklist: {
+    pageTitle: string;
+    pageSubtitle: string;
+    /** "{done} de {total} itens feitos" */
+    progress: string;
+    complete: string;
+    completeDescription: string;
+    openWizard: string;
+    loadError: string;
+    areas: Record<FiscalChecklistAreaKey, string>;
+    items: Record<FiscalChecklistItemKey, string>;
+    consequences: Record<FiscalChecklistItemKey, string>;
+    /** Quantidade que falta, por item: "{count} Operações incompletas" */
+    counts: {
+      operationsOne: string;
+      operationsMany: string;
+      productsOne: string;
+      productsMany: string;
+      categoriesOne: string;
+      categoriesMany: string;
+    };
+    status: {
+      done: string;
+      pending: string;
+      notApplicable: string;
+    };
+    required: string;
+    recommended: string;
+    /** "Falta em: {names}" */
+    pendingIn: string;
+    automaticNotApplicable: string;
+    /** "{reason} · {name} em {date}" */
+    manualNotApplicable: string;
+    resolve: string;
+    markNotApplicable: string;
+    undoNotApplicable: string;
+    undoneToast: string;
+    markedToast: string;
+    notApplicable: {
+      title: string;
+      description: string;
+      reason: string;
+      reasonPlaceholder: string;
+      confirm: string;
+      cancel: string;
+      requiredNextStep: string;
+      errors: {
+        admin: string;
+        required: string;
+        reason: string;
+      };
+    };
+  };
+}

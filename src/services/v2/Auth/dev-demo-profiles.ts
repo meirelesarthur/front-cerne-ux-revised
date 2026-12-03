@@ -11,18 +11,27 @@
 //                                        nenhuma ação de gravação — critério geral 5, ESP-05 aceite 3)
 //   gestor.plataforma@cerne-demo.test  → Renata Lobo, gestora da plataforma (papel `Gestor_Plataf`; tudo
 //                                        liberado e o Catálogo do plano de contas, onda F3)
+//   implantacao@cerne-demo.test        → Antônio Carlos Mendes, Administrador do contratante NOVO (Fazenda Nova
+//                                        Esperança: sem emissor, sem Operação, sem mensagem; onda F9). Entra com o
+//                                        contratante `nova-esperanca` (`tenant`) e com os Primeiros passos ligados
 //
+// Perfil com `tenant` troca o contratante dos dados de demonstração (`mocks/dev-api/handlers/demoTenant.ts`); ao
+// sair, ou ao entrar com outro e-mail, volta o de sempre (Santa Rita).
 // As permissões saem do catálogo (`permissionsCatalog.json`) por sufixo e prefixo; o mapa tarefa → permissões
 // de verdade é da UT-05 (F10). Pessoas e e-mails fictícios.
 // -----------------------------------------------------------------------------
 
-export type DemoProfileKey = 'responsavel_fiscal' | 'faturista' | 'contador' | 'gestor_plataforma';
+export type DemoProfileKey = 'responsavel_fiscal' | 'faturista' | 'contador' | 'gestor_plataforma' | 'implantacao';
 
 export interface DemoProfile {
   key: DemoProfileKey;
   email: string;
   name: string;
   role: string;
+  /** Contratante dos dados de demonstração (sem = o de sempre). */
+  tenant?: string;
+  /** Entra com os Primeiros passos ligados (como quem acabou de criar a conta). */
+  tour?: boolean;
 }
 
 export const DEMO_PROFILES: readonly DemoProfile[] = [
@@ -31,6 +40,8 @@ export const DEMO_PROFILES: readonly DemoProfile[] = [
   { key: 'contador', email: 'contador@cerne-demo.test', name: 'Sérgio Bastos', role: 'Contador' },
   // Onda F3 (02/12/2026): o papel da plataforma, o mesmo que abre os Logs do Sistema (`RequireRole`).
   { key: 'gestor_plataforma', email: 'gestor.plataforma@cerne-demo.test', name: 'Renata Lobo', role: 'Gestor_Plataf' },
+  // Onda F9 (03/12/2026): o administrador do contratante novo, para o assistente de implantação fiscal.
+  { key: 'implantacao', email: 'implantacao@cerne-demo.test', name: 'Antônio Carlos Mendes', role: 'Administrador', tenant: 'nova-esperanca', tour: true },
 ];
 
 /** Perfil pelo e-mail digitado no login (sem caixa e sem espaços); `null` = usuário de dev de sempre. */
@@ -52,7 +63,7 @@ const isRead = (permission: string) => READ_SUFFIXES.some((suffix) => permission
 
 /** As permissões do perfil a partir do catálogo inteiro. */
 export function permissionsForProfile(key: DemoProfileKey, catalog: readonly string[]): string[] {
-  if (key === 'responsavel_fiscal' || key === 'gestor_plataforma') return [...catalog];
+  if (key === 'responsavel_fiscal' || key === 'gestor_plataforma' || key === 'implantacao') return [...catalog];
   if (key === 'contador') return catalog.filter(isRead);
   return catalog.filter((p) => isRead(p) || DOCUMENT_PREFIXES.some((prefix) => p.startsWith(prefix)));
 }

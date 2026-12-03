@@ -5,7 +5,7 @@ Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_P
 Relacionados: [produtos.md](produtos.md) (onda F4, mesma entrega), [kit-fiscal.md](kit-fiscal.md) (C-05, C-09, C-03,
 C-15, C-16, C-04), [nfe-emissao.md](nfe-emissao.md) (onda F6: nota de teste, inutilização de numeração),
 [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4; assistente de implantação na F9, emissão e eventos
-na F6)
+na F6), [implantacao-fiscal.md](implantacao-fiscal.md) (onda F9: assistente de implantação e checklist)
 
 > Fontes (fora deste repositório): Doc. 2 v1.6, T-04 e ESP-12 (regras 1 a 9, aceites 1 a 6; T-24 absorvida), critério
 > geral 9, premissas D-04, D-18, CF-08 e Q-12. O texto deles não é repetido aqui.
@@ -54,8 +54,16 @@ produção.
 - Sem campos de escrituração (D-04) e sem padrões fiscais guardados no emissor (CF-08).
 - "Parametrizações do sistema" (`cad-ger-par`, Cadastros Base › Gerais) continua no menu até a D-14 e abre o ICMS
   desonerado no emissor padrão de quem está logado; sem emissor padrão, abre a lista (aceite 4 parcial; PF4-13).
-- "Novo emissor" continua o cadastro de produção; o emissor criado nasce em homologação, sem nota de teste (PF4-11). O
-  assistente de implantação é da F9.
+- ~~"Novo emissor" continua o cadastro de produção; o emissor criado nasce em homologação, sem nota de teste (PF4-11). O
+  assistente de implantação é da F9.~~ Substituída em 03/12/2026 (onda F9): ver a regra abaixo.
+- **Onda F9 (03/12/2026; ESP-14, T-02, T-03).** "Novo" (só com `issue_create`) e o estado vazio da lista abrem o
+  assistente de implantação fiscal (`/cadastros-base/emissores/implantacao?novo=1`), que começa outro emissor; o emissor
+  criado por ele nasce em homologação, sem certificado e sem nota de teste (PF4-11 continua). "Ver checklist", no
+  cabeçalho da lista, abre o checklist da configuração fiscal (`/cadastros-base/emissores/checklist`) para todos que
+  veem a lista. O cadastro de produção (`/cadastros-base/emissores/novo`) continua para quem abre a rota direto. Detalhe
+  em [implantacao-fiscal.md](implantacao-fiscal.md).
+- No passo 7 do assistente, o mesmo bloco "Ambiente e certificado" ativa a produção (C-05, Q-12); lá, "Emitir nota de
+  teste" do bloqueio volta ao passo 6 do assistente em vez de abrir a nota nova.
 - O simulador recusa o mesmo que a tela, com a mesma frase (critério geral 11): sem motivo, sem nome, série em uso,
   ativação bloqueada.
 
@@ -115,6 +123,14 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
   `?emissor=<uuid>`; `issuersDemo.ts` ganhou o emissor da nota, o próximo número, a nota de teste, o pulo da faixa
   inutilizada e as notas em digitação vindas das NF-e (`demoNfeIssuer`, `demoNfeIssuers`, `demoDefaultNfeIssuerUuid`,
   `demoTakeNextNfeNumber`, `demoMarkNfeTestInvoice`, `demoSkipNfeNumbers`, `demoSetNfeDraftCount`).
+- **Onda F9 (03/12/2026; não portar):** `EmissoresList.tsx` — "Ver checklist" (botão secundário do kit, marca
+  `data-tour="fiscal-checklist-link"`) no cabeçalho e "Novo" e estado vazio abrindo o assistente com `?novo=1`;
+  `IssuerActivationPanel.tsx` — prop `onIssueTest` (usada pelo passo 7 do assistente; sem ela, abre a nota nova como
+  antes); `issuersDemo.ts` — emissores e contadores por contratante de demonstração (`demoTenant.ts`), criação e
+  atualização do emissor do assistente (`demoSaveSetupIssuer`), certificado e série do passo 2
+  (`demoSetSetupCertificate`), contador do passo 5 (`demoSetIssuerAccountant`, `demoInviteAccountant`) e leituras para o
+  checklist (`demoIssuerDetail`, `demoVisibleIssuers`, `demoIssuerVisible`, `demoIssuerAccountants`). O assistente e o
+  checklist estão em [implantacao-fiscal.md](implantacao-fiscal.md).
 
 ## Como validar
 
@@ -138,6 +154,9 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
    (a primeira tentativa encontra a SEFAZ fora do ar), "Ativar produção" deixa de estar bloqueada. No de TO,
    "Numerações inutilizadas" mostra 1240 a 1241 com o comprovante; "Inutilizar numeração" com 1250 a 1251 passa pela
    confirmação reforçada, entra na lista e o último número da série passa a 1251.
+10. (F9) Na lista, "Ver checklist" abre o checklist; "Novo" abre o assistente de implantação no passo 1, com um emissor
+    novo. Com `implantacao@cerne-demo.test` (Fazenda Nova Esperança, sem emissor), a lista vazia oferece o mesmo
+    caminho. O passo a passo do assistente está em [implantacao-fiscal.md](implantacao-fiscal.md).
 
 Testes: `npx vitest run src/utils/issuerActivation.test.ts src/utils/documentNumberRules.test.ts
 src/mocks/dev-api/handlers/issuersDemo.test.ts src/components/ui/fiscalKitPieces.test.tsx` (41 testes) e
@@ -146,13 +165,15 @@ src/mocks/dev-api/handlers/issuersDemo.test.ts src/components/ui/fiscalKitPieces
 Conferido no navegador em 03/12/2026 (flag ligada): passos 1 a 5 e 7. Não conferidos no navegador: o passo 6 (a recusa
 da série em uso foi provada só pelo teste do simulador) e o passo 8 (flag desligada, só pelo código). Passo 9 (F6):
 conferidos a nota de GO em homologação (SEFAZ fora do ar e depois autorizada) e a inutilização de 1250 a 1251 no
-emissor de TO; a liberação da ativação depois da nota de teste foi provada pelo simulador.
+emissor de TO; a liberação da ativação depois da nota de teste foi provada pelo simulador. Passo 10 (F9): conferidos
+em 1366 px o estado vazio da Fazenda Nova Esperança, o "Novo" com o perfil Responsável fiscal e o "Ver checklist".
 
 ## A fazer
 
 - [x] **Front (F6):** C-09 na emissão e nos eventos; "Emitir nota de teste" com o emissor já escolhido; numerações
   inutilizadas e "Inutilizar numeração" no emissor (03/12/2026; [nfe-emissao.md](nfe-emissao.md)).
-- [ ] **Front (F9):** "Novo emissor" abrindo o assistente de implantação, com o certificado e a nota de teste.
+- [x] **Front (F9):** "Novo emissor" abrindo o assistente de implantação, com o certificado e a nota de teste
+  (03/12/2026; [implantacao-fiscal.md](implantacao-fiscal.md)).
 - [ ] **Front (protótipo):** conferir no navegador a recusa da série em uso.
 - [ ] **Backend:** emissor com ambiente por emissor, ativação com as travas e motivo, impacto da troca de regime,
   ICMS desonerado no emissor, emissor padrão único por fazenda e por pessoa, histórico com motivo e vigência; leitura
@@ -170,3 +191,4 @@ revisáveis.
 |---|---|---|
 | 03/12/2026 | (commit da onda F4 fiscal) | Doc novo: lista e detalhe dos Emissores NFe (ESP-12), ativar produção e voltar para homologação, troca de regime com impacto, ICMS desonerado no emissor, Parametrizações do sistema abrindo o emissor padrão, simulador e premissas PF4-7 a PF4-17 |
 | 03/12/2026 | (commit da onda F6 fiscal) | Onda F6 no emissor: nota de teste aberta com o emissor escolhido e marcada na autorização em homologação, numeração da série pela emissão, "Numerações inutilizadas" e "Inutilizar numeração" no detalhe; passo 9 em "Como validar"; caixa da F6 marcada |
+| 03/12/2026 | (commit da onda F9 fiscal) | Regra do "Novo emissor" riscada e substituída: "Novo" e o estado vazio abrem o assistente de implantação; "Ver checklist" na lista; `onIssueTest` no painel de ativação; simulador por contratante de demonstração; passo 10 em "Como validar"; caixa da F9 marcada |

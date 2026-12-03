@@ -40,4 +40,15 @@ describe('usuários de demonstração por perfil (base da ESP-05)', () => {
     expect(profile?.role).toBe('Gestor_Plataf');
     expect(permissionsForProfile('gestor_plataforma', catalog)).toHaveLength(catalog.length);
   });
+
+  it('Implantação (F9): administrador do contratante novo, com os Primeiros passos ligados', () => {
+    const profile = demoProfileByEmail('implantacao@cerne-demo.test');
+    expect(profile).toMatchObject({
+      key: 'implantacao',
+      role: 'Administrador',
+      tenant: 'nova-esperanca',
+      tour: true,
+    });
+    expect(permissionsForProfile('implantacao', catalog)).toHaveLength(catalog.length);
+  });
 });

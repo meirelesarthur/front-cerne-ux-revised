@@ -178,6 +178,14 @@ desfaz e pelo saldo; devoluções na lista; a 1247 com saldo, a 1245 cancelada s
 `nfeEmission` "Devolver", "Nota de origem" e "IPI" (3 idiomas e tipo). A tela da devolução está em
 [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md).
 
+**Onda F9 (03/12/2026; não portar):** a nota de teste do assistente de implantação sai pelo mesmo simulador
+(`demoEmitSetupTestInvoice` em `nfeDemo.ts`): a mesma conferência da tela da nota, venda de soja para a Cerealista
+Horizonte Ltda, sem título a receber (premissa PF9-7). A SEFAZ simulada passa a conhecer a inscrição estadual do
+emissor da Fazenda Nova Esperança e rejeita a que não confere (motivo novo `issuer_ie`: "A SEFAZ não encontrou a
+inscrição estadual {value} do emissor {issuer} no cadastro dela.", com o próximo passo, nos 3 idiomas e no tipo). A
+lista mostra só as notas dos emissores do contratante de demonstração de quem entra. Detalhe em
+[implantacao-fiscal.md](implantacao-fiscal.md).
+
 ## Como validar
 
 `yarn dev` com `VITE_DEV_MOCKS=true`; login `faturista@cerne-demo.test` ou `responsavel.fiscal@cerne-demo.test`
@@ -242,3 +250,4 @@ conferido no navegador em 03/12/2026 (1366 px).
 |---|---|---|
 | 03/12/2026 | (commit da onda F6 fiscal) | Doc novo: NFe Emitidas no protótipo (lista, nota por intenção, pré-validação C-06, painel lateral, emissão na tela, rejeição e SEFAZ fora do ar, rascunho e duplicar, valor alterado com motivo, financeiro e rateio, C-09), eventos (cancelar, carta de correção) e inutilização na lista e no emissor, simulador e premissas PF6-1 a PF6-12 |
 | 03/12/2026 | (commit da onda F8 fiscal) | "Devolver" na NF-e autorizada com saldo (não na cancelada; não para o Contador); devolução na lista abrindo a tela da devolução; resumo da emissão com a nota de origem e o IPI; caixa da F8 marcada em "A fazer" |
+| 03/12/2026 | (commit da onda F9 fiscal) | Nota de teste do assistente de implantação pelo mesmo simulador, sem título a receber (PF9-7); rejeição nova pela inscrição estadual do emissor (`issuer_ie`); lista por contratante de demonstração |

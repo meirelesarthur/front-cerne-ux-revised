@@ -9,6 +9,12 @@
 // (centro de custo) do GB Manager, família AGF-049. O cliente que acabou de criar a conta já tem
 // Contratante (criado no checkout), então o roteiro é a "Variante B": Fazenda → Perfil → Usuário.
 // O tutorial só existe para quem chega pelo fluxo "Criar conta" (ver `enableForNewAccount`).
+//
+// Protótipo fiscal (onda F9, 03/12/2026; não portar enquanto a API não existir): o fluxo "Implantação fiscal" (T-02,
+// ESP-14) leva ao assistente de implantação pelo "Novo" de Emissores e acompanha os sete passos; só entra com
+// `FISCAL_PROTOTYPE`.
+
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
 import type { TourFlow } from './types';
 
@@ -16,6 +22,33 @@ import type { TourFlow } from './types';
 export const FIRST_FLOW_ID = 'first-farm';
 
 const REGISTERS = { id: 'open-registers', element: '[data-tour="nav-cadastros"]', side: 'right', advanceOn: 'click', optional: true, title: 'Comece pelos Cadastros', description: 'Clique em <b>Cadastros</b> para abrir os cadastros-base do sistema.' } as const;
+
+const SETUP_ROUTE = '/cadastros-base/emissores/implantacao';
+const setupStep = (step: string) => `[data-tour="fiscal-setup-wizard"][data-tour-step="${step}"]`;
+
+/** Protótipo fiscal (onda F9): do "Novo" de Emissores até a produção ativa e o checklist. */
+const FISCAL_SETUP_FLOW: TourFlow = {
+  id: 'fiscal-setup',
+  title: 'Implantação fiscal',
+  description: 'Configure o emissor, o certificado e as Operações para emitir a primeira nota fiscal.',
+  icon: 'receipt',
+  points: 50,
+  minutes: 15,
+  steps: [
+    { id: 'intro', title: 'Implantação fiscal', description: 'O assistente leva do cadastro do emissor até a primeira nota com validade fiscal. O progresso fica guardado: dá para parar e continuar depois.' },
+    REGISTERS,
+    { id: 'open-issuers', element: '[data-tour="nav-cad-fis-emi"]', side: 'right', advanceOn: 'click', optional: true, title: 'Emissores', description: 'Em <b>Fiscais</b>, clique em <b>Emissores NFe</b>.' },
+    { id: 'add-issuer', route: '/cadastros-base/emissores', element: '[data-tour="btn-add"]', side: 'bottom', advanceOn: 'click', optional: true, title: 'Comece pelo Novo', description: 'Clique em <b>Novo</b> para abrir o assistente de implantação.' },
+    { id: 'setup-issuer', route: SETUP_ROUTE, element: '[data-tour="fiscal-setup-issues-invoice"]', showWhen: setupStep('issuer'), advanceWhen: setupStep('certificate'), side: 'bottom', title: '1. Quem emite', description: 'Responda se vai emitir nota pelo Cerne e confira os dados do emissor. Quem ainda não emite escolhe <b>Não vou emitir nota agora</b>.' },
+    { id: 'setup-certificate', route: SETUP_ROUTE, element: '[data-tour="fiscal-setup-certificate"]', showWhen: setupStep('certificate'), advanceWhen: setupStep('activities'), side: 'bottom', title: '2. Certificado', description: 'Envie o certificado A1 com a senha e clique em <b>Verificar certificado</b>. Depois confira a série das notas.' },
+    { id: 'setup-activities', route: SETUP_ROUTE, element: '[data-tour="fiscal-setup-activities"]', showWhen: setupStep('activities'), advanceWhen: setupStep('package'), side: 'top', title: '3. O que a fazenda faz', description: 'Marque as atividades da fazenda. Cada uma traz as Operações certas no próximo passo.' },
+    { id: 'setup-package', route: SETUP_ROUTE, element: '[data-tour="fiscal-setup-package"]', showWhen: setupStep('package'), advanceWhen: setupStep('accountant'), side: 'top', title: '4. Operações sugeridas', description: 'Desmarque o que a fazenda não usa e clique em <b>Continuar</b> para criar as Operações.' },
+    { id: 'setup-accountant', route: SETUP_ROUTE, element: '[data-tour="fiscal-setup-accountant"]', showWhen: setupStep('accountant'), advanceWhen: setupStep('test_invoice'), side: 'bottom', title: '5. Contador', description: 'Escolha o contador, convide um novo por e-mail ou deixe para depois.' },
+    { id: 'setup-test-invoice', route: SETUP_ROUTE, element: '[data-tour="fiscal-setup-test-invoice"]', showWhen: setupStep('test_invoice'), advanceWhen: setupStep('production'), side: 'top', title: '6. Nota de teste', description: 'Emita a nota de teste. Se a SEFAZ rejeitar, o motivo e o caminho para corrigir aparecem aqui.' },
+    { id: 'setup-production', route: SETUP_ROUTE, element: '[data-tour="fiscal-setup-production"]', showWhen: setupStep('production'), advanceWhen: setupStep('done'), side: 'top', title: '7. Produção', description: 'Ative a produção do emissor. A partir daí, as notas dele passam a valer.' },
+    { id: 'checklist', route: '/cadastros-base/emissores/checklist', element: '[data-tour="fiscal-checklist"]', side: 'top', optional: true, title: 'Confira o checklist', description: 'O <b>checklist</b> mostra o que ainda falta, como produtos sem dados fiscais, e leva à tela certa em <b>Resolver</b>. Ele também abre em <b>Emissores NFe</b>, no botão <b>Ver checklist</b>.' },
+  ],
+};
 
 export const TOUR_FLOWS: TourFlow[] = [
   {
@@ -90,6 +123,7 @@ export const TOUR_FLOWS: TourFlow[] = [
       { id: 'cc-descendant', route: '/cadastros-base/centros-custo', title: 'Cadastrar descendente', description: 'Na linha de um centro <b>Sintético</b>, abra o menu de ações e escolha <b>Cadastrar descendente</b>. Preencha condição, descrição, ativo e tipo <b>Produtivo</b>; o código é gerado sozinho.' },
     ],
   },
+  ...(FISCAL_PROTOTYPE ? [FISCAL_SETUP_FLOW] : []),
 ];
 
 /** Pontos mínimos de cada nível (o nome vem do i18n, na mesma ordem). */

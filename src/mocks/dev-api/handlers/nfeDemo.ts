@@ -100,11 +100,13 @@ import {
 } from '@/utils/voidNumberingRange';
 
 import { DEMO_CHANGE_AUTHOR } from './changeLogDemo';
+import { currentDemoTenant, DEMO_DEFAULT_TENANT } from './demoTenant';
 import { DEMO_FISCAL_CATALOGS } from './fiscalCatalogsDemo';
 import { demoOperationTypeLinks } from './fiscalOperationsDemo';
 import {
   type DemoNfeIssuer,
   demoDefaultNfeIssuerUuid,
+  demoIssuerVisible,
   demoMarkNfeTestInvoice,
   demoNfeIssuer,
   demoNfeIssuers,
@@ -271,7 +273,17 @@ const SEFAZ = {
   event: { code: '135', text: 'Evento registrado e vinculado a NF-e' },
   schema: { code: '225', text: 'Rejeição: Falha no Schema XML do lote de NFe' },
   unknownIe: { code: '233', text: 'Rejeição: IE do destinatário não cadastrada' },
+  unknownIssuerIe: { code: '230', text: 'Rejeição: IE do emitente não cadastrada' },
 } as const;
+
+/**
+ * Onda F9 (03/12/2026): o cadastro da SEFAZ (simulada) dos emissores que ela conhece — documento → inscrição estadual.
+ * A nota de emissor que está aqui com outra inscrição é rejeitada (230). Emissor fora desta lista não é conferido.
+ * O titular do contratante novo (Antônio Carlos Mendes, MT; CPF inventado) tem a inscrição 13145896201.
+ */
+const SEFAZ_ISSUER_IE: Record<string, string> = { '31584279664': '13145896201' };
+
+const digitsOf = (value: string | null | undefined) => (value ?? '').replace(/\D/g, '');
 
 const UF_CODE: Record<string, string> = { TO: '17', GO: '52', MT: '51' };
 
@@ -855,6 +867,22 @@ function finishTransmission(note: StoredNfe) {
     note.status = 'draft';
     note.unavailable = { at, ...SEFAZ.unavailable };
     addHistory(note, 'unavailable', 'SEFAZ', {}, null, at);
+    syncDraftCounts();
+    return;
+  }
+
+  const registeredIe = issuer ? SEFAZ_ISSUER_IE[digitsOf(issuer.document)] : undefined;
+  if (issuer && registeredIe && digitsOf(issuer.state_registration) !== registeredIe) {
+    note.status = 'rejected';
+    note.unavailable = null;
+    note.rejection = {
+      ...SEFAZ.unknownIssuerIe,
+      reason: 'issuer_ie',
+      params: { value: issuer.state_registration ?? '', issuer: issuer.name },
+      target: null,
+      at,
+    };
+    addHistory(note, 'rejected', 'SEFAZ', { code: SEFAZ.unknownIssuerIe.code }, null, at);
     syncDraftCounts();
     return;
   }
@@ -1585,6 +1613,88 @@ function applyDraft(note: StoredNfe, draft: NfeDraft) {
   return before;
 }
 
+// ---- onda F9 (03/12/2026): a nota de teste do assistente de implantação (`fiscalSetupDemo.ts`) --------------------
+
+/** A nota de teste como o assistente mostra (número, situação e, se rejeitada, a rejeição). */
+export interface DemoSetupTestInvoice {
+  uuid: string;
+  status: NfeStatus;
+  number: number | null;
+  series: number | null;
+  rejection: NfeRejection | null;
+  authorized_at: string | null;
+}
+
+/** Cliente da nota de teste: contribuinte com inscrição que a SEFAZ (simulada) conhece. */
+const TEST_RECIPIENT = recipientUuid(1);
+/** 30 toneladas de soja ao preço de referência. */
+const TEST_QUANTITY = 30000;
+/** A nota de teste não gera título a receber (homologação não tem validade fiscal; premissa PF9-7). */
+const TEST_FINANCIAL_REASON = 'Nota de teste da implantação fiscal, em homologação.';
+
+/**
+ * Emite a nota de teste do emissor em homologação, sem sair do assistente (ESP-14, aceite 1): venda de soja da
+ * Operação aceita no pacote para um cliente fictício, sem financeiro (o "Gerar financeiro" muda com motivo, como na
+ * tela da nota). A conferência é a MESMA da tela da nota (`nfeCheck`; recusa com a primeira frase) e a transmissão
+ * termina na hora (a resposta da SEFAZ simulada). Rejeitada, a próxima tentativa reaproveita a mesma nota (`nfe_uuid`).
+ */
+export function demoEmitSetupTestInvoice(input: {
+  issuer_uuid: string;
+  operation_uuid: string;
+  author: string;
+  nfe_uuid?: string | null;
+}): { note: DemoSetupTestInvoice } | { refused: string; check: string[] } {
+  seed();
+  const at = new Date().toISOString();
+  const draft = draftOf({
+    issuer_uuid: input.issuer_uuid,
+    operation_uuid: input.operation_uuid,
+    recipient_uuid: TEST_RECIPIENT,
+    items: [item(SOJA, TEST_QUANTITY, REFERENCE_PRICE[SOJA])],
+    financial: { override: { value: false, reason: TEST_FINANCIAL_REASON, by: { name: input.author, at } }, installments: null, apportionment: null },
+  });
+  const previous = input.nfe_uuid ? find(input.nfe_uuid) : undefined;
+  let note: StoredNfe;
+  if (previous && isEditable(previous)) {
+    note = previous;
+    applyDraft(note, draft);
+  } else {
+    note = stored({ status: 'draft', draft, issuer_uuid: input.issuer_uuid }, at);
+    addHistory(note, 'created', input.author, {}, null, at);
+    notes.push(note);
+    demoAddOperationDrafts(input.operation_uuid, 1);
+  }
+  const resolved = resolveNfeDraft(note.draft, todayYmd(), note);
+  const blocking = blockingIssues(nfeCheck(resolved, CHECK_LABELS));
+  if (blocking.length) {
+    syncDraftCounts();
+    return { refused: nfeIssueText(blocking[0], PT), check: blocking.map((i) => nfeIssueText(i, PT)) };
+  }
+  const issuer = demoNfeIssuer(note.issuer_uuid);
+  if (note.number === null && issuer?.default_series) {
+    note.series = issuer.default_series.number;
+    note.number = demoTakeNextNfeNumber(issuer.uuid, issuer.default_series.number);
+  }
+  note.from_status = note.status;
+  note.status = 'processing';
+  note.rejection = null;
+  note.updated_at = at;
+  addHistory(note, 'transmitted', input.author);
+  finishTransmission(note);
+  // Lido por outra referência: a transmissão muda a nota e o TypeScript manteria o `null` atribuído acima.
+  const sent: StoredNfe = note;
+  return {
+    note: {
+      uuid: sent.uuid,
+      status: sent.status,
+      number: sent.number,
+      series: sent.series,
+      rejection: sent.rejection ? { ...sent.rejection, params: { ...sent.rejection.params } } : null,
+      authorized_at: sent.authorization?.authorized_at ?? null,
+    },
+  };
+}
+
 export const nfeDemoRoutes: MockRoute[] = [
   {
     method: 'get',
@@ -1593,8 +1703,10 @@ export const nfeDemoRoutes: MockRoute[] = [
       seed();
       const search = norm(params.search);
       const status = params.status as string | undefined;
-      // Onda F8: as devoluções emitidas a partir de nota entram na mesma lista.
-      const rows = [...notes.map(rowOf), ...extraRows()]
+      // Onda F8: as devoluções emitidas a partir de nota entram na mesma lista. Onda F9: só as notas dos emissores do
+      // contratante de quem entra (as devoluções de demonstração são de Santa Rita).
+      const own = notes.filter((n) => demoIssuerVisible(n.issuer_uuid));
+      const rows = [...own.map(rowOf), ...(currentDemoTenant() === DEMO_DEFAULT_TENANT ? extraRows() : [])]
         .filter(
           (row) =>
             !status ||

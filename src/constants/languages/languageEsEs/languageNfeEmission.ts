@@ -316,11 +316,14 @@ export const languageNfeEmission: ModuleNfeEmission = {
       product_ncm: 'A {product} le falta el NCM, y la SEFAZ rechazó la factura por eso.',
       recipient_ie:
         'La SEFAZ no encontró la inscripción estatal {value} de {recipient} en su registro.',
+      issuer_ie:
+        'La SEFAZ no encontró la inscripción estatal {value} del emisor {issuer} en su registro.',
     },
     next: {
       product_ncm: 'Complete el NCM en el producto y emita de nuevo.',
       recipient_ie:
         'Verifique la inscripción con el cliente, o elija otro cliente, y emita de nuevo.',
+      issuer_ie: 'Verifique la inscripción estatal en el registro del emisor y emita de nuevo.',
     },
   },
   unavailable: {

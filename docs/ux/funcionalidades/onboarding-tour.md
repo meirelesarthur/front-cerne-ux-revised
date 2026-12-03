@@ -22,6 +22,7 @@ Conteúdo vindo dos fluxos do GB Manager, família **AGF-049** (`FLX-038` Varian
 | `first-profile` | Crie um perfil de acesso | 100 | FLX-038 passo 2: nome ≥ 2 letras, descrição, árvore de permissões |
 | `first-user` | Convide sua equipe | 100 | FLX-038 passo 3: pessoa, conta (senha ≥ 6), ≥ 1 perfil e ≥ 1 fazenda |
 | `cost-center` | Adicione um centro de custo | 50 | FLX-075 passo 2: "Cadastrar descendente" a partir de um Sintético |
+| `fiscal-setup` | Implantação fiscal | 50 | Protótipo fiscal, onda F9 (só com `FISCAL_PROTOTYPE`; não portar): "Novo" de Emissores NFe → os sete passos do assistente (balão por passo, por `data-tour="fiscal-setup-wizard"` + `data-tour-step`) → checklist. Ver [implantacao-fiscal.md](implantacao-fiscal.md) |
 
 ## Arquitetura
 ```
@@ -63,3 +64,7 @@ Hoje: `localStorage` chave `cerne-tour:v1:<uuid do usuário>`. Para a API, troqu
 ## Registro de edições
 ### UX-tour-001 · Tutorial guiado e "Primeiros passos" — 2026-10-29
 - `driver.js` adicionado; motor, helper no Header, 4 fluxos (AGF-049), gamificação e persistência por usuário.
+
+### UX-tour-002 · Fluxo "Implantação fiscal" — 2026-12-03 (commit da onda F9 fiscal)
+- Fluxo `fiscal-setup` (protótipo fiscal, só com `FISCAL_PROTOTYPE`; não portar): do "Novo" de Emissores NFe até a
+  produção ativa e o checklist; textos em PT no `flows.ts`, como os demais fluxos.

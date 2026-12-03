@@ -56,6 +56,7 @@ import {
   defaultSharesMessage,
   dreOf,
   type LineRef,
+  needsDreAttention,
 } from '@/utils/financialCategoryRules';
 
 import type {
@@ -721,6 +722,17 @@ export function demoFarmCenters(farmUuid: string): { uuid: string; name: string;
 export function demoManagementCenterOfFarm(uuid: string | null | undefined, farmUuid: string): RefName | null {
   const c = findCenter(uuid);
   return c && c.analytic && c.farm_uuids.includes(farmUuid) ? centerRef(c) : null;
+}
+
+/** Onda F9 (03/12/2026): categorias analíticas ativas sem linha do resultado (DRE), para o checklist. */
+export function demoCategoriesNeedingDre(): number {
+  const all = allFacts();
+  return all.filter((c) => c.active && needsDreAttention(c, all)).length;
+}
+
+/** Onda F9: centros analíticos ativos que recebem lançamento, para o checklist. */
+export function demoCentersReceivingAppointment(): number {
+  return centers.filter((c) => c.analytic && c.active && c.receives_appointment).length;
 }
 
 /** Centro padrão da fazenda. */

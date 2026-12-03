@@ -104,6 +104,11 @@ lugar do menu.
 - **Textos:** módulo `noteMessages` (`languageNoteMessages.ts` nos 3 idiomas, tipo `module-note-messages`), com singular
   e plural ("1 mensagem criada", "N mensagens criadas"; "1 nota em digitação", "N notas"; "1 Operação ligada", "N
   Operações ligadas").
+- **Onda F9 (03/12/2026; simulador, não portar):** nenhuma tela de mensagens mudou. `noteMessagesDemo.ts` separa as
+  mensagens por contratante de demonstração (`demoTenant.ts`; a Fazenda Nova Esperança começa sem nenhuma) e, quando o
+  passo 4 do assistente de implantação aceita o pacote, cria as mensagens-modelo das atividades já ligadas às
+  Operações criadas; a mensagem de um modelo já usado não se repete e só ganha os vínculos novos. Detalhe em
+  [implantacao-fiscal.md](implantacao-fiscal.md).
 
 ## Como validar
 
@@ -159,3 +164,4 @@ D-11 (quem valida o pacote).
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F5 fiscal) | Doc novo: Mensagens da nota no lugar de "Informações Complementares" (T-08, ESP-09), mensagens-modelo e "Usar modelos" (ESP-13), vínculo dos dois lados com a Operação, pré-visualização por item, texto agendado com vigência, simulador e premissas PF5-20 a PF5-29; na conferência da onda, a prévia passou a abrir num emissor do escopo da mensagem (`farm_uuid` na opção de emissor) |
+| 03/12/2026 | (commit da onda F9 fiscal) | Nota no simulador: mensagens por contratante de demonstração e criação das mensagens-modelo pelo assistente de implantação, já ligadas às Operações aceitas |

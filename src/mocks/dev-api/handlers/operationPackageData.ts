@@ -13,6 +13,7 @@
 
 import type { IntentGroup, UnsupportedReason } from '@/pages/CadastrosBase/OperacoesFiscais/operationFiscalRules';
 import type { FiscalProductType, OperationTypeLinkRule, OperationTypeRule } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import type { ActivityPackageMap } from '@/utils/activityToOperations';
 import type { CfopScenario } from '@/utils/cfopScenario';
 import type { TaxRegime } from '@/utils/fiscalCodeRules';
 import type { TaxValues } from '@/utils/taxPrecedence';
@@ -253,3 +254,37 @@ export const PACKAGE_EXTRA_OPERATIONS: { n: number; template: number; name?: str
   { n: 19, template: 28 },
   { n: 20, template: 32 },
 ];
+
+// ---- Onda F9 (03/12/2026): atividades da fazenda → pacote (assistente de implantação, ESP-14 regra 5) --------------
+// CONTEÚDO DE DEMONSTRAÇÃO, como o resto do pacote (D-11, Q-02; premissa PF9-2): a relação real entre atividades,
+// Operações-modelo e mensagens-modelo espera o especialista fiscal.
+
+const messageTemplateUuid = (n: number) => `demo-nmt-${String(n).padStart(3, '0')}`;
+const templates = (...numbers: number[]) => numbers.map(packageTemplateUuid);
+const messageTemplates = (...numbers: number[]) => numbers.map(messageTemplateUuid);
+
+/** O que cada atividade traz do pacote. Venda com substituição tributária e importação o Cerne não emite. */
+export const ACTIVITY_PACKAGE: ActivityPackageMap = {
+  sells_production: { operation_templates: templates(22, 23, 26, 27, 20), message_templates: messageTemplates(1, 4, 5, 6) },
+  buys_inputs: { operation_templates: templates(1, 2, 3, 4, 6, 7, 16, 18, 19, 24), message_templates: [] },
+  uses_warehouse: { operation_templates: templates(28, 29), message_templates: messageTemplates(2) },
+  rural_partnership: { operation_templates: templates(30, 31), message_templates: [] },
+  exports: { operation_templates: templates(22), message_templates: [] },
+  transfers_between_farms: { operation_templates: templates(21, 25), message_templates: [] },
+  sells_assets: { operation_templates: templates(32, 33, 34), message_templates: messageTemplates(3) },
+  sells_with_tax_substitution: { operation_templates: [], message_templates: [], unsupported: 'substitution' },
+  imports_inputs: { operation_templates: [], message_templates: [], unsupported: 'import' },
+};
+
+/** Em que Operações-modelo cada mensagem-modelo entra (a mensagem só vale na Operação ligada a ela). */
+export const MESSAGE_TEMPLATE_LINKS: Record<string, string[]> = {
+  [messageTemplateUuid(1)]: templates(22, 23),
+  [messageTemplateUuid(2)]: templates(28),
+  [messageTemplateUuid(3)]: templates(33),
+  [messageTemplateUuid(4)]: templates(22, 23),
+  [messageTemplateUuid(5)]: templates(22, 23),
+  [messageTemplateUuid(6)]: templates(27),
+};
+
+/** As Operações-modelo da nota de teste, na ordem de preferência (venda da produção; ESP-13, aceite 2). */
+export const TEST_INVOICE_TEMPLATES = templates(22, 23);

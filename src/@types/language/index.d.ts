@@ -160,6 +160,7 @@ import { ModuleReceivedDocuments } from './module-received-documents';
 import { ModulePayables } from './module-payables';
 import { ModuleFiscalReturn } from './module-fiscal-return';
 import { ModuleFutureDelivery } from './module-future-delivery';
+import { ModuleFiscalSetup } from './module-fiscal-setup';
 import { ModulePackages } from './module-packages';
 import { ModuleParameterAnimals } from './module-parameter-animals';
 import { ModuleParameters } from './module-parameters';
@@ -425,6 +426,8 @@ export interface LanguageDate {
   payables: ModulePayables;
   fiscalReturn: ModuleFiscalReturn;
   futureDelivery: ModuleFutureDelivery;
+  /** Assistente de implantação fiscal e checklist de configuração (ESP-14; T-02, T-03, H-03); onda F9 da fila fiscal (03/12/2026). */
+  fiscalSetup: ModuleFiscalSetup;
   /** Módulo de Estágio Reprodutivo (CategoryMatrix — Cadastros Base / Pecuária) */
   categoryMatrix: ModuleCategoryMatrix;
   /** Módulo de Estados (State — Cadastros Base / Geografia) */

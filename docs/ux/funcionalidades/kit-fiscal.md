@@ -6,8 +6,9 @@ usuários de demonstração)
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
 C-18 e o diálogo de gravação; a F3, o aviso do diálogo, a segunda ação da C-16 e a importação na C-05 reforçada; a F4,
 a C-09 e os acréscimos da C-05, C-10, C-14, `ViewField` e `PercentInput`; a F5, a C-11 e os acréscimos da C-01, C-02
-e C-16; a F6, a C-06 e o `SidePanel`; a F7a, a C-12 e a C-17; a F8, a coluna de entrada da C-17),
-[produtos.md](produtos.md), [emissores.md](emissores.md),
+e C-16; a F6, a C-06 e o `SidePanel`; a F7a, a C-12 e a C-17; a F8, a coluna de entrada da C-17; a F9, as etapas
+feitas e o rótulo abaixo no `StepIndicator` e o erro único do `FileUpload`),
+[produtos.md](produtos.md), [emissores.md](emissores.md), [implantacao-fiscal.md](implantacao-fiscal.md),
 [nfe-emissao.md](nfe-emissao.md), [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md),
 [documentos-recebidos.md](documentos-recebidos.md),
 [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md), [entrega-futura.md](entrega-futura.md),
@@ -123,6 +124,11 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
 - **`PercentInput` com `onClear` e `tooltip`** (onda F4, aditivo): com `onClear`, apagar todos os dígitos deixa o campo
   vazio (ex.: alíquota do ICMS do produto, que vazia usa a da Operação); sem a prop, devolve 0 como antes. `tooltip`
   põe a ajuda no rótulo, como nos outros campos.
+- **`StepIndicator` com `isStepDone` e `labelPlacement`** (onda F9, aditivo): `isStepDone` mostra a etapa concluída
+  com o ícone de "feito" (tokens de sucesso) no lugar do número, menos a ativa; `labelPlacement="below"` põe o rótulo
+  abaixo do número, para caber sete etapas numa linha (assistente de implantação). Sem as props, nada muda.
+- **`FileUpload`** (onda F9, correção): o erro aparece uma vez só, no aviso abaixo do campo; antes, o `errorText` do
+  `Field` repetia a mesma frase.
 - As demais peças nascem no kit na onda que as usa: C-13 (F10). ~~C-11 (F5)~~ nasceu na F5 (03/12/2026); ~~C-06
   (F6)~~ nasceu na F6 (03/12/2026), com o `SidePanel`; ~~C-12 (F7)~~ e ~~C-17 (F8)~~ nasceram na F7a (03/12/2026), na
   nota de entrada; a F8 só acrescentou a coluna de entrada da C-17.
@@ -176,7 +182,9 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   `faturista@cerne-demo.test` (Caio Nunes, Faturista: consulta tudo e opera os documentos fiscais; não altera Operações,
   regras fiscais nem emissores) e `contador@cerne-demo.test` (Sérgio Bastos, Contador: só ver, relatórios e arquivos).
   Desde a F3, `gestor.plataforma@cerne-demo.test` (Renata Lobo, papel `Gestor_Plataf`: mantém o catálogo do plano de
-  contas). Outro e-mail = o usuário de dev de sempre, com todas as permissões.
+  contas). Desde a F9, `implantacao@cerne-demo.test` (Antônio Carlos Mendes, papel Administrador do contratante novo
+  Fazenda Nova Esperança, sem emissor, com os Primeiros passos ligados; [implantacao-fiscal.md](implantacao-fiscal.md)).
+  Outro e-mail = o usuário de dev de sempre, com todas as permissões.
 - Quem só consulta abre a Operação em modo leitura, sem "Salvar" (critério geral 5).
 
 **Alta fidelidade (decisão do dono, 02/12/2026)**
@@ -286,6 +294,13 @@ trocados). Nenhuma peça nova; o `NumberInput` da devolução usa o `error` que 
 C-16, e a C-06 pelo diálogo de emissão), [entrega-futura.md](entrega-futura.md) (também C-05 e C-16) e
 [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
 
+**Onda F9 (03/12/2026):** `src/components/ui/StepIndicator.tsx` ganhou `isStepDone` e `labelPlacement` (aditivos),
+com o teste novo `StepIndicator.test.tsx` (sem a prop, nenhuma etapa feita; com ela, as concluídas menos a ativa;
+etapa bloqueada não troca); `src/components/Form/FileUpload.tsx` passou a mostrar o erro uma vez só. Nenhuma peça
+fiscal nova. Fora do kit, `IssuerActivationPanel.tsx` (protótipo, não portar) ganhou `onIssueTest`. Telas que usam:
+[implantacao-fiscal.md](implantacao-fiscal.md) (também `StepHeader`, `StepFooter`, `StepBody`, C-05 reforçada pelo
+painel de ativação, C-08, C-09, C-16, `ProgressRing`, `ToggleCard` e `QueryErrorState`).
+
 **Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
@@ -319,6 +334,9 @@ diálogos "Vincular nota fiscal" e "Conferência física" (hint).
    direita; 55 é recusado no campo e no C-16. Na nota de entrada da remessa 8875, a C-17 da entrega futura traz "Esta
    remessa". Roteiros em [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md) e
    [entrega-futura.md](entrega-futura.md).
+5e. (F9) Emissores NFe › Novo: o `StepIndicator` mostra as sete etapas com o rótulo abaixo; as concluídas ficam com o
+   ícone de "feito". No passo 2, enviar um arquivo que não é certificado: o erro aparece uma vez só. Roteiro completo em
+   [implantacao-fiscal.md](implantacao-fiscal.md).
 6. Testes: `npx vitest run src/utils/fiscalCodeRules.test.ts src/utils/changeLogRules.test.ts src/components/ui
    src/pages/CadastrosBase/OperacoesFiscais src/services/v2/Auth` (`fiscalKitPieces.test.tsx` prova os estados das
    peças) e `npx tsc --noEmit -p .`.
@@ -347,6 +365,8 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
   conferência (03/12/2026).
 - [x] **Front (F8):** C-17 com a coluna de entrada, na devolução, no painel da entrega futura e na remessa; C-01 "Do
   documento", C-05, C-09 e C-16 na devolução (03/12/2026).
+- [x] **Front (F9):** `StepIndicator` com etapas feitas e rótulo abaixo; `FileUpload` com o erro uma vez só; C-05
+  reforçada, C-08, C-09 e C-16 no assistente de implantação e no checklist (03/12/2026).
 - [x] **Front (F5):** a Operação ganha detalhe em leitura com "Editar" (`prototype/OperacaoDetail.tsx`, 03/12/2026);
   ~~hoje o modo leitura é o formulário desabilitado, com "Cancelar"~~ (vale só sem a flag).
 - [x] **Front (F6):** varredura completa dos textos (ESP-07, aceite 1) e o seletor de códigos da NF-e lendo a mesma
@@ -375,3 +395,4 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); PF6-11 (rótulos que s
 | 03/12/2026 | (commit da onda F6 fiscal) | C-06 `PreValidationPanel` e `SidePanel` no kit, com os estados no teste; C-09 e C-11 já usadas na NF-e; varredura completa do ESP-07, aceite 1, com o que sobra na premissa PF6-11; caixas da F6 marcadas em "A fazer" |
 | 03/12/2026 | (commit da onda F7a fiscal) | C-12 `ItemConference` e C-17 `ItemBalance` no kit, com os estados no teste (a C-17 nasceu na F7a, e não na F8: a ordem da nota de entrada já precisa do saldo); caixa da F7a marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F8 fiscal) | C-17 com a coluna de entrada `entry` (aditiva), com o estado no teste; usos da F8 na C-06, C-12 e C-17 corrigidos (a devolução não usa a C-12); passo 5d; caixa da F8 marcada em "A fazer" |
+| 03/12/2026 | (commit da onda F9 fiscal) | `StepIndicator` com `isStepDone` e `labelPlacement` (aditivos), com o teste novo; `FileUpload` com o erro uma vez só; login de demonstração `implantacao@cerne-demo.test`; passo 5e; caixa da F9 marcada em "A fazer" |

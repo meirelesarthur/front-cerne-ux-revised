@@ -8,7 +8,8 @@ Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alçadas por tipo de operação),
 [tipos-de-servico-e-servicos.md](tipos-de-servico-e-servicos.md) (Serviço com categoria financeira padrão, D-21),
 [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (ondas fiscais F1 a F10), [kit-fiscal.md](kit-fiscal.md) (peças
-fiscais do kit, glossário, catálogos, registro de alterações e usuários por perfil)
+fiscais do kit, glossário, catálogos, registro de alterações e usuários por perfil),
+[implantacao-fiscal.md](implantacao-fiscal.md) (onda F9: o pacote sugerido pelas atividades da fazenda)
 
 > Tela de apresentação, só com dados de demonstração. Tudo fica na memória do navegador: recarregar a página volta ao
 > início. Nada vai para a API e nada disso deve ser portado enquanto o backend não existir.
@@ -34,6 +35,10 @@ flag, valem as regras de 02/12 abaixo.**
   o exemplo, a prontidão por regime ("Pronto" ou "Incompleto", com o motivo na dica) e quem validou; o que já existe
   aparece "Já criada" e não é criado de novo; cenário que o Cerne não emite aparece "Indisponível" e não pode ser
   marcado (ESP-08, regra 12).
+- **O mesmo pacote no assistente de implantação** (onda F9, 03/12/2026; ESP-14, regra 5; ESP-13, aceite 2): o passo 4
+  sugere os modelos ligados às atividades da fazenda, com as mesmas marcas ("Já criada", "Indisponível", prontidão no
+  regime do emissor); aceitar cria só as Operações marcadas que ainda não existem e as mensagens-modelo já ligadas a
+  elas. Detalhe em [implantacao-fiscal.md](implantacao-fiscal.md).
 - **Nova operação pelo seletor por intenção** (C-11; ESP-08, aceite 9): o modelo é escolhido pelo que a pessoa quer
   fazer; a busca olha nome, descrição, exemplo e grupo, palavra por palavra. O modelo define tipo, direção, CFOP,
   finalidade e tributação de partida; o nome vem sugerido e é ajustável; nome repetido é recusado (PF5-11). `?modelo=`
@@ -336,6 +341,15 @@ Operações fiscais.
   e plural ("1 Operação criada", "N Operações criadas"; "Já existe Operação ativa…" e "Já existem N Operações
   ativas…").
 
+**Onda F9 (03/12/2026, só com `FISCAL_PROTOTYPE`; simulador, não portar):** nenhuma tela de Operações mudou.
+`operationPackageData.ts` ganhou o mapa atividades → pacote (`ACTIVITY_PACKAGE`, conteúdo de demonstração, premissa
+PF9-2), os vínculos das mensagens-modelo com as Operações-modelo (`MESSAGE_TEMPLATE_LINKS`) e os modelos da nota de
+teste (`TEST_INVOICE_TEMPLATES`); `operationFiscalDemo.ts` passou a criação pelo pacote para
+`demoApplyPackageTemplates` (a mesma regra do "Usar modelos") e ganhou `demoPackageItems` (prontidão no regime do
+emissor em implantação) e `demoIncompleteOperationsCount` (checklist); `fiscalOperationsDemo.ts` separa as Operações
+por contratante de demonstração (`demoTenant.ts`): a Fazenda Nova Esperança começa sem nenhuma. Detalhe em
+[implantacao-fiscal.md](implantacao-fiscal.md).
+
 **Peças comuns** (mesma pasta): `operationRules.ts` (listas fixas — direção, produto ou serviço, uso da compra, tipos
 de produto —, efeitos, `isPurchaseType`, `acceptsDefaultCategory`, vínculos `typeLinksOf`/`linkLines` e o aviso de
 duplicidade `normalizeOperationName`/`areSimilarOperationNames`/`findSimilarOperation`; teste em
@@ -534,3 +548,4 @@ Onda F5 (03/12/2026, com `FISCAL_PROTOTYPE`; usuário de dev, sem perfil de demo
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): "Exportar" dos Tipos de operação (CSV no navegador), "O que significa?" nas duas listas, ficha com "Padrão Cerne" + hint no lugar do subtítulo, hint de "Vínculos" reescrito, Operação aberta em modo leitura por quem só consulta, `accepted_product_types` na opção de Operação e `acceptsProductType`; regra e validação de "Dados fiscais" riscadas (a seção já tinha saído da tela); caixas de exportação e de restrição por tipo de produto marcadas |
 | 03/12/2026 | (commit da onda F5 fiscal) | Onda F5 da fila fiscal (`FISCAL_PROTOTYPE`): lista por intenção (T-05) com completude, parecidas e "Desativar cópias"; "Usar modelos" (pacote padrão); "Nova operação" pelo seletor por intenção (C-11, novo no kit); detalhe em leitura com "Editar" (T-06): CFOP do cenário, tributação em "Avançado" (padrão por regime e regras por UF, com origem), exceções que valem, prévia de um item, mensagens ligadas, onde é usada, comparar e restaurar, gravação com impacto, vigência e motivo, histórico; premissas PF5-1 a PF5-19, PF5-40 e PF5-41; regras de 02/12 marcadas como "só sem a flag fiscal" |
+| 03/12/2026 | (commit da onda F9 fiscal) | Onda F9: o pacote também é sugerido pelo assistente de implantação, a partir das atividades da fazenda (regra nova e nota no simulador: `ACTIVITY_PACKAGE`, vínculos das mensagens-modelo, `demoApplyPackageTemplates`, Operações por contratante de demonstração) |

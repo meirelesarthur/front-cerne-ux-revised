@@ -1320,6 +1320,12 @@ const EmissorPrototypeDetail = lazy(() => import('@/pages/CadastrosBase/Emissore
 const ParametrizacoesPrototypeRedirect = lazy(
   () => import('@/pages/CadastrosBase/Emissores/prototype/ParametrizacoesRedirect')
 );
+// Protótipo fiscal (onda F9, 03/12/2026; não portar): assistente de implantação fiscal e checklist da configuração
+// (T-02, T-03; ESP-14), sem item de menu (D-14), atrás de `FISCAL_PROTOTYPE`.
+const FiscalSetupWizardPrototype = lazy(() => import('@/pages/CadastrosBase/Emissores/prototype/implantacao/FiscalSetupWizard'));
+const FiscalSetupChecklistPrototype = lazy(
+  () => import('@/pages/CadastrosBase/Emissores/prototype/implantacao/FiscalSetupChecklist')
+);
 // Protótipo fiscal (onda F6, 03/12/2026; não portar): NFe Emitidas — emissão por intenção, pré-validação e eventos
 // (T-10, T-11; ESP-15, ESP-17) atrás de `FISCAL_PROTOTYPE`. A nota aberta de outra tela (venda, venda de animais,
 // baixa de estoque, pesagem) e a que não é do protótipo seguem na nota de produção (`NfePage` decide).
@@ -5287,6 +5293,20 @@ export function AppRoutes() {
             </RequirePermission>
           }
         />
+        {/* Protótipo fiscal (onda F9, 03/12/2026; não portar): assistente de implantação e checklist, ANTES de
+            `/:issuerUuid`. Quem só consulta (`issue_view`) entra e fica em leitura. */}
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path="/cadastros-base/emissores/implantacao"
+            element={<RequirePermission permission="issue_view">{lazyRoute(FiscalSetupWizardPrototype)}</RequirePermission>}
+          />
+        )}
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path="/cadastros-base/emissores/checklist"
+            element={<RequirePermission permission="issue_view">{lazyRoute(FiscalSetupChecklistPrototype)}</RequirePermission>}
+          />
+        )}
         <Route
           path="/cadastros-base/emissores/:issuerUuid"
           element={

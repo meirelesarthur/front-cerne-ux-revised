@@ -308,11 +308,13 @@ export const languageNfeEmission: ModuleNfeEmission = {
     reasons: {
       product_ncm: '{product} has no NCM, and SEFAZ rejected the invoice because of it.',
       recipient_ie: 'SEFAZ did not find state registration {value} of {recipient} in its records.',
+      issuer_ie: 'SEFAZ did not find state registration {value} of issuer {issuer} in its records.',
     },
     next: {
       product_ncm: 'Complete the NCM in the product and issue again.',
       recipient_ie:
         'Check the registration with the customer, or choose another customer, and issue again.',
+      issuer_ie: 'Check the state registration in the issuer record and issue again.',
     },
   },
   unavailable: {

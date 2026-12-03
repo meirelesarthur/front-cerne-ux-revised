@@ -204,7 +204,9 @@ export function FileUpload({
   }
 
   return (
-    <Field label={label} helperText={hint} errorText={displayError}>
+    // O erro aparece uma vez só, no aviso `role="alert"` abaixo (ligado por `aria-describedby`); o `Field` só fica
+    // inválido (correção da onda F9 fiscal, 03/12/2026: o `errorText` repetia a mesma frase).
+    <Field label={label} helperText={hint} invalid={!!displayError}>
       <input
         ref={inputRef}
         type="file"

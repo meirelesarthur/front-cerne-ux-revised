@@ -8,6 +8,8 @@
 //     motivo e o caminho (C-16; aceite 2);
 //   - voltar para homologação também é reforçada (`change_environment`) e pede motivo.
 // Quem só consulta não vê as ações.
+// Onda F9 (03/12/2026): o assistente de implantação fiscal usa este mesmo painel no passo 7; lá, "Emitir nota de
+// teste" volta ao passo 6 (`onIssueTest`) em vez de abrir a nota.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -42,12 +44,15 @@ export function IssuerActivationPanel({
   canEdit,
   onEdit,
   onChanged,
+  onIssueTest,
 }: {
   issuer: IssuerDetailView;
   canEdit: boolean;
   /** Abre a edição (o caminho quando falta série padrão). */
   onEdit: () => void;
   onChanged: () => Promise<void>;
+  /** Emitir a nota de teste sem sair de onde está (assistente de implantação); sem a prop, abre a nota nova. */
+  onIssueTest?: () => void;
 }) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalIssuers;
@@ -149,7 +154,9 @@ export function IssuerActivationPanel({
           }
           action={
             blockers.includes('no_test_invoice')
-              ? { label: text.actions.issueTest, to: `${TEST_INVOICE_ROUTE}?emissor=${issuer.uuid}` }
+              ? onIssueTest
+                ? { label: text.actions.issueTest, onClick: onIssueTest }
+                : { label: text.actions.issueTest, to: `${TEST_INVOICE_ROUTE}?emissor=${issuer.uuid}` }
               : undefined
           }
           secondaryAction={blockers.includes('no_default_series') ? { label: text.actions.edit, onClick: onEdit } : undefined}

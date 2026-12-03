@@ -307,10 +307,14 @@ export const languageNfeEmission: ModuleNfeEmission = {
       product_ncm: '{product} está sem NCM, e a SEFAZ recusou a nota por isso.',
       recipient_ie:
         'A SEFAZ não encontrou a inscrição estadual {value} de {recipient} no cadastro dela.',
+      // Onda F9 (03/12/2026): a inscrição do próprio emissor (nota de teste da implantação fiscal).
+      issuer_ie:
+        'A SEFAZ não encontrou a inscrição estadual {value} do emissor {issuer} no cadastro dela.',
     },
     next: {
       product_ncm: 'Complete o NCM no produto e emita de novo.',
       recipient_ie: 'Confira a inscrição com o cliente, ou escolha outro cliente, e emita de novo.',
+      issuer_ie: 'Confira a inscrição estadual no cadastro do emissor e emita de novo.',
     },
   },
   unavailable: {

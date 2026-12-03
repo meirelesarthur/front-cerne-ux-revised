@@ -28,6 +28,7 @@ import { purchaseOrderDemoRoutes } from './handlers/purchaseOrdersDemo';
 import { referenceRoutes } from './handlers/reference';
 import { serviceTypesApiReadRoutes, serviceTypesDemoRoutes } from './handlers/serviceTypesDemo';
 import { fiscalOperationsDemoRoutes } from './handlers/fiscalOperationsDemo';
+import { fiscalSetupDemoRoutes } from './handlers/fiscalSetupDemo';
 import { futureDeliveryDemoRoutes } from './handlers/futureDeliveryDemo';
 import { issuersDemoRoutes } from './handlers/issuersDemo';
 import { nfeDemoRoutes } from './handlers/nfeDemo';
@@ -129,6 +130,9 @@ const routes: MockRoute[] = [
   // entrega futura (T-27, ESP-20).
   ...(FISCAL_PROTOTYPE ? returnsDemoRoutes : []),
   ...(FISCAL_PROTOTYPE ? futureDeliveryDemoRoutes : []),
+  // Protótipo fiscal (onda F9, 03/12/2026; não portar): assistente de implantação fiscal e checklist de configuração
+  // (ESP-14; T-02, T-03), por contratante (`handlers/demoTenant.ts`).
+  ...(FISCAL_PROTOTYPE ? fiscalSetupDemoRoutes : []),
   ...farmRoutes,
   ...referenceRoutes,
 ];

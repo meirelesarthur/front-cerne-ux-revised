@@ -4,7 +4,9 @@
 // ESP-12). Rota /cadastros-base/emissores, só com `FISCAL_PROTOTYPE`; sem a flag, a lista de produção
 // (`../index.tsx`). Mostra, sem abrir o registro, ambiente, certificado e validade (vencido ou perto de vencer em
 // destaque, com a data), série padrão e situação (regra 1; aceite 1). Filtros: Todos, Em homologação e
-// Certificado a vencer. A linha abre o detalhe; "Novo" continua o cadastro de produção (assistente na onda F9).
+// Certificado a vencer. A linha abre o detalhe.
+// Onda F9 (03/12/2026): "Novo" e o estado vazio abrem o assistente de implantação fiscal (`implantacao/`, com
+// `?novo=1`) no lugar do cadastro de produção; "Ver checklist" abre o checklist da configuração fiscal (T-02, T-03).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo } from 'react';
@@ -15,6 +17,7 @@ import { FiEdit, FiEye, FiFileText } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { Actions } from '@/components/Action';
+import { Button } from '@/components/Button';
 import { ButtonAdd } from '@/components/ButtonAdd';
 import { ContainerGrid } from '@/components/ContainerGrid';
 import { HeaderGrid } from '@/components/HeaderGrid';
@@ -36,6 +39,7 @@ import { useTable } from '@/hooks/useTable';
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
 import { styleColumTable } from '@/utils/style-colum-table';
 
+import { FISCAL_CHECKLIST_ROUTE, FISCAL_SETUP_ROUTE } from '@/pages/Fiscal/prototype/fiscalSetupService';
 import {
   type IssuerFilter,
   issuerQueryKey,
@@ -171,12 +175,22 @@ export default function EmissoresList() {
   const isLoading = checkLoadingStatus([rows]);
   const isEmpty = !isLoading && (items?.length ?? 0) === 0;
   const viewValue: ViewFilter = filter.view ?? 'all';
+  const openSetup = () => navigate(`${FISCAL_SETUP_ROUTE}?novo=1`);
 
   return (
     <ContainerGrid>
       <TableProvider data={items} columns={columns} pagination={paginatedQuery} setPagination={handlePaginatedQuery} enableMultiRowSelection={false}>
         <RowOpener />
-        <HeaderGrid header={canCreate ? <ButtonAdd onClick={() => navigate(`${ISSUERS_ROUTE}/novo`)} languageGB={languageGB} /> : null}>
+        <HeaderGrid
+          header={
+            <Flex gap={3} align="center">
+              <Box data-tour="fiscal-checklist-link">
+                <Button title={languageGB.fiscalSetup.actions.checklist} variant="secondary" type="button" onClick={() => navigate(FISCAL_CHECKLIST_ROUTE)} />
+              </Box>
+              {canCreate && <ButtonAdd onClick={openSetup} languageGB={languageGB} />}
+            </Flex>
+          }
+        >
           <PageHeader title={list.pageTitle} description={list.pageSubtitle} />
         </HeaderGrid>
 
@@ -211,7 +225,7 @@ export default function EmissoresList() {
             emptyDescription={filtered ? list.emptyFilteredDescription : list.emptyDescription}
             canCreate={!filtered && canCreate}
             createLabel={list.newIssuer}
-            onCreate={() => navigate(`${ISSUERS_ROUTE}/novo`)}
+            onCreate={openSetup}
           />
         </Box>
       </TableProvider>

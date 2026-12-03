@@ -712,8 +712,9 @@ function packageDefaultsOf(op: DemoOperation, state: FiscalState) {
 
 // ---- pacote ------------------------------------------------------------------------------------------------------
 
-function packageItems(): OperationPackageItem[] {
-  const regimes = [...new Set(demoIssuerUfs().map((i) => i.regime))];
+/** Os modelos do pacote; a prontidão sai nos regimes dados (padrão: os dos emissores do contratante). */
+function packageItems(forRegimes?: readonly TaxRegime[]): OperationPackageItem[] {
+  const regimes = forRegimes ? [...forRegimes] : [...new Set(demoIssuerUfs().map((i) => i.regime))];
   const inUse = new Set(demoOperations().map((o) => o.template_uuid));
   return demoOperationTemplates()
     .flatMap((template): OperationPackageItem[] => {
@@ -891,6 +892,39 @@ export function demoAddOperationDrafts(uuid: string, delta: number): void {
   state.draft_invoices = Math.max(0, state.draft_invoices + delta);
 }
 
+// ---- Onda F9 (03/12/2026): assistente de implantação fiscal (`fiscalSetupDemo.ts`) -------------------------------
+
+/** Os modelos do pacote com a prontidão nos regimes dados (o regime do emissor que está sendo configurado). */
+export function demoPackageItems(regimes: readonly TaxRegime[]): OperationPackageItem[] {
+  return packageItems(regimes);
+}
+
+/**
+ * Cria as Operações dos modelos ("Usar modelos" e o passo 4 do assistente): reaplicar não duplica nem sobrescreve
+ * (ESP-13, regra 6 e aceite 3); cenário não suportado não entra.
+ */
+export function demoApplyPackageTemplates(uuids: readonly string[]): { created: { uuid: string; name: string; template_uuid: string }[]; skipped: number } {
+  const items = new Map(packageItems().map((item) => [item.uuid, item]));
+  const created: { uuid: string; name: string; template_uuid: string }[] = [];
+  let skipped = 0;
+  for (const uuid of new Set(uuids)) {
+    const item = items.get(uuid);
+    if (!item || item.in_use || item.unsupported) {
+      skipped += 1;
+      continue;
+    }
+    const operation = addDemoOperationFromTemplate(uuid, { name: freeName(item.name) });
+    if (operation) created.push({ uuid: operation.uuid, name: operation.name, template_uuid: uuid });
+    else skipped += 1;
+  }
+  return { created, skipped };
+}
+
+/** As Operações ativas do contratante que ainda não estão prontas (C-10), para o checklist. */
+export function demoIncompleteOperationsCount(): number {
+  return demoOperations().filter((op) => op.is_enabled && missingOf(op, stateOf(op)).length > 0).length;
+}
+
 // ---- testes ------------------------------------------------------------------------------------------------------
 
 /** Volta o estado fiscal ao começo (testes). O histórico semeado não se repete. */
@@ -933,21 +967,9 @@ export const operationFiscalDemoRoutes: MockRoute[] = [
       const input = parseBody(body);
       const uuids: string[] = Array.isArray(input.template_uuids) ? [...new Set((input.template_uuids as unknown[]).map(String))] : [];
       if (!uuids.length) return refuse(PT.errors.packageEmpty, { template_uuids: [PT.errors.packageEmpty] });
-      const items = new Map(packageItems().map((item) => [item.uuid, item]));
-      const created: { uuid: string; name: string }[] = [];
-      let skipped = 0;
-      for (const uuid of uuids) {
-        const item = items.get(uuid);
-        // Reaplicar não duplica nem sobrescreve (ESP-13, regra 6 e aceite 3); cenário não suportado não entra.
-        if (!item || item.in_use || item.unsupported) {
-          skipped += 1;
-          continue;
-        }
-        const operation = addDemoOperationFromTemplate(uuid, { name: freeName(item.name) });
-        if (operation) created.push({ uuid: operation.uuid, name: operation.name });
-        else skipped += 1;
-      }
-      return { body: { created, skipped } };
+      // Reaplicar não duplica nem sobrescreve (ESP-13, regra 6 e aceite 3); cenário não suportado não entra.
+      const { created, skipped } = demoApplyPackageTemplates(uuids);
+      return { body: { created: created.map(({ uuid, name }) => ({ uuid, name })), skipped } };
     },
   },
   {

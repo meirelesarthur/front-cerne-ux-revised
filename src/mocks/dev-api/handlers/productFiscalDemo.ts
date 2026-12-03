@@ -642,6 +642,11 @@ export function demoProductsWithIcmsTaxation(): number {
   return products.filter((p) => p.fiscal.issues_invoice && (p.fiscal.icms_cst || p.fiscal.icms_csosn)).length;
 }
 
+/** Onda F9 (03/12/2026): produtos ativos que saem em nota sem os dados fiscais completos (C-10), para o checklist. */
+export function demoIncompleteFiscalProductsCount(): number {
+  return products.filter((p) => p.is_enabled && productFiscalCompleteness(p.fiscal, ENTRIES).status === 'incomplete').length;
+}
+
 /**
  * Onda F6 (03/12/2026): notas em digitação (ou à espera de correção) com cada produto, vindas do simulador das NF-e.
  * É o impacto (C-03) mostrado ao salvar a classificação fiscal do produto.

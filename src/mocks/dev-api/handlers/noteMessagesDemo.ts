@@ -61,6 +61,7 @@ import {
 } from '@/utils/noteMessages';
 
 import { DEMO_CHANGE_AUTHOR, recordDemoChange, seedDemoChanges } from './changeLogDemo';
+import { demoTenantTag, inCurrentDemoTenant } from './demoTenant';
 import { demoOperations, demoOperationTypeByUuid } from './fiscalOperationsDemo';
 import { demoFiscalIssuers } from './issuersDemo';
 import { OPERATION_FISCAL_SEED, PACKAGE_VALIDATOR } from './operationPackageData';
@@ -165,6 +166,8 @@ interface DemoMessage {
   is_enabled: boolean;
   template_uuid: string | null;
   text_changed_by: { name: string; at: string } | null;
+  /** Onda F9: o contratante (sem marca = Santa Rita; `demoTenant.ts`). */
+  tenant?: string;
 }
 
 /** Data do texto agendado de demonstração: duas semanas à frente (continua futura em qualquer dia). */
@@ -255,6 +258,9 @@ function initial(): DemoMessage[] {
 
 let messages: DemoMessage[] = initial();
 let counter = messages.length;
+
+/** Onda F9: as mensagens do contratante de quem entra (a busca por uuid continua valendo para todos). */
+const visibleMessages = () => messages.filter(inCurrentDemoTenant);
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, 'pt-BR');
@@ -441,7 +447,7 @@ seedHistory();
 /** Todas as mensagens (ativas e inativas), no formato da regra pura, para a montagem por item. */
 export function demoNoteMessageRules(): NoteMessageRule[] {
   promoteDue();
-  return messages.map(toRule);
+  return visibleMessages().map(toRule);
 }
 
 /** As mensagens ligadas à Operação (vínculo dos dois lados), em ordem de título. */
@@ -474,7 +480,66 @@ export function setDemoOperationMessages(operationUuidValue: string, messageUuid
 
 /** Todas as mensagens, para o seletor de vínculos da Operação. */
 export function demoNoteMessageChoices(): { uuid: string; name: string; is_enabled: boolean }[] {
-  return [...messages].sort(byTitle).map((m) => ({ uuid: m.uuid, name: m.title, is_enabled: m.is_enabled }));
+  return [...visibleMessages()].sort(byTitle).map((m) => ({ uuid: m.uuid, name: m.title, is_enabled: m.is_enabled }));
+}
+
+/** Cria as mensagens dos modelos que o contratante ainda não usa (o título não repete). */
+function createFromTemplates(uuids: readonly string[], links: Readonly<Record<string, readonly string[]>> = {}): { created: NoteMessageRef[]; skipped: number } {
+  const used = new Map(visibleMessages().map((m) => [m.template_uuid, m]));
+  const created: NoteMessageRef[] = [];
+  let skipped = 0;
+  for (const uuid of uuids) {
+    const base = template(uuid);
+    const existing = base ? used.get(base.uuid) : undefined;
+    if (!base || existing) {
+      // Onda F9: o modelo já usado ganha os vínculos novos (a mensagem não é criada de novo).
+      if (existing) existing.operation_uuids = [...new Set([...existing.operation_uuids, ...(links[uuid] ?? [])])];
+      skipped += 1;
+      continue;
+    }
+    counter += 1;
+    const message: DemoMessage = {
+      uuid: messageUuid(counter),
+      title: freeTitle(base.title),
+      text: base.text,
+      scheduled: null,
+      uf: null,
+      destination: base.destination,
+      product_uuid: null,
+      operation_uuids: [...new Set(links[uuid] ?? [])],
+      scope_kind: 'cliente',
+      scope_uuid: null,
+      is_enabled: true,
+      template_uuid: base.uuid,
+      text_changed_by: null,
+      ...demoTenantTag(),
+    };
+    messages = [...messages, message];
+    used.set(base.uuid, message);
+    created.push({ uuid: message.uuid, name: message.title });
+  }
+  return { created, skipped };
+}
+
+/**
+ * Onda F9 (03/12/2026): o passo 4 do assistente aplica as mensagens-modelo sugeridas, já ligadas às Operações que o
+ * pacote criou (`links`: modelo → Operações). Reaplicar não duplica: o modelo já usado só ganha os vínculos novos.
+ */
+export function demoApplyMessageTemplates(uuids: readonly string[], links: Readonly<Record<string, readonly string[]>>): { created: NoteMessageRef[]; skipped: number } {
+  return createFromTemplates(uuids, links);
+}
+
+/** Onda F9: as mensagens ativas do contratante, para o checklist. */
+export function demoActiveNoteMessagesCount(): number {
+  return visibleMessages().filter((m) => m.is_enabled).length;
+}
+
+/** Onda F9: título e uso dos modelos de mensagem, para o passo 4 do assistente. */
+export function demoNoteMessageTemplateRefs(uuids: readonly string[]): { uuid: string; title: string; usage: string }[] {
+  return uuids.flatMap((uuid) => {
+    const base = template(uuid);
+    return base ? [{ uuid: base.uuid, title: base.title, usage: base.usage }] : [];
+  });
 }
 
 /** Volta ao começo (testes). */
@@ -541,7 +606,7 @@ function fieldErrors(errors: NoteMessageFormErrors): Record<string, string[]> {
 function check(next: NoteMessageEditable, selfUuid: string | null, creating?: { template_uuid: string | null }) {
   const errors = noteMessageFormErrors(
     next,
-    { otherTitles: messages.filter((m) => m.uuid !== selfUuid).map((m) => m.title), issuerUf, creating },
+    { otherTitles: visibleMessages().filter((m) => m.uuid !== selfUuid).map((m) => m.title), issuerUf, creating },
     PT.errors
   );
   const message = firstNoteMessageError(errors);
@@ -550,7 +615,7 @@ function check(next: NoteMessageEditable, selfUuid: string | null, creating?: { 
 
 /** Título livre para a mensagem criada por "Usar modelos" (sem repetir o de outra mensagem). */
 function freeTitle(title: string): string {
-  const used = new Set(messages.map((m) => norm(m.title)));
+  const used = new Set(visibleMessages().map((m) => norm(m.title)));
   if (!used.has(norm(title))) return title;
   let n = 2;
   while (used.has(norm(`${title} (${n})`))) n += 1;
@@ -594,7 +659,7 @@ function preview(input: Record<string, any>) {
     scope_kind: draft.scope_kind,
     scope_uuid: draft.scope_uuid,
   };
-  const rules = [...messages.filter((m) => m.uuid !== saved?.uuid).map(toRule), draftRule];
+  const rules = [...visibleMessages().filter((m) => m.uuid !== saved?.uuid).map(toRule), draftRule];
   const ctx: NoteMessageContext = {
     operation_uuid: operation.uuid,
     issuer_uf: issuer.uf,
@@ -660,7 +725,7 @@ export const noteMessagesDemoRoutes: MockRoute[] = [
       const search = norm(params.search);
       const status = params.status as string | undefined;
       const operation = params.operation_uuid as string | undefined;
-      const rows = messages
+      const rows = visibleMessages()
         .filter((m) => !search || norm(`${m.title} ${m.text}`).includes(search))
         .filter((m) => (status === 'active' ? m.is_enabled : status === 'inactive' ? !m.is_enabled : true))
         .filter((m) => !operation || m.operation_uuids.includes(operation))
@@ -705,7 +770,7 @@ export const noteMessagesDemoRoutes: MockRoute[] = [
     method: 'get',
     pattern: /^\/prototype\/note-messages\/templates$/,
     handler: () => {
-      const used = new Set(messages.map((m) => m.template_uuid));
+      const used = new Set(visibleMessages().map((m) => m.template_uuid));
       const rows: NoteMessageTemplate[] = TEMPLATES.map((t) => ({
         uuid: t.uuid,
         title: t.title,
@@ -723,37 +788,8 @@ export const noteMessagesDemoRoutes: MockRoute[] = [
     pattern: /^\/prototype\/note-messages\/templates\/apply$/,
     handler: ({ body }) => {
       const input = parseBody(body);
-      const wanted = Array.isArray(input.template_uuids) ? input.template_uuids.map(String) : [];
-      const used = new Set(messages.map((m) => m.template_uuid));
-      const created: NoteMessageRef[] = [];
-      let skipped = 0;
-      for (const uuid of wanted) {
-        const base = template(uuid);
-        if (!base || used.has(base.uuid)) {
-          skipped += 1;
-          continue;
-        }
-        counter += 1;
-        const message: DemoMessage = {
-          uuid: messageUuid(counter),
-          title: freeTitle(base.title),
-          text: base.text,
-          scheduled: null,
-          uf: null,
-          destination: base.destination,
-          product_uuid: null,
-          operation_uuids: [],
-          scope_kind: 'cliente',
-          scope_uuid: null,
-          is_enabled: true,
-          template_uuid: base.uuid,
-          text_changed_by: null,
-        };
-        messages = [...messages, message];
-        used.add(base.uuid);
-        created.push({ uuid: message.uuid, name: message.title });
-      }
-      return { body: { created, skipped } };
+      const wanted: string[] = Array.isArray(input.template_uuids) ? input.template_uuids.map(String) : [];
+      return { body: createFromTemplates(wanted) };
     },
   },
   {
@@ -789,6 +825,7 @@ export const noteMessagesDemoRoutes: MockRoute[] = [
         scheduled: null,
         template_uuid: base?.uuid ?? null,
         text_changed_by: base && base.text !== next.text ? { name: DEMO_CHANGE_AUTHOR.name, at: new Date().toISOString() } : null,
+        ...demoTenantTag(),
       };
       messages = [...messages, message];
       return { status: 201, body: toDetail(message) };

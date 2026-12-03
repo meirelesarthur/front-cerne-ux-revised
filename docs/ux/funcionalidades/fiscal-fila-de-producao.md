@@ -432,7 +432,34 @@ número; `*` = só o que falta.
 
 ### F9 — Implantação fiscal: assistente e checklist
 
-- [ ] **Front:** onda F9.
+- [x] **Front:** onda F9 (03/12/2026; detalhe em [implantacao-fiscal.md](implantacao-fiscal.md), [emissores.md](emissores.md),
+  [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md), [mensagens-da-nota.md](mensagens-da-nota.md),
+  [nfe-emissao.md](nfe-emissao.md), [kit-fiscal.md](kit-fiscal.md) e [onboarding-tour.md](onboarding-tour.md)).
+  Entregue: **Assistente de implantação fiscal** — sem item de menu, pelo "Novo" e pelo estado vazio de Emissores NFe,
+  pelo checklist e pelo fluxo "Implantação fiscal" dos Primeiros passos; os sete passos da F-01 com `StepIndicator`
+  (etapas feitas e rótulo abaixo, aditivos no kit), `StepHeader` e `StepFooter`; progresso guardado por emissor, com
+  quem começou e quem mexeu por último, retomado pelo aviso "Continuar" e pelo seletor de emissor; mais de um emissor;
+  "Não vou emitir nota agora" encerra no passo 1; certificado verificado (simulado), com o vencido recusado e a
+  correção; atividades da fazenda → Operações e mensagens sugeridas do pacote, com marcar e desmarcar, "Já criada",
+  "Indisponível" e a prontidão no regime, sem código fiscal sem descrição; atividade que o Cerne não emite só avisa;
+  contador existente, convidado (e-mail `.test`) ou depois; nota de teste em homologação sem sair do assistente,
+  rejeitada pela inscrição do emissor com o motivo em linguagem simples e "Corrigir no passo 1", depois autorizada;
+  ativação da produção pela ação da F4 (C-05 reforçada, por emissor, Q-12). **Checklist da configuração** — 12 itens
+  em 6 áreas, com situação, obrigatório ou recomendado, consequência e "Resolver" para a tela certa; "não se aplica"
+  com motivo, só do administrador e recusado nos obrigatórios com a mesma frase na tela e no simulador; 100% só com a
+  implantação completa ou "não vou emitir"; estados "Configuração completa" e erro com "Tentar novamente". Contador e
+  Faturista em leitura. Simulador do contratante novo (Fazenda Nova Esperança, login `implantacao@cerne-demo.test`),
+  com emissores, Operações, mensagens e notas separados por contratante; CPF e inscrição inventados.
+  Aceites atendidos: ESP-14 aceites 1 a 6; ESP-13 aceite 2; T-02 (etapas com progresso, validações, estados de erro
+  e de exceção, progresso salvo ao sair, nenhum código sem descrição, a pessoa sabe em que etapa está e quanto falta);
+  T-03 (áreas, situação, consequência, "Resolver", "não se aplica" com motivo, reabrir o assistente, estados vazio e
+  erro). Parciais: H-03 e o critério de 15 minutos da T-02 (pedem teste com administradores novos; não medidos); o
+  critério da T-03 "diz sem ajuda o que falta" (idem); ESP-14 regra 1 (não abre no primeiro acesso ao Fiscal nem por
+  Configurações › Implantação: D-14, PF9-4) e regra 11 (sem Central de configurações e sem o cartão no Início: D-14,
+  PF9-5); convite ao contador sem e-mail nem acesso reais (PF9-16). Fora: certificado, homologação e SEFAZ reais;
+  chave geral de homologação (Q-12); implantação dos outros módulos; conversão de dados; o cartão "Configuração fiscal
+  incompleta" no Início (`src/pages/Home` não foi tocado; pendência do dono). Flag desligada: conferida pelo código.
+  Premissas novas PF9-1 a PF9-16 em [implantacao-fiscal.md](implantacao-fiscal.md) (doc novo).
 
 | | |
 |---|---|
@@ -470,7 +497,7 @@ número; `*` = só o que falta.
 5. **Produto (D-13):** entrada de estoque única; enquanto aberta, a UT-21/ESP-21 fica fora da fila.
 6. **Produto:** confirmar os lugares dos itens novos (Histórico em Administrativo › Sistema; Saldo de entrega futura em
    Administrativo › Estoque; Catálogo do plano de contas no módulo Configurações; Glossário em Cadastros Base › Gerais)
-   e se o Início pode ganhar o cartão da F9.
+   e se o Início pode ganhar o cartão da F9 (premissa PF9-5, em [implantacao-fiscal.md](implantacao-fiscal.md)).
 7. **Produto (D-01):** manter ou cortar a fatia de nome de exibição da F10.
 8. **Especialista e financeiro (Q-06, Q-27):** Operação de entrada sugerida e casamento da bonificação, antes da F7.
 
@@ -488,3 +515,4 @@ número; `*` = só o que falta.
 | 03/12/2026 | (commit da onda F7a fiscal) | F7a concluída (a caixa da F7 só é marcada com a F7b): DFe Recebidas e nota de entrada por conferência, "Vincular nota" da Ordem pelo mesmo motor, C-12 e C-17 no kit. Aceites: ESP-18 1 (parcial, D-14) e 2 a 5; ESP-19 1 a 5, 7 e 8 (6 na F7b, no título); ESP-34 6 (3 na F7b); ESP-23 4; ESP-30 1 e 2 na parte da nota; ESP-08 12. Fica para a F7b: Contas a Pagar com o título da nota, "Gerar financeiro" do serviço sem nota, Requisição / Saída com centro de custo, ESP-25, ESP-32 aceite 7. Premissas novas PF7-1 a PF7-17 em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) e PF7-18 a PF7-23 em [documentos-recebidos.md](documentos-recebidos.md) (docs novos) |
 | 03/12/2026 | (commit da onda F7b fiscal) | Onda F7 feita (caixa marcada com o resumo da F7a e da F7b): Contas a Pagar por título com o título nascido da nota e do "Gerar financeiro" (um só por documento), "Gerar financeiro" na Ordem recebida sem nota, Operação por linha na Ordem da Cotação, permissões da Ordem, Requisição / Saída com centro de custo obrigatório. Aceites atendidos, parciais (ESP-18 1, ESP-30 3, H-08) e fora (ESP-34 1, 2, 4 e 5; ESP-23 6). Premissas novas PF7-24 a PF7-31; doc novo [custo-no-consumo.md](custo-no-consumo.md) |
 | 03/12/2026 | (commit da onda F8 fiscal) | Onda F8 feita: caixa marcada com o que entrou (devolução a partir da nota de entrada, do documento recebido e da NF-e; saldo de entrega futura; entrega futura e remessa na nota de entrada; coluna de entrada da C-17), os aceites atendidos (ESP-16 1 a 7, ESP-20 1 a 6, ESP-03 4, ESP-01 3, H-09, H-14), os parciais (ESP-16 regra 4; ESP-20 regras 6, 7 e 10; D-14) e o que ficou de fora; premissas novas PF8-1 a PF8-14 em [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md) e [entrega-futura.md](entrega-futura.md) (docs novos) |
+| 03/12/2026 | (commit da onda F9 fiscal) | Onda F9 feita: caixa marcada com o que entrou (assistente de implantação fiscal com os sete passos, progresso por emissor, "não vou emitir", certificado vencido recusado, Operações sugeridas pelas atividades, contador, nota de teste rejeitada e autorizada, ativação da produção; checklist da configuração com "Resolver" e "não se aplica"; entradas por Emissores, checklist e Primeiros passos), os aceites atendidos (ESP-14 1 a 6, ESP-13 2, T-02, T-03), os parciais (H-03 e os 15 minutos da T-02 sem medida; ESP-14 regras 1 e 11 pela D-14 e pela PF9-5) e o que ficou de fora (cartão do Início, certificado e SEFAZ reais, Q-12); premissas novas PF9-1 a PF9-16 em [implantacao-fiscal.md](implantacao-fiscal.md) (doc novo) |

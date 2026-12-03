@@ -44,6 +44,7 @@ import {
   typeLinksOf,
 } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 
+import { demoTenantTag, inCurrentDemoTenant } from './demoTenant';
 import { PACKAGE_EXTRA_OPERATIONS, PACKAGE_EXTRA_TEMPLATES, PACKAGE_EXTRA_TYPE_LINKS, PACKAGE_EXTRA_TYPES } from './operationPackageData';
 
 // ---- Categorias financeiras (D-21) -----------------------------------------------
@@ -125,6 +126,8 @@ export interface DemoOperation {
   financial_category_uuid: string | null;
   requires_purchase_order: boolean;
   template_uuid: string | null;
+  /** Onda F9: o contratante (sem marca = Santa Rita; `demoTenant.ts`). */
+  tenant?: string;
 }
 
 export interface DemoOperationTemplate {
@@ -297,6 +300,12 @@ export const DEMO_F8_OPERATION = {
 let operations: DemoOperation[] = initialOperations();
 
 /**
+ * Onda F9 (03/12/2026): as Operações do contratante de quem entra (`demoTenant.ts`). As listas e as escolhas mostram
+ * só estas; a busca por uuid (`findOperation`) continua valendo para todos, para as notas e ordens antigas.
+ */
+const visibleOperations = () => operations.filter(inCurrentDemoTenant);
+
+/**
  * Onda F4 da fila fiscal (03/12/2026): Operações ativas cujo Tipo aceita o tipo de produto fiscal (ESP-11,
  * regra 3 e aceite 4: o produto mostra onde pode ser usado, coerente com o tipo dele). Em ordem de nome.
  */
@@ -304,7 +313,7 @@ export function demoOperationsAcceptingProductType(
   productType: FiscalProductType | null | undefined
 ): { uuid: string; name: string; type_name: string; direction: OperationTypeRule['direction'] }[] {
   if (!productType) return [];
-  return operations
+  return visibleOperations()
     .filter((o) => o.is_enabled)
     .flatMap((o) => {
       const type = TYPES.find((t) => t.uuid === o.operation_type_uuid);
@@ -320,7 +329,7 @@ export function demoOperationsAcceptingProductType(
  * do emissor). É o impacto da troca de regime do emissor (ESP-12, regra 4 e aceite 3).
  */
 export function demoOutboundOperations(): { uuid: string; name: string }[] {
-  return operations
+  return visibleOperations()
     .filter((o) => o.is_enabled && TYPES.find((t) => t.uuid === o.operation_type_uuid)?.direction === 'saida')
     .map((o) => ({ uuid: o.uuid, name: o.name }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -471,7 +480,9 @@ const typeOption = (t: DemoOperationType) => ({
 });
 
 const typeView = (t: DemoOperationType) => {
-  const linked = operations.filter((o) => o.operation_type_uuid === t.uuid).sort(byName);
+  const linked = visibleOperations()
+    .filter((o) => o.operation_type_uuid === t.uuid)
+    .sort(byName);
   return {
     ...t,
     operations_count: linked.length,
@@ -523,9 +534,9 @@ function operationDefaults(input: Record<string, any>, type: DemoOperationType, 
 // ---- Onda F5 (03/12/2026): acesso do mock da Operação completa (`operationFiscalDemo.ts`) ------------------------
 // A lista de Operações continua morando aqui (fonte única); a parte fiscal (CFOP, tributação, uso) mora lá.
 
-/** As Operações no estado atual (em memória). */
+/** As Operações no estado atual (em memória), do contratante de quem entra (onda F9). */
 export function demoOperations(): readonly DemoOperation[] {
-  return operations;
+  return visibleOperations();
 }
 
 /** O Tipo de operação pelo uuid; `null` quando não existe. */
@@ -586,6 +597,7 @@ export function addDemoOperationFromTemplate(templateUuid: string, input: { name
       { financial_category_uuid: template.financial_category_uuid, requires_purchase_order: template.requires_purchase_order },
       type
     ),
+    ...demoTenantTag(),
   };
   operations = [...operations, created];
   return created;
@@ -653,7 +665,7 @@ const operationRoutes: MockRoute[] = [
     pattern: /^\/prototype\/fiscal-operations\/options$/,
     handler: ({ params }) => {
       const direction = params.direction ? String(params.direction) : null;
-      const rows = operations
+      const rows = visibleOperations()
         .filter((o) => o.is_enabled)
         .map((o) => ({ operation: o, type: typeOfOperation(o) }))
         .filter(({ type }) => !!type && (!direction || type.direction === direction))
@@ -686,7 +698,7 @@ const operationRoutes: MockRoute[] = [
     pattern: /^\/prototype\/fiscal-operations$/,
     handler: ({ params }) => {
       const search = norm(params.search).trim();
-      const rows = operations
+      const rows = visibleOperations()
         .map(operationView)
         .filter((o) => !search || norm(`${o.name} ${o.description ?? ''} ${o.operation_type?.name ?? ''}`).includes(search))
         .sort(byName);
@@ -720,6 +732,7 @@ const operationRoutes: MockRoute[] = [
         operation_type_uuid: type.uuid,
         template_uuid: template?.uuid ?? null,
         ...operationDefaults(input, type),
+        ...demoTenantTag(),
       };
       operations = [...operations, created];
       return { status: 201, body: operationView(created) };
