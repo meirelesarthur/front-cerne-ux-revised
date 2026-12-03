@@ -130,6 +130,32 @@ export const languageFiscalKit: ModuleFiscalKit = {
   sidePanel: {
     close: 'Close panel',
   },
+  conference: {
+    columns: { item: 'Invoice item', invoice: 'Invoice', order: 'Order', received: 'Received', balance: 'Balance', check: 'Check' },
+    quantityPrice: '{quantity} × {price}',
+    noLine: 'No line',
+    states: {
+      ok: 'Matches',
+      priceBelow: 'Price below the order',
+      noOrder: 'No order',
+      noProduct: 'Choose the product',
+      rejected: 'Refused',
+    },
+    divergences: {
+      quantity: 'Above the balance',
+      price: 'Price {diff}% above',
+      unmatched: 'No line in the order',
+      noBalance: 'Line with no balance',
+    },
+    decisions: { accept: 'Accept', reject: 'Refuse the item', adjust: 'Ask for a fix' },
+    decisionLabel: 'Decision on {item}',
+    decide: 'Decide on the difference',
+    acceptPriceHint: 'Accepting the price above the order sends the invoice to the approval band.',
+  },
+  itemBalance: {
+    columns: { item: 'Item', original: 'Ordered', moved: 'Received', balance: 'Balance' },
+    zero: 'No balance',
+  },
   glossary: {
     link: 'What does it mean?',
     title: 'What it means',

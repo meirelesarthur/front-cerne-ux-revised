@@ -33,6 +33,7 @@ import { nfeDemoRoutes } from './handlers/nfeDemo';
 import { noteMessagesDemoRoutes } from './handlers/noteMessagesDemo';
 import { operationFiscalDemoRoutes } from './handlers/operationFiscalDemo';
 import { productFiscalDemoRoutes } from './handlers/productFiscalDemo';
+import { receivedDocumentsDemoRoutes } from './handlers/receivedDocumentsDemo';
 import { taxExceptionsDemoRoutes } from './handlers/taxExceptionsDemo';
 import { loadSynthetic, syntheticHandle } from './synthetic';
 
@@ -113,6 +114,9 @@ const routes: MockRoute[] = [
   ...(FISCAL_PROTOTYPE ? taxExceptionsDemoRoutes : []),
   // Protótipo fiscal (onda F6, 03/12/2026): NFe Emitidas — emissão (T-10) e eventos fiscais (T-11), sem SEFAZ.
   ...(FISCAL_PROTOTYPE ? nfeDemoRoutes : []),
+  // Protótipo fiscal (onda F7a, 03/12/2026): documentos recebidos (T-12) e nota de entrada por conferência (T-13),
+  // com a Ordem de compra como fonte única do saldo.
+  ...(FISCAL_PROTOTYPE ? receivedDocumentsDemoRoutes : []),
   ...farmRoutes,
   ...referenceRoutes,
 ];

@@ -263,3 +263,224 @@ export function conferenceReceipt(
   });
   return receive;
 }
+
+// ---- Conferência da nota de entrada (C-12; onda F7a da fila fiscal, 03/12/2026) -------------------------------
+// O MESMO motor casa a nota de entrada (Doc. Fiscal / Entrada) com a Ordem, linha a linha, pela chave produto +
+// Operação (`invoiceMatchKey`; compra e bonificação são linhas separadas, Q-27 e PR-7). Diferente do "Vincular
+// nota" antigo (`matchInvoice`, que segue valendo sem a flag fiscal), a divergência NÃO é bloqueio duro: é
+// destacada e pede DECISÃO por item (ESP-19, regra 5 e aceite 4):
+//   - "aceitar" — a quantidade acima do saldo entra (a linha fecha e o excedente entra sem baixar a ordem;
+//     premissa PF7-1); o preço acima da tolerância vai para a ALÇADA, como no "Vincular nota" (PR-6);
+//   - "recusar o item" — o item não entra no destino, no valor nem no saldo (premissa PF7-2);
+//   - "pedir ajuste" — a nota não é confirmada; o documento fica "Com divergência" (rascunho preservado).
+// Linha sem saldo (C-17) e item sem linha na ordem não podem ser aceitos: só recusar ou pedir ajuste (PR-7).
+// Bloqueiam (C-16): documento já lançado, fornecedor diferente do da ordem, ordem cancelada, nota já vinculada à
+// ordem, Operação que exige ordem sem ordem vinculada (ESP-08, aceite 12), item sem produto, divergência sem
+// decisão, ajuste pedido e nota sem item que entre (ESP-19, regras 4, 5 e 10). Preço abaixo além da tolerância
+// só é destacado (premissa de 02/12). O valor da nota é só o que gera financeiro (PR-8: a bonificação fica fora).
+
+export type EntryDecision = 'accept' | 'reject' | 'adjust';
+
+/** O que diverge no item: quantidade acima do saldo, preço acima da tolerância, sem linha, linha sem saldo. */
+export type EntryDivergence = 'quantity' | 'price' | 'unmatched' | 'noBalance';
+
+export type EntryRowStatus = 'ok' | 'priceBelow' | 'divergent' | 'noOrder' | 'noProduct' | 'rejected';
+
+/** Item da nota de entrada (os valores vêm do documento; produto e Operação, da memória ou da escolha). */
+export interface EntryItemInput {
+  key: string;
+  /** Produto (ou a descrição da linha da ordem sem produto); `null` = falta escolher. */
+  product: string | null;
+  operation_uuid: string | null;
+  quantity: number;
+  unit_price: number;
+  /** A Operação do item gera financeiro (vale sem ordem; com ordem vale a linha casada). */
+  generates_financial?: boolean;
+  /** A Operação do item exige ordem de compra na entrada (ESP-08). */
+  requires_order?: boolean;
+  decision?: EntryDecision | null;
+}
+
+export interface EntryOrderInput {
+  provider_uuid: string;
+  /** Ordem cancelada (ESP-19, regra 10). */
+  cancelled: boolean;
+  lines: ReceivingLine[];
+  /** Notas já vinculadas à ordem. */
+  existing: { number: string; series: string }[];
+}
+
+export interface EntryConferenceInput {
+  invoice: { provider_uuid: string; number: string; series: string };
+  /** O documento já foi lançado (ESP-18, regra 3; ESP-19, regra 10). */
+  launched: boolean;
+  /** Ordem vinculada; `null` = sem ordem (despesa direta, quando a Operação não exige). */
+  order: EntryOrderInput | null;
+  items: EntryItemInput[];
+  tolerance?: number;
+}
+
+export interface EntryConferenceRow {
+  key: string;
+  /** Linha da ordem casada; `null` = sem ordem ou sem linha. */
+  line: ReceivingLine | null;
+  /** Saldo da linha antes desta nota. */
+  balance: number;
+  price_diff_percent: number | null;
+  divergences: EntryDivergence[];
+  /** Decisões possíveis (vazio = o item não pede decisão). */
+  options: EntryDecision[];
+  /** A decisão tomada, quando é uma das possíveis. */
+  decision: EntryDecision | null;
+  status: EntryRowStatus;
+  /** O item entra no destino e no valor (o recusado não entra). */
+  enters: boolean;
+  /** Quanto baixa da linha da ordem (nunca passa do saldo). */
+  receive: number;
+}
+
+export type EntryBlockReason =
+  | 'launched'
+  | 'supplier'
+  | 'orderCancelled'
+  | 'duplicate'
+  | 'orderRequired'
+  | 'noProduct'
+  | 'undecided'
+  | 'adjust'
+  | 'empty';
+
+export interface EntryConference {
+  rows: EntryConferenceRow[];
+  /** O primeiro motivo de bloqueio, na ordem do tipo `EntryBlockReason`. */
+  block_reason: EntryBlockReason | null;
+  blocked: boolean;
+  /** Preço acima da tolerância aceito em algum item (e nada bloqueia): a nota vai para a alçada. */
+  needs_approval: boolean;
+  /** Quanto baixa de cada linha da ordem (por uuid da linha). */
+  receive: Record<string, number>;
+  /** Valor da nota: os itens que entram e geram financeiro (PR-8). */
+  value: number;
+  /** Itens com divergência. */
+  divergent: number;
+  /** Itens com divergência ainda sem decisão. */
+  undecided: number;
+}
+
+const ACCEPTABLE: EntryDecision[] = ['accept', 'reject', 'adjust'];
+const REFUSABLE: EntryDecision[] = ['reject', 'adjust'];
+
+function entryRow(
+  item: EntryItemInput,
+  order: EntryOrderInput | null,
+  byKey: Map<string, ReceivingLine>,
+  used: Map<string, number>,
+  tolerance: number
+): EntryConferenceRow {
+  const quantity = Number(item.quantity) || 0;
+  const plain = { key: item.key, balance: 0, price_diff_percent: null, divergences: [], options: [], decision: null, receive: 0 };
+  if (!item.product) return { ...plain, line: null, status: 'noProduct', enters: true };
+  if (!order) return { ...plain, line: null, status: 'noOrder', enters: true };
+
+  const line = byKey.get(invoiceMatchKey(item.product, item.operation_uuid)) ?? null;
+  const divergences: EntryDivergence[] = [];
+  let balance = 0;
+  let available = 0;
+  let diff: number | null = null;
+  if (!line) {
+    divergences.push('unmatched');
+  } else {
+    balance = lineBalance(line);
+    const already = used.get(line.uuid) ?? 0;
+    used.set(line.uuid, already + quantity);
+    available = Math.max(0, balance - already);
+    if (quantity > available) divergences.push(available > 0 ? 'quantity' : 'noBalance');
+    diff = lineIsFinancial(line) ? priceDiffPercent(line.unit_price, Number(item.unit_price) || 0) : null;
+    if (diff !== null && diff > tolerance) divergences.push('price');
+  }
+  const options: EntryDecision[] = !divergences.length
+    ? []
+    : divergences.includes('unmatched') || divergences.includes('noBalance')
+      ? REFUSABLE
+      : ACCEPTABLE;
+  const decision = item.decision && options.includes(item.decision) ? item.decision : null;
+  const enters = decision !== 'reject';
+  const status: EntryRowStatus =
+    decision === 'reject'
+      ? 'rejected'
+      : divergences.length
+        ? 'divergent'
+        : diff !== null && diff < -tolerance
+          ? 'priceBelow'
+          : 'ok';
+  return {
+    key: item.key,
+    line,
+    balance,
+    price_diff_percent: diff,
+    divergences,
+    options,
+    decision,
+    status,
+    enters,
+    receive: line && enters ? Math.min(quantity, available) : 0,
+  };
+}
+
+/** Conferência da nota de entrada com a ordem (C-12), item a item, com as decisões. */
+export function conferEntryInvoice(input: EntryConferenceInput): EntryConference {
+  const tolerance = input.tolerance ?? PRICE_TOLERANCE_PERCENT;
+  const order = input.order;
+  const byKey = new Map<string, ReceivingLine>();
+  (order?.lines ?? [])
+    .filter((line) => !line.cancelled)
+    .forEach((line) => {
+      const key = invoiceMatchKey(line.product, line.operation_uuid);
+      if (!byKey.has(key)) byKey.set(key, line);
+    });
+  const used = new Map<string, number>();
+  const rows = input.items.map((item) => entryRow(item, order, byKey, used, tolerance));
+
+  const receive: Record<string, number> = {};
+  let value = 0;
+  let entering = 0;
+  rows.forEach((row, index) => {
+    if (!row.enters) return;
+    const item = input.items[index];
+    const quantity = Number(item.quantity) || 0;
+    if (quantity > 0) entering += 1;
+    if (row.line && row.receive > 0) receive[row.line.uuid] = (receive[row.line.uuid] ?? 0) + row.receive;
+    const financial = row.line ? lineIsFinancial(row.line) : item.generates_financial !== false;
+    if (financial) value += quantity * (Number(item.unit_price) || 0);
+  });
+
+  const divergent = rows.filter((row) => row.divergences.length > 0).length;
+  const undecided = rows.filter((row) => row.options.length > 0 && !row.decision).length;
+  const supplier = !!order && order.provider_uuid !== input.invoice.provider_uuid;
+  const duplicate =
+    !!order && order.existing.some((doc) => sameDocument({ number: input.invoice.number, series: input.invoice.series }, doc));
+  const orderRequired = !order && input.items.some((item) => item.requires_order);
+  const reasons: [boolean, EntryBlockReason][] = [
+    [input.launched, 'launched'],
+    [supplier, 'supplier'],
+    [!!order?.cancelled, 'orderCancelled'],
+    [duplicate, 'duplicate'],
+    [orderRequired, 'orderRequired'],
+    [rows.some((row) => row.status === 'noProduct'), 'noProduct'],
+    [undecided > 0, 'undecided'],
+    [rows.some((row) => row.decision === 'adjust'), 'adjust'],
+    [entering === 0, 'empty'],
+  ];
+  const block_reason = reasons.find(([hit]) => hit)?.[1] ?? null;
+  const blocked = block_reason !== null;
+  return {
+    rows,
+    block_reason,
+    blocked,
+    needs_approval: !blocked && rows.some((row) => row.decision === 'accept' && row.divergences.includes('price')),
+    receive,
+    value: round2(value),
+    divergent,
+    undecided,
+  };
+}

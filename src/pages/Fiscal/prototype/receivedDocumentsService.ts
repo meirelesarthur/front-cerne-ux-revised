@@ -1,0 +1,371 @@
+// src/pages/Fiscal/prototype/receivedDocumentsService.ts
+// -----------------------------------------------------------------------------
+// PROTÓTIPO FISCAL (onda F7a, 03/12/2026; não portar enquanto a API não existir) — documentos recebidos (T-12,
+// ESP-18) e nota de entrada por conferência (T-13, ESP-19). Só existe no simulador
+// (`mocks/dev-api/handlers/receivedDocumentsDemo.ts`), com `FISCAL_PROTOTYPE`; nenhuma captura nem manifestação
+// real. A conferência da nota é a MESMA regra pura na tela e no simulador (`entryInvoiceCheck.ts`, sobre o motor
+// C-12 `conferEntryInvoice`); a Ordem continua a fonte única do saldo (`purchaseOrdersDemo.ts`).
+// -----------------------------------------------------------------------------
+
+import api from '@/services/api';
+
+import type { ApportionmentLine } from '@/utils/apportionmentRules';
+import type { ApportionmentShare, EntryInstallment } from '@/utils/entryInvoiceFinance';
+
+import type { Response } from '@/@types/response-api';
+
+import type { EntryDecision } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving';
+import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+
+import type { LaunchState, ManifestEvent, ManifestState, ReceivedKind, ReceivedView } from './receivedDocumentsRules';
+
+export {
+  ENTRY_INVOICE_ROUTE,
+  entryInvoicePath,
+  isLaunched,
+  isPendingLaunch,
+  type LaunchState,
+  MANIFEST_BATCH_MAX,
+  MANIFEST_EVENTS,
+  MANIFEST_NEEDS_REASON,
+  MANIFEST_REASON_MAX,
+  MANIFEST_REASON_MIN,
+  type ManifestEvent,
+  type ManifestState,
+  RECEIVED_DOCUMENTS_ROUTE,
+  RECEIVED_VIEWS,
+  type ReceivedKind,
+  type ReceivedView,
+  viewIncludes,
+} from './receivedDocumentsRules';
+
+const BASE = '/prototype/received-documents';
+
+export const receivedDocumentsQueryKey = {
+  list: 'prototype-received-documents',
+  filters: 'prototype-received-documents-filters',
+  options: 'prototype-received-documents-options',
+  detail: 'prototype-received-document',
+  shares: 'prototype-received-document-shares',
+} as const;
+
+export interface ReceivedSupplier {
+  /** `null` = fornecedor fora do cadastro (XML de quem ainda não é fornecedor). */
+  uuid: string | null;
+  name: string;
+  document: string;
+}
+
+export interface ReceivedDocumentRow {
+  uuid: string;
+  kind: ReceivedKind;
+  number: string;
+  series: string | null;
+  access_key: string | null;
+  supplier: ReceivedSupplier;
+  farm: { uuid: string; name: string } | null;
+  issued_at: string;
+  value: number;
+  /** `null` = o tipo não recebe manifestação (CT-e e NFS-e). */
+  manifest: ManifestState | null;
+  launch: LaunchState;
+  order: { uuid: string; code: string; relation: 'suggested' | 'linked' | 'awaiting' } | null;
+}
+
+export interface ReceivedListFilter {
+  view?: ReceivedView;
+  kind?: ReceivedKind;
+  search?: string;
+}
+
+export interface ReceivedList {
+  rows: ReceivedDocumentRow[];
+  counts: Record<ReceivedView, number>;
+  capture: { last_at: string; failed_at: string | null; next_at: string | null };
+}
+
+export interface SavedReceivedFilter {
+  uuid: string;
+  name: string;
+  filter: ReceivedListFilter;
+}
+
+// ---- nota de entrada ---------------------------------------------------------------------------------------------
+
+export interface EntryDocItem {
+  key: string;
+  supplier_code: string;
+  description: string;
+  ncm: string | null;
+  cfop: string | null;
+  unit: string;
+  quantity: number;
+  unit_price: number;
+  total: number;
+  taxes: { icms: number; ipi: number; pis: number; cofins: number };
+}
+
+export interface EntryDocument {
+  uuid: string;
+  kind: ReceivedKind;
+  number: string;
+  series: string | null;
+  access_key: string | null;
+  supplier: ReceivedSupplier;
+  farm: { uuid: string; name: string } | null;
+  issued_at: string;
+  value: number;
+  manifest: ManifestState | null;
+  items: EntryDocItem[];
+  /** Duplicatas do documento (as parcelas quando não há ordem). */
+  duplicates: EntryInstallment[];
+}
+
+/** Linha da ordem como a nota lê (C-12 e C-17), com o rateio herdado. */
+export interface EntryOrderLine {
+  uuid: string;
+  index: number;
+  product: string;
+  description: string;
+  operation_uuid: string | null;
+  operation: { uuid: string; name: string } | null;
+  quantity: number;
+  received_quantity: number;
+  cancelled: boolean;
+  unit_price: number;
+  generates_financial?: boolean;
+  /** A linha tem produto cadastrado (sem ele, o "produto" é a descrição da linha de serviço). */
+  registered: boolean;
+  apportionment: ApportionmentShare[];
+}
+
+export interface EntryOrderView {
+  uuid: string;
+  code: string;
+  status: number;
+  provider_uuid: string;
+  provider_name: string;
+  farm: { uuid: string; description: string };
+  operation: { uuid: string; name: string } | null;
+  cancelled: boolean;
+  open: boolean;
+  lines: EntryOrderLine[];
+  installments: (EntryInstallment & { status?: 'open' | 'paid' })[];
+  existing: { number: string; series: string }[];
+  total: number;
+}
+
+/** Produto do item: cadastrado (`uuid`) ou a descrição de uma linha de serviço da ordem (`uuid` nulo). */
+export interface EntryProductRef {
+  uuid: string | null;
+  name: string;
+}
+
+export interface EntryDraftItem {
+  key: string;
+  product: EntryProductRef | null;
+  /** Memória do fornecedor, ou escolhido por quem confere. */
+  product_origin: 'memory' | 'changed' | null;
+  operation_uuid: string | null;
+  /** Da linha da ordem (Q-06), da memória do fornecedor ou escolhida por quem confere. */
+  operation_origin: 'order' | 'memory' | 'changed' | null;
+  decision: EntryDecision | null;
+  warehouse_uuid: string | null;
+  warehouse_origin: 'product' | 'changed' | null;
+}
+
+export interface EntryApportionmentRow {
+  category: { uuid: string; name: string } | null;
+  cost_center: { uuid: string; name: string } | null;
+  value: number;
+  percent: number;
+  origin: ApportionmentLine['origin'];
+}
+
+export interface EntryDraft {
+  order_uuid: string | null;
+  order_origin: 'suggested' | 'chosen' | null;
+  items: EntryDraftItem[];
+  /** `null` = herdadas (da ordem ou do documento), recalculadas com o valor. */
+  installments: EntryInstallment[] | null;
+  /** `null` = herdado (da ordem ou dos padrões); com valor = ajustado por quem confere. */
+  apportionment: EntryApportionmentRow[] | null;
+  apportionment_adjusted_by: { name: string; at: string } | null;
+}
+
+export interface EntryMemoryHit {
+  supplier_code: string;
+  product: EntryProductRef;
+  operation_uuid: string | null;
+}
+
+export interface EntryHistoryEntry {
+  kind:
+    | 'captured'
+    | 'uploaded'
+    | 'manifested'
+    | 'ignored'
+    | 'restored'
+    | 'draft'
+    | 'launched'
+    | 'linked'
+    | 'approval'
+    | 'approved'
+    | 'rejected'
+    | 'memory_learned'
+    | 'memory_corrected';
+  at: string;
+  by: string;
+  params: Record<string, string>;
+}
+
+export interface EntryLaunchRecord {
+  at: string;
+  by: string;
+  state: 'launched' | 'linked' | 'awaiting_approval';
+  order: { uuid: string; code: string } | null;
+  draft: EntryDraft;
+  /** As ordens como estavam na conferência (o saldo de depois já inclui esta nota). */
+  orders?: EntryOrderView[];
+}
+
+export interface EntryDocumentDetail {
+  document: EntryDocument;
+  launch: LaunchState;
+  launch_record: EntryLaunchRecord | null;
+  ignored: { at: string; by: string; reason: string } | null;
+  band_rejected_at: string | null;
+  memory: EntryMemoryHit[];
+  /** Ordens em aberto do fornecedor (e a vinculada, quando já lançada). */
+  orders: EntryOrderView[];
+  suggested_order_uuid: string | null;
+  draft: EntryDraft | null;
+  history: EntryHistoryEntry[];
+}
+
+export interface EntryOperationOption {
+  uuid: string;
+  name: string;
+  type_name: string;
+  requires_order: boolean;
+  generates_financial: boolean;
+  moves_stock: boolean;
+  item_kind: 'produto' | 'servico' | 'ambos';
+  accepted_product_types: FiscalProductType[];
+}
+
+export interface EntryProductOption {
+  uuid: string;
+  name: string;
+  product_type: FiscalProductType | null;
+  warehouse: boolean;
+  /** Armazém padrão do produto (o tipo de armazém, por fazenda). */
+  warehouse_kind: 'insumos' | 'oficina' | null;
+}
+
+export interface EntryWarehouseOption {
+  uuid: string;
+  name: string;
+  farm_uuid: string;
+  kind: 'insumos' | 'oficina';
+}
+
+export interface EntryOptions {
+  operations: EntryOperationOption[];
+  products: EntryProductOption[];
+  warehouses: EntryWarehouseOption[];
+}
+
+export interface EntryAuthor {
+  name: string;
+}
+
+// ---- chamadas ----------------------------------------------------------------------------------------------------
+
+const userHeader = (author: EntryAuthor) => ({ headers: { 'X-Prototype-User': author.name || 'anon' } });
+
+export async function listReceivedDocuments(filter: ReceivedListFilter): Promise<ReceivedList> {
+  const { data } = await api.V2.get<Response<ReceivedList>>(BASE, {
+    view: filter.view,
+    kind: filter.kind,
+    search: filter.search || undefined,
+  });
+  return data.data;
+}
+
+export async function listSavedFilters(author: EntryAuthor): Promise<SavedReceivedFilter[]> {
+  const { data } = await api.V2.get<Response<SavedReceivedFilter[]>>(`${BASE}/filters`, undefined, userHeader(author));
+  return data.data;
+}
+
+export async function saveFilter(name: string, filter: ReceivedListFilter, author: EntryAuthor): Promise<SavedReceivedFilter> {
+  const { data } = await api.V2.post<Response<SavedReceivedFilter>>(`${BASE}/filters`, { name, filter }, userHeader(author));
+  return data.data;
+}
+
+export async function deleteSavedFilter(uuid: string, author: EntryAuthor): Promise<void> {
+  await api.V2.delete(`${BASE}/filters/${uuid}`, userHeader(author));
+}
+
+export async function manifestDocuments(
+  uuids: string[],
+  event: ManifestEvent,
+  reason: string | null,
+  author: EntryAuthor
+): Promise<{ count: number }> {
+  const { data } = await api.V2.post<Response<{ count: number }>>(`${BASE}/manifest`, { uuids, event, reason, author });
+  return data.data;
+}
+
+export async function ignoreDocument(uuid: string, reason: string, author: EntryAuthor): Promise<void> {
+  await api.V2.post(`${BASE}/${uuid}/ignore`, { reason, author });
+}
+
+export async function restoreDocument(uuid: string, author: EntryAuthor): Promise<void> {
+  await api.V2.post(`${BASE}/${uuid}/restore`, { author });
+}
+
+export async function uploadDocumentXml(fileName: string, xml: string, author: EntryAuthor): Promise<ReceivedDocumentRow> {
+  const { data } = await api.V2.post<Response<ReceivedDocumentRow>>(`${BASE}/upload`, { file_name: fileName, xml, author });
+  return data.data;
+}
+
+export async function getDocumentXml(uuid: string): Promise<{ file_name: string; xml: string }> {
+  const { data } = await api.V2.get<Response<{ file_name: string; xml: string }>>(`${BASE}/${uuid}/xml`);
+  return data.data;
+}
+
+export async function getEntryOptions(): Promise<EntryOptions> {
+  const { data } = await api.V2.get<Response<EntryOptions>>(`${BASE}/options`);
+  return data.data;
+}
+
+export async function getEntryDocument(uuid: string): Promise<EntryDocumentDetail> {
+  const { data } = await api.V2.get<Response<EntryDocumentDetail>>(`${BASE}/${uuid}`);
+  return data.data;
+}
+
+/** Rateio que nasce dos padrões (ESP-30, regra 5) para os itens sem linha de ordem, por chave do item. */
+export async function getEntryDefaultShares(
+  uuid: string,
+  items: { key: string; operation_uuid: string | null; product: string | null }[]
+): Promise<Record<string, ApportionmentShare[]>> {
+  const { data } = await api.V2.post<Response<Record<string, ApportionmentShare[]>>>(`${BASE}/${uuid}/shares`, { items });
+  return data.data;
+}
+
+export async function saveEntryDraft(uuid: string, draft: EntryDraft, author: EntryAuthor): Promise<EntryDocumentDetail> {
+  const { data } = await api.V2.post<Response<EntryDocumentDetail>>(`${BASE}/${uuid}/draft`, { draft, author });
+  return data.data;
+}
+
+export async function confirmEntry(
+  uuid: string,
+  draft: EntryDraft,
+  author: EntryAuthor
+): Promise<{ detail: EntryDocumentDetail; result: 'launched' | 'linked' | 'awaiting_approval'; order_code: string | null }> {
+  const { data } = await api.V2.post<
+    Response<{ detail: EntryDocumentDetail; result: 'launched' | 'linked' | 'awaiting_approval'; order_code: string | null }>
+  >(`${BASE}/${uuid}/confirm`, { draft, author });
+  return data.data;
+}

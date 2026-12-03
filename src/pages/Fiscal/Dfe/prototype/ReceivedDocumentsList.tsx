@@ -1,0 +1,476 @@
+// src/pages/Fiscal/Dfe/prototype/ReceivedDocumentsList.tsx
+// -----------------------------------------------------------------------------
+// PROTÓTIPO FISCAL (onda F7a, 03/12/2026; não portar enquanto a API não existir) — DOCUMENTOS RECEBIDOS (T-12,
+// ESP-18). Rota /fiscal/dfes, só com `FISCAL_PROTOTYPE`; sem a flag, a lista de produção (`../index.tsx`).
+//   - lista única de NF-e, CT-e e NFS-e, com a manifestação e a situação do lançamento (regras 1 e 2); "NFSe
+//     Recebidas" abre esta lista já no tipo NFS-e (`?tipo=nfse`), e os itens de menu de hoje continuam (D-14);
+//   - visões prontas ("A lançar", "Com divergência", ...) e os filtros salvos da pessoa (regra 6);
+//   - manifestação de um ou em lote (até 20; só NF-e), lançar pela nota de entrada por conferência (T-13), lançar
+//     retorno e animal pelos fluxos de hoje, ignorar com motivo e voltar para a fila, baixar e enviar o XML;
+//   - a ordem de compra sugerida (ou a vinculada) aparece na linha (regra 4).
+// Quem só consulta (Contador) vê tudo e abre o documento em leitura; as ações seguem as permissões de hoje.
+// -----------------------------------------------------------------------------
+
+import { useMemo, useState } from 'react';
+
+import { Box, Flex, Icon, Spinner, Stack, Text } from '@chakra-ui/react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FiCheckSquare, FiDownload, FiEye, FiFileText, FiRotateCcw, FiSlash } from 'react-icons/fi';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+
+import { Actions } from '@/components/Action';
+import { Button } from '@/components/Button';
+import { ContainerGrid } from '@/components/ContainerGrid';
+import { QueryErrorState } from '@/components/QueryErrorState';
+import { Badge } from '@/components/ui/Badge';
+import { BulkActionBar } from '@/components/ui/BulkActionBar';
+import { Checkbox } from '@/components/ui/checkbox';
+import { HintIcon } from '@/components/ui/HintIcon';
+import { ListToolbar } from '@/components/ui/ListToolbar';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
+import { toaster } from '@/components/ui/toaster';
+import { ViewSelect } from '@/components/ui/ViewSelect';
+
+import { useLanguage } from '@/hooks/useLanguage';
+import { usePermissions } from '@/hooks/usePermissions';
+
+import { downloadBlob } from '@/utils/downloadBlob';
+import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
+
+import {
+  deleteSavedFilter,
+  entryInvoicePath,
+  getDocumentXml,
+  isPendingLaunch,
+  listReceivedDocuments,
+  listSavedFilters,
+  MANIFEST_BATCH_MAX,
+  RECEIVED_VIEWS,
+  receivedDocumentsQueryKey,
+  type ReceivedDocumentRow,
+  type ReceivedKind,
+  type ReceivedView,
+  restoreDocument,
+  type SavedReceivedFilter,
+} from '@/pages/Fiscal/prototype/receivedDocumentsService';
+
+import { dateBr, dateTimeBr, fill, money, useNfeAuthor } from '../../NfeEmitidas/prototype/nfeView';
+
+import { IgnoreDialog, ManifestDialog, SaveFilterDialog, UploadXmlDialog } from './ReceivedDocumentsDialogs';
+import { documentLabel, LaunchStateTag, ManifestCell } from './receivedDocumentsView';
+
+type KindFilter = 'all' | ReceivedKind;
+const KINDS: KindFilter[] = ['all', 'nfe', 'cte', 'nfse'];
+const SAVED_PREFIX = 'saved:';
+
+const kindFromQuery = (value: string | null): KindFilter =>
+  value === 'nfe' || value === 'cte' || value === 'nfse' ? value : 'all';
+
+export default function ReceivedDocumentsList() {
+  const { languageGB } = useLanguage();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { can } = usePermissions();
+  const author = useNfeAuthor();
+  const text = languageGB.receivedDocuments;
+  const L = text.list;
+
+  const canManifest = can('dfe_manifest') || can('dfe_fiscal_manifest');
+  const canLaunch = can('dfe_launch') || can('dfe_fiscal_launch') || can('nfse_launch');
+  const canXml = can('dfe_xml') || can('dfe_fiscal_xml') || can('nfse_xml');
+  const canUpload = can('dfe_create') || can('dfe_fiscal_create') || can('nfse_create');
+
+  // ---- filtros ----
+  const [view, setView] = useState<ReceivedView>('pending');
+  const [kind, setKind] = useState<KindFilter>(() => kindFromQuery(searchParams.get('tipo')));
+  const [search, setSearch] = useState('');
+  const [activeSaved, setActiveSaved] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+
+  const resetSelection = () => setSelected([]);
+  // O tipo fica no endereço (`?tipo=`): recarregar a página ou voltar mantém o que a pessoa escolheu.
+  const chooseKind = (next: KindFilter) => {
+    setKind(next);
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next === 'all') params.delete('tipo');
+        else params.set('tipo', next);
+        return params;
+      },
+      { replace: true }
+    );
+  };
+  const changeView = (next: ReceivedView) => {
+    setView(next);
+    setActiveSaved(null);
+    resetSelection();
+  };
+
+  const listQuery = useQuery({
+    queryKey: [receivedDocumentsQueryKey.list, view, kind, search],
+    queryFn: () => listReceivedDocuments({ view, kind: kind === 'all' ? undefined : kind, search }),
+    refetchOnWindowFocus: false,
+  });
+  const savedQuery = useQuery({
+    queryKey: [receivedDocumentsQueryKey.filters, author.name],
+    queryFn: () => listSavedFilters(author),
+    refetchOnWindowFocus: false,
+  });
+  const rows = listQuery.data?.rows ?? [];
+  const counts = listQuery.data?.counts;
+  const capture = listQuery.data?.capture;
+  const saved = savedQuery.data ?? [];
+
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: [receivedDocumentsQueryKey.list] });
+  };
+
+  const applySaved = (filter: SavedReceivedFilter) => {
+    setView(filter.filter.view ?? 'pending');
+    chooseKind(filter.filter.kind ?? 'all');
+    setSearch(filter.filter.search ?? '');
+    setActiveSaved(filter.uuid);
+    resetSelection();
+  };
+
+  const removeSaved = async () => {
+    if (!activeSaved) return;
+    try {
+      await deleteSavedFilter(activeSaved, author);
+      setActiveSaved(null);
+      toaster.success({ title: L.toasts.filterDeleted });
+      await queryClient.invalidateQueries({ queryKey: [receivedDocumentsQueryKey.filters] });
+    } catch (error) {
+      toaster.error({ title: L.deleteFilter, description: extractApiErrorMessage(error) });
+    }
+  };
+
+  // ---- seleção (manifestação em lote: só NF-e, até 20) ----
+  const selectable = rows.filter((row) => row.kind === 'nfe');
+  const selectedRows = rows.filter((row) => selected.includes(row.uuid));
+  const toggle = (row: ReceivedDocumentRow) => {
+    if (selected.includes(row.uuid)) {
+      setSelected(selected.filter((uuid) => uuid !== row.uuid));
+      return;
+    }
+    if (selected.length >= MANIFEST_BATCH_MAX) {
+      toaster.warning({ title: fill(L.selectionLimit, { max: MANIFEST_BATCH_MAX }) });
+      return;
+    }
+    setSelected([...selected, row.uuid]);
+  };
+  const pageSelected = selectable.length > 0 && selectable.every((row) => selected.includes(row.uuid));
+  const pagePartly = !pageSelected && selectable.some((row) => selected.includes(row.uuid));
+  const togglePage = () => {
+    if (pageSelected || pagePartly) {
+      resetSelection();
+      return;
+    }
+    if (selectable.length > MANIFEST_BATCH_MAX) toaster.warning({ title: fill(L.selectionLimit, { max: MANIFEST_BATCH_MAX }) });
+    setSelected(selectable.slice(0, MANIFEST_BATCH_MAX).map((row) => row.uuid));
+  };
+
+  // ---- ações da linha ----
+  const [manifestRows, setManifestRows] = useState<ReceivedDocumentRow[]>([]);
+  const [ignoreRow, setIgnoreRow] = useState<ReceivedDocumentRow | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+
+  const download = async (row: ReceivedDocumentRow) => {
+    try {
+      const file = await getDocumentXml(row.uuid);
+      downloadBlob(new Blob([file.xml], { type: 'application/xml' }), file.file_name);
+    } catch (error) {
+      toaster.error({ title: L.actions.downloadXml, description: extractApiErrorMessage(error) });
+    }
+  };
+
+  const restore = async (row: ReceivedDocumentRow) => {
+    try {
+      await restoreDocument(row.uuid, author);
+      toaster.success({ title: L.toasts.restored });
+      await refresh();
+    } catch (error) {
+      toaster.error({ title: L.actions.restore, description: extractApiErrorMessage(error) });
+    }
+  };
+
+  const openEntry = (row: ReceivedDocumentRow) => navigate(entryInvoicePath({ document: row.uuid }));
+
+  const actionsFor = (row: ReceivedDocumentRow) => {
+    const pending = isPendingLaunch(row.launch);
+    const isNfe = row.kind === 'nfe';
+    return (
+      <Flex justify="flex-end" onClick={(event) => event.stopPropagation()}>
+        <Actions size="sm" aria-label={fill(L.actionsLabel, { document: documentLabel(row, text) })}>
+          {pending && canLaunch ? (
+            <Actions.Item icon={<Icon as={FiCheckSquare} />} onClick={() => openEntry(row)}>
+              {L.actions.launch}
+            </Actions.Item>
+          ) : (
+            <Actions.Item icon={<Icon as={FiEye} />} onClick={() => openEntry(row)}>
+              {L.actions.viewLaunch}
+            </Actions.Item>
+          )}
+          {pending && canLaunch && isNfe && (
+            <Actions.Item icon={<Icon as={FiCheckSquare} />} onClick={() => navigate(`/fiscal/dfes/${row.uuid}/retorno`)}>
+              {L.actions.launchReturn}
+            </Actions.Item>
+          )}
+          {pending && canLaunch && isNfe && (
+            <Actions.Item icon={<Icon as={FiCheckSquare} />} onClick={() => navigate('/operacional/compra-animais/novo')}>
+              {L.actions.launchAnimal}
+            </Actions.Item>
+          )}
+          {canManifest && isNfe && row.launch !== 'ignored' && (
+            <Actions.Item icon={<Icon as={FiFileText} />} onClick={() => setManifestRows([row])}>
+              {L.actions.manifest}
+            </Actions.Item>
+          )}
+          {canXml && (
+            <Actions.Item icon={<Icon as={FiDownload} />} onClick={() => void download(row)}>
+              {L.actions.downloadXml}
+            </Actions.Item>
+          )}
+          {pending && canLaunch && (
+            <Actions.Item icon={<Icon as={FiSlash} />} onClick={() => setIgnoreRow(row)}>
+              {L.actions.ignore}
+            </Actions.Item>
+          )}
+          {row.launch === 'ignored' && canLaunch && (
+            <Actions.Item icon={<Icon as={FiRotateCcw} />} onClick={() => void restore(row)}>
+              {L.actions.restore}
+            </Actions.Item>
+          )}
+        </Actions>
+      </Flex>
+    );
+  };
+
+  // ---- tabela ----
+  const columns: SimpleTableColumn[] = [
+    ...(canManifest
+      ? [
+          {
+            key: 'select',
+            header: (
+              <Checkbox
+                size="sm"
+                checked={pageSelected ? true : pagePartly ? 'indeterminate' : false}
+                onCheckedChange={togglePage}
+                disabled={selectable.length === 0}
+                aria-label={L.selectPage}
+              />
+            ),
+          },
+        ]
+      : []),
+    { key: 'document', header: L.columns.document, minWidth: '150px' },
+    { key: 'supplier', header: L.columns.supplier, minWidth: '190px' },
+    { key: 'value', header: L.columns.value, align: 'right' },
+    { key: 'manifest', header: L.columns.manifest },
+    // A ordem (sugerida, vinculada ou na alçada) fica sob a situação do lançamento: uma coluna a menos em 1366 px.
+    { key: 'launch', header: L.columns.launch },
+    { key: 'actions', header: '' },
+  ];
+
+  const orderLine = (row: ReceivedDocumentRow) => {
+    if (!row.order) return null;
+    const tag =
+      row.order.relation === 'linked' ? L.orderLinked : row.order.relation === 'awaiting' ? L.orderAwaiting : L.orderSuggested;
+    return (
+      <Flex gap={1} align="center" wrap="nowrap" aria-label={`${L.columns.order}: ${row.order.code} · ${tag}`}>
+        <Text as="span" fontSize="sm" color="fg.muted" whiteSpace="nowrap">
+          {row.order.code}
+        </Text>
+        <Badge
+          label={tag}
+          variant={row.order.relation === 'linked' ? 'success' : row.order.relation === 'awaiting' ? 'warning' : 'info'}
+        />
+      </Flex>
+    );
+  };
+
+  const tableRows: SimpleTableRow[] = rows.map((row) => ({
+    key: row.uuid,
+    cells: {
+      select: (
+        <Box onClick={(event) => event.stopPropagation()}>
+          <Checkbox
+            size="sm"
+            checked={selected.includes(row.uuid)}
+            onCheckedChange={() => toggle(row)}
+            disabled={row.kind !== 'nfe'}
+            aria-label={fill(L.selectRow, { document: documentLabel(row, text) })}
+          />
+        </Box>
+      ),
+      document: (
+        <Stack gap={0}>
+          <Text fontWeight="medium" whiteSpace="nowrap">
+            {documentLabel(row, text)}
+          </Text>
+          <Text fontSize="sm" color="fg.muted" whiteSpace="nowrap">
+            {dateBr(row.issued_at)}
+          </Text>
+        </Stack>
+      ),
+      supplier: (
+        <Stack gap={0} minW={0}>
+          <Text fontWeight="medium" lineClamp="1">
+            {row.supplier.name}
+          </Text>
+          <Text fontSize="sm" color="fg.muted" whiteSpace="nowrap">
+            {row.supplier.document || '—'}
+          </Text>
+        </Stack>
+      ),
+      value: (
+        <Text whiteSpace="nowrap" css={{ fontVariantNumeric: 'tabular-nums' }}>
+          {money(row.value)}
+        </Text>
+      ),
+      manifest: <ManifestCell state={row.manifest} text={text} />,
+      launch: (
+        <Stack gap={1} align="flex-start">
+          <LaunchStateTag state={row.launch} text={text} />
+          {orderLine(row)}
+        </Stack>
+      ),
+      actions: actionsFor(row),
+    },
+  }));
+
+  const viewOptions = [
+    ...RECEIVED_VIEWS.map((key) => ({ key: key as string, label: L.views[key], count: counts?.[key] })),
+    ...saved.map((filter) => ({ key: `${SAVED_PREFIX}${filter.uuid}`, label: filter.name, icon: 'star' as const })),
+  ];
+  const filtered = !!search || kind !== 'all' || view !== 'all';
+
+  return (
+    <ContainerGrid>
+      <Flex mb={1} justify="space-between" align="flex-start" gap={4} wrap="wrap">
+        <PageHeader title={L.pageTitle} description={L.pageSubtitle} count={listQuery.data ? rows.length : undefined} />
+        {canUpload && <Button title={L.upload} variant="secondary" type="button" onClick={() => setUploadOpen(true)} />}
+      </Flex>
+      {capture && (
+        <Flex align="center" gap={1} mb={3} color={capture.failed_at ? 'feedBack.warnMain' : 'fg.muted'} fontSize="sm">
+          <Text as="span">
+            {capture.failed_at
+              ? fill(L.captureFailed, { date: dateTimeBr(capture.failed_at), next: dateTimeBr(capture.next_at) })
+              : fill(L.captureLast, { date: dateTimeBr(capture.last_at) })}
+          </Text>
+          <HintIcon label={L.captureHint} />
+        </Flex>
+      )}
+
+      <Flex gap={3} wrap="wrap" align="center" mb={3}>
+        <ViewSelect
+          options={viewOptions}
+          value={activeSaved ? `${SAVED_PREFIX}${activeSaved}` : view}
+          onChange={(key) => {
+            if (key.startsWith(SAVED_PREFIX)) {
+              const found = saved.find((filter) => `${SAVED_PREFIX}${filter.uuid}` === key);
+              if (found) applySaved(found);
+              return;
+            }
+            changeView(key as ReceivedView);
+          }}
+          ariaLabel={L.viewsLabel}
+        />
+        <SegmentedControl<KindFilter>
+          ariaLabel={L.kindLabel}
+          options={KINDS.map((key) => ({ key, label: key === 'all' ? L.kindAll : text.kinds[key] }))}
+          value={kind}
+          onChange={(key) => {
+            chooseKind(key);
+            setActiveSaved(null);
+            resetSelection();
+          }}
+        />
+        <Flex gap={2} ml={{ base: 0, md: 'auto' }} wrap="wrap">
+          {activeSaved ? (
+            <Button title={L.deleteFilter} variant="ghost_danger" size="sm" type="button" onClick={() => void removeSaved()} />
+          ) : (
+            <Button title={L.saveFilter} variant="ghost" size="sm" type="button" onClick={() => setSaveOpen(true)} />
+          )}
+        </Flex>
+      </Flex>
+
+      <ListToolbar
+        search={search}
+        onSearch={(value) => {
+          setSearch(value);
+          setActiveSaved(null);
+          resetSelection();
+        }}
+        searchPlaceholder={L.searchPlaceholder}
+      />
+
+      {selected.length > 0 && (
+        <Box mt={3}>
+          <BulkActionBar label={selected.length === 1 ? L.selectedOne : fill(L.selectedMany, { count: selected.length })}>
+            <Button title={L.clearSelection} variant="ghost" size="sm" type="button" onClick={resetSelection} />
+            <Button title={L.actions.manifest} size="sm" type="button" onClick={() => setManifestRows(selectedRows)} />
+          </BulkActionBar>
+        </Box>
+      )}
+
+      <Box mt={3}>
+        {listQuery.isError ? (
+          <QueryErrorState error={listQuery.error} onRetry={() => listQuery.refetch()} isRetrying={listQuery.isFetching} />
+        ) : listQuery.isLoading ? (
+          <Flex justify="center" py={10}>
+            <Spinner />
+          </Flex>
+        ) : tableRows.length ? (
+          <SimpleTable
+            columns={columns}
+            rows={tableRows}
+            ariaLabel={L.pageTitle}
+            onRowClick={(uuid) => navigate(entryInvoicePath({ document: uuid }))}
+          />
+        ) : (
+          <Stack align="center" gap={1} py={10} textAlign="center">
+            <Text fontWeight="semibold">{filtered ? L.empty.filteredTitle : L.empty.title}</Text>
+            <Text color="fg.muted">{filtered ? L.empty.filteredDescription : L.empty.description}</Text>
+          </Stack>
+        )}
+      </Box>
+
+      <ManifestDialog
+        rows={manifestRows}
+        onClose={() => setManifestRows([])}
+        onDone={async () => {
+          resetSelection();
+          await refresh();
+        }}
+        author={author}
+      />
+      <IgnoreDialog row={ignoreRow} onClose={() => setIgnoreRow(null)} onDone={refresh} author={author} />
+      <SaveFilterDialog
+        isOpen={saveOpen}
+        filter={{ view, kind: kind === 'all' ? undefined : kind, search: search || undefined }}
+        onClose={() => setSaveOpen(false)}
+        onSaved={async (filter) => {
+          await queryClient.invalidateQueries({ queryKey: [receivedDocumentsQueryKey.filters] });
+          setActiveSaved(filter.uuid);
+        }}
+        author={author}
+      />
+      <UploadXmlDialog
+        isOpen={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onUploaded={async () => {
+          changeView('pending');
+          await refresh();
+        }}
+        author={author}
+      />
+    </ContainerGrid>
+  );
+}

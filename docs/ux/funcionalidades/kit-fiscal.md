@@ -6,8 +6,9 @@ usuários de demonstração)
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
 C-18 e o diálogo de gravação; a F3, o aviso do diálogo, a segunda ação da C-16 e a importação na C-05 reforçada; a F4,
 a C-09 e os acréscimos da C-05, C-10, C-14, `ViewField` e `PercentInput`; a F5, a C-11 e os acréscimos da C-01, C-02
-e C-16; a F6, a C-06 e o `SidePanel`), [produtos.md](produtos.md), [emissores.md](emissores.md),
-[nfe-emissao.md](nfe-emissao.md), [mensagens-da-nota.md](mensagens-da-nota.md),
+e C-16; a F6, a C-06 e o `SidePanel`; a F7a, a C-12 e a C-17), [produtos.md](produtos.md), [emissores.md](emissores.md),
+[nfe-emissao.md](nfe-emissao.md), [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md),
+[documentos-recebidos.md](documentos-recebidos.md), [mensagens-da-nota.md](mensagens-da-nota.md),
 [regras-fiscais.md](regras-fiscais.md),
 [plano-de-contas.md](plano-de-contas.md), [rateio-unico.md](rateio-unico.md),
 [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (exportar, glossário, modo leitura),
@@ -83,6 +84,20 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   (`secondaryAction`; ex.: "Criar à mão" e "Dispensar" no aviso da conta do catálogo que não coube). Desde a F5, aceita
   linhas depois do motivo, cada uma com a sua ação (`items`; ex.: os grupos de Operações parecidas num aviso só, com
   "Desativar cópias" em cada grupo), no lugar de vários avisos empilhados.
+- **C-12 `ItemConference`** (onda F7a, 03/12/2026): casa o documento com a origem, item a item. Cada item mostra o nome
+  e uma linha de apoio (ex.: o código do fornecedor), documento × origem (quantidade × preço; "Sem linha" quando não
+  casa), recebido e saldo (a mesma leitura da C-17) e o estado: "Confere", "Preço abaixo da ordem" (só destaque), "Sem
+  ordem", "Escolha o produto" ou "Recusado" (esmaecido). Divergência ("Acima do saldo", "Preço X% acima", "Sem linha na
+  ordem", "Linha sem saldo") fica destacada, com borda de alerta e "Decida a divergência" até a decisão: "Aceitar",
+  "Recusar o item" ou "Pedir ajuste" (a tela diz quais valem para o item; a dica do "Aceitar" no preço acima fala da
+  alçada). Embaixo de cada item, o espaço da tela (`detail`: produto, destino, armazém). Quem só consulta vê a mesma
+  peça sem os botões (`readOnly`). Em tela estreita, os números passam para duas colunas. A regra que decide estado,
+  divergência e decisões possíveis é da tela (na F7a, `conferEntryInvoice`); a peça só mostra. Usada na nota de entrada
+  (F7a); serve à devolução e à remessa (F8).
+- **C-17 `ItemBalance`** (onda F7a, 03/12/2026): saldo por item — original, já movimentado e saldo, calculado na peça
+  (nunca digitado, nunca negativo); saldo zero com o selo "Sem saldo"; quando nenhum item tem saldo, o aviso C-16 logo
+  abaixo, com motivo, próximo passo e ação (`blockedNotice`). Rótulos das colunas trocáveis (`labels`; o padrão é Item,
+  Pedido, Recebido e Saldo). Usada na ordem da nota de entrada (F7a); serve à devolução e à entrega futura (F8).
 - **C-18 `CostApportionment`** (onda F2, 02/12/2026): rateio por categoria e centro, valor e percentual (um calcula o
   outro), conta e "Custeio / Investimento" da categoria em leitura, centros ligados primeiro, origem por linha (C-01),
   total e diferença à vista, a mesma regra de fechamento em todas as telas (`utils/apportionmentRules.ts`); leitura para
@@ -99,8 +114,9 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
 - **`PercentInput` com `onClear` e `tooltip`** (onda F4, aditivo): com `onClear`, apagar todos os dígitos deixa o campo
   vazio (ex.: alíquota do ICMS do produto, que vazia usa a da Operação); sem a prop, devolve 0 como antes. `tooltip`
   põe a ajuda no rótulo, como nos outros campos.
-- As demais peças nascem no kit na onda que as usa: C-12 (F7), C-17 (F8), C-13 (F10). ~~C-11 (F5)~~ nasceu na F5
-  (03/12/2026); ~~C-06 (F6)~~ nasceu na F6 (03/12/2026), com o `SidePanel`.
+- As demais peças nascem no kit na onda que as usa: C-13 (F10). ~~C-11 (F5)~~ nasceu na F5 (03/12/2026); ~~C-06
+  (F6)~~ nasceu na F6 (03/12/2026), com o `SidePanel`; ~~C-12 (F7)~~ e ~~C-17 (F8)~~ nasceram na F7a (03/12/2026), na
+  nota de entrada.
 
 **Catálogos fiscais oficiais (ESP-02; base)**
 
@@ -245,6 +261,15 @@ escondido, "Ir para o campo", pronta, conferindo; painel aberto com título, con
 textos `fiscalKit.preValidation` e `fiscalKit.sidePanel` (3 idiomas e tipo). Nenhuma peça existente mudou. Telas que
 usam: [nfe-emissao.md](nfe-emissao.md) (também C-01, C-02, C-05, C-09, C-10, C-11, C-16 e C-18).
 
+**Onda F7a (03/12/2026):** `src/components/ui/ItemConference.tsx` (C-12, novo; compõe `Badge` e `HintIcon`) e
+`src/components/ui/ItemBalance.tsx` (C-17, novo; exporta também as regras puras `itemBalance` e
+`itemBalanceExhausted`; compõe `SimpleTable`, `Badge` e `BlockNotice`); `fiscalKitPieces.test.tsx` com os estados das
+duas (confere, divergência de preço com os botões e a decisão avisando a tela, leitura com a decisão e sem botões, sem
+linha; saldo nunca negativo, selo do saldo zero, aviso quando tudo zerou, sem aviso com saldo); textos
+`fiscalKit.conference` e `fiscalKit.itemBalance` (3 idiomas e tipo).
+Nenhuma peça existente mudou. Telas que usam: [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md)
+(também C-01, C-05, C-14, C-16 e C-18).
+
 **Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
@@ -271,6 +296,9 @@ diálogos "Vincular nota fiscal" e "Conferência física" (hint).
 5b. (F6) NFe Emitidas › a nota em digitação de milho para Armazéns Serra Azul › Conferir e emitir: a C-06 mostra as três
    pendências que impedem, agrupadas, cada uma com o caminho; "Completar produto" abre o `SidePanel`. Roteiro completo
    em [nfe-emissao.md](nfe-emissao.md).
+5c. (F7a) DFe Recebidas › 5640 › Lançar: a C-17 mostra o saldo da 0031 e a C-12 destaca o diesel "Preço 3,51% acima"
+   com "Aceitar", "Recusar o item" e "Pedir ajuste"; com `contador@cerne-demo.test`, a mesma peça sem os botões. Roteiro
+   completo em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
 6. Testes: `npx vitest run src/utils/fiscalCodeRules.test.ts src/utils/changeLogRules.test.ts src/components/ui
    src/pages/CadastrosBase/OperacoesFiscais src/services/v2/Auth` (`fiscalKitPieces.test.tsx` prova os estados das
    peças) e `npx tsc --noEmit -p .`.
@@ -295,6 +323,8 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
 - [x] **Front (F6):** C-05 reforçada em cancelar nota e inutilizar numeração e simples na carta de correção; C-09 na
   emissão e nos eventos; C-11 na escolha da Operação da nota; C-01, C-02, C-10, C-16 e C-18 na nota; C-06 e
   `SidePanel` nasceram no kit (03/12/2026).
+- [x] **Front (F7a):** C-12 e C-17 nasceram no kit, na nota de entrada; C-01, C-05 simples, C-14, C-16 e C-18 na
+  conferência (03/12/2026).
 - [x] **Front (F5):** a Operação ganha detalhe em leitura com "Editar" (`prototype/OperacaoDetail.tsx`, 03/12/2026);
   ~~hoje o modo leitura é o formulário desabilitado, com "Cancelar"~~ (vale só sem a flag).
 - [x] **Front (F6):** varredura completa dos textos (ESP-07, aceite 1) e o seletor de códigos da NF-e lendo a mesma
@@ -321,3 +351,4 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); PF6-11 (rótulos que s
 | 03/12/2026 | (commit da onda F4 fiscal) | C-09 `EnvironmentBanner` no kit; C-05 com `size`, C-10 com `notApplicableLabel`, C-14 com `badge`, `ViewField` com valor em bloco e `PercentInput` com `onClear` e `tooltip` (aditivos); cinco listas novas nos catálogos fiscais; caixa da F4 marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F5 fiscal) | C-11 `IntentSelect` no kit (busca palavra por palavra, também no grupo); C-01 com `name`, C-02 com `unavailableCodes`/`unavailableLabel`/`unavailableError` e C-16 com `items` (aditivos); CFOP do pacote padrão nos catálogos; nota do combobox no jsdom; caixas da F5 marcadas em "A fazer" |
 | 03/12/2026 | (commit da onda F6 fiscal) | C-06 `PreValidationPanel` e `SidePanel` no kit, com os estados no teste; C-09 e C-11 já usadas na NF-e; varredura completa do ESP-07, aceite 1, com o que sobra na premissa PF6-11; caixas da F6 marcadas em "A fazer" |
+| 03/12/2026 | (commit da onda F7a fiscal) | C-12 `ItemConference` e C-17 `ItemBalance` no kit, com os estados no teste (a C-17 nasceu na F7a, e não na F8: a ordem da nota de entrada já precisa do saldo); caixa da F7a marcada em "A fazer" |

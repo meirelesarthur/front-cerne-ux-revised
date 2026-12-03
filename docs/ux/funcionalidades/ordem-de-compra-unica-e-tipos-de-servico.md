@@ -1,9 +1,11 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 02/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto; onda F2: rateio sobre a C-18) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 03/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto; onda F2: rateio sobre a C-18; onda F7a: "Vincular nota" pela nota de entrada por conferência) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
-[central-de-agrupador.md](central-de-agrupador.md) (centrais do menu)
+[central-de-agrupador.md](central-de-agrupador.md) (centrais do menu),
+[nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) ("Vincular nota" com a flag fiscal),
+[documentos-recebidos.md](documentos-recebidos.md) (ordem sugerida na lista)
 
 > O nome do arquivo (`ordem-de-compra-unica-...`) ficou do começo da frente; desde 26/11 a tela única é a de
 > **Solicitações de compra** e a **Ordem de compra** é outra coisa (ver "Regras vigentes").
@@ -142,6 +144,12 @@ Base: `CORE_WORKSPACE/06-Propostas_Evolucao/convergencia-suprimentos-fiscal.md` 
     produto e operação também (PR-7); **quantidade acima do saldo bloqueia**.
   - **Divergência de preço acima da tolerância** (premissa PR-5: **2%**) marca a linha e manda a Ordem para a
     **aprovação pela alçada** (o mesmo painel); o saldo só baixa quando aprovada (PR-6).
+  - **03/12/2026 — onda F7a fiscal (com `FISCAL_PROTOTYPE`):** "Vincular nota" abre a **nota de entrada por
+    conferência** já com esta ordem (um motor só para a Ordem e para Doc. Fiscal / Entrada). Os bloqueios de
+    fornecedor, nota repetida e ordem cancelada continuam; ~~item sem linha e quantidade acima do saldo bloqueiam~~ — lá
+    viram **divergência com decisão por item** (aceitar, recusar o item ou pedir ajuste; item sem linha ou linha sem
+    saldo só recusa ou pede ajuste). A alçada do preço continua a mesma (PR-6). Sem a flag fiscal, o diálogo desta
+    leva. Detalhe em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
 - **02/12/2026 — "Conferência física"** (o antigo recebimento): registro da **chegada física sem mexer no saldo** — quem
   conferiu, quando, observação e as quantidades conferidas; **opcional**. Premissa PR-9: para **serviço sem nota**, é o
   único jeito de **concluir** a linha (o interruptor "Serviço sem nota: concluir a linha com esta conferência" baixa o
@@ -752,7 +760,8 @@ Decisões do dono de 02/12/2026 (regras em "Custo, rateio e saldo da Ordem", aci
 - **PR-9 — Conferência física:** opcional e sem efeito no saldo; só a linha de **serviço** pode ser concluída por ela,
   até o saldo. A quantidade conferida de produto pode passar do pedido (é só o registro da chegada).
 - **PR-10 — Itens da nota preenchidos:** no protótipo, vêm das linhas com saldo (como se o XML tivesse sido lido); na
-  API, vêm do XML (ESP-19, regra 1).
+  API, vêm do XML (ESP-19, regra 1). Com a flag fiscal (F7a, 03/12/2026), vêm do documento recebido de demonstração
+  (o XML fictício da lista DFe Recebidas).
 
 **Dados de demonstração**
 
@@ -800,6 +809,21 @@ tipo; ~~`prototype.receipt`~~). Kit: `SimpleTable`, `RepeaterList`, `RemainingBa
   `GET /prototype/purchase-products` (em `fiscalCatalogsDemo.ts`); o POST da Ordem avulsa e o da Cotação direta recusam
   o produto que o tipo da Operação da linha não aceita. `fiscalOperationsDemo.ts`: a opção de Operação traz
   `accepted_product_types` e o mock exporta `demoOperationTypeRule`.
+
+### Onda F7a da fila fiscal — "Vincular nota" pela nota de entrada (protótipo, não portar, 03/12/2026)
+
+- **"Vincular nota"** (rodapé da Ordem aberta, `OrdensCompra/prototype/PurchaseOrderEntityDetail.tsx`): com
+  `FISCAL_PROTOTYPE`, leva a `/administrativo/doc-fiscal/novo?ordem=<uuid>`: os documentos recebidos do fornecedor da
+  Ordem, a lançar, com "Conferir" (e "Enviar XML"); a conferência abre com esta ordem escolhida. Sem a flag fiscal, o
+  `LinkInvoiceDialog` da leva 2.
+- **Motor:** `OrdensCompra/prototype/purchaseOrderReceiving.ts` ganhou `conferEntryInvoice` (C-12: casamento por
+  produto + Operação, decisão por item, bloqueios); o `matchInvoice` do diálogo segue igual.
+- **Efeito na Ordem:** confirmada a nota, ela entra na aba Notas fiscais com os itens vinculados e o saldo baixa
+  ("Parcialmente recebida"); com preço acima, a Ordem vai para a alçada como no diálogo (PR-6). A Ordem continua a
+  fonte única do saldo (`purchaseOrdersDemo.ts`: ordens em aberto do fornecedor, `demoLinkEntryInvoice`,
+  `demoEntryLinkState`; a nota 77310 da 0012 ficou ligada ao documento lançado da lista).
+- Regras, premissas (PF7-1 a PF7-17) e roteiro em
+  [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
 
 ### Ajustes globais de 26/11
 
@@ -1116,7 +1140,9 @@ recarregar entre os passos de um mesmo roteiro)**
 - [ ] **Front:** o Serviço na linha da Ordem (ver "Ordem do tipo Serviço", acima) — aí a 2ª origem do rateio da linha de
   serviço passa a ser o Serviço.
 - [ ] **Fiscal:** a nota de entrada por conferência (ESP-19) lendo o XML no lugar dos itens preenchidos do protótipo; a
-  bonificação casando com a nota (convergência, seção 5.1, item 3).
+  bonificação casando com a nota (convergência, seção 5.1, item 3). (03/12/2026, onda F7a: a conferência e o casamento
+  da bonificação pela Operação já estão no protótipo, com a flag fiscal; faltam a API, a leitura do XML e a decisão Q-27,
+  premissa PF7-10.)
 
 **App**
 
@@ -1200,6 +1226,7 @@ recarregar entre os passos de um mesmo roteiro)**
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): busca de itens da Ordem avulsa e da Cotação direta pelo tipo de produto aceito pelo Tipo da Operação, com mensagem de bloqueio (C-16) e atalho para a ficha do tipo; recusa igual no simulador; produtos de demonstração com tipo fiscal (+ imobilizado, revenda e serviços); explicações dos diálogos "Vincular nota fiscal" e "Conferência física" viram hint; `ParameterNotice` sobre o `BlockNotice` do kit |
 | 02/12/2026 | (commit da onda F2 fiscal) | Onda F2 (`FISCAL_PROTOTYPE`): rateio da Ordem e da Cotação sobre a C-18 do kit; centro do produto e rateio padrão da categoria na fazenda no rateio que nasce (regra do centro da fazenda riscada, PF2-3/PF2-4); conta da categoria pelo código e nome; Diesel S10 e Rolamento 32212 com centro padrão |
+| 03/12/2026 | (commit da onda F7a fiscal) | Onda F7a (`FISCAL_PROTOTYPE`): "Vincular nota" abre a nota de entrada por conferência com a ordem (um motor só, `conferEntryInvoice`); bloqueio de item sem linha e acima do saldo riscado com a flag (vira decisão por item); PR-10 com a origem dos itens na flag; a Ordem como fonte única do saldo para a nota de entrada no simulador |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

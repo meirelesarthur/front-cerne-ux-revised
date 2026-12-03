@@ -167,6 +167,30 @@ export interface ModuleFiscalKit {
   sidePanel: {
     close: string;
   };
+  /** C-12: conferência item a item (onda F7a, 03/12/2026). Os nomes dos itens vêm da tela. */
+  conference: {
+    columns: { item: string; invoice: string; order: string; received: string; balance: string; check: string };
+    /** "{quantity} × {price}". */
+    quantityPrice: string;
+    /** Item sem linha casada (célula da ordem). */
+    noLine: string;
+    states: { ok: string; priceBelow: string; noOrder: string; noProduct: string; rejected: string };
+    /** `price`: "{diff}". */
+    divergences: { quantity: string; price: string; unmatched: string; noBalance: string };
+    decisions: { accept: string; reject: string; adjust: string };
+    /** Rótulo acessível do grupo de decisões: "{item}". */
+    decisionLabel: string;
+    /** Divergência ainda sem decisão. */
+    decide: string;
+    /** Ajuda: aceitar o preço acima manda para a alçada. */
+    acceptPriceHint: string;
+  };
+  /** C-17: saldo por item (onda F7a, 03/12/2026). */
+  itemBalance: {
+    columns: { item: string; original: string; moved: string; balance: string };
+    /** Selo do saldo zero. */
+    zero: string;
+  };
   /** C-07 e C-16 não têm texto próprio: o conteúdo é da tela. */
   /** ESP-07: glossário canônico ("O que significa?"). */
   glossary: {

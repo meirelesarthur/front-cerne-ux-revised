@@ -1,0 +1,249 @@
+// Simulador dos documentos recebidos e da nota de entrada (onda F7a da fila fiscal, 03/12/2026; não portar):
+// ESP-18 (lista, manifestação, ignorar, filtros, XML) e ESP-19 (conferência pela Ordem, memória do fornecedor,
+// alçada de preço, ordem exigida), com a Ordem como fonte única do saldo (D-26) e a mesma frase da tela.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { languageReceivedDocuments as PT } from '@/constants/languages/languagePtBr/languageReceivedDocuments';
+
+import {
+  entryCheck,
+  initialEntryDraft,
+  productCandidates,
+  productSuggestion,
+  withProduct,
+} from '@/pages/Fiscal/prototype/entryInvoiceCheck';
+import type {
+  EntryDocumentDetail,
+  EntryDraft,
+  EntryOptions,
+  ReceivedDocumentRow,
+  ReceivedList,
+  SavedReceivedFilter,
+} from '@/pages/Fiscal/prototype/receivedDocumentsService';
+
+import type { MockRequest, MockResult } from '../index';
+
+vi.mock('@/config/v2/fiscalPrototype', () => ({ FISCAL_PROTOTYPE: true }));
+
+type DocsModule = typeof import('./receivedDocumentsDemo');
+type OrdersModule = typeof import('./purchaseOrdersDemo');
+let docs: DocsModule;
+let orders: OrdersModule;
+
+const BASE = '/prototype/received-documents';
+const author = { name: 'Helena Prado' };
+
+// Cada teste começa do zero: a Ordem (fonte do saldo) e os documentos voltam à semente.
+beforeEach(async () => {
+  vi.resetModules();
+  docs = await import('./receivedDocumentsDemo');
+  orders = await import('./purchaseOrdersDemo');
+});
+
+function call(
+  method: MockRequest['method'],
+  path: string,
+  body: unknown = null,
+  params: Record<string, unknown> = {},
+  user?: string
+): MockResult {
+  const route = docs.receivedDocumentsDemoRoutes.find((r) => r.method === method && r.pattern.test(path));
+  if (!route) throw new Error(`sem rota ${method} ${path}`);
+  const match = path.match(route.pattern) as RegExpMatchArray;
+  return route.handler({
+    method,
+    path,
+    params,
+    body,
+    match,
+    header: (name) => (name === 'X-Prototype-User' ? user : undefined),
+  });
+}
+
+const list = (params: Record<string, unknown> = {}) => call('get', BASE, null, params).body as ReceivedList;
+const detail = (uuid: string) => call('get', `${BASE}/${uuid}`).body as EntryDocumentDetail;
+const options = () => call('get', `${BASE}/options`).body as EntryOptions;
+const confirm = (uuid: string, draft: EntryDraft) => call('post', `${BASE}/${uuid}/confirm`, { draft, author });
+const rowOf = (uuid: string) => (list({ view: 'all' }).rows.find((row) => row.uuid === uuid) as ReceivedDocumentRow);
+
+function draftOf(uuid: string): { detail: EntryDocumentDetail; options: EntryOptions; draft: EntryDraft } {
+  const d = detail(uuid);
+  const o = options();
+  return { detail: d, options: o, draft: initialEntryDraft(d, o) };
+}
+
+const decideAll = (draft: EntryDraft, decision: 'accept' | 'reject' | 'adjust'): EntryDraft => ({
+  ...draft,
+  items: draft.items.map((item) => ({ ...item, decision })),
+});
+
+describe('lista (ESP-18)', () => {
+  it('abre na fila a lançar, com as contagens das visões e o filtro de NFS-e', () => {
+    const result = list();
+    const uuids = result.rows.map((row) => row.uuid);
+    expect(uuids).not.toContain('demo-rd-007');
+    expect(uuids).not.toContain('demo-rd-011');
+    expect(result.counts).toMatchObject({ pending: 9, divergent: 3, launched: 1, ignored: 1, awaitingApproval: 0, all: 11 });
+    expect(list({ view: 'divergent' }).rows.map((row) => row.uuid).sort()).toEqual(['demo-rd-002', 'demo-rd-004', 'demo-rd-006']);
+    expect(list({ view: 'all', kind: 'nfse' }).rows.map((row) => row.uuid)).toEqual(['demo-rd-009']);
+    expect(rowOf('demo-rd-001').order).toMatchObject({ code: '0031', relation: 'suggested' });
+    expect(rowOf('demo-rd-007')).toMatchObject({ launch: 'linked', order: { code: '0012', relation: 'linked' } });
+    expect(rowOf('demo-rd-008').manifest).toBeNull();
+  });
+
+  it('busca por número, fornecedor e chave', () => {
+    expect(list({ view: 'all', search: '30118' }).rows.map((row) => row.uuid)).toEqual(['demo-rd-003']);
+    expect(list({ view: 'all', search: 'campo forte' }).rows).toHaveLength(2);
+    const key = rowOf('demo-rd-001').access_key as string;
+    expect(key).toHaveLength(44);
+    expect(list({ view: 'all', search: key }).rows.map((row) => row.uuid)).toEqual(['demo-rd-001']);
+  });
+
+  it('manifesta em lote só NF-e, até 20, com justificativa no desconhecimento', () => {
+    expect(call('post', `${BASE}/manifest`, { uuids: ['demo-rd-008'], event: 'awareness', author }).message).toBe(
+      PT.manifest.errors.onlyNfe
+    );
+    const many = Array.from({ length: 21 }, () => 'demo-rd-002');
+    expect(call('post', `${BASE}/manifest`, { uuids: many, event: 'awareness', author }).message).toBe(
+      PT.manifest.errors.limit.replace('{max}', '20')
+    );
+    expect(call('post', `${BASE}/manifest`, { uuids: ['demo-rd-002'], event: 'unknown', reason: 'curta', author }).message).toBe(
+      PT.manifest.errors.reasonMin.replace('{min}', '15')
+    );
+    const done = call('post', `${BASE}/manifest`, { uuids: ['demo-rd-002', 'demo-rd-005'], event: 'confirmed', author });
+    expect(done.body).toEqual({ count: 2 });
+    expect(rowOf('demo-rd-002').manifest).toBe('confirmed');
+    expect(detail('demo-rd-005').history.at(-1)).toMatchObject({ kind: 'manifested', by: 'Helena Prado', params: { event: 'confirmed' } });
+  });
+
+  it('ignora com motivo (nunca o já lançado) e volta para a fila', () => {
+    expect(call('post', `${BASE}/demo-rd-005/ignore`, { reason: ' ', author }).message).toBe(PT.ignore.errors.reason);
+    expect(call('post', `${BASE}/demo-rd-007/ignore`, { reason: 'Teste', author }).message).toBe(PT.ignore.errors.launched);
+    call('post', `${BASE}/demo-rd-005/ignore`, { reason: 'Nota duplicada pelo fornecedor', author });
+    expect(list().counts.ignored).toBe(2);
+    expect(rowOf('demo-rd-005').launch).toBe('ignored');
+    call('post', `${BASE}/demo-rd-005/restore`, { author });
+    expect(rowOf('demo-rd-005').launch).toBe('toLaunch');
+  });
+
+  it('filtros salvos são de cada pessoa e não repetem o nome', () => {
+    const saved = call('post', `${BASE}/filters`, { name: 'NFS-e a lançar', filter: { view: 'pending', kind: 'nfse' } }, {}, 'Helena Prado');
+    expect((saved.body as SavedReceivedFilter).filter).toMatchObject({ view: 'pending', kind: 'nfse' });
+    expect(call('get', `${BASE}/filters`, null, {}, 'Helena Prado').body).toHaveLength(1);
+    expect(call('get', `${BASE}/filters`, null, {}, 'Caio Nunes').body).toHaveLength(0);
+    expect(call('post', `${BASE}/filters`, { name: 'nfs-e a lançar', filter: {} }, {}, 'Helena Prado').message).toBe(
+      PT.saveFilter.errors.duplicate
+    );
+    expect(call('post', `${BASE}/filters`, { name: '  ', filter: {} }, {}, 'Helena Prado').message).toBe(PT.saveFilter.errors.name);
+  });
+
+  it('XML: baixa, recusa o repetido e recebe um novo', () => {
+    const file = call('get', `${BASE}/demo-rd-001/xml`).body as { file_name: string; xml: string };
+    expect(file.xml).toContain('<nNF>5612</nNF>');
+    const repeated = call('post', `${BASE}/upload`, { file_name: file.file_name, xml: file.xml, author });
+    expect(repeated.message).toBe(
+      PT.upload.errors.duplicate.replace('{document}', 'NF-e 5612 · Série 1').replace('{supplier}', 'Posto Estrada Real')
+    );
+    const fresh = file.xml.replace('<nNF>5612</nNF>', '<nNF>5699</nNF>').replace(/Id="NFe\d{44}"/, 'Id="NFe"');
+    const created = call('post', `${BASE}/upload`, { file_name: 'nova.xml', xml: fresh, author }).body as ReceivedDocumentRow;
+    expect(created).toMatchObject({ kind: 'nfe', number: '5699', supplier: { uuid: 'demo-prov-posto' }, manifest: 'pending' });
+    expect(call('post', `${BASE}/upload`, { file_name: 'x.xml', xml: '<html/>', author }).message).toBe(PT.upload.errors.invalid);
+  });
+});
+
+describe('nota de entrada (ESP-19)', () => {
+  it('001 casa com a 0031 pela memória e baixa o saldo pela nota vinculada (D-26)', () => {
+    const { detail: d, draft } = draftOf('demo-rd-001');
+    const order = d.orders.find((candidate) => candidate.code === '0031');
+    expect(draft.order_uuid).toBe(order?.uuid);
+    expect(draft.items.map((item) => [item.product?.name, item.product_origin, item.operation_origin])).toEqual([
+      ['Diesel S10', 'memory', 'order'],
+      ['Óleo 15W-40', 'memory', 'order'],
+    ]);
+    expect(draft.items[1].warehouse_uuid).toBe('demo-wh-002');
+    const result = confirm('demo-rd-001', draft);
+    expect(result.body).toMatchObject({ result: 'linked', order_code: '0031' });
+    const after = orders.demoEntryOrder(order?.uuid as string);
+    expect(after?.lines.map((line) => line.received_quantity)).toEqual([3000, 4]);
+    expect(rowOf('demo-rd-001')).toMatchObject({ launch: 'linked', order: { code: '0031', relation: 'linked' } });
+    expect(confirm('demo-rd-001', draft).message).toBe(PT.entry.blocks.launched.reason);
+  });
+
+  it('002 com preço 3,51% acima pede decisão e, aceito, vai à alçada sem baixar o saldo', () => {
+    const { detail: d, draft } = draftOf('demo-rd-002');
+    expect(confirm('demo-rd-002', draft).message).toBe(PT.entry.blocks.undecided.reasonOne);
+    const result = confirm('demo-rd-002', decideAll(draft, 'accept'));
+    expect(result.body).toMatchObject({ result: 'awaiting_approval', order_code: '0031' });
+    const order = orders.demoEntryOrder(d.orders[0].uuid);
+    expect(order?.lines[0].received_quantity).toBe(0);
+    expect(rowOf('demo-rd-002')).toMatchObject({ launch: 'awaitingApproval', order: { relation: 'awaiting' } });
+  });
+
+  it('004 acima do saldo: aceito, a linha fecha e o excesso não baixa', () => {
+    const { detail: d, draft } = draftOf('demo-rd-004');
+    expect(d.orders.find((candidate) => candidate.uuid === draft.order_uuid)?.code).toBe('0012');
+    expect(confirm('demo-rd-004', draft).message).toBe(PT.entry.blocks.undecided.reasonOne);
+    expect(confirm('demo-rd-004', decideAll(draft, 'adjust')).message).toBe(PT.entry.blocks.adjust.reasonOne);
+    expect(confirm('demo-rd-004', decideAll(draft, 'accept')).body).toMatchObject({ result: 'linked' });
+    const npk = orders.demoEntryOrder(draft.order_uuid as string)?.lines[0];
+    expect(npk?.received_quantity).toBe(40);
+  });
+
+  it('006 sem ordem numa Operação que exige: a mesma frase da tela', () => {
+    const { draft, options: o } = draftOf('demo-rd-006');
+    expect(draft.order_uuid).toBeNull();
+    const operation = o.operations.find((candidate) => candidate.uuid === draft.items[0].operation_uuid);
+    expect(operation?.requires_order).toBe(true);
+    expect(confirm('demo-rd-006', draft).message).toBe(
+      PT.entry.blocks.orderRequired.reason.replace('{operation}', operation?.name as string)
+    );
+    expect(rowOf('demo-rd-006').launch).toBe('divergent');
+  });
+
+  it('003 sem memória: a descrição sugere; confirmada, a 005 já vem com o produto', () => {
+    const { detail: d, options: o, draft } = draftOf('demo-rd-003');
+    expect(draft.items[0].product).toBeNull();
+    const order = d.orders.find((candidate) => candidate.uuid === draft.order_uuid) ?? null;
+    const suggestion = productSuggestion(d.document.items[0], productCandidates(o.products, order));
+    expect(suggestion?.name).toBe('Ureia 45%');
+    expect(confirm('demo-rd-003', draft).message).toBe(PT.entry.blocks.noProduct.reasonOne);
+    const chosen = withProduct(draft, d, o, 'i1', suggestion);
+    expect(chosen.items[0]).toMatchObject({ product_origin: 'changed', operation_origin: 'order' });
+    expect(confirm('demo-rd-003', chosen).body).toMatchObject({ result: 'linked', order_code: '0012-2' });
+    expect(detail('demo-rd-003').history.map((entry) => entry.kind)).toContain('memory_learned');
+    const second = draftOf('demo-rd-005').draft;
+    expect(second.items[0]).toMatchObject({ product: { name: 'Ureia 45%' }, product_origin: 'memory' });
+    expect(confirm('demo-rd-005', second).body).toMatchObject({ result: 'linked', order_code: '0012-2' });
+  });
+
+  it('010 bonificação casa pela Operação e fica fora do valor (Q-27, PR-8)', () => {
+    const { detail: d, options: o, draft } = draftOf('demo-rd-010');
+    const operations = draft.items.map((item) => o.operations.find((candidate) => candidate.uuid === item.operation_uuid)?.generates_financial);
+    expect(operations).toEqual([true, false]);
+    const check = entryCheck({ document: d.document, launched: false, draft, orders: d.orders, options: o, shares: {} });
+    expect(check.value).toBe(890);
+    expect(check.problems).toEqual([]);
+    expect(confirm('demo-rd-010', draft).body).toMatchObject({ result: 'linked', order_code: '0030' });
+  });
+
+  it('008 CT-e sem ordem: despesa direta com o rateio dos padrões', () => {
+    const { detail: d, options: o, draft } = draftOf('demo-rd-008');
+    expect(draft.order_uuid).toBeNull();
+    const shares = call('post', `${BASE}/demo-rd-008/shares`, {
+      items: draft.items.map((item) => ({ key: item.key, operation_uuid: item.operation_uuid, product: item.product?.name ?? null })),
+    }).body as Record<string, unknown[]>;
+    expect(shares.i1.length).toBeGreaterThan(0);
+    const check = entryCheck({ document: d.document, launched: false, draft, orders: d.orders, options: o, shares: shares as never });
+    expect(check.items[0].destination).toBe('expense');
+    expect(check.totals.apportioned).toBe(2400);
+    expect(confirm('demo-rd-008', draft).body).toMatchObject({ result: 'launched', order_code: null });
+    expect(rowOf('demo-rd-008').launch).toBe('launched');
+  });
+
+  it('rascunho guarda a conferência e põe o documento em conferência', () => {
+    const { draft } = draftOf('demo-rd-009');
+    call('post', `${BASE}/demo-rd-009/draft`, { draft, author });
+    expect(rowOf('demo-rd-009').launch).toBe('draft');
+    expect(detail('demo-rd-009').draft).not.toBeNull();
+  });
+});

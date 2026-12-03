@@ -51,10 +51,14 @@ import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import formatDate from '@/utils/formatDate';
 
 import { columnsForm } from '@/constants/coluns-form';
+
+import { entryInvoicePath } from '@/pages/Fiscal/prototype/receivedDocumentsRules';
 
 import {
   PrototypeDeliveryPanel,
@@ -245,7 +249,16 @@ export default function PurchaseOrderEntityDetail() {
           {canReceive && (
             <Button title={proto.conference.button} variant="outline" type="button" onClick={() => setDialog('conference')} />
           )}
-          {canReceive && <Button title={proto.invoiceLink.button} type="button" onClick={() => setDialog('invoice')} />}
+          {/* Onda F7a (03/12/2026; protótipo fiscal): com `FISCAL_PROTOTYPE`, "Vincular nota" abre a nota de entrada
+              por conferência já com esta ordem (um motor só; D-26: só a nota casada baixa o saldo). Sem a flag, o
+              diálogo de antes. */}
+          {canReceive && (
+            <Button
+              title={proto.invoiceLink.button}
+              type="button"
+              onClick={() => (FISCAL_PROTOTYPE ? navigate(entryInvoicePath({ order: data.uuid })) : setDialog('invoice'))}
+            />
+          )}
         </>
       }
     >

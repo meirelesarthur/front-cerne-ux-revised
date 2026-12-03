@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { receiptState } from './purchaseOrderLines';
 import {
   applyReceipt,
+  conferEntryInvoice,
   conferenceReceipt,
+  type EntryConferenceInput,
+  type EntryOrderInput,
   invoiceMatchKey,
   matchInvoice,
   type MatchInvoiceInput,
@@ -186,5 +189,129 @@ describe('conferência física — não mexe no saldo, salvo serviço sem nota',
     ).toBe('overBalance');
     // Produto acima do pedido na conferência não bloqueia (é só o registro da chegada).
     expect(validateConference({ ...ok, items: [{ item_uuid: 'p', quantity: 6000, concludes: true }] }, orderLines)).toBeNull();
+  });
+});
+
+describe('conferEntryInvoice — nota de entrada por conferência (C-12; onda F7a)', () => {
+  const DIESEL = 'op-combustiveis';
+  // A 0031 de demonstração: 5.000 L de diesel a 6,27 e 4 baldes de óleo a 489.
+  const order = (over: Partial<EntryOrderInput> = {}): EntryOrderInput => ({
+    provider_uuid: 'posto',
+    cancelled: false,
+    existing: [],
+    lines: [
+      { uuid: 'd', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 5000, received_quantity: 0, cancelled: false, unit_price: 6.27 },
+      { uuid: 'o', product: 'Óleo 15W-40', operation_uuid: DIESEL, quantity: 4, received_quantity: 0, cancelled: false, unit_price: 489 },
+    ],
+    ...over,
+  });
+  const input = (over: Partial<EntryConferenceInput> = {}): EntryConferenceInput => ({
+    invoice: { provider_uuid: 'posto', number: '5612', series: '1' },
+    launched: false,
+    order: order(),
+    items: [
+      { key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 3000, unit_price: 6.27 },
+      { key: '2', product: 'oleo 15w-40', operation_uuid: DIESEL, quantity: 4, unit_price: 489 },
+    ],
+    ...over,
+  });
+
+  it('nota que casa com a ordem: nada a decidir, baixa o saldo e soma o valor', () => {
+    const result = conferEntryInvoice(input());
+    expect(result.rows.map((row) => [row.line?.uuid, row.status, row.receive])).toEqual([
+      ['d', 'ok', 3000],
+      ['o', 'ok', 4],
+    ]);
+    expect(result).toMatchObject({ blocked: false, needs_approval: false, divergent: 0, undecided: 0, value: 20766 });
+    expect(result.receive).toEqual({ d: 3000, o: 4 });
+  });
+
+  it('preço acima da tolerância pede decisão; aceitar manda para a alçada', () => {
+    const items = [{ key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 2000, unit_price: 6.49 }];
+    const pending = conferEntryInvoice(input({ items }));
+    expect(pending.rows[0]).toMatchObject({ status: 'divergent', divergences: ['price'], options: ['accept', 'reject', 'adjust'] });
+    expect(pending).toMatchObject({ blocked: true, block_reason: 'undecided', undecided: 1 });
+    const accepted = conferEntryInvoice(input({ items: [{ ...items[0], decision: 'accept' }] }));
+    expect(accepted).toMatchObject({ blocked: false, needs_approval: true, undecided: 0, value: 12980 });
+    expect(accepted.receive).toEqual({ d: 2000 });
+  });
+
+  it('quantidade acima do saldo é destacada (não bloqueio duro): aceitar fecha a linha e o excedente entra', () => {
+    const items = [{ key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 5200, unit_price: 6.27 }];
+    expect(conferEntryInvoice(input({ items })).rows[0]).toMatchObject({ divergences: ['quantity'], decision: null });
+    const accepted = conferEntryInvoice(input({ items: [{ ...items[0], decision: 'accept' }] }));
+    expect(accepted).toMatchObject({ blocked: false, needs_approval: false, receive: { d: 5000 }, value: 32604 });
+  });
+
+  it('recusar o item: não entra no valor nem no saldo; pedir ajuste impede confirmar', () => {
+    const rejected = conferEntryInvoice(
+      input({
+        items: [
+          { key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 2000, unit_price: 6.49, decision: 'reject' },
+          { key: '2', product: 'Óleo 15W-40', operation_uuid: DIESEL, quantity: 4, unit_price: 489 },
+        ],
+      })
+    );
+    expect(rejected.rows[0]).toMatchObject({ status: 'rejected', enters: false, receive: 0 });
+    expect(rejected).toMatchObject({ blocked: false, value: 1956, receive: { o: 4 } });
+    const adjust = conferEntryInvoice(
+      input({ items: [{ key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 2000, unit_price: 6.49, decision: 'adjust' }] })
+    );
+    expect(adjust.block_reason).toBe('adjust');
+    const allRejected = conferEntryInvoice(
+      input({ items: [{ key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 2000, unit_price: 6.49, decision: 'reject' }] })
+    );
+    expect(allRejected.block_reason).toBe('empty');
+  });
+
+  it('linha sem saldo (C-17) e item sem linha: só recusar ou pedir ajuste', () => {
+    const closed = order({ lines: [{ ...order().lines[0], received_quantity: 5000 }] });
+    const noBalance = conferEntryInvoice(
+      input({ order: closed, items: [{ key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 10, unit_price: 6.27, decision: 'accept' }] })
+    );
+    expect(noBalance.rows[0]).toMatchObject({ divergences: ['noBalance'], options: ['reject', 'adjust'], decision: null });
+    expect(noBalance.block_reason).toBe('undecided');
+    const unmatched = conferEntryInvoice(
+      input({ items: [{ key: '1', product: 'Graxa de lítio', operation_uuid: DIESEL, quantity: 2, unit_price: 50 }] })
+    );
+    expect(unmatched.rows[0]).toMatchObject({ divergences: ['unmatched'], line: null, options: ['reject', 'adjust'] });
+  });
+
+  it('bonificação casa por produto + Operação, sem conferir preço, e fica fora do valor (Q-27, PR-8)', () => {
+    const result = conferEntryInvoice({
+      invoice: { provider_uuid: 'agronutri', number: '77501', series: '1' },
+      launched: false,
+      order: { provider_uuid: 'agronutri', cancelled: false, existing: [], lines },
+      items: [
+        { key: '1', product: 'Adjuvante Fixa+ 5 L', operation_uuid: COMPRA, quantity: 10, unit_price: 89 },
+        { key: '2', product: 'Adjuvante Fixa+ 5 L', operation_uuid: BONUS, quantity: 2, unit_price: 89 },
+      ],
+    });
+    expect(result.rows.map((row) => [row.line?.uuid, row.status])).toEqual([
+      ['l1', 'ok'],
+      ['l2', 'ok'],
+    ]);
+    expect(result.value).toBe(890);
+  });
+
+  it('sem ordem: a Operação que exige ordem bloqueia; a que não exige segue como despesa direta', () => {
+    const items = [{ key: '1', product: 'Inseticida lagarta', operation_uuid: COMPRA, quantity: 20, unit_price: 210, requires_order: true }];
+    const blocked = conferEntryInvoice(input({ order: null, items }));
+    expect(blocked).toMatchObject({ block_reason: 'orderRequired', blocked: true });
+    expect(blocked.rows[0].status).toBe('noOrder');
+    const direct = conferEntryInvoice(input({ order: null, items: [{ ...items[0], requires_order: false }] }));
+    expect(direct).toMatchObject({ blocked: false, value: 4200, receive: {} });
+  });
+
+  it('bloqueios na ordem certa: lançado, fornecedor, ordem cancelada, nota repetida, sem produto', () => {
+    expect(conferEntryInvoice(input({ launched: true })).block_reason).toBe('launched');
+    expect(conferEntryInvoice(input({ invoice: { provider_uuid: 'outro', number: '5612', series: '1' } })).block_reason).toBe('supplier');
+    expect(conferEntryInvoice(input({ order: order({ cancelled: true }) })).block_reason).toBe('orderCancelled');
+    expect(conferEntryInvoice(input({ order: order({ existing: [{ number: '5612', series: '1' }] }) })).block_reason).toBe('duplicate');
+    const noProduct = conferEntryInvoice(
+      input({ items: [{ key: '1', product: null, operation_uuid: DIESEL, quantity: 1, unit_price: 6.27 }] })
+    );
+    expect(noProduct).toMatchObject({ block_reason: 'noProduct' });
+    expect(noProduct.rows[0].status).toBe('noProduct');
   });
 });

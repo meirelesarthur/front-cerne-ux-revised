@@ -626,6 +626,17 @@ export function demoFiscalProducts(): DemoFiscalProduct[] {
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
+/**
+ * Onda F7a (03/12/2026): produtos cadastrados nesta sessão (o "Cadastrar produto" a partir do XML da nota de
+ * entrada), com o tipo fiscal da etapa Fiscal e o controle de estoque. A nota de entrada os oferece no item.
+ */
+export function demoCreatedProducts(): { uuid: string; name: string; product_type: FiscalProductType | null; control_stock: boolean }[] {
+  const initial = new Set(INITIAL.map((p) => p.uuid));
+  return products
+    .filter((p) => p.is_enabled && !initial.has(p.uuid))
+    .map((p) => ({ uuid: p.uuid, name: p.description, product_type: p.fiscal.product_type, control_stock: p.control_stock }));
+}
+
 /** Produtos com tributação própria de ICMS (para o impacto da troca de regime do emissor). */
 export function demoProductsWithIcmsTaxation(): number {
   return products.filter((p) => p.fiscal.issues_invoice && (p.fiscal.icms_cst || p.fiscal.icms_csosn)).length;

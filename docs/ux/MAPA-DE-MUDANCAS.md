@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `d6c3778` · 1393 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `0e529b6` · 1393 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -1108,3 +1108,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - f97472d feat(fiscal): onda F5 - operacoes completas, mensagens da nota, excecoes fiscais e pacote padrao
 - 560f447 docs(ux): regenera o mapa de mudancas com a onda F5
 - d6c3778 feat(fiscal): onda F6 - emissao de NF-e, eventos e inutilizacao no prototipo fiscal
+- 0e529b6 docs(ux): regenera o mapa de mudancas com a onda F6

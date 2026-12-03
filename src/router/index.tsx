@@ -1324,6 +1324,11 @@ const ParametrizacoesPrototypeRedirect = lazy(
 // baixa de estoque, pesagem) e a que não é do protótipo seguem na nota de produção (`NfePage` decide).
 const NfePrototypeList = lazy(() => import('@/pages/Fiscal/NfeEmitidas/prototype/NfeList'));
 const NfePrototypePage = lazy(() => import('@/pages/Fiscal/NfeEmitidas/prototype/NfePage'));
+// Protótipo fiscal (onda F7a, 03/12/2026; não portar): Documentos recebidos (T-12, ESP-18) em /fiscal/dfes e a nota
+// de entrada por conferência (T-13, ESP-19) em /administrativo/doc-fiscal/novo, atrás de `FISCAL_PROTOTYPE`. "NFSe
+// Recebidas" e o favorito de DFe abrem a mesma lista (D-14); a nota com o XML já lido segue na de produção.
+const ReceivedDocumentsPrototypeList = lazy(() => import('@/pages/Fiscal/Dfe/prototype/ReceivedDocumentsList'));
+const EntryInvoicePrototypePage = lazy(() => import('@/pages/Invoices/prototype/EntryInvoicePage'));
 
 // ---- Privado: Cadastros Base — Armazéns (Warehouses) ----
 // ---- Privado: Doc. Fiscal/Entrada (Invoice, domínio PRÓPRIO — sub-rota
@@ -6315,11 +6320,13 @@ export function AppRoutes() {
             </RequirePermission>
           }
         />
+        {/* Protótipo fiscal (onda F7a, 03/12/2026; não portar): com `FISCAL_PROTOTYPE`, "NFSe Recebidas" abre os
+            Documentos recebidos já no tipo NFS-e (D-14: o item de menu continua). */}
         <Route
           path="/cadastros-base/nfse-recebidas"
           element={
             <RequirePermission permission="nfse_view">
-              {lazyRoute(NfseRecebidasList)}
+              {FISCAL_PROTOTYPE ? <Navigate to="/fiscal/dfes?tipo=nfse" replace /> : lazyRoute(NfseRecebidasList)}
             </RequirePermission>
           }
         />
@@ -6614,12 +6621,21 @@ export function AppRoutes() {
             </RequirePermission>
           }
         />
+        {/* Protótipo fiscal (onda F7a, 03/12/2026; não portar): com `FISCAL_PROTOTYPE`, a nota de entrada por
+            conferência (T-13). Quem só consulta (`invoices_view`) abre o documento em leitura; a tela decide o que
+            pode editar. */}
         <Route
           path="/administrativo/doc-fiscal/novo"
           element={
-            <RequirePermission anyOf={['invoices_create', 'invoices_edit']}>
-              {lazyRoute(CreateOrUpdateInvoice)}
-            </RequirePermission>
+            FISCAL_PROTOTYPE ? (
+              <RequirePermission anyOf={['invoices_create', 'invoices_edit', 'invoices_view']}>
+                {lazyRoute(EntryInvoicePrototypePage)}
+              </RequirePermission>
+            ) : (
+              <RequirePermission anyOf={['invoices_create', 'invoices_edit']}>
+                {lazyRoute(CreateOrUpdateInvoice)}
+              </RequirePermission>
+            )
           }
         />
         <Route
@@ -8496,12 +8512,20 @@ export function AppRoutes() {
             </RequirePermission>
           }
         />
+        {/* Protótipo fiscal (onda F7a, 03/12/2026; não portar): com `FISCAL_PROTOTYPE`, os Documentos recebidos
+            (T-12): lista única de NF-e, CT-e e NFS-e (quem vê NFS-e também entra). */}
         <Route
           path="/fiscal/dfes"
           element={
-            <RequirePermission anyOf={['dfe_view', 'dfe_fiscal_view']}>
-              {lazyRoute(DfeRecebidasList)}
-            </RequirePermission>
+            FISCAL_PROTOTYPE ? (
+              <RequirePermission anyOf={['dfe_view', 'dfe_fiscal_view', 'nfse_view']}>
+                {lazyRoute(ReceivedDocumentsPrototypeList)}
+              </RequirePermission>
+            ) : (
+              <RequirePermission anyOf={['dfe_view', 'dfe_fiscal_view']}>
+                {lazyRoute(DfeRecebidasList)}
+              </RequirePermission>
+            )
           }
         />
 
@@ -11873,6 +11897,8 @@ export function AppRoutes() {
             </RequirePermission>
           }
         />
+        {/* Protótipo fiscal (onda F7a, 03/12/2026; não portar): o favorito "DFe" abre os Documentos recebidos. */}
+        {FISCAL_PROTOTYPE && <Route path="/favoritos/dfe" element={<Navigate to="/fiscal/dfes" replace />} />}
         {/* Módulos do GB Cerne — catch-all por módulo (árvore completa em navigationTree.ts) */}
         <Route path="/favoritos/*" element={<RoutePlaceholder />} />
         <Route path="/dashboards/*" element={<RoutePlaceholder />} />

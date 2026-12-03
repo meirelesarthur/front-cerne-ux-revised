@@ -20,6 +20,8 @@ import { EffectiveDateField } from './EffectiveDateField';
 import { EnvironmentBanner } from './EnvironmentBanner';
 import { FiscalCodeSelect } from './FiscalCodeSelect';
 import { ImpactPanel } from './ImpactPanel';
+import { ItemBalance, itemBalance, itemBalanceExhausted } from './ItemBalance';
+import { ItemConference, type ItemConferenceRow } from './ItemConference';
 import { PreValidationPanel, preValidationCounts } from './PreValidationPanel';
 import { SidePanel } from './SidePanel';
 import { ValueOrigin } from './ValueOrigin';
@@ -347,5 +349,97 @@ describe('SidePanel (F6)', () => {
       </SidePanel>
     );
     expect(screen.queryByText('Campos do produto')).toBeNull();
+  });
+});
+
+describe('C-12 ItemConference (F7a)', () => {
+  const base: ItemConferenceRow = {
+    key: 'r1',
+    label: 'Óleo diesel S10',
+    name: 'Óleo diesel S10',
+    invoice: { quantity: 3000, unit_price: 6.27 },
+    order: { quantity: 5000, unit_price: 6.27 },
+    received: 0,
+    balance: 5000,
+    unit: 'L',
+    state: 'ok',
+    divergences: [],
+    options: [],
+    decision: null,
+  };
+
+  it('item que confere mostra o selo e os números da nota e da ordem', () => {
+    wrap(<ItemConference ariaLabel="Conferência" rows={[base]} />);
+    expect(screen.getByText('Confere')).toBeTruthy();
+    expect(screen.getByText('5.000 L')).toBeTruthy();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+
+  it('divergência de preço pede decisão; escolher avisa a tela', () => {
+    const onDecision = vi.fn();
+    const row: ItemConferenceRow = {
+      ...base,
+      invoice: { quantity: 2000, unit_price: 6.49 },
+      state: 'divergent',
+      divergences: ['price'],
+      price_diff_percent: 3.51,
+      options: ['accept', 'reject', 'adjust'],
+    };
+    wrap(<ItemConference ariaLabel="Conferência" rows={[row]} onDecision={onDecision} />);
+    expect(screen.getByText('Preço 3,51% acima')).toBeTruthy();
+    expect(screen.getByText('Decida a divergência')).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Decisão sobre Óleo diesel S10' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Aceitar' }));
+    expect(onDecision).toHaveBeenCalledWith('r1', 'accept');
+  });
+
+  it('somente leitura mostra a decisão tomada, sem botões', () => {
+    const row: ItemConferenceRow = { ...base, state: 'divergent', divergences: ['quantity'], options: ['accept', 'reject', 'adjust'], decision: 'reject' };
+    wrap(<ItemConference ariaLabel="Conferência" rows={[row]} readOnly />);
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.getByText('Recusar o item')).toBeTruthy();
+    expect(screen.queryByText('Decida a divergência')).toBeNull();
+  });
+
+  it('item sem linha na ordem mostra "Sem linha"', () => {
+    const row: ItemConferenceRow = { ...base, order: null, received: null, balance: null, state: 'divergent', divergences: ['unmatched'], options: ['reject', 'adjust'] };
+    wrap(<ItemConference ariaLabel="Conferência" rows={[row]} onDecision={() => {}} />);
+    expect(screen.getByText('Sem linha')).toBeTruthy();
+    expect(screen.getByText('Sem linha na ordem')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Aceitar' })).toBeNull();
+  });
+});
+
+describe('C-17 ItemBalance (F7a)', () => {
+  it('saldo é calculado e nunca negativo', () => {
+    expect(itemBalance(5000, 3000)).toBe(2000);
+    expect(itemBalance(20, 24)).toBe(0);
+    expect(itemBalanceExhausted([{ original: 20, moved: 20 }])).toBe(true);
+    expect(itemBalanceExhausted([{ original: 20, moved: 20 }, { original: 4, moved: 0 }])).toBe(false);
+    expect(itemBalanceExhausted([])).toBe(false);
+  });
+
+  it('saldo zero mostra o selo; tudo zerado mostra o bloqueio com o caminho', () => {
+    wrap(
+      <ItemBalance
+        ariaLabel="Saldo da ordem"
+        rows={[{ key: 'a', label: 'Ureia', original: 12, moved: 12, unit: 't' }]}
+        blockedNotice={{ reason: 'A ordem não tem saldo.', nextStep: 'Escolha outra ordem.' }}
+      />
+    );
+    expect(screen.getByText('Sem saldo')).toBeTruthy();
+    expect(screen.getByText('A ordem não tem saldo.')).toBeTruthy();
+  });
+
+  it('com saldo, sem bloqueio', () => {
+    wrap(
+      <ItemBalance
+        ariaLabel="Saldo da ordem"
+        rows={[{ key: 'a', label: 'Ureia', original: 12, moved: 4, unit: 't' }]}
+        blockedNotice={{ reason: 'A ordem não tem saldo.', nextStep: 'Escolha outra ordem.' }}
+      />
+    );
+    expect(screen.getByText('8 t')).toBeTruthy();
+    expect(screen.queryByText('A ordem não tem saldo.')).toBeNull();
   });
 });

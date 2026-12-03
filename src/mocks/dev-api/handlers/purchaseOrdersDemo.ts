@@ -319,6 +319,11 @@ interface DemoInvoice {
   value: number;
   /** 02/12/2026 ("Vincular nota"): o vínculo nota × linha da Ordem (índice), quantidade e preço da nota. */
   items?: { index: number; quantity: number; unitPrice: number }[];
+  /**
+   * Onda F7a da fila fiscal (03/12/2026): o documento recebido que virou esta nota de entrada (DFe Recebidas e
+   * Doc. Fiscal / Entrada, `receivedDocumentsDemo.ts`). A situação do documento é lida daqui (fonte única).
+   */
+  document_uuid?: string;
 }
 
 /** 02/12/2026: nota com preço acima da tolerância, esperando a alçada (o saldo só baixa se aprovada). */
@@ -920,6 +925,8 @@ const PURCHASES: DemoPurchase[] = [
         {
           uuid: 'demo-nf-12-1', issuer: 'AgroNutri Insumos Ltda', number: '77310', series: '1', issued_at: '2026-11-24', entered_at: '2026-11-25', value: 69600,
           items: [{ index: 0, quantity: 20, unitPrice: 3480 }],
+          // Onda F7a (03/12/2026): o documento recebido que virou esta nota (DFe Recebidas, "Lançado").
+          document_uuid: 'demo-rd-007',
         },
       ],
       payment: {
@@ -2086,6 +2093,8 @@ const solicitationActions: MockRoute[] = [
 /**
  * Linhas da Ordem a partir das escolhas (itens do objeto com o preço cotado). 02/12/2026: o rateio ajustado
  * na aprovação da Cotação segue para a linha da Ordem (herança entre as etapas, ESP-30, regra 6).
+ * Onda F7a da fila fiscal (03/12/2026; ESP-23, regra 2): com a flag fiscal, cada linha nasce com a Operação
+ * explícita (a do objeto), como na Ordem avulsa — a nota de entrada casa por produto + Operação da LINHA.
  */
 function orderItemsOf(o: DemoPurchase, award: DemoAward): DemoPurchaseOrderItem[] {
   return award.items.map((row) => {
@@ -2097,6 +2106,7 @@ function orderItemsOf(o: DemoPurchase, award: DemoAward): DemoPurchaseOrderItem[
       unitPrice: row.unitPrice,
       requestItemUuid: itemUuidOf(o.n, row.index),
       apportionment: item.apportionment,
+      ...(FISCAL_PROTOTYPE ? { operation_uuid: o.operation_uuid } : {}),
     };
   });
 }
@@ -2759,6 +2769,264 @@ function entryNow() {
   return new Date().toISOString();
 }
 
+/**
+ * Divergência de preço da nota (premissas PR-5 e PR-6): a alçada do tipo de operação da Ordem, pelo total
+ * financeiro com os preços da nota nas linhas que vieram nela, sem a aprovação automática e em qualquer perfil.
+ * A Ordem espera a alçada (`reason: 'invoice'`) com a nota guardada; o saldo só baixa quando aprovada
+ * (`decideStandaloneApproval`). Devolve a frase da recusa (sem alçada ou sem aprovador) ou `null`. Usada pelo
+ * "Vincular nota" antigo e pela nota de entrada da onda F7a (um só caminho).
+ */
+function sendInvoiceToApproval(
+  o: OrderedPurchase,
+  record: DemoInvoice,
+  notePrice: Map<string, number>,
+  divergences: { line_uuid: string; invoice_price: number; diff_percent: number }[],
+  user: Person
+): string | null {
+  const lines = poReceivingLines(o);
+  const value = round2(
+    lines
+      .filter((line) => lineIsFinancial(line))
+      .reduce((sum, line) => sum + line.quantity * (notePrice.get(line.uuid) ?? line.unit_price), 0)
+  );
+  const flow = purchaseParameters.flow();
+  const decision = finishDecision({
+    ...standaloneDecisionInput(value, o.operation_uuid, o.farm.uuid),
+    profile: 'padrao',
+    auto: { ...flow.auto_approval, value: 0 },
+  });
+  if (decision.route !== 'approval') {
+    return decision.route === 'noRule'
+      ? 'Divergência de preço sem alçada para o tipo de operação da ordem: cadastre a alçada ou peça a nota com o preço combinado.'
+      : `Divergência de preço sem aprovador da alçada na ${o.farm.description}: ajuste a alçada ou peça a nota com o preço combinado.`;
+  }
+  const now = new Date().toISOString();
+  o.order.previousStatus = poStatus(o);
+  o.order.status = STANDALONE_ORDER_STATUS.awaitingApproval;
+  o.order.approval = {
+    reason: 'invoice',
+    requested_at: now,
+    value,
+    operation_type: demoOperationTypeOf(o.operation_uuid),
+    band: standaloneBand(o.operation_uuid, decision.tierIndex) ?? { from: null, to: null },
+    required: decision.required,
+    approver_uuids: decision.approver_uuids,
+    excluded_uuids: decision.excluded_uuids,
+    decisions: [],
+  };
+  o.order.pendingInvoice = {
+    record,
+    divergences: divergences.map((d) => {
+      const index = poItemIndex(o, d.line_uuid);
+      return { index, orderPrice: o.order.items[index]?.unitPrice ?? 0, invoicePrice: d.invoice_price, diffPercent: d.diff_percent };
+    }),
+  };
+  o.movements.push({
+    status: STANDALONE_ORDER_STATUS.awaitingApproval,
+    user,
+    at: now,
+    elapsed: '',
+    justify: `NF ${record.number} com preço acima da tolerância: aguardando a alçada (${decision.required} aprovação(ões)).`,
+  });
+  return null;
+}
+
+// ---- Onda F7a da fila fiscal (03/12/2026): a nota de entrada por conferência (`receivedDocumentsDemo.ts`) -------
+// A Ordem continua a FONTE ÚNICA do saldo: a nota de entrada lê as ordens em aberto do fornecedor (linhas com
+// saldo, Operação, onde nasce o custo e o rateio herdado), vincula a nota pelo mesmo caminho do "Vincular nota"
+// (`linkInvoiceOnOrder`, ou a alçada com `sendInvoiceToApproval`) e lê de volta a situação (vinculada ou
+// esperando a alçada) pelo `document_uuid` gravado na nota da Ordem.
+
+/** Fornecedor para a nota de entrada: uuid, nome e CNPJ/CPF fictício (o documento vem do XML). */
+export interface DemoEntryProvider {
+  uuid: string;
+  name: string;
+  document: string;
+}
+
+export function demoEntryProviders(): DemoEntryProvider[] {
+  return Object.values(PROVIDERS).map((p) => ({ uuid: p.uuid, name: p.name, document: p.document }));
+}
+
+/** Linha da Ordem como a nota de entrada lê (C-12 e C-17). */
+export interface DemoEntryOrderLine extends ReceivingLine {
+  index: number;
+  description: string;
+  cost_mode: LineCostMode;
+  operation: { uuid: string; name: string } | null;
+  /** Rateio da linha (o ajustado na aprovação ou o que nasce dos padrões); vazio no item de armazém. */
+  apportionment: { category: { uuid: string; name: string } | null; cost_center: { uuid: string; name: string } | null; percent: number }[];
+}
+
+export interface DemoEntryOrder {
+  uuid: string;
+  code: string;
+  status: number;
+  provider_uuid: string;
+  provider_name: string;
+  farm: Farm;
+  operation: { uuid: string; name: string } | null;
+  cancelled: boolean;
+  /** Em aberto para receber nota (aguardando a compra ou parcialmente recebida). */
+  open: boolean;
+  lines: DemoEntryOrderLine[];
+  installments: { seq: number; due_date: string; value: number; status: 'open' | 'paid' }[];
+  /** Notas já vinculadas (para não vincular a mesma duas vezes). */
+  existing: { number: string; series: string }[];
+  total: number;
+}
+
+function entryOrderOf(o: OrderedPurchase): DemoEntryOrder {
+  const lines = poReceivingLines(o);
+  return {
+    uuid: uuidOf(o.n),
+    code: o.code,
+    status: poStatus(o),
+    provider_uuid: PROVIDERS[o.order.provider].uuid,
+    provider_name: PROVIDERS[o.order.provider].name,
+    farm: o.farm,
+    operation: demoOperationRef(o.operation_uuid),
+    cancelled: poStatus(o) === 10,
+    open: [6, 7].includes(poStatus(o)),
+    lines: lines.map((line, index) => {
+      const item = o.order.items[index];
+      const cost = itemApportionment(line.cost_mode, line.operation_uuid, item.product, o.farm.uuid, item.apportionment);
+      return {
+        ...line,
+        index,
+        description: item.description,
+        operation: demoOperationRef(line.operation_uuid),
+        apportionment: cost.rows.map((row) => ({
+          category: row.category ? { uuid: row.category.uuid, name: row.category.name } : null,
+          cost_center: row.cost_center ? { uuid: row.cost_center.uuid, name: row.cost_center.name } : null,
+          percent: row.percent,
+        })),
+      };
+    }),
+    installments: (o.order.payment?.installments ?? []).map((row) => ({ ...row })),
+    existing: (o.order.invoices ?? []).map((nf) => ({ number: nf.number, series: nf.series })),
+    total: financialTotal(lines),
+  };
+}
+
+/** A Ordem pelo uuid, como a nota de entrada lê; `null` quando não é Ordem. */
+export function demoEntryOrder(uuid: string): DemoEntryOrder | null {
+  const o = byUuid(uuid);
+  return o && hasOrder(o) ? entryOrderOf(o) : null;
+}
+
+/** Ordens em aberto do fornecedor (a sugestão da nota de entrada), da mais antiga para a mais nova. */
+export function demoEntryOpenOrders(providerUuid: string): DemoEntryOrder[] {
+  return PURCHASES.filter(hasOrder)
+    .filter((o) => PROVIDERS[o.order.provider].uuid === providerUuid && [6, 7].includes(poStatus(o)))
+    .sort((a, b) => a.order.date.localeCompare(b.order.date))
+    .map(entryOrderOf);
+}
+
+/** Produto do catálogo de compras (armazém, tipo fiscal, categoria e centro padrão); `null` fora dele. */
+export function demoEntryCatalogProduct(name: string | null | undefined): {
+  name: string;
+  product_type: FiscalProductType;
+  warehouse: boolean;
+  category_uuid: string | null;
+} | null {
+  const key = catalogProduct(name);
+  if (!key) return null;
+  const product = DEMO_PRODUCTS[key];
+  return { name: key, product_type: product.product_type, warehouse: product.warehouse, category_uuid: product.category };
+}
+
+/**
+ * Rateio que nasce dos padrões para um item SEM ordem (ESP-19, regra 4; ESP-30, regra 5): categoria da Operação
+ * → do produto; centro do produto (da fazenda) → rateio padrão da categoria → centro padrão da fazenda.
+ */
+export function demoEntryDefaultShares(
+  operationUuid: string | null,
+  product: string | null,
+  farmUuid: string
+): { category: { uuid: string; name: string } | null; cost_center: { uuid: string; name: string } | null; percent: number; origin: string | null }[] {
+  const key = catalogProduct(product);
+  const known = key ? DEMO_PRODUCTS[key] : undefined;
+  const categoryRef = (uuid: string | null | undefined) => {
+    const found = demoFinancialCategory(uuid);
+    return found ? { ...found } : null;
+  };
+  return bornApportionment(
+    {
+      operation: categoryRef(demoOperationDefaultCategory(operationUuid)?.uuid),
+      item: known
+        ? { kind: 'product', category: categoryRef(known.category), cost_center: demoManagementCenterOfFarm(known.cost_center ?? null, farmUuid) }
+        : null,
+      categoryDefault: (categoryUuid) => demoCategoryDefaultShares(categoryUuid, farmUuid),
+      farmCenter: demoManagementFarmDefaultCenter(farmUuid),
+    },
+    100
+  ).map((line) => ({
+    category: line.category ? { uuid: line.category.uuid, name: line.category.name } : null,
+    cost_center: line.cost_center ? { uuid: line.cost_center.uuid, name: line.cost_center.name } : null,
+    percent: line.percent,
+    origin: line.origin,
+  }));
+}
+
+export interface DemoEntryLinkInput {
+  document_uuid: string;
+  provider_uuid: string;
+  number: string;
+  series: string;
+  issued_at: string;
+  /** Itens que entram e baixam o saldo: linha da ordem, quantidade e preço da nota. */
+  items: { line_uuid: string; quantity: number; unit_price: number }[];
+  value: number;
+  /** Preço acima da tolerância aceito: a nota vai para a alçada (o saldo só baixa se aprovada). */
+  price_divergences: { line_uuid: string; invoice_price: number; diff_percent: number }[];
+}
+
+/**
+ * Vincula a nota de entrada à Ordem (D-26: só a nota casada baixa o saldo). Sem divergência de preço aceita,
+ * vincula e baixa na hora; com ela, a Ordem espera a alçada. Devolve a situação ou a frase da recusa.
+ */
+export function demoLinkEntryInvoice(
+  orderUuid: string,
+  input: DemoEntryLinkInput
+): { status: 'linked' | 'awaiting_approval' } | { error: string } {
+  const o = byUuid(orderUuid);
+  if (!o || !hasOrder(o)) return { error: 'Ordem de compra não encontrada.' };
+  if (![6, 7].includes(poStatus(o))) return { error: 'A ordem não está aguardando entrega.' };
+  const record: DemoInvoice = {
+    uuid: `demo-nf-${o.n}-${(o.order.invoices?.length ?? 0) + 1}`,
+    issuer: PROVIDERS[providerKeyOf(input.provider_uuid) ?? o.order.provider].name,
+    number: input.number,
+    series: input.series || '1',
+    issued_at: input.issued_at,
+    entered_at: new Date().toISOString().slice(0, 10),
+    value: round2(input.value),
+    items: input.items
+      .map((row) => ({ index: poItemIndex(o, row.line_uuid), quantity: row.quantity, unitPrice: row.unit_price }))
+      .filter((row) => row.index >= 0),
+    document_uuid: input.document_uuid,
+  };
+  if (input.price_divergences.length === 0) {
+    linkInvoiceOnOrder(o, record, ME);
+    return { status: 'linked' };
+  }
+  const notePrice = new Map(input.items.map((row) => [row.line_uuid, row.unit_price]));
+  const refused = sendInvoiceToApproval(o, record, notePrice, input.price_divergences, ME);
+  return refused ? { error: refused } : { status: 'awaiting_approval' };
+}
+
+/** Situação do documento na Ordem: nota vinculada, esperando a alçada ou nada (fonte única do saldo). */
+export function demoEntryLinkState(
+  documentUuid: string
+): { state: 'linked' | 'awaiting_approval'; order: { uuid: string; code: string } } | null {
+  for (const o of PURCHASES.filter(hasOrder)) {
+    const order = { uuid: uuidOf(o.n), code: o.code };
+    if ((o.order.invoices ?? []).some((nf) => nf.document_uuid === documentUuid)) return { state: 'linked', order };
+    if (o.order.pendingInvoice?.record.document_uuid === documentUuid) return { state: 'awaiting_approval', order };
+  }
+  return null;
+}
+
 function orderAction(action: string, run: (o: OrderedPurchase, body: Record<string, any>) => void): MockRoute {
   return {
     method: 'post',
@@ -3009,70 +3277,23 @@ const purchaseOrderRoutes: MockRoute[] = [
         linkInvoiceOnOrder(o, record, ME);
         return { body: purchaseOrderDetail(o) };
       }
-      // Divergência de preço: a alçada do tipo de operação da Ordem, pelo total financeiro com os preços da
-      // nota nas linhas que vieram nela (premissa), sem a aprovação automática e em qualquer perfil.
+      // Divergência de preço: a alçada do tipo de operação da Ordem (`sendInvoiceToApproval`).
       const notePrice = new Map<string, number>();
       result.rows.forEach((row, index) => {
         if (row.line && row.status !== 'empty') notePrice.set(row.line.uuid, items[index].unit_price);
       });
-      const value = round2(
-        lines
-          .filter((line) => lineIsFinancial(line))
-          .reduce((sum, line) => sum + line.quantity * (notePrice.get(line.uuid) ?? line.unit_price), 0)
-      );
-      const flow = purchaseParameters.flow();
-      const decision = finishDecision({
-        ...standaloneDecisionInput(value, o.operation_uuid, o.farm.uuid),
-        profile: 'padrao',
-        auto: { ...flow.auto_approval, value: 0 },
-      });
-      if (decision.route !== 'approval') {
-        return {
-          status: 422,
-          body: null,
-          asError: true,
-          message:
-            decision.route === 'noRule'
-              ? 'Divergência de preço sem alçada para o tipo de operação da ordem: cadastre a alçada ou peça a nota com o preço combinado.'
-              : `Divergência de preço sem aprovador da alçada na ${o.farm.description}: ajuste a alçada ou peça a nota com o preço combinado.`,
-        };
-      }
-      const now = new Date().toISOString();
-      o.order.previousStatus = poStatus(o);
-      o.order.status = STANDALONE_ORDER_STATUS.awaitingApproval;
-      o.order.approval = {
-        reason: 'invoice',
-        requested_at: now,
-        value,
-        operation_type: demoOperationTypeOf(o.operation_uuid),
-        band: standaloneBand(o.operation_uuid, decision.tierIndex) ?? { from: null, to: null },
-        required: decision.required,
-        approver_uuids: decision.approver_uuids,
-        excluded_uuids: decision.excluded_uuids,
-        decisions: [],
-      };
-      o.order.pendingInvoice = {
+      const refused = sendInvoiceToApproval(
+        o,
         record,
-        divergences: result.rows.flatMap((row, index) =>
+        notePrice,
+        result.rows.flatMap((row, index) =>
           row.line && row.status === 'priceAbove'
-            ? [
-                {
-                  index: poItemIndex(o, row.line.uuid),
-                  orderPrice: row.line.unit_price,
-                  invoicePrice: items[index].unit_price,
-                  diffPercent: row.price_diff_percent ?? 0,
-                },
-              ]
+            ? [{ line_uuid: row.line.uuid, invoice_price: items[index].unit_price, diff_percent: row.price_diff_percent ?? 0 }]
             : []
         ),
-      };
-      o.movements.push({
-        status: STANDALONE_ORDER_STATUS.awaitingApproval,
-        user: ME,
-        at: now,
-        elapsed: '',
-        justify: `NF ${number} com preço acima da tolerância: aguardando a alçada (${decision.required} aprovação(ões)).`,
-      });
+        ME
+      );
+      if (refused) return { status: 422, body: null, asError: true, message: refused };
       return { body: purchaseOrderDetail(o) };
     },
   },

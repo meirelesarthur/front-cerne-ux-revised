@@ -156,6 +156,7 @@ import { ModuleOperationFiscalDetail } from './module-operation-fiscal-detail';
 import { ModuleNoteMessages } from './module-note-messages';
 import { ModuleTaxExceptions } from './module-tax-exceptions';
 import { ModuleNfeEmission } from './module-nfe-emission';
+import { ModuleReceivedDocuments } from './module-received-documents';
 import { ModulePackages } from './module-packages';
 import { ModuleParameterAnimals } from './module-parameter-animals';
 import { ModuleParameters } from './module-parameters';
@@ -415,6 +416,8 @@ export interface LanguageDate {
   taxExceptions: ModuleTaxExceptions;
   /** Emissão de NF-e e eventos fiscais (T-10, T-11; ESP-15, ESP-17); onda F6 da fila fiscal (03/12/2026). */
   nfeEmission: ModuleNfeEmission;
+  /** Documentos recebidos e nota de entrada por conferência (T-12, T-13; ESP-18, ESP-19); onda F7a da fila fiscal (03/12/2026). */
+  receivedDocuments: ModuleReceivedDocuments;
   /** Módulo de Estágio Reprodutivo (CategoryMatrix — Cadastros Base / Pecuária) */
   categoryMatrix: ModuleCategoryMatrix;
   /** Módulo de Estados (State — Cadastros Base / Geografia) */

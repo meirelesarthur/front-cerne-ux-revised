@@ -130,6 +130,32 @@ export const languageFiscalKit: ModuleFiscalKit = {
   sidePanel: {
     close: 'Fechar painel',
   },
+  conference: {
+    columns: { item: 'Item da nota', invoice: 'Nota', order: 'Ordem', received: 'Recebido', balance: 'Saldo', check: 'Conferência' },
+    quantityPrice: '{quantity} × {price}',
+    noLine: 'Sem linha',
+    states: {
+      ok: 'Confere',
+      priceBelow: 'Preço abaixo da ordem',
+      noOrder: 'Sem ordem',
+      noProduct: 'Escolha o produto',
+      rejected: 'Recusado',
+    },
+    divergences: {
+      quantity: 'Acima do saldo',
+      price: 'Preço {diff}% acima',
+      unmatched: 'Sem linha na ordem',
+      noBalance: 'Linha sem saldo',
+    },
+    decisions: { accept: 'Aceitar', reject: 'Recusar o item', adjust: 'Pedir ajuste' },
+    decisionLabel: 'Decisão sobre {item}',
+    decide: 'Decida a divergência',
+    acceptPriceHint: 'Aceitar o preço acima da ordem manda a nota para a aprovação da alçada.',
+  },
+  itemBalance: {
+    columns: { item: 'Item', original: 'Pedido', moved: 'Recebido', balance: 'Saldo' },
+    zero: 'Sem saldo',
+  },
   glossary: {
     link: 'O que significa?',
     title: 'O que significa',
