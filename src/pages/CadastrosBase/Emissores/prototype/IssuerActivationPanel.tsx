@@ -131,27 +131,21 @@ export function IssuerActivationPanel({
       {issuer.environment === 'homologacao' && blockers.length > 0 && (
         <BlockNotice
           mt={0}
-          reason={
-            <Stack gap={1}>
-              {blockers.map((blocker) => (
-                <Text key={blocker} fontSize="inherit">
-                  {text.activation.blockers[blocker]}
-                </Text>
-              ))}
-            </Stack>
-          }
-          nextStep={
-            <Stack gap={1}>
-              {blockers.map((blocker) => {
-                const step = nextStep(blocker);
-                return step ? (
-                  <Text key={blocker} fontSize="inherit">
-                    {step}
-                  </Text>
-                ) : null;
-              })}
-            </Stack>
-          }
+          // O motivo e o próximo passo do aviso são parágrafos: cada linha vai num span em bloco, e não num div ou
+          // noutro parágrafo (HTML válido, como o motivo da rejeição no assistente, F9).
+          reason={blockers.map((blocker, index) => (
+            <Text key={blocker} as="span" display="block" fontSize="inherit" fontWeight="inherit" mt={index ? 1 : 0}>
+              {text.activation.blockers[blocker]}
+            </Text>
+          ))}
+          nextStep={blockers
+            .map((blocker) => ({ blocker, step: nextStep(blocker) }))
+            .filter((line): line is { blocker: ProductionBlocker; step: string } => !!line.step)
+            .map(({ blocker, step }, index) => (
+              <Text key={blocker} as="span" display="block" fontSize="inherit" mt={index ? 1 : 0}>
+                {step}
+              </Text>
+            ))}
           action={
             blockers.includes('no_test_invoice')
               ? onIssueTest

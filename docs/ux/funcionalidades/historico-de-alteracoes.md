@@ -47,7 +47,9 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
   "Segunda checagem" (`ToggleRow` com hint); `ListToolbar` (busca pelo registro e "Exportar"); filtros de área,
   pessoa e período; `SimpleTable` com as alterações; painel da alteração (`SidePanel`) com o antes e depois, "Comparar
   com" e "Restaurar esta versão". A fila "Aguardando aprovação" aparece acima da tabela quando há alteração
-  esperando, com "Aprovar" e "Recusar" e o motivo de quem não pode aprovar.
+  esperando, com "Aprovar" e "Recusar" e o motivo de quem não pode aprovar. A fila usa larguras mínimas menores que a
+  tabela de baixo, para "Aprovar" e "Recusar" aparecerem sem rolar numa tela de 1366 px com o submenu aberto (rodada
+  final fiscal, 03/12/2026).
 - `?alteracao=<uuid>` abre a alteração (o aviso do sino da segunda checagem leva para cá).
 - Arquivos: `src/pages/Administrativo/HistoricoAlteracoes/prototype/ChangeHistoryPage.tsx` (novo),
   `changeFieldLabels.ts` (novo, os nomes dos campos por área); `src/pages/Fiscal/prototype/changeLogService.ts`
@@ -97,7 +99,8 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
    "Restaurar".
 5. Testes: `npx vitest run src/utils/changeLogRules.test.ts src/mocks/dev-api/handlers/changeLogDemo.test.ts`.
 6. Conferido no navegador em 03/12/2026: passos 1, 2 e 4 e, do passo 3, a fila no topo e a aprovação pelo usuário de
-   dev; a recusa da autora ficou no teste (`changeLogDemo.test.ts`).
+   dev. Na rodada final fiscal (03/12/2026): a recusa da autora ("Quem alterou não aprova a própria mudança. Peça a
+   outro responsável.") e o "Recusar" pelo usuário de dev (a alteração sai da fila e a Operação não muda).
 
 ## A fazer
 
@@ -126,3 +129,4 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F10 fiscal) | Doc criado: histórico geral (T-21) com filtros, comparar, restaurar e exportar; segunda checagem opcional (D-08 a) com a fila "Aguardando aprovação"; premissas PF10-1 a PF10-3 |
+| 03/12/2026 | (commit da rodada final fiscal) | Fila "Aguardando aprovação" com larguras mínimas menores (`ChangeHistoryPage.tsx`): "Aprovar" e "Recusar" sem rolar a tabela em 1366 px; recusa da autora e "Recusar" conferidos no navegador |

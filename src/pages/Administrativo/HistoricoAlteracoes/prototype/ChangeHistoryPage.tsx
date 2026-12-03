@@ -349,11 +349,22 @@ export default function ChangeHistoryPage() {
     },
   });
 
+  // Rodada final fiscal (03/12/2026): a fila "Aguardando aprovação" usa larguras mínimas menores, para "Aprovar" e
+  // "Recusar" aparecerem sem rolar a tabela numa tela de 1366 px com o submenu aberto (antes a fila pedia 1080 px).
+  const pendingColumns = [
+    { key: 'at', header: H.columns.at, minWidth: '120px' },
+    { key: 'area', header: H.columns.area, minWidth: '110px' },
+    { key: 'record', header: H.columns.record, minWidth: '140px' },
+    { key: 'changes', header: H.columns.changes, minWidth: '140px' },
+    { key: 'author', header: H.columns.author, minWidth: '110px' },
+    { key: 'actions', header: '', minWidth: '184px' },
+  ];
+
   const pendingSection = pending.length > 0 && (
     <FormSection title={H.pending.title} columns={1}>
       <SimpleTable
         ariaLabel={H.pending.title}
-        columns={[...tableColumns.slice(0, 5), { key: 'actions', header: '', minWidth: '200px' }]}
+        columns={pendingColumns}
         rows={pending.map((entry) => {
           const row = rowOf(entry);
           return {

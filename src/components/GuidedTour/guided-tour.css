@@ -76,6 +76,13 @@ body.driver-active.cerne-tour-passthrough *:not(.driver-overlay):not(.driver-ove
   pointer-events: auto !important;
 }
 
+/* Rodada final fiscal (03/12/2026): com um diálogo aberto (ex.: "Ativar produção" no assistente de implantação), o
+   balão e o destaque do tutorial somem até o diálogo fechar, em vez de cobrir o resumo e os campos do diálogo. */
+body:has([data-scope='dialog'][data-part='content'][data-state='open']) .driver-popover,
+body:has([data-scope='dialog'][data-part='content'][data-state='open']) .driver-overlay {
+  display: none !important;
+}
+
 .cerne-tour-pause {
   color: var(--chakra-colors-green-600, #059669) !important;
   border-color: var(--chakra-colors-green-600, #059669) !important;

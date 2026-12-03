@@ -159,7 +159,8 @@ src/components/ui/fiscalKitPieces.test.tsx` e `npx tsc --noEmit -p .`, verificad
 Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 9 (no 9, a Faturista só na devolução de venda,
 antes de existir devolução para cancelar). Não conferidos: "Cancelar devolução" escondido para a Faturista (só pelo
 código e pelo teste do simulador); o passo 10 (flag desligada, só pelo código); a troca de parceiro até a emissão (o
-teste do simulador cobre a recusa sem permissão e o motivo).
+teste do simulador cobre a recusa sem permissão e o motivo). Na rodada final fiscal (03/12/2026): o Contador sem as
+ações e as telas em 768 px e no celular.
 
 ## A fazer
 
@@ -183,3 +184,4 @@ teste do simulador cobre a recusa sem permissão e o motivo).
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F8 fiscal) | Doc novo: devolução a partir do documento no protótipo (rotas da compra e da venda, "Devolver" na nota de entrada, no documento recebido e na NF-e, C-17 com a coluna "Devolver", Operações que desfazem, impostos proporcionais, troca de parceiro com permissão e motivo, emissão pela F6, cancelamento que devolve o saldo, Contador em leitura), simulador e premissas PF8-1 a PF8-4, PF8-8, PF8-11, PF8-12 e PF8-14 |
+| 03/12/2026 | (commit da rodada final fiscal) | Telas estreitas: as três grades de dois campos (Operação e CFOP, parceiro, frete) ficam numa coluna quando não cabem duas com largura mínima (`fitColumns` do kit, `ReturnFromDocumentPage.tsx`) e as ações do cabeçalho descem (`FormContainer`); Contador, 768 px e celular conferidos no navegador |

@@ -78,9 +78,9 @@ menu.
 Testes: `npx vitest run src/utils/requisitionCostCenter.test.ts src/mocks/dev-api/handlers/requisitionsDemo.test.ts`
 e `npx tsc --noEmit -p .`, verificados em 03/12/2026.
 
-Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 3. Não conferidos: gravar a saída completa no
-navegador (o teste do simulador cobre: código 0005, o estoque baixa, o centro na lista) e o passo 4 (flag desligada, só
-pelo código).
+Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 3. Na rodada final fiscal (03/12/2026): a
+saída completa gravada no navegador (código 0005, com o responsável de quem gravou) e o passo 4 (flag desligada: a
+validação do formulário de produção, sem o aviso no topo).
 
 ## A fazer
 
@@ -99,3 +99,4 @@ pelo código).
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F7b fiscal) | Doc novo: Requisição / Saída com o centro de custo verificado antes de gravar (C-16 com "Ir para o campo"), a indicação "Entra no custo nesta saída" com dica, centros da fazenda ativa, a mesma recusa no simulador (`requisitionCostCenter`), Contador e Faturista sem criar; premissa PF7-31 |
+| 03/12/2026 | (commit da rodada final fiscal) | Simulador (não portar): a saída gravada leva como responsável quem está usando, o mesmo nome que o formulário mostra (antes gravava sempre o usuário de dev; `requisitionsDemo.ts` com `currentDemoActor`); gravação completa e flag desligada conferidas no navegador |

@@ -60,6 +60,8 @@ Hoje: `localStorage` chave `cerne-tour:v1:<uuid do usuário>`. Para a API, troqu
 ## Pendências conhecidas
 - Concluir o fluxo hoje acontece ao chegar no último passo ("Salvar e pronto!"). Quando houver eventos reais (ex.: `farm_created`), o ideal é concluir o fluxo pelo evento de negócio, não pelo clique em "Próximo".
 - O tutorial não é exibido para contas existentes (por decisão de produto). Para liberar, defina `enabled: true` no estado do usuário.
+- Fluxo "Implantação fiscal" (protótipo): ao ir da ativação da produção para o checklist, o balão salta a tela "Emissor
+  pronto" do assistente (achado na rodada final fiscal, 03/12/2026; sem correção nesta rodada).
 
 ## Registro de edições
 ### UX-tour-001 · Tutorial guiado e "Primeiros passos" — 2026-10-29
@@ -68,3 +70,11 @@ Hoje: `localStorage` chave `cerne-tour:v1:<uuid do usuário>`. Para a API, troqu
 ### UX-tour-002 · Fluxo "Implantação fiscal" — 2026-12-03 (commit da onda F9 fiscal)
 - Fluxo `fiscal-setup` (protótipo fiscal, só com `FISCAL_PROTOTYPE`; não portar): do "Novo" de Emissores NFe até a
   produção ativa e o checklist; textos em PT no `flows.ts`, como os demais fluxos.
+
+### UX-tour-003 · Ajustes da rodada final fiscal — 2026-12-03 (commit da rodada final fiscal)
+- Painel "Primeiros passos" rola por dentro quando a lista passa da altura da tela (cinco fluxos em 768 px), em vez de
+  vazar o cartão (`TourHelper.tsx`).
+- Com um diálogo aberto (ex.: "Ativar produção"), o balão e o destaque do tutorial somem até o diálogo fechar
+  (`guided-tour.css`).
+- Passo do cadastro-base do fluxo "Implantação fiscal" com o nome do menu: "Clique em **Cadastros Base** …" (`flows.ts`).
+- Conferido no navegador o fluxo "Implantação fiscal" inteiro, com a retomada pelo "Continuar".

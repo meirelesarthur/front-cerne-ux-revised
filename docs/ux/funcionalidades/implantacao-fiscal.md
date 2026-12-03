@@ -213,11 +213,12 @@ verificados em 03/12/2026.
 
 Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 10; no passo 11, o Contador (checklist sem
 ações e assistente em leitura), a Faturista (checklist sem ações) e o aviso de retomada pelo "Novo" com a Responsável
-fiscal; o início do passo 12 (até o passo 3 do assistente). Não conferidos no navegador: o assistente com a Faturista
-e a falta de "Não se aplica" para a Responsável fiscal (só pelo código); o resto do fluxo dos Primeiros passos;
-o checklist chegando a 100% e "Configuração completa" (provados pelos testes); "Ver a nota" da nota autorizada; o
-erro de leitura do checklist (só pelo código); o passo 13 (flag desligada, só pelo código); o tempo de 15 minutos da
-T-02 e da H-03 (pede teste com usuários).
+fiscal; o início do passo 12 (até o passo 3 do assistente). Na rodada final fiscal (03/12/2026): o assistente com a
+Faturista (só o aviso e o atalho "Ver checklist"), a Responsável fiscal com o assistente liberado e o checklist sem "Não
+se aplica", o checklist chegando a 100% com "Configuração completa" (três itens marcados como "não se aplica", com
+motivo), o resto do fluxo dos Primeiros passos e "Ver a nota" (abre a nota numa aba nova; ver "A fazer"). Não
+conferidos no navegador: o erro de leitura do checklist (só pelo código); o passo 13 (flag desligada) só em parte (o
+endereço do assistente abre o cadastro de produção); o tempo de 15 minutos da T-02 e da H-03 (pede teste com usuários).
 
 ## A fazer
 
@@ -231,7 +232,10 @@ T-02 e da H-03 (pede teste com usuários).
 - [ ] **Especialista fiscal:** o mapa atividades → Operações e mensagens do pacote (PF9-2).
 - [ ] **Financeiro:** a nota de teste sem título a receber (PF9-7) e os itens da estrutura gerencial como recomendados
   (PF9-8).
-- [ ] **Front (protótipo):** conferir no navegador o resto do fluxo dos Primeiros passos e o checklist em 100%.
+- [x] **Front (protótipo):** conferir no navegador o resto do fluxo dos Primeiros passos e o checklist em 100% (rodada
+  final fiscal, 03/12/2026).
+- [ ] **Front (protótipo, não portar):** "Ver a nota" abre a nota numa aba nova, onde o simulador em memória não tem a
+  nota de teste (na mesma aba ela abre certo). Limitação do simulador; com a API, a aba nova lê a nota normalmente.
 
 **Pendências de decisão:** PF9-3, PF9-4, PF9-5, PF9-9, PF9-11, PF9-12, PF9-14 e PF9-15 (dono); PF9-2 (especialista
 fiscal); PF9-7 e PF9-8 (financeiro); as demais (PF9-1, PF9-6, PF9-10, PF9-13 e PF9-16) são revisáveis.
@@ -241,3 +245,4 @@ fiscal); PF9-7 e PF9-8 (financeiro); as demais (PF9-1, PF9-6, PF9-10, PF9-13 e P
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F9 fiscal) | Doc novo: assistente de implantação fiscal (sete passos, progresso por emissor, "não vou emitir", certificado vencido recusado, atividades → Operações sugeridas, contador, nota de teste rejeitada e autorizada, ativação da produção) e checklist da configuração (áreas, situação, consequência, "Resolver", "não se aplica"), entradas por Emissores, checklist e Primeiros passos, simulador do contratante novo e premissas PF9-1 a PF9-16 |
+| 03/12/2026 | (commit da rodada final fiscal) | Assistente em tela estreita: a linha das sete etapas não sobrepõe os rótulos (rola na horizontal; `StepIndicator` do kit); com o diálogo "Ativar produção" aberto, o balão do tutorial some até o diálogo fechar (`guided-tour.css`); painel dos Primeiros passos com rolagem por dentro em 768 px (`TourHelper.tsx`); passo do tutorial com o texto "Cadastros Base" (`flows.ts`); Faturista, Responsável fiscal, checklist em 100% e "Ver a nota" conferidos no navegador |

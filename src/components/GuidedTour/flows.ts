@@ -21,7 +21,7 @@ import type { TourFlow } from './types';
 /** Fluxo que o cliente recebe logo depois de criar a conta. */
 export const FIRST_FLOW_ID = 'first-farm';
 
-const REGISTERS = { id: 'open-registers', element: '[data-tour="nav-cadastros"]', side: 'right', advanceOn: 'click', optional: true, title: 'Comece pelos Cadastros', description: 'Clique em <b>Cadastros</b> para abrir os cadastros-base do sistema.' } as const;
+const REGISTERS = { id: 'open-registers', element: '[data-tour="nav-cadastros"]', side: 'right', advanceOn: 'click', optional: true, title: 'Comece pelos Cadastros', description: 'Clique em <b>Cadastros Base</b> para abrir os cadastros-base do sistema.' } as const;
 
 const SETUP_ROUTE = '/cadastros-base/emissores/implantacao';
 const setupStep = (step: string) => `[data-tour="fiscal-setup-wizard"][data-tour-step="${step}"]`;

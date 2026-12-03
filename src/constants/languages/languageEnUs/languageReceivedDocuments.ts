@@ -149,6 +149,8 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     fileLabel: 'Document XML file',
     dropzone: 'Drag the XML here or click to choose',
     dropzoneDragging: 'Drop the file here',
+    changeFile: 'Change file',
+    removeFile: 'Remove file',
     confirm: 'Upload',
     done: 'XML received: {document} from {supplier}.',
     errors: {

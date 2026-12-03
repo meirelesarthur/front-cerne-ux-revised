@@ -54,13 +54,23 @@ export function StepIndicator<K extends string = string>({
       gap={gap}
       wrap={spread ? 'nowrap' : 'wrap'}
       w={spread ? 'full' : undefined}
+      // Rodada final fiscal (03/12/2026): com o rótulo abaixo, cada etapa não encolhe abaixo do próprio rótulo (antes
+      // os rótulos se sobrepunham em tela estreita); quando não cabem todas, a linha de etapas rola na horizontal.
+      // Com espaço, nada muda.
+      overflowX={below ? 'auto' : undefined}
     >
       {steps.map((step, index) => {
         const active = step.key === value;
         const disabled = isStepDisabled?.(step.key) ?? false;
         const done = !active && (isStepDone?.(step.key) ?? false);
         return (
-          <Flex key={step.key} align={below ? 'flex-start' : 'center'} gap={gap} flex={spread && index > 0 ? 1 : undefined} minW={0}>
+          <Flex
+            key={step.key}
+            align={below ? 'flex-start' : 'center'}
+            gap={gap}
+            flex={spread && index > 0 ? 1 : undefined}
+            minW={below ? 'max-content' : 0}
+          >
             {index > 0 && (
               <Box
                 aria-hidden="true"

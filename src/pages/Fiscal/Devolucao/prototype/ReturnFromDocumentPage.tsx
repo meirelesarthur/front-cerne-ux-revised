@@ -32,6 +32,7 @@ import { QueryErrorState } from '@/components/QueryErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { EnvironmentBanner } from '@/components/ui/EnvironmentBanner';
+import { fitColumns } from '@/components/ui/fitColumns';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { ItemBalance } from '@/components/ui/ItemBalance';
 import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
@@ -78,6 +79,9 @@ import {
 } from '@/pages/Fiscal/prototype/returnService';
 
 const quantityText = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+
+/** Dois campos lado a lado que passam a um por linha quando a peça é estreita (rodada final fiscal, `fitColumns`). */
+const TWO_FIELDS = { base: 'minmax(0, 1fr)', md: fitColumns(2, { minWidth: '14rem', gap: 4 }) };
 
 /** Problemas que aparecem enquanto a pessoa digita; os outros, só depois de "Conferir e emitir". */
 const LIVE_PROBLEMS: ReturnProblem['code'][] = ['overBalance', 'invalid'];
@@ -357,7 +361,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   const operationSection = editable && (
     <FormSection title={R.sections.operation} hint={R.hints.partner} columns={1}>
       <Stack gap={4}>
-        <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} alignItems="start">
+        <SimpleGrid templateColumns={TWO_FIELDS} gap={4} alignItems="start">
           <Box id="return-field-operation" minW={0}>
             <Select
               name="operation_uuid"
@@ -381,7 +385,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
             </Flex>
           </Stack>
         </SimpleGrid>
-        <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} alignItems="start">
+        <SimpleGrid templateColumns={TWO_FIELDS} gap={4} alignItems="start">
           <Stack gap={1}>
             <Flex align="center" gap={2}>
               <Text fontSize="md" fontWeight="medium">
@@ -535,7 +539,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   const transportSection = editable && (
     <FormSection title={R.sections.transport} columns={1}>
       <Stack gap={4}>
-        <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
+        <SimpleGrid templateColumns={TWO_FIELDS} gap={4}>
           <Select
             name="freight"
             label={R.fields.freight}

@@ -112,3 +112,4 @@ produção (`CreateOrUpdateExpense.tsx`, `CreateOrUpdateIncome.tsx`, `FinancialB
 |---|---|---|
 | 02/12/2026 | (commit da onda F2 fiscal) | Doc novo: peça única de rateio (C-18) no kit com a regra comum; Ordem e Cotação sobre a C-18; Contas a Pagar, Contas a Receber, Adiantamento e Mov. Caixa com a C-18 atrás da flag; "Classificação" fora do Contas a Pagar |
 | 03/12/2026 | (commit da onda F7b fiscal) | A C-18, sem mudança na peça, também no "Gerar financeiro" da Ordem e no título a pagar em leitura (com a conta da categoria); item "Front (F7)" do "A fazer" marcado |
+| 03/12/2026 | (commit da rodada final fiscal) | C-18 sem estourar em tela estreita: as caixas ficam numa linha que quebra, com larguras mínimas, no lugar da grade fixa (`src/components/ui/CostApportionment.tsx`); Adiantamento, Contas a Receber e Mov. Caixa conferidos no navegador |

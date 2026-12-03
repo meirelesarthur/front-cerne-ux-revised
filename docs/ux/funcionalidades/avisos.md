@@ -70,7 +70,9 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
 5. Nenhum aviso novo sem registro (aceite 4; `isGenericNotice`).
 6. Testes: `npx vitest run src/utils/notificationRouting.test.ts src/mocks/dev-api/handlers/notificationsDemo.test.ts src/components/NotificationPanel/NotificationPanel.test.tsx`.
 7. Conferido no navegador em 03/12/2026: o sino com os avisos e o texto da NF-e (corrigido: ~~"NF-e NF-e 1248"~~).
-   Os passos 2 a 5 ficaram nos testes.
+   Na rodada final fiscal (03/12/2026): os passos 2 a 5 (a aprovação pendente da Cotação 0024 só para a Ana, que
+   aprova e o aviso some; a segunda checagem avisa o usuário de dev e não a autora, e some depois da recusa; o
+   Contador sem avisos; todos os avisos com o registro).
 
 ## A fazer
 
@@ -90,3 +92,4 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F10 fiscal) | Doc criado: seis avisos do sino com registro e destino, para quem pode agir, o resolvido some sozinho; linha "o que fazer" no sino; premissas PF10-9 e PF10-11 |
+| 03/12/2026 | (commit da rodada final fiscal) | Passos 2 a 5 conferidos no navegador; sem mudança de tela |

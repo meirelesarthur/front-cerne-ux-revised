@@ -491,7 +491,8 @@ Onda F5 (03/12/2026, com `FISCAL_PROTOTYPE`; usuário de dev, sem perfil de demo
     aviso de sucesso e a linha nova na aba "Histórico". Conferido no navegador em 03/12/2026. "Compra de energia
     elétrica" (`demo-op-013`): "Falta 1 informação" (regra de GO). Conferido no navegador em 03/12/2026.
 13. "Comparar com o modelo", "Restaurar padrão", "Desativar" e "Excluir" (só na Operação sem uso, ex.: a de armazém):
-    cobertos pelos testes; não conferidos no navegador.
+    cobertos pelos testes. Na rodada final fiscal (03/12/2026), conferidos no navegador "Desativar cópias" na lista,
+    "Comparar com o modelo" e restaurar; "Desativar" e "Excluir" seguem só nos testes.
 14. Entrar como Contador ou Faturista (`kit-fiscal.md`): lista sem "Usar modelos", "Nova operação" e "Desativar
     cópias"; o detalhe abre em leitura, sem "Editar", "Desativar" e "Excluir". Conferido no navegador em 03/12/2026.
 15. Com `VITE_FISCAL_PROTOTYPE=false`, a lista, o `/novo` (formulário de 02/12, `OperacaoForm`) e o detalhe voltam ao
@@ -566,3 +567,4 @@ Onda F5 (03/12/2026, com `FISCAL_PROTOTYPE`; usuário de dev, sem perfil de demo
 | 03/12/2026 | (commit da onda F5 fiscal) | Onda F5 da fila fiscal (`FISCAL_PROTOTYPE`): lista por intenção (T-05) com completude, parecidas e "Desativar cópias"; "Usar modelos" (pacote padrão); "Nova operação" pelo seletor por intenção (C-11, novo no kit); detalhe em leitura com "Editar" (T-06): CFOP do cenário, tributação em "Avançado" (padrão por regime e regras por UF, com origem), exceções que valem, prévia de um item, mensagens ligadas, onde é usada, comparar e restaurar, gravação com impacto, vigência e motivo, histórico; premissas PF5-1 a PF5-19, PF5-40 e PF5-41; regras de 02/12 marcadas como "só sem a flag fiscal" |
 | 03/12/2026 | (commit da onda F9 fiscal) | Onda F9: o pacote também é sugerido pelo assistente de implantação, a partir das atividades da fazenda (regra nova e nota no simulador: `ACTIVITY_PACKAGE`, vínculos das mensagens-modelo, `demoApplyPackageTemplates`, Operações por contratante de demonstração) |
 | 03/12/2026 | (commit da onda F10 fiscal) | Onda F10: segunda checagem na Operação (salvar, ativar e desativar esperam a aprovação de outra pessoa quando a opção está ligada; "Restaurar o padrão" grava direto, PF10-2); restaurar uma versão pelo histórico geral; passo 0 |
+| 03/12/2026 | (commit da rodada final fiscal) | Passo 13 conferido no navegador ("Desativar cópias", comparar e restaurar); a gravação com a segunda checagem ligada (espera a aprovação, a Operação não muda) e a recusa também; sem mudança de tela |

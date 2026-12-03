@@ -390,6 +390,8 @@ export function UploadXmlDialog({
         onRemove={() => setFile(null)}
         dropzoneTitle={U.dropzone}
         dropzoneDraggingTitle={U.dropzoneDragging}
+        changeLabel={U.changeFile}
+        removeLabel={U.removeFile}
         errorTypeMessage={U.errors.type}
         error={error}
       />

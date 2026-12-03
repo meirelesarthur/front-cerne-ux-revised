@@ -47,8 +47,10 @@ export function TourHelper() {
       <Portal>
         {/* @ts-ignore - Chakra UI v3 API */}
         <Popover.Positioner>
+          {/* Rodada final fiscal (03/12/2026): com o quinto fluxo (Implantação fiscal, F9), a lista passa da altura
+              disponível em telas de 768 px; o painel rola por dentro em vez de vazar o cartão e rolar a página. */}
           {/* @ts-ignore - Chakra UI v3 API */}
-          <Popover.Content w="400px" maxW="calc(100vw - 32px)" bg="cardBG" borderRadius="xl" border="1px solid" borderColor="border.muted" boxShadow="0px 20px 25px -5px rgba(0, 0, 0, 0.2)">
+          <Popover.Content w="400px" maxW="calc(100vw - 32px)" overflowY="auto" bg="cardBG" borderRadius="xl" border="1px solid" borderColor="border.muted" boxShadow="0px 20px 25px -5px rgba(0, 0, 0, 0.2)">
             <Box p={4}>
               <Text fontSize="md" fontWeight="bold">
                 {t.title}

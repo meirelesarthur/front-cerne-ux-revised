@@ -25,6 +25,7 @@ import { Textarea } from '@/components/Form/Textarea';
 import { FormSection } from '@/components/FormSection';
 import { QueryErrorState } from '@/components/QueryErrorState';
 import { BlockNotice } from '@/components/ui/BlockNotice';
+import { fitColumns } from '@/components/ui/fitColumns';
 import { ItemBalance } from '@/components/ui/ItemBalance';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
@@ -59,6 +60,9 @@ import {
 import { entryInvoicePath, receivedDocumentsQueryKey } from '@/pages/Fiscal/prototype/receivedDocumentsService';
 
 const quantityText = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+
+/** Os três filtros lado a lado, que passam a menos por linha quando a peça é estreita (rodada final fiscal). */
+const FILTER_COLUMNS = { base: 'minmax(0, 1fr)', md: fitColumns(3, { minWidth: '12rem', gap: 4 }) };
 
 const STATUS_COLOR: Record<FutureDeliveryStatus, string> = {
   open: 'blue.600',
@@ -293,7 +297,7 @@ export default function FutureDeliveryPage() {
               onChange={setView}
             />
           </Flex>
-          <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
+          <SimpleGrid templateColumns={FILTER_COLUMNS} gap={4}>
             <Select
               name="supplier"
               label={T.filters.supplier}

@@ -23,6 +23,7 @@ import type { StockListItem } from '@/@types/v2/Stocks';
 import type { WarehouseListItem } from '@/@types/v2/Warehouses';
 import { requisitionCostCenter, requisitionCostCenterText } from '@/utils/requisitionCostCenter';
 
+import { currentDemoActor } from './demoTenant';
 import { demoFarmCenters } from './managementStructureDemo';
 import { DEMO_FARMS, DEMO_PEOPLE } from './purchaseParametersDemo';
 
@@ -285,6 +286,9 @@ export const requisitionsDemoRoutes: MockRoute[] = [
       counter += 1;
       const code = String(counter + 1).padStart(4, '0');
       const at = nowLocal();
+      // Rodada final fiscal (03/12/2026): o responsável gravado é quem está usando (o mesmo nome que o formulário
+      // mostra), e não sempre o usuário de dev.
+      const actor = currentDemoActor();
       const created = items.map((item, index) => {
         const stock = stockOf(String(item.stock_uuid)) as DemoStock;
         stock.quantity = Math.round((stock.quantity - Number(item.quantity)) * 1000) / 1000;
@@ -298,7 +302,7 @@ export const requisitionsDemoRoutes: MockRoute[] = [
           quantity: Number(item.quantity),
           amount: Number(item.amount) || Math.round(Number(item.quantity) * stock.average_cost * 100) / 100,
           cost_center_uuid: String(item.cost_center_uuid),
-          user: { ...DEMO_PEOPLE.ME },
+          user: { uuid: actor.uuid, name: actor.name },
           created_at: at,
         };
         requisitions.push(row);

@@ -11,7 +11,7 @@
 //
 // Estados: edição, leitura, erro (linha destacada + mensagem), desabilitado, carregando.
 
-import { Box, Flex, Grid, Skeleton, Stack, Text } from '@chakra-ui/react';
+import { Box, Flex, Skeleton, Stack, Text } from '@chakra-ui/react';
 
 import { MaskedInput } from '@/components/Form/MaskedInput';
 import { Select } from '@/components/Form/Select';
@@ -203,54 +203,62 @@ export function CostApportionment({
               pl={rowError ? 3 : 0}
               data-row-error={rowError || undefined}
             >
-              <Grid
-                templateColumns={{ base: '1fr', md: 'minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 0.9fr)' }}
-                gap={4}
-                w="full"
-              >
-                <Select
-                  name={`${name}_category_${index}`}
-                  label={text.category}
-                  options={categoryOptions}
-                  value={categoryOptions.find((o) => o.value === line.category?.uuid) ?? null}
-                  onChange={(option) =>
-                    patch(index, (current) => ({ ...current, category: categories.find((c) => c.uuid === option?.value) ?? null }))
-                  }
-                  isRequired
-                  isDisabled={disabled}
-                />
-                <Select
-                  name={`${name}_center_${index}`}
-                  label={text.costCenter}
-                  tooltip={text.centerHint}
-                  options={centerOptions}
-                  value={centerOptions.find((o) => o.value === line.cost_center?.uuid) ?? null}
-                  onChange={(option) =>
-                    patch(index, (current) => ({ ...current, cost_center: centers.find((c) => c.uuid === option?.value) ?? null }))
-                  }
-                  isRequired
-                  isDisabled={disabled}
-                />
-                <MaskedInput
-                  kind="currency"
-                  name={`${name}_value_${index}`}
-                  label={text.value}
-                  value={line.value || null}
-                  onValueChange={(value) => patch(index, (current) => withValue(current, total, value ?? 0))}
-                  min={0}
-                  disabled={disabled}
-                />
-                <MaskedInput
-                  kind="percent"
-                  name={`${name}_percent_${index}`}
-                  label={text.percent}
-                  value={line.percent || null}
-                  onValueChange={(value) => patch(index, (current) => withPercent(current, total, value ?? 0))}
-                  min={0}
-                  max={100}
-                  disabled={disabled}
-                />
-              </Grid>
+              {/* Rodada final fiscal (03/12/2026): as quatro colunas dividem a largura da própria peça na mesma
+                  proporção de antes (2 : 2 : 1,2 : 0,9) e quebram de linha quando o espaço não comporta o mínimo de
+                  cada campo. Antes era uma grade de quatro colunas a partir de 768 px de janela, que espremia os
+                  campos com os dois menus abertos e cortava o percentual em cartões estreitos. */}
+              <Flex wrap="wrap" gap={4} w="full">
+                <Box flex="2 1 0" minW="10rem">
+                  <Select
+                    name={`${name}_category_${index}`}
+                    label={text.category}
+                    options={categoryOptions}
+                    value={categoryOptions.find((o) => o.value === line.category?.uuid) ?? null}
+                    onChange={(option) =>
+                      patch(index, (current) => ({ ...current, category: categories.find((c) => c.uuid === option?.value) ?? null }))
+                    }
+                    isRequired
+                    isDisabled={disabled}
+                  />
+                </Box>
+                <Box flex="2 1 0" minW="10rem">
+                  <Select
+                    name={`${name}_center_${index}`}
+                    label={text.costCenter}
+                    tooltip={text.centerHint}
+                    options={centerOptions}
+                    value={centerOptions.find((o) => o.value === line.cost_center?.uuid) ?? null}
+                    onChange={(option) =>
+                      patch(index, (current) => ({ ...current, cost_center: centers.find((c) => c.uuid === option?.value) ?? null }))
+                    }
+                    isRequired
+                    isDisabled={disabled}
+                  />
+                </Box>
+                <Box flex="1.2 1 0" minW="9rem">
+                  <MaskedInput
+                    kind="currency"
+                    name={`${name}_value_${index}`}
+                    label={text.value}
+                    value={line.value || null}
+                    onValueChange={(value) => patch(index, (current) => withValue(current, total, value ?? 0))}
+                    min={0}
+                    disabled={disabled}
+                  />
+                </Box>
+                <Box flex="0.9 1 0" minW="7rem">
+                  <MaskedInput
+                    kind="percent"
+                    name={`${name}_percent_${index}`}
+                    label={text.percent}
+                    value={line.percent || null}
+                    onValueChange={(value) => patch(index, (current) => withPercent(current, total, value ?? 0))}
+                    min={0}
+                    max={100}
+                    disabled={disabled}
+                  />
+                </Box>
+              </Flex>
               <Flex mt={2} gap={4} wrap="wrap" align="center" fontSize="sm" color="fg.muted">
                 <Text>
                   {text.classification}: <Text as="span" color="strongText">{classificationText(line.category)}</Text>

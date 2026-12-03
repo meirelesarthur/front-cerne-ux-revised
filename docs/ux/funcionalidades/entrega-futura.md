@@ -137,9 +137,9 @@ Testes: `npx vitest run src/utils/futureDeliveryBalance.test.ts src/mocks/dev-ap
 src/pages/Fiscal/prototype/entryInvoiceCheck.test.ts src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts
 src/mocks/dev-api/handlers/operationFiscalDemo.test.ts` e `npx tsc --noEmit -p .`, verificados em 03/12/2026.
 
-Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 6. Não conferidos: os filtros por revenda,
-produto e safra um a um (a lista filtra no simulador, coberto pelo teste); a visão "Todas"; o passo 7 (flag desligada,
-só pelo código).
+Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 6. Na rodada final fiscal (03/12/2026): os
+filtros por revenda, produto e safra um a um, a visão "Todas", a Faturista e o Contador sem as ações, as telas em 768 px
+e no celular, e o passo 7 (flag desligada: sem o item de menu).
 
 ## A fazer
 
@@ -161,3 +161,4 @@ D-14 (lugar do item no menu); PF8-13 é revisável.
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F8 fiscal) | Doc novo: saldo de entrega futura no protótipo (item de menu, visões, filtros, resumo por revenda, nota com C-17 e remessas, remessa sem entrega futura em destaque, encerrar com motivo), entrega futura e remessa na nota de entrada (título sem estoque; estoque sem título; recusas acima do saldo e sem entrega futura), simulador e premissas PF8-5 a PF8-7, PF8-9, PF8-10 e PF8-13 |
+| 03/12/2026 | (commit da rodada final fiscal) | Telas estreitas: os filtros ficam em até 3 colunas com largura mínima (`fitColumns` do kit, `FutureDeliveryPage.tsx`), os dados da nota no painel em até N colunas (`DetailGrid`) e as ações do cabeçalho descem quando não cabem (`FormContainer`); filtros, visões, Faturista, Contador, 768 px, celular e flag desligada conferidos no navegador |

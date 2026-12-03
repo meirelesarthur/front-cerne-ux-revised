@@ -24,6 +24,10 @@ export const tabsRecipe = defineSlotRecipe({
       alignItems: 'center',
       justifyContent: 'center',
       gap: '2',
+      // Rodada final fiscal (03/12/2026): a aba não encolhe abaixo do rótulo (a base do Chakra põe `minW` de 40px,
+      // que deixava a aba espremer e o texto vazar em tela estreita); a lista, que já tem `overflow: auto`, passa a
+      // rolar na horizontal. No desktop nada muda: as abas cabem.
+      flexShrink: 0,
       cursor: 'pointer',
       transition: 'all 0.2s',
       outline: 'none',

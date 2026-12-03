@@ -59,7 +59,8 @@ leitura)
   `ChangeSaveDialog` sem vigência (`effectiveDate={false}`), com quantas pessoas a mudança atinge (C-03) e o motivo
   (opcional). Pessoas: quem usa o perfil, situação e "Trocar perfil" (só com `users_edit`). Histórico: a peça C-04
   (`RecordHistory`).
-- **Comparar** (`ProfileCompareDialog.tsx`): `SidePanel` com os dois perfis e "Só as diferenças" (`ToggleRow`).
+- **Comparar** (`ProfileCompareDialog.tsx`): `SidePanel` com os dois perfis e "Só as diferenças" (`ToggleRow`); as
+  quatro colunas cabem na gaveta sem rolar (rodada final fiscal, 03/12/2026).
 - Arquivos: `src/pages/CadastrosBase/Perfil/prototype/` (`ProfilesListPage.tsx`, `ProfileDetailPage.tsx`,
   `ProfileCompareDialog.tsx`, `profilesService.ts`, `profilesView.ts`; todos novos); `src/router/index.tsx` (os
   caminhos de sempre trocam de tela só com a flag).
@@ -103,7 +104,8 @@ leitura)
 7. **Contador (aceite 3):** entrar como `contador@cerne-demo.test`: lista e detalhe em leitura, sem "Novo perfil",
    "Criar cópia" nem a coluna de ações em Pessoas.
 8. Testes: `npx vitest run src/utils/profileTasks.test.ts src/mocks/dev-api/handlers/rolesDemo.test.ts src/services/v2/Auth/dev-demo-profiles.test.ts`.
-9. Conferido no navegador em 03/12/2026: passos 1, 2, 5 e 7; os passos 3, 4 e 6 ficaram nos testes.
+9. Conferido no navegador em 03/12/2026: passos 1, 2, 5 e 7. Na rodada final fiscal (03/12/2026): os passos 3 (modo
+   avançado e "Em parte"), 4 (comparar) e 6 (recusa para a Gerente, com as tarefas que ela não tem).
 
 ## A fazer
 
@@ -114,6 +116,11 @@ leitura)
       perfil da pessoa; manter as travas de conceder e do último administrador.
 - [ ] **Front:** a troca de perfil de pessoa no histórico geral (PF10-7).
 - [ ] **Plataforma:** o catálogo técnico de permissões fica na Administração da plataforma (fora desta onda).
+- [ ] **Front:** no perfil com o modo avançado aberto (página longa), o "Resumo do perfil" (`SummaryPanel`) estica até
+      o fim da página e o conteúdo sobe com a rolagem, deixando uma coluna verde vazia; avaliar no kit um resumo que
+      fique fixo no topo (achado na rodada final fiscal, 03/12/2026; não corrigido por mexer em todos os configuradores).
+- [ ] **Front:** o modo avançado mostra o nome técnico de cada permissão (ex.: `cte_edit`), como a árvore de
+      permissões de produção; depende da correspondência tarefa → permissões (UT-05).
 
 ### Pendências de decisão
 
@@ -126,3 +133,4 @@ leitura)
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F10 fiscal) | Doc criado: perfis de acesso por função (T-19, ESP-05) com os 9 modelos, tarefas por área com nível, resumo, comparar, modo avançado, último administrador e conceder só o que tem; logins com as permissões do modelo e a Gerente nova; premissas PF10-6 a PF10-8 e PF10-10 |
+| 03/12/2026 | (commit da rodada final fiscal) | "Comparar perfis" com larguras mínimas que cabem na gaveta de 640 px (`ProfileCompareDialog.tsx`; antes a coluna do segundo perfil ficava cortada atrás da rolagem); passos 3, 4 e 6 conferidos no navegador; dois itens novos em "A fazer" |

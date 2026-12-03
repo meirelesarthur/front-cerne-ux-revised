@@ -98,9 +98,11 @@ export function ProfileCompareDialog({
         ) : (
           <SimpleTable
             ariaLabel={C.title}
+            // Rodada final fiscal (03/12/2026): larguras mínimas que cabem na gaveta de 640 px (antes somavam 600 px
+            // e a coluna do segundo perfil ficava cortada atrás da rolagem).
             columns={[
-              { key: 'area', header: C.columns.area, minWidth: '120px' },
-              { key: 'task', header: C.columns.task, minWidth: '240px' },
+              { key: 'area', header: C.columns.area, minWidth: '100px' },
+              { key: 'task', header: C.columns.task, minWidth: '200px' },
               { key: 'a', header: a?.name ?? C.first, minWidth: '120px' },
               { key: 'b', header: b?.name ?? C.second, minWidth: '120px' },
             ]}

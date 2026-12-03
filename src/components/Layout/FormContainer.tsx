@@ -63,8 +63,11 @@ export const FormContainer: React.FC<FormContainerProps> = ({
     // maior + texto de apoio pequeno (subtítulo opcional) e botão X no extremo
     // oposto. Sem subtítulo mapeado, o espaço não é ocupado e o form sobe.
     <Box px={PAD} py={3} mb={isFull ? 0 : subtitle ? 6 : 4} flexShrink={0}>
-      <Flex alignItems="center" justifyContent="space-between" gap={4}>
-        <Box minW={0}>
+      {/* Rodada final fiscal (03/12/2026): com pouco espaço (768 px com os dois menus abertos), as ações do
+          header descem para a linha de baixo, à direita, em vez de espremer o título até sobrar uma letra. Com
+          espaço, a mesma linha de sempre (título à esquerda, ações no extremo oposto). */}
+      <Flex alignItems="center" justifyContent="space-between" gap={4} wrap="wrap">
+        <Box minW={0} flex="1 1 12rem">
           <Heading as="h1" fontSize="title" fontWeight="bold" letterSpacing="-0.3px" lineHeight="1.2" color="strongText" lineClamp="1">
             {title}
           </Heading>
@@ -74,7 +77,7 @@ export const FormContainer: React.FC<FormContainerProps> = ({
             </Text>
           )}
         </Box>
-        <Flex alignItems="center" gap={2} flexShrink={0}>
+        <Flex alignItems="center" gap={2} flexShrink={0} ml="auto">
           {headerActions}
           <Tooltip label="Voltar" placement="bottom" content="Voltar">
             <IconButton

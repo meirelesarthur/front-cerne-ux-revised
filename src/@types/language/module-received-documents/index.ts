@@ -147,6 +147,8 @@ export interface ModuleReceivedDocuments {
     fileLabel: string;
     dropzone: string;
     dropzoneDragging: string;
+    changeFile: string;
+    removeFile: string;
     confirm: string;
     done: string;
     errors: { file: string; type: string; invalid: string; duplicate: string };

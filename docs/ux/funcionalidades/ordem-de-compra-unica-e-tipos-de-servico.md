@@ -1213,6 +1213,9 @@ recarregar entre os passos de um mesmo roteiro)**
   financeiro" e no título em leitura (F7b).)
 - [ ] **Front:** o Serviço na linha da Ordem (ver "Ordem do tipo Serviço", acima) — aí a 2ª origem do rateio da linha de
   serviço passa a ser o Serviço.
+- [ ] **Front:** a tabela de itens do detalhe da Ordem passa da largura do cartão em 1366 px com o submenu aberto (pede
+  866 px num cartão de 822 px, pelas larguras mínimas das colunas) e rola na horizontal. Não corrigida na rodada final
+  fiscal (03/12/2026): reduzir as colunas mexe em todas as visões da Ordem; avaliar junto com o Serviço na linha.
 - [ ] **Fiscal:** a nota de entrada por conferência (ESP-19) lendo o XML no lugar dos itens preenchidos do protótipo; a
   bonificação casando com a nota (convergência, seção 5.1, item 3). (03/12/2026, onda F7a: a conferência e o casamento
   da bonificação pela Operação já estão no protótipo, com a flag fiscal; faltam a API, a leitura do XML e a decisão Q-27,
@@ -1303,6 +1306,7 @@ recarregar entre os passos de um mesmo roteiro)**
 | 02/12/2026 | (commit da onda F2 fiscal) | Onda F2 (`FISCAL_PROTOTYPE`): rateio da Ordem e da Cotação sobre a C-18 do kit; centro do produto e rateio padrão da categoria na fazenda no rateio que nasce (regra do centro da fazenda riscada, PF2-3/PF2-4); conta da categoria pelo código e nome; Diesel S10 e Rolamento 32212 com centro padrão |
 | 03/12/2026 | (commit da onda F7a fiscal) | Onda F7a (`FISCAL_PROTOTYPE`): "Vincular nota" abre a nota de entrada por conferência com a ordem (um motor só, `conferEntryInvoice`); bloqueio de item sem linha e acima do saldo riscado com a flag (vira decisão por item); PR-10 com a origem dos itens na flag; a Ordem como fonte única do saldo para a nota de entrada no simulador |
 | 03/12/2026 | (commit da onda F7b fiscal) | Onda F7b (`FISCAL_PROTOTYPE`): "Gerar financeiro" na Ordem recebida sem nota (diálogo com fornecedor, valor, parcelas e C-18 herdados e revisáveis; "Ver título"; títulos na aba Pagamento; título único com a mesma recusa na tela e no simulador); Operação por linha na Ordem da Cotação (item do "A fazer" marcado); botões da Ordem pelas permissões (Contador só consulta, Faturista vincula a nota); premissas PF7-26, PF7-27 e PF7-29 |
+| 03/12/2026 | (commit da rodada final fiscal) | Conferido no navegador: com `VITE_FISCAL_PROTOTYPE=false` a Ordem não mostra "Gerar financeiro"; a tabela de itens que transborda em 1366 px ficou aberta no "A fazer" |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 
