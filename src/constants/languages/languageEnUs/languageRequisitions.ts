@@ -124,6 +124,14 @@ export const languageRequisitions: ModuleRequisitions = {
           footerTotalLabel: 'Grand Total',
         },
       },
+      costOnExit: {
+        label: 'Becomes cost on this issue',
+        hint: 'The item leaves stock and becomes cost in the cost center informed, under the product financial category.',
+        blockOne: 'Item {row} has no cost center.',
+        blockMany: '{count} items have no cost center.',
+        nextStep: 'Inform the cost center of each item: the cost goes there on this issue.',
+        goToField: 'Go to the field',
+      },
       validation: {
         requesterRequired: 'Enter the requester.',
         classificationRequired: 'Select the classification.',

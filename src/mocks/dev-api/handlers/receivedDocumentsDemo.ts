@@ -9,7 +9,11 @@
 //     `document_uuid` gravado na nota da Ordem (D-26: só a nota casada baixa o saldo);
 //   - a conferência é a MESMA regra pura da tela (`entryInvoiceCheck.ts`, sobre o motor C-12): o simulador recusa
 //     o mesmo que a tela, com a mesma frase (critério geral 11);
-//   - Operações e produtos vêm de `fiscalOperationsDemo.ts`, do catálogo de compras e do cadastro de produtos.
+//   - Operações e produtos vêm de `fiscalOperationsDemo.ts`, do catálogo de compras e do cadastro de produtos;
+//   - onda F7b (03/12/2026): a nota confirmada (lançada ou vinculada) gera o TÍTULO A PAGAR em `payablesDemo.ts`,
+//     com as parcelas e o rateio conferidos (ESP-19, aceite 6); na alçada de preço, só quando a alçada aprova
+//     (recusada, não nasce; premissa PF7-24). Um título só por documento (`payableFromPurchase`, a mesma frase da
+//     tela): a recusa vem antes de vincular a nota. O detalhe traz `payable` (o atalho "Ver título a pagar").
 //
 // Documentos da semente (`demo-rd-NNN`):
 //   001 Posto Estrada Real, NF-e 5612: diesel 3.000 L + óleo 15W-40, casa com a 0031 (memória do fornecedor);
@@ -90,10 +94,12 @@ import type {
 import { type ApportionmentCategory, type ApportionmentOrigin, round2 } from '@/utils/apportionmentRules';
 import type { ApportionmentShare, EntryInstallment } from '@/utils/entryInvoiceFinance';
 import { todayYmd } from '@/utils/fiscalCodeRules';
+import type { PayableDraft } from '@/utils/payableFromPurchase';
 import { rememberProduct, type SupplierProductMemoryEntry } from '@/utils/supplierProductMemory';
 
 import { DEMO_FINANCIAL_CATEGORY, DEMO_OPERATION, demoOperations, demoOperationTypeRule } from './fiscalOperationsDemo';
 import { demoApportionmentCategory } from './managementStructureDemo';
+import { demoCreatePayable, demoPayableOfDocument, demoPayableProblem, resetPayablesDemo } from './payablesDemo';
 import { demoCreatedProducts } from './productFiscalDemo';
 import {
   type DemoEntryOrder,
@@ -275,7 +281,10 @@ interface DemoReceivedDocument {
   launch_record: EntryLaunchRecord | null;
   band_rejected_at: string | null;
   history: EntryHistoryEntry[];
-  /** Pronto para a F7b (título a pagar): valor, parcelas, parte de estoque e rateio confirmados. Não aparece. */
+  /**
+   * A base do título a pagar (valor, parcelas, parte de estoque e rateio confirmados). Onda F7b: o título nasce
+   * daqui em `payablesDemo.ts` quando a nota fica lançada ou vinculada (na alçada, só depois de aprovada).
+   */
   payable: { value: number; stock: number; installments: EntryInstallment[]; apportionment: EntryApportionmentRow[] } | null;
 }
 
@@ -620,6 +629,48 @@ function ordersFor(doc: DemoReceivedDocument): EntryOrderView[] {
   return open;
 }
 
+// ---- título a pagar (onda F7b; `payablesDemo.ts`, regra `payableFromPurchase`) ------------------------------
+
+/** O título que nasce da nota: valor, parte de estoque, parcelas e rateio confirmados, com a ordem vinculada. */
+function payableDraftOf(doc: DemoReceivedDocument, order: { uuid: string; code: string } | null): PayableDraft | null {
+  const payable = doc.payable;
+  if (!payable) return null;
+  return {
+    origin: 'document',
+    document: { uuid: doc.uuid, label: documentLabel(doc) },
+    order,
+    // Fornecedor fora do cadastro: o título leva o CNPJ/CPF do documento (o cadastro do fornecedor é da nota).
+    provider_uuid: doc.supplier.uuid ?? doc.supplier.document,
+    value: payable.value,
+    stock: payable.stock,
+    installments: payable.installments,
+    apportionment: payable.apportionment.map((row) => ({
+      category: fullCategory(row.category),
+      cost_center: row.cost_center,
+      value: row.value,
+      percent: row.percent,
+    })),
+  };
+}
+
+/** Cria o título da nota; devolve a recusa da regra (a mesma frase da tela) ou `null`. */
+function createDocumentPayable(doc: DemoReceivedDocument, order: { uuid: string; code: string } | null, by: string, at: string): string | null {
+  const draft = payableDraftOf(doc, order);
+  if (!draft || !doc.payable) return null;
+  const result = demoCreatePayable({
+    draft,
+    provider_name: doc.supplier.name,
+    farm: doc.farm ? { ...doc.farm } : null,
+    description: documentLabel(doc),
+    apportionment: doc.payable.apportionment.map((row) => ({ ...row, category: fullCategory(row.category) })),
+    installments: doc.payable.installments,
+    adjusted: false,
+    by,
+    at,
+  });
+  return 'error' in result ? result.error : null;
+}
+
 // ---- situação do lançamento (lida da Ordem, sem guardar cópia do saldo) -------------------------------------
 
 /** A alçada decidiu: aprovada, a nota fica vinculada; recusada, o documento volta com divergência. */
@@ -633,6 +684,8 @@ function syncWithOrder(doc: DemoReceivedDocument): void {
     record.state = 'linked';
     doc.history.push({ kind: 'approved', at, by: '', params: {} });
     doc.history.push({ kind: 'linked', at, by: '', params: { code: link.order.code } });
+    // Onda F7b: aprovada a alçada, o título a pagar nasce da nota (um só).
+    createDocumentPayable(doc, { uuid: link.order.uuid, code: link.order.code }, record.by, at);
     return;
   }
   doc.band_rejected_at = at;
@@ -669,6 +722,8 @@ function baseDetail(doc: DemoReceivedDocument): Omit<EntryDocumentDetail, 'launc
     suggested_order_uuid: suggestOrder(open, doc.items, memoryHits),
     draft: doc.draft,
     history: [...doc.history],
+    // Onda F7b: o título a pagar que nasceu desta nota (atalho na tela).
+    payable: demoPayableOfDocument(doc.uuid),
   };
 }
 
@@ -981,6 +1036,17 @@ function confirmEntry(doc: DemoReceivedDocument, draft: EntryDraft, by: string):
   const check = entryCheck({ document: detail.document, launched, draft, orders: detail.orders, options, shares });
   if (check.problems.length > 0) return refuse(entryProblemText(check.problems[0], PROBLEM_TEXTS).reason);
 
+  // Onda F7b (ESP-25, aceite 4): um título só por documento — confere antes de mexer no saldo da Ordem.
+  const payableBase = {
+    value: check.value,
+    stock: check.totals.stock,
+    installments: check.installments.map((row) => ({ ...row })),
+    apportionment: apportionmentLinesToRows(check.apportionment),
+  };
+  const payableDraft = payableDraftOf({ ...doc, payable: payableBase }, check.order ? { uuid: check.order.uuid, code: check.order.code } : null);
+  const payableRefused = payableDraft ? demoPayableProblem(payableDraft) : null;
+  if (payableRefused) return refuse(payableRefused);
+
   const at = nowIso();
   let state: EntryLaunchRecord['state'] = 'launched';
   let orderRef: EntryLaunchRecord['order'] = null;
@@ -1003,14 +1069,11 @@ function confirmEntry(doc: DemoReceivedDocument, draft: EntryDraft, by: string):
   doc.launch_record = { at, by, state, order: orderRef, draft, orders: detail.orders };
   doc.draft = draft;
   doc.band_rejected_at = null;
-  doc.payable = {
-    value: check.value,
-    stock: check.totals.stock,
-    installments: check.installments.map((row) => ({ ...row })),
-    apportionment: apportionmentLinesToRows(check.apportionment),
-  };
+  doc.payable = payableBase;
   doc.history.push({ kind: 'launched', at, by, params: {} });
   if (orderRef) doc.history.push({ kind: state === 'linked' ? 'linked' : 'approval', at, by, params: { code: orderRef.code } });
+  // Onda F7b (ESP-19, aceite 6): lançada ou vinculada, o título nasce agora; na alçada, quando aprovada.
+  if (state !== 'awaiting_approval') createDocumentPayable(doc, orderRef, by, at);
 
   // Memória do produto por fornecedor (ESP-19, regra 2): aprende o par novo e registra a correção.
   if (doc.supplier.uuid) {
@@ -1261,6 +1324,8 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
 
 /** Volta ao começo (testes). */
 export function resetReceivedDocumentsDemo(): void {
+  // Onda F7b: os títulos nascidos das notas voltam junto.
+  resetPayablesDemo();
   documents = initialDocuments();
   memory = initialMemory();
   uploadCounter = 100;

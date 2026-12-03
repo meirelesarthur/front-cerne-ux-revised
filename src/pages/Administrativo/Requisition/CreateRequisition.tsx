@@ -37,13 +37,19 @@
 // Tela de CRIAÇÃO pura — SEM guard de `dirtyFields` (não há estado anterior
 // a comparar); `onSubmit` sempre persiste quando o schema Yup válida
 // (`items.min(1)` garante ao menos 1 linha).
+//
+// Protótipo fiscal (onda F7b, 03/12/2026; não portar): com `FISCAL_PROTOTYPE`,
+// "Salvar" confere antes o centro de custo de cada item pela regra pura
+// `requisitionCostCenter` (ESP-34, aceite 3; a mesma frase do simulador) e,
+// faltando, mostra o bloqueio C-16 (`BlockNotice`) com "Ir para o campo".
+// Sem a flag, nada muda.
 // -----------------------------------------------------------------------------
 
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { Box, SimpleGrid } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
-import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
@@ -54,13 +60,17 @@ import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { Select } from '@/components/Form/Select';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { BlockNotice } from '@/components/ui/BlockNotice';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useRequest } from '@/hooks/useRequest';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import formatDate from '@/utils/formatDate';
+import { requisitionCostCenter, requisitionCostCenterText } from '@/utils/requisitionCostCenter';
 
 import { columnsForm } from '@/constants/coluns-form';
 import { queryKey } from '@/constants/query-key';
@@ -152,6 +162,7 @@ export default function CreateRequisition() {
     control,
     register,
     handleSubmit,
+    trigger,
     formState: { errors, dirtyFields },
   } = useForm<RequisitionCreateForm>({
     mode: 'onChange',
@@ -210,6 +221,38 @@ export default function CreateRequisition() {
     await requisitionMutation.mutateAsync(data);
   }
 
+  // F7b (ESP-34, aceite 3): a saída sem centro de custo não é concluída (C-16). O aviso aparece depois de tentar
+  // salvar e some sozinho quando todos os itens têm centro.
+  const [triedSave, setTriedSave] = useState(false);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const watchedItems = useWatch({ control, name: 'items' });
+  const costProblem =
+    FISCAL_PROTOTYPE && triedSave
+      ? requisitionCostCenter((watchedItems ?? []).map((item) => ({ cost_center: item?.cost_center_id?.value ?? null })))
+      : null;
+  const costOnExit = text.form.costOnExit;
+
+  function goToCostCenter(row: number) {
+    const field = document.getElementById(`requisition-item-${row - 1}-cost-center`);
+    field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    field?.querySelector('input')?.focus();
+  }
+
+  async function save() {
+    if (FISCAL_PROTOTYPE) {
+      setTriedSave(true);
+      const problem = requisitionCostCenter(
+        (watchedItems ?? []).map((item) => ({ cost_center: item?.cost_center_id?.value ?? null }))
+      );
+      if (problem) {
+        await trigger();
+        requestAnimationFrame(() => noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+        return;
+      }
+    }
+    await handleSubmit(onSubmit)();
+  }
+
   const isSubmitting = requisitionMutation.isPending;
 
   return (
@@ -228,7 +271,7 @@ export default function CreateRequisition() {
               create
               dirtyFields={dirtyFields}
               type="button"
-              onClick={handleSubmit(onSubmit)}
+              onClick={FISCAL_PROTOTYPE ? save : handleSubmit(onSubmit)}
               languageGB={languageGB}
               loading={isSubmitting}
               disabled={isSubmitting}
@@ -237,7 +280,17 @@ export default function CreateRequisition() {
         </>
       }
     >
-      <Form noPadding onSubmit={handleSubmit(onSubmit)}>
+      <Form noPadding onSubmit={FISCAL_PROTOTYPE ? () => void save() : handleSubmit(onSubmit)}>
+        {costProblem && (
+          <Box ref={noticeRef} mb={6}>
+            <BlockNotice
+              mt={0}
+              reason={requisitionCostCenterText(costProblem, { one: costOnExit.blockOne, many: costOnExit.blockMany })}
+              nextStep={costOnExit.nextStep}
+              action={{ label: costOnExit.goToField, onClick: () => goToCostCenter(costProblem.rows[0]) }}
+            />
+          </Box>
+        )}
         {/* Cabeçalho — ORDEM FIEL ao legado: código → usuário → data (NOVO,
             achado do dono) → requisitante → classificação → área (opcional).
             Armazém/Centro de Custo migraram para DENTRO de cada linha de

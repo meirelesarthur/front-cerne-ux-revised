@@ -33,16 +33,24 @@
 //     único que baixa o saldo; divergência de preço vai para a alçada) e
 //     "CONFERÊNCIA FÍSICA" (`PhysicalConferenceDialog`, registra a chegada sem
 //     mexer no saldo; a lista fica na aba Entrega).
+// Onda F7b da fila fiscal (03/12/2026; protótipo fiscal, só com `FISCAL_PROTOTYPE`):
+//   - "Gerar financeiro" na ordem recebida sem nota (ESP-25, regra 5; `GenerateFinancialDialog`); gerado, o botão
+//     vira "Ver título"; a aba Pagamento lista os títulos a pagar da ordem (os das notas e o do "Gerar financeiro");
+//   - Operação por linha também na Ordem gerada pela Cotação (ESP-23, regra 2; `lineOperation.ts`), como na avulsa;
+//   - quem só consulta (Contador) vê a ordem em leitura: as ações pedem `request-purchases_edit` (cancelar saldo,
+//     conferência física, Operação da linha), `request-purchases_edit` ou `invoices_create` (Vincular nota; o
+//     Faturista opera a nota) e `request-purchases_financial` (Gerar financeiro). Premissa PF7-29.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
 
-import { Box, Flex, SimpleGrid, Spinner, Tabs, Text } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
+import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { Badge } from '@/components/ui/Badge';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
@@ -50,14 +58,20 @@ import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
+import { usePermissions } from '@/hooks/usePermissions';
 
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
+import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
+import { todayYmd } from '@/utils/fiscalCodeRules';
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import formatDate from '@/utils/formatDate';
+import { defaultPayableDue, orderFinancialAction, orderPayableBase } from '@/utils/payableFromPurchase';
 
 import { columnsForm } from '@/constants/coluns-form';
 
+import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+import { payablePath } from '@/pages/Financeiro/ContasAPagar/prototype/payablesService';
 import { entryInvoicePath } from '@/pages/Fiscal/prototype/receivedDocumentsRules';
 
 import {
@@ -77,12 +91,15 @@ import { bandLabel } from '../parametrizacoes/purchaseParametersService';
 import { costInPurchase } from './costApportionment';
 import { CostApportionmentDialog, CostApportionmentSection, CostModeNote } from './CostApportionmentPanel';
 import { apportionmentPayload, saveApportionment } from './costApportionmentService';
+import { GenerateFinancialDialog } from './GenerateFinancialDialog';
+import { lineOperationEditable, lineOperationOptions, lineOperationProblem, lineOperationProblemText } from './lineOperation';
 import { LinkInvoiceDialog } from './LinkInvoiceDialog';
 import { PhysicalConferenceDialog, PhysicalConferencesSection } from './PhysicalConferenceDialog';
 import {
   cancelPurchaseOrderBalance,
   decidePurchaseOrderApproval,
   fetchPurchaseOrder,
+  setPurchaseOrderLineOperation,
   PURCHASE_ORDER_ENTITY_PATH,
   type PurchaseOrderEntity,
   purchaseOrderCostLines,
@@ -109,14 +126,35 @@ export default function PurchaseOrderEntityDetail() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<OrderTab>('items');
-  const [dialog, setDialog] = useState<'invoice' | 'conference' | 'cancelBalance' | null>(null);
+  const [dialog, setDialog] = useState<'invoice' | 'conference' | 'cancelBalance' | 'financial' | null>(null);
   // Leva 2 (02/12/2026): o ordenador de despesas na vez que está ajustando o rateio.
   const [adjustingAs, setAdjustingAs] = useState<PersonRef | null>(null);
+  const { can } = usePermissions();
+  // F7b: sem a flag, as ações seguem como antes (sem checagem de permissão nesta tela).
+  const canEdit = !FISCAL_PROTOTYPE || can('request-purchases_edit');
+  const canLinkInvoice = !FISCAL_PROTOTYPE || can('request-purchases_edit') || can('invoices_create');
+  const canFinancial = FISCAL_PROTOTYPE && can('request-purchases_financial');
+  const [savingLine, setSavingLine] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: purchaseOrderEntityQueryKey.detail(uuid),
     queryFn: () => fetchPurchaseOrder(uuid),
     enabled: !!uuid,
+  });
+
+  // F7b: Operação por linha na Ordem gerada pela Cotação (a avulsa já escolhe na criação).
+  const lineOperationOn =
+    FISCAL_PROTOTYPE && canEdit && !!data && (!!data.quotation || !!data.parent) && data.items.some((item) =>
+      lineOperationEditable({
+        status: data.status,
+        line: { received_quantity: item.received_quantity, cancelled: item.cancelled, generates_financial: item.generates_financial ?? true },
+      })
+    );
+  const { data: operations = [] } = useQuery({
+    queryKey: [operationQueryKey.options, 'entrada'],
+    queryFn: () => listOperationOptions('entrada'),
+    enabled: lineOperationOn,
+    refetchOnWindowFocus: false,
   });
 
   // A lista e o detalhe compartilham o prefixo da chave: um invalidate atualiza os dois.
@@ -149,6 +187,51 @@ export default function PurchaseOrderEntityDetail() {
   }
 
   const canReceive = purchaseOrderHasBalance(data);
+
+  // F7b: o financeiro da ordem sem nota (o recebido, as parcelas e o rateio herdados) e o título que já existe.
+  const payables = FISCAL_PROTOTYPE ? (data.payables ?? []) : [];
+  const orderPayable = payables.find((item) => item.origin === 'order') ?? null;
+  const payableBase = FISCAL_PROTOTYPE
+    ? orderPayableBase({ items: data.items, installments: data.payment?.installments ?? [] }, defaultPayableDue(todayYmd()))
+    : null;
+  const financialAction = payableBase
+    ? orderFinancialAction({
+        status: data.status,
+        invoices: data.invoices.length,
+        value: payableBase.value,
+        payable: orderPayable ?? payables[0] ?? null,
+      })
+    : null;
+
+  async function changeLineOperation(itemUuid: string, operationUuid: string | null) {
+    if (!data) return;
+    const item = data.items.find((line) => line.uuid === itemUuid);
+    if (!item) return;
+    const current = item.operation?.uuid ?? data.operation?.uuid ?? null;
+    if ((operationUuid ?? data.operation?.uuid ?? null) === current) return;
+    const next = operations.find((option) => option.uuid === (operationUuid ?? data.operation?.uuid));
+    const problem = lineOperationProblem(
+      {
+        status: data.status,
+        line: { received_quantity: item.received_quantity, cancelled: item.cancelled, generates_financial: item.generates_financial ?? true },
+      },
+      { generates_financial: next?.generates_financial ?? true }
+    );
+    if (problem) {
+      toaster.error({ title: text.itemOperation, description: lineOperationProblemText(problem, text) });
+      return;
+    }
+    setSavingLine(itemUuid);
+    try {
+      await setPurchaseOrderLineOperation(data.uuid, itemUuid, operationUuid);
+      await refresh();
+      toaster.success({ title: text.lineOperationSaved });
+    } catch (error) {
+      toaster.error({ title: text.itemOperation, description: extractApiErrorMessage(error) });
+    } finally {
+      setSavingLine(null);
+    }
+  }
   // Leva 2 (02/12/2026): linhas com o rateio (só item sem armazém e serviço têm divisões).
   const costLines = purchaseOrderCostLines(data);
   const hasCostLines = costLines.some((line) => costInPurchase(line.cost_mode));
@@ -187,7 +270,33 @@ export default function PurchaseOrderEntityDetail() {
         ),
         operation: (
           <Flex direction="column" align="flex-start" gap={1} minW="160px">
-            <Text fontSize="sm">{item.operation?.name ?? data.operation?.name ?? '—'}</Text>
+            {lineOperationOn &&
+            lineOperationEditable({
+              status: data.status,
+              line: { received_quantity: item.received_quantity, cancelled: item.cancelled, generates_financial: !bonus },
+            }) ? (
+              // F7b: a Operação da linha na Ordem da Cotação (só a mesma classe "gera financeiro", PF7-26).
+              <Box w="full" minW={40} role="group" aria-label={text.lineOperationAria.replace('{item}', String(index + 1))}>
+                <Select
+                  name={`line_operation_${item.uuid}`}
+                  placeholder={text.itemOperationSame}
+                  options={lineOperationOptions(operations, !bonus).map((option) => ({ label: option.name, value: option.uuid }))}
+                  value={
+                    item.operation
+                      ? { label: item.operation.name, value: item.operation.uuid }
+                      : data.operation
+                        ? { label: data.operation.name, value: data.operation.uuid }
+                        : null
+                  }
+                  onChange={(option) => void changeLineOperation(item.uuid, option?.value ?? null)}
+                  isDisabled={savingLine !== null}
+                  loading={savingLine === item.uuid}
+                  noClearable
+                />
+              </Box>
+            ) : (
+              <Text fontSize="sm">{item.operation?.name ?? data.operation?.name ?? '—'}</Text>
+            )}
             {/* Onda 6 (ajuste da Onda 5): variante própria do kit, não a cor da situação 7. */}
             {bonus && <Badge label={text.bonusTag} variant="info" />}
           </Flex>
@@ -241,18 +350,30 @@ export default function PurchaseOrderEntityDetail() {
       footer={
         <>
           <Button title={text.back} variant="secondary" type="button" onClick={() => navigate(PURCHASE_ORDER_ENTITY_PATH)} />
-          {canReceive && (
+          {canReceive && canEdit && (
             <Button title={proto.actions.cancelBalance} variant="outline" type="button" onClick={() => setDialog('cancelBalance')} />
           )}
           {/* Leva 2 (02/12/2026): ~~"Registrar recebimento"~~ — a conferência física (chegada, sem mexer no
               saldo) e "Vincular nota" (o único que baixa o saldo). */}
-          {canReceive && (
+          {canReceive && canEdit && (
             <Button title={proto.conference.button} variant="outline" type="button" onClick={() => setDialog('conference')} />
+          )}
+          {/* Onda F7b (03/12/2026): "Gerar financeiro" na ordem recebida sem nota; gerado, "Ver título". */}
+          {financialAction === 'view' && orderPayable && (
+            <Button
+              title={languageGB.payables.generate.viewAction}
+              variant="outline"
+              type="button"
+              onClick={() => navigate(payablePath(orderPayable.uuid))}
+            />
+          )}
+          {financialAction === 'generate' && canFinancial && (
+            <Button title={languageGB.payables.generate.action} type="button" onClick={() => setDialog('financial')} />
           )}
           {/* Onda F7a (03/12/2026; protótipo fiscal): com `FISCAL_PROTOTYPE`, "Vincular nota" abre a nota de entrada
               por conferência já com esta ordem (um motor só; D-26: só a nota casada baixa o saldo). Sem a flag, o
               diálogo de antes. */}
-          {canReceive && (
+          {canReceive && canLinkInvoice && (
             <Button
               title={proto.invoiceLink.button}
               type="button"
@@ -359,6 +480,26 @@ export default function PurchaseOrderEntityDetail() {
           {/* @ts-ignore */}
           <Tabs.Content value="payment">
             <PrototypePaymentPanel payment={data.payment} itemsTotal={data.total} />
+            {/* F7b: os títulos a pagar da ordem (um só por documento), ligados a Contas a pagar. */}
+            {payables.length > 0 && (
+              <Box pt={6}>
+                <RequestTabHeader
+                  title={languageGB.payables.links.orderPayablesTitle}
+                  count={payables.length}
+                  hint={languageGB.payables.links.orderPayablesHint}
+                />
+                <Stack gap={2}>
+                  {payables.map((item) => (
+                    <Flex key={item.uuid} gap={2} align="baseline" wrap="wrap">
+                      <CodeLink to={payablePath(item.uuid)}>{item.code}</CodeLink>
+                      <Text fontSize="sm" color="fg.muted">
+                        {`${languageGB.payables.originKinds[item.origin]} · ${item.label}`}
+                      </Text>
+                    </Flex>
+                  ))}
+                </Stack>
+              </Box>
+            )}
           </Tabs.Content>
           {/* @ts-ignore */}
           <Tabs.Content value="invoices">
@@ -448,6 +589,18 @@ export default function PurchaseOrderEntityDetail() {
           setTab('items');
         }}
       />
+      {payableBase && financialAction === 'generate' && canFinancial && (
+        <GenerateFinancialDialog
+          isOpen={dialog === 'financial'}
+          onClose={() => setDialog(null)}
+          order={data}
+          base={payableBase}
+          onDone={async () => {
+            await refresh();
+            setTab('payment');
+          }}
+        />
+      )}
       <PrototypeJustifyDialog
         isOpen={dialog === 'cancelBalance'}
         onClose={() => setDialog(null)}

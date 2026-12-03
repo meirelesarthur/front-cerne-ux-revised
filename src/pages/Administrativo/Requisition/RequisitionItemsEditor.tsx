@@ -55,6 +55,13 @@
 // Todos os botões (`Adicionar Item`/remoção por linha) usam `type="button"`
 // EXPLÍCITO — dentro de um `<form>`, um `<button>` sem `type` default para
 // `submit` e dispararia o envio do formulário ao ser clicado.
+//
+// Protótipo fiscal (onda F7b, 03/12/2026; não portar): com `FISCAL_PROTOTYPE`,
+// armazéns, estoques e centros vêm dos dados de demonstração
+// (`prototype/requisitionPrototypeService.ts`; os centros são os da estrutura
+// gerencial da fazenda ativa) e cada item mostra que entra no custo nesta
+// saída, no centro informado (ESP-34), com a explicação no hint. Sem a flag,
+// nada muda.
 // -----------------------------------------------------------------------------
 
 import { ElementType, useCallback, useEffect, useRef } from 'react';
@@ -76,7 +83,12 @@ import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { IconButtonTable } from '@/components/IconButtonTable';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { toaster } from '@/components/ui/toaster';
+
+import { useAuth } from '@/hooks/useAuth';
+
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
 import { listCostCenterOptions } from '@/services/v2/CostCenters/cost-center-service';
 import { listStocks } from '@/services/v2/Stocks/stock-service';
@@ -89,6 +101,12 @@ import type { CostCenterRef } from '@/@types/v2/CostCenters';
 import type { RequisitionCreateForm, RequisitionItemForm } from '@/@types/v2/Requisitions';
 import type { StockListItem } from '@/@types/v2/Stocks';
 import type { WarehouseListItem } from '@/@types/v2/Warehouses';
+
+import {
+  listRequisitionCostCenters,
+  listRequisitionStocks,
+  listRequisitionWarehouses,
+} from './prototype/requisitionPrototypeService';
 
 // Select "Armazém" por linha — mirror `CreateRequisition.tsx` (versão
 // anterior a `GAP-RS-11`)/`CreateWarehouseTransfer.tsx::mapWarehouseOption`.
@@ -219,9 +237,10 @@ function RequisitionItemRow({
   // Armazém DESTA linha (`GAP-RS-02`/`GAP-RS-11`). NUNCA
   // `listStockAvailability`/`/stocks/available` (sem `uuid`/`average_cost`,
   // ver `warehouse-transfer-service.ts`).
+  const { activeFarmUuid } = useAuth();
   const listRowStocks = useCallback(
     async (params: ListStocksParams) => {
-      const response = await listStocks({
+      const response = await (FISCAL_PROTOTYPE ? listRequisitionStocks : listStocks)({
         ...params,
         warehouse_uuid: warehouseUuid ?? undefined,
       });
@@ -329,7 +348,7 @@ function RequisitionItemRow({
           <SelectAsyncPaginate
             name={warehouseField.name}
             label={itemText.warehouse}
-            service={listWarehouses}
+            service={FISCAL_PROTOTYPE ? listRequisitionWarehouses : listWarehouses}
             mapOptions={mapWarehouseOption}
             findParams={findParamsFromSearch}
             value={warehouseField.value ?? null}
@@ -367,13 +386,17 @@ function RequisitionItemRow({
           `WarehouseTransferItemRow::costCenterField`, com `only_analytic:
           true` (`GAP-RS-08`, preservado — o backend já rejeita Sintético
           com 422). */}
-        <Box minW={0}>
+        <Box minW={0} id={FISCAL_PROTOTYPE ? `requisition-item-${index}-cost-center` : undefined}>
           <SelectAsyncPaginate
             name={costCenterField.name}
             label={itemText.costCenter}
-            service={(params) => listCostCenterOptions({ ...params, only_analytic: true })}
+            service={(params) =>
+              FISCAL_PROTOTYPE
+                ? listRequisitionCostCenters(activeFarmUuid ?? null, params)
+                : listCostCenterOptions({ ...params, only_analytic: true })
+            }
             mapOptions={(item: CostCenterRef) => ({
-              label: `${item.code} — ${item.description}`,
+              label: item.code ? `${item.code} — ${item.description}` : item.description,
               value: item.uuid,
             })}
             findParams={findParamsFromSearch}
@@ -385,6 +408,15 @@ function RequisitionItemRow({
             isRequired
             isDisabled={disabled}
           />
+          {/* F7b (ESP-34): o item de estoque entra no custo nesta saída, no centro informado. */}
+          {FISCAL_PROTOTYPE && stockField.value && (
+            <Flex align="center" gap={1} mt={1}>
+              <Text fontSize="sm" color="fg.muted">
+                {text.form.costOnExit.label}
+              </Text>
+              <HintIcon label={text.form.costOnExit.hint} />
+            </Flex>
+          )}
         </Box>
       </Grid>
 

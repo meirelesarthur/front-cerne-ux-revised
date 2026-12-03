@@ -124,6 +124,14 @@ export const languageRequisitions: ModuleRequisitions = {
           footerTotalLabel: 'Total General',
         },
       },
+      costOnExit: {
+        label: 'Entra en el costo en esta salida',
+        hint: 'El ítem sale del stock y entra en el costo del centro de costo informado, en la categoría financiera del producto.',
+        blockOne: 'Falta el centro de costo del ítem {row}.',
+        blockMany: 'Falta el centro de costo de {count} ítems.',
+        nextStep: 'Informe el centro de costo de cada ítem: es allí donde entra el costo en esta salida.',
+        goToField: 'Ir al campo',
+      },
       validation: {
         requesterRequired: 'Informe el solicitante.',
         classificationRequired: 'Seleccione la clasificación.',

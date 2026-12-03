@@ -474,6 +474,12 @@ export interface ModuleRequestPurchases {
           /** Onda 5: Operação por linha, compra + bonificação, total financeiro e saldo. */
           itemOperation: string;
           itemOperationSame: string;
+          /** Onda F7b fiscal (03/12/2026): Operação por linha também na Ordem gerada pela Cotação. */
+          lineOperationAria: string;
+          lineOperationSaved: string;
+          /** Recusas da regra `lineOperationProblem` (as mesmas do simulador). */
+          lineOperationLocked: string;
+          lineOperationClass: string;
           bonusTag: string;
           bonusHint: string;
           addBonus: string;

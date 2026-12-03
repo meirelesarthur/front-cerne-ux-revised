@@ -2035,6 +2035,10 @@ const CreateOrUpdateContratoVenda = lazy(
 // com `expenses_view` já enxerga tudo readonly, mirror `ServiceExpenses`,
 // SEM tela Blade-like separada).
 const ExpensesList = lazy(() => import('@/pages/Financeiro/ContasAPagar'));
+// Protótipo fiscal (onda F7b, 03/12/2026; não portar): com `FISCAL_PROTOTYPE`, a lista por título (nota de entrada,
+// "Gerar financeiro" da Ordem e lançamento direto) e o título em leitura em /financeiro/pagar/titulo/:uuid.
+const PayablesPrototypeList = lazy(() => import('@/pages/Financeiro/ContasAPagar/prototype/PayablesPrototypeList'));
+const PayablePrototypeDetail = lazy(() => import('@/pages/Financeiro/ContasAPagar/prototype/PayablePrototypeDetail'));
 const CreateOrUpdateExpense = lazy(
   () => import('@/pages/Financeiro/ContasAPagar/CreateOrUpdateExpense')
 );
@@ -8048,10 +8052,20 @@ export function AppRoutes() {
           path="/financeiro/pagar"
           element={
             <RequirePermission permission="expenses_view">
-              {lazyRoute(ExpensesList)}
+              {lazyRoute(FISCAL_PROTOTYPE ? PayablesPrototypeList : ExpensesList)}
             </RequirePermission>
           }
         />
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path="/financeiro/pagar/titulo/:uuid"
+            element={
+              <RequirePermission permission="expenses_view">
+                {lazyRoute(PayablePrototypeDetail)}
+              </RequirePermission>
+            }
+          />
+        )}
         <Route
           path="/financeiro/pagar/novo"
           element={

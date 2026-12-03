@@ -32,8 +32,10 @@ import { issuersDemoRoutes } from './handlers/issuersDemo';
 import { nfeDemoRoutes } from './handlers/nfeDemo';
 import { noteMessagesDemoRoutes } from './handlers/noteMessagesDemo';
 import { operationFiscalDemoRoutes } from './handlers/operationFiscalDemo';
+import { payablesDemoRoutes } from './handlers/payablesDemo';
 import { productFiscalDemoRoutes } from './handlers/productFiscalDemo';
 import { receivedDocumentsDemoRoutes } from './handlers/receivedDocumentsDemo';
+import { requisitionsDemoRoutes } from './handlers/requisitionsDemo';
 import { taxExceptionsDemoRoutes } from './handlers/taxExceptionsDemo';
 import { loadSynthetic, syntheticHandle } from './synthetic';
 
@@ -117,6 +119,10 @@ const routes: MockRoute[] = [
   // Protótipo fiscal (onda F7a, 03/12/2026): documentos recebidos (T-12) e nota de entrada por conferência (T-13),
   // com a Ordem de compra como fonte única do saldo.
   ...(FISCAL_PROTOTYPE ? receivedDocumentsDemoRoutes : []),
+  // Protótipo fiscal (onda F7b, 03/12/2026): contas a pagar (título da nota e do "Gerar financeiro") e a Requisição /
+  // Saída com o centro de custo obrigatório (ESP-34); com a flag, `/requisitions` sai do mock sintético.
+  ...(FISCAL_PROTOTYPE ? payablesDemoRoutes : []),
+  ...(FISCAL_PROTOTYPE ? requisitionsDemoRoutes : []),
   ...farmRoutes,
   ...referenceRoutes,
 ];

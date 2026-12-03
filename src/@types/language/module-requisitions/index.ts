@@ -142,6 +142,17 @@ export interface ModuleRequisitions {
           footerTotalLabel: string;
         };
       };
+      /** Onda F7b fiscal (03/12/2026; ESP-34, regras 5 e 6, aceite 3): custo na saída e centro obrigatório (C-16). */
+      costOnExit: {
+        label: string;
+        hint: string;
+        /** Marca {row}. */
+        blockOne: string;
+        /** Marca {count}. */
+        blockMany: string;
+        nextStep: string;
+        goToField: string;
+      };
       validation: {
         requesterRequired: string;
         classificationRequired: string;

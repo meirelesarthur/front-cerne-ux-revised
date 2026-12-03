@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 03/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto; onda F2: rateio sobre a C-18; onda F7a: "Vincular nota" pela nota de entrada por conferência) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 03/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto; onda F2: rateio sobre a C-18; onda F7a: "Vincular nota" pela nota de entrada por conferência; onda F7b: "Gerar financeiro", Operação por linha na Ordem da Cotação e permissões) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu),
@@ -156,6 +156,33 @@ Base: `CORE_WORKSPACE/06-Propostas_Evolucao/convergencia-suprimentos-fiscal.md` 
   saldo dela).
 - **02/12/2026 — "Parcialmente recebida" continua**, agora movida pela nota vinculada (e pela conclusão do serviço sem
   nota).
+
+**Onda F7b da fila fiscal (03/12/2026; protótipo, não portar; só com `FISCAL_PROTOTYPE`)** — ver
+[fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) e
+[nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) (Contas a pagar)
+
+- **"Gerar financeiro"** (ESP-25, regra 5 e aceite 3; ESP-30, aceites 1 e 2): na Ordem recebida (situações 8 e 9) e
+  **sem nota vinculada** — o serviço concluído pela conferência física (PR-9). O diálogo traz em leitura o fornecedor, a
+  fazenda e o valor (o recebido × o preço das linhas que geram financeiro), e já preenchidas as parcelas da ordem (na
+  mesma proporção; sem parcelas, uma a 30 dias) e o rateio da ordem (C-18, "Do documento"). Tudo revisável; o ajuste
+  vale só para o título e fica no histórico dele. "Gerar título" cria o título; o botão vira **"Ver título"** e a aba
+  Pagamento lista os títulos a pagar da ordem, ligados (PF7-27).
+- **Um título só** (ESP-25, aceite 4): a ordem que já tem título, ou que tem nota vinculada (o título nasce da nota),
+  não gera outro; a recusa tem a mesma frase na tela e no simulador (`payableFromPurchase`). Se outra pessoa gerou o
+  título enquanto o diálogo estava aberto, a recusa aparece e a ordem recarrega com "Ver título".
+- **Operação por linha na Ordem gerada pela Cotação** (ESP-23, regra 2): com a ordem "Aguardando a Compra" (6), a linha
+  que não recebeu nada troca a Operação na coluna "Operação", só entre as Operações da mesma classe (gera financeiro ou
+  bonificação), para o total não mudar; a recusa tem a mesma frase na tela e no simulador (`lineOperation`) (PF7-26).
+- **Quem faz o quê na Ordem** (PF7-29): cancelar saldo, conferência física e trocar a Operação da linha pedem
+  `request-purchases_edit`; "Vincular nota", `request-purchases_edit` ou `invoices_create` (a Faturista vincula a nota);
+  "Gerar financeiro", `request-purchases_financial`. O Contador só consulta: a Ordem abre sem botões além de "Voltar".
+  Sem a flag fiscal, como antes.
+
+| Código | Quem decide | Premissa | Onde mexe se mudar |
+|---|---|---|---|
+| PF7-26 | **Dono** | A Operação da linha da Ordem da Cotação só muda com a ordem "Aguardando a Compra" (6), na linha sem nada recebido, e para a mesma classe (gera financeiro ou bonificação) | `OrdensCompra/prototype/lineOperation.ts`, `purchaseOrdersDemo.ts` (`/line-operation`) |
+| PF7-27 | **Financeiro** | "Gerar financeiro" só na ordem recebida (8 e 9) sem nota; valor = recebido × preço das linhas que geram financeiro; parcelas da ordem na mesma proporção ou uma a 30 dias; rateio herdado da ordem | `src/utils/payableFromPurchase.ts` (`orderPayableBase`, `orderFinancialAction`, `defaultPayableDue`) |
+| PF7-29 | **Dono** | Permissões da Ordem como acima; a Faturista vincula a nota e o Contador só consulta. O mapa definitivo de perfis é da UT-05 | `PurchaseOrderEntityDetail.tsx` (`canEdit`, `canLinkInvoice`, `canFinancial`) |
 
 **Solicitação de compra × Ordem de compra (conceito de 26/11, depois da conversa do dono com o CEO)**
 
@@ -825,6 +852,28 @@ tipo; ~~`prototype.receipt`~~). Kit: `SimpleTable`, `RepeaterList`, `RemainingBa
 - Regras, premissas (PF7-1 a PF7-17) e roteiro em
   [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
 
+### Onda F7b da fila fiscal — "Gerar financeiro", Operação por linha e permissões (protótipo, não portar, 03/12/2026)
+
+| Onde | O que a pessoa vê |
+|---|---|
+| Rodapé da Ordem recebida sem nota | "Gerar financeiro" (com `request-purchases_financial`); depois do título, "Ver título" |
+| Diálogo "Gerar financeiro" | `CustomDialog` de formulário com o título, a ordem e o fornecedor e a dica de que os dados vêm da ordem (`HintIcon`); fornecedor, fazenda e valor (`DetailGrid`); parcelas (vencimento em `Input`, valor em `MoneyInput`, "Adicionar parcela", o total das parcelas); rateio (C-18 editável); recusa pela C-16; "Cancelar" e "Gerar título" |
+| Aba Pagamento | "Títulos a pagar" (`RequestTabHeader` com a contagem e a dica) com o código ligado (`CodeLink`), o tipo e a origem |
+| Aba Itens (Ordem da Cotação, "Aguardando a Compra") | A coluna "Operação" vira seletor (`Select`) na linha que não recebeu nada, só com as Operações da mesma classe |
+
+- **Telas (não portar):** `OrdensCompra/prototype/PurchaseOrderEntityDetail.tsx` (botões pelas permissões, "Gerar
+  financeiro"/"Ver título", aba Pagamento com os títulos, seletor da Operação da linha) e
+  `OrdensCompra/prototype/GenerateFinancialDialog.tsx` (diálogo novo).
+- **Regras puras:** `OrdensCompra/prototype/lineOperation.ts` (quando a linha troca a Operação e quais Operações
+  aparecem; com `lineOperation.test.ts`, que também roda o simulador) e `src/utils/payableFromPurchase.ts` (portável;
+  o que a ordem já sabe e o título único).
+- **Serviço:** `purchaseOrderEntity.ts` ganhou `payables` (títulos da ordem) e `setPurchaseOrderLineOperation`.
+- **Simulador (não portar):** `purchaseOrdersDemo.ts` — a 0020 (colheita manual de café, serviço da Cerrado Agro
+  Comércio) recebida pela conferência física, com parcela; `POST /prototype/purchase-orders/:uuid/financial` (cria o
+  título em `payablesDemo.ts`, com a mesma recusa da regra) e `POST /prototype/purchase-orders/:uuid/line-operation`.
+- **Textos:** `requestPurchases` (Operação da linha: rótulo de acessibilidade, gravada e as duas recusas) e o módulo
+  novo `payables` (diálogo, atalhos e recusas), nos 3 idiomas e no tipo.
+
 ### Ajustes globais de 26/11
 
 - **Trilha do topo:** `findItemByPath` (`config/v2/navigationTree.ts`) escolhe o item de menu **mais específico**
@@ -1008,6 +1057,25 @@ recarregar entre os passos de um mesmo roteiro)**
 13. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra/prototype/costApportionment.test.ts
     src/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving.test.ts`.
 
+**Onda F7b fiscal — "Gerar financeiro" e Operação por linha (com `FISCAL_PROTOTYPE`, 03/12/2026)**
+
+1. Login `responsavel.fiscal@cerne-demo.test`. Ordem **0020** ("Compra Recebida", sem nota) → "Gerar financeiro": o
+   diálogo traz Cerrado Agro Comércio, Fazenda Boa Vista e R$ 9.600,00, uma parcela e o rateio "Mão de obra · Geral —
+   Boa Vista" com a conta "4.1.3.01.004 · Mão de obra temporária e avulsa" e "Do documento" → "Gerar título": "Título
+   CP-xxxx gerado.", a aba Pagamento lista o título e o botão vira "Ver título", que abre o título (origem "Ordem de
+   compra · Ordem 0020").
+2. Ordem **0016** (da Cotação, "Aguardando a Compra") → aba Itens → "Operação da linha 1" → "Mão de obra de terceiros
+   (diárias)": a Operação fica gravada e o "Total financeiro" não muda (R$ 54.600,00); "Bonificação de fornecedor" não
+   aparece na lista.
+3. Com `contador@cerne-demo.test`: 0020 e 0016 só com "Voltar", sem o seletor da Operação. Com
+   `faturista@cerne-demo.test`: a 0016 com "Vincular nota", sem "Gerar financeiro" e sem o seletor.
+4. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra/prototype/lineOperation.test.ts
+   src/utils/payableFromPurchase.test.ts src/mocks/dev-api/handlers/payablesDemo.test.ts`.
+5. Conferido no navegador em 03/12/2026 (1366 px): passos 1 a 3 e a recusa do segundo título (gerado por outro caminho
+   com o diálogo aberto: "A ordem 0020 já tem título a pagar." e a ordem recarrega com "Ver título"). Não conferido: a
+   flag desligada (só pelo código). A tabela de itens da Ordem já passava um pouco da largura a 1366 px antes desta onda
+   (rolagem lateral da própria tabela, também na 0017, sem seletor); o seletor da Operação cabe no mínimo da coluna.
+
 **Etapas e mapa de cotações (27/11)**
 
 1. "Fluxo da ordem de compra": três cartões com caminhos diferentes (2, 4 e 5 etapas), todos terminando em "Ordem de
@@ -1109,8 +1177,13 @@ recarregar entre os passos de um mesmo roteiro)**
 - [ ] **Backend/fiscal (Onda 5):** conciliar os itens da nota da SEFAZ com as linhas da Ordem (compra e bonificação);
   relatório de Ordens com saldo. (02/12/2026, leva 2: o casamento item a item já está no protótipo — "Vincular nota";
   falta a API e a leitura do XML.)
-- [ ] **Front:** Operação por linha também nas Ordens geradas pela Cotação (hoje herdam a da Cotação; só a avulsa
-  escolhe por linha).
+- [x] **Front:** Operação por linha também nas Ordens geradas pela Cotação ~~(hoje herdam a da Cotação; só a avulsa
+  escolhe por linha)~~ — feito no protótipo em 03/12/2026 (onda F7b, com `FISCAL_PROTOTYPE`; PF7-26).
+- [ ] **Backend (F7b):** troca da Operação da linha da Ordem com a mesma regra (situação 6, linha sem recebimento,
+  mesma classe); "Gerar financeiro" da ordem recebida sem nota, com as parcelas e o rateio herdados e o título único
+  recusado também ao gravar (ESP-25, regra 5 e aceites 3 e 4); a lista de títulos da ordem; a permissão
+  `request-purchases_financial` e o mapa de perfis da PF7-29 (UT-05).
+- [ ] **Front:** a tabela de itens da Ordem cabe a 1366 px sem rolagem lateral (já passava antes da F7b).
 - [x] **Front (protótipo, 02/12):** Ordem avulsa acima da aprovação automática pela alçada (caminho na criação, painel
   comum com a Cotação, "Em aprovação" na lista, recusa com motivo); Reembolso, Adiantamento e Despesa fixa fora de vez
   da Solicitação.
@@ -1136,7 +1209,8 @@ recarregar entre os passos de um mesmo roteiro)**
 - [ ] **Backend:** conferência física (quem, quando, observação, quantidades) e a conclusão da linha de serviço sem nota.
 - [ ] **Front:** a peça C-18 única no kit (hoje `OrdensCompra/prototype/CostApportionmentPanel.tsx`, só protótipo), com
   o ajuste por quem lança o documento (ESP-30, permissões) e a mesma peça na autorização, no "Gerar financeiro", na nota
-  e nos títulos.
+  e nos títulos. (03/12/2026: no protótipo fiscal, a C-18 do kit já está na nota de entrada (F7a), no "Gerar
+  financeiro" e no título em leitura (F7b).)
 - [ ] **Front:** o Serviço na linha da Ordem (ver "Ordem do tipo Serviço", acima) — aí a 2ª origem do rateio da linha de
   serviço passa a ser o Serviço.
 - [ ] **Fiscal:** a nota de entrada por conferência (ESP-19) lendo o XML no lugar dos itens preenchidos do protótipo; a
@@ -1173,6 +1247,7 @@ recarregar entre os passos de um mesmo roteiro)**
   "movimenta estoque" do tipo; centro padrão da fazenda; só o ordenador na vez ajusta; tolerância de 2% só acima;
   divergência sempre na alçada, com o valor pelos preços da nota; item sem linha bloqueia; valor da nota sem a
   bonificação; conferência só conclui serviço; itens da nota preenchidos no protótipo).
+- **Onda F7b fiscal (03/12/2026):** PF7-26 e PF7-29 (dono); PF7-27 (financeiro).
 - Nome final para evitar o conflito "Serviços" (cadastro) × "Serviço" (tipo da ordem). Sugestão: no cadastro,
   "Serviços (da fazenda)"; na ordem, "Serviço de terceiro". (02/12: o conflito com Gerais › "Serviços" acabou — ele
   virou "Despesas de Serviço", como no oficial.)
@@ -1227,6 +1302,7 @@ recarregar entre os passos de um mesmo roteiro)**
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): busca de itens da Ordem avulsa e da Cotação direta pelo tipo de produto aceito pelo Tipo da Operação, com mensagem de bloqueio (C-16) e atalho para a ficha do tipo; recusa igual no simulador; produtos de demonstração com tipo fiscal (+ imobilizado, revenda e serviços); explicações dos diálogos "Vincular nota fiscal" e "Conferência física" viram hint; `ParameterNotice` sobre o `BlockNotice` do kit |
 | 02/12/2026 | (commit da onda F2 fiscal) | Onda F2 (`FISCAL_PROTOTYPE`): rateio da Ordem e da Cotação sobre a C-18 do kit; centro do produto e rateio padrão da categoria na fazenda no rateio que nasce (regra do centro da fazenda riscada, PF2-3/PF2-4); conta da categoria pelo código e nome; Diesel S10 e Rolamento 32212 com centro padrão |
 | 03/12/2026 | (commit da onda F7a fiscal) | Onda F7a (`FISCAL_PROTOTYPE`): "Vincular nota" abre a nota de entrada por conferência com a ordem (um motor só, `conferEntryInvoice`); bloqueio de item sem linha e acima do saldo riscado com a flag (vira decisão por item); PR-10 com a origem dos itens na flag; a Ordem como fonte única do saldo para a nota de entrada no simulador |
+| 03/12/2026 | (commit da onda F7b fiscal) | Onda F7b (`FISCAL_PROTOTYPE`): "Gerar financeiro" na Ordem recebida sem nota (diálogo com fornecedor, valor, parcelas e C-18 herdados e revisáveis; "Ver título"; títulos na aba Pagamento; título único com a mesma recusa na tela e no simulador); Operação por linha na Ordem da Cotação (item do "A fazer" marcado); botões da Ordem pelas permissões (Contador só consulta, Faturista vincula a nota); premissas PF7-26, PF7-27 e PF7-29 |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

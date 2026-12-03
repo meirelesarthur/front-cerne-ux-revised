@@ -1,6 +1,6 @@
 # Rateio único (C-18) nas telas de compra e financeiras (onda F2)
 
-Atualizado em 02/12/2026 · Status: feito (peça do kit e regra, portáveis) + protótipo (não portar: telas atrás da
+Atualizado em 03/12/2026 · Status: feito (peça do kit e regra, portáveis) + protótipo (não portar: telas atrás da
 flag, mocks e serviços)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F2),
@@ -44,6 +44,11 @@ Cotação)
 - **Ordem e Cotação:** o rateio da leva 2 (só item sem armazém e serviço, 100% por linha, ordenador de despesas na vez
   ajusta) passa a usar a C-18 com a flag: leitura com a conta real da categoria e a origem; editor com valor e
   percentual. Sem a flag fiscal, o painel de antes.
+- **Nota de entrada, "Gerar financeiro" e título a pagar (ondas F7a e F7b, 03/12/2026):** a mesma peça, sem mudança
+  nela, herdando o rateio da Ordem ("Do documento"): editável na nota e no "Gerar financeiro"; em leitura, com a conta
+  da categoria, no título a pagar (ESP-30, aceites 1 e 2). Detalhe em
+  [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) e
+  [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md).
 
 ## O que mudou
 
@@ -87,8 +92,8 @@ produção (`CreateOrUpdateExpense.tsx`, `CreateOrUpdateIncome.tsx`, `FinancialB
 
 ## A fazer
 
-- [ ] **Front (F7):** C-18 na nota de entrada e no "Gerar financeiro", herdada da Ordem (ESP-30, aceites 1 e 2: o
-  60/40 da Ordem chega igual à nota e ao título).
+- [x] **Front (F7):** C-18 na nota de entrada e no "Gerar financeiro", herdada da Ordem (ESP-30, aceites 1 e 2: o
+  60/40 da Ordem chega igual à nota e ao título) — nota na F7a, "Gerar financeiro" e título na F7b (03/12/2026).
 - [ ] **Front (F6):** C-18 na NF-e.
 - [ ] **Front:** a mesma frase da C-18 nas recusas dos formulários financeiros (hoje o esquema de cada formulário tem a
   sua mensagem de soma; a peça mostra a frase comum) — ESP-30, aceite 3, parcial.
@@ -106,3 +111,4 @@ produção (`CreateOrUpdateExpense.tsx`, `CreateOrUpdateIncome.tsx`, `FinancialB
 | Data | Commit | O que mudou |
 |---|---|---|
 | 02/12/2026 | (commit da onda F2 fiscal) | Doc novo: peça única de rateio (C-18) no kit com a regra comum; Ordem e Cotação sobre a C-18; Contas a Pagar, Contas a Receber, Adiantamento e Mov. Caixa com a C-18 atrás da flag; "Classificação" fora do Contas a Pagar |
+| 03/12/2026 | (commit da onda F7b fiscal) | A C-18, sem mudança na peça, também no "Gerar financeiro" da Ordem e no título a pagar em leitura (com a conta da categoria); item "Front (F7)" do "A fazer" marcado |

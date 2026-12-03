@@ -58,6 +58,7 @@ import {
 } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderEntity';
 import type { EntryDecision } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving';
 import { OPERATIONS_ROUTE } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+import { payablePath } from '@/pages/Financeiro/ContasAPagar/prototype/payablesService';
 import { UploadXmlDialog } from '@/pages/Fiscal/Dfe/prototype/ReceivedDocumentsDialogs';
 import { documentLabel, LaunchStateTag } from '@/pages/Fiscal/Dfe/prototype/receivedDocumentsView';
 import { NfeProductPanel } from '@/pages/Fiscal/NfeEmitidas/prototype/NfeProductPanel';
@@ -422,7 +423,13 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     if (detail.launch === 'linked' && record.order) lines.push(fill(E.launchInfo.linked, { code: record.order.code }));
     if (detail.launch === 'awaitingApproval' && record.order)
       lines.push(fill(E.launchInfo.awaitingApproval, { code: record.order.code }));
-    return { tone: 'ok' as const, reason: lines.join(' ') };
+    // F7b: o título a pagar nascido da nota (ESP-19, aceite 6), com o atalho para ele.
+    const payable = detail.payable ?? null;
+    if (payable) lines.push(fill(languageGB.payables.links.entryLaunched, { code: payable.code }));
+    const action: BlockNoticeAction | undefined = payable
+      ? { label: languageGB.payables.links.viewPayable, to: payablePath(payable.uuid) }
+      : undefined;
+    return { tone: 'ok' as const, reason: lines.join(' '), action };
   })();
 
   // ---- itens ----
@@ -579,7 +586,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const dataView = (
     <Stack gap={2}>
       {launchNotice && (
-        <BlockNotice tone={launchNotice.tone} reason={launchNotice.reason} mt={0} />
+        <BlockNotice tone={launchNotice.tone} reason={launchNotice.reason} action={'action' in launchNotice ? launchNotice.action : undefined} mt={0} />
       )}
       {editable && detail.band_rejected_at && (
         <BlockNotice reason={fill(E.launchInfo.rejectedBand, { date: dateTimeBr(detail.band_rejected_at) })} mt={0} />

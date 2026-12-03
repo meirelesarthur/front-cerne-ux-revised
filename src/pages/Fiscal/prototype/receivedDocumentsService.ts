@@ -16,6 +16,7 @@ import type { Response } from '@/@types/response-api';
 
 import type { EntryDecision } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving';
 import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import type { PayableRef } from '@/pages/Financeiro/ContasAPagar/prototype/payablesService';
 
 import type { LaunchState, ManifestEvent, ManifestState, ReceivedKind, ReceivedView } from './receivedDocumentsRules';
 
@@ -241,6 +242,11 @@ export interface EntryDocumentDetail {
   suggested_order_uuid: string | null;
   draft: EntryDraft | null;
   history: EntryHistoryEntry[];
+  /**
+   * Onda F7b (03/12/2026; ESP-19, aceite 6): o título a pagar que nasceu desta nota (um só). `null` enquanto a nota
+   * não foi lançada ou espera a alçada.
+   */
+  payable?: PayableRef | null;
 }
 
 export interface EntryOperationOption {

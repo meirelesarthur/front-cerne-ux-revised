@@ -8,11 +8,13 @@ Relacionados: [documentos-recebidos.md](documentos-recebidos.md) (de onde a nota
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) ("Vincular nota", saldo,
 PR-1 a PR-10), [rateio-unico.md](rateio-unico.md) (C-18), [produtos.md](produtos.md) (etapa Fiscal no painel lateral),
 [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) ("Exige ordem de compra na entrada"),
-[fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F7a)
+[custo-no-consumo.md](custo-no-consumo.md) (a saída do item de estoque), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md)
+(ondas F7a e F7b)
 
-> Fontes (fora deste repositório): Doc. 2 v1.6, T-13; ESP-19 (regras 1 a 12, aceites 1 a 8); ESP-34 (regras 1 a 3,
-> aceite 6); ESP-08 (aceite 12); ESP-23 (regra 9, aceite 4); ESP-30 (regra 6, aceites 1 e 2 na parte da nota);
-> decisões D-25 e D-26; premissas Q-06, Q-27 e PR-1 a PR-10; fluxos F-05 e F-13. O texto deles não é repetido aqui.
+> Fontes (fora deste repositório): Doc. 2 v1.6, T-13; ESP-19 (regras 1 a 12, aceites 1 a 8); ESP-34 (regras 1 a 4,
+> aceite 6); ESP-08 (aceite 12); ESP-23 (regra 9, aceite 4); ESP-25 (regras 5 e 6, aceite 4); ESP-30 (regra 6, aceites
+> 1 e 2 na parte da nota e do título); ESP-32 (aceite 7); decisões D-25 e D-26; premissas Q-06, Q-27 e PR-1 a PR-10;
+> fluxos F-05 e F-13. O texto deles não é repetido aqui.
 
 ## Regras vigentes
 
@@ -89,9 +91,9 @@ XML já lido) continua na nota de produção (PF7-8).
 
 - "Confirmar entrada" abre a confirmação simples (C-05) com o que vai acontecer: quantos itens entram no estoque, no
   custo agora e no patrimônio (com os valores) e o saldo da ordem que baixa, ou a ida para a alçada.
-- Confirmada, a nota grava a entrada, o vínculo nota × ordem × item e as parcelas e o rateio do título (o título a
-  pagar aparece na F7b). Só a nota casada baixa o saldo: a Ordem mostra a nota na aba Notas fiscais e o saldo novo
-  ("Parcialmente recebida") (regra 9; aceite 7; ESP-23, aceite 4; D-26).
+- Confirmada, a nota grava a entrada, o vínculo nota × ordem × item e o título a pagar com as parcelas e o rateio
+  (ver "Contas a pagar", abaixo). Só a nota casada baixa o saldo: a Ordem mostra a nota na aba Notas fiscais e o saldo
+  novo ("Parcialmente recebida") (regra 9; aceite 7; ESP-23, aceite 4; D-26).
 - O documento lançado abre em leitura com a conferência como foi feita (o saldo do momento), a ordem vinculada e as
   parcelas (PF7-14). Com a alçada recusando o preço, o documento volta "Com divergência", sem decisões nos itens.
 - "Salvar rascunho" guarda a conferência em andamento (regra 12).
@@ -100,10 +102,34 @@ XML já lido) continua na nota de produção (PF7-8).
 - Quem faz o quê: abrir pede `invoices_create`, `invoices_edit` ou `invoices_view`; conferir e confirmar,
   `invoices_create` ou `invoices_edit`. O Contador vê a nota em leitura (sem decisões, sem "Confirmar entrada").
 
-### Premissas revisáveis (decisões abertas assumidas na F7a)
+**Contas a pagar (onda F7b, 03/12/2026; ESP-19, aceite 6; ESP-25; ESP-32, aceite 7)**
+
+- **O título nasce da nota confirmada:** lançada ou vinculada na hora; com o preço na alçada, só quando a alçada
+  aprova; recusada, não nasce (PF7-24). A nota lançada mostra "Título CP-xxxx em contas a pagar." com **"Ver título a
+  pagar"**. Sem redigitação: as parcelas e o rateio são os da nota (ESP-19, aceite 6; ESP-30, aceite 2).
+- **Um título só por documento** (ESP-25, aceite 4): a nota que já tem título não gera outro, e a ordem com nota
+  vinculada não gera título pelo "Gerar financeiro" ("A ordem 0012 tem nota vinculada: o título nasce da nota."). A
+  regra pura `payableFromPurchase` é a mesma da tela e do simulador, com a mesma frase (critério geral 11).
+- **Valor e rateio:** o título cobre o valor inteiro da nota; a parte dos itens de estoque fica fora do rateio e aparece
+  à parte ("Itens de estoque: R$ …", com a explicação na dica); o rateio aparece em leitura (C-18) com a conta contábil
+  da categoria de cada linha, sem a pessoa escolher (ESP-34, regra 4; ESP-32, aceite 7; PF7-25). Nota só de itens de
+  estoque mostra "Todo o valor é de itens de estoque: o custo entra na saída do armazém."
+- **Fornecedor fora do cadastro:** o título leva o nome e o CNPJ/CPF do documento (PF7-30).
+- **Lista de Contas a Pagar** (`/financeiro/pagar`, com a flag): por título — "Em aberto" (padrão), "Pagos" e "Todos";
+  busca por título, fornecedor, nota ou ordem; colunas Título (com a situação), Fornecedor (com a fazenda), Origem (a
+  nota ou a ordem, ligadas, e o tipo), Vencimento (a próxima parcela e quantas são) e Valor (com "Em aberto: R$ …"
+  quando parte já foi paga). A linha abre o título em leitura: dados, origem com "Abrir a nota" ou "Abrir a ordem",
+  parcelas, rateio e histórico (PF7-28).
+- **Pagar, editar e "Novo título"** continuam no formulário de produção (`/financeiro/pagar/novo`); "Novo" só aparece com
+  `expenses_create`. O Contador vê a lista e o título, sem "Novo" (PF7-28).
+
+### Premissas revisáveis (decisões abertas assumidas nas ondas F7a e F7b)
 
 Decisão do **dono** (em destaque), do **especialista fiscal** e do **financeiro** separadas; as demais são revisáveis
-sem decisão nova. As premissas PF7-18 a PF7-23 estão em [documentos-recebidos.md](documentos-recebidos.md).
+sem decisão nova. As premissas PF7-18 a PF7-23 estão em [documentos-recebidos.md](documentos-recebidos.md); PF7-26,
+PF7-27 e PF7-29 (Ordem de compra) em
+[ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md); PF7-31 (Requisição /
+Saída) em [custo-no-consumo.md](custo-no-consumo.md).
 
 | Código | Quem decide | Premissa | Onde mexe se mudar |
 |---|---|---|---|
@@ -123,7 +149,11 @@ sem decisão nova. As premissas PF7-18 a PF7-23 estão em [documentos-recebidos.
 | PF7-14 | Revisável | O documento lançado mostra a conferência como foi feita (saldo do momento) e a ordem vinculada, lidos do registro do lançamento | `receivedDocumentsDemo.ts` (`launch_record`, `seedLaunchSnapshot`) |
 | PF7-15 | Revisável | Produto cadastrado pelo XML sem tipo fiscal não impede a entrada; o tipo é completado pelo painel lateral | `EntryItemDetail.tsx`, `entryInvoiceCheck.ts` |
 | PF7-16 | Revisável | Armazém padrão pelo tipo de armazém do produto na fazenda da nota: lubrificantes no almoxarifado da oficina, insumos no depósito; o diesel não tem armazém no catálogo (entra no custo na compra) | `receivedDocumentsDemo.ts` (armazéns), `purchaseOrdersDemo.ts` |
-| PF7-17 | Revisável | Antes da F7b, confirmar grava as parcelas e o rateio no lançamento (a base do título); a tela da nota não mostra título a pagar | `receivedDocumentsDemo.ts` (`/confirm`, `payable`) |
+| PF7-17 | Revisável | ~~Antes da F7b, confirmar grava as parcelas e o rateio no lançamento (a base do título); a tela da nota não mostra título a pagar~~ Substituída em 03/12/2026 pela PF7-24 | `receivedDocumentsDemo.ts` (`/confirm`, `payable`) |
+| PF7-24 | **Dono** | O título nasce na confirmação da nota (lançada ou vinculada na hora); na alçada do preço, só depois de aprovada; recusada, não nasce | `receivedDocumentsDemo.ts` (`createDocumentPayable`), `payablesDemo.ts` |
+| PF7-28 | **Dono** | Contas a Pagar, com a flag, lista por título e abre o título em leitura; pagar, editar e "Novo título" ficam no formulário de produção | `PayablesPrototypeList.tsx`, `PayablePrototypeDetail.tsx`, `src/router/index.tsx` |
+| PF7-25 | **Financeiro** | O título cobre o valor inteiro do documento; a parte dos itens de estoque fica fora do rateio e aparece à parte, e o rateio cobre só o que entra no custo agora | `payableFromPurchase.ts`, `PayablePrototypeDetail.tsx` |
+| PF7-30 | **Especialista fiscal e financeiro** | Fornecedor do documento fora do cadastro: o título leva o nome e o CNPJ/CPF do documento | `receivedDocumentsDemo.ts` (`payableDraftOf`) |
 
 ## O que mudou
 
@@ -173,6 +203,30 @@ novo no menu.
   `entry`, com singular e plural ("1 item entra no estoque", "N itens entram…"; "Falta decidir a divergência de 1
   item", "… de N itens"; "Falta o armazém de 1 item", "… de N itens"); textos da C-12 e da C-17 em `fiscalKit`.
 
+**Contas a pagar (onda F7b, 03/12/2026; não portar):**
+
+| Tela | O que a pessoa vê |
+|---|---|
+| Nota lançada | A linha "Lançada em … Título CP-xxxx em contas a pagar." com "Ver título a pagar" |
+| Contas a Pagar (`/financeiro/pagar`) | `PageHeader` com "Novo" (só com `expenses_create`); `ListToolbar` com a busca e "Em aberto / Pagos / Todos" (`SegmentedControl`); tabela com Título e situação (`StatusTag`), Fornecedor e fazenda, Origem ligada e tipo, Vencimento e parcelas, Valor e o que falta pagar |
+| Título (`/financeiro/pagar/titulo/:uuid`) | `FormContainer` com o código, o fornecedor e o valor e a situação; abas Dados e Histórico; Dados do título (`DetailGrid`, origem com "Abrir a nota" ou "Abrir a ordem"); Parcelas (`SimpleTable` com o total); Rateio (parte de estoque com `HintIcon`, C-18 em leitura com a conta da categoria); Histórico (`EventTimeline`) |
+
+- **Telas (não portar):** `src/pages/Financeiro/ContasAPagar/prototype/` — `PayablesPrototypeList.tsx` (lista),
+  `PayablePrototypeDetail.tsx` (título em leitura), `payablesView.tsx` (situação e origem ligada, comuns às duas) e
+  `payablesService.ts` (lista, título e o "Gerar financeiro" da Ordem). `src/router/index.tsx`: com a flag,
+  `/financeiro/pagar` abre a lista nova e entra `/financeiro/pagar/titulo/:uuid` (`expenses_view`); sem a flag, a lista
+  de produção. `EntryInvoicePage.tsx`: a linha do título e "Ver título a pagar" na nota lançada.
+- **Regra pura (portável, com teste):** `src/utils/payableFromPurchase.ts` (`payableFromPurchase`: um título só por
+  documento, ordem sem nota e recebida, fornecedor, valor, parcelas que fecham e rateio pela conferência única;
+  `orderPayableBase` e `orderFinancialAction` para a Ordem) e `payableFromPurchase.test.ts`.
+- **Simulador (não portar):** `payablesDemo.ts` (títulos CP-0001 a CP-0005 de demonstração, lista por situação e busca,
+  título com a conta da categoria, histórico; recusa com a mesma frase da regra) e `payablesDemo.test.ts`;
+  `receivedDocumentsDemo.ts` cria o título ao confirmar a nota (ou ao aprovar a alçada).
+- **Kit:** nenhuma peça nova; usados `PageHeader`, `ListToolbar`, `SegmentedControl`, `StatusTag`, `FormContainer`,
+  `FormSection`, `DetailGrid`, `SimpleTable`, `CostApportionment` (C-18, leitura), `HintIcon`, `EventTimeline`.
+- **Textos:** módulo novo `payables` (lista, título, histórico, recusas, "Gerar financeiro" e os atalhos), nos 3 idiomas
+  e no tipo (`src/@types/language/module-payables`).
+
 ## Como validar
 
 `yarn dev` com `VITE_DEV_MOCKS=true`; login `faturista@cerne-demo.test`, `responsavel.fiscal@cerne-demo.test` ou
@@ -199,22 +253,42 @@ menu, sem recarregar, para ver o efeito na Ordem.
    "Confirmar entrada".
 10. Com `VITE_FISCAL_PROTOTYPE=false`: a nota de produção e o diálogo "Vincular nota" da Ordem.
 
+**Contas a pagar (F7b)**
+
+11. CT-e 1185 › Confirmar entrada: a nota lançada mostra "Título CP-xxxx em contas a pagar." e "Ver título a pagar",
+    que abre o título: origem "Nota de entrada · CT-e 1185 · Série 1", uma parcela, rateio "Fretes" 60/40 com a conta
+    "4.1.1.02.004 · Fretes da produção". Pelo menu, Financeiro › Contas a Pagar: o título novo está na lista, com a
+    origem ligada.
+12. Contas a Pagar › CP-0003 (NF-e 77310, só itens de estoque): "Itens de estoque: R$ 69.600,00" e "Todo o valor é de
+    itens de estoque…", sem rateio. CP-0004 (lançamento direto): rateio em leitura com "4.2.2.01.001 · Honorários
+    contábeis". "Todos" mostra também os pagos (CP-0001 e CP-0005).
+13. Com `contador@cerne-demo.test`: a lista e o título abrem, sem "Novo" e sem campos.
+
 Testes: `npx vitest run src/pages/Fiscal/prototype/entryInvoiceCheck.test.ts
 src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts src/components/ui/fiscalKitPieces.test.tsx
 src/utils/entryInvoiceFinance.test.ts src/utils/invoiceItemDestination.test.ts src/utils/supplierProductMemory.test.ts
 src/pages/Administrativo/OrdensCompra src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao` e
-`npx tsc --noEmit -p .`, verificados em 03/12/2026.
+`npx tsc --noEmit -p .`, verificados em 03/12/2026. F7b: `npx vitest run src/utils/payableFromPurchase.test.ts
+src/mocks/dev-api/handlers/payablesDemo.test.ts` (um título só por nota e por ordem; ordem com nota recusada; a nota
+que vai para a alçada não gera título na confirmação).
 
-Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 9. A 768 px, com o menu principal recolhido, a
-conferência cabe sem rolagem lateral (os números do item passam para duas colunas). Não conferidos: a NFS-e 418 com a
-0024 depois da Cotação aprovada (o teste do simulador cobre só o rascunho dela) e o passo 10 (flag desligada, só pelo
-código).
+Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 9 (F7a) e 11 a 13 (F7b; a lista cabe na
+largura, sem rolagem lateral). Não conferidos: a NFS-e 418 com a 0024 depois da Cotação aprovada (o teste do simulador
+cobre só o rascunho dela); o passo 10 (flag desligada, só pelo código); a recusa de um segundo título para a mesma nota
+na tela (a nota lançada não confirma de novo; a recusa está no teste do simulador) e a linha "Em aberto: R$ …" da lista
+(nenhum título de demonstração está pago em parte).
 
 ## A fazer
 
-- [ ] **Front (F7b):** o título em Contas a Pagar nascido da nota, com as parcelas e o rateio gravados nesta onda
-  (ESP-19, aceite 6; ESP-25; ESP-32, aceite 7); "Gerar financeiro" do serviço sem nota; Requisição / Saída com centro
-  de custo obrigatório (ESP-34, aceite 3).
+- [x] **Front (F7b, 03/12/2026):** o título em Contas a Pagar nascido da nota, com as parcelas e o rateio (ESP-19,
+  aceite 6; ESP-25, aceite 4; ESP-32, aceite 7); "Gerar financeiro" do serviço sem nota (em
+  [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md)); Requisição / Saída com
+  centro de custo obrigatório (ESP-34, aceite 3, em [custo-no-consumo.md](custo-no-consumo.md)).
+- [ ] **Front:** um título de demonstração pago em parte, para ver a linha "Em aberto: R$ …" da lista; pagar e editar o
+  título nascido da compra no formulário de produção quando a API existir (PF7-28).
+- [ ] **Backend:** título a pagar nascido da nota confirmada (e da alçada aprovada), com as parcelas e o rateio da
+  nota, a parte de estoque fora do rateio e a conta pela categoria; um título só por documento, recusado também ao
+  gravar; fornecedor fora do cadastro (PF7-30); a lista por título com origem.
 - [ ] **Front (F8):** entrega futura e simples remessa nesta tela; "Devolver" a partir da nota de entrada.
 - [ ] **Front:** dados de equipamento só no item de equipamento (regra 11); o produto aprendendo a categoria e o centro
   padrão pela nota (regra 2, fim).
@@ -224,11 +298,13 @@ código).
   destino pelo tipo do produto e custo na saída para o item de estoque; parcelas e rateio herdados; rascunho; histórico.
 - [ ] **Especialista fiscal:** PF7-2, PF7-9 e PF7-10 (Q-06, Q-27).
 
-**Pendências de decisão:** PF7-1, PF7-7 e PF7-8 (dono); PF7-3 (dono e financeiro); PF7-2 e PF7-9 (especialista
-fiscal); PF7-10 (especialista fiscal e financeiro); as demais (PF7-4 a PF7-6 e PF7-11 a PF7-17) são revisáveis.
+**Pendências de decisão:** PF7-1, PF7-7, PF7-8, PF7-24 e PF7-28 (dono); PF7-3 (dono e financeiro); PF7-25
+(financeiro); PF7-2 e PF7-9 (especialista fiscal); PF7-10 e PF7-30 (especialista fiscal e financeiro); as demais
+(PF7-4 a PF7-6 e PF7-11 a PF7-16) são revisáveis.
 
 ## Registro de edições
 
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F7a fiscal) | Doc novo: nota de entrada por conferência no protótipo (documentos a lançar, ordem sugerida e casada por linha com C-12 e C-17, decisão por item, bloqueios C-16, memória do produto por fornecedor, cadastro e complemento do produto, Operação sugerida, destino e custo por item, impostos em leitura, parcelas e rateio herdados, confirmação proporcional, leitura do lançado, histórico, Contador em leitura, "Vincular nota" da Ordem pelo mesmo motor), simulador e premissas PF7-1 a PF7-17 |
+| 03/12/2026 | (commit da onda F7b fiscal) | Contas a pagar: o título nasce da nota confirmada (ou da alçada aprovada), um só por documento, com a parte de estoque à parte e o rateio em leitura com a conta da categoria; lista por título e título em leitura atrás da flag; "Ver título a pagar" na nota lançada; PF7-17 riscada (substituída pela PF7-24); premissas PF7-24, PF7-25, PF7-28 e PF7-30 |

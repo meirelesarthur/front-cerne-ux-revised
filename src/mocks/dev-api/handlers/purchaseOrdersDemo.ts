@@ -99,6 +99,14 @@ import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { languageFiscalOperations } from '@/constants/languages/languagePtBr/languageFiscalOperations';
 import { acceptsProductType, type FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import { productNotAcceptedText } from '@/pages/CadastrosBase/OperacoesFiscais/productFilterText';
+import { languageRequestPurchases } from '@/constants/languages/languagePtBr/languageRequestPurchases';
+import {
+  lineOperationProblem,
+  lineOperationProblemText,
+} from '@/pages/Administrativo/OrdensCompra/prototype/lineOperation';
+import type { ApportionmentOrigin as CommonApportionmentOrigin } from '@/utils/apportionmentRules';
+import { todayYmd } from '@/utils/fiscalCodeRules';
+import { defaultPayableDue, orderPayableBase } from '@/utils/payableFromPurchase';
 
 import {
   DEMO_FINANCIAL_CATEGORY,
@@ -114,11 +122,14 @@ import {
 } from './fiscalOperationsDemo';
 import {
   DEMO_APPORTIONMENT_ERRORS,
+  demoApportionmentCategory,
   demoCategoryDefaultShares,
   demoManagementCenterOfFarm,
   demoManagementFarmDefaultCenter,
   registerDemoProductDefaults,
 } from './managementStructureDemo';
+// Onda F7b da fila fiscal (03/12/2026): o título a pagar do "Gerar financeiro" e os títulos da Ordem.
+import { demoCreatePayable, demoPayablesOfOrder } from './payablesDemo';
 import {
   DEMO_FARMS,
   DEMO_PEOPLE,
@@ -1292,6 +1303,18 @@ const PURCHASES: DemoPurchase[] = [
       forecast: '2026-11-15',
       items: [{ description: 'Diárias de colheita (equipe temporária)', quantity: 40, unitPrice: 240, requestItemUuid: itemUuidOf(20, 0) }],
       received: { 0: 40 },
+      // Onda F7b da fila fiscal (03/12/2026): serviço sem nota, concluído pela conferência física (PR-9), com a
+      // condição de pagamento combinada — é a ordem do "Gerar financeiro" (ESP-25, regra 5).
+      conferences: [
+        {
+          uuid: 'demo-conf-20-1',
+          at: '2026-11-18',
+          by: ANA,
+          note: 'Equipe trabalhou as 40 diárias previstas; apontamento conferido.',
+          items: [{ index: 0, quantity: 40, concluded: true }],
+        },
+      ],
+      payment: { condition: '15 dias após a conclusão', installments: installments([9600], '2026-12-03', 0), expenses: NO_EXPENSES },
     },
   },
   // Dado antigo (Completo de 27/11, ciência logo depois do pedido): parada na etapa Solicitação.
@@ -2612,6 +2635,8 @@ function purchaseOrderDetail(o: OrderedPurchase) {
       };
     }),
     stage_history: stageHistoryOf(o),
+    // Onda F7b da fila fiscal (03/12/2026): os títulos a pagar da Ordem (das notas e do "Gerar financeiro").
+    payables: FISCAL_PROTOTYPE ? demoPayablesOfOrder(uuidOf(o.n)) : [],
   };
 }
 
@@ -3404,6 +3429,106 @@ const purchaseOrderRoutes: MockRoute[] = [
         at: new Date().toISOString(),
         elapsed: '',
         justify: 'Rateio do custo ajustado pelo ordenador de despesas na aprovação.',
+      });
+      return { body: purchaseOrderDetail(o) };
+    },
+  },
+  // Onda F7b da fila fiscal (03/12/2026; ESP-25, regras 5 e 6): "Gerar financeiro" da Ordem recebida sem nota.
+  // `{ installments: [{ seq, due_date, value }], apportionment: [{ category_uuid, cost_center_uuid, value, percent,
+  // origin }], adjusted, author: { name } }`. O valor é o recebido da Ordem (não vem da tela); a regra é a mesma da
+  // tela (`payableFromPurchase`: um título só; com nota, o título nasce da nota), com a mesma frase.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/purchase-orders\/([^/]+)\/financial$/,
+    handler: ({ match, body }) => {
+      const o = byUuid(match[1]);
+      if (!FISCAL_PROTOTYPE || !o || !hasOrder(o)) return { status: 404, body: null };
+      const input = parseBody(body);
+      const view = purchaseOrderDetail(o);
+      const base = orderPayableBase({ items: view.items, installments: o.order.payment?.installments ?? [] }, defaultPayableDue(todayYmd()));
+      const installmentsIn = Array.isArray(input.installments)
+        ? input.installments.map((row: Record<string, unknown>, index: number) => ({
+            seq: index + 1,
+            due_date: String(row.due_date ?? ''),
+            value: Number(row.value) || 0,
+          }))
+        : base.installments;
+      const apportionment = Array.isArray(input.apportionment)
+        ? input.apportionment.map((row: Record<string, unknown>) => ({
+            category: demoApportionmentCategory(String(row.category_uuid ?? '')),
+            cost_center: demoManagementCenterOfFarm(String(row.cost_center_uuid ?? ''), o.farm.uuid),
+            value: Number(row.value) || 0,
+            percent: Number(row.percent) || 0,
+            origin: (row.origin === 'adjusted' ? 'adjusted' : 'document') as CommonApportionmentOrigin,
+          }))
+        : base.apportionment;
+      const provider = PROVIDERS[o.order.provider];
+      const by = String(input.author?.name ?? '').trim() || ME.name;
+      const now = new Date();
+      const two = (n: number) => String(n).padStart(2, '0');
+      const at = `${todayYmd()}T${two(now.getHours())}:${two(now.getMinutes())}:${two(now.getSeconds())}`;
+      const result = demoCreatePayable({
+        draft: {
+          origin: 'order',
+          order: { uuid: uuidOf(o.n), code: o.code, status: poStatus(o), invoices: (o.order.invoices ?? []).length },
+          provider_uuid: provider.uuid,
+          value: base.value,
+          stock: base.stock,
+          installments: installmentsIn,
+          apportionment,
+        },
+        provider_name: provider.name,
+        farm: { uuid: o.farm.uuid, name: o.farm.description },
+        description: o.description,
+        apportionment,
+        installments: installmentsIn,
+        adjusted: !!input.adjusted,
+        by,
+        at,
+      });
+      if ('error' in result) return { status: 422, body: null, asError: true, message: result.error };
+      o.movements.push({ status: poStatus(o), user: ME, at: entryNow(), elapsed: '', justify: `Financeiro gerado: título ${result.payable.code}.` });
+      return { body: result.payable };
+    },
+  },
+  // Onda F7b (03/12/2026): Operação por linha também na Ordem gerada pela Cotação (ESP-23, regra 2), como na avulsa.
+  // `{ item_uuid, operation_uuid }` (`null` = a da Ordem). Mesma regra e mesma frase da tela (`lineOperation.ts`); o
+  // produto tem de ser aceito pelo Tipo da nova Operação. O rateio da linha renasce dos padrões, salvo o ajustado.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/purchase-orders\/([^/]+)\/line-operation$/,
+    handler: ({ match, body }) => {
+      const o = byUuid(match[1]);
+      if (!FISCAL_PROTOTYPE || !o || !hasOrder(o)) return { status: 404, body: null };
+      const input = parseBody(body);
+      const index = poItemIndex(o, String(input.item_uuid ?? ''));
+      if (index < 0) return { status: 404, body: null };
+      const item = o.order.items[index];
+      const nextUuid = input.operation_uuid ? String(input.operation_uuid) : null;
+      const nextOperation = nextUuid ?? o.operation_uuid ?? null;
+      if (nextUuid && !demoOperationRef(nextUuid)) return { status: 422, body: null, asError: true, message: 'Operação não encontrada.' };
+      const texts = languageRequestPurchases.requestPurchase.form.prototype.purchaseOrder;
+      const problem = lineOperationProblem(
+        {
+          status: poStatus(o),
+          line: {
+            received_quantity: poReceived(o, index),
+            cancelled: poCancelled(o, index),
+            generates_financial: demoOperationGeneratesFinancial(poItemOperation(o, item)),
+          },
+        },
+        { generates_financial: demoOperationGeneratesFinancial(nextOperation) }
+      );
+      if (problem) return { status: 422, body: null, asError: true, message: lineOperationProblemText(problem, texts) };
+      const notAccepted = productNotAcceptedMessage([{ description: poItemName(item), operation_uuid: nextOperation }]);
+      if (notAccepted) return { status: 422, body: null, asError: true, message: notAccepted };
+      item.operation_uuid = nextUuid;
+      o.movements.push({
+        status: poStatus(o),
+        user: ME,
+        at: entryNow(),
+        elapsed: '',
+        justify: `Operação da linha ${index + 1} alterada para ${demoOperationRef(nextOperation)?.name ?? '—'}.`,
       });
       return { body: purchaseOrderDetail(o) };
     },

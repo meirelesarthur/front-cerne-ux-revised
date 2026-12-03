@@ -20,6 +20,8 @@
 
 import api from '@/services/api';
 
+import type { PayableRef } from '@/pages/Financeiro/ContasAPagar/prototype/payablesService';
+
 import type { AutoApprovalRule } from '../../Solicitacao/prototype/autoApprovalWindow';
 
 import type { StandaloneOrderPayload } from './standaloneOrder';
@@ -159,6 +161,11 @@ export interface PurchaseOrderEntity extends PurchaseOrderSummary {
   pending_invoice?: PendingInvoice | null;
   /** Leva 2 (02/12/2026): conferências físicas (chegada), que não mexem no saldo. */
   conferences?: PurchaseOrderConference[];
+  /**
+   * Onda F7b da fila fiscal (03/12/2026): os títulos a pagar da Ordem — os das notas vinculadas e o do "Gerar
+   * financeiro" (ordem sem nota). Um título só por documento.
+   */
+  payables?: (PayableRef & { label: string })[];
 }
 
 /** Nota com divergência de preço esperando a alçada. */
@@ -299,6 +306,18 @@ export function purchaseOrderCostLines(order: Pick<PurchaseOrderEntity, 'items' 
     apportionment: item.apportionment ?? [],
     adjusted: item.apportionment_adjusted ?? null,
   }));
+}
+
+/**
+ * Onda F7b da fila fiscal (03/12/2026): Operação da linha na Ordem gerada pela Cotação (como na avulsa).
+ * `operationUuid = null` volta à Operação da Ordem. Regra em `lineOperation.ts`.
+ */
+export async function setPurchaseOrderLineOperation(uuid: string, itemUuid: string, operationUuid: string | null): Promise<PurchaseOrderEntity> {
+  const { data } = await api.V2.post<{ data: PurchaseOrderEntity }>(`/prototype/purchase-orders/${uuid}/line-operation`, {
+    item_uuid: itemUuid,
+    operation_uuid: operationUuid,
+  });
+  return data.data;
 }
 
 export function cancelPurchaseOrderBalance(uuid: string, justify: string) {

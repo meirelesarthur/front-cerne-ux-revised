@@ -357,7 +357,26 @@ número; `*` = só o que falta.
 
 ### F7 — Compra até o pagamento: documentos recebidos, nota de entrada e custo no consumo
 
-- [ ] **Front:** onda F7 (pode ser fatiada: F7a documentos recebidos e nota de entrada; F7b título, requisição e fechamento sem nota).
+- [x] **Front:** onda F7 (03/12/2026, em duas entregas: F7a documentos recebidos e nota de entrada; F7b título,
+  requisição e fechamento sem nota). Entregue: **DFe Recebidas** e **nota de entrada por conferência** (F7a, ver o
+  registro abaixo); **Contas a Pagar** com a flag — lista por título (Em aberto, Pagos, Todos; busca; origem ligada) e
+  título em leitura (parcelas, parte de estoque à parte, C-18 em leitura com a conta da categoria, histórico); o título
+  nasce da nota confirmada (ou da alçada aprovada) e da Ordem, um só por documento, com a mesma recusa na tela e no
+  simulador; "Ver título a pagar" na nota lançada. **Ordem de compra:** "Gerar financeiro" na ordem recebida sem nota
+  (fornecedor, valor, parcelas e C-18 herdados e revisáveis; "Ver título"; títulos na aba Pagamento); Operação por linha
+  na Ordem gerada pela Cotação (mesma classe, total igual); botões pelas permissões. **Requisição / Saída:** centro de
+  custo verificado antes de gravar (C-16 com "Ir para o campo"), "Entra no custo nesta saída" com dica, a mesma recusa
+  no simulador. Contador em leitura em todas; a Faturista vincula a nota e não gera financeiro nem cria saída.
+  Aceites atendidos: ESP-18 aceites 2 a 5; ESP-19 aceites 1 a 8; ESP-34 aceites 3 e 6; ESP-25 aceites 3 e 4 (1, 2 e 5
+  conferidos: já atendidos pelas ondas de Suprimentos de 01 e 02/12); ESP-23 aceites 4 e 7 (1 a 3 e 5 conferidos: já
+  atendidos); ESP-30 aceites 1 (nota, "Gerar financeiro" e título) e 2; ESP-08 aceite 12; ESP-32 aceite 7. Parciais:
+  ESP-18 aceite 1 (menu, D-14); ESP-30 aceite 3 (a frase comum na nota e no "Gerar financeiro"; os formulários
+  financeiros de produção ainda têm a sua); H-08 (o tempo de tarefa não foi medido). Fora: ESP-34 aceites 1, 2, 4 e 5
+  (DRE e Custo de Produção; relatórios não são tocados); ESP-23 aceite 6 (PDF autenticado); captura, manifestação e
+  leitura do XML reais; apontamento. Flag desligada: conferida só pelo código. Premissas novas PF7-24, PF7-25, PF7-28 e
+  PF7-30 em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md), PF7-26, PF7-27 e PF7-29 em
+  [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) e PF7-31 em
+  [custo-no-consumo.md](custo-no-consumo.md) (doc novo).
 
 | | |
 |---|---|
@@ -439,3 +458,4 @@ número; `*` = só o que falta.
 | 03/12/2026 | (commit da onda F5 fiscal) | Onda F5 feita: caixa marcada com o que entrou, os aceites atendidos e o que ficou de fora; premissas novas PF5-1 a PF5-19, PF5-40 e PF5-41 em [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md), PF5-20 a PF5-29 em [mensagens-da-nota.md](mensagens-da-nota.md) (doc novo) e PF5-30 a PF5-39 em [regras-fiscais.md](regras-fiscais.md) (doc novo) |
 | 03/12/2026 | (commit da onda F6 fiscal) | Onda F6 feita: caixa marcada com o que entrou, os aceites atendidos, os parciais (ESP-12 aceite 6, ESP-07 aceite 1) e o que ficou de fora; premissas novas PF6-1 a PF6-12 em [nfe-emissao.md](nfe-emissao.md) (doc novo) |
 | 03/12/2026 | (commit da onda F7a fiscal) | F7a concluída (a caixa da F7 só é marcada com a F7b): DFe Recebidas e nota de entrada por conferência, "Vincular nota" da Ordem pelo mesmo motor, C-12 e C-17 no kit. Aceites: ESP-18 1 (parcial, D-14) e 2 a 5; ESP-19 1 a 5, 7 e 8 (6 na F7b, no título); ESP-34 6 (3 na F7b); ESP-23 4; ESP-30 1 e 2 na parte da nota; ESP-08 12. Fica para a F7b: Contas a Pagar com o título da nota, "Gerar financeiro" do serviço sem nota, Requisição / Saída com centro de custo, ESP-25, ESP-32 aceite 7. Premissas novas PF7-1 a PF7-17 em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) e PF7-18 a PF7-23 em [documentos-recebidos.md](documentos-recebidos.md) (docs novos) |
+| 03/12/2026 | (commit da onda F7b fiscal) | Onda F7 feita (caixa marcada com o resumo da F7a e da F7b): Contas a Pagar por título com o título nascido da nota e do "Gerar financeiro" (um só por documento), "Gerar financeiro" na Ordem recebida sem nota, Operação por linha na Ordem da Cotação, permissões da Ordem, Requisição / Saída com centro de custo obrigatório. Aceites atendidos, parciais (ESP-18 1, ESP-30 3, H-08) e fora (ESP-34 1, 2, 4 e 5; ESP-23 6). Premissas novas PF7-24 a PF7-31; doc novo [custo-no-consumo.md](custo-no-consumo.md) |

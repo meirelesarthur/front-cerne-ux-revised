@@ -157,6 +157,7 @@ import { ModuleNoteMessages } from './module-note-messages';
 import { ModuleTaxExceptions } from './module-tax-exceptions';
 import { ModuleNfeEmission } from './module-nfe-emission';
 import { ModuleReceivedDocuments } from './module-received-documents';
+import { ModulePayables } from './module-payables';
 import { ModulePackages } from './module-packages';
 import { ModuleParameterAnimals } from './module-parameter-animals';
 import { ModuleParameters } from './module-parameters';
@@ -418,6 +419,8 @@ export interface LanguageDate {
   nfeEmission: ModuleNfeEmission;
   /** Documentos recebidos e nota de entrada por conferência (T-12, T-13; ESP-18, ESP-19); onda F7a da fila fiscal (03/12/2026). */
   receivedDocuments: ModuleReceivedDocuments;
+  /** Contas a pagar: título nascido da nota e do "Gerar financeiro" (ESP-19, ESP-25); onda F7b da fila fiscal (03/12/2026). */
+  payables: ModulePayables;
   /** Módulo de Estágio Reprodutivo (CategoryMatrix — Cadastros Base / Pecuária) */
   categoryMatrix: ModuleCategoryMatrix;
   /** Módulo de Estados (State — Cadastros Base / Geografia) */
