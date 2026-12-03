@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `7dad959` · 1523 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `7a4a9c6` · 1526 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -12,8 +12,8 @@
 | `src/pages/Administrativo` | 93 | 97 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
 | `src/constants` | 63 | 57 | 0 |
+| `src/components/ui` | 73 | 3 | 0 |
 | `src/pages/Fiscal` | 42 | 34 | 0 |
-| `src/components/ui` | 71 | 3 | 0 |
 | `src/utils` | 62 | 2 | 0 |
 | `src/mocks` | 55 | 0 | 0 |
 | `docs/ux` | 50 | 0 | 0 |
@@ -31,9 +31,9 @@
 | `src/pages/Invoices` | 3 | 5 | 0 |
 | `src/pages/Planos` | 5 | 3 | 0 |
 | `src/components/GuidedTour` | 7 | 0 | 0 |
+| `src/styles` | 0 | 7 | 0 |
 | `src/components/Suprimentos` | 1 | 5 | 0 |
 | `src/pages/Onboarding` | 6 | 0 | 0 |
-| `src/styles` | 0 | 6 | 0 |
 | `src/pages/Integracoes` | 0 | 5 | 0 |
 | `scripts/ux-docs` | 4 | 0 | 0 |
 | `src/pages/Incomes` | 1 | 3 | 0 |
@@ -171,6 +171,8 @@
 - `src/components/ui/fiscalKit.test.ts`
 - `src/components/ui/fiscalKit.ts`
 - `src/components/ui/fiscalKitPieces.test.tsx`
+- `src/components/ui/fitColumns.test.ts`
+- `src/components/ui/fitColumns.ts`
 - `src/components/ui/listControl.ts`
 - `src/config/demoMode.ts`
 - `src/config/v2/fiscalPrototype.ts`
@@ -1264,3 +1266,5 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 8a6a64f feat(fiscal): onda F9 - assistente de implantacao fiscal e checklist da configuracao
 - c7ae726 docs(ux): regenera o mapa de mudancas com a onda F9
 - 7dad959 feat(fiscal): onda F10 - historico de alteracoes, perfis por funcao, parametrizacoes com vigencia e simulador, avisos do sino
+- 4dafd62 docs(ux): regenera o mapa de mudancas com a onda F10
+- 7a4a9c6 fix(fiscal): corrige telas estreitas, tutorial, envio de XML, fila de aprovacao e comparacao de perfis (rodada final)
