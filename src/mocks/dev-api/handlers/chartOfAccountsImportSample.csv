@@ -1,0 +1,340 @@
+Código;Conta;Natureza;Situação
+1;ATIVO;Devedora;Ativa
+1.1;Ativo circulante;Devedora;Ativa
+1.1.1;Disponibilidades;Devedora;Ativa
+1.1.1.01;Caixa e bancos;Devedora;Ativa
+1.1.1.01.001;Caixa;Devedora;Ativa
+1.1.1.01.002;Bancos conta movimento;Devedora;Ativa
+1.1.1.02;Aplicações de resgate imediato;Devedora;Ativa
+1.1.1.02.001;Poupança;Devedora;Ativa
+1.1.1.02.002;Aplicações financeiras de curto prazo;Devedora;Ativa
+1.1.2;Valores a receber;Devedora;Ativa
+1.1.2.01;Clientes;Devedora;Ativa
+1.1.2.01.001;Contas a receber de clientes;Devedora;Ativa
+1.1.2.01.002;Cooperativas e compradores da produção a receber;Devedora;Ativa
+1.1.2.02;Outros valores a receber;Devedora;Ativa
+1.1.2.02.001;Impostos a recuperar;Devedora;Ativa
+1.1.2.02.002;Indenizações de seguro a receber;Devedora;Ativa
+1.1.2.02.003;Outros créditos;Devedora;Ativa
+1.1.3;Estoques;Devedora;Ativa
+1.1.3.01;Insumos agrícolas;Devedora;Ativa
+1.1.3.01.001;Sementes e mudas;Devedora;Ativa
+1.1.3.01.002;Fertilizantes e corretivos;Devedora;Ativa
+1.1.3.01.003;Defensivos agrícolas;Devedora;Ativa
+1.1.3.01.004;Outros insumos;Devedora;Ativa
+1.1.3.02;Insumos pecuários;Devedora;Ativa
+1.1.3.02.001;Rações, sal mineral e suplementos;Devedora;Ativa
+1.1.3.02.002;Medicamentos e vacinas;Devedora;Ativa
+1.1.3.02.003;Sêmen e embriões;Devedora;Ativa
+1.1.3.03;Materiais de manutenção e consumo;Devedora;Ativa
+1.1.3.03.001;Combustíveis e lubrificantes;Devedora;Ativa
+1.1.3.03.002;Peças e materiais de manutenção;Devedora;Ativa
+1.1.3.03.003;Materiais de uso e consumo;Devedora;Ativa
+1.1.3.04;Produtos agrícolas;Devedora;Ativa
+1.1.3.04.001;Grãos;Devedora;Ativa
+1.1.3.04.002;Outros produtos colhidos;Devedora;Ativa
+1.1.3.04.003;Produtos em armazém de terceiros;Devedora;Ativa
+1.1.4;Adiantamentos e despesas antecipadas;Devedora;Ativa
+1.1.4.01;Adiantamentos concedidos;Devedora;Ativa
+1.1.4.01.001;Adiantamentos a fornecedores;Devedora;Ativa
+1.1.4.01.002;Adiantamentos a funcionários;Devedora;Ativa
+1.1.4.01.003;Outros adiantamentos concedidos;Devedora;Ativa
+1.1.4.02;Consórcios e despesas antecipadas;Devedora;Ativa
+1.1.4.02.001;Consórcios não contemplados;Devedora;Ativa
+1.1.4.02.002;Seguros a apropriar;Devedora;Ativa
+1.1.4.02.003;Arrendamentos pagos antecipadamente;Devedora;Ativa
+1.1.5;Rebanho para venda e lavouras em formação;Devedora;Ativa
+1.1.5.01;Rebanho para venda;Devedora;Ativa
+1.1.5.01.001;Bovinos de corte em recria e engorda;Devedora;Ativa
+1.1.5.01.002;Outros animais para venda;Devedora;Ativa
+1.1.5.02;Lavouras temporárias em formação;Devedora;Ativa
+1.1.5.02.001;Custos da safra em andamento;Devedora;Ativa
+1.2;Ativo não circulante;Devedora;Ativa
+1.2.1;Valores a receber a longo prazo;Devedora;Ativa
+1.2.1.01;Valores a receber a longo prazo;Devedora;Ativa
+1.2.1.01.001;Contas a receber a longo prazo;Devedora;Ativa
+1.2.2;Imobilizado;Devedora;Ativa
+1.2.2.01;Terras e benfeitorias;Devedora;Ativa
+1.2.2.01.001;Terras;Devedora;Ativa
+1.2.2.01.002;Construções e instalações;Devedora;Ativa
+1.2.2.01.003;Cercas, estradas e outras benfeitorias;Devedora;Ativa
+1.2.2.01.004;Sistemas de irrigação;Devedora;Ativa
+1.2.2.01.005;Pastagens formadas;Devedora;Ativa
+1.2.2.02;Máquinas, veículos e equipamentos;Devedora;Ativa
+1.2.2.02.001;Máquinas e implementos agrícolas;Devedora;Ativa
+1.2.2.02.002;Veículos;Devedora;Ativa
+1.2.2.02.003;Equipamentos e ferramentas;Devedora;Ativa
+1.2.2.02.004;Móveis e equipamentos de informática;Devedora;Ativa
+1.2.2.03;Culturas permanentes;Devedora;Ativa
+1.2.2.03.001;Culturas permanentes em formação;Devedora;Ativa
+1.2.2.03.002;Culturas permanentes em produção;Devedora;Ativa
+1.2.2.04;Imobilizado em andamento;Devedora;Ativa
+1.2.2.04.001;Obras e benfeitorias em andamento;Devedora;Ativa
+1.2.2.05;(-) Depreciação e exaustão acumuladas;Credora;Ativa
+1.2.2.05.001;(-) Depreciação acumulada de construções e benfeitorias;Credora;Ativa
+1.2.2.05.002;(-) Depreciação acumulada de máquinas, veículos e equipamentos;Credora;Ativa
+1.2.2.05.003;(-) Exaustão acumulada de culturas permanentes e pastagens;Credora;Ativa
+1.2.3;Investimentos;Devedora;Ativa
+1.2.3.01;Aplicações e participações;Devedora;Ativa
+1.2.3.01.001;Aplicações financeiras de longo prazo;Devedora;Ativa
+1.2.3.01.002;Ações e cotas;Devedora;Ativa
+1.2.3.01.003;Cotas de capital em cooperativas;Devedora;Ativa
+1.2.4;Rebanho de reprodução e de produção;Devedora;Ativa
+1.2.4.01;Rebanho de reprodução e de produção;Devedora;Ativa
+1.2.4.01.001;Matrizes e reprodutores de corte;Devedora;Ativa
+1.2.4.01.002;Rebanho leiteiro;Devedora;Ativa
+1.2.4.01.003;Rebanho de elite (PO e PC);Devedora;Ativa
+1.2.4.01.004;Animais de trabalho;Devedora;Ativa
+1.2.5;Intangível;Devedora;Ativa
+1.2.5.01;Intangível;Devedora;Ativa
+1.2.5.01.001;Softwares e licenças;Devedora;Ativa
+1.2.5.01.002;Outros intangíveis;Devedora;Ativa
+2;PASSIVO;Credora;Ativa
+2.1;Passivo circulante;Credora;Ativa
+2.1.1;Fornecedores;Credora;Ativa
+2.1.1.01;Fornecedores;Credora;Ativa
+2.1.1.01.001;Fornecedores a pagar;Credora;Ativa
+2.1.1.01.002;Cheques emitidos a compensar;Credora;Ativa
+2.1.1.01.003;Arrendamentos e parcerias a pagar;Credora;Ativa
+2.1.2;Impostos e taxas a pagar;Credora;Ativa
+2.1.2.01;Impostos e taxas a pagar;Credora;Ativa
+2.1.2.01.001;Impostos e taxas a pagar;Credora;Ativa
+2.1.2.01.002;Tributos sobre vendas a recolher;Credora;Ativa
+2.1.2.01.003;Tributos retidos a recolher;Credora;Ativa
+2.1.3;Salários e encargos a pagar;Credora;Ativa
+2.1.3.01;Salários e encargos a pagar;Credora;Ativa
+2.1.3.01.001;Salários a pagar;Credora;Ativa
+2.1.3.01.002;Encargos sociais a recolher;Credora;Ativa
+2.1.3.01.003;Pró-labore a pagar;Credora;Ativa
+2.1.4;Empréstimos e financiamentos;Credora;Ativa
+2.1.4.01;Crédito rural;Credora;Ativa
+2.1.4.01.001;Financiamentos de custeio;Credora;Ativa
+2.1.4.01.002;Financiamentos de comercialização;Credora;Ativa
+2.1.4.01.003;Financiamentos de investimento, parcelas do ano;Credora;Ativa
+2.1.4.02;Outros empréstimos e títulos;Credora;Ativa
+2.1.4.02.001;Financiamentos a pagar;Credora;Ativa
+2.1.4.02.002;Empréstimos a pagar;Credora;Ativa
+2.1.4.02.003;Cédulas de Produto Rural (CPR) a liquidar;Credora;Ativa
+2.1.4.02.004;Trocas de insumo por produto (barter) a liquidar;Credora;Ativa
+2.1.5;Adiantamentos recebidos;Credora;Ativa
+2.1.5.01;Adiantamentos recebidos;Credora;Ativa
+2.1.5.01.001;Adiantamentos de clientes;Credora;Ativa
+2.1.5.01.002;Vendas para entrega futura;Credora;Ativa
+2.1.5.01.003;Outros adiantamentos recebidos;Credora;Ativa
+2.1.6;Provisões;Credora;Ativa
+2.1.6.01;Provisões trabalhistas;Credora;Ativa
+2.1.6.01.001;Provisão de décimo terceiro salário;Credora;Ativa
+2.1.6.01.002;Provisão de férias;Credora;Ativa
+2.1.7;Outras obrigações;Credora;Ativa
+2.1.7.01;Outras contas a pagar;Credora;Ativa
+2.1.7.01.001;Contas a pagar diversas;Credora;Ativa
+2.1.7.01.002;Consórcios a pagar;Credora;Ativa
+2.1.7.01.003;Seguros a pagar;Credora;Ativa
+2.2;Passivo não circulante;Credora;Ativa
+2.2.1;Fornecedores a pagar a longo prazo;Credora;Ativa
+2.2.1.01;Fornecedores a pagar a longo prazo;Credora;Ativa
+2.2.1.01.001;Fornecedores a pagar a longo prazo;Credora;Ativa
+2.2.1.01.002;Compra de terras a pagar;Credora;Ativa
+2.2.2;Financiamentos a pagar a longo prazo;Credora;Ativa
+2.2.2.01;Crédito rural de longo prazo;Credora;Ativa
+2.2.2.01.001;Financiamentos de investimento;Credora;Ativa
+2.2.2.01.002;Financiamentos de máquinas, veículos e equipamentos;Credora;Ativa
+2.2.2.02;Outros empréstimos de longo prazo;Credora;Ativa
+2.2.2.02.001;Financiamentos a pagar a longo prazo;Credora;Ativa
+2.2.2.02.002;Empréstimos a pagar a longo prazo;Credora;Ativa
+2.3;Patrimônio líquido;Credora;Ativa
+2.3.1;Capital;Credora;Ativa
+2.3.1.01;Capital;Credora;Ativa
+2.3.1.01.001;Capital social;Credora;Ativa
+2.3.1.01.002;Capital do produtor rural;Credora;Ativa
+2.3.2;Reservas e ajustes;Credora;Ativa
+2.3.2.01;Reservas e ajustes;Credora;Ativa
+2.3.2.01.001;Reservas de lucros;Credora;Ativa
+2.3.2.01.002;Ajustes de avaliação patrimonial;Credora;Ativa
+2.3.3;Resultados acumulados;Credora;Ativa
+2.3.3.01;Lucros e prejuízos acumulados;Credora;Ativa
+2.3.3.01.001;Lucros acumulados;Credora;Ativa
+2.3.3.01.002;(-) Prejuízos acumulados;Devedora;Ativa
+2.3.3.02;(-) Retiradas e distribuições;Devedora;Ativa
+2.3.3.02.001;(-) Retiradas do produtor;Devedora;Ativa
+2.3.3.02.002;(-) Distribuição de lucros;Devedora;Ativa
+3;RECEITAS;Credora;Ativa
+3.1;Receita bruta;Credora;Ativa
+3.1.1;Receita da agricultura;Credora;Ativa
+3.1.1.01;Venda de produtos agrícolas;Credora;Ativa
+3.1.1.01.001;Venda de grãos;Credora;Ativa
+3.1.1.01.002;Venda de café;Credora;Ativa
+3.1.1.01.003;Venda de cana-de-açúcar;Credora;Ativa
+3.1.1.01.004;Venda de algodão;Credora;Ativa
+3.1.1.01.005;Venda de frutas e hortaliças;Credora;Ativa
+3.1.1.01.006;Venda de produtos florestais;Credora;Ativa
+3.1.1.01.007;Venda de sementes e mudas;Credora;Ativa
+3.1.1.01.008;Venda de outros produtos agrícolas;Credora;Ativa
+3.1.1.01.009;Venda de soja;Credora;Ativa
+3.1.1.01.010;Venda de milho;Credora;Ativa
+3.1.2;Receita da pecuária;Credora;Ativa
+3.1.2.01;Venda de animais;Credora;Ativa
+3.1.2.01.001;Venda de animais para abate;Credora;Ativa
+3.1.2.01.002;Venda de animais para recria e reprodução;Credora;Ativa
+3.1.2.02;Venda de produtos pecuários;Credora;Ativa
+3.1.2.02.001;Venda de leite;Credora;Ativa
+3.1.2.02.003;Venda de outros produtos pecuários;Credora;Ativa
+3.1.3;Outras receitas da atividade;Credora;Ativa
+3.1.3.01;Serviços, arrendamentos e aluguéis;Credora;Ativa
+3.1.3.01.001;Prestação de serviços com máquinas;Credora;Ativa
+3.1.3.01.002;Arrendamentos recebidos;Credora;Ativa
+3.1.3.01.003;Aluguéis recebidos;Credora;Ativa
+3.1.3.02;Revenda e outras receitas;Credora;Ativa
+3.1.3.02.001;Venda de insumos e nutrição animal;Credora;Ativa
+3.1.3.02.002;Sobras e bonificações de cooperativas;Credora;Ativa
+3.1.3.02.003;Outras receitas da atividade;Credora;Ativa
+3.2;Deduções da receita;Devedora;Ativa
+3.2.1;Devoluções, cancelamentos e descontos;Devedora;Ativa
+3.2.1.01;Devoluções, cancelamentos e descontos;Devedora;Ativa
+3.2.1.01.001;(-) Devoluções de vendas;Devedora;Ativa
+3.2.1.01.002;(-) Vendas canceladas;Devedora;Ativa
+3.2.1.01.003;(-) Descontos de classificação e abatimentos;Devedora;Ativa
+3.2.2;Impostos sobre vendas;Devedora;Ativa
+3.2.2.01;Impostos sobre vendas;Devedora;Ativa
+3.2.2.01.001;(-) Funrural;Devedora;Ativa
+3.2.2.01.002;(-) ICMS sobre vendas;Devedora;Ativa
+3.2.2.01.003;(-) PIS sobre vendas;Devedora;Ativa
+3.2.2.01.004;(-) Cofins sobre vendas;Devedora;Ativa
+3.2.2.01.005;(-) Simples Nacional;Devedora;Ativa
+3.3;Outras receitas;Credora;Ativa
+3.3.1;Venda de bens e indenizações;Credora;Ativa
+3.3.1.01;Venda de bens do imobilizado;Credora;Ativa
+3.3.1.01.001;Venda de máquinas e implementos;Credora;Ativa
+3.3.1.01.002;Venda de equipamentos;Credora;Ativa
+3.3.1.01.003;Venda de veículos;Credora;Ativa
+3.3.1.01.004;Venda de outros bens;Credora;Ativa
+3.3.1.02;Indenizações e recuperações;Credora;Ativa
+3.3.1.02.001;Indenizações de seguros;Credora;Ativa
+3.3.1.02.002;Recuperação de despesas;Credora;Ativa
+3.4;Receitas financeiras;Credora;Ativa
+3.4.1;Receitas financeiras;Credora;Ativa
+3.4.1.01;Receitas financeiras;Credora;Ativa
+3.4.1.01.001;Juros recebidos;Credora;Ativa
+3.4.1.01.002;Rendimentos de aplicações financeiras;Credora;Ativa
+3.4.1.01.003;Descontos obtidos;Credora;Ativa
+3.4.1.01.004;Variações monetárias e cambiais ativas;Credora;Ativa
+4;CUSTOS E DESPESAS;Devedora;Ativa
+4.1;Custos de produção;Devedora;Ativa
+4.1.1;Custos da agricultura;Devedora;Ativa
+4.1.1.01;Insumos agrícolas;Devedora;Ativa
+4.1.1.01.001;Sementes e mudas;Devedora;Ativa
+4.1.1.01.002;Fertilizantes e corretivos;Devedora;Ativa
+4.1.1.01.003;Defensivos agrícolas;Devedora;Ativa
+4.1.1.01.004;Outros insumos agrícolas;Devedora;Ativa
+4.1.1.02;Operações e serviços agrícolas;Devedora;Ativa
+4.1.1.02.001;Serviços de preparo, plantio e tratos culturais;Devedora;Ativa
+4.1.1.02.002;Serviços de colheita;Devedora;Ativa
+4.1.1.02.003;Pulverização aérea e serviços especializados;Devedora;Ativa
+4.1.1.02.004;Fretes da produção;Devedora;Ativa
+4.1.1.02.005;Secagem, beneficiamento e armazenagem;Devedora;Ativa
+4.1.1.02.006;Irrigação;Devedora;Ativa
+4.1.2;Custos da pecuária;Devedora;Ativa
+4.1.2.01;Nutrição e sanidade;Devedora;Ativa
+4.1.2.01.001;Nutrição animal;Devedora;Ativa
+4.1.2.01.002;Medicamentos e vacinas;Devedora;Ativa
+4.1.2.01.003;Serviços veterinários;Devedora;Ativa
+4.1.2.02;Reprodução e manejo;Devedora;Ativa
+4.1.2.02.001;Inseminação artificial, sêmen e embriões;Devedora;Ativa
+4.1.2.02.003;Manutenção de pastagens;Devedora;Ativa
+4.1.2.02.004;Outros custos da pecuária;Devedora;Ativa
+4.1.3;Custos comuns da produção;Devedora;Ativa
+4.1.3.01;Mão de obra da produção;Devedora;Ativa
+4.1.3.01.001;Salários da produção;Devedora;Ativa
+4.1.3.01.002;Encargos sociais da produção;Devedora;Ativa
+4.1.3.01.003;Férias e décimo terceiro da produção;Devedora;Ativa
+4.1.3.01.004;Mão de obra temporária e avulsa;Devedora;Ativa
+4.1.3.02;Máquinas, veículos e instalações;Devedora;Ativa
+4.1.3.02.001;Diesel e lubrificantes da frota;Devedora;Ativa
+4.1.3.02.002;Manutenção de máquinas e implementos;Devedora;Ativa
+4.1.3.02.003;Manutenção de veículos;Devedora;Ativa
+4.1.3.02.004;Manutenção de construções e benfeitorias;Devedora;Ativa
+4.1.3.02.005;Locação de máquinas e equipamentos;Devedora;Ativa
+4.1.3.02.006;Ferramentas;Devedora;Ativa
+4.1.3.02.007;Energia elétrica;Devedora;Ativa
+4.1.3.03;Terra, assistência técnica e seguro;Devedora;Ativa
+4.1.3.03.001;Arrendamento de terras;Devedora;Ativa
+4.1.3.03.002;Parceria agrícola e pecuária;Devedora;Ativa
+4.1.3.03.003;Assistência técnica e consultoria;Devedora;Ativa
+4.1.3.03.004;Análises de solo e de qualidade;Devedora;Ativa
+4.1.3.03.005;Seguro das lavouras;Devedora;Ativa
+4.1.3.04;Outros custos;Devedora;Ativa
+4.1.3.04.001;Outros custos diretos;Devedora;Ativa
+4.1.3.04.002;Outros custos indiretos;Devedora;Ativa
+4.1.4;Depreciação e exaustão;Devedora;Ativa
+4.1.4.01;Depreciação e exaustão;Devedora;Ativa
+4.1.4.01.001;Depreciação de máquinas, veículos e equipamentos;Devedora;Ativa
+4.1.4.01.002;Depreciação de construções e benfeitorias;Devedora;Ativa
+4.1.4.01.003;Exaustão de culturas permanentes e pastagens;Devedora;Ativa
+4.1.4.01.004;Depreciação de animais de reprodução e de trabalho;Devedora;Ativa
+4.1.4.01.005;Outras depreciações;Devedora;Ativa
+4.1.5;Custo das vendas;Devedora;Ativa
+4.1.5.01;Custo das vendas;Devedora;Ativa
+4.1.5.01.001;Custo dos produtos agrícolas vendidos;Devedora;Ativa
+4.1.5.01.002;Custo dos animais vendidos;Devedora;Ativa
+4.1.5.01.003;Custo dos insumos revendidos;Devedora;Ativa
+4.2;Despesas;Devedora;Ativa
+4.2.1;Despesas com pessoal;Devedora;Ativa
+4.2.1.01;Pessoal administrativo;Devedora;Ativa
+4.2.1.01.001;Pró-labore;Devedora;Ativa
+4.2.1.01.002;Salários administrativos;Devedora;Ativa
+4.2.1.01.003;Encargos sociais administrativos;Devedora;Ativa
+4.2.1.01.004;Férias e décimo terceiro administrativos;Devedora;Ativa
+4.2.1.02;Outras despesas com pessoal;Devedora;Ativa
+4.2.1.02.001;Rescisões trabalhistas;Devedora;Ativa
+4.2.1.02.002;Planos de saúde e seguros de vida;Devedora;Ativa
+4.2.1.02.003;Alimentação;Devedora;Ativa
+4.2.1.02.004;Uniformes e equipamentos de proteção;Devedora;Ativa
+4.2.1.02.005;Cursos e treinamentos;Devedora;Ativa
+4.2.2;Despesas administrativas;Devedora;Ativa
+4.2.2.01;Serviços e utilidades;Devedora;Ativa
+4.2.2.01.001;Honorários contábeis;Devedora;Ativa
+4.2.2.01.002;Honorários advocatícios;Devedora;Ativa
+4.2.2.01.003;Mensalidades de software e sistemas de gestão;Devedora;Ativa
+4.2.2.01.004;Telefonia, internet e rastreamento;Devedora;Ativa
+4.2.2.01.005;Alarmes e monitoramento;Devedora;Ativa
+4.2.2.01.006;Aluguéis;Devedora;Ativa
+4.2.2.02;Materiais e despesas gerais;Devedora;Ativa
+4.2.2.02.001;Material de uso e consumo;Devedora;Ativa
+4.2.2.02.002;Material de higiene e limpeza;Devedora;Ativa
+4.2.2.02.003;Fretes e correios;Devedora;Ativa
+4.2.2.02.004;Registros e cartórios;Devedora;Ativa
+4.2.2.02.005;Entidades e associações;Devedora;Ativa
+4.2.2.02.006;Contribuição sindical;Devedora;Ativa
+4.2.2.02.007;Seguros de bens;Devedora;Ativa
+4.2.2.02.008;Outras despesas;Devedora;Ativa
+4.2.3;Despesas comerciais;Devedora;Ativa
+4.2.3.01;Despesas com vendas;Devedora;Ativa
+4.2.3.01.001;Fretes sobre vendas;Devedora;Ativa
+4.2.3.01.002;Comissões e corretagens;Devedora;Ativa
+4.2.3.01.003;Feiras e exposições;Devedora;Ativa
+4.2.3.01.004;Publicidade e propaganda;Devedora;Ativa
+4.2.4;Despesas tributárias;Devedora;Ativa
+4.2.4.01;Impostos e taxas;Devedora;Ativa
+4.2.4.01.001;ITR - Imposto Territorial Rural;Devedora;Ativa
+4.2.4.01.002;IPTU;Devedora;Ativa
+4.2.4.01.003;IPVA e licenciamento;Devedora;Ativa
+4.2.4.01.004;ISS - Imposto sobre Serviços;Devedora;Ativa
+4.2.4.01.005;IRRF;Devedora;Ativa
+4.2.4.01.006;Outras taxas e impostos;Devedora;Ativa
+4.2.5;Despesas financeiras;Devedora;Ativa
+4.2.5.01;Despesas financeiras;Devedora;Ativa
+4.2.5.01.001;Juros pagos;Devedora;Ativa
+4.2.5.01.002;Despesas bancárias;Devedora;Ativa
+4.2.5.01.003;IOF - Imposto sobre Operações Financeiras;Devedora;Ativa
+4.2.5.01.004;Variações monetárias e cambiais passivas;Devedora;Ativa
+4.2.5.01.005;Descontos concedidos;Devedora;Ativa
+4.2.6;Outras despesas e perdas;Devedora;Ativa
+4.2.6.01;Perdas da atividade;Devedora;Ativa
+4.2.6.01.001;Perdas de rebanho;Devedora;Ativa
+4.2.6.01.002;Perdas de lavoura e de produtos armazenados;Devedora;Ativa
+4.2.6.02;Outras despesas eventuais;Devedora;Ativa
+4.2.6.02.001;Valor de bens vendidos ou baixados;Devedora;Ativa
+4.2.6.02.002;Outras despesas não recorrentes;Devedora;Ativa
+4.2.7;Impostos sobre o resultado;Devedora;Ativa
+4.2.7.01;Impostos sobre o resultado;Devedora;Ativa
+4.2.7.01.001;Imposto de renda da pessoa física (IRPF);Devedora;Ativa

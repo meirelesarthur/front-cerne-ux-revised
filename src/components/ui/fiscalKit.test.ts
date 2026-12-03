@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { completenessOf, confirmationLevel, impactIsEmpty, REINFORCED_ACTIONS, VALUE_ORIGINS } from './fiscalKit';
 
 describe('C-05 confirmação proporcional (ESP-01, regra 4)', () => {
-  it('reforçada só nas seis ações críticas', () => {
-    expect(REINFORCED_ACTIONS).toHaveLength(6);
+  it('reforçada só nas sete ações críticas (a importação que exclui contas entrou na F3)', () => {
+    expect(REINFORCED_ACTIONS).toHaveLength(7);
+    expect(confirmationLevel('import_deleting_accounts')).toBe('reinforced');
     REINFORCED_ACTIONS.forEach((action) => expect(confirmationLevel(action)).toBe('reinforced'));
   });
 

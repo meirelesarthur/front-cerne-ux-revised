@@ -162,6 +162,7 @@ import { languageServiceTypes } from './languageServiceTypes';
 import { languageFiscalOperations } from './languageFiscalOperations';
 import { languageFiscalKit } from './languageFiscalKit';
 import { languageManagementStructure } from './languageManagementStructure';
+import { languageChartOfAccounts } from './languageChartOfAccounts';
 import { languagePackages } from './languagePackages';
 import { languageParameterAnimal } from './languageParameterAnimal';
 import { languageParameters } from './languageParameters';
@@ -399,6 +400,7 @@ export const languageEsEs: Pick<LanguagesDate, 'ES'> = {
     },
     fiscalKit: languageFiscalKit,
     managementStructure: languageManagementStructure,
+    chartOfAccounts: languageChartOfAccounts,
     categoryMatrix: {
       ...languageCategoryMatrix,
     },

@@ -4,8 +4,9 @@
 // regra 2). Nunca é só um campo desabilitado. Nasceu do `ParameterNotice` das parametrizações de compra, que
 // passou a usar esta peça (mesmo visual, tons `warn` e `ok`). Portável.
 //
-// Estados: normal (`warn`), caminho liberado (`ok`), com ação (link interno, nova aba ou clique), estreito
-// (motivo e ação empilham). Sem foco próprio: o foco é o da ação.
+// Estados: normal (`warn`), caminho liberado (`ok`), com ação (link interno, nova aba ou clique), com segunda
+// ação (F3: "Criar à mão" e "Dispensar"), estreito (motivo e ação empilham). Sem foco próprio: o foco é o da
+// ação.
 
 import type { ReactNode } from 'react';
 
@@ -32,6 +33,8 @@ export interface BlockNoticeProps {
   nextStep?: ReactNode;
   /** Botão para o caminho certo (ex.: "Ver tipo de operação"). */
   action?: BlockNoticeAction;
+  /** Segunda ação, depois da principal (ex.: "Dispensar" no aviso do catálogo do plano de contas, F3). */
+  secondaryAction?: BlockNoticeAction;
   /** `warn` (bloqueio, padrão) ou `ok` (o caminho segue). */
   tone?: 'warn' | 'ok';
   /** Conteúdo livre no lugar de motivo + próximo passo (uso do `ParameterNotice`). */
@@ -75,7 +78,7 @@ function ActionLink({ action }: { action: BlockNoticeAction }) {
   );
 }
 
-export function BlockNotice({ reason, nextStep, action, tone = 'warn', children, mt = 4 }: BlockNoticeProps) {
+export function BlockNotice({ reason, nextStep, action, secondaryAction, tone = 'warn', children, mt = 4 }: BlockNoticeProps) {
   const warn = tone === 'warn';
   return (
     <Box
@@ -109,7 +112,12 @@ export function BlockNotice({ reason, nextStep, action, tone = 'warn', children,
               </Text>
             )}
           </Box>
-          {action && <ActionLink action={action} />}
+          {(action || secondaryAction) && (
+            <Flex align="center" gap={4} flexShrink={0}>
+              {action && <ActionLink action={action} />}
+              {secondaryAction && <ActionLink action={secondaryAction} />}
+            </Flex>
+          )}
         </Flex>
       )}
     </Box>

@@ -33,4 +33,11 @@ describe('usuários de demonstração por perfil (base da ESP-05)', () => {
   it('Responsável fiscal: o catálogo inteiro', () => {
     expect(permissionsForProfile('responsavel_fiscal', catalog)).toHaveLength(catalog.length);
   });
+
+  it('Gestora da plataforma (F3): papel Gestor_Plataf e o catálogo inteiro', () => {
+    const profile = demoProfileByEmail('gestor.plataforma@cerne-demo.test');
+    expect(profile?.key).toBe('gestor_plataforma');
+    expect(profile?.role).toBe('Gestor_Plataf');
+    expect(permissionsForProfile('gestor_plataforma', catalog)).toHaveLength(catalog.length);
+  });
 });

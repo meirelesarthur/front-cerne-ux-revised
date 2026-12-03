@@ -147,6 +147,7 @@ import { ModuleServiceTypes } from './module-service-types';
 import { ModuleFiscalOperations } from './module-fiscal-operations';
 import { ModuleFiscalKit } from './module-fiscal-kit';
 import { ModuleManagementStructure } from './module-management-structure';
+import { ModuleChartOfAccounts } from './module-chart-of-accounts';
 import { ModulePackages } from './module-packages';
 import { ModuleParameterAnimals } from './module-parameter-animals';
 import { ModuleParameters } from './module-parameters';
@@ -390,6 +391,8 @@ export interface LanguageDate {
   fiscalKit: ModuleFiscalKit;
   /** Estrutura gerencial: Categorias Financeiras e Centros de Custo; onda F2 da fila fiscal (02/12/2026). */
   managementStructure: ModuleManagementStructure;
+  /** Plano de contas do contratante e catálogo da plataforma; onda F3 da fila fiscal (02/12/2026). */
+  chartOfAccounts: ModuleChartOfAccounts;
   /** Módulo de Estágio Reprodutivo (CategoryMatrix — Cadastros Base / Pecuária) */
   categoryMatrix: ModuleCategoryMatrix;
   /** Módulo de Estados (State — Cadastros Base / Geografia) */

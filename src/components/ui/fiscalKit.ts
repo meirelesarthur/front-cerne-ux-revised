@@ -26,14 +26,19 @@ export const VALUE_ORIGINS: readonly FiscalValueOrigin[] = ['package', 'operatio
 /** Etiquetas que só o rateio usa (C-18). */
 export const APPORTIONMENT_VALUE_ORIGINS: readonly ApportionmentValueOrigin[] = ['service', 'provider', 'category', 'adjusted'];
 
-/** C-05: ações críticas que pedem confirmação REFORÇADA (resumo + ciência explícita). ESP-01, regra 4. */
+/**
+ * C-05: ações críticas que pedem confirmação REFORÇADA (resumo + ciência explícita). ESP-01, regra 4; a
+ * importação do plano de contas que exclui contas entrou na onda F3 (ESP-32, regra 18 e aceite 8; premissa
+ * PF3-7 em `docs/ux/funcionalidades/plano-de-contas.md`).
+ */
 export type ReinforcedAction =
   | 'cancel_invoice'
   | 'void_numbering'
   | 'activate_production'
   | 'change_regime'
   | 'change_environment'
-  | 'clear_product_classification';
+  | 'clear_product_classification'
+  | 'import_deleting_accounts';
 
 export const REINFORCED_ACTIONS: readonly ReinforcedAction[] = [
   'cancel_invoice',
@@ -42,6 +47,7 @@ export const REINFORCED_ACTIONS: readonly ReinforcedAction[] = [
   'change_regime',
   'change_environment',
   'clear_product_classification',
+  'import_deleting_accounts',
 ];
 
 export type ConfirmationLevel = 'simple' | 'reinforced';

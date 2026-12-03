@@ -6,7 +6,8 @@
 // da tela. Uma peça só para todas as telas de configuração (categorias e centros na F2; produto e emissor na
 // F4; Operação, mensagem e exceção na F5). Portável.
 //
-// Composição: `CustomDialog` + `ImpactPanel` + `EffectiveDateField` + `Textarea`. Estados: normal, erro no
+// Composição: `CustomDialog` + `BlockNotice` (aviso opcional, F3) + `ImpactPanel` + `EffectiveDateField` +
+// `Textarea`. Estados: normal, com aviso (ex.: a conta do catálogo deixa de receber as atualizações), erro no
 // motivo, erro na vigência, salvando, impacto carregando.
 
 import { useEffect, useState } from 'react';
@@ -22,6 +23,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { type ChangeArea, effectiveFromProblem, reasonRequired } from '@/utils/changeLogRules';
 import { todayYmd } from '@/utils/fiscalCodeRules';
 
+import { BlockNotice } from './BlockNotice';
 import { EffectiveDateField } from './EffectiveDateField';
 import { type ImpactItem, ImpactPanel } from './ImpactPanel';
 
@@ -36,6 +38,8 @@ export interface ChangeSaveDialogProps {
   impact: ImpactItem[];
   impactLoading?: boolean;
   notify?: string[];
+  /** Aviso antes de gravar (ex.: a conta deixa de receber as atualizações do catálogo; ESP-32, regra 5). */
+  warning?: string;
   /** Devolve a recusa do servidor (ou `null` quando gravou). */
   onConfirm: (input: { reason: string | null; effective_from: string }) => Promise<string | null>;
 }
@@ -50,6 +54,7 @@ export function ChangeSaveDialog({
   impact,
   impactLoading,
   notify,
+  warning,
   onConfirm,
 }: ChangeSaveDialogProps) {
   const { languageGB } = useLanguage();
@@ -107,6 +112,7 @@ export function ChangeSaveDialog({
       }
     >
       <Stack gap={5}>
+        {warning && <BlockNotice reason={warning} mt={0} />}
         <ImpactPanel items={impact} notify={notify} loading={impactLoading} />
         <EffectiveDateField name="effective_from" value={effectiveFrom} onChange={setEffectiveFrom} today={today} error={dateError} />
         <Textarea

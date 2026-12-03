@@ -1,10 +1,11 @@
 # Kit fiscal, catálogos, registro de alterações, glossário e usuários por perfil (onda F1)
 
-Atualizado em 02/12/2026 · Status: feito (peças do kit, portáveis) + protótipo (não portar: flag, mocks, serviços e
+Atualizado em 03/12/2026 · Status: feito (peças do kit, portáveis) + protótipo (não portar: flag, mocks, serviços e
 usuários de demonstração)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
-C-18 e o diálogo de gravação), [rateio-unico.md](rateio-unico.md),
+C-18 e o diálogo de gravação; a F3, o aviso do diálogo, a segunda ação da C-16 e a importação na C-05 reforçada),
+[plano-de-contas.md](plano-de-contas.md), [rateio-unico.md](rateio-unico.md),
 [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (exportar, glossário, modo leitura),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (busca de itens pelo tipo de
 produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md)
@@ -35,7 +36,8 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   vigência ("Vale a partir de" ou "Passa a valer em") e motivo; só leitura (o histórico só se acrescenta).
 - **C-05 `ProportionalConfirmDialog`** (sobre o `CustomDialog`): simples para o reversível; reforçada (resumo + "Li o
   resumo e quero continuar.") só em cancelar nota, inutilizar numeração, ativar produção, trocar regime ou ambiente do
-  emissor e apagar a classificação fiscal do produto (regra 4; `confirmationLevel`).
+  emissor, apagar a classificação fiscal do produto (regra 4; `confirmationLevel`) e, desde a F3, importar o plano de
+  contas excluindo contas (ESP-32, regra 18; premissa PF3-7, decisão do dono em aberto).
 - **C-07 = `HintIcon`** (já existia): ajuda em até 3 linhas, "o que é, quando usar, o que acontece se mudar" (regra 3).
 - **C-08 `GuidedEmptyState`:** lista de configuração vazia diz em uma linha o que guarda e oferece "Usar modelo" ou
   "Criar a partir de modelo"; sem permissão, a ação fica desabilitada com o motivo na dica (ESP-05, regra 7).
@@ -46,7 +48,8 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
 - **C-15 `EffectiveDateField`:** "Vale a partir de" com "Agora" (hoje) ou uma data; data passada é recusada no campo; a
   dica diz que notas emitidas não mudam (ESP-04, regra 3).
 - **C-16 `BlockNotice`:** motivo, próximo passo e o botão para o caminho certo; nunca só um campo desabilitado (regra
-  2). Nasceu do `ParameterNotice`, que agora a usa.
+  2). Nasceu do `ParameterNotice`, que agora a usa. Desde a F3, aceita uma segunda ação ao lado da principal
+  (`secondaryAction`; ex.: "Criar à mão" e "Dispensar" no aviso da conta do catálogo que não coube).
 - **C-18 `CostApportionment`** (onda F2, 02/12/2026): rateio por categoria e centro, valor e percentual (um calcula o
   outro), conta e "Custeio / Investimento" da categoria em leitura, centros ligados primeiro, origem por linha (C-01),
   total e diferença à vista, a mesma regra de fechamento em todas as telas (`utils/apportionmentRules.ts`); leitura para
@@ -55,7 +58,9 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   "Rateio padrão da categoria" e "Ajustado" (`APPORTIONMENT_VALUE_ORIGINS`), só nas linhas da C-18.
 - **Gravação de configuração `ChangeSaveDialog`** (onda F2): impacto (C-03), vigência (C-15) e motivo num diálogo só,
   com o motivo obrigatório em parâmetro fiscal (`reasonRequired`) e a recusa do servidor no campo certo. Usado por
-  categorias e centros (F2); servirá a produto e emissor (F4) e a Operação, mensagem e exceção (F5).
+  categorias e centros (F2) e pelo plano de contas (F3); servirá a produto e emissor (F4) e a Operação, mensagem e
+  exceção (F5). Desde a F3, mostra um aviso antes do impacto (`warning`, pela C-16; ex.: a conta do catálogo deixa de
+  receber as atualizações).
 - **`ViewField`/`DetailGrid` com `hint`** (onda F2, aditivo): ajuda (C-07) ao lado do rótulo nos campos em leitura.
 - As demais peças nascem no kit na onda que as usa: C-09 (F4), C-11 (F5), C-06 (F6), C-12 (F7), C-17 (F8), C-13 (F10).
 
@@ -101,7 +106,8 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   `responsavel.fiscal@cerne-demo.test` (Helena Prado, Responsável fiscal: tudo liberado),
   `faturista@cerne-demo.test` (Caio Nunes, Faturista: consulta tudo e opera os documentos fiscais; não altera Operações,
   regras fiscais nem emissores) e `contador@cerne-demo.test` (Sérgio Bastos, Contador: só ver, relatórios e arquivos).
-  Outro e-mail = o usuário de dev de sempre, com todas as permissões.
+  Desde a F3, `gestor.plataforma@cerne-demo.test` (Renata Lobo, papel `Gestor_Plataf`: mantém o catálogo do plano de
+  contas). Outro e-mail = o usuário de dev de sempre, com todas as permissões.
 - Quem só consulta abre a Operação em modo leitura, sem "Salvar" (critério geral 5).
 
 **Alta fidelidade (decisão do dono, 02/12/2026)**
@@ -164,6 +170,12 @@ e-mail escolhe o perfil; o perfil fica guardado com a sessão e sai no logout), 
 `src/utils/apportionmentRules.ts`. Telas que usam: [rateio-unico.md](rateio-unico.md),
 [categorias-financeiras.md](categorias-financeiras.md), [centro-de-custo.md](centro-de-custo.md).
 
+**Onda F3 (03/12/2026):** `fiscalKit.ts` (`import_deleting_accounts` em `REINFORCED_ACTIONS`, agora sete) e o teste;
+`ProportionalConfirmDialog.tsx` (só o comentário); `ChangeSaveDialog.tsx` (`warning` opcional); `BlockNotice.tsx`
+(`secondaryAction` opcional). Todas aditivas: quem não passa as props novas continua igual. Telas que usam:
+[plano-de-contas.md](plano-de-contas.md), [catalogo-plano-de-contas.md](catalogo-plano-de-contas.md). Usuário de
+demonstração novo (não portar): `gestor.plataforma@cerne-demo.test` (Renata Lobo, papel `Gestor_Plataf`).
+
 **Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
@@ -197,6 +209,8 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
 
 - [x] **Front (F2):** C-03, C-04 e C-15 (pelo `ChangeSaveDialog`) ao salvar categorias e centros; C-08 nos centros da
   fazenda sem centro; C-18 nasceu no kit (02/12/2026).
+- [x] **Front (F3):** `ChangeSaveDialog` com aviso e C-04 no plano de contas; C-05 reforçada na importação que exclui
+  contas; C-16 com segunda ação no aviso do catálogo (03/12/2026).
 - [ ] **Front (F4 em diante):** usar as peças nas telas de cada onda — `ChangeSaveDialog` ao salvar parâmetro fiscal (F4:
   produto e emissor; F5: Operação, mensagem e exceção), C-02 nos campos de código (F4, F5), C-10 nas listas (F4, F5),
   C-14 na tributação (F5), C-05 nas ações críticas (F4, F6), C-08 nas listas de configuração vazias.
@@ -209,8 +223,8 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
 - [ ] **Produto (UT-05, F10):** mapa tarefa → permissões dos perfis-modelo (os de demonstração são provisórios, PF1-2).
 - [ ] **Especialista fiscal:** conferir os CEST e as descrições resumidas; a lista inicial de tipos de produto aceitos.
 
-**Pendências de decisão:** as premissas PF1-1 a PF1-10 acima (revisáveis); D-14 (lugar do glossário numa central de
-configurações).
+**Pendências de decisão:** as premissas PF1-1 a PF1-10 acima (revisáveis); PF3-7 (a importação na lista fechada da C-05
+reforçada, em [plano-de-contas.md](plano-de-contas.md)); D-14 (lugar do glossário numa central de configurações).
 
 ## Registro de edições
 
@@ -218,3 +232,4 @@ configurações).
 |---|---|---|
 | 02/12/2026 | (commit da onda F1 fiscal) | Doc novo: flag `FISCAL_PROTOTYPE`, peças C-01 a C-16 do kit (as da F1), catálogos fiscais de demonstração, registro de alterações, glossário "O que significa?", usuários de demonstração por perfil, fim da limpeza de alta fidelidade e premissas PF1-1 a PF1-10 |
 | 02/12/2026 | (commit da onda F2 fiscal) | C-18 `CostApportionment` e `ChangeSaveDialog` no kit; C-01 com as origens do rateio (PF2-1); `hint` no `ViewField`/`DetailGrid`; caixa da F2 marcada em "A fazer" |
+| 03/12/2026 | (commit da onda F3 fiscal) | C-05 reforçada também na importação que exclui contas (PF3-7); `ChangeSaveDialog` com `warning`; C-16 com `secondaryAction`; usuário de demonstração do gestor da plataforma; caixa da F3 marcada em "A fazer" |

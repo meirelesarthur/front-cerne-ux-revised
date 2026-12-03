@@ -1,6 +1,6 @@
 # Fiscal — fila de produção do protótipo (ondas F1 a F10)
 
-Atualizado em 02/12/2026 · Status: proposta
+Atualizado em 03/12/2026 · Status: proposta
 
 Relacionados: [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md),
@@ -236,7 +236,21 @@ número; `*` = só o que falta.
 
 ### F3 — Plano de contas do contratante e catálogo da plataforma
 
-- [ ] **Front:** onda F3.
+- [x] **Front:** onda F3 (03/12/2026; detalhe em [plano-de-contas.md](plano-de-contas.md) e
+  [catalogo-plano-de-contas.md](catalogo-plano-de-contas.md)). Entregue: **Plano de Contas** — lista com "Padrão
+  Cerne" e "Personalizada", filtro de origem, categorias ligadas; detalhe em leitura com Dados ("No catálogo: …"),
+  Categorias ligadas, Onde é usada e Histórico (com as atualizações do catálogo); edição com o aviso de que a conta do
+  catálogo deixa de receber as atualizações (`ChangeSaveDialog` ganhou `warning`); "Voltar ao padrão" com a diferença;
+  conta nova debaixo do grupo com código e classe do sistema; conta em uso só desativa; importação com modelo, prévia e
+  confirmação reforçada quando exclui (C-05 ganhou a ação, PF3-7); aviso da conta nova do catálogo que não coube, com
+  "Criar à mão" e "Dispensar" (`BlockNotice` ganhou a segunda ação); modo leitura com o Contador. **Catálogo do plano
+  de contas** — item novo em Configurações só para o gestor da plataforma (`Gestor_Plataf`): contas com o rascunho
+  destacado e a situação nas empresas, conta nova, edição e retirada no rascunho, prévia do alcance por empresa,
+  publicar com nota, descartar e histórico de publicações. As categorias da F2 passam a ler as contas do plano inteiro
+  (fonte única). Aceites atendidos: ESP-32 aceites 1 a 6, 8, 9 e 10 (o 7 é da F7); critérios de UX da T-30 e da T-31;
+  regra 17 (lugar no menu) parcial: o plano fica em Fiscais e o catálogo em Configurações até a D-14. Fora: campo
+  "tipo" da conta (PF3-2) e ligação categoria × conta no catálogo (PF3-6). Flag desligada: conferida pelo código.
+  Premissas novas PF3-1 a PF3-16 em [plano-de-contas.md](plano-de-contas.md).
 
 | | |
 |---|---|
@@ -370,3 +384,4 @@ número; `*` = só o que falta.
 | 02/12/2026 | `809bac8` | Fila de produção do protótipo fiscal (ondas F1 a F10) a partir dos documentos fiscais 1.6, da convergência com Suprimentos e do estado do protótipo na branch `fiscal` |
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 feita (caixa marcada, com o que entrou, os aceites atendidos e o que fica para as próximas ondas); logins de demonstração por perfil em "Como validar"; premissas novas PF1-1 a PF1-10 em [kit-fiscal.md](kit-fiscal.md) |
 | 02/12/2026 | (commit da onda F2 fiscal) | Onda F2 feita (F2a e F2b na mesma entrega): caixa marcada com o que entrou, os aceites atendidos e os parciais; premissas novas PF2-1 a PF2-16 em [categorias-financeiras.md](categorias-financeiras.md) |
+| 03/12/2026 | (commit da onda F3 fiscal) | Onda F3 feita: caixa marcada com o que entrou, os aceites atendidos, o parcial do menu (D-14) e o que ficou de fora; premissas novas PF3-1 a PF3-16 em [plano-de-contas.md](plano-de-contas.md); doc novo [catalogo-plano-de-contas.md](catalogo-plano-de-contas.md) |

@@ -45,7 +45,7 @@ function devRoles(): string[] {
 // demonstração por perfil (`dev-demo-profiles.ts`: Responsável fiscal, Faturista, Contador em consulta). O
 // perfil fica guardado junto da sessão; outro e-mail = o usuário de dev de sempre.
 const PROFILE_KEY = 'dev-auth-demo-profile';
-const PROFILE_UUID_SUFFIX = { responsavel_fiscal: 'a1', faturista: 'b1', contador: 'c1' } as const;
+const PROFILE_UUID_SUFFIX = { responsavel_fiscal: 'a1', faturista: 'b1', contador: 'c1', gestor_plataforma: 'd1' } as const;
 
 function storedProfile() {
   if (!FISCAL_PROTOTYPE) return null;

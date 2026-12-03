@@ -9,12 +9,14 @@
 //                                        não altera Operações, regras fiscais nem emissores)
 //   contador@cerne-demo.test           → Sérgio Bastos, Contador (consulta: só ver, relatórios e arquivos;
 //                                        nenhuma ação de gravação — critério geral 5, ESP-05 aceite 3)
+//   gestor.plataforma@cerne-demo.test  → Renata Lobo, gestora da plataforma (papel `Gestor_Plataf`; tudo
+//                                        liberado e o Catálogo do plano de contas, onda F3)
 //
 // As permissões saem do catálogo (`permissionsCatalog.json`) por sufixo e prefixo; o mapa tarefa → permissões
 // de verdade é da UT-05 (F10). Pessoas e e-mails fictícios.
 // -----------------------------------------------------------------------------
 
-export type DemoProfileKey = 'responsavel_fiscal' | 'faturista' | 'contador';
+export type DemoProfileKey = 'responsavel_fiscal' | 'faturista' | 'contador' | 'gestor_plataforma';
 
 export interface DemoProfile {
   key: DemoProfileKey;
@@ -27,6 +29,8 @@ export const DEMO_PROFILES: readonly DemoProfile[] = [
   { key: 'responsavel_fiscal', email: 'responsavel.fiscal@cerne-demo.test', name: 'Helena Prado', role: 'Responsável fiscal' },
   { key: 'faturista', email: 'faturista@cerne-demo.test', name: 'Caio Nunes', role: 'Faturista' },
   { key: 'contador', email: 'contador@cerne-demo.test', name: 'Sérgio Bastos', role: 'Contador' },
+  // Onda F3 (02/12/2026): o papel da plataforma, o mesmo que abre os Logs do Sistema (`RequireRole`).
+  { key: 'gestor_plataforma', email: 'gestor.plataforma@cerne-demo.test', name: 'Renata Lobo', role: 'Gestor_Plataf' },
 ];
 
 /** Perfil pelo e-mail digitado no login (sem caixa e sem espaços); `null` = usuário de dev de sempre. */
@@ -48,7 +52,7 @@ const isRead = (permission: string) => READ_SUFFIXES.some((suffix) => permission
 
 /** As permissões do perfil a partir do catálogo inteiro. */
 export function permissionsForProfile(key: DemoProfileKey, catalog: readonly string[]): string[] {
-  if (key === 'responsavel_fiscal') return [...catalog];
+  if (key === 'responsavel_fiscal' || key === 'gestor_plataforma') return [...catalog];
   if (key === 'contador') return catalog.filter(isRead);
   return catalog.filter((p) => isRead(p) || DOCUMENT_PREFIXES.some((prefix) => p.startsWith(prefix)));
 }

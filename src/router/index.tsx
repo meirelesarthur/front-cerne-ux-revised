@@ -1301,6 +1301,13 @@ const PlanAccountList = lazy(() => import('@/pages/CadastrosBase/PlanAccount'));
 const CreateOrUpdatePlanAccount = lazy(
   () => import('@/pages/CadastrosBase/PlanAccount/CreateOrUpdatePlanAccount')
 );
+// Protótipo fiscal (onda F3, 02/12/2026; não portar): plano de contas do contratante e catálogo da plataforma
+// atrás de `FISCAL_PROTOTYPE`.
+const PlanoContasPrototypeList = lazy(() => import('@/pages/CadastrosBase/PlanAccount/prototype/PlanoContasList'));
+const PlanoContaPrototypeDetail = lazy(() => import('@/pages/CadastrosBase/PlanAccount/prototype/PlanoContaDetail'));
+const CatalogoPlanoContasPrototype = lazy(
+  () => import('@/pages/Configuracoes/CatalogoPlanoContas/prototype/CatalogoPlanoContas')
+);
 
 // ---- Privado: Cadastros Base — Armazéns (Warehouses) ----
 // ---- Privado: Doc. Fiscal/Entrada (Invoice, domínio PRÓPRIO — sub-rota
@@ -4223,38 +4230,60 @@ export function AppRoutes() {
             por `plan-accounts_edit` — PlanAccountResource não expõe flags
             por-item (diferente de CostCenter/DEC-005), autorização só por
             permissão global (Tarefa, §"Tela / Rota"). */}
+        {/* Protótipo fiscal (onda F3, 02/12/2026; T-30, ESP-32; não portar): com `FISCAL_PROTOTYPE`, a lista e o
+            detalhe do plano de contas do contratante. O detalhe abre em leitura para quem só consulta
+            (`plan-accounts_view`, regra 17); a conta nova nasce debaixo de um grupo (`/novo` sem grupo volta à
+            lista). Sem a flag, as de produção. */}
         <Route
           path="/cadastros-base/plano-de-contas"
           element={
             <RequirePermission permission="plan-accounts_view">
-              {lazyRoute(PlanAccountList)}
+              {lazyRoute(FISCAL_PROTOTYPE ? PlanoContasPrototypeList : PlanAccountList)}
             </RequirePermission>
           }
         />
         <Route
           path="/cadastros-base/plano-de-contas/novo"
           element={
-            <RequirePermission permission="plan-accounts_create">
-              {lazyRoute(CreateOrUpdatePlanAccount)}
-            </RequirePermission>
+            FISCAL_PROTOTYPE ? (
+              <Navigate to="/cadastros-base/plano-de-contas" replace />
+            ) : (
+              <RequirePermission permission="plan-accounts_create">
+                {lazyRoute(CreateOrUpdatePlanAccount)}
+              </RequirePermission>
+            )
           }
         />
         <Route
           path="/cadastros-base/plano-de-contas/novo/:parentUuid"
           element={
             <RequirePermission permission="plan-accounts_create">
-              {lazyRoute(CreateOrUpdatePlanAccount)}
+              {lazyRoute(FISCAL_PROTOTYPE ? PlanoContaPrototypeDetail : CreateOrUpdatePlanAccount)}
             </RequirePermission>
           }
         />
         <Route
           path="/cadastros-base/plano-de-contas/:planAccountId"
           element={
-            <RequirePermission permission="plan-accounts_edit">
-              {lazyRoute(CreateOrUpdatePlanAccount)}
+            <RequirePermission permission={FISCAL_PROTOTYPE ? 'plan-accounts_view' : 'plan-accounts_edit'}>
+              {lazyRoute(FISCAL_PROTOTYPE ? PlanoContaPrototypeDetail : CreateOrUpdatePlanAccount)}
             </RequirePermission>
           }
         />
+        {/* Protótipo fiscal (onda F3, 02/12/2026; T-31, ESP-32 regra 13, Q-26; não portar): catálogo do plano de
+            contas da plataforma, só para a equipe Cerne (papel `Gestor_Plataf`, como Logs do sistema). */}
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path="/configuracoes/catalogo-plano-de-contas"
+            element={
+              <RequireRole role="Gestor_Plataf">
+                <RequirePermission permission="plan-accounts_view">
+                  {lazyRoute(CatalogoPlanoContasPrototype)}
+                </RequirePermission>
+              </RequireRole>
+            }
+          />
+        )}
 
         {/* Cadastros Base — Armazéns: rotas REAIS, declaradas ANTES
             do catch-all /cadastros-base/* para vencerem o RoutePlaceholder. */}

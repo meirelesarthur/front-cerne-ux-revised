@@ -289,6 +289,9 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   // router/index.tsx) e pelo ícone dedicado do NavRail (Gem). Nenhum slug
   // novo cunhado aqui.
   'cfg-pln': { permission: 'plan_view' },
+  // Catálogo do plano de contas (protótipo fiscal, onda F3, 02/12/2026; não portar): equipe Cerne, mesmo gate
+  // da rota (papel `Gestor_Plataf` e `plan-accounts_view`).
+  'cfg-cpc': { permission: 'plan-accounts_view', role: 'Gestor_Plataf' },
   'adm-sup-sla': { permission: 'supply-status-sla_view' },
   'adm-sup-meu': { permission: 'request-purchases_view' },
   // Tela única de Ordens de compra (`UNIFIED_PURCHASE_ORDERS_ENABLED`): basta uma

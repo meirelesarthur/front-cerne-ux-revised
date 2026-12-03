@@ -20,6 +20,7 @@ import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import { changeLogDemoRoutes } from './handlers/changeLogDemo';
+import { chartOfAccountsDemoRoutes } from './handlers/chartOfAccountsDemo';
 import { farmRoutes } from './handlers/farms';
 import { fiscalCatalogsDemoRoutes } from './handlers/fiscalCatalogsDemo';
 import { managementStructureDemoRoutes } from './handlers/managementStructureDemo';
@@ -79,6 +80,9 @@ const routes: MockRoute[] = [
   // Protótipo fiscal (onda F2, 02/12/2026): estrutura gerencial (categorias, centros e as opções do rateio C-18).
   // Antes das rotas de Suprimentos: com a flag, as opções de centros e de categorias vêm daqui (fonte única).
   ...(FISCAL_PROTOTYPE ? managementStructureDemoRoutes : []),
+  // Protótipo fiscal (onda F3, 02/12/2026): plano de contas do contratante e catálogo da plataforma (as contas
+  // das categorias acima vêm daqui).
+  ...(FISCAL_PROTOTYPE ? chartOfAccountsDemoRoutes : []),
   ...(PURCHASE_ORDER_PROTOTYPE ? purchaseOrderDemoRoutes : []),
   // Tipos de serviço e Serviços de demonstração (27/11): cadastro novo, só com o protótipo ligado.
   ...(PURCHASE_ORDER_PROTOTYPE ? serviceTypesDemoRoutes : []),

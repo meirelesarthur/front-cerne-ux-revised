@@ -5,8 +5,9 @@
 // ESP-30), em memória (recarregar a página volta ao início). Fonte única:
 //   - as categorias de despesa são as de `fiscalOperationsDemo.ts` (`DEMO_FINANCIAL_CATEGORIES`, mesmos uuids
 //     `demo-fc-001…010`), com a árvore do catálogo por cima, a linha da DRE ou "Fora do resultado", a linha do
-//     Custo de Produção, a conta contábil padrão (esboço 0.2 do Doc. 3), os centros vinculados e o rateio padrão
-//     por fazenda; entram as receitas e uma categoria sem linha da DRE (destacada);
+//     Custo de Produção, a conta contábil padrão (desde a F3, do plano de contas de `chartOfAccountsDemo.ts`,
+//     que recebe daqui as categorias ligadas a cada conta), os centros vinculados e o rateio padrão por fazenda;
+//     entram as receitas e uma categoria sem linha da DRE (destacada);
 //   - os centros são os de `purchaseParametersDemo.ts` (`DEMO_COST_CENTERS`, mesmos uuids `demo-cc-001…009`),
 //     debaixo dos níveis do catálogo por atividade (agricultura, pecuária, administração), com tipo, fazendas,
 //     "Recebe apontamento", um rateado e um inativo; a Fazenda Água Limpa não tem centro (modelo por atividade).
@@ -68,6 +69,7 @@ import type {
 } from '@/pages/Fiscal/prototype/managementStructureService';
 
 import { recordDemoChange, seedDemoChanges } from './changeLogDemo';
+import { demoAccountOptions, demoAccountRef, registerDemoAccountLinks } from './chartOfAccountsDemo';
 import {
   DEMO_FINANCIAL_CATEGORIES,
   DEMO_FINANCIAL_CATEGORY,
@@ -114,31 +116,12 @@ const CP = {
   gerais: { uuid: 'demo-cp-06', name: 'Despesas gerais' },
 };
 
-/** Contas analíticas do plano do contratante (cópia do catálogo; esboço 0.2 do Doc. 3, só um recorte). */
-const ACCOUNTS: AccountRef[] = [
-  { code: '1.2.2.02.001', name: 'Máquinas e implementos agrícolas' },
-  { code: '1.2.2.03.001', name: 'Culturas permanentes em formação' },
-  { code: '1.2.2.04.001', name: 'Obras e benfeitorias em andamento' },
-  { code: '3.1.1.01.001', name: 'Venda de grãos' },
-  { code: '3.1.1.01.002', name: 'Venda de café' },
-  { code: '3.1.2.01.001', name: 'Venda de animais para abate' },
-  { code: '3.4.1.01.001', name: 'Juros recebidos' },
-  { code: '4.1.1.01.001', name: 'Sementes e mudas' },
-  { code: '4.1.1.01.002', name: 'Fertilizantes e corretivos' },
-  { code: '4.1.1.01.003', name: 'Defensivos agrícolas' },
-  { code: '4.1.1.01.004', name: 'Outros insumos agrícolas' },
-  { code: '4.1.1.02.001', name: 'Serviços de preparo, plantio e tratos culturais' },
-  { code: '4.1.1.02.003', name: 'Pulverização aérea e serviços especializados' },
-  { code: '4.1.1.02.004', name: 'Fretes da produção' },
-  { code: '4.1.3.01.004', name: 'Mão de obra temporária e avulsa' },
-  { code: '4.1.3.02.001', name: 'Combustíveis e lubrificantes' },
-  { code: '4.1.3.02.002', name: 'Manutenção de máquinas e implementos' },
-  { code: '4.1.3.03.004', name: 'Análises de solo e de qualidade' },
-  { code: '4.2.2.01.001', name: 'Honorários contábeis' },
-  { code: '4.2.2.01.004', name: 'Telefone e internet' },
-];
-
-const account = (code: string | null) => (code ? ACCOUNTS.find((a) => a.code === code) ?? null : null);
+/**
+ * Conta contábil da categoria: desde a onda F3, o plano de contas inteiro do contratante, de
+ * `chartOfAccountsDemo.ts` (cópia do catálogo do esboço 0.2, com as personalizações da Santa Rita). O nome que
+ * o rateio mostra é o atual do plano.
+ */
+const account = (code: string | null): AccountRef | null => demoAccountRef(code);
 
 // ---- Centros de custo ------------------------------------------------------------------------------------
 
@@ -477,6 +460,14 @@ let categories: DemoCategory[] = [
 ];
 
 const findCategory = (uuid: string | null | undefined) => (uuid ? categories.find((c) => c.uuid === uuid) : undefined);
+
+/** Onda F3: o plano de contas mostra as categorias ligadas a cada conta (a ligação continua aqui). */
+registerDemoAccountLinks((code) =>
+  categories
+    .filter((c) => c.analytic && c.account_code === code)
+    .sort(byCode)
+    .map((c) => ({ uuid: c.uuid, code: c.code, name: c.name }))
+);
 
 /** A categoria Personalizada também entra na lista das Operações e do rateio da Ordem (só com a flag). */
 if (FISCAL_PROTOTYPE) {
@@ -943,7 +934,7 @@ const referenceRoute: MockRoute = {
       farms: FARMS,
       dre_lines: Object.values(DRE),
       cost_lines: Object.values(CP),
-      accounts: ACCOUNTS,
+      accounts: demoAccountOptions(),
       activity_levels: MODEL_ACTIVITIES.map((activity) => {
         const c = findCenter(LEVEL[activity]) as DemoCenter;
         return { activity, uuid: c.uuid, name: c.name };

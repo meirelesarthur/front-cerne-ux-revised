@@ -1,6 +1,6 @@
 # Categorias Financeiras como eixo da classificação (onda F2)
 
-Atualizado em 02/12/2026 · Status: protótipo (não portar) + feito (regras puras, portáveis)
+Atualizado em 03/12/2026 · Status: protótipo (não portar) + feito (regras puras, portáveis)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F2),
 [rateio-unico.md](rateio-unico.md) (C-18), [centro-de-custo.md](centro-de-custo.md),
@@ -23,7 +23,9 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F2)
 - **Classificação (D-21):** "Custeio / Investimento" na categoria, com OPEX e CAPEX só na ajuda; quem usa a categoria
   herda (rateio, Operação, Serviço).
 - **Conta contábil padrão (D-19):** no máximo uma por categoria analítica; é a que aparece em leitura nos rateios
-  (C-18). Sem conta: "Sem conta contábil".
+  (C-18). Sem conta: "Sem conta contábil". Desde a F3, a escolha é entre as contas analíticas ativas do plano de
+  contas da empresa (o plano inteiro), e o plano mostra em leitura as categorias ligadas a cada conta
+  ([plano-de-contas.md](plano-de-contas.md)).
 - **Centros vinculados (ESP-31, regra 5):** editados só aqui (no centro de custo aparecem em leitura); só a analítica
   recebe vínculo.
 - **Rateio padrão por fazenda (regra 7):** aba "Rateio padrão" da categoria, por fazenda: centro, hectares (opcional) e
@@ -89,7 +91,9 @@ as de produção.
 
 **Simulador (não portar):** `src/mocks/dev-api/handlers/managementStructureDemo.ts` — árvore a partir das categorias
 de `fiscalOperationsDemo.ts` (mesmos uuids) mais as receitas, uma Personalizada ("Análises de solo") e uma sem linha da
-DRE ("Despesas diversas"); contas do esboço 0.2; rateio padrão de "Insumos agrícolas" (Santa Rita por hectares; Boa
+DRE ("Despesas diversas"); contas do plano de contas da empresa, lidas de `chartOfAccountsDemo.ts` desde a F3 (antes,
+um recorte do esboço 0.2), que recebe daqui as categorias ligadas a cada conta (`registerDemoAccountLinks`); rateio
+padrão de "Insumos agrícolas" (Santa Rita por hectares; Boa
 Vista) e de "Fretes"; histórico inicial; grava no registro de alterações. `fiscalOperationsDemo.ts` ganhou
 `registerDemoFinancialCategory` e `demoOperationsUsingCategory`; `serviceTypesDemo.ts`, `demoServicesUsingCategory`;
 `changeLogDemo.ts`, `seedDemoChanges`. As opções de categoria da Operação e do Serviço passam a vir daqui com a flag.
@@ -120,7 +124,8 @@ leitura. A flag desligada foi conferida só pelo código.
 - [ ] **Backend:** linha da DRE ou "fora do resultado" em toda categoria de lançamento do catálogo (revisar as 42 sem
   linha, com o financeiro); conta padrão por categoria (D-19); rateio padrão por fazenda na categoria; vínculo com
   centros só na categoria; retirar "Gera obrigação ou direito" do banco se o não uso se confirmar (Q-21).
-- [ ] **Front (F3):** conta da categoria escolhida no plano de contas do contratante (hoje, recorte do esboço 0.2).
+- [x] **Front (F3):** conta da categoria escolhida no plano de contas do contratante (03/12/2026; antes, recorte do
+  esboço 0.2).
 - [ ] **Produto:** confirmar as premissas PF2-1 a PF2-16.
 
 **Pendências de decisão:** premissas acima (revisáveis); D-14 (lugar da estrutura gerencial no menu, que segue
@@ -131,3 +136,4 @@ congelado).
 | Data | Commit | O que mudou |
 |---|---|---|
 | 02/12/2026 | (commit da onda F2 fiscal) | Doc novo: Categorias Financeiras do protótipo (árvore, DRE ou "fora do resultado", Custeio / Investimento, conta, centros, rateio padrão por fazenda, catálogo, histórico e impacto), "Rateios / Categorias" abrindo a aba, premissas PF2-1 a PF2-16 |
+| 03/12/2026 | (commit da onda F3 fiscal) | A conta da categoria passa a vir do plano de contas inteiro da empresa (onda F3), com as categorias ligadas em leitura no plano; caixa da F3 marcada em "A fazer" |

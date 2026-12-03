@@ -19,6 +19,7 @@
 
 import type { IconName } from '@/components/ui/Icon';
 
+import { FISCAL_PROTOTYPE } from './fiscalPrototype';
 import { PURCHASE_ORDER_PROTOTYPE } from './purchaseOrderPrototype';
 import { UNIFIED_PURCHASE_ORDERS_ENABLED } from './purchaseOrdersFeature';
 import { SERVICE_ORDERS_ENABLED } from './serviceOrdersFeature';
@@ -1338,6 +1339,12 @@ export const menuModules: NavModule[] = [
         path: '/planos/contratar',
         icon: 'crown',
       },
+      // Protótipo fiscal (onda F3, 02/12/2026; T-31, ESP-32 regra 13; não portar): o catálogo do plano de contas
+      // que a equipe Cerne mantém e publica para as empresas. Só com `FISCAL_PROTOTYPE` e só para o papel
+      // `Gestor_Plataf` (navigationPermissions.ts). Item novo em grupo existente (menu congelado, D-14).
+      ...(FISCAL_PROTOTYPE
+        ? [{ id: 'cfg-cpc', label: 'Catálogo do plano de contas', path: '/configuracoes/catalogo-plano-de-contas', icon: 'list-tree' } satisfies NavSubItem]
+        : []),
     ],
   },
   {

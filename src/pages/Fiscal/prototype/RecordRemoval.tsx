@@ -8,6 +8,8 @@
 
 import { useState } from 'react';
 
+import { Text } from '@chakra-ui/react';
+
 import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
 import { toaster } from '@/components/ui/toaster';
 
@@ -77,11 +79,17 @@ export function RemovalDialog({
   busy,
   onClose,
   onConfirm,
+  note,
 }: {
   state: RemovalState | null;
   busy: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  /**
+   * Frase a mais, abaixo da pergunta (F3, plano de contas: a conta do catálogo deixa de receber as
+   * atualizações, ou a excluída não volta).
+   */
+  note?: string | null;
 }) {
   const { languageGB } = useLanguage();
   const common = languageGB.managementStructure.common;
@@ -103,7 +111,16 @@ export function RemovalDialog({
       onConfirm={onConfirm}
       action={action}
       title={`${title}: ${target.name}`}
-      description={description}
+      description={
+        note ? (
+          <>
+            {description && <Text>{description}</Text>}
+            <Text mt={description ? 2 : 0}>{note}</Text>
+          </>
+        ) : (
+          description
+        )
+      }
       confirmLabel={action === 'delete' ? common.delete : action === 'activate' ? common.activate : common.deactivate}
       destructive={action === 'delete'}
       loading={busy}

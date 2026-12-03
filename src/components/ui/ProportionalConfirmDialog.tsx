@@ -2,8 +2,9 @@
 // C-05 — Confirmação proporcional (ESP-01; onda F1 da fila fiscal, 02/12/2026). Dois níveis (regra 4): a
 // SIMPLES pergunta e confirma; a REFORÇADA mostra o resumo do que vai acontecer e só libera "Confirmar" depois
 // da ciência explícita. O nível sai da ação (`confirmationLevel`): reforçada só em cancelar nota, inutilizar
-// numeração, ativar produção, trocar regime ou ambiente do emissor e apagar a classificação fiscal de um
-// produto. Nenhuma ação reversível pede confirmação reforçada (aceite 4). Portável.
+// numeração, ativar produção, trocar regime ou ambiente do emissor, apagar a classificação fiscal de um
+// produto e importar o plano de contas excluindo contas (F3). Nenhuma ação reversível pede confirmação
+// reforçada (aceite 4). Portável.
 //
 // Composição: `CustomDialog` + `Checkbox` do kit. Estados: simples, reforçada sem ciência (botão
 // desabilitado), reforçada com ciência, gravando (carregando).
