@@ -1319,6 +1319,11 @@ const EmissorPrototypeDetail = lazy(() => import('@/pages/CadastrosBase/Emissore
 const ParametrizacoesPrototypeRedirect = lazy(
   () => import('@/pages/CadastrosBase/Emissores/prototype/ParametrizacoesRedirect')
 );
+// Protótipo fiscal (onda F6, 03/12/2026; não portar): NFe Emitidas — emissão por intenção, pré-validação e eventos
+// (T-10, T-11; ESP-15, ESP-17) atrás de `FISCAL_PROTOTYPE`. A nota aberta de outra tela (venda, venda de animais,
+// baixa de estoque, pesagem) e a que não é do protótipo seguem na nota de produção (`NfePage` decide).
+const NfePrototypeList = lazy(() => import('@/pages/Fiscal/NfeEmitidas/prototype/NfeList'));
+const NfePrototypePage = lazy(() => import('@/pages/Fiscal/NfeEmitidas/prototype/NfePage'));
 
 // ---- Privado: Cadastros Base — Armazéns (Warehouses) ----
 // ---- Privado: Doc. Fiscal/Entrada (Invoice, domínio PRÓPRIO — sub-rota
@@ -8420,14 +8425,16 @@ export function AppRoutes() {
         <Route
           path="/fiscal/nfe-emitidas"
           element={
-            <RequirePermission permission="nfe_view">{lazyRoute(NfesList)}</RequirePermission>
+            <RequirePermission permission="nfe_view">
+              {lazyRoute(FISCAL_PROTOTYPE ? NfePrototypeList : NfesList)}
+            </RequirePermission>
           }
         />
         <Route
           path="/fiscal/nfe-emitidas/novo"
           element={
             <RequirePermission permission="nfe_create">
-              {lazyRoute(CreateOrUpdateNfe)}
+              {lazyRoute(FISCAL_PROTOTYPE ? NfePrototypePage : CreateOrUpdateNfe)}
             </RequirePermission>
           }
         />
@@ -8437,12 +8444,18 @@ export function AppRoutes() {
             <RequirePermission permission="nfe_view">{lazyRoute(NfeDetalhe)}</RequirePermission>
           }
         />
+        {/* Protótipo fiscal (onda F6): a nota abre em leitura para quem só consulta (`nfe_view`); a edição
+            continua exigindo `nfe_edit` dentro da tela, e a nota que não é do protótipo exige `nfe_edit` como hoje. */}
         <Route
           path="/fiscal/nfe-emitidas/:nfeId"
           element={
-            <RequirePermission permission="nfe_edit">
-              {lazyRoute(CreateOrUpdateNfe)}
-            </RequirePermission>
+            FISCAL_PROTOTYPE ? (
+              <RequirePermission permission="nfe_view">{lazyRoute(NfePrototypePage)}</RequirePermission>
+            ) : (
+              <RequirePermission permission="nfe_edit">
+                {lazyRoute(CreateOrUpdateNfe)}
+              </RequirePermission>
+            )
           }
         />
 

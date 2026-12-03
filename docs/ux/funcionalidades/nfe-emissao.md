@@ -1,0 +1,219 @@
+# NF-e: emissão, eventos e inutilização de numeração
+
+Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-06 e `SidePanel` do
+kit e regras puras (portáveis)
+
+Relacionados: [kit-fiscal.md](kit-fiscal.md) (C-06, `SidePanel`, C-01, C-05, C-09, C-10, C-11, C-16, C-18),
+[emissores.md](emissores.md) (inutilização no emissor, nota de teste), [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)
+(CFOP, tributação e financeiro da Operação), [mensagens-da-nota.md](mensagens-da-nota.md) (mensagens por item),
+[regras-fiscais.md](regras-fiscais.md) (exceções), [produtos.md](produtos.md) (etapa Fiscal no painel lateral),
+[rateio-unico.md](rateio-unico.md) (C-18), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F6)
+
+> Fontes (fora deste repositório): Doc. 2 v1.6, T-10 e T-11; ESP-15 (regras 1 a 13, aceites 1 a 9); ESP-17 (regras 1
+> a 9, aceites 1 a 5); ESP-09 aceites 1, 3 e 5; ESP-04 aceite 1; ESP-02 aceites 1 e 4; ESP-12 aceites 5 e 6; ESP-07
+> aceite 1; ESP-30 aceite 1; hipóteses H-01, H-02 e H-05; premissa D-02. O texto deles não é repetido aqui.
+
+## Regras vigentes
+
+**Protótipo, onda F6 (03/12/2026; ESP-15 e ESP-17).** Sem a flag, a lista, a nota e a visualização de produção ficam
+como estão. Com a flag, a nota aberta por outra tela (Pedidos, Vendas, Venda de animais, baixa de estoque, pesagem) e
+a nota que não é do protótipo continuam na nota de produção (ESP-15, "Não entra"; PF6-8).
+
+**Emissão (ESP-15)**
+
+- A nota começa por "O que você vai fazer?": a Operação é escolhida pela intenção ou pela busca (C-11), entre as de
+  saída ativas (devolução é da F8). Direção e finalidade vêm dela; o campo de direção não existe (regra 1).
+- O destino sai da UF do cliente comparada com a do emissor (dentro do estado, outro estado, exportação) e o CFOP vem da
+  Operação para esse destino, com a descrição: a pessoa não escolhe CFOP (regra 2; aceite 1; H-01). Cenário que o
+  Cerne não emite bloqueia já no rascunho, com o motivo e o caminho (C-16).
+- Só entram produtos que saem com nota; os de tipo que a Operação não aceita aparecem desabilitados, com "Não permitido
+  nesta Operação" (regra 3; aceite 3; PF6-9).
+- Tributação pela ordem única (D-02): a regra da Operação para a UF do emissor, a exceção fiscal que vale e, na falta, o
+  produto. Cada item mostra uma linha (CFOP e tributos) com a origem (C-01: "Da Operação · TO", "Da exceção", "Do
+  produto", "Alterado por você") e "Ver detalhes fiscais" com cada campo, a classificação do produto e o ICMS
+  desonerado do emissor (regras 4 e 5; aceite 2; H-02).
+- Trocar a Operação reaplica a regra e diz quais itens mudam; valor alterado à mão só é trocado se a pessoa escolher
+  "Usar os da nova Operação" (regra 4).
+- Alterar um valor fiscal do item (CFOP ou tributação) exige permissão (PF6-2) e motivo: o valor ganha "Alterado por
+  você" com quem e quando, "Restaurar" volta ao da ordem, e o histórico da nota guarda antes, depois e motivo. Sem a
+  permissão não há "Alterar"; o porquê fica na ajuda (regra 6; aceite 9).
+- Mensagens montadas por item a partir das ligadas à Operação, à UF do emissor e ao produto, no texto que vale na data
+  da nota, com o limite de 500 caracteres por item; mais o texto livre "Informações complementares" (regra 7; ESP-09
+  aceites 1 e 3; ESP-04 aceite 1).
+- "Gerar financeiro" segue a Operação (o tipo de operação diz se gera); mudar exige permissão (PF6-2) e motivo, com a
+  etiqueta "Alterado". Quando gera: parcelas que fecham o total (padrão em PF6-6) e o rateio da receita (C-18, padrão
+  em PF6-5); a autorização cria o título a receber com elas. A que não gera é autorizada sem título (regra 8; aceite 4;
+  ESP-30 aceite 1).
+- O emissor é o padrão de quem emite (ou da fazenda); inscrição estadual, série e próximo número vêm dele, em leitura.
+  Nenhum passo pede emissor, inscrição ou série; "Trocar emissor" fica à mão para a exceção (regra 9; aceite 5; ESP-12
+  aceite 5).
+- "Conferir e emitir" roda a pré-validação (C-06): pendências agrupadas (Emissor, Operação, Cliente, Produtos,
+  Financeiro), o que impede primeiro, cada uma com o caminho ("Ir para o campo", "Completar produto", "Abrir a
+  Operação"). Só bloqueia o que impede a emissão; certificado perto de vencer e cliente sem e-mail são avisos. A
+  transmissão confere o mesmo e recusa com a mesma frase (regra 10; aceites 6 e 7; H-05).
+- Produto incompleto é completado no painel lateral, com a mesma etapa Fiscal do cadastro (F4), o impacto (C-03; PF6-10)
+  e o motivo; a nota usa a classificação nova na hora. Completar exige editar produto (PF4-6) (regra 10; aceite 6).
+- A emissão é na própria tela: resumo (produtos, base e valor do ICMS, PIS, COFINS, total e ambiente) e "Transmitir",
+  com "Enviando a nota à SEFAZ…" e "Aguardando a resposta da SEFAZ…". "Salvar rascunho" a qualquer momento (regra 11).
+- Rejeição: frase simples com o próximo passo, código e texto da SEFAZ em "Detalhes da SEFAZ", "Ir para o campo" e
+  "Corrigir na origem" (produto no painel lateral; Operação em outra aba, PF6-7). A correção na origem fica no
+  histórico; a nota rejeitada guarda o número e autoriza com ele depois de corrigida. Rejeição sem explicação conhecida
+  mostra o texto da SEFAZ e o caminho do suporte (regra 12; aceite 8).
+- SEFAZ fora do ar: a nota fica salva, com "Tentar de novo" (regra 13).
+- Duplicar copia Operação, cliente, itens, frete, safra e complemento e começa sem valores alterados, sem financeiro
+  ajustado e sem data de saída (regra 11; PF6-8).
+- Emissor em homologação: a faixa C-09 fica no topo da nota; o DANFE sai com a marca e o XML com `tpAmb` 2; a primeira
+  nota autorizada vira a nota de teste do emissor e libera "Ativar produção" (critério geral 9; ESP-12 aceite 5). O valor
+  do ICMS desonerado fica com a API (PF6-3: ESP-12 aceite 6 parcial).
+- Nota autorizada ou cancelada fica em leitura e congelada: mudar a Operação, a mensagem ou o produto depois não muda a
+  nota (ESP-09 aceite 5). Código que deixou de valer continua legível, com a descrição (ESP-02 aceite 4); a lista de
+  códigos é a única do kit (C-02; ESP-02 aceite 1).
+- Quem faz o quê: Faturista e Responsável fiscal emitem; o Contador só lê (lista sem "Nova nota" e sem "Inutilizar
+  numeração"; nota em leitura, só "Voltar"; na autorizada, só DANFE e XML). Com a flag, abrir a nota pede `nfe_view` e
+  editar continua pedindo `nfe_edit` dentro da tela.
+- Aba "Histórico": criação, duplicação, gravações, Operação trocada, valor alterado com o motivo, financeiro alterado,
+  transmissões, respostas da SEFAZ, correção na origem e eventos, com autor e data (ESP-04).
+
+**Eventos e inutilização (ESP-17)**
+
+- Cancelar e carta de correção só na nota autorizada e só para o responsável fiscal (regra 9; PF6-1). Antes de
+  confirmar, a tela diz o que o evento faz, o que não faz e que é irreversível (regra 1).
+- Cancelar: confirmação reforçada (C-05) com o resumo (nota, cliente e total; o título a receber que será cancelado, ou
+  "não tem título"; não pode ser desfeito), a ciência e o motivo de 15 a 255 caracteres (regras 2 e 3; aceite 3).
+- Carta de correção: confirmação simples, texto de 15 a 1.000 caracteres, numerada em sequência (regras 2 e 3).
+- Inutilizar faixa: cinco campos (emissor, série, número inicial, número final e justificativa de 15 a 255 caracteres),
+  conferidos enquanto a pessoa digita; faixa com número já usado é recusada antes do envio, com os números e a situação
+  de cada um (PF6-4); depois, a confirmação reforçada com o resumo (regra 4; aceites 1 e 2). Abre na lista das notas e
+  no emissor, com o emissor já escolhido (regra 5).
+- Retorno da SEFAZ em linguagem simples; o código fica no comprovante (regra 6). Comprovante de cada evento a um
+  clique na aba "Eventos e comprovantes" da nota, e o da inutilização na lista do emissor (regra 7; aceite 4).
+- Nenhum prazo nem condição legal na tela: quem recusa fora do prazo é a SEFAZ, e a recusa aparece como veio (regra 8;
+  aceite 5).
+
+**Termos (ESP-07, aceite 1)**
+
+- Com a flag, "Natureza da operação" aparece só no campo legal do DANFE (e no `natOp` do XML), na ajuda do campo da
+  Operação ("É a antiga natureza de operação.") e no glossário. Ainda aparece como rótulo do campo na nota de produção
+  aberta pelos repasses e na visualização de produção, e no CT-e, fora da fila (PF6-11).
+
+### Premissas revisáveis (decisões abertas assumidas na F6)
+
+Decisão do **dono** (em destaque) e do **especialista fiscal** separadas; as demais são revisáveis sem decisão nova.
+
+| Código | Quem decide | Premissa | Onde mexe se mudar |
+|---|---|---|---|
+| PF6-1 | **Dono** | Eventos (cancelar, carta de correção) e inutilização ficam com quem tem `issue_edit` (o responsável fiscal da ESP-17, regra 9); o Faturista emite e não faz eventos. O mapa definitivo é da UT-05 (F10) | `NfePage.tsx`, `NfeList.tsx`, `NfeEventsTab.tsx`, `IssuerNumberingVoids.tsx` |
+| PF6-2 | **Dono (D-02)** | Alterar valor fiscal do item e mudar "Gerar financeiro" pedem `natop_edit` (quem altera Operações); Faturista e Contador não alteram | `NfePage.tsx`, `NfeItemFiscalDialog.tsx`, `NfeFinancialSection.tsx` |
+| PF6-5 | **Dono e financeiro** | O rateio da receita que nasce na nota usa a categoria "Venda de grãos" quando todos os itens são de produção própria (senão, a categoria fica para a pessoa escolher), com o rateio padrão da categoria na fazenda do emissor ou o centro padrão da fazenda | `nfeDemo.ts` (`bornIncomeApportionment`) |
+| PF6-8 | **Dono** | As notas abertas pelos repasses (Pedidos, Vendas, Venda de animais, baixa de estoque, pesagem) e as que não são do protótipo seguem na nota de produção; duplicar começa sem valores alterados e sem financeiro ajustado | `NfePage.tsx` (`HANDOFF_KEYS`), `nfeDemo.ts` (`/duplicate`) |
+| PF6-11 | **Dono** | O rótulo "Natureza de Operação" da nota de produção (repasses), da visualização de produção e do CT-e não muda nesta onda: trocar exige renomear também o campo de direção que hoje se chama "Operação" | `languageNfes.ts`, `languageCtes.ts` (3 idiomas) |
+| PF6-3 | **Especialista fiscal** | ICMS desonerado: a nota mostra se o emissor calcula ("Calculado pelo emissor" ou "Não calculado"); o valor e o campo no XML ficam com a API, então "sai com os mesmos valores de hoje" (ESP-12 aceite 6) só se prova na API | `NfeItemFiscalDialog.tsx`, `nfeFiles.ts` |
+| PF6-4 | **Especialista fiscal** | Na inutilização, número de nota rejeitada conta como usado ("à espera de correção"); inutilizar acima do último número faz a série pular a faixa | `voidNumberingRange.ts`, `issuersDemo.ts` (`demoSkipNfeNumbers`) |
+| PF6-6 | Revisável | Parcela padrão: uma só, com vencimento 30 dias depois da data da nota; mais parcelas pelo "Incluir parcela" | `nfeFinancialEffect.ts` (`defaultInstallments`), `nfeDemo.ts` |
+| PF6-7 | Revisável | "Corrigir na origem" com a causa na Operação abre a Operação em outra aba (para não perder a nota); causa no produto abre o painel lateral; causa no cliente leva ao campo | `NfePage.tsx` |
+| PF6-9 | Revisável | Produto que não sai com nota não aparece na busca; o que a Operação não aceita aparece desabilitado, com o aviso | `NfeItemCard.tsx`, `NfePage.tsx` |
+| PF6-10 | Revisável | O impacto de completar o produto conta as notas em digitação e as rejeitadas que levam o produto | `nfeDemo.ts` (`syncDraftCounts`), `productFiscalDemo.ts` |
+| PF6-12 | Revisável | A primeira transmissão do emissor de GO encontra a SEFAZ fora do ar (para mostrar a regra 13); a segunda autoriza | `nfeDemo.ts` (`unavailableOnce`) |
+
+## O que mudou
+
+**Onde fica:** Gestão Fiscal › NF-e › NFe Emitidas — `/fiscal/nfe-emitidas` (lista), `/fiscal/nfe-emitidas/novo`
+(`?emissor=<uuid>` abre com o emissor escolhido) e `/fiscal/nfe-emitidas/:nfeId`. `/visualizar` continua o de
+produção. Nenhum item novo no menu.
+
+| Tela | O que a pessoa vê |
+|---|---|
+| Lista | `PageHeader` com "Nova nota" e "Inutilizar numeração"; `ListToolbar` com busca e `SegmentedControl` (Todas, Em digitação, Autorizadas, Rejeitadas, Canceladas); colunas nota (número e série), cliente, Operação, emissor, valor, data e situação; ações abrir, duplicar, DANFE e XML |
+| Nota em digitação | Faixa C-09 quando o emissor está em homologação; "Operação e cliente" (C-11, cliente, inscrição, destino, CFOP com a descrição, finalidade, safra, data de saída, frete); "Emissor" (em leitura, com "Trocar emissor"); "Produtos" (cartão por item com C-10, resumo fiscal com C-01, "Ver detalhes fiscais", mensagens do item); "Mensagens da nota" (complemento); "Financeiro" (C-01, parcelas, C-18); rodapé com Voltar, Duplicar, Salvar rascunho e Conferir e emitir |
+| Conferir e emitir | Diálogo com a C-06 e, sem pendência que impeça, o resumo e "Transmitir" com os estados do envio |
+| Rejeitada ou SEFAZ fora do ar | C-16 no topo com a frase, "Detalhes da SEFAZ", "Ir para o campo" e "Corrigir na origem", ou "Tentar de novo" |
+| Autorizada | Dados em leitura com número, chave e protocolo; abas "Eventos e comprovantes" (DANFE, XML, Carta de correção, Cancelar nota; linha do tempo com comprovante) e "Histórico" |
+| Emissor (F4) | Bloco "Numerações inutilizadas" abaixo das séries, com o comprovante e "Inutilizar numeração" |
+
+- **Telas novas (não portar):** `src/pages/Fiscal/NfeEmitidas/prototype/` — `NfeList.tsx`, `NfePage.tsx`,
+  `NfeItemCard.tsx`, `NfeItemFiscalDialog.tsx`, `NfeProductPanel.tsx`, `NfeFinancialSection.tsx`, `NfeEmitDialog.tsx`,
+  `NfeEventDialogs.tsx`, `NfeEventsTab.tsx`, `VoidNumberingDialog.tsx`, `IssuerNumberingVoids.tsx`, `nfeView.tsx` e
+  `nfeFiles.ts` (DANFE em HTML, XML `nfeProc` e comprovantes gerados no navegador).
+- **Emissores (F4, não portar):** `EmissorDetail.tsx` mostra as numerações inutilizadas;
+  `IssuerActivationPanel.tsx` abre a nota de teste com `?emissor=`.
+- **Rotas (só com a flag):** `src/router/index.tsx` — lista, nova e nota do protótipo; sem a flag, as de produção.
+- **Kit usado:** `PreValidationPanel` (C-06, nova), `SidePanel` (nova), `IntentSelect` (C-11), `ValueOrigin` (C-01),
+  `CompletenessIndicator` (C-10), `FiscalCodeSelect` (C-02), `ProportionalConfirmDialog` (C-05), `EnvironmentBanner`
+  (C-09), `BlockNotice` (C-16), `CostApportionment` (C-18), `ChangeSaveDialog` (C-03), `EventTimeline`, `StatusTag`,
+  `SimpleTable`, `HintIcon`, `FormContainer`, `PageHeader`, `ListToolbar`, `SegmentedControl`, `MaskedInput`. Mudanças
+  do kit em [kit-fiscal.md](kit-fiscal.md).
+- **Regras puras (portáveis, com testes):** `src/utils/nfePreValidation.ts` (C-06: agrupa, bloqueia só o que impede,
+  frase única), `nfeFinancialEffect.ts` (financeiro segue a Operação; parcelas fecham o total),
+  `voidNumberingRange.ts` (cinco campos; faixa com número usado recusada com os números) e `fiscalValueOverride.ts`
+  (permissão e motivo; "Restaurar"; troca de Operação sem sobrescrever o que foi alterado).
+- **Serviço do protótipo (não portar):** `src/pages/Fiscal/prototype/nfeService.ts` e `nfeCheck.ts` (monta a
+  pré-validação para a tela e para o simulador).
+- **Simulador (não portar):** `src/mocks/dev-api/handlers/nfeDemo.ts` (rotas `/prototype/nfe`, sem SEFAZ) com
+  `nfeDemo.test.ts`; `issuersDemo.ts` (emissor da nota, próximo número, nota de teste, faixa inutilizada, notas em
+  digitação), `operationFiscalDemo.ts` (a parte fiscal da Operação para a nota) e `productFiscalDemo.ts` (notas em
+  digitação por produto). Clientes fictícios dentro e fora do estado e no exterior (CPF e CNPJ inventados com dígito
+  válido; e-mails `.test`); notas em digitação, uma com os três erros plantados (H-05); rejeitada 1248 (milho sem NCM);
+  autorizadas 1247 (com título e carta de correção), 1246 (sem financeiro) e 1236 (CFOP que deixou de valer);
+  cancelada 1245; inutilizada 1240 a 1241. Registrado em `src/mocks/dev-api/index.ts` atrás da flag.
+- **Textos:** módulo novo `nfeEmission` (`languageNfeEmission.ts` nos 3 idiomas, tipo `module-nfe-emission`, registrado
+  nos 3 índices e em `@types/language/index.d.ts`), com singular e plural ("1 pendência", "N pendências"; "1 parcela",
+  "N parcelas"; "1 item muda", "N itens mudam").
+
+## Como validar
+
+`yarn dev` com `VITE_DEV_MOCKS=true`; login `faturista@cerne-demo.test` ou `responsavel.fiscal@cerne-demo.test`
+(qualquer senha). O simulador volta ao começo quando a página é recarregada.
+
+1. NFe Emitidas: filtros por situação; 1248 rejeitada, 1247 e 1246 autorizadas, 1245 cancelada e as em digitação.
+2. Nova nota: "O que você vai fazer?" buscando "vender soja"; cliente Cooperativa Agroindustrial Vale Verde (GO): o
+   destino vira "outro estado" e o CFOP 6101 aparece com a descrição; o emissor, a inscrição e a série já vêm prontos.
+3. Incluir soja e um produto que a Operação não aceita (aparece desabilitado); o item mostra a linha fiscal com a
+   origem. "Ver detalhes fiscais" › Alterar (com `responsavel.fiscal`): pede o motivo e marca "Alterado por você";
+   "Restaurar" volta. Com `faturista`, sem "Alterar" e com a ajuda.
+4. Salvar rascunho (a nota passa a ter endereço próprio) e Conferir e emitir: o resumo mostra totais, impostos e o
+   ambiente; Transmitir: "Enviando…", autorizada com o próximo número; com financeiro, o título a receber aparece na
+   nota.
+5. A nota em digitação de milho para Armazéns Serra Azul (MT): a conferência aponta os três erros (inscrição inválida,
+   milho sem NCM, CFOP 5101 numa venda para outro estado); "Completar produto" abre o painel lateral com o impacto.
+6. A 1248 rejeitada: "Detalhes da SEFAZ" (código 225) e "Corrigir na origem"; completar o NCM e emitir autoriza a 1248.
+7. Uma nota com o emissor de GO: faixa de homologação; a primeira transmissão encontra a SEFAZ fora do ar ("Tentar de
+   novo"); a segunda autoriza em homologação e libera a ativação da produção no emissor.
+8. Na autorizada, com `responsavel.fiscal`: Carta de correção (simples) e Cancelar nota (reforçada, motivo de 15 a 255
+   caracteres, resumo com o título); a aba "Eventos e comprovantes" e o "Histórico" mostram tudo.
+9. "Inutilizar numeração" na lista ou no emissor de TO: a faixa 1244 a 1246 é recusada citando a 1245 cancelada e a
+   1246 autorizada; uma faixa livre passa pela confirmação reforçada e aparece no emissor com o comprovante.
+10. Com `contador@cerne-demo.test`: lista sem "Nova nota" e sem "Inutilizar numeração"; nota em leitura.
+11. Com `VITE_FISCAL_PROTOTYPE=false`: lista, nova nota e edição de produção.
+
+Testes: `npx vitest run src/mocks/dev-api/handlers/nfeDemo.test.ts src/utils/nfePreValidation.test.ts
+src/utils/nfeFinancialEffect.test.ts src/utils/voidNumberingRange.test.ts src/utils/fiscalValueOverride.test.ts
+src/components/ui/fiscalKitPieces.test.tsx src/mocks/dev-api/handlers/issuersDemo.test.ts
+src/mocks/dev-api/handlers/productFiscalDemo.test.ts src/router/` (100 testes, sem paralelismo entre arquivos) e
+`npx tsc --noEmit -p .`, verificados em 03/12/2026.
+
+Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 10 (no 9, a recusa da faixa com números
+usados e a inutilização de 1250 a 1251 no emissor). A 768 px, com o menu principal recolhido, a nota cabe sem rolagem
+lateral; com os dois menus abertos, a área útil fica com cerca de 250 px e as abas se encostam (o mesmo acontece no
+detalhe do emissor da F4). Não conferidos no navegador: os downloads de DANFE, XML e comprovantes (provados pelos
+testes do simulador) e o passo 11 (flag desligada, só pelo código e pelo `nfe-create-route.test.tsx`).
+
+## A fazer
+
+- [ ] **Front (kit):** abas que rolam na horizontal em tela estreita (recipe de `Tabs`), para a nota e o emissor com
+  os dois menus abertos a 768 px.
+- [ ] **Front (F8):** "Devolver" a partir da NF-e emitida, pela emissão desta tela.
+- [ ] **Front (F10):** permissões por tarefa no lugar de `issue_edit` e `natop_edit` (PF6-1, PF6-2).
+- [ ] **Backend:** emissão com a ordem da tributação e a origem de cada valor, pré-validação igual à da transmissão,
+  rejeição explicada, eventos e inutilização (rota nova), DANFE, XML e comprovantes, título a receber com o rateio na
+  autorização, histórico da nota; cálculo do ICMS desonerado (PF6-3).
+- [ ] **Especialista fiscal:** prazos e condições legais dos eventos antes de virarem aviso (ESP-17, regra 8); PF6-3 e
+  PF6-4.
+
+**Pendências de decisão:** PF6-1, PF6-2, PF6-5, PF6-8 e PF6-11 (dono); PF6-3 e PF6-4 (especialista fiscal); as demais
+(PF6-6, PF6-7, PF6-9, PF6-10 e PF6-12) são revisáveis.
+
+## Registro de edições
+
+| Data | Commit | O que mudou |
+|---|---|---|
+| 03/12/2026 | (commit da onda F6 fiscal) | Doc novo: NFe Emitidas no protótipo (lista, nota por intenção, pré-validação C-06, painel lateral, emissão na tela, rejeição e SEFAZ fora do ar, rascunho e duplicar, valor alterado com motivo, financeiro e rateio, C-09), eventos (cancelar, carta de correção) e inutilização na lista e no emissor, simulador e premissas PF6-1 a PF6-12 |

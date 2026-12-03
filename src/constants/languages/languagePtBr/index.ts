@@ -174,6 +174,7 @@ import { languageOperationFiscalDetail } from './languageOperationFiscalDetail';
 import { languageOperationFiscalList } from './languageOperationFiscalList';
 import { languageNoteMessages } from './languageNoteMessages';
 import { languageTaxExceptions } from './languageTaxExceptions';
+import { languageNfeEmission } from './languageNfeEmission';
 import { languagePackages } from './languagePackages';
 import { languageParameterAnimal } from './languageParameterAnimal';
 import { languageParameters } from './languageParameters';
@@ -415,6 +416,7 @@ export const languagePtBr: Pick<LanguagesDate, 'BR'> = {
     operationFiscalDetail: languageOperationFiscalDetail,
     noteMessages: languageNoteMessages,
     taxExceptions: languageTaxExceptions,
+    nfeEmission: languageNfeEmission,
     categoryMatrix: {
       ...languageCategoryMatrix,
     },

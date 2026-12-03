@@ -20,6 +20,8 @@ import { EffectiveDateField } from './EffectiveDateField';
 import { EnvironmentBanner } from './EnvironmentBanner';
 import { FiscalCodeSelect } from './FiscalCodeSelect';
 import { ImpactPanel } from './ImpactPanel';
+import { PreValidationPanel, preValidationCounts } from './PreValidationPanel';
+import { SidePanel } from './SidePanel';
 import { ValueOrigin } from './ValueOrigin';
 
 afterEach(() => {
@@ -276,5 +278,74 @@ describe('C-15 EffectiveDateField', () => {
     wrap(<EffectiveDateField name="vigencia" value="2026-11-30" today="2026-12-02" onChange={() => {}} />);
     expect(screen.getByRole('tab', { name: 'A partir de uma data' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText('Escolha hoje ou uma data futura.')).toBeTruthy();
+  });
+});
+
+describe('C-06 PreValidationPanel (F6)', () => {
+  const goTo = vi.fn();
+  const groups = [
+    {
+      key: 'items',
+      title: 'Produtos',
+      entries: [
+        { key: 'w', message: 'Cliente sem e-mail.', blocking: false },
+        { key: 'b', message: 'Item 1: Milho em grão está sem NCM.', blocking: true, action: { label: 'Ir para o campo', onClick: goTo } },
+      ],
+    },
+    { key: 'empty', title: 'Financeiro', entries: [] },
+  ];
+
+  it('conta, mostra o que impede primeiro, esconde grupo vazio e leva ao campo', () => {
+    wrap(<PreValidationPanel title="Conferência" groups={groups} />);
+    expect(screen.getByText('1 pendência impede seguir. 1 aviso, que não impede.')).toBeTruthy();
+    expect(screen.queryByText('Financeiro')).toBeNull();
+    const items = screen.getAllByRole('listitem');
+    expect(items[0].textContent).toContain('Impede');
+    expect(items[0].textContent).toContain('sem NCM');
+    expect(items[1].textContent).toContain('Aviso');
+    fireEvent.click(screen.getByText('Ir para o campo'));
+    expect(goTo).toHaveBeenCalled();
+  });
+
+  it('pronta, resumo da tela e conferindo', () => {
+    const first = wrap(<PreValidationPanel title="Conferência" groups={[]} />);
+    expect(screen.getByText('Nada impede seguir.')).toBeTruthy();
+    first.unmount();
+    const second = wrap(<PreValidationPanel title="Conferência" groups={groups} summary="2 coisas para ver." />);
+    expect(screen.getByText('2 coisas para ver.')).toBeTruthy();
+    second.unmount();
+    wrap(<PreValidationPanel title="Conferência" groups={groups} loading />);
+    expect(screen.getByText('Conferindo…')).toBeTruthy();
+    expect(screen.queryByText('Ir para o campo')).toBeNull();
+  });
+
+  it('contagens puras', () => {
+    expect(preValidationCounts(groups)).toEqual({ blocking: 1, warnings: 1 });
+    expect(preValidationCounts([])).toEqual({ blocking: 0, warnings: 0 });
+  });
+});
+
+describe('SidePanel (F6)', () => {
+  it('aberto mostra título, conteúdo e rodapé; fechar avisa a tela', () => {
+    const onClose = vi.fn();
+    wrap(
+      <SidePanel isOpen onClose={onClose} title="Completar Milho em grão" subtitle="Vale para todas as notas." footer={<button type="button">Salvar</button>}>
+        <p>Campos do produto</p>
+      </SidePanel>
+    );
+    expect(screen.getByText('Completar Milho em grão')).toBeTruthy();
+    expect(screen.getByText('Campos do produto')).toBeTruthy();
+    expect(screen.getByText('Salvar')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Fechar painel'));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('fechado não mostra nada', () => {
+    wrap(
+      <SidePanel isOpen={false} onClose={() => {}} title="Completar">
+        <p>Campos do produto</p>
+      </SidePanel>
+    );
+    expect(screen.queryByText('Campos do produto')).toBeNull();
   });
 });

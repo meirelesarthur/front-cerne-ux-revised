@@ -326,7 +326,24 @@ número; `*` = só o que falta.
 
 ### F6 — Emissão de NF-e e eventos fiscais
 
-- [ ] **Front:** onda F6.
+- [x] **Front:** onda F6 (03/12/2026; detalhe em [nfe-emissao.md](nfe-emissao.md), [emissores.md](emissores.md) e
+  [kit-fiscal.md](kit-fiscal.md)).
+  Entregue: **NFe Emitidas** — lista por situação com duplicar, DANFE e XML; nota que começa por "O que você vai
+  fazer?" (C-11), destino e CFOP pela Operação, só produtos permitidos (os demais desabilitados), resumo fiscal de uma
+  linha com a origem (C-01) e "Ver detalhes fiscais", valor alterado com permissão e motivo ("Alterado", "Restaurar"),
+  troca de Operação sem sobrescrever o que foi alterado, mensagens por item e complemento, financeiro seguindo a
+  Operação com parcelas e rateio (C-18), emissor padrão em leitura, pré-validação (C-06, nova no kit) com painel lateral
+  para completar o produto (`SidePanel`, novo no kit), rascunho, duplicar, emissão na tela (resumo com totais, impostos
+  e ambiente; estados do envio), rejeição explicada com "Ir para o campo" e "Corrigir na origem", SEFAZ fora do ar com
+  "Tentar de novo", C-09 em homologação, nota autorizada congelada, histórico da nota. **Eventos** — cancelar (C-05
+  reforçada), carta de correção (simples), comprovantes a um clique; inutilizar faixa (cinco campos, número usado
+  recusado com a situação) na lista e no emissor. Contador em leitura; Faturista emite e não faz eventos.
+  Aceites atendidos: ESP-15 aceites 1 a 9; ESP-17 aceites 1 a 5; ESP-09 aceites 1, 3 e 5; ESP-04 aceite 1; ESP-02
+  aceites 1 e 4; ESP-12 aceite 5; ESP-30 aceite 1 (NF-e); H-01, H-02, H-05. Parciais: ESP-12 aceite 6 (o valor do ICMS
+  desonerado fica com a API, PF6-3) e ESP-07 aceite 1 (rótulo da nota de produção dos repasses, da visualização e do
+  CT-e, PF6-11). Fora: SEFAZ, certificado, DANFE e XML reais; prazos legais; CT-e e MDF-e; nota complementar (Q-14);
+  Pedidos, Vendas e Venda de animais seguem na nota de produção. Flag desligada: conferida pelo código e pelo
+  `nfe-create-route.test.tsx`. Premissas novas PF6-1 a PF6-12 em [nfe-emissao.md](nfe-emissao.md).
 
 | | |
 |---|---|
@@ -420,3 +437,4 @@ número; `*` = só o que falta.
 | 03/12/2026 | (commit da onda F3 fiscal) | Onda F3 feita: caixa marcada com o que entrou, os aceites atendidos, o parcial do menu (D-14) e o que ficou de fora; premissas novas PF3-1 a PF3-16 em [plano-de-contas.md](plano-de-contas.md); doc novo [catalogo-plano-de-contas.md](catalogo-plano-de-contas.md) |
 | 03/12/2026 | (commit da onda F4 fiscal) | Onda F4 feita: caixa marcada com o que entrou, os aceites atendidos, o parcial do menu (D-14) e o que ficou de fora; premissas novas PF4-1 a PF4-6 e PF4-18 a PF4-20 em [produtos.md](produtos.md) e PF4-7 a PF4-17 em [emissores.md](emissores.md) (doc novo) |
 | 03/12/2026 | (commit da onda F5 fiscal) | Onda F5 feita: caixa marcada com o que entrou, os aceites atendidos e o que ficou de fora; premissas novas PF5-1 a PF5-19, PF5-40 e PF5-41 em [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md), PF5-20 a PF5-29 em [mensagens-da-nota.md](mensagens-da-nota.md) (doc novo) e PF5-30 a PF5-39 em [regras-fiscais.md](regras-fiscais.md) (doc novo) |
+| 03/12/2026 | (commit da onda F6 fiscal) | Onda F6 feita: caixa marcada com o que entrou, os aceites atendidos, os parciais (ESP-12 aceite 6, ESP-07 aceite 1) e o que ficou de fora; premissas novas PF6-1 a PF6-12 em [nfe-emissao.md](nfe-emissao.md) (doc novo) |

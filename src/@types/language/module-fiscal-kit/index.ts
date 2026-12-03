@@ -148,6 +148,25 @@ export interface ModuleFiscalKit {
     /** Selo padrão do item indisponível. */
     unavailable: string;
   };
+  /** C-06: pré-validação (onda F6, 03/12/2026). Grupos e frases vêm da tela; o resumo pode vir da tela. */
+  preValidation: {
+    checking: string;
+    ready: string;
+    blockingOne: string;
+    /** "{count}". */
+    blockingMany: string;
+    warningsOne: string;
+    /** "{count}". */
+    warningsMany: string;
+    /** Selo da pendência que impede seguir. */
+    blocking: string;
+    /** Selo do aviso. */
+    warning: string;
+  };
+  /** Painel lateral (onda F6): rótulo acessível do botão de fechar. */
+  sidePanel: {
+    close: string;
+  };
   /** C-07 e C-16 não têm texto próprio: o conteúdo é da tela. */
   /** ESP-07: glossário canônico ("O que significa?"). */
   glossary: {

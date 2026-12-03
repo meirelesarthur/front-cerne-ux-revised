@@ -329,6 +329,114 @@ export function demoIssuerUfs(): { uf: string; regime: IssuerRegime }[] {
   return [...seen.entries()].map(([uf, regime]) => ({ uf, regime })).sort((a, b) => a.uf.localeCompare(b.uf));
 }
 
+/**
+ * Onda F6 (03/12/2026): o emissor da NF-e, inteiro (série padrão, inscrição, ambiente, certificado e fazenda), para
+ * o simulador de notas (`nfeDemo.ts`). Cópia: quem lê não muda o emissor.
+ */
+export interface DemoNfeIssuer {
+  uuid: string;
+  /** Nome no documento (razão social ou nome do produtor). */
+  legal_name: string;
+  /** Nome de exibição (fantasia, quando houver). */
+  name: string;
+  document: string;
+  uf: string | null;
+  city: string | null;
+  regime: IssuerRegime | null;
+  environment: IssuerDetailView['environment'];
+  certificate_valid_until: string | null;
+  state_registration: string | null;
+  series: IssuerSeriesView[];
+  default_series: { number: number; last_number: number } | null;
+  farm_uuid: string | null;
+  icms_relief: boolean;
+  has_test_invoice: boolean;
+  issues_invoice: boolean;
+  is_enabled: boolean;
+}
+
+function nfeIssuerOf(issuer: IssuerDetailView): DemoNfeIssuer {
+  const main = issuer.series.find((s) => s.is_active && s.is_default) ?? null;
+  return {
+    uuid: issuer.uuid,
+    legal_name: issuer.name,
+    name: label(issuer),
+    document: issuer.document,
+    uf: issuer.uf,
+    city: issuer.city,
+    regime: issuer.regime,
+    environment: issuer.environment,
+    certificate_valid_until: issuer.certificate?.valid_until ?? null,
+    state_registration: issuer.state_registrations[0] ?? null,
+    series: issuer.series.map((s) => ({ ...s })),
+    default_series: main ? { number: main.number, last_number: main.last_number } : null,
+    farm_uuid: issuer.farm_uuids[0] ?? null,
+    icms_relief: issuer.icms_relief,
+    has_test_invoice: !!issuer.test_invoice,
+    issues_invoice: issuer.issues_invoice,
+    is_enabled: issuer.is_enabled,
+  };
+}
+
+/** Onda F6: um emissor para a nota; `null` quando não existe. */
+export function demoNfeIssuer(uuid: string | null | undefined): DemoNfeIssuer | null {
+  const issuer = uuid ? find(uuid) : undefined;
+  return issuer ? nfeIssuerOf(issuer) : null;
+}
+
+/** Onda F6: os emissores ativos que emitem nota, em ordem de nome (a troca de emissor da nota lista estes). */
+export function demoNfeIssuers(): DemoNfeIssuer[] {
+  return issuers
+    .filter((i) => i.is_enabled && i.issues_invoice)
+    .map(nfeIssuerOf)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** Onda F6: o emissor padrão de quem emite (o mesmo de `/prototype/issuers/default`). */
+export function demoDefaultNfeIssuerUuid(): string | null {
+  const mine = issuers.find((i) => i.is_enabled && i.default_user_uuids.includes(FISCAL_USER));
+  const fallback = issuers.find((i) => i.is_enabled && i.issues_invoice);
+  return (mine ?? fallback)?.uuid ?? null;
+}
+
+/**
+ * Onda F6: reserva o próximo número da série (o último usado + 1) e marca a série como usada. `null` quando o
+ * emissor ou a série não existe ou a série está desativada.
+ */
+export function demoTakeNextNfeNumber(uuid: string, seriesNumber: number): number | null {
+  const issuer = find(uuid);
+  const target = issuer?.series.find((s) => s.number === seriesNumber && s.is_active);
+  if (!issuer || !target) return null;
+  target.last_number += 1;
+  target.in_use = true;
+  return target.last_number;
+}
+
+/** Onda F6: guarda a nota de teste do emissor em homologação (a primeira autorizada); libera a ativação da produção. */
+export function demoMarkNfeTestInvoice(uuid: string, number: number, authorizedAt: string): void {
+  const issuer = find(uuid);
+  if (!issuer || issuer.environment !== 'homologacao' || issuer.test_invoice) return;
+  issuer.test_invoice = { number, authorized_at: authorizedAt.slice(0, 10) };
+}
+
+/**
+ * Onda F6: depois de inutilizar uma faixa acima do último número usado, a série pula a faixa (a próxima nota sai
+ * com o número seguinte ao fim dela).
+ */
+export function demoSkipNfeNumbers(uuid: string, seriesNumber: number, end: number): void {
+  const target = find(uuid)?.series.find((s) => s.number === seriesNumber);
+  if (target && end > target.last_number) {
+    target.last_number = end;
+    target.in_use = true;
+  }
+}
+
+/** Onda F6: as notas em digitação do emissor acompanham as da nota (impacto, C-03). */
+export function demoSetNfeDraftCount(uuid: string, count: number): void {
+  const issuer = find(uuid);
+  if (issuer) issuer.draft_invoices = Math.max(0, count);
+}
+
 /** Volta ao começo (testes). */
 export function resetIssuersDemo(): void {
   issuers = initial();

@@ -155,6 +155,7 @@ import { ModuleOperationFiscalList } from './module-operation-fiscal-list';
 import { ModuleOperationFiscalDetail } from './module-operation-fiscal-detail';
 import { ModuleNoteMessages } from './module-note-messages';
 import { ModuleTaxExceptions } from './module-tax-exceptions';
+import { ModuleNfeEmission } from './module-nfe-emission';
 import { ModulePackages } from './module-packages';
 import { ModuleParameterAnimals } from './module-parameter-animals';
 import { ModuleParameters } from './module-parameters';
@@ -412,6 +413,8 @@ export interface LanguageDate {
   noteMessages: ModuleNoteMessages;
   /** Regras Fiscais como camada de exceção (T-07 alternativa A, ESP-10); onda F5 da fila fiscal (03/12/2026). */
   taxExceptions: ModuleTaxExceptions;
+  /** Emissão de NF-e e eventos fiscais (T-10, T-11; ESP-15, ESP-17); onda F6 da fila fiscal (03/12/2026). */
+  nfeEmission: ModuleNfeEmission;
   /** Módulo de Estágio Reprodutivo (CategoryMatrix — Cadastros Base / Pecuária) */
   categoryMatrix: ModuleCategoryMatrix;
   /** Módulo de Estados (State — Cadastros Base / Geografia) */

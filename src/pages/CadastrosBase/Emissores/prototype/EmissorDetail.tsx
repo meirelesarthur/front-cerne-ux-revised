@@ -11,7 +11,9 @@
 //     salvar, vigência e motivo (C-15; regra 4, aceite 3); o histórico guarda antes, depois, autor e motivo;
 //   - ICMS desonerado no emissor, com "Vale para: este emissor" e sem pedir fazenda (D-18; regra 5): quem edita
 //     liga ou desliga direto na leitura, com vigência e motivo. "Parametrizações do sistema" abre aqui
-//     (`?secao=icms-desonerado`).
+//     (`?secao=icms-desonerado`);
+//   - onda F6 (03/12/2026): na seção das séries, as faixas inutilizadas com o comprovante e "Inutilizar
+//     numeração" com este emissor (`IssuerNumberingVoids`; ESP-17, regra 4).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
@@ -53,6 +55,7 @@ import {
   ISSUERS_ROUTE,
   saveIssuer,
 } from '@/pages/Fiscal/prototype/issuerService';
+import { IssuerNumberingVoids } from '@/pages/Fiscal/NfeEmitidas/prototype/IssuerNumberingVoids';
 import { RecordHistory } from '@/pages/Fiscal/prototype/RecordHistory';
 
 import { IssuerActivationPanel } from './IssuerActivationPanel';
@@ -282,24 +285,28 @@ export default function EmissorDetail() {
 
       {detail.issues_invoice && (
         <FormSection title={S.series} hint={H.series}>
-          <SimpleTable
-            ariaLabel={S.series}
-            columns={[
-              { key: 'number', header: F.series },
-              { key: 'last', header: F.lastNumber },
-              { key: 'default', header: F.isDefault },
-              { key: 'active', header: F.isActive },
-            ]}
-            rows={detail.series.map((s) => ({
-              key: String(s.number),
-              cells: {
-                number: text.list.series.replace('{number}', String(s.number)),
-                last: String(s.last_number),
-                default: s.is_default ? text.detail.yes : text.detail.no,
-                active: s.is_active ? text.detail.yes : text.detail.no,
-              },
-            }))}
-          />
+          <Stack gap={4}>
+            <SimpleTable
+              ariaLabel={S.series}
+              columns={[
+                { key: 'number', header: F.series },
+                { key: 'last', header: F.lastNumber },
+                { key: 'default', header: F.isDefault },
+                { key: 'active', header: F.isActive },
+              ]}
+              rows={detail.series.map((s) => ({
+                key: String(s.number),
+                cells: {
+                  number: text.list.series.replace('{number}', String(s.number)),
+                  last: String(s.last_number),
+                  default: s.is_default ? text.detail.yes : text.detail.no,
+                  active: s.is_active ? text.detail.yes : text.detail.no,
+                },
+              }))}
+            />
+            {/* Onda F6 (03/12/2026): faixas inutilizadas e "Inutilizar numeração" com este emissor (ESP-17, regra 4). */}
+            <IssuerNumberingVoids issuerUuid={detail.uuid} canEdit={canEdit} />
+          </Stack>
         </FormSection>
       )}
 

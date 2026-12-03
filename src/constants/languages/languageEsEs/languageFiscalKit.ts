@@ -117,6 +117,19 @@ export const languageFiscalKit: ModuleFiscalKit = {
     empty: 'Nada encontrado para esta búsqueda',
     unavailable: 'No disponible',
   },
+  preValidation: {
+    checking: 'Verificando…',
+    ready: 'Nada impide seguir.',
+    blockingOne: '1 pendiente impide seguir.',
+    blockingMany: '{count} pendientes impiden seguir.',
+    warningsOne: '1 aviso, que no lo impide.',
+    warningsMany: '{count} avisos, que no lo impiden.',
+    blocking: 'Impide',
+    warning: 'Aviso',
+  },
+  sidePanel: {
+    close: 'Cerrar panel',
+  },
   glossary: {
     link: '¿Qué significa?',
     title: 'Qué significa',

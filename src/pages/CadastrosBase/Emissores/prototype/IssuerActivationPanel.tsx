@@ -29,7 +29,10 @@ import { activateIssuerProduction, backIssuerToHomologation, type IssuerDetailVi
 
 import { ymdToBr } from './issuerView';
 
-/** Emitir a nota de teste: a emissão de NF-e de sempre (o ambiente do emissor decide que é teste). */
+/**
+ * Emitir a nota de teste: a emissão de NF-e de sempre (o ambiente do emissor decide que é teste). Desde a onda F6
+ * (03/12/2026), a nota nova já abre com este emissor (`?emissor=<uuid>`).
+ */
 const TEST_INVOICE_ROUTE = '/fiscal/nfe-emitidas/novo';
 
 type Dialog = 'activate' | 'back' | null;
@@ -144,7 +147,11 @@ export function IssuerActivationPanel({
               })}
             </Stack>
           }
-          action={blockers.includes('no_test_invoice') ? { label: text.actions.issueTest, to: TEST_INVOICE_ROUTE } : undefined}
+          action={
+            blockers.includes('no_test_invoice')
+              ? { label: text.actions.issueTest, to: `${TEST_INVOICE_ROUTE}?emissor=${issuer.uuid}` }
+              : undefined
+          }
           secondaryAction={blockers.includes('no_default_series') ? { label: text.actions.edit, onClick: onEdit } : undefined}
         />
       )}

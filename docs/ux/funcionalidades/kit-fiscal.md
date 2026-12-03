@@ -6,7 +6,8 @@ usuários de demonstração)
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
 C-18 e o diálogo de gravação; a F3, o aviso do diálogo, a segunda ação da C-16 e a importação na C-05 reforçada; a F4,
 a C-09 e os acréscimos da C-05, C-10, C-14, `ViewField` e `PercentInput`; a F5, a C-11 e os acréscimos da C-01, C-02
-e C-16), [produtos.md](produtos.md), [emissores.md](emissores.md), [mensagens-da-nota.md](mensagens-da-nota.md),
+e C-16; a F6, a C-06 e o `SidePanel`), [produtos.md](produtos.md), [emissores.md](emissores.md),
+[nfe-emissao.md](nfe-emissao.md), [mensagens-da-nota.md](mensagens-da-nota.md),
 [regras-fiscais.md](regras-fiscais.md),
 [plano-de-contas.md](plano-de-contas.md), [rateio-unico.md](rateio-unico.md),
 [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (exportar, glossário, modo leitura),
@@ -47,12 +48,22 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   contas excluindo contas (ESP-32, regra 18; premissa PF3-7, decisão do dono em aberto). Desde a F4, aceita a largura
   (`size`: `sm`, `md` ou `lg`); sem ela, a largura sai do nível, como antes (`lg` quando a descrição traz uma prévia
   em tabela, como em "Aplicar modelo" e "Copiar de outro produto").
+- **C-06 `PreValidationPanel`** (onda F6, 03/12/2026): acha o erro antes da SEFAZ. Lista de pendências agrupada (os
+  grupos e as frases vêm da tela), o que impede primeiro, cada pendência com o selo "Impede" ou "Aviso" e o caminho para
+  resolver (até duas ações: "Ir para o campo", "Completar produto"); grupo sem pendência não aparece. Resumo de uma
+  linha ("1 pendência impede seguir." / "N pendências…", avisos à parte) ou o da tela (`summary`). Estados: conferindo,
+  pronta ("Nada impede seguir."), com o que impede e só com avisos. Usada na emissão da NF-e (F6); serve também à
+  devolução (F8) e à nota de entrada (F7). Regra de contagem pura: `preValidationCounts`.
+- **`SidePanel`** (onda F6, 03/12/2026): resolve algo sem sair da tela (completar o produto a partir da nota, corrigir
+  na origem). Mesmo visual do painel de filtros: cartão à direita, cabeçalho com título, subtítulo e fechar, corpo com
+  rolagem e rodapé fixo para as ações (`footer`); `size` `md` ou `lg`; em tela estreita ocupa a largura toda; o foco
+  vai para o painel ao abrir e volta ao fechar.
 - **C-07 = `HintIcon`** (já existia): ajuda em até 3 linhas, "o que é, quando usar, o que acontece se mudar" (regra 3).
 - **C-08 `GuidedEmptyState`:** lista de configuração vazia diz em uma linha o que guarda e oferece "Usar modelo" ou
   "Criar a partir de modelo"; sem permissão, a ação fica desabilitada com o motivo na dica (ESP-05, regra 7).
 - **C-09 `EnvironmentBanner`** (onda F4, 03/12/2026): em homologação, a faixa "Homologação — notas sem validade
   fiscal" fica sempre visível no topo do conteúdo, fixa ao rolar, com a explicação na dica (C-07); em produção, não
-  aparece (critério geral 9). Usada no emissor (F4); servirá à emissão e aos eventos (F6).
+  aparece (critério geral 9). Usada no emissor (F4) e na NF-e, da digitação aos eventos (F6).
 - **C-10 `CompletenessIndicator`:** "Pronto para nota" ou "Falta 1 informação" / "Faltam N informações", com o que falta
   na dica. Desde a F4, com `notApplicableLabel`, mostra o estado neutro (ex.: "Não sai com nota" no produto).
 - **C-11 `IntentSelect`** (onda F5, 03/12/2026): escolhe uma Operação (ou o modelo de onde ela nasce) pelo que a pessoa
@@ -61,7 +72,7 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   palavra, sem diferença de acento nem de maiúscula ("vender soja" acha "Venda de soja" no grupo "Vender"). Item
   indisponível (cenário que o Cerne não emite) aparece com o selo e não pode ser escolhido; item com selo neutro (ex.:
   "Já criada") pode. Estados: normal, foco, erro, desabilitado, carregando e sem resultado. Usado na criação da
-  Operação (F5); servirá à emissão da nota (F6).
+  Operação (F5) e na escolha da Operação da NF-e, "O que você vai fazer?" (F6).
 - **C-14 `AdvancedSection`:** recolhida por padrão, lembra a escolha (no navegador), avisa erro e valor alterado mesmo
   recolhida (regra 6); o conteúdo continua montado. Desde a F4, aceita um selo neutro no cabeçalho, visível mesmo
   recolhida (`badge`; ex.: "Ainda não obrigatório para você" na reforma tributária do produto, Q-07).
@@ -88,8 +99,8 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
 - **`PercentInput` com `onClear` e `tooltip`** (onda F4, aditivo): com `onClear`, apagar todos os dígitos deixa o campo
   vazio (ex.: alíquota do ICMS do produto, que vazia usa a da Operação); sem a prop, devolve 0 como antes. `tooltip`
   põe a ajuda no rótulo, como nos outros campos.
-- As demais peças nascem no kit na onda que as usa: C-06 (F6), C-12 (F7), C-17 (F8), C-13 (F10). ~~C-11 (F5)~~ nasceu
-  na F5 (03/12/2026).
+- As demais peças nascem no kit na onda que as usa: C-12 (F7), C-17 (F8), C-13 (F10). ~~C-11 (F5)~~ nasceu na F5
+  (03/12/2026); ~~C-06 (F6)~~ nasceu na F6 (03/12/2026), com o `SidePanel`.
 
 **Catálogos fiscais oficiais (ESP-02; base)**
 
@@ -127,7 +138,11 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   parametrização de compra.
 - Varredura dos textos das telas do protótipo (aceite 2): não há "Operação de compra" nem "Operação" para trabalho de
   campo; o título de cada tela do protótipo é o nome do item de menu (aceite 3). "Natureza de Operação" só aparece no
-  item de menu de produção, que sai com o protótipo ligado (o aceite 1 completo é da F6).
+  item de menu de produção, que sai com o protótipo ligado.
+- Varredura completa do aceite 1 (onda F6, 03/12/2026): com a flag, "Natureza da operação" fica no campo legal do DANFE
+  (e no `natOp` do XML), na ajuda do campo da Operação na NF-e e neste glossário. Ainda é rótulo de campo na nota de
+  produção aberta pelos repasses, na visualização de produção e no CT-e (fora da fila): premissa PF6-11, decisão do
+  dono, em [nfe-emissao.md](nfe-emissao.md).
 
 **Usuários de demonstração por perfil (base da ESP-05; não portar)**
 
@@ -223,6 +238,13 @@ O motor do combobox (zag) não responde a eventos sintéticos no jsdom: a busca 
 pelas regras puras e a lista aberta, pela renderização. Telas que usam: [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md),
 [mensagens-da-nota.md](mensagens-da-nota.md), [regras-fiscais.md](regras-fiscais.md).
 
+**Onda F6 (03/12/2026):** `src/components/ui/PreValidationPanel.tsx` (C-06, novo; exporta também a regra pura
+`preValidationCounts`; compõe `Badge` e `Icon`) e `src/components/ui/SidePanel.tsx` (novo; sobre o `Drawer` do
+Chakra); `fiscalKitPieces.test.tsx` com os estados das duas (contagem, o que impede primeiro, grupo vazio
+escondido, "Ir para o campo", pronta, conferindo; painel aberto com título, conteúdo e rodapé, fechar e fechado);
+textos `fiscalKit.preValidation` e `fiscalKit.sidePanel` (3 idiomas e tipo). Nenhuma peça existente mudou. Telas que
+usam: [nfe-emissao.md](nfe-emissao.md) (também C-01, C-02, C-05, C-09, C-10, C-11, C-16 e C-18).
+
 **Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
@@ -246,6 +268,9 @@ diálogos "Vincular nota fiscal" e "Conferência física" (hint).
 5a. (F5) Operações › Nova operação: o campo Modelo é a C-11; buscar "vender soja" deixa "Venda de grãos para entrega
    futura" e "Venda de soja" (com "Já criada") no grupo "Vender"; um modelo "Indisponível" aparece e não é escolhido.
    Roteiro completo em [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md).
+5b. (F6) NFe Emitidas › a nota em digitação de milho para Armazéns Serra Azul › Conferir e emitir: a C-06 mostra as três
+   pendências que impedem, agrupadas, cada uma com o caminho; "Completar produto" abre o `SidePanel`. Roteiro completo
+   em [nfe-emissao.md](nfe-emissao.md).
 6. Testes: `npx vitest run src/utils/fiscalCodeRules.test.ts src/utils/changeLogRules.test.ts src/components/ui
    src/pages/CadastrosBase/OperacoesFiscais src/services/v2/Auth` (`fiscalKitPieces.test.tsx` prova os estados das
    peças) e `npx tsc --noEmit -p .`.
@@ -267,11 +292,15 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
 - [x] **Front (F5):** `ChangeSaveDialog` ao salvar Operação, mensagem e exceção; C-02 nos campos de código; C-10 na
   lista de Operações; C-14 na tributação da Operação; C-08 nas listas vazias de mensagens e exceções; C-11 nasceu no
   kit; C-01, C-02 e C-16 com os acréscimos da onda (03/12/2026).
-- [ ] **Front (F6 em diante):** C-05 nas ações críticas (F6), C-09 na emissão e nos eventos (F6), C-11 na escolha da
-  Operação da nota (F6).
+- [x] **Front (F6):** C-05 reforçada em cancelar nota e inutilizar numeração e simples na carta de correção; C-09 na
+  emissão e nos eventos; C-11 na escolha da Operação da nota; C-01, C-02, C-10, C-16 e C-18 na nota; C-06 e
+  `SidePanel` nasceram no kit (03/12/2026).
 - [x] **Front (F5):** a Operação ganha detalhe em leitura com "Editar" (`prototype/OperacaoDetail.tsx`, 03/12/2026);
   ~~hoje o modo leitura é o formulário desabilitado, com "Cancelar"~~ (vale só sem a flag).
-- [ ] **Front (F6):** varredura completa dos textos (ESP-07, aceite 1) e o seletor de NF-e lendo a mesma fonte.
+- [x] **Front (F6):** varredura completa dos textos (ESP-07, aceite 1) e o seletor de códigos da NF-e lendo a mesma
+  fonte (C-02 nos detalhes fiscais do item) (03/12/2026).
+- [ ] **Produto (PF6-11):** decidir se o rótulo "Natureza de Operação" da nota de produção (repasses), da visualização
+  de produção e do CT-e muda com a flag (junto do campo de direção que hoje se chama "Operação").
 - [ ] **Backend:** catálogos fiscais (carga do CFOP pelo script do ERP, manutenção na Administração da plataforma),
   tipos de produto fiscal no produto, recusa do produto fora do tipo na API, auditoria exposta com motivo e vigência
   (ESP-04, regra 10).
@@ -279,7 +308,8 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
 - [ ] **Especialista fiscal:** conferir os CEST e as descrições resumidas; a lista inicial de tipos de produto aceitos.
 
 **Pendências de decisão:** as premissas PF1-1 a PF1-10 acima (revisáveis); PF3-7 (a importação na lista fechada da C-05
-reforçada, em [plano-de-contas.md](plano-de-contas.md)); D-14 (lugar do glossário numa central de configurações).
+reforçada, em [plano-de-contas.md](plano-de-contas.md)); PF6-11 (rótulos que sobram, em
+[nfe-emissao.md](nfe-emissao.md)); D-14 (lugar do glossário numa central de configurações).
 
 ## Registro de edições
 
@@ -290,3 +320,4 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); D-14 (lugar do glossá
 | 03/12/2026 | (commit da onda F3 fiscal) | C-05 reforçada também na importação que exclui contas (PF3-7); `ChangeSaveDialog` com `warning`; C-16 com `secondaryAction`; usuário de demonstração do gestor da plataforma; caixa da F3 marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F4 fiscal) | C-09 `EnvironmentBanner` no kit; C-05 com `size`, C-10 com `notApplicableLabel`, C-14 com `badge`, `ViewField` com valor em bloco e `PercentInput` com `onClear` e `tooltip` (aditivos); cinco listas novas nos catálogos fiscais; caixa da F4 marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F5 fiscal) | C-11 `IntentSelect` no kit (busca palavra por palavra, também no grupo); C-01 com `name`, C-02 com `unavailableCodes`/`unavailableLabel`/`unavailableError` e C-16 com `items` (aditivos); CFOP do pacote padrão nos catálogos; nota do combobox no jsdom; caixas da F5 marcadas em "A fazer" |
+| 03/12/2026 | (commit da onda F6 fiscal) | C-06 `PreValidationPanel` e `SidePanel` no kit, com os estados no teste; C-09 e C-11 já usadas na NF-e; varredura completa do ESP-07, aceite 1, com o que sobra na premissa PF6-11; caixas da F6 marcadas em "A fazer" |

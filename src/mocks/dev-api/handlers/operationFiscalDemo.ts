@@ -815,6 +815,82 @@ function previewOf(op: DemoOperation, input: Record<string, any>): OperationItem
   };
 }
 
+// ---- NF-e (onda F6, 03/12/2026) ---------------------------------------------------------------------------------
+
+/**
+ * Onda F6: o que a NF-e precisa da Operação (fonte única da parte fiscal: CFOP do cenário, regras por UF, cenário
+ * que o Cerne não emite, efeitos do tipo e a descrição de uso do modelo para o seletor por intenção). Cópia.
+ */
+export interface DemoNfeOperation {
+  uuid: string;
+  name: string;
+  is_enabled: boolean;
+  direction: OperationDirection | null;
+  finality: string | null;
+  cfop: CfopScenario;
+  rules: OperationUfRule[];
+  unsupported: UnsupportedReason | null;
+  intent_group: IntentGroup;
+  usage: string;
+  example: string;
+  operation_type: {
+    uuid: string;
+    name: string;
+    generates_financial: boolean;
+    moves_stock: boolean;
+    accepted_product_types: string[];
+  } | null;
+  financial_category_uuid: string | null;
+}
+
+function nfeOperationOf(op: DemoOperation): DemoNfeOperation {
+  const state = stateOf(op);
+  const type = demoOperationTypeByUuid(op.operation_type_uuid);
+  const content = contentOf(op);
+  return {
+    uuid: op.uuid,
+    name: op.name,
+    is_enabled: op.is_enabled,
+    direction: type?.direction ?? null,
+    finality: state.finality,
+    cfop: { ...state.cfop },
+    rules: rulesOf(state).map((rule) => ({ ...rule, values: { ...rule.values } })),
+    unsupported: unsupportedOf(op, state),
+    intent_group: content && isIntentGroup(content.intent_group) ? content.intent_group : 'outras',
+    usage: content?.usage ?? '',
+    example: content?.example ?? '',
+    operation_type: type
+      ? {
+          uuid: type.uuid,
+          name: type.name,
+          generates_financial: type.generates_financial,
+          moves_stock: type.moves_stock,
+          accepted_product_types: [...(type.accepted_product_types ?? [])],
+        }
+      : null,
+    financial_category_uuid: op.financial_category_uuid,
+  };
+}
+
+/** Onda F6: uma Operação para a nota; `null` quando não existe. */
+export function demoNfeOperation(uuid: string | null | undefined): DemoNfeOperation | null {
+  const op = uuid ? findOperation(uuid) : null;
+  return op ? nfeOperationOf(op) : null;
+}
+
+/** Onda F6: todas as Operações (ativas ou não), com a parte fiscal. */
+export function demoNfeOperations(): DemoNfeOperation[] {
+  return demoOperations().map(nfeOperationOf);
+}
+
+/** Onda F6: soma (ou tira) notas em digitação da Operação (impacto, C-03), sem ficar negativo. */
+export function demoAddOperationDrafts(uuid: string, delta: number): void {
+  const op = findOperation(uuid);
+  if (!op) return;
+  const state = stateOf(op);
+  state.draft_invoices = Math.max(0, state.draft_invoices + delta);
+}
+
 // ---- testes ------------------------------------------------------------------------------------------------------
 
 /** Volta o estado fiscal ao começo (testes). O histórico semeado não se repete. */

@@ -631,6 +631,14 @@ export function demoProductsWithIcmsTaxation(): number {
   return products.filter((p) => p.fiscal.issues_invoice && (p.fiscal.icms_cst || p.fiscal.icms_csosn)).length;
 }
 
+/**
+ * Onda F6 (03/12/2026): notas em digitação (ou à espera de correção) com cada produto, vindas do simulador das NF-e.
+ * É o impacto (C-03) mostrado ao salvar a classificação fiscal do produto.
+ */
+export function demoSetProductDraftInvoices(counts: Record<string, number>): void {
+  for (const product of products) product.draft_invoices = counts[product.uuid] ?? 0;
+}
+
 /** Volta ao começo (testes). */
 export function resetProductFiscalDemo(): void {
   products = INITIAL.map((p) => ({ ...p, fiscal: { ...p.fiscal } }));

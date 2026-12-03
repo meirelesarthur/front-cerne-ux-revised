@@ -3,8 +3,9 @@
 Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peça C-09 do kit (portável)
 
 Relacionados: [produtos.md](produtos.md) (onda F4, mesma entrega), [kit-fiscal.md](kit-fiscal.md) (C-05, C-09, C-03,
-C-15, C-16, C-04), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4; assistente de implantação na F9,
-emissão e eventos na F6)
+C-15, C-16, C-04), [nfe-emissao.md](nfe-emissao.md) (onda F6: nota de teste, inutilização de numeração),
+[fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4; assistente de implantação na F9, emissão e eventos
+na F6)
 
 > Fontes (fora deste repositório): Doc. 2 v1.6, T-04 e ESP-12 (regras 1 a 9, aceites 1 a 6; T-24 absorvida), critério
 > geral 9, premissas D-04, D-18, CF-08 e Q-12. O texto deles não é repetido aqui.
@@ -25,8 +26,16 @@ produção.
   `activate_production`): "Notas emitidas a partir de agora têm validade fiscal", o resumo (emissor, série padrão e
   próximo número, certificado) e o motivo obrigatório (regra 3; PF4-9).
 - Sem certificado válido, sem série padrão ativa ou sem nota de teste autorizada em homologação, a ativação fica
-  bloqueada com o motivo, o próximo passo e o atalho (C-16): "Emitir nota de teste" abre a emissão de NF-e; "Editar"
-  leva à série padrão (aceite 2).
+  bloqueada com o motivo, o próximo passo e o atalho (C-16): "Emitir nota de teste" abre a nova NF-e já com este
+  emissor (`?emissor=`, desde a F6); "Editar" leva à série padrão (aceite 2).
+
+**Onda F6 (03/12/2026; ESP-17 regras 4 e 5; ESP-12 aceite 5).**
+
+- A primeira nota autorizada em homologação vira a nota de teste do emissor e libera "Ativar produção".
+- Cada nota autorizada usa o próximo número da série padrão; a rejeitada guarda o número até ser corrigida.
+- Abaixo das séries, "Numerações inutilizadas" lista as faixas do emissor com o comprovante a um clique;
+  "Inutilizar numeração" (só `issue_edit`, PF6-1) abre o diálogo de cinco campos com o emissor já escolhido. Inutilizar
+  acima do último número faz a série pular a faixa (PF6-4). Detalhe em [nfe-emissao.md](nfe-emissao.md).
 - "Voltar para homologação" também é reforçada (`change_environment`) e pede motivo; as notas já autorizadas continuam
   valendo e a nota de teste já feita também (PF4-14).
 - O certificado é só simulado (nome e validade), nunca arquivo (PF4-15); avisa 30 dias antes de vencer (regra 4;
@@ -101,6 +110,11 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
 - **Textos:** módulo novo `fiscalIssuers` (`languageFiscalIssuers.ts` nos 3 idiomas, tipo `module-fiscal-issuers`,
   registrado nos 3 índices e em `@types/language/index.d.ts`), com singular e plural ("1 Operação", "N Operações"; "1
   nota", "N notas"; "Vence em N dias").
+- **Onda F6 (03/12/2026; não portar):** `EmissorDetail.tsx` mostra `IssuerNumberingVoids`
+  (`src/pages/Fiscal/NfeEmitidas/prototype/`) abaixo das séries; `IssuerActivationPanel.tsx` abre a nota de teste com
+  `?emissor=<uuid>`; `issuersDemo.ts` ganhou o emissor da nota, o próximo número, a nota de teste, o pulo da faixa
+  inutilizada e as notas em digitação vindas das NF-e (`demoNfeIssuer`, `demoNfeIssuers`, `demoDefaultNfeIssuerUuid`,
+  `demoTakeNextNfeNumber`, `demoMarkNfeTestInvoice`, `demoSkipNfeNumbers`, `demoSetNfeDraftCount`).
 
 ## Como validar
 
@@ -120,17 +134,24 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
 7. Entrar com `faturista@cerne-demo.test` ou `contador@cerne-demo.test`: lista sem "Editar", detalhe em leitura, sem
    ativar nem voltar e com o interruptor do ICMS desonerado bloqueado.
 8. Com `VITE_FISCAL_PROTOTYPE=false`: lista, cadastro, certificado e Parametrizações de produção.
+9. (F6) No de GO, "Emitir nota de teste" abre a nova NF-e com este emissor e a faixa de homologação; autorizada a nota
+   (a primeira tentativa encontra a SEFAZ fora do ar), "Ativar produção" deixa de estar bloqueada. No de TO,
+   "Numerações inutilizadas" mostra 1240 a 1241 com o comprovante; "Inutilizar numeração" com 1250 a 1251 passa pela
+   confirmação reforçada, entra na lista e o último número da série passa a 1251.
 
 Testes: `npx vitest run src/utils/issuerActivation.test.ts src/utils/documentNumberRules.test.ts
 src/mocks/dev-api/handlers/issuersDemo.test.ts src/components/ui/fiscalKitPieces.test.tsx` (41 testes) e
 `npx tsc --noEmit -p .`, verificados em 03/12/2026.
 
 Conferido no navegador em 03/12/2026 (flag ligada): passos 1 a 5 e 7. Não conferidos no navegador: o passo 6 (a recusa
-da série em uso foi provada só pelo teste do simulador) e o passo 8 (flag desligada, só pelo código).
+da série em uso foi provada só pelo teste do simulador) e o passo 8 (flag desligada, só pelo código). Passo 9 (F6):
+conferidos a nota de GO em homologação (SEFAZ fora do ar e depois autorizada) e a inutilização de 1250 a 1251 no
+emissor de TO; a liberação da ativação depois da nota de teste foi provada pelo simulador.
 
 ## A fazer
 
-- [ ] **Front (F6):** C-09 na emissão e nos eventos; "Emitir nota de teste" com o emissor já escolhido.
+- [x] **Front (F6):** C-09 na emissão e nos eventos; "Emitir nota de teste" com o emissor já escolhido; numerações
+  inutilizadas e "Inutilizar numeração" no emissor (03/12/2026; [nfe-emissao.md](nfe-emissao.md)).
 - [ ] **Front (F9):** "Novo emissor" abrindo o assistente de implantação, com o certificado e a nota de teste.
 - [ ] **Front (protótipo):** conferir no navegador a recusa da série em uso.
 - [ ] **Backend:** emissor com ambiente por emissor, ativação com as travas e motivo, impacto da troca de regime,
@@ -148,3 +169,4 @@ revisáveis.
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F4 fiscal) | Doc novo: lista e detalhe dos Emissores NFe (ESP-12), ativar produção e voltar para homologação, troca de regime com impacto, ICMS desonerado no emissor, Parametrizações do sistema abrindo o emissor padrão, simulador e premissas PF4-7 a PF4-17 |
+| 03/12/2026 | (commit da onda F6 fiscal) | Onda F6 no emissor: nota de teste aberta com o emissor escolhido e marcada na autorização em homologação, numeração da série pela emissão, "Numerações inutilizadas" e "Inutilizar numeração" no detalhe; passo 9 em "Como validar"; caixa da F6 marcada |
