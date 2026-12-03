@@ -1,0 +1,1068 @@
+// -----------------------------------------------------------------------------
+// DEV MOCKS — OPERAÇÃO COMPLETA de DEMONSTRAÇÃO (T-05, T-06, ESP-08, ESP-13; onda F5 da fila fiscal, 03/12/2026;
+// não portar).
+//
+// A lista de Operações continua em `fiscalOperationsDemo.ts` (fonte única: nome, tipo, modelo, situação, categoria,
+// "exige ordem"); aqui mora a parte fiscal de cada Operação, num `Map` por uuid criado na primeira leitura:
+//   - finalidade da NF-e e CFOP do cenário vêm do modelo (`TEMPLATE_FISCAL`);
+//   - uma regra por UF de emissão (TO, regime normal; GO, Simples) nasce do padrão do regime do modelo (premissa
+//     PF5-4); regime sem padrão no modelo = UF sem regra (vale o produto). A Operação 13 nasce sem regra para GO
+//     (a incompleta); a 17 tem a alíquota de TO alterada (7%, "Alterado por você") e exportação habilitada;
+//   - uso em 90 dias e notas em digitação da semente (`OPERATION_FISCAL_SEED`); Operação nova começa sem uso.
+// Recusa o mesmo que a tela, com a mesma frase (critério geral 11): `languageOperationFiscal.errors` e, nos códigos,
+// `languageFiscalKit.codeSelect.problems`. Toda gravação passa pelo registro de alterações (motivo obrigatório,
+// vigência sem data passada); a mudança vale na hora e a vigência fica no histórico, como na F4.
+//
+// Caminhos (todos sob /prototype/fiscal-operations; registrados ANTES de `fiscalOperationsDemoRoutes`):
+//   GET    /by-intent?search&direction&group&status&incomplete&unused   lista por intenção (T-05)
+//   GET    /fiscal-options                                              emissores, produtos, UFs, mensagens
+//   GET    /package · POST /package/apply                               pacote padrão ("Usar modelos")
+//   POST   /deactivate-copies                                           desativar cópias parecidas
+//   GET    /:uuid/fiscal · PUT /:uuid/fiscal · DELETE /:uuid/fiscal     detalhe, gravar, excluir sem uso
+//   GET    /:uuid/impact · GET /:uuid/compare · POST /:uuid/restore     impacto, comparar e restaurar o padrão
+//   POST   /:uuid/preview                                               prévia de um item (CFOP e tributação)
+//   POST   /prototype/fiscal-operations                                 criar a partir do modelo (com as recusas)
+// Só com `FISCAL_PROTOTYPE`. O conteúdo fiscal é de demonstração (D-11, Q-02); pessoas fictícias.
+// -----------------------------------------------------------------------------
+
+import type { MockRoute } from '../index';
+
+import { languageFiscalKit } from '@/constants/languages/languagePtBr/languageFiscalKit';
+import { languageOperationFiscal } from '@/constants/languages/languagePtBr/languageOperationFiscal';
+
+import {
+  INTENT_GROUPS,
+  isIntentGroup,
+  type IntentGroup,
+  operationMissing,
+  operationOriginKind,
+  templateReadiness,
+  unsupportedCfopReason,
+  unsupportedScenario,
+  unsupportedTaxReason,
+  type UnsupportedReason,
+} from '@/pages/CadastrosBase/OperacoesFiscais/operationFiscalRules';
+import type { OperationDirection, OperationLinkKind } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import { findSimilarOperations, type SimilarCandidate, similarOperationGroups, similarityKey } from '@/pages/CadastrosBase/OperacoesFiscais/similarOperations';
+import type {
+  OperationCompareRow,
+  OperationFiscalDetail,
+  OperationFiscalEditable,
+  OperationFiscalOptions,
+  OperationImpact,
+  OperationIntentRow,
+  OperationItemPreview,
+  OperationPackageItem,
+  OperationUfRuleView,
+} from '@/pages/Fiscal/prototype/operationFiscalService';
+import type { ChangeLogEntry, ChangeValue } from '@/utils/changeLogRules';
+import {
+  CFOP_FIELD_SCOPE,
+  type CfopScenario,
+  type CfopScenarioField,
+  cfopForDestination,
+  cfopScenarioFields,
+  destinationScope,
+  EMPTY_CFOP_SCENARIO,
+  mainCfop,
+  sanitizeCfopScenario,
+} from '@/utils/cfopScenario';
+import {
+  checkFiscalCode,
+  describeFiscalCode,
+  type FiscalCodeContext,
+  type FiscalCodeEntry,
+  type FiscalCodeKind,
+  type FiscalCodeProblem,
+  fiscalCodeLabel,
+  type TaxRegime,
+  todayYmd,
+} from '@/utils/fiscalCodeRules';
+import { assembleItemMessages, type NoteMessageValues } from '@/utils/noteMessages';
+import { exceptionFor } from '@/utils/taxExceptionScope';
+import {
+  type OperationUfRule,
+  pickRegimeFields,
+  requiredTaxFields,
+  resolveTaxation,
+  ruleValueOrigin,
+  type TaxField,
+  taxFieldsFor,
+  type TaxValue,
+  type TaxValues,
+} from '@/utils/taxPrecedence';
+
+import { DEMO_CHANGE_AUTHOR, recordDemoChange, seedDemoChanges } from './changeLogDemo';
+import { DEMO_FISCAL_CATALOGS } from './fiscalCatalogsDemo';
+import {
+  addDemoOperationFromTemplate,
+  type DemoOperation,
+  type DemoOperationTemplate,
+  demoFinancialCategory,
+  demoOperations,
+  demoOperationTemplates,
+  demoOperationTypeByUuid,
+  demoOperationTypeLinks,
+  demoOperationView,
+  patchDemoOperation,
+  removeDemoOperation,
+} from './fiscalOperationsDemo';
+import { demoFiscalIssuers, demoIssuerUfs } from './issuersDemo';
+import { demoMessagesOfOperation, demoNoteMessageChoices, demoNoteMessageRules, setDemoOperationMessages } from './noteMessagesDemo';
+import { OPERATION_FISCAL_SEED, TEMPLATE_FISCAL, type TemplateFiscalContent } from './operationPackageData';
+import { demoFiscalProducts } from './productFiscalDemo';
+import { demoExceptionsCoveringOperation, demoTaxExceptions } from './taxExceptionsDemo';
+
+const PT = languageOperationFiscal;
+const KIT = languageFiscalKit;
+
+/** Todas as listas fiscais numa só (a conferência dos códigos lê daqui; fonte única). */
+const ENTRIES: FiscalCodeEntry[] = Object.values(DEMO_FISCAL_CATALOGS).flat();
+
+/** O código de cada campo de imposto na lista oficial. */
+const TAX_FIELD_KIND: Record<Exclude<TaxField, 'icms_rate'>, FiscalCodeKind> = {
+  icms_cst: 'cst_icms',
+  icms_csosn: 'csosn',
+  pis_cst: 'cst_pis_cofins',
+  cofins_cst: 'cst_pis_cofins',
+  ipi_cst: 'cst_ipi',
+};
+
+/** Destinatário fictício da prévia (variável {destinatario}). */
+const PREVIEW_RECIPIENT = 'Cerealista Horizonte Ltda';
+/** Quantidade de exemplo da prévia (variável {quantidade}). */
+const PREVIEW_QUANTITY = '30.000';
+
+// ---- estado fiscal por Operação ----------------------------------------------------------------------------------
+
+interface FiscalState {
+  finality: string | null;
+  cfop: CfopScenario;
+  /** Só as UFs com regra (UF ausente = vale o produto). */
+  rules: Map<string, TaxValues>;
+  /** Quem alterou cada valor e quando (dica da etiqueta "Alterado por você"). */
+  changed_by: Map<string, Partial<Record<TaxField, { name: string; at: string }>>>;
+  usage_90d: number;
+  draft_invoices: number;
+}
+
+const states = new Map<string, FiscalState>();
+
+/** Alteração da alíquota de TO na Operação 17 (semente do histórico e da etiqueta "Alterado por você"). */
+const SEED_CHANGE_AT = '2026-11-20T14:10:00.000Z';
+
+const numberOf = (uuid: string | null | undefined, prefix: string): number | null => {
+  const match = uuid ? new RegExp(`^${prefix}-(\\d{3})$`).exec(uuid) : null;
+  return match ? Number(match[1]) : null;
+};
+
+const templateOf = (op: Pick<DemoOperation, 'template_uuid'>): DemoOperationTemplate | null =>
+  demoOperationTemplates().find((t) => t.uuid === op.template_uuid) ?? null;
+
+const contentOfTemplate = (template: Pick<DemoOperationTemplate, 'uuid'> | null): TemplateFiscalContent | null => {
+  const n = numberOf(template?.uuid, 'demo-om');
+  return n ? (TEMPLATE_FISCAL[n] ?? null) : null;
+};
+
+const contentOf = (op: Pick<DemoOperation, 'template_uuid'>) => contentOfTemplate(templateOf(op));
+
+const directionOf = (op: Pick<DemoOperation, 'operation_type_uuid'>): OperationDirection | null =>
+  demoOperationTypeByUuid(op.operation_type_uuid)?.direction ?? null;
+
+const regimeOfUf = (uf: string): TaxRegime | null => demoIssuerUfs().find((i) => i.uf === uf)?.regime ?? null;
+
+/** A regra que o pacote daria para a UF (premissa PF5-4): só os campos do regime; sem padrão = sem regra. */
+function packageRule(content: TemplateFiscalContent | null, regime: TaxRegime): TaxValues | null {
+  const defaults = content?.regime_defaults[regime];
+  return defaults ? pickRegimeFields(regime, defaults) : null;
+}
+
+let historySeeded = false;
+
+/** Histórico inicial da Operação 17 (a alíquota de TO alterada), uma vez só. */
+function seedHistory(): void {
+  if (historySeeded) return;
+  historySeeded = true;
+  const seeds: Omit<ChangeLogEntry, 'uuid'>[] = [];
+  for (const [n, seed] of Object.entries(OPERATION_FISCAL_SEED)) {
+    if (!seed.changed_rule) continue;
+    const uuid = `demo-op-${String(n).padStart(3, '0')}`;
+    const op = demoOperations().find((o) => o.uuid === uuid);
+    const regime = regimeOfUf(seed.changed_rule.uf);
+    if (!op || !regime) continue;
+    const base = packageRule(contentOf(op), regime) ?? {};
+    const changes = (Object.keys(seed.changed_rule.values) as TaxField[]).map((field) => ({
+      field: `tax.${seed.changed_rule?.uf}.${field}`,
+      before: readableTax(field, base[field]),
+      after: readableTax(field, seed.changed_rule?.values[field]),
+    }));
+    seeds.push({
+      area: 'operation',
+      record_uuid: uuid,
+      record_label: op.name,
+      changes,
+      author: DEMO_CHANGE_AUTHOR,
+      at: SEED_CHANGE_AT,
+      effective_from: SEED_CHANGE_AT.slice(0, 10),
+      reason: 'Alíquota interna da soja conferida com o contador da fazenda.',
+    });
+  }
+  seedDemoChanges(seeds);
+}
+
+function initialState(op: DemoOperation): FiscalState {
+  const content = contentOf(op);
+  const seed = OPERATION_FISCAL_SEED[numberOf(op.uuid, 'demo-op') ?? -1];
+  const direction = directionOf(op);
+  const rules = new Map<string, TaxValues>();
+  const changedBy = new Map<string, Partial<Record<TaxField, { name: string; at: string }>>>();
+  for (const { uf, regime } of demoIssuerUfs()) {
+    if (seed?.without_rule_for?.includes(uf)) continue;
+    const values = packageRule(content, regime);
+    if (!values) continue;
+    if (seed?.changed_rule?.uf === uf) {
+      Object.assign(values, seed.changed_rule.values);
+      changedBy.set(
+        uf,
+        Object.fromEntries(Object.keys(seed.changed_rule.values).map((field) => [field, { name: DEMO_CHANGE_AUTHOR.name, at: SEED_CHANGE_AT }]))
+      );
+    }
+    rules.set(uf, values);
+  }
+  return {
+    finality: content?.finality ?? null,
+    cfop: content
+      ? { ...content.cfop, export_enabled: direction === 'saida' && !!seed?.export_enabled }
+      : { ...EMPTY_CFOP_SCENARIO },
+    rules,
+    changed_by: changedBy,
+    usage_90d: seed?.usage_90d ?? 0,
+    draft_invoices: seed?.draft_invoices ?? 0,
+  };
+}
+
+function stateOf(op: DemoOperation): FiscalState {
+  seedHistory();
+  let state = states.get(op.uuid);
+  if (!state) {
+    state = initialState(op);
+    states.set(op.uuid, state);
+  }
+  return state;
+}
+
+const findOperation = (uuid: string) => demoOperations().find((o) => o.uuid === uuid) ?? null;
+
+/** As regras da Operação no formato da regra pura (só UFs de emissão com regra). */
+function rulesOf(state: FiscalState): OperationUfRule[] {
+  return demoIssuerUfs().flatMap(({ uf, regime }) => {
+    const values = state.rules.get(uf);
+    return values ? [{ uf, regime, values }] : [];
+  });
+}
+
+/** O cenário que o Cerne não emite (modelo declarado, CFOP de importação ou ICMS com substituição). */
+function unsupportedOf(op: DemoOperation, state: FiscalState): UnsupportedReason | null {
+  const declared = contentOf(op)?.unsupported ?? null;
+  if (declared) return declared;
+  const byCfop = unsupportedCfopReason(state.cfop.inside) ?? unsupportedCfopReason(state.cfop.outside);
+  if (byCfop) return byCfop;
+  for (const values of state.rules.values()) {
+    const reason = unsupportedTaxReason(values);
+    if (reason) return reason;
+  }
+  return null;
+}
+
+function candidateOf(op: DemoOperation): SimilarCandidate {
+  return {
+    uuid: op.uuid,
+    name: op.name,
+    is_enabled: op.is_enabled,
+    operation_type_uuid: op.operation_type_uuid,
+    direction: directionOf(op),
+    cfop: mainCfop(stateOf(op).cfop),
+  };
+}
+
+const candidates = () => demoOperations().map(candidateOf);
+
+function missingOf(op: DemoOperation, state: FiscalState) {
+  const direction = directionOf(op);
+  if (!direction) return [];
+  return operationMissing({ direction, cfop: state.cfop, finality: state.finality, uf_rules: rulesOf(state), issuer_ufs: demoIssuerUfs() });
+}
+
+// ---- valores legíveis (histórico e comparação) --------------------------------------------------------------------
+
+const filled = (value: TaxValue | undefined): value is string | number =>
+  value !== null && value !== undefined && String(value).trim() !== '';
+
+const codeText = (kind: FiscalCodeKind, code: string | null | undefined): string | null => {
+  if (!code) return null;
+  const found = describeFiscalCode(ENTRIES, kind, code);
+  return found ? fiscalCodeLabel(found.entry) : code;
+};
+
+const rateText = (value: TaxValue | undefined): string | null => (filled(value) ? `${String(Number(value)).replace('.', ',')}%` : null);
+
+function readableTax(field: TaxField, value: TaxValue | undefined): string | null {
+  if (!filled(value)) return null;
+  return field === 'icms_rate' ? rateText(value) : codeText(TAX_FIELD_KIND[field], String(value));
+}
+
+const yesNo = (value: boolean) => (value ? PT.historyValues.yes : PT.historyValues.no);
+
+interface Snapshot {
+  name: string;
+  description: string | null;
+  is_enabled: boolean;
+  financial_category_uuid: string | null;
+  requires_purchase_order: boolean;
+  finality: string | null;
+  cfop: CfopScenario;
+  rules: Map<string, TaxValues>;
+  message_uuids: string[];
+}
+
+function snapshotOf(op: DemoOperation, state: FiscalState): Snapshot {
+  return {
+    name: op.name,
+    description: op.description,
+    is_enabled: op.is_enabled,
+    financial_category_uuid: op.financial_category_uuid,
+    requires_purchase_order: op.requires_purchase_order,
+    finality: state.finality,
+    cfop: { ...state.cfop },
+    rules: new Map([...state.rules.entries()].map(([uf, values]) => [uf, { ...values }])),
+    message_uuids: demoMessagesOfOperation(op.uuid).map((m) => m.uuid),
+  };
+}
+
+const messageTitles = (uuids: string[]) => {
+  const titles = new Map(demoNoteMessageChoices().map((m) => [m.uuid, m.name]));
+  const names = uuids.map((uuid) => titles.get(uuid) ?? uuid).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return names.length ? names.join(', ') : null;
+};
+
+/** O que vai para o histórico (valores já legíveis) e os campos, na ordem da tela. */
+function readable(snapshot: Snapshot, after: Snapshot): { values: Record<string, ChangeValue>; fields: string[] } {
+  const values: Record<string, ChangeValue> = {
+    name: snapshot.name,
+    description: snapshot.description,
+    is_enabled: snapshot.is_enabled ? PT.status.active : PT.status.inactive,
+    finality: codeText('finalidade_nfe', snapshot.finality),
+    cfop_inside: codeText('cfop', snapshot.cfop.inside),
+    cfop_outside: codeText('cfop', snapshot.cfop.outside),
+    cfop_export: snapshot.cfop.export_enabled ? codeText('cfop', snapshot.cfop.export) : null,
+    export_enabled: yesNo(snapshot.cfop.export_enabled),
+    financial_category: demoFinancialCategory(snapshot.financial_category_uuid)?.name ?? null,
+    requires_purchase_order: yesNo(snapshot.requires_purchase_order),
+    messages: messageTitles(snapshot.message_uuids),
+  };
+  const fields = [
+    'name',
+    'description',
+    'is_enabled',
+    'finality',
+    'cfop_inside',
+    'cfop_outside',
+    'cfop_export',
+    'export_enabled',
+    'financial_category',
+    'requires_purchase_order',
+  ];
+  for (const { uf, regime } of demoIssuerUfs()) {
+    const rule = snapshot.rules.get(uf);
+    values[`uf_rule.${uf}`] = rule ? PT.historyValues.ruleOn : PT.historyValues.ruleOff;
+    fields.push(`uf_rule.${uf}`);
+    // Os valores de cada imposto só entram quando a UF fica com regra (regra retirada = uma linha só).
+    if (!after.rules.has(uf)) continue;
+    for (const field of taxFieldsFor(regime)) {
+      values[`tax.${uf}.${field}`] = readableTax(field, rule?.[field]);
+      fields.push(`tax.${uf}.${field}`);
+    }
+  }
+  fields.push('messages');
+  return { values, fields };
+}
+
+function recordChange(op: DemoOperation, before: Snapshot, after: Snapshot, reason: unknown, effectiveFrom: unknown) {
+  const b = readable(before, after);
+  const a = readable(after, after);
+  return recordDemoChange({
+    area: 'operation',
+    record_uuid: op.uuid,
+    record_label: after.name,
+    before: b.values,
+    after: a.values,
+    fields: a.fields,
+    reason: typeof reason === 'string' ? reason : null,
+    effective_from: typeof effectiveFrom === 'string' && effectiveFrom ? effectiveFrom : todayYmd(),
+  });
+}
+
+// ---- leitura -----------------------------------------------------------------------------------------------------
+
+function ufRuleViews(op: DemoOperation, state: FiscalState): OperationUfRuleView[] {
+  const content = contentOf(op);
+  const issuers = demoFiscalIssuers();
+  return demoIssuerUfs().map(({ uf, regime }) => {
+    const values = state.rules.get(uf) ?? null;
+    const defaults = content?.regime_defaults[regime] ?? {};
+    const origins: OperationUfRuleView['origins'] = {};
+    const changedBy: OperationUfRuleView['changed_by'] = {};
+    if (values) {
+      for (const field of taxFieldsFor(regime)) {
+        origins[field] = ruleValueOrigin(values[field], defaults[field]);
+        const who = state.changed_by.get(uf)?.[field];
+        if (origins[field] === 'changed' && who) changedBy[field] = who;
+      }
+    }
+    return {
+      uf,
+      regime,
+      issuers: issuers.filter((i) => i.uf === uf).map((i) => i.name),
+      values: values ? { ...values } : null,
+      origins,
+      changed_by: changedBy,
+      complete: !!values && requiredTaxFields(regime, values).every((field) => filled(values[field])),
+    };
+  });
+}
+
+function detailOf(op: DemoOperation): OperationFiscalDetail {
+  const state = stateOf(op);
+  const view = demoOperationView(op.uuid);
+  const type = demoOperationTypeByUuid(op.operation_type_uuid);
+  const template = templateOf(op);
+  const content = contentOfTemplate(template);
+  return {
+    uuid: op.uuid,
+    name: op.name,
+    description: op.description,
+    is_enabled: op.is_enabled,
+    template: template
+      ? {
+          uuid: template.uuid,
+          name: template.name,
+          usage: content?.usage ?? '',
+          example: content?.example ?? '',
+          validated_by: content?.validated_by ? { ...content.validated_by } : null,
+        }
+      : null,
+    origin_kind: operationOriginKind(op.name, template?.name),
+    operation_type: view?.operation_type ?? null,
+    type_description: type?.description ?? null,
+    type_links: type ? demoOperationTypeLinks(type.uuid).map((link) => ({ ...link, kind: link.kind as OperationLinkKind })) : [],
+    intent_group: content && isIntentGroup(content.intent_group) ? content.intent_group : 'outras',
+    direction: type?.direction ?? null,
+    finality: state.finality,
+    cfop: { ...state.cfop },
+    financial_category: view?.financial_category ?? null,
+    requires_purchase_order: op.requires_purchase_order,
+    regime_defaults: content ? { ...content.regime_defaults } : {},
+    uf_rules: ufRuleViews(op, state),
+    messages: demoMessagesOfOperation(op.uuid),
+    exceptions: demoExceptionsCoveringOperation(op.uuid),
+    usage_90d: state.usage_90d,
+    draft_invoices: state.draft_invoices,
+    missing: missingOf(op, state),
+    similar: findSimilarOperations(candidateOf(op), candidates()).map((o) => ({ uuid: o.uuid, name: o.name })),
+    unsupported: unsupportedOf(op, state),
+  };
+}
+
+const norm = (value: unknown) =>
+  String(value ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+const groupIndex = (group: IntentGroup) => INTENT_GROUPS.indexOf(group);
+
+function intentRows(params: Record<string, any>): OperationIntentRow[] {
+  const keyByUuid = new Map<string, string>();
+  for (const group of similarOperationGroups(candidates())) for (const op of group.operations) keyByUuid.set(op.uuid, group.key);
+  const search = norm(params.search);
+  const truthy = (value: unknown) => value === true || value === 'true';
+  return demoOperations()
+    .map((op): OperationIntentRow => {
+      const state = stateOf(op);
+      const type = demoOperationTypeByUuid(op.operation_type_uuid);
+      const template = templateOf(op);
+      const content = contentOfTemplate(template);
+      return {
+        uuid: op.uuid,
+        name: op.name,
+        description: op.description,
+        template_name: template?.name ?? null,
+        origin_kind: operationOriginKind(op.name, template?.name),
+        intent_group: content && isIntentGroup(content.intent_group) ? content.intent_group : 'outras',
+        direction: type?.direction ?? null,
+        operation_type: type ? { uuid: type.uuid, name: type.name } : null,
+        cfop: mainCfop(state.cfop),
+        usage_90d: state.usage_90d,
+        is_enabled: op.is_enabled,
+        missing: missingOf(op, state),
+        similar_key: keyByUuid.get(op.uuid) ?? null,
+        unsupported: unsupportedOf(op, state),
+      };
+    })
+    .filter((row) => !search || norm(`${row.name} ${row.description ?? ''} ${row.template_name ?? ''} ${row.operation_type?.name ?? ''} ${row.cfop ?? ''}`).includes(search))
+    .filter((row) => !params.direction || row.direction === params.direction)
+    .filter((row) => !params.group || row.intent_group === params.group)
+    .filter((row) => !params.status || (params.status === 'active' ? row.is_enabled : !row.is_enabled))
+    .filter((row) => !truthy(params.incomplete) || row.missing.length > 0)
+    .filter((row) => !truthy(params.unused) || row.usage_90d === 0)
+    .sort((a, b) => groupIndex(a.intent_group) - groupIndex(b.intent_group) || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+// ---- gravação ----------------------------------------------------------------------------------------------------
+
+const parseBody = (body: unknown): Record<string, any> => {
+  if (typeof body === 'string') {
+    try {
+      return JSON.parse(body) as Record<string, any>;
+    } catch {
+      return {};
+    }
+  }
+  return (body as Record<string, any>) ?? {};
+};
+
+const MISSING = { status: 404, body: null };
+const refuse = (message: string, errors: Record<string, string[]> | null = null) => ({ status: 422, body: null, asError: true, message, errors });
+
+/** Frase do seletor de código (C-02) para o problema. */
+function codeProblemText(kind: FiscalCodeKind, code: string, problem: FiscalCodeProblem): string {
+  const until = describeFiscalCode(ENTRIES, kind, code)?.entry.valid_until;
+  const date = until ? until.split('-').reverse().join('/') : '';
+  return KIT.codeSelect.problems[problem].replace('{date}', date);
+}
+
+const text = (value: unknown): string | null => {
+  const trimmed = String(value ?? '').trim();
+  return trimmed ? trimmed : null;
+};
+
+/** Os valores que a tela mandou para uma regra (códigos como texto; alíquota como número). */
+function readTaxValues(regime: TaxRegime, raw: unknown): TaxValues {
+  const body = (raw ?? {}) as Record<string, unknown>;
+  const values: TaxValues = {};
+  for (const field of taxFieldsFor(regime)) {
+    if (field === 'icms_rate') {
+      const rate = body.icms_rate;
+      values.icms_rate = rate === null || rate === undefined || rate === '' ? null : Number(rate);
+    } else {
+      values[field] = text(body[field]);
+    }
+  }
+  return values;
+}
+
+/** Nome já usado por outra Operação (sem diferença de acento nem de maiúsculas)? */
+const nameTaken = (name: string, exceptUuid: string | null) =>
+  demoOperations().some((o) => o.uuid !== exceptUuid && norm(o.name) === norm(name));
+
+interface ParsedEditable {
+  editable: OperationFiscalEditable;
+  rules: Map<string, TaxValues>;
+  errors: Record<string, string[]>;
+}
+
+/** Confere o que a tela mandou, com as mesmas frases da tela. */
+function checkEditable(op: DemoOperation, raw: unknown): ParsedEditable {
+  const body = (raw ?? {}) as Record<string, any>;
+  const direction = directionOf(op) ?? 'saida';
+  const errors: Record<string, string[]> = {};
+  const add = (key: string, message: string) => {
+    if (!errors[key]) errors[key] = [message];
+  };
+
+  const name = String(body.name ?? '').trim();
+  if (!name) add('name', PT.errors.nameRequired);
+  else if (nameTaken(name, op.uuid)) add('name', PT.errors.nameTaken);
+
+  // CFOP: só os campos do cenário, na direção da Operação; vazio não bloqueia (a completude só indica).
+  const rawCfop = (body.cfop ?? {}) as Partial<CfopScenario>;
+  const cfopInput: CfopScenario = {
+    inside: text(rawCfop.inside),
+    outside: text(rawCfop.outside),
+    export: text(rawCfop.export),
+    export_enabled: direction === 'saida' && !!rawCfop.export_enabled,
+  };
+  for (const field of cfopScenarioFields(direction, cfopInput.export_enabled)) {
+    const code = cfopInput[field];
+    if (!code) continue;
+    if (unsupportedCfopReason(code)) {
+      add(`cfop.${field}`, PT.errors.unsupported);
+      continue;
+    }
+    const context: FiscalCodeContext = { direction, scope: CFOP_FIELD_SCOPE[field] };
+    const problem = checkFiscalCode(ENTRIES, 'cfop', code, context);
+    if (problem) add(`cfop.${field}`, codeProblemText('cfop', code, problem));
+  }
+
+  const finality = text(body.finality);
+  if (finality) {
+    const problem = checkFiscalCode(ENTRIES, 'finalidade_nfe', finality);
+    if (problem) add('finality', codeProblemText('finalidade_nfe', finality, problem));
+  }
+
+  // Regras por UF: só as UFs de emissão; campos do regime; obrigatórios quando a Operação é a fonte (regra 5).
+  const rules = new Map<string, TaxValues>();
+  const rawRules = Array.isArray(body.uf_rules) ? (body.uf_rules as { uf?: unknown; values?: unknown }[]) : [];
+  for (const rawRule of rawRules) {
+    const uf = String(rawRule?.uf ?? '').trim().toUpperCase();
+    const regime = regimeOfUf(uf);
+    if (!regime) {
+      add(`uf_rules.${uf || '?'}`, PT.errors.ufNotIssuer);
+      continue;
+    }
+    const values = readTaxValues(regime, rawRule?.values);
+    for (const field of requiredTaxFields(regime, values)) {
+      if (!filled(values[field])) add(`uf_rules.${uf}.${field}`, PT.errors.taxRequired.replace('{uf}', uf));
+    }
+    if (filled(values.icms_rate) && (Number.isNaN(Number(values.icms_rate)) || Number(values.icms_rate) < 0 || Number(values.icms_rate) > 100)) {
+      add(`uf_rules.${uf}.icms_rate`, PT.errors.rate);
+    }
+    if (unsupportedTaxReason(values)) add(`uf_rules.${uf}.${regime === 'normal' ? 'icms_cst' : 'icms_csosn'}`, PT.errors.unsupported);
+    for (const field of taxFieldsFor(regime)) {
+      if (field === 'icms_rate' || !filled(values[field])) continue;
+      const kind = TAX_FIELD_KIND[field];
+      const code = String(values[field]);
+      const context: FiscalCodeContext =
+        field === 'icms_cst' ? { regime: 'normal' } : field === 'icms_csosn' ? { regime: 'simples' } : { direction };
+      const problem = checkFiscalCode(ENTRIES, kind, code, context);
+      if (problem) add(`uf_rules.${uf}.${field}`, codeProblemText(kind, code, problem));
+    }
+    rules.set(uf, values);
+  }
+
+  const known = new Set(demoNoteMessageChoices().map((m) => m.uuid));
+  const messageUuids = Array.isArray(body.message_uuids)
+    ? [...new Set((body.message_uuids as unknown[]).map((uuid) => String(uuid)).filter((uuid) => known.has(uuid)))]
+    : demoMessagesOfOperation(op.uuid).map((m) => m.uuid);
+
+  return {
+    editable: {
+      name,
+      description: text(body.description),
+      is_enabled: body.is_enabled !== false,
+      finality,
+      cfop: sanitizeCfopScenario(cfopInput, direction),
+      financial_category_uuid: text(body.financial_category_uuid),
+      requires_purchase_order: !!body.requires_purchase_order,
+      uf_rules: [...rules.entries()].map(([uf, values]) => ({ uf, values })),
+      message_uuids: messageUuids,
+    },
+    rules,
+    errors,
+  };
+}
+
+const firstError = (errors: Record<string, string[]>) => Object.values(errors)[0]?.[0] ?? PT.errors.fixBefore;
+
+/** Aplica o estado fiscal novo, marcando quem alterou cada valor que ficou diferente do pacote. */
+function applyFiscal(op: DemoOperation, state: FiscalState, next: { finality: string | null; cfop: CfopScenario; rules: Map<string, TaxValues> }) {
+  const content = contentOf(op);
+  const now = new Date().toISOString();
+  const changedBy = new Map<string, Partial<Record<TaxField, { name: string; at: string }>>>();
+  for (const [uf, values] of next.rules) {
+    const regime = regimeOfUf(uf);
+    if (!regime) continue;
+    const defaults = content?.regime_defaults[regime] ?? {};
+    const previous = state.rules.get(uf);
+    const marks: Partial<Record<TaxField, { name: string; at: string }>> = {};
+    for (const field of taxFieldsFor(regime)) {
+      if (ruleValueOrigin(values[field], defaults[field]) !== 'changed') continue;
+      const same = !!previous && ruleValueOrigin(values[field], previous[field]) === 'package';
+      const kept = same ? state.changed_by.get(uf)?.[field] : undefined;
+      marks[field] = kept ?? { name: DEMO_CHANGE_AUTHOR.name, at: now };
+    }
+    if (Object.keys(marks).length) changedBy.set(uf, marks);
+  }
+  state.finality = next.finality;
+  state.cfop = { ...next.cfop };
+  state.rules = new Map([...next.rules.entries()].map(([uf, values]) => [uf, { ...values }]));
+  state.changed_by = changedBy;
+}
+
+/** O padrão do modelo (finalidade, códigos do CFOP e regras por UF); o interruptor de exportação fica. */
+function packageDefaultsOf(op: DemoOperation, state: FiscalState) {
+  const content = contentOf(op);
+  if (!content) return null;
+  const direction = directionOf(op) ?? 'saida';
+  const rules = new Map<string, TaxValues>();
+  for (const { uf, regime } of demoIssuerUfs()) {
+    const values = packageRule(content, regime);
+    if (values) rules.set(uf, values);
+  }
+  const cfop: CfopScenario = {
+    inside: content.cfop.inside,
+    outside: content.cfop.outside,
+    export: direction === 'saida' ? content.cfop.export : null,
+    export_enabled: direction === 'saida' && state.cfop.export_enabled,
+  };
+  return { finality: content.finality, cfop, rules };
+}
+
+// ---- pacote ------------------------------------------------------------------------------------------------------
+
+function packageItems(): OperationPackageItem[] {
+  const regimes = [...new Set(demoIssuerUfs().map((i) => i.regime))];
+  const inUse = new Set(demoOperations().map((o) => o.template_uuid));
+  return demoOperationTemplates()
+    .flatMap((template): OperationPackageItem[] => {
+      const content = contentOfTemplate(template);
+      const type = demoOperationTypeByUuid(template.operation_type_uuid);
+      if (!content || !type) return [];
+      const unsupported = unsupportedScenario({ cfop: content.cfop, regime_defaults: content.regime_defaults, declared: content.unsupported });
+      return [
+        {
+          uuid: template.uuid,
+          name: template.name,
+          intent_group: content.intent_group,
+          operation_type: { uuid: type.uuid, name: type.name },
+          direction: type.direction,
+          usage: content.usage,
+          example: content.example,
+          cfop: { ...content.cfop },
+          validated_by: content.validated_by ? { ...content.validated_by } : null,
+          unsupported,
+          readiness: regimes.map((regime) => ({ regime, status: templateReadiness(content, regime) })),
+          in_use: inUse.has(template.uuid),
+        },
+      ];
+    })
+    .sort((a, b) => groupIndex(a.intent_group) - groupIndex(b.intent_group) || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** Nome livre para o modelo: o próprio nome ou com " (2)", " (3)"… */
+function freeName(base: string): string {
+  if (!nameTaken(base, null)) return base;
+  for (let n = 2; ; n += 1) {
+    const candidate = `${base} (${n})`;
+    if (!nameTaken(candidate, null)) return candidate;
+  }
+}
+
+// ---- prévia de um item -------------------------------------------------------------------------------------------
+
+function previewOf(op: DemoOperation, input: Record<string, any>): OperationItemPreview | null {
+  const issuer = demoFiscalIssuers().find((i) => i.uuid === input.issuer_uuid);
+  const product = demoFiscalProducts().find((p) => p.uuid === input.product_uuid);
+  if (!issuer || !product) return null;
+  const state = stateOf(op);
+  const type = demoOperationTypeByUuid(op.operation_type_uuid);
+  const direction = type?.direction ?? 'saida';
+  const destinationUf = String(input.destination_uf ?? '').trim().toUpperCase() || issuer.uf;
+  const on = typeof input.on === 'string' && input.on ? input.on : todayYmd();
+  const scope = destinationScope(issuer.uf, destinationUf);
+  const exception = exceptionFor(
+    demoTaxExceptions(),
+    { product_uuid: product.uuid, product_type: product.product_type, operation_uuid: op.uuid, uf: issuer.uf },
+    on
+  );
+  const fiscal = product.fiscal;
+  const taxes = resolveTaxation({
+    regime: issuer.regime,
+    issuer_uf: issuer.uf,
+    rules: rulesOf(state),
+    product: {
+      icms_cst: fiscal.icms_cst,
+      icms_csosn: fiscal.icms_csosn,
+      icms_rate: fiscal.icms_rate,
+      pis_cst: fiscal.pis_cst,
+      cofins_cst: fiscal.cofins_cst,
+      ipi_cst: fiscal.ipi_cst,
+    },
+    exception: exception ? { uuid: exception.uuid, name: exception.name, values: exception.values } : null,
+  });
+  const noteValues: NoteMessageValues = {
+    emissor: issuer.name,
+    uf_emissor: issuer.uf,
+    destinatario: PREVIEW_RECIPIENT,
+    uf_destino: destinationUf,
+    fazenda: issuer.name,
+  };
+  const [assembled] = assembleItemMessages(
+    demoNoteMessageRules(),
+    { operation_uuid: op.uuid, issuer_uf: issuer.uf, issuer_uuid: issuer.uuid, farm_uuid: null, scope, on },
+    [
+      {
+        key: product.uuid,
+        product_uuid: product.uuid,
+        values: { produto: product.name, ncm: fiscal.ncm ?? '', quantidade: PREVIEW_QUANTITY, unidade: fiscal.tax_unit ?? 'UN' },
+      },
+    ],
+    noteValues
+  );
+  const accepted = type?.accepted_product_types ?? [];
+  return {
+    scope,
+    cfop: cfopForDestination(state.cfop, direction, scope),
+    regime: issuer.regime,
+    issuer_uf: issuer.uf,
+    taxes,
+    messages: assembled?.texts ?? [],
+    message_length: assembled?.length ?? 0,
+    message_over_limit: assembled?.over_limit ?? false,
+    product_not_accepted: !product.product_type || !accepted.includes(product.product_type),
+  };
+}
+
+// ---- testes ------------------------------------------------------------------------------------------------------
+
+/** Volta o estado fiscal ao começo (testes). O histórico semeado não se repete. */
+export function resetOperationFiscalDemo(): void {
+  states.clear();
+}
+
+// ---- rotas -------------------------------------------------------------------------------------------------------
+
+const BASE = '\\/prototype\\/fiscal-operations';
+const route = (suffix: string) => new RegExp(`^${BASE}${suffix}$`);
+
+export const operationFiscalDemoRoutes: MockRoute[] = [
+  {
+    method: 'get',
+    pattern: route('\\/by-intent'),
+    handler: ({ params }) => ({ body: intentRows(params ?? {}) }),
+  },
+  {
+    method: 'get',
+    pattern: route('\\/fiscal-options'),
+    handler: (): { body: OperationFiscalOptions } => ({
+      body: {
+        issuers: demoFiscalIssuers().map((i) => ({ uuid: i.uuid, name: i.name, uf: i.uf, regime: i.regime })),
+        products: demoFiscalProducts().map((p) => ({ uuid: p.uuid, name: p.name })),
+        ufs: [...(DEMO_FISCAL_CATALOGS.uf ?? []).map((entry) => entry.code), 'EX'],
+        messages: demoNoteMessageChoices(),
+      },
+    }),
+  },
+  {
+    method: 'get',
+    pattern: route('\\/package'),
+    handler: () => ({ body: packageItems() }),
+  },
+  {
+    method: 'post',
+    pattern: route('\\/package\\/apply'),
+    handler: ({ body }) => {
+      const input = parseBody(body);
+      const uuids: string[] = Array.isArray(input.template_uuids) ? [...new Set((input.template_uuids as unknown[]).map(String))] : [];
+      if (!uuids.length) return refuse(PT.errors.packageEmpty, { template_uuids: [PT.errors.packageEmpty] });
+      const items = new Map(packageItems().map((item) => [item.uuid, item]));
+      const created: { uuid: string; name: string }[] = [];
+      let skipped = 0;
+      for (const uuid of uuids) {
+        const item = items.get(uuid);
+        // Reaplicar não duplica nem sobrescreve (ESP-13, regra 6 e aceite 3); cenário não suportado não entra.
+        if (!item || item.in_use || item.unsupported) {
+          skipped += 1;
+          continue;
+        }
+        const operation = addDemoOperationFromTemplate(uuid, { name: freeName(item.name) });
+        if (operation) created.push({ uuid: operation.uuid, name: operation.name });
+        else skipped += 1;
+      }
+      return { body: { created, skipped } };
+    },
+  },
+  {
+    method: 'post',
+    pattern: route('\\/deactivate-copies'),
+    handler: ({ body }) => {
+      const input = parseBody(body);
+      const keep = findOperation(String(input.keep_uuid ?? ''));
+      const keepKey = keep && keep.is_enabled ? similarityKey(candidateOf(keep)) : null;
+      const group = keepKey ? similarOperationGroups(candidates()).find((g) => g.key === keepKey) : undefined;
+      if (!keep || !group) return refuse(PT.errors.keepRequired, { keep_uuid: [PT.errors.keepRequired] });
+      const wanted: string[] = Array.isArray(input.deactivate_uuids) ? [...new Set((input.deactivate_uuids as unknown[]).map(String))] : [];
+      const inGroup = new Set(group.operations.map((o) => o.uuid));
+      if (!wanted.length || wanted.some((uuid) => uuid === keep.uuid || !inGroup.has(uuid))) {
+        return refuse(PT.errors.nothingToDeactivate, { deactivate_uuids: [PT.errors.nothingToDeactivate] });
+      }
+      // O registro confere motivo e vigência antes de qualquer mudança: ou desativa todas, ou nenhuma.
+      const targets = wanted.map((uuid) => findOperation(uuid) as DemoOperation);
+      for (const target of targets) {
+        const state = stateOf(target);
+        const before = snapshotOf(target, state);
+        const recorded = recordChange(target, before, { ...before, is_enabled: false }, input.reason, input.effective_from);
+        if ('error' in recorded) return refuse(recorded.error);
+      }
+      for (const target of targets) patchDemoOperation(target.uuid, { is_enabled: false });
+      return { body: { deactivated: targets.length } };
+    },
+  },
+  {
+    method: 'get',
+    pattern: route('\\/([^/]+)\\/fiscal'),
+    handler: ({ match }) => {
+      const op = findOperation(match[1]);
+      return op ? { body: detailOf(op) } : MISSING;
+    },
+  },
+  {
+    method: 'put',
+    pattern: route('\\/([^/]+)\\/fiscal'),
+    handler: ({ match, body }) => {
+      const op = findOperation(match[1]);
+      if (!op) return MISSING;
+      const input = parseBody(body);
+      const { editable, rules, errors } = checkEditable(op, input.operation);
+      if (Object.keys(errors).length) return refuse(firstError(errors), errors);
+
+      const state = stateOf(op);
+      const before = snapshotOf(op, state);
+      const after: Snapshot = {
+        name: editable.name,
+        description: editable.description,
+        is_enabled: editable.is_enabled,
+        financial_category_uuid: editable.financial_category_uuid,
+        requires_purchase_order: editable.requires_purchase_order,
+        finality: editable.finality,
+        cfop: editable.cfop,
+        rules,
+        message_uuids: editable.message_uuids,
+      };
+      // Categoria e "exige ordem" só valem nos tipos que aceitam: o histórico mostra o que fica gravado.
+      const type = demoOperationTypeByUuid(op.operation_type_uuid);
+      if (type && !type.generates_financial) after.financial_category_uuid = before.financial_category_uuid;
+      const recorded = recordChange(op, before, after, input.reason, input.effective_from);
+      if ('error' in recorded) return refuse(recorded.error);
+
+      const patched = patchDemoOperation(op.uuid, {
+        name: editable.name,
+        description: editable.description,
+        is_enabled: editable.is_enabled,
+        financial_category_uuid: after.financial_category_uuid,
+        requires_purchase_order: editable.requires_purchase_order,
+      });
+      applyFiscal(op, state, { finality: editable.finality, cfop: editable.cfop, rules });
+      setDemoOperationMessages(op.uuid, editable.message_uuids);
+      return { body: detailOf(patched ?? op) };
+    },
+  },
+  {
+    method: 'delete',
+    pattern: route('\\/([^/]+)\\/fiscal'),
+    handler: ({ match }) => {
+      const op = findOperation(match[1]);
+      if (!op) return MISSING;
+      const state = stateOf(op);
+      // Operação com uso não é excluída, só desativada (ESP-08, regra 11).
+      if (state.usage_90d > 0 || state.draft_invoices > 0) return refuse(PT.errors.inUse);
+      setDemoOperationMessages(op.uuid, []);
+      removeDemoOperation(op.uuid);
+      states.delete(op.uuid);
+      return { status: 204, body: null };
+    },
+  },
+  {
+    method: 'get',
+    pattern: route('\\/([^/]+)\\/impact'),
+    handler: ({ match }): { body: OperationImpact } | typeof MISSING => {
+      const op = findOperation(match[1]);
+      if (!op) return MISSING;
+      const state = stateOf(op);
+      return {
+        body: {
+          drafts: state.draft_invoices,
+          exceptions: demoExceptionsCoveringOperation(op.uuid).filter((e) => e.status === 'active' || e.status === 'scheduled').length,
+          messages: demoMessagesOfOperation(op.uuid).length,
+          draft_link: state.draft_invoices > 0 ? '/fiscal/nfe-emitidas' : null,
+        },
+      };
+    },
+  },
+  {
+    method: 'get',
+    pattern: route('\\/([^/]+)\\/compare'),
+    handler: ({ match }) => {
+      const op = findOperation(match[1]);
+      if (!op) return MISSING;
+      const state = stateOf(op);
+      const defaults = packageDefaultsOf(op, state);
+      if (!defaults) return { body: [] };
+      const rows: OperationCompareRow[] = [];
+      const push = (field: string, uf: string | null, current: string | null, template: string | null) =>
+        rows.push({ field, uf, current, template, differs: (current ?? '') !== (template ?? '') });
+      push('finality', null, codeText('finalidade_nfe', state.finality), codeText('finalidade_nfe', defaults.finality));
+      const direction = directionOf(op) ?? 'saida';
+      for (const field of cfopScenarioFields(direction, state.cfop.export_enabled) as CfopScenarioField[]) {
+        push(`cfop_${field}`, null, codeText('cfop', state.cfop[field]), codeText('cfop', defaults.cfop[field]));
+      }
+      for (const { uf, regime } of demoIssuerUfs()) {
+        const current = state.rules.get(uf);
+        const template = defaults.rules.get(uf);
+        if (!current && !template) continue;
+        for (const field of taxFieldsFor(regime)) push(field, uf, readableTax(field, current?.[field]), readableTax(field, template?.[field]));
+      }
+      return { body: rows };
+    },
+  },
+  {
+    method: 'post',
+    pattern: route('\\/([^/]+)\\/restore'),
+    handler: ({ match, body }) => {
+      const op = findOperation(match[1]);
+      if (!op) return MISSING;
+      const state = stateOf(op);
+      const defaults = packageDefaultsOf(op, state);
+      if (!defaults) return refuse(PT.errors.noTemplate);
+      const input = parseBody(body);
+      const before = snapshotOf(op, state);
+      const after: Snapshot = { ...before, finality: defaults.finality, cfop: defaults.cfop, rules: defaults.rules };
+      const recorded = recordChange(op, before, after, input.reason, input.effective_from);
+      if ('error' in recorded) return refuse(recorded.error);
+      applyFiscal(op, state, defaults);
+      return { body: detailOf(op) };
+    },
+  },
+  {
+    method: 'post',
+    pattern: route('\\/([^/]+)\\/preview'),
+    handler: ({ match, body }) => {
+      const op = findOperation(match[1]);
+      if (!op) return MISSING;
+      const preview = previewOf(op, parseBody(body));
+      return preview ? { body: preview } : MISSING;
+    },
+  },
+  // Criação a partir do modelo (antes da rota de `fiscalOperationsDemo.ts`): as recusas da tela, com a mesma frase.
+  {
+    method: 'post',
+    pattern: route(''),
+    handler: ({ body }) => {
+      const input = parseBody(body);
+      const template = demoOperationTemplates().find((t) => t.uuid === input.template_uuid) ?? null;
+      if (!template) return refuse(PT.errors.templateRequired, { template_uuid: [PT.errors.templateRequired] });
+      const content = contentOfTemplate(template);
+      if (content && unsupportedScenario({ cfop: content.cfop, regime_defaults: content.regime_defaults, declared: content.unsupported })) {
+        return refuse(PT.errors.templateUnavailable, { template_uuid: [PT.errors.templateUnavailable] });
+      }
+      const name = String(input.name ?? '').trim();
+      if (!name) return refuse(PT.errors.nameRequired, { name: [PT.errors.nameRequired] });
+      if (nameTaken(name, null)) return refuse(PT.errors.nameTaken, { name: [PT.errors.nameTaken] });
+      const created = addDemoOperationFromTemplate(template.uuid, {
+        name,
+        description: text(input.description),
+        is_enabled: input.is_enabled !== false,
+      });
+      if (!created) return refuse(PT.errors.templateRequired, { template_uuid: [PT.errors.templateRequired] });
+      if (input.financial_category_uuid !== undefined || input.requires_purchase_order !== undefined) {
+        patchDemoOperation(created.uuid, {
+          ...(input.financial_category_uuid !== undefined ? { financial_category_uuid: text(input.financial_category_uuid) } : {}),
+          ...(input.requires_purchase_order !== undefined ? { requires_purchase_order: !!input.requires_purchase_order } : {}),
+        });
+      }
+      return { status: 201, body: demoOperationView(created.uuid) };
+    },
+  },
+];

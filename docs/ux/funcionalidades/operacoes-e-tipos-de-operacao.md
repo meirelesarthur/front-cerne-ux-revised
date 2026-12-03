@@ -1,8 +1,9 @@
 # Operações e Tipos de operação (cadastros fiscais)
 
-Atualizado em 02/12/2026 · Status: protótipo (não portar)
+Atualizado em 03/12/2026 · Status: protótipo (não portar)
 
-Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano em ondas da reunião de
+Relacionados: [mensagens-da-nota.md](mensagens-da-nota.md) e [regras-fiscais.md](regras-fiscais.md) (onda F5: mensagens
+ligadas e exceções que valem para a Operação), [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano em ondas da reunião de
 Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (Ordem de compra),
 [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alçadas por tipo de operação),
 [tipos-de-servico-e-servicos.md](tipos-de-servico-e-servicos.md) (Serviço com categoria financeira padrão, D-21),
@@ -13,6 +14,101 @@ fiscais do kit, glossário, catálogos, registro de alterações e usuários por
 > início. Nada vai para a API e nada disso deve ser portado enquanto o backend não existir.
 
 ## Regras vigentes
+
+**Onda F5 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`). Fontes: Doc. 2 v1.6, T-05, T-06, ESP-08 (aceites 1
+a 10 e 13), ESP-13 (aceites 1, 3, 4 e 5), ESP-04 (aceites 2 a 4), ESP-02 (aceites 2 e 3), ESP-03 (aceite 2). Sem a
+flag, valem as regras de 02/12 abaixo.**
+
+- **Lista por intenção** (T-05; ESP-08, aceites 3 e 8): as Operações ficam agrupadas nos 9 grupos de intenção, nesta
+  ordem: Vender; Comprar e receber; Remessas e retornos; Parceria rural; Armazém geral; Ativo imobilizado; Devoluções;
+  Bonificações e brindes; Outras. Cada linha mostra o nome, a origem (Modelo, Cópia renomeada ou Própria, com o modelo
+  de origem), a direção, o CFOP do cenário com a descrição, o uso em 90 dias, a situação e a completude (C-10). Filtro
+  rápido: Todas, Incompletas e Sem uso; filtros de direção, grupo e situação; busca no nome, no modelo, na descrição e
+  no CFOP.
+- **Operações parecidas** (ESP-08, regra 10 e aceite 7): ativas com o mesmo tipo, a mesma direção e o mesmo CFOP
+  principal (dentro do estado; na falta, para outro estado). A lista mostra um aviso só (C-16), com uma linha por
+  grupo e "Desativar cópias" em cada uma; o diálogo pede a que continua ativa, as outras são desativadas (nunca
+  excluídas) com impacto, vigência e motivo. Na criação e ao salvar, o aviso sugere reutilizar e **não bloqueia**
+  (PF5-19). ~~Aviso de duplicidade por nome parecido~~ vale só sem a flag.
+- **"Usar modelos"** (ESP-13, aceites 1, 3 e 4): o pacote padrão (Padrão Cerne) por intenção, com a descrição de uso,
+  o exemplo, a prontidão por regime ("Pronto" ou "Incompleto", com o motivo na dica) e quem validou; o que já existe
+  aparece "Já criada" e não é criado de novo; cenário que o Cerne não emite aparece "Indisponível" e não pode ser
+  marcado (ESP-08, regra 12).
+- **Nova operação pelo seletor por intenção** (C-11; ESP-08, aceite 9): o modelo é escolhido pelo que a pessoa quer
+  fazer; a busca olha nome, descrição, exemplo e grupo, palavra por palavra. O modelo define tipo, direção, CFOP,
+  finalidade e tributação de partida; o nome vem sugerido e é ajustável; nome repetido é recusado (PF5-11). `?modelo=`
+  já abre com o modelo. Depois de criar, abre o detalhe da Operação.
+- **Detalhe em leitura com "Editar"** (T-06; ESP-08, aceites 1, 2, 4 e 5): seções na ordem da T-06 — Identificação
+  (nome de exibição, modelo de origem, origem, tipo, grupo, direção, finalidade da NF-e, situação, descrição, quando
+  usar e exemplo); CFOP do cenário (dentro do estado, para outro estado e, só na saída e quando ligada, exportação; o
+  preenchimento automático nunca grava código de entrada em saída); O que esta Operação faz (efeitos em frases e
+  vínculos); Produtos permitidos e compra; Tributação; Mensagens da nota; Onde é usada (notas em 90 dias, notas em
+  digitação e Operações parecidas).
+- **Tributação em "Avançado"** (C-14; ESP-08, regras 3 a 5): recolhida, com o selo "Com valores alterados" quando algum
+  valor difere do pacote. No lugar das chaves de sobreposição, uma frase da ordem: "Nesta Operação, o CFOP vem da
+  Operação; a tributação vem da regra da Operação para a UF do emissor e, na falta dela, do produto." Duas abas:
+  "Padrão por regime" (a tributação do modelo para regime normal e Simples Nacional) e "Regras por UF" (uma regra por
+  UF dos emissores, só as UFs de emissão; D-16, Q-04), cada valor com a origem (C-01). Uma só Operação serve a todas
+  as UFs, sem cópia por estado.
+- **Exceções que valem para esta Operação:** a lista das exceções de Regras Fiscais cujo escopo inclui a Operação,
+  com a situação e o link (ESP-10; detalhe em [regras-fiscais.md](regras-fiscais.md)).
+- **Prévia de um item** (ESP-08, aceite 6): escolhidos o emissor, o produto e a UF do destinatário (ou Exterior),
+  mostra o CFOP que o sistema escolhe pelo destino, a tributação do item com a origem de cada valor ("Da exceção" com
+  o nome da exceção, "Da Operação · UF" ou "Do produto") e as mensagens montadas, com o que está gravado (PF5-17).
+- **Mensagens da nota:** as ligadas aparecem na leitura; na edição, a lista para ligar e desligar; "Nova mensagem" abre
+  a criação com a Operação já ligada (ESP-09, aceite 6; [mensagens-da-nota.md](mensagens-da-nota.md)).
+- **Cenário não suportado** (ESP-08, regra 12; ESP-02, aceite 3): código que o Cerne não emite aparece com o selo
+  "Indisponível", o campo acusa e o aviso (C-16) explica e dá o caminho; Salvar fica bloqueado (PF5-15).
+- **Comparar com o modelo e restaurar o padrão** (ESP-08, aceite 10): diálogo campo a campo (atual × modelo);
+  "Restaurar padrão" volta CFOP, finalidade e tributação por UF; nome, mensagens e situação ficam (PF5-18).
+- **Gravação** (ESP-04, aceites 2 a 4): Salvar, Desativar, Desativar cópias e Restaurar abrem o `ChangeSaveDialog`:
+  aviso das parecidas (quando houver), impacto (notas em digitação com "Ver lista", exceções desta Operação, mensagens
+  ligadas; "Notas já emitidas não mudam."), "Vale a partir de" e motivo obrigatório. A aba "Histórico" mostra antes,
+  depois, autor, data, vigência e motivo. Excluir só vale para Operação sem uso e sem nota em digitação; em uso, o
+  aviso (C-16) diz o motivo e o caminho (PF5-8).
+- **Completude** (C-10; ESP-08, aceite 13): "Pronto para nota" ou "Falta N informações", com o que falta na dica (CFOP
+  do cenário, finalidade, regra de cada UF de emissão). É indicativa e não bloqueia a gravação (PF5-3).
+- **Quem só consulta** (Contador e Faturista) abre a lista e o detalhe em leitura: sem "Usar modelos", "Nova
+  operação", "Editar", "Desativar", "Excluir" e "Desativar cópias" (permissões `natop_*` por enquanto).
+- **Fica de fora nesta onda:** reforma tributária na Operação (até a Q-07; PF5-14); os quatro CFOP com contribuinte
+  (Q-03); conteúdo fiscal validado (D-11, Q-02: o pacote é de demonstração); permissões próprias (backend); segunda
+  checagem (F10); a Operação escolhida na nota (C-11 na F6); o efeito de "Exige ordem de compra na entrada" (F7).
+
+### Premissas revisáveis (decisões abertas assumidas na F5)
+
+**Pedem decisão do dono**
+
+| Id | Premissa | Onde | Quem decide |
+|---|---|---|---|
+| PF5-3 | A completude é indicativa: não bloqueia a gravação; UF de emissão sem regra conta como "falta" e, na nota, usa a tributação do produto | `operationFiscalRules.ts` (`operationMissing`), `operationFiscalForm.ts` | dono |
+| PF5-5 | Criar uma Operação e "Usar modelos" não gravam histórico; só a edição, o restaurar e o desativar cópias gravam | `operationFiscalDemo.ts` (POST da raiz e `/package/apply`) | dono |
+| PF5-6 | Restaurar volta a finalidade, os códigos de CFOP e as regras por UF; mantém nome, mensagens, categoria e o interruptor de exportação | `operationFiscalDemo.ts` (`POST /:uuid/restore`) | dono |
+| PF5-7 | No simulador, nome repetido é comparado sem acento nem maiúscula, contra todas as Operações (também as inativas); no pacote, o nome repetido ganha " (2)", " (3)" | `operationFiscalDemo.ts` (`nameTaken`, `freeName`) | dono |
+| PF5-8 | Excluir só vale para Operação sem uso e sem nota em digitação; a prévia usa valores de exemplo (quantidade 30.000, destinatário fictício) e não aplica mensagem por fazenda | `operationFiscalDemo.ts` (`DELETE /:uuid/fiscal`, `previewOf`) | dono (exclusão) e especialista fiscal (valores de exemplo) |
+| PF5-9 | A lista faz uma consulta só, sem filtro, e filtra na tela; a mesma consulta alimenta as parecidas e a conferência do nome | `OperationListRules.ts`, `OperacoesIntentList.tsx` | dono |
+| PF5-10 | "Desativar cópias" já abre com a mais usada em 90 dias como a que fica (empate: ordem do nome) | `OperationCopiesDialog.tsx` | dono |
+| PF5-11 | Na tela, nome repetido é comparado sem acento, sem maiúscula e sem espaço sobrando, contra todas as Operações, inclusive as inativas | `OperationListRules.ts` (`isOperationNameTaken`), criação | dono |
+| PF5-12 | Modelo "Já criada" pode ser escolhido de novo na criação, como cópia com outro nome (o selo só informa); "Usar modelos" abre com todos os livres marcados | criação, `OperationPackageDialog.tsx` | dono |
+| PF5-14 | A reforma tributária da Operação fica de fora até a Q-07 | Tributação | dono |
+| PF5-15 | Código de cenário que o Cerne não emite aparece com o selo "Indisponível", o campo acusa e o aviso explica e dá o caminho; Salvar fica bloqueado; Desativar e Excluir continuam | Regras por UF, `OperationTaxationSection.tsx` | dono |
+| PF5-17 | A prévia usa o que está gravado e só aparece em leitura | `OperationPreviewPanel.tsx` | dono |
+| PF5-18 | "Restaurar padrão" volta CFOP, finalidade e tributação por UF; nome, mensagens e situação ficam | `OperationCompareDialog.tsx` | dono |
+| PF5-19 | O aviso de Operações parecidas ao criar e ao salvar não bloqueia | criação, `OperacaoDetail.tsx` | dono |
+| PF5-40 | A chave das parecidas (tipo + direção + CFOP principal) agrupa Operações reais que só diferem pela categoria financeira ou pelo uso. No simulador, caem no aviso: compras de insumos (1101), serviços tomados (1933: aplicação, manutenção e mão de obra de terceiros) e material de escritório com peças (1556), além das vendas de grãos (5101). Decidir se a chave passa a considerar a categoria financeira padrão (ou o modelo de origem) ou se o aviso fica como está | `similarOperations.ts` (`similarityKey`) | dono |
+| PF5-41 | A busca do seletor por intenção (C-11) casa palavra por palavra, em qualquer ordem, no nome, na descrição, no exemplo e no nome do grupo ("vender soja" acha "Venda de soja" em "Vender") | `IntentSelect.tsx` (`intentItemMatches`) | dono |
+
+**Pedem o especialista fiscal**
+
+| Id | Premissa | Onde | Quem decide |
+|---|---|---|---|
+| PF5-1 | A tributação do item segue uma ordem única, campo a campo: exceção fiscal ativa que vale para o item → regra da Operação para a UF do emissor → tributação do produto. O CFOP vem sempre da Operação, pelo destino (D-02, Q-01) | `utils/taxPrecedence.ts`, prévia, [regras-fiscais.md](regras-fiscais.md) | especialista fiscal |
+| PF5-2 | Ligar a regra de uma UF sem valores faz a regra nascer do padrão do regime do modelo (só os campos do regime) | `utils/taxPrecedence.ts` (`ruleFromPackage`), `OperacaoDetail.tsx` | especialista fiscal |
+| PF5-4 | No simulador, a regra de cada UF nasce do padrão do regime do modelo; regime sem padrão deixa a UF sem regra, e vale a tributação do produto | `operationFiscalDemo.ts` (`packageRule`) | especialista fiscal |
+| PF5-13 | A prontidão por regime só aparece em modelo que o Cerne emite; "Incompleto" é explicado na dica; modelo sem validação mostra "Sem validação registrada" | `OperationPackageDialog.tsx` | especialista fiscal |
+| PF5-16 | A alíquota do ICMS só aparece e só é gravada quando o CST tributa (00 e 20) | Regras por UF, `OperationTaxationSection.tsx` | especialista fiscal |
+
+Premissas das outras telas da F5: PF5-20 a PF5-29 em [mensagens-da-nota.md](mensagens-da-nota.md); PF5-30 a PF5-39 em
+[regras-fiscais.md](regras-fiscais.md).
 
 **Onda F1 da fila fiscal (02/12/2026; só com `FISCAL_PROTOTYPE`)**
 
@@ -68,10 +164,12 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
 - **02/12 — Nova operação nasce de um modelo** (ESP-08, regras 9 e 15 a 18, versão 1.6): o formulário começa pela escolha
   do modelo (lista de modelos por tipo, ex.: "Compra de defensivos — Compra de insumos"), que define o tipo e
   preenche o nome (ajustável) e os padrões da compra. O tipo não muda depois; na edição, o **modelo de origem** aparece
-  só leitura (ou "Sem modelo (cadastro anterior)").
-- **02/12 — Aviso de duplicidade** (ESP-08, regra 10): se já existe operação **ativa** do mesmo tipo com nome parecido
-  (sem acento, sem caixa, palavras de ligação e plural simples ignorados — `findSimilarOperation`), a tela mostra um
-  aviso com link para ela. **Não bloqueia.**
+  só leitura (ou "Sem modelo (cadastro anterior)"). Com a flag fiscal, o modelo é escolhido pelo seletor por intenção
+  (F5, acima).
+- **02/12 — Aviso de duplicidade** (ESP-08, regra 10), **só sem a flag fiscal**: se já existe operação **ativa** do
+  mesmo tipo com nome parecido (sem acento, sem caixa, palavras de ligação e plural simples ignorados —
+  `findSimilarOperation`), a tela mostra um aviso com link para ela. **Não bloqueia.** Com a flag, vale o aviso pelo
+  cenário (tipo, direção e CFOP; F5, acima).
 - **02/12 — Campos novos da Operação:** **"Categoria financeira padrão"** (opcional; só nos tipos de compra que geram
   financeiro; a classificação Custeio/Investimento vem da categoria, D-21; ~~pré-preenche o rateio da Ordem na próxima
   leva~~ — feito na leva 2 da Ordem, abaixo) e **"Exige ordem de compra na entrada"** (interruptor; só nos tipos de
@@ -84,9 +182,12 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
   rateio e saldo da Ordem").
 - ~~**02/12 — Seção "Dados fiscais" só leitura,** com uma frase: "Chegam com a reestruturação fiscal: CFOP do cenário,
   finalidade da NF-e, regras por UF e mensagens." Sem campos falsos.~~ Substituída em 02/12/2026 (alta fidelidade,
-  decisão do dono): a seção **não aparece** até os campos fiscais existirem (onda F5 da fila fiscal).
+  decisão do dono): a seção **não aparece** até os campos fiscais existirem (onda F5 da fila fiscal). Desde a F5
+  (03/12/2026), com a flag fiscal, os campos fiscais aparecem no detalhe da Operação (seções CFOP do cenário e
+  Tributação, acima).
 - **02/12 — A lista de Operações mostra** Nome, Tipo de operação, Direção, Uso da compra, Categoria padrão e Status
-  (~~Produto ou serviço~~ saiu da lista; continua no quadro "O que esta operação faz").
+  (~~Produto ou serviço~~ saiu da lista; continua no quadro "O que esta operação faz"). Só sem a flag fiscal; com ela,
+  vale a lista por intenção (F5, acima).
 - **02/12 — Sem etiquetas:** os efeitos aparecem em texto ("Financeiro, Estoque"; "Sim"/"Não" na ficha);
   ~~`EffectBadges`~~ saiu.
 
@@ -107,8 +208,8 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
   cuida disso é a frente de Tipos de serviço e Serviços). `/cadastros-base/operacoes-fiscais` virou só
   redirecionamento (mantém o resto do caminho: `/novo` e `/:uuid`).
 - **02/12 — Os campos fiscais da natureza (CFOP, tributação, finalidade da nota e afins) migram para a Operação ~~e o
-  Tipo de operação~~ na frente fiscal** (o Tipo é fixo desde a decisão da leva fiscal). O protótipo ainda não tem esses
-  campos; eles entram na onda F5 da fila fiscal (ver "A fazer").
+  Tipo de operação~~ na frente fiscal** (o Tipo é fixo desde a decisão da leva fiscal). ~~O protótipo ainda não tem
+  esses campos; eles entram na onda F5 da fila fiscal.~~ Feito na F5 (03/12/2026), com a flag fiscal.
 - **02/12 — A Operação é o "tipo" da Solicitação e da Cotação** (decisão do dono): ela pauta as mecânicas por trás —
   produto ou serviço vem do Tipo de operação dela, a alçada usa o tipo de operação e, no futuro, as restrições de
   produto. Na Solicitação, o campo ~~"Produto ou serviço"~~ virou **Operação** (as ativas de entrada); por baixo, para a
@@ -183,6 +284,57 @@ Operações fiscais.
   (`HeaderTable.tsx`); sem permissão de salvar, o título do formulário é o nome da Operação (modo leitura); a coluna de
   ações não mostra menu vazio para quem só consulta.
 - Arquivos: `OperacoesList.tsx`, `CreateOrUpdateOperacao.tsx`, `HeaderTable.tsx`.
+
+**Onda F5 (03/12/2026, só com `FISCAL_PROTOTYPE`; não portar as telas e o simulador, as regras puras são portáveis):**
+
+| Tela | O que a pessoa vê |
+|---|---|
+| Lista (`/cadastros-base/operacoes`) | `PageHeader` com "O que significa?", "Usar modelos" e "Nova operação" (com permissão); `ListToolbar` com busca, `SegmentedControl` (Todas, Incompletas, Sem uso) e painel de filtros (direção, grupo, situação); tabela agrupada pela intenção ("Vender · 4"), com origem e modelo, direção, CFOP com descrição, uso em 90 dias (com dica), situação e completude (C-10); aviso único das parecidas (C-16 com `items`); `GuidedEmptyState` (C-08) sem nenhuma Operação |
+| Usar modelos | Diálogo do pacote padrão por intenção: marcar e desmarcar todos, uso e exemplo, prontidão por regime, "Padrão Cerne", "Já criada" e "Indisponível"; cria só os novos ("N Operações criadas") |
+| Desativar cópias | Escolha da que continua ativa (com o uso em 90 dias) e, em "Continuar", o `ChangeSaveDialog` com "N Operações desativadas", notas em digitação, vigência e motivo |
+| Nova operação (`/novo`) | Modelo pela C-11, nome sugerido (repetido recusado no campo), descrição, situação, aviso das parecidas pelo cenário com "Abrir …", cenário indisponível pela C-16, padrões da compra e "O que esta operação faz" |
+| Detalhe (`/:uuid`) | Cabeçalho com situação e completude, "Comparar com o modelo", "Desativar" (ou "Ativar"), "Excluir" e "Editar"; abas Dados e Histórico; seções da T-06 (acima); Tributação em `AdvancedSection` com as abas "Padrão por regime" e "Regras por UF", `FiscalCodeSelect` e `PercentInput` na edição, `ValueOrigin` em cada valor; exceções que valem; prévia de um item; mensagens ligadas; onde é usada; Salvar com o `ChangeSaveDialog` (aviso, impacto, vigência, motivo) |
+| Comparar com o modelo | Diálogo campo a campo (atual × modelo) e "Restaurar padrão" pelo `ChangeSaveDialog` |
+
+- **Telas novas (não portar):** `src/pages/CadastrosBase/OperacoesFiscais/prototype/` — `OperacoesIntentList.tsx`,
+  `OperationPackageDialog.tsx`, `OperationCopiesDialog.tsx`, `OperacaoDetail.tsx`, `OperationDetailView.tsx`,
+  `OperationCfopFields.tsx`, `OperationTaxationSection.tsx`, `OperationPreviewPanel.tsx`, `OperationCompareDialog.tsx`,
+  `OperationListRules.ts` (filtros da lista, grupos de parecidas, nome repetido, recusas por campo) e
+  `operationFiscalForm.ts` (conferência ao salvar, a mesma do simulador), com os testes `OperacoesIntentList.test.tsx`,
+  `OperationListCreate.test.tsx`, `OperationListRules.test.ts`, `OperationDetailPage.test.tsx` e
+  `operationFiscalForm.test.ts`. `CreateOrUpdateOperacao.tsx`: com a flag, `/novo` vira `OperacaoCreateByIntent` (C-11,
+  `?modelo=`, nome repetido, parecidas pelo cenário, abre o detalhe depois de criar); sem a flag, o formulário de
+  antes (`OperacaoForm`), sem mudança.
+- **Rotas (só com a flag):** `src/router/index.tsx` — `/cadastros-base/operacoes` abre a lista por intenção e `/:uuid`
+  o detalhe; `/novo` continua no `CreateOrUpdateOperacao`. Menu sem mudança nesta tela.
+- **Regras puras (portáveis):** `src/utils/taxPrecedence.ts` (ordem da tributação campo a campo, etiqueta de origem,
+  regra por UF que nasce do padrão do regime), `src/utils/cfopScenario.ts` (campos do cenário, CFOP pelo destino,
+  preenchimento que respeita a direção), `OperacoesFiscais/similarOperations.ts` (parecidas) e
+  `OperacoesFiscais/operationFiscalRules.ts` (grupos de intenção, origem, completude, efeitos em frases, prontidão do
+  modelo, cenário não suportado), com os testes.
+- **Kit:** `IntentSelect` (C-11, novo); `ValueOrigin` (`name`), `FiscalCodeSelect` (`unavailableCodes`) e
+  `BlockNotice` (`items`), aditivos; usados também `ChangeSaveDialog`, `ChangeHistory` (pelo `RecordHistory`),
+  `CompletenessIndicator`, `AdvancedSection`, `GuidedEmptyState`, `GlossaryLink`, `DetailGrid`, `SimpleTable`,
+  `SegmentedControl`, `ToggleRow`, `PercentInput`, `Badge`, `StatusTag`. Detalhe em [kit-fiscal.md](kit-fiscal.md).
+- **Serviço do protótipo (não portar):** `src/pages/Fiscal/prototype/operationFiscalService.ts` (lista por intenção,
+  opções fiscais, pacote, desativar cópias, detalhe, gravar, excluir, impacto, comparar, restaurar, prévia).
+- **Simulador (não portar):** `src/mocks/dev-api/handlers/operationFiscalDemo.ts` (a parte fiscal de cada Operação num
+  `Map` criado na primeira leitura; caminhos `/prototype/fiscal-operations/by-intent`, `/fiscal-options`,
+  `/package`, `/package/apply`, `/deactivate-copies`, `/:uuid/fiscal`, `/:uuid/impact`, `/:uuid/compare`,
+  `/:uuid/restore`, `/:uuid/preview` e a criação com as recusas; registrado antes de `fiscalOperationsDemoRoutes`),
+  `operationPackageData.ts` (tipos e modelos novos do pacote padrão — armazém, parceria, ativo, conserto, brinde, venda
+  de mercadoria, devolução de máquina e o cenário de importação, que o Cerne não emite — e o conteúdo fiscal de cada
+  modelo: grupo, uso, exemplo, finalidade, CFOP, tributação por regime e "validado por" fictício), com o teste
+  `operationFiscalDemo.test.ts`. `fiscalOperationsDemo.ts` inclui os tipos e modelos do pacote com a flag e ganhou
+  `resetFiscalOperationsDemo`; `issuersDemo.ts` (`demoFiscalIssuers`, `demoIssuerUfs`), `productFiscalDemo.ts`
+  (`demoFiscalProducts`) e `fiscalCatalogsDemo.ts` (CFOP do pacote) são fontes únicas para a Operação, as mensagens e
+  as exceções. Destaques: `demo-op-013` (Compra de energia elétrica) sem regra para GO ("Falta 1 informação");
+  `demo-op-017` (Venda de soja — Tocantins) com a alíquota de TO alterada (12% → 7%, com histórico) e exportação ligada.
+- **Textos:** módulos `operationFiscal` (comuns: grupos, direções, origem, situação, regimes, campos, efeitos, frase
+  da ordem, cenário não suportado, prontidão, uso, recusas, rótulos do histórico), `operationFiscalList` e
+  `operationFiscalDetail` (`languageOperationFiscal*.ts` nos 3 idiomas, tipos `module-operation-fiscal*`), com singular
+  e plural ("1 Operação criada", "N Operações criadas"; "Já existe Operação ativa…" e "Já existem N Operações
+  ativas…").
 
 **Peças comuns** (mesma pasta): `operationRules.ts` (listas fixas — direção, produto ou serviço, uso da compra, tipos
 de produto —, efeitos, `isPurchaseType`, `acceptsDefaultCategory`, vínculos `typeLinksOf`/`linkLines` e o aviso de
@@ -289,6 +441,37 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
 8. Testes: `npx vitest run src/pages/CadastrosBase/OperacoesFiscais` (inclui `operationTypesExport.test.ts` e
    `productFilterText.test.ts`, F1) e `npx tsc --noEmit -p .`.
 
+Onda F5 (03/12/2026, com `FISCAL_PROTOTYPE`; usuário de dev, sem perfil de demonstração):
+
+9. Cadastros › Fiscais › Operações: grupos na ordem da regra ("Vender" primeiro); "Venda de soja — Tocantins", "Venda
+   de soja — Goiás" e "Venda de milho" no aviso único das parecidas (CFOP 5101), com "Desativar cópias"; "Compra de
+   energia elétrica" com "Falta 1 informação". O filtro "Incompletas" deixa só as incompletas; buscar "5101" acha as
+   vendas. "Desativar cópias": a mais usada já vem marcada; "Continuar" abre o diálogo de gravação com o impacto e o
+   motivo. Conferido no navegador em 03/12/2026, até o diálogo (cancelado; a gravação não foi conferida).
+10. "Usar modelos": modelos por intenção, os já existentes com "Já criada", a importação com "Indisponível" e sem
+    caixa; "Pronto"/"Incompleto" por regime. Conferido no navegador em 03/12/2026 (a criação pelo pacote não foi
+    conferida; está nos testes).
+11. "Nova operação": escolher o modelo pelo seletor por intenção (buscar "vender soja"); o nome vem sugerido; nome
+    igual ao de outra Operação é recusado no campo; com o modelo "Venda de soja", o aviso lista as 3 parecidas com
+    "Abrir …". Conferido no navegador em 03/12/2026, sem chegar a criar.
+12. Abrir "Venda de soja — Tocantins" (`/cadastros-base/operacoes/demo-op-017`): seções da T-06, Tributação recolhida
+    com "Com valores alterados"; em "Regras por UF", TO com a alíquota 7% "Alterado por você"; exceções que valem;
+    prévia com emissor de TO e depois de GO (CFOP e origem de cada valor mudam); mensagens ligadas. "Editar", mudar um
+    valor e "Salvar": o diálogo mostra o aviso das parecidas, o impacto, a vigência e o motivo; depois de salvar, o
+    aviso de sucesso e a linha nova na aba "Histórico". Conferido no navegador em 03/12/2026. "Compra de energia
+    elétrica" (`demo-op-013`): "Falta 1 informação" (regra de GO). Conferido no navegador em 03/12/2026.
+13. "Comparar com o modelo", "Restaurar padrão", "Desativar" e "Excluir" (só na Operação sem uso, ex.: a de armazém):
+    cobertos pelos testes; não conferidos no navegador.
+14. Entrar como Contador ou Faturista (`kit-fiscal.md`): lista sem "Usar modelos", "Nova operação" e "Desativar
+    cópias"; o detalhe abre em leitura, sem "Editar", "Desativar" e "Excluir". Conferido no navegador em 03/12/2026.
+15. Com `VITE_FISCAL_PROTOTYPE=false`, a lista, o `/novo` (formulário de 02/12, `OperacaoForm`) e o detalhe voltam ao
+    que eram; o simulador fiscal não é registrado. Conferido no código (rotas, `CreateOrUpdateOperacao.tsx` e
+    `mocks/dev-api/index.ts`), não no navegador.
+16. Testes da F5: `npx vitest run src/pages/CadastrosBase/OperacoesFiscais src/utils/taxPrecedence.test.ts
+    src/utils/cfopScenario.test.ts src/components/ui/IntentSelect.test.tsx
+    src/mocks/dev-api/handlers/operationFiscalDemo.test.ts`, e as pastas de Suprimentos que usam Operações
+    (`src/pages/Administrativo/OrdensCompra`, `Cotacoes`, `Solicitacao`).
+
 ## A fazer
 
 - [x] ~~**Produto:** decidir se "Operações" substitui a "Natureza de Operação" no menu (um cadastro só) ou se as duas
@@ -299,9 +482,14 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
   "Operações" é a fiscal, em `/cadastros-base/operacoes`.
 - [ ] **Merge (Atlas):** juntar com a branch da frente de serviços — lá sai a rota agrícola de `/cadastros-base/operacoes`
   e o item `cad-agr-ope`; aqui entra a rota fiscal no mesmo caminho (declarada antes da agrícola, com o protótipo).
-- [ ] **Frente fiscal (onda F5):** levar os campos da natureza de operação (CFOP do cenário, finalidade da NF-e, grupo
+- [x] **Frente fiscal (onda F5):** levar os campos da natureza de operação (CFOP do cenário, finalidade da NF-e, grupo
   de intenção, regras por UF, mensagens — ESP-08) para a Operação; ~~hoje só a frase em "Dados fiscais"~~ (a seção saiu
-  em 02/12/2026); definir permissões próprias no lugar de `natop_*`.
+  em 02/12/2026). Feito na F5 (03/12/2026), com a flag fiscal.
+- [ ] **Backend:** permissões próprias das Operações no lugar de `natop_*` (a F5 segue com `natop_*`).
+- [ ] **Produto (PF5-40):** decidir se a chave das parecidas passa a considerar a categoria financeira padrão (ou o
+  modelo de origem).
+- [ ] **Front:** Comparar e restaurar, a gravação de "Desativar cópias" e do pacote, a criação e o Excluir conferidos
+  só nos testes; conferir no navegador.
 - [x] ~~**Produto:** tipos de operação fixos × editáveis.~~ Decidido em 02/12/2026: lista fixa da plataforma, só
   consulta; feito no protótipo.
 - [ ] **Backend (proposta, D-15):** a Operação é a **mesma tabela** da natureza de operação; entram `operation_type`
@@ -326,8 +514,8 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
 - [x] **Front:** restringir os tipos de operação pelo tipo de produto do item (Onda 4 do plano). Feito na onda F1
   (02/12/2026) no sentido da ESP-08, aceite 11: a busca de itens da Ordem e da Cotação só traz os produtos aceitos
   pelo Tipo da Operação. A nota de entrada e a NF-e seguem nas F6 e F7.
-- [ ] **Frente fiscal:** detalhe por tipo de operação (CFOP por cenário, tributação por UF, operação vinculada,
-  finalidade da nota), conforme o levantamento fiscal.
+- [x] **Frente fiscal:** detalhe por tipo de operação (CFOP por cenário, tributação por UF, operação vinculada,
+  finalidade da nota), conforme o levantamento fiscal. Feito na F5 (03/12/2026), no detalhe da Operação.
 - [ ] **Backend:** tabelas, permissões próprias e API dos dois cadastros.
 
 **Pendências de decisão:** ~~as duas primeiras caixas acima~~ decididas em 02/12/2026.
@@ -345,3 +533,4 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
 | 02/12/2026 | (commit da leva 2 da Ordem) | A categoria padrão da Operação vira a 1ª origem do rateio da Ordem (só item sem armazém e serviço; centro de custo da fazenda, nunca da Operação); `demoOperationMovesStock` (linha sem produto); "A fazer (próxima leva)" do rateio marcado como feito |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): "Exportar" dos Tipos de operação (CSV no navegador), "O que significa?" nas duas listas, ficha com "Padrão Cerne" + hint no lugar do subtítulo, hint de "Vínculos" reescrito, Operação aberta em modo leitura por quem só consulta, `accepted_product_types` na opção de Operação e `acceptsProductType`; regra e validação de "Dados fiscais" riscadas (a seção já tinha saído da tela); caixas de exportação e de restrição por tipo de produto marcadas |
+| 03/12/2026 | (commit da onda F5 fiscal) | Onda F5 da fila fiscal (`FISCAL_PROTOTYPE`): lista por intenção (T-05) com completude, parecidas e "Desativar cópias"; "Usar modelos" (pacote padrão); "Nova operação" pelo seletor por intenção (C-11, novo no kit); detalhe em leitura com "Editar" (T-06): CFOP do cenário, tributação em "Avançado" (padrão por regime e regras por UF, com origem), exceções que valem, prévia de um item, mensagens ligadas, onde é usada, comparar e restaurar, gravação com impacto, vigência e motivo, histórico; premissas PF5-1 a PF5-19, PF5-40 e PF5-41; regras de 02/12 marcadas como "só sem a flag fiscal" |

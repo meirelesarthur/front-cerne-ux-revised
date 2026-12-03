@@ -10,7 +10,7 @@
 
 import type { ReactNode } from 'react';
 
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Stack, Text } from '@chakra-ui/react';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { Icon } from './Icon';
@@ -26,9 +26,21 @@ export interface BlockNoticeAction {
   onClick?: () => void;
 }
 
+/** Um caso do mesmo motivo, com a sua própria ação (F5: um grupo de Operações parecidas). */
+export interface BlockNoticeItem {
+  key: string;
+  text: ReactNode;
+  action?: BlockNoticeAction;
+}
+
 export interface BlockNoticeProps {
   /** Por que não pode (frase curta). */
   reason?: ReactNode;
+  /**
+   * Casos do mesmo motivo, um por linha, cada um com a sua ação (onda F5, 03/12/2026, aditivo: um aviso só para
+   * vários grupos de Operações parecidas, em vez de um aviso por grupo).
+   */
+  items?: BlockNoticeItem[];
   /** O que fazer. */
   nextStep?: ReactNode;
   /** Botão para o caminho certo (ex.: "Ver tipo de operação"). */
@@ -78,7 +90,7 @@ function ActionLink({ action }: { action: BlockNoticeAction }) {
   );
 }
 
-export function BlockNotice({ reason, nextStep, action, secondaryAction, tone = 'warn', children, mt = 4 }: BlockNoticeProps) {
+export function BlockNotice({ reason, items, nextStep, action, secondaryAction, tone = 'warn', children, mt = 4 }: BlockNoticeProps) {
   const warn = tone === 'warn';
   return (
     <Box
@@ -106,8 +118,18 @@ export function BlockNotice({ reason, nextStep, action, secondaryAction, tone = 
                 {reason}
               </Text>
             )}
+            {items && items.length > 0 && (
+              <Stack as="ul" gap={1} mt={reason ? 2 : 0} listStyleType="none">
+                {items.map((item) => (
+                  <Flex as="li" key={item.key} gap={3} align="center" wrap="wrap">
+                    <Text fontSize="sm">{item.text}</Text>
+                    {item.action && <ActionLink action={item.action} />}
+                  </Flex>
+                ))}
+              </Stack>
+            )}
             {nextStep && (
-              <Text fontSize="sm" mt={reason ? 1 : 0}>
+              <Text fontSize="sm" mt={items?.length ? 2 : reason ? 1 : 0}>
                 {nextStep}
               </Text>
             )}

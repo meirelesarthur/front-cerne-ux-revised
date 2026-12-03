@@ -12,6 +12,12 @@
 //   - Categorias financeiras fictícias com a classificação Custeio/Investimento (D-21), exportadas para os
 //     outros mocks (`DEMO_FINANCIAL_CATEGORIES`, `DEMO_FINANCIAL_CATEGORY`, `demoFinancialCategory`).
 //
+// Onda F5 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`): a lista de Operações continua morando aqui
+// (fonte única), com os tipos, os modelos e as Operações do pacote padrão (`operationPackageData.ts`). A parte
+// fiscal (CFOP do cenário, tributação por UF, uso em 90 dias, parecidas, pacote, prévia do item) e a criação com as
+// recusas da tela moram em `operationFiscalDemo.ts`, registrado ANTES destas rotas; os acessores abaixo de "Onda F5"
+// servem a ele.
+//
 // Caminhos (próprios, não colidem com `/operations` nem com a natureza de operação de hoje):
 //   /prototype/operation-types              (lista, /options, detalhe) — só leitura
 //   /prototype/fiscal-operations            (lista, /options?direction=, /templates, detalhe, criar,
@@ -37,6 +43,8 @@ import {
   type OperationTypeRule,
   typeLinksOf,
 } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+
+import { PACKAGE_EXTRA_OPERATIONS, PACKAGE_EXTRA_TEMPLATES, PACKAGE_EXTRA_TYPE_LINKS, PACKAGE_EXTRA_TYPES } from './operationPackageData';
 
 // ---- Categorias financeiras (D-21) -----------------------------------------------
 
@@ -102,13 +110,13 @@ export function demoFinancialCategory(uuid: string | null | undefined): DemoFina
 
 // ---- Tipos de operação (lista fixa) -------------------------------------------
 
-interface DemoOperationType extends OperationTypeRule {
+export interface DemoOperationType extends OperationTypeRule {
   uuid: string;
   name: string;
   description: string | null;
 }
 
-interface DemoOperation {
+export interface DemoOperation {
   uuid: string;
   name: string;
   description: string | null;
@@ -119,7 +127,7 @@ interface DemoOperation {
   template_uuid: string | null;
 }
 
-interface DemoOperationTemplate {
+export interface DemoOperationTemplate {
   uuid: string;
   name: string;
   operation_type_uuid: string;
@@ -160,6 +168,9 @@ const TYPES: DemoOperationType[] = [
   { uuid: typeUuid(14), name: 'Transferência enviada', description: 'Saída para outra fazenda ou filial do mesmo dono.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo', 'revenda'] },
   { uuid: typeUuid(15), name: 'Venda para entrega futura', description: 'A nota de venda sai antes; a produção é entregue depois, por simples remessa.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...FIN, accepted_product_types: ['producao_propria'] },
   { uuid: typeUuid(16), name: 'Simples remessa enviada', description: 'Entrega da produção de uma venda para entrega futura.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['producao_propria'] },
+  // Onda F5 da fila fiscal (03/12/2026): armazém, parceria, ativo, conserto, brinde e venda de mercadoria (pacote
+  // padrão, `operationPackageData.ts`). Só com `FISCAL_PROTOTYPE`.
+  ...(FISCAL_PROTOTYPE ? PACKAGE_EXTRA_TYPES : []),
 ];
 
 /** Vínculos da base fixa (um sentido; `typeLinksOf` lê os dois). Só informativos no protótipo. */
@@ -172,6 +183,7 @@ const TYPE_LINKS: OperationTypeLinkRule[] = [
   { from: typeUuid(12), kind: 'entrega', to: typeUuid(11) },
   { from: typeUuid(16), kind: 'entrega', to: typeUuid(15) },
   { from: typeUuid(14), kind: 'contrapartida', to: typeUuid(10) },
+  ...(FISCAL_PROTOTYPE ? PACKAGE_EXTRA_TYPE_LINKS : []),
 ];
 
 const C = DEMO_FINANCIAL_CATEGORY;
@@ -213,18 +225,21 @@ const TEMPLATES: DemoOperationTemplate[] = [
   { uuid: templateUuid(25), name: 'Transferência entre fazendas (saída)', operation_type_uuid: typeUuid(14), financial_category_uuid: null, requires_purchase_order: false },
   { uuid: templateUuid(26), name: 'Venda de grãos para entrega futura', operation_type_uuid: typeUuid(15), financial_category_uuid: null, requires_purchase_order: false },
   { uuid: templateUuid(27), name: 'Remessa de grãos de venda futura', operation_type_uuid: typeUuid(16), financial_category_uuid: null, requires_purchase_order: false },
+  // Onda F5 (03/12/2026): modelos 28 a 38 do pacote padrão (venda, remessa, devolução, armazém, parceria, ativo e o
+  // cenário de importação, indisponível). Só com `FISCAL_PROTOTYPE`.
+  ...(FISCAL_PROTOTYPE ? PACKAGE_EXTRA_TEMPLATES : []),
 ];
 
 /** Operação de demonstração com os padrões do modelo de mesmo nome (categoria e "exige ordem"). */
 function fromTemplate(
   n: number,
   templateNumber: number,
-  over: Partial<Pick<DemoOperation, 'description' | 'is_enabled'>> = {}
+  over: Partial<Pick<DemoOperation, 'name' | 'description' | 'is_enabled'>> = {}
 ): DemoOperation {
   const template = TEMPLATES[templateNumber - 1];
   return {
     uuid: operationUuid(n),
-    name: template.name,
+    name: over.name ?? template.name,
     description: over.description ?? null,
     is_enabled: over.is_enabled ?? true,
     operation_type_uuid: template.operation_type_uuid,
@@ -234,7 +249,7 @@ function fromTemplate(
   };
 }
 
-let operations: DemoOperation[] = [
+const initialOperations = (): DemoOperation[] => [
   fromTemplate(1, 5),
   fromTemplate(2, 1),
   fromTemplate(3, 2),
@@ -254,7 +269,12 @@ let operations: DemoOperation[] = [
   // Onda F4 da fila fiscal (03/12/2026): saídas ativas, para "Operações em que o produto pode ser usado". Só com
   // `FISCAL_PROTOTYPE`: com a flag fiscal desligada, a lista de Operações fica como antes.
   ...(FISCAL_PROTOTYPE ? [fromTemplate(15, 23), fromTemplate(16, 24)] : []),
+  // Onda F5 (03/12/2026): as Operações parecidas (Venda de soja por estado, com a Venda de milho), o armazém e a
+  // venda de imobilizado sem uso. Só com `FISCAL_PROTOTYPE`.
+  ...(FISCAL_PROTOTYPE ? PACKAGE_EXTRA_OPERATIONS.map((o) => fromTemplate(o.n, o.template, o.name ? { name: o.name } : {})) : []),
 ];
+
+let operations: DemoOperation[] = initialOperations();
 
 /**
  * Onda F4 da fila fiscal (03/12/2026): Operações ativas cujo Tipo aceita o tipo de produto fiscal (ESP-11,
@@ -478,6 +498,89 @@ function operationDefaults(input: Record<string, any>, type: DemoOperationType, 
     financial_category_uuid: acceptsDefaultCategory(type) && demoFinancialCategory(categoryUuid) ? categoryUuid : null,
     requires_purchase_order: isPurchaseType(type) ? requiresOrder : false,
   };
+}
+
+// ---- Onda F5 (03/12/2026): acesso do mock da Operação completa (`operationFiscalDemo.ts`) ------------------------
+// A lista de Operações continua morando aqui (fonte única); a parte fiscal (CFOP, tributação, uso) mora lá.
+
+/** As Operações no estado atual (em memória). */
+export function demoOperations(): readonly DemoOperation[] {
+  return operations;
+}
+
+/** O Tipo de operação pelo uuid; `null` quando não existe. */
+export function demoOperationTypeByUuid(uuid: string | null | undefined): DemoOperationType | null {
+  return TYPES.find((t) => t.uuid === uuid) ?? null;
+}
+
+/** Os modelos da plataforma, na ordem dos números. */
+export function demoOperationTemplates(): readonly DemoOperationTemplate[] {
+  return TEMPLATES;
+}
+
+/** A leitura de sempre da Operação (tipo, categoria, modelo), para o detalhe completo. */
+export function demoOperationView(uuid: string): ReturnType<typeof operationView> | null {
+  const found = findOperation(uuid);
+  return found ? operationView(found) : null;
+}
+
+/** Os vínculos do tipo (desfaz, entrega, contrapartida), para o detalhe da Operação. */
+export function demoOperationTypeLinks(typeUuid: string): { kind: string; uuid: string; name: string }[] {
+  const type = demoOperationTypeByUuid(typeUuid);
+  return type ? typeView(type).links : [];
+}
+
+/** Grava os campos de identificação e compra (nome, descrição, situação, categoria, exige ordem). */
+export function patchDemoOperation(
+  uuid: string,
+  patch: Partial<Pick<DemoOperation, 'name' | 'description' | 'is_enabled' | 'financial_category_uuid' | 'requires_purchase_order'>>
+): DemoOperation | null {
+  const current = findOperation(uuid);
+  if (!current) return null;
+  const type = TYPES.find((t) => t.uuid === current.operation_type_uuid) as DemoOperationType;
+  const updated: DemoOperation = {
+    ...current,
+    ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+    ...(patch.description !== undefined ? { description: patch.description } : {}),
+    ...(patch.is_enabled !== undefined ? { is_enabled: patch.is_enabled } : {}),
+    ...operationDefaults(patch, type, current),
+  };
+  operations = operations.map((o) => (o.uuid === uuid ? updated : o));
+  return updated;
+}
+
+/** Cria a Operação a partir de um modelo ("Usar modelos" e "Nova operação"). */
+export function addDemoOperationFromTemplate(templateUuid: string, input: { name?: string; description?: string | null; is_enabled?: boolean } = {}): DemoOperation | null {
+  const template = TEMPLATES.find((m) => m.uuid === templateUuid);
+  const type = template ? TYPES.find((t) => t.uuid === template.operation_type_uuid) : undefined;
+  if (!template || !type) return null;
+  operationCounter += 1;
+  const created: DemoOperation = {
+    uuid: `demo-op-new-${operationCounter}`,
+    name: (input.name ?? template.name).trim(),
+    description: input.description ?? null,
+    is_enabled: input.is_enabled !== false,
+    operation_type_uuid: type.uuid,
+    template_uuid: template.uuid,
+    ...operationDefaults(
+      { financial_category_uuid: template.financial_category_uuid, requires_purchase_order: template.requires_purchase_order },
+      type
+    ),
+  };
+  operations = [...operations, created];
+  return created;
+}
+
+/** Exclui (só Operação sem uso; quem confere é o mock fiscal). */
+export function removeDemoOperation(uuid: string): boolean {
+  if (!findOperation(uuid)) return false;
+  operations = operations.filter((o) => o.uuid !== uuid);
+  return true;
+}
+
+/** Volta as Operações ao começo (testes). Os uuids das Operações novas continuam sem repetir. */
+export function resetFiscalOperationsDemo(): void {
+  operations = initialOperations();
 }
 
 // ---- Tipos de operação (só leitura) -------------------------------------------

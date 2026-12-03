@@ -20,10 +20,15 @@ export interface ValueOriginProps {
   uf?: string | null;
   /** Quem alterou e quando (ISO): vira a dica da etiqueta. */
   changedBy?: { name: string; at: string } | null;
+  /**
+   * Onda F5 (03/12/2026, aditivo): nome do registro que deu o valor (ex.: a exceção "Diferimento do ICMS — soja em
+   * grão (TO)" na etiqueta "Da exceção"). Vai na dica, antes de quem e quando; a etiqueta continua curta.
+   */
+  name?: string | null;
   loading?: boolean;
 }
 
-export function ValueOrigin({ origin, uf, changedBy, loading }: ValueOriginProps) {
+export function ValueOrigin({ origin, uf, changedBy, name, loading }: ValueOriginProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.valueOrigin;
 
@@ -31,9 +36,10 @@ export function ValueOrigin({ origin, uf, changedBy, loading }: ValueOriginProps
 
   const base = text[origin];
   const label = uf ? text.withUf.replace('{origin}', base).replace('{uf}', uf) : base;
-  const tip = changedBy
+  const who = changedBy
     ? text.changedBy.replace('{name}', changedBy.name).replace('{date}', format(new Date(changedBy.at), 'dd/MM/yyyy HH:mm'))
     : undefined;
+  const tip = [name?.trim() || null, who].filter(Boolean).join(' · ') || undefined;
   const changed = origin === 'changed';
 
   const tag = (

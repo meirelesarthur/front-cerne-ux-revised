@@ -302,6 +302,33 @@ function claimDefaults(owner: IssuerDetailView) {
   });
 }
 
+/** Onda F5 (03/12/2026): emissor ativo que emite nota, para a Operação, as mensagens e as exceções. */
+export interface DemoFiscalIssuer {
+  uuid: string;
+  name: string;
+  uf: string;
+  regime: IssuerRegime;
+  draft_invoices: number;
+}
+
+/** Onda F5: os emissores ativos que emitem nota (com UF e regime), em ordem de nome. */
+export function demoFiscalIssuers(): DemoFiscalIssuer[] {
+  return issuers
+    .filter((i) => i.is_enabled && i.issues_invoice && i.uf && i.regime)
+    .map((i) => ({ uuid: i.uuid, name: label(i), uf: i.uf as string, regime: i.regime as IssuerRegime, draft_invoices: i.draft_invoices }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/**
+ * Onda F5: as UFs de emissão do cliente, com o regime (a aba "Regras por UF" da Operação lista só estas; D-16,
+ * Q-04). Uma UF com emissores dos dois regimes fica com o do primeiro em ordem de nome.
+ */
+export function demoIssuerUfs(): { uf: string; regime: IssuerRegime }[] {
+  const seen = new Map<string, IssuerRegime>();
+  for (const issuer of demoFiscalIssuers()) if (!seen.has(issuer.uf)) seen.set(issuer.uf, issuer.regime);
+  return [...seen.entries()].map(([uf, regime]) => ({ uf, regime })).sort((a, b) => a.uf.localeCompare(b.uf));
+}
+
 /** Volta ao começo (testes). */
 export function resetIssuersDemo(): void {
   issuers = initial();

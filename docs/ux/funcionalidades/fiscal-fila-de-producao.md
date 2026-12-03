@@ -293,7 +293,26 @@ número; `*` = só o que falta.
 
 ### F5 — Operações completas, mensagens da nota, exceções e pacote padrão
 
-- [ ] **Front:** onda F5.
+- [x] **Front:** onda F5 (03/12/2026; detalhe em [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md),
+  [mensagens-da-nota.md](mensagens-da-nota.md) e [regras-fiscais.md](regras-fiscais.md)).
+  Entregue: **Operações** — lista por intenção (os 9 grupos da T-05) com origem, CFOP, uso em 90 dias, situação e
+  completude (C-10), filtros "Incompletas" e "Sem uso", aviso único das parecidas com "Desativar cópias"; "Usar
+  modelos" (pacote padrão com prontidão por regime, "Já criada" e "Indisponível"); "Nova operação" pelo seletor por
+  intenção (C-11, novo no kit) com nome repetido recusado e parecidas avisadas; detalhe em leitura com "Editar" na
+  ordem da T-06, CFOP do cenário, tributação em "Avançado" (padrão por regime e regras por UF, com a origem de cada
+  valor e a frase da ordem), exceções que valem, prévia de um item, mensagens ligadas, onde é usada, comparar com o
+  modelo e restaurar, cenário não suportado indisponível (C-16), gravação com impacto, vigência e motivo e o
+  histórico. **Mensagens da nota** — o item "Informações Complementares" passa a se chamar "Mensagens da nota" no
+  mesmo lugar (a rota antiga redireciona); lista, detalhe, variáveis de lista fechada, UF, produto, escopo, vínculos
+  nos dois lados, prévia e "Usar modelos". **Regras Fiscais** — mesmo lugar e nome, agora como camada de exceção: escopo,
+  itens afetados, vigência, conflito bloqueado e histórico. Contador e Faturista em leitura nas três telas.
+  Aceites atendidos: ESP-08 aceites 1 a 10 e 13; ESP-09 aceites 2, 4 e 6; ESP-10 aceites 1 a 3; ESP-13 aceites 1, 3, 4
+  e 5; ESP-04 aceites 2 a 4; ESP-02 aceites 2 e 3; ESP-03 aceite 2; H-07, H-12, H-13. Fora: conteúdo fiscal validado
+  (D-11, Q-02), permissões próprias (backend), segunda checagem (F10), quatro CFOP por cenário (Q-03), reforma
+  tributária na Operação (Q-07), a Operação escolhida na nota (F6) e o efeito de "Exige ordem de compra na entrada"
+  (F7). Flag desligada: conferida pelo código. Premissas novas PF5-1 a PF5-19, PF5-40 e PF5-41 em
+  [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md); PF5-20 a PF5-29 em
+  [mensagens-da-nota.md](mensagens-da-nota.md); PF5-30 a PF5-39 em [regras-fiscais.md](regras-fiscais.md).
 
 | | |
 |---|---|
@@ -400,3 +419,4 @@ número; `*` = só o que falta.
 | 02/12/2026 | (commit da onda F2 fiscal) | Onda F2 feita (F2a e F2b na mesma entrega): caixa marcada com o que entrou, os aceites atendidos e os parciais; premissas novas PF2-1 a PF2-16 em [categorias-financeiras.md](categorias-financeiras.md) |
 | 03/12/2026 | (commit da onda F3 fiscal) | Onda F3 feita: caixa marcada com o que entrou, os aceites atendidos, o parcial do menu (D-14) e o que ficou de fora; premissas novas PF3-1 a PF3-16 em [plano-de-contas.md](plano-de-contas.md); doc novo [catalogo-plano-de-contas.md](catalogo-plano-de-contas.md) |
 | 03/12/2026 | (commit da onda F4 fiscal) | Onda F4 feita: caixa marcada com o que entrou, os aceites atendidos, o parcial do menu (D-14) e o que ficou de fora; premissas novas PF4-1 a PF4-6 e PF4-18 a PF4-20 em [produtos.md](produtos.md) e PF4-7 a PF4-17 em [emissores.md](emissores.md) (doc novo) |
+| 03/12/2026 | (commit da onda F5 fiscal) | Onda F5 feita: caixa marcada com o que entrou, os aceites atendidos e o que ficou de fora; premissas novas PF5-1 a PF5-19, PF5-40 e PF5-41 em [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md), PF5-20 a PF5-29 em [mensagens-da-nota.md](mensagens-da-nota.md) (doc novo) e PF5-30 a PF5-39 em [regras-fiscais.md](regras-fiscais.md) (doc novo) |

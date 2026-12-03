@@ -601,6 +601,31 @@ export function demoProductFiscalType(uuid: string): FiscalProductType | null {
   return find(uuid)?.fiscal.product_type ?? null;
 }
 
+/** Onda F5 (03/12/2026): produto ativo com a classificação fiscal, para a Operação, as mensagens e as exceções. */
+export interface DemoFiscalProduct {
+  uuid: string;
+  code: string;
+  name: string;
+  product_type: FiscalProductType | null;
+  issues_invoice: boolean;
+  fiscal: ProductFiscalClassification;
+}
+
+/** Onda F5: os produtos ativos, em ordem de descrição (nome = descrição do cadastro). */
+export function demoFiscalProducts(): DemoFiscalProduct[] {
+  return products
+    .filter((p) => p.is_enabled)
+    .map((p) => ({
+      uuid: p.uuid,
+      code: p.code,
+      name: p.description,
+      product_type: p.fiscal.product_type,
+      issues_invoice: p.fiscal.issues_invoice,
+      fiscal: { ...p.fiscal },
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
 /** Produtos com tributação própria de ICMS (para o impacto da troca de regime do emissor). */
 export function demoProductsWithIcmsTaxation(): number {
   return products.filter((p) => p.fiscal.issues_invoice && (p.fiscal.icms_cst || p.fiscal.icms_csosn)).length;

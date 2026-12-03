@@ -169,6 +169,11 @@ import { languageManagementStructure } from './languageManagementStructure';
 import { languageChartOfAccounts } from './languageChartOfAccounts';
 import { languageProductFiscal } from './languageProductFiscal';
 import { languageFiscalIssuers } from './languageFiscalIssuers';
+import { languageOperationFiscal } from './languageOperationFiscal';
+import { languageOperationFiscalDetail } from './languageOperationFiscalDetail';
+import { languageOperationFiscalList } from './languageOperationFiscalList';
+import { languageNoteMessages } from './languageNoteMessages';
+import { languageTaxExceptions } from './languageTaxExceptions';
 import { languagePackages } from './languagePackages';
 import { languageParameterAnimal } from './languageParameterAnimal';
 import { languageParameters } from './languageParameters';
@@ -405,6 +410,11 @@ export const languagePtBr: Pick<LanguagesDate, 'BR'> = {
     chartOfAccounts: languageChartOfAccounts,
     productFiscal: languageProductFiscal,
     fiscalIssuers: languageFiscalIssuers,
+    operationFiscal: languageOperationFiscal,
+    operationFiscalList: languageOperationFiscalList,
+    operationFiscalDetail: languageOperationFiscalDetail,
+    noteMessages: languageNoteMessages,
+    taxExceptions: languageTaxExceptions,
     categoryMatrix: {
       ...languageCategoryMatrix,
     },

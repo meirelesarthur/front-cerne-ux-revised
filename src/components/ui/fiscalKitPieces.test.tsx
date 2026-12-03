@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DetailGrid } from '@/components/Form/DetailGrid';
 import { PercentInput } from '@/components/Form/PercentInput';
 import { system } from '@/theme';
+import type { FiscalCodeEntry } from '@/utils/fiscalCodeRules';
 
 import { AdvancedSection } from './AdvancedSection';
 import { BlockNotice } from './BlockNotice';
@@ -17,6 +18,7 @@ import { ChangeHistory } from './ChangeHistory';
 import { CompletenessIndicator } from './CompletenessIndicator';
 import { EffectiveDateField } from './EffectiveDateField';
 import { EnvironmentBanner } from './EnvironmentBanner';
+import { FiscalCodeSelect } from './FiscalCodeSelect';
 import { ImpactPanel } from './ImpactPanel';
 import { ValueOrigin } from './ValueOrigin';
 
@@ -47,12 +49,82 @@ describe('C-16 BlockNotice', () => {
     expect(link?.getAttribute('href')).toBe('/cadastros-base/tipos-de-operacao/demo-ot-002');
     expect(link?.getAttribute('target')).toBe('_blank');
   });
+
+  it('com linhas (aditivo F5), cada caso aparece depois do motivo com a sua ação', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    wrap(
+      <BlockNotice
+        reason="Há 2 grupos de Operações ativas com o mesmo tipo, direção e CFOP:"
+        items={[
+          { key: 'a', text: 'Venda de milho, Venda de soja', action: { label: 'Desativar cópias', onClick: first } },
+          { key: 'b', text: 'Compra de sementes, Compra de defensivos', action: { label: 'Desativar cópias', onClick: second } },
+        ]}
+        nextStep="Mantenha uma e desative as cópias."
+      />
+    );
+    expect(screen.getByText('Venda de milho, Venda de soja')).toBeTruthy();
+    expect(screen.getByText('Compra de sementes, Compra de defensivos')).toBeTruthy();
+    const actions = screen.getAllByText('Desativar cópias');
+    expect(actions).toHaveLength(2);
+    fireEvent.click(actions[1]);
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+  });
 });
 
 describe('C-01 ValueOrigin', () => {
   it('usa a etiqueta da especificação e diz a UF da regra', () => {
     wrap(<ValueOrigin origin="operation" uf="TO" />);
     expect(screen.getByText('Da Operação · TO')).toBeTruthy();
+  });
+
+  it('com o nome da exceção (aditivo F5), a dica diz de qual exceção veio e quem alterou', () => {
+    wrap(<ValueOrigin origin="exception" name="Diferimento da soja em TO" />);
+    expect(screen.getByText('Da exceção').getAttribute('aria-label')).toBe('Da exceção: Diferimento da soja em TO');
+  });
+
+  it('sem nome nem autor, a etiqueta não tem dica', () => {
+    wrap(<ValueOrigin origin="package" uf="GO" />);
+    expect(screen.getByText('Padrão do pacote · GO').getAttribute('aria-label')).toBeNull();
+  });
+});
+
+describe('C-02 FiscalCodeSelect com códigos indisponíveis (aditivo F5)', () => {
+  const entries: FiscalCodeEntry[] = [
+    { kind: 'cst_icms', code: '00', description: 'Tributada integralmente', regimes: ['normal'], valid_from: '2000-01-01' },
+    {
+      kind: 'cst_icms',
+      code: '10',
+      description: 'Tributada e com cobrança do ICMS por substituição tributária',
+      regimes: ['normal'],
+      valid_from: '2000-01-01',
+    },
+  ];
+  const select = (value: string) =>
+    wrap(
+      <FiscalCodeSelect
+        name="icms_cst"
+        label="Situação tributária do ICMS (CST)"
+        kind="cst_icms"
+        entries={entries}
+        context={{ regime: 'normal' }}
+        value={value}
+        onChange={() => {}}
+        unavailableCodes={['10']}
+        unavailableLabel="Indisponível"
+        unavailableError="Cenário que o Cerne não emite."
+      />
+    );
+
+  it('código indisponível escolhido: o campo acusa, com a frase de quem usa', () => {
+    select('10');
+    expect(screen.getByText('Cenário que o Cerne não emite.')).toBeTruthy();
+  });
+
+  it('código disponível: sem aviso', () => {
+    select('00');
+    expect(screen.queryByText('Cenário que o Cerne não emite.')).toBeNull();
   });
 });
 

@@ -150,6 +150,11 @@ import { ModuleManagementStructure } from './module-management-structure';
 import { ModuleChartOfAccounts } from './module-chart-of-accounts';
 import { ModuleProductFiscal } from './module-product-fiscal';
 import { ModuleFiscalIssuers } from './module-fiscal-issuers';
+import { ModuleOperationFiscal } from './module-operation-fiscal';
+import { ModuleOperationFiscalList } from './module-operation-fiscal-list';
+import { ModuleOperationFiscalDetail } from './module-operation-fiscal-detail';
+import { ModuleNoteMessages } from './module-note-messages';
+import { ModuleTaxExceptions } from './module-tax-exceptions';
 import { ModulePackages } from './module-packages';
 import { ModuleParameterAnimals } from './module-parameter-animals';
 import { ModuleParameters } from './module-parameters';
@@ -399,6 +404,14 @@ export interface LanguageDate {
   productFiscal: ModuleProductFiscal;
   /** Emissores NFe (T-04, ESP-12; T-24 absorvida); onda F4 da fila fiscal (03/12/2026). */
   fiscalIssuers: ModuleFiscalIssuers;
+  /** Operação completa (T-05, T-06, ESP-08, ESP-13); onda F5 da fila fiscal (03/12/2026). */
+  operationFiscal: ModuleOperationFiscal;
+  operationFiscalList: ModuleOperationFiscalList;
+  operationFiscalDetail: ModuleOperationFiscalDetail;
+  /** Mensagens da nota (T-08, ESP-09); onda F5 da fila fiscal (03/12/2026). */
+  noteMessages: ModuleNoteMessages;
+  /** Regras Fiscais como camada de exceção (T-07 alternativa A, ESP-10); onda F5 da fila fiscal (03/12/2026). */
+  taxExceptions: ModuleTaxExceptions;
   /** Módulo de Estágio Reprodutivo (CategoryMatrix — Cadastros Base / Pecuária) */
   categoryMatrix: ModuleCategoryMatrix;
   /** Módulo de Estados (State — Cadastros Base / Geografia) */

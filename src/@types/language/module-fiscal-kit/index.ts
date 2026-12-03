@@ -141,6 +141,13 @@ export interface ModuleFiscalKit {
       value_sum: string;
     };
   };
+  /** C-11: seletor por intenção (onda F5, 03/12/2026). Grupos, itens e descrições vêm da tela. */
+  intentSelect: {
+    placeholder: string;
+    empty: string;
+    /** Selo padrão do item indisponível. */
+    unavailable: string;
+  };
   /** C-07 e C-16 não têm texto próprio: o conteúdo é da tela. */
   /** ESP-07: glossário canônico ("O que significa?"). */
   glossary: {

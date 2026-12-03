@@ -492,12 +492,12 @@ export const menuModules: NavModule[] = [
             path: '/cadastros-base/nfse-recebidas',
             icon: 'refresh',
           },
-          {
-            id: 'cad-fis-reg',
-            label: 'Regras Fiscais',
-            path: '/cadastros-base/regras-fiscais',
-            icon: 'scale',
-          },
+          // Protótipo fiscal (onda F5, 03/12/2026; não portar): as Regras Fiscais viram a camada de exceção (D-03
+          // alternativa A). Mesmo lugar, mesmo nome e mesmo caminho; muda só a descrição do cartão (ESP-10, aceite 1),
+          // que vem pelo id `cad-fis-exc`.
+          FISCAL_PROTOTYPE
+            ? { id: 'cad-fis-exc', label: 'Regras Fiscais', path: '/cadastros-base/regras-fiscais', icon: 'scale' as IconName }
+            : { id: 'cad-fis-reg', label: 'Regras Fiscais', path: '/cadastros-base/regras-fiscais', icon: 'scale' as IconName },
           {
             id: 'cad-fis-cnt',
             label: 'Contador',
@@ -537,12 +537,12 @@ export const menuModules: NavModule[] = [
                 },
               ]
             : []),
-          {
-            id: 'cad-fis-inf',
-            label: 'Informações Complementares',
-            path: '/cadastros-base/info-complementares',
-            icon: 'info',
-          },
+          // Protótipo fiscal (onda F5, 03/12/2026; não portar): "Informações Complementares" passa a se chamar
+          // "Mensagens da nota" (T-08, ESP-09), no mesmo lugar do menu (renomear no lugar pelo glossário); a rota
+          // antiga redireciona.
+          FISCAL_PROTOTYPE
+            ? { id: 'cad-fis-msg', label: 'Mensagens da nota', path: '/cadastros-base/mensagens-da-nota', icon: 'info' as IconName }
+            : { id: 'cad-fis-inf', label: 'Informações Complementares', path: '/cadastros-base/info-complementares', icon: 'info' as IconName },
           // CORREÇÃO (2026-07-20): "Plano de Contas" pertence a este grupo,
           // não a "Financeiros". Lastro no legado agro365
           // (resources/views/layouts/navbars/sidebar.blade.php:488) — o item

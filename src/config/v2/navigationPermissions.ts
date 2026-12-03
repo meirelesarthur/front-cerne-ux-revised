@@ -176,6 +176,10 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   'cad-fis-sin': { permission: 'issue-dfe-sync-time_view' },
   'cad-fis-nfse': { permission: 'nfse_view' },
   'cad-fis-reg': { permission: 'tax-rules_view' },
+  // Protótipo fiscal (onda F5, 03/12/2026; não portar): Regras Fiscais como camada de exceção e "Mensagens da nota"
+  // (antes Informações Complementares) mantêm as permissões das telas que substituem.
+  'cad-fis-exc': { permission: 'tax-rules_view' },
+  'cad-fis-msg': { permission: 'additional-info_view' },
   'cad-fis-cnt': { permission: 'ctdr_view' },
   'cad-fis-nat': { permission: 'natop_view' },
   // Protótipo (01/12, não portar): Operações e Tipos de operação usam as permissões da natureza de operação.

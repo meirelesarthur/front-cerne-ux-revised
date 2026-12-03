@@ -112,6 +112,11 @@ export const languageFiscalKit: ModuleFiscalKit = {
       value_sum: 'O rateio soma {value} (diferença de {diff}).',
     },
   },
+  intentSelect: {
+    placeholder: 'Busque pelo nome ou pelo que você quer fazer',
+    empty: 'Nada encontrado para esta busca',
+    unavailable: 'Indisponível',
+  },
   glossary: {
     link: 'O que significa?',
     title: 'O que significa',

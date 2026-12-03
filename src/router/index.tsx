@@ -2377,6 +2377,10 @@ const InfoComplementaresList = lazy(() => import('@/pages/BaseRegistrations/Addi
 const CreateOrUpdateInfoComplementar = lazy(
   () => import('@/pages/BaseRegistrations/AdditionalInfo/CreateOrUpdateAdditionalInfo')
 );
+// Protótipo fiscal (onda F5, 03/12/2026; não portar): "Informações Complementares" vira "Mensagens da nota" (T-08,
+// ESP-09), no mesmo lugar do menu; a rota antiga redireciona.
+const NoteMessagesList = lazy(() => import('@/pages/BaseRegistrations/AdditionalInfo/prototype/NoteMessagesList'));
+const NoteMessageDetail = lazy(() => import('@/pages/BaseRegistrations/AdditionalInfo/prototype/NoteMessageDetail'));
 
 // ---- Privado: Cadastros Base — Condições de Pagamento (PaymentTerm) ----
 // Listagem real (TASK-FE-046) + formulário create/edit (TASK-FE-047).
@@ -2534,6 +2538,9 @@ const OperacoesFiscaisList = lazy(() => import('@/pages/CadastrosBase/OperacoesF
 const CreateOrUpdateOperacaoFiscal = lazy(
   () => import('@/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateOperacao')
 );
+// Protótipo fiscal (onda F5, 03/12/2026; não portar): lista por intenção e detalhe completo da Operação.
+const OperacoesIntentList = lazy(() => import('@/pages/CadastrosBase/OperacoesFiscais/prototype/OperacoesIntentList'));
+const OperacaoPrototypeDetail = lazy(() => import('@/pages/CadastrosBase/OperacoesFiscais/prototype/OperacaoDetail'));
 const TiposOperacaoList = lazy(() => import('@/pages/CadastrosBase/OperacoesFiscais/TiposOperacaoList'));
 // 02/12/2026: Tipos de operação viram lista fixa da plataforma; a edição deu lugar à ficha só leitura.
 const TipoOperacaoFicha = lazy(() => import('@/pages/CadastrosBase/OperacoesFiscais/TipoOperacaoFicha'));
@@ -2615,6 +2622,10 @@ const RegrasFiscaisList = lazy(() => import('@/pages/BaseRegistrations/TaxRules'
 const CreateOrUpdateRegraFiscal = lazy(
   () => import('@/pages/BaseRegistrations/TaxRules/CreateOrUpdateTaxRules')
 );
+// Protótipo fiscal (onda F5, 03/12/2026; não portar): Regras Fiscais como camada de exceção (T-07 alternativa A,
+// ESP-10; D-03), no mesmo lugar e com o mesmo nome.
+const TaxExceptionsList = lazy(() => import('@/pages/BaseRegistrations/TaxRules/prototype/TaxExceptionsList'));
+const TaxExceptionDetail = lazy(() => import('@/pages/BaseRegistrations/TaxRules/prototype/TaxExceptionDetail'));
 
 // ---- Privado: Cadastros Base — Natureza de Operação (NatureOperation) ----
 // LISTAGEM real (TASK-NO-FE-01, paginação real via ApiResponse::paginated),
@@ -3672,6 +3683,9 @@ function RedirectLegacyFiscalOperations() {
   const { '*': rest } = useParams();
   return <Navigate to={rest ? `${FISCAL_OPERATIONS_ROUTE}/${rest}` : FISCAL_OPERATIONS_ROUTE} replace />;
 }
+
+/** Protótipo fiscal (onda F5): as Mensagens da nota ficam no lugar das Informações Complementares. */
+const NOTE_MESSAGES_ROUTE = '/cadastros-base/mensagens-da-nota';
 
 /** Protótipo fiscal (onda F4): o certificado é simulado (nome e validade) e aparece no detalhe do emissor. */
 function RedirectIssuerCertificate() {
@@ -5112,6 +5126,27 @@ export function AppRoutes() {
             (navigationPermissions.ts) JA EXISTEM -- esta Tarefa so conecta a
             rota real. Formulario create/edit (rotas /novo e /:additionalInfoId)
             entram em TASK-AI-04. */}
+        {/* Protótipo fiscal (onda F5, 03/12/2026; não portar): "Mensagens da nota" no lugar e no item das
+            Informações Complementares, com a mesma permissão. As rotas antigas redirecionam (o id antigo não é
+            uma mensagem: vai para a lista). `/novo` vem ANTES de `/:messageUuid`. */}
+        {FISCAL_PROTOTYPE &&
+          [
+            { path: NOTE_MESSAGES_ROUTE, page: NoteMessagesList },
+            { path: `${NOTE_MESSAGES_ROUTE}/novo`, page: NoteMessageDetail },
+            { path: `${NOTE_MESSAGES_ROUTE}/:messageUuid`, page: NoteMessageDetail },
+          ].map(({ path, page }) => (
+            <Route
+              key={path}
+              path={path}
+              element={<RequirePermission permission="additional-info_view">{lazyRoute(page)}</RequirePermission>}
+            />
+          ))}
+        {FISCAL_PROTOTYPE &&
+          [
+            { from: '/cadastros-base/info-complementares', to: NOTE_MESSAGES_ROUTE },
+            { from: '/cadastros-base/info-complementares/novo', to: `${NOTE_MESSAGES_ROUTE}/novo` },
+            { from: '/cadastros-base/info-complementares/:additionalInfoId', to: NOTE_MESSAGES_ROUTE },
+          ].map(({ from, to }) => <Route key={from} path={from} element={<Navigate to={to} replace />} />)}
         <Route
           path="/cadastros-base/info-complementares"
           element={
@@ -5638,9 +5673,11 @@ export function AppRoutes() {
             sobra só esta. `/novo` vem ANTES de `/:uuid`. */}
         {PURCHASE_ORDER_PROTOTYPE &&
           [
-            { path: FISCAL_OPERATIONS_ROUTE, page: OperacoesFiscaisList },
+            // Protótipo fiscal (onda F5, 03/12/2026): com a flag fiscal, a lista por intenção e o detalhe completo
+            // (leitura com "Editar"); a criação continua no formulário, que nasce do modelo.
+            { path: FISCAL_OPERATIONS_ROUTE, page: FISCAL_PROTOTYPE ? OperacoesIntentList : OperacoesFiscaisList },
             { path: `${FISCAL_OPERATIONS_ROUTE}/novo`, page: CreateOrUpdateOperacaoFiscal },
-            { path: `${FISCAL_OPERATIONS_ROUTE}/:uuid`, page: CreateOrUpdateOperacaoFiscal },
+            { path: `${FISCAL_OPERATIONS_ROUTE}/:uuid`, page: FISCAL_PROTOTYPE ? OperacaoPrototypeDetail : CreateOrUpdateOperacaoFiscal },
           ].map(({ path, page }) => (
             <Route
               key={path}
@@ -5945,11 +5982,13 @@ export function AppRoutes() {
             vem ANTES de `/:taxRuleId` para não ser capturado como uuid. As 3
             gated por `tax-rules_view` (entrada na tela); `create`/`edit`
             gateiam os botões internos, não rotas separadas. */}
+        {/* Protótipo fiscal (onda F5, 03/12/2026; não portar): com a flag, as mesmas rotas abrem a camada de
+            exceção (T-07 alternativa A, ESP-10; D-03). */}
         <Route
           path="/cadastros-base/regras-fiscais"
           element={
             <RequirePermission permission="tax-rules_view">
-              {lazyRoute(RegrasFiscaisList)}
+              {lazyRoute(FISCAL_PROTOTYPE ? TaxExceptionsList : RegrasFiscaisList)}
             </RequirePermission>
           }
         />
@@ -5957,7 +5996,7 @@ export function AppRoutes() {
           path="/cadastros-base/regras-fiscais/novo"
           element={
             <RequirePermission permission="tax-rules_view">
-              {lazyRoute(CreateOrUpdateRegraFiscal)}
+              {lazyRoute(FISCAL_PROTOTYPE ? TaxExceptionDetail : CreateOrUpdateRegraFiscal)}
             </RequirePermission>
           }
         />
@@ -5965,7 +6004,7 @@ export function AppRoutes() {
           path="/cadastros-base/regras-fiscais/:taxRuleId"
           element={
             <RequirePermission permission="tax-rules_view">
-              {lazyRoute(CreateOrUpdateRegraFiscal)}
+              {lazyRoute(FISCAL_PROTOTYPE ? TaxExceptionDetail : CreateOrUpdateRegraFiscal)}
             </RequirePermission>
           }
         />

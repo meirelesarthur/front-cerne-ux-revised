@@ -112,6 +112,11 @@ export const languageFiscalKit: ModuleFiscalKit = {
       value_sum: 'The split adds up to {value} (difference of {diff}).',
     },
   },
+  intentSelect: {
+    placeholder: 'Search by name or by what you want to do',
+    empty: 'Nothing found for this search',
+    unavailable: 'Unavailable',
+  },
   glossary: {
     link: 'What does it mean?',
     title: 'What it means',

@@ -69,6 +69,9 @@ const CFOP: FiscalCodeEntry[] = [
   ...inAndOut('1910', 'Entrada de bonificação, doação ou brinde'),
   ...inAndOut('1922', 'Lançamento efetuado a título de simples faturamento decorrente de compra para recebimento futuro'),
   ...inAndOut('1933', 'Aquisição de serviço tributado pelo ISSQN'),
+  // Onda F5 (03/12/2026): retornos de armazém geral e de conserto (pacote padrão).
+  ...inAndOut('1906', 'Retorno de mercadoria remetida para depósito fechado ou armazém geral'),
+  ...inAndOut('1916', 'Retorno de mercadoria ou bem remetido para conserto ou reparo'),
   ...inAndOut('1949', 'Outra entrada de mercadoria ou prestação de serviço não especificada'),
   cfop('3101', 'Compra para industrialização ou produção rural'),
   // Saídas
@@ -82,6 +85,12 @@ const CFOP: FiscalCodeEntry[] = [
   ...inAndOut('5202', 'Devolução de compra para comercialização'),
   ...inAndOut('5553', 'Devolução de compra de bem para o ativo imobilizado'),
   ...inAndOut('5556', 'Devolução de compra de material de uso ou consumo'),
+  // Onda F5 (03/12/2026): ativo, armazém geral, brinde, amostra e conserto (pacote padrão).
+  ...inAndOut('5551', 'Venda de bem do ativo imobilizado'),
+  ...inAndOut('5905', 'Remessa para depósito fechado ou armazém geral'),
+  ...inAndOut('5910', 'Remessa em bonificação, doação ou brinde'),
+  ...inAndOut('5911', 'Remessa de amostra grátis'),
+  ...inAndOut('5915', 'Remessa de mercadoria ou bem para conserto ou reparo'),
   ...inAndOut('5922', 'Lançamento efetuado a título de simples faturamento decorrente de venda para entrega futura'),
   ...inAndOut('5949', 'Outra saída de mercadoria ou prestação de serviço não especificado'),
   // Vigência de DEMONSTRAÇÃO (ESP-02, regra 2): vencido, continua legível em nota antiga.

@@ -5,8 +5,9 @@ usuários de demonstração)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
 C-18 e o diálogo de gravação; a F3, o aviso do diálogo, a segunda ação da C-16 e a importação na C-05 reforçada; a F4,
-a C-09 e os acréscimos da C-05, C-10, C-14, `ViewField` e `PercentInput`), [produtos.md](produtos.md),
-[emissores.md](emissores.md),
+a C-09 e os acréscimos da C-05, C-10, C-14, `ViewField` e `PercentInput`; a F5, a C-11 e os acréscimos da C-01, C-02
+e C-16), [produtos.md](produtos.md), [emissores.md](emissores.md), [mensagens-da-nota.md](mensagens-da-nota.md),
+[regras-fiscais.md](regras-fiscais.md),
 [plano-de-contas.md](plano-de-contas.md), [rateio-unico.md](rateio-unico.md),
 [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (exportar, glossário, modo leitura),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (busca de itens pelo tipo de
@@ -29,9 +30,13 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   própria (aceite 2): quem precisar, usa estas.
 - **C-01 `ValueOrigin`:** nos valores fiscais, só as etiquetas "Padrão do pacote", "Da Operação", "Do produto", "Da
   exceção", "Do documento" e "Alterado por você" (no rateio, também as da F2, abaixo); com UF quando o valor vem de regra por UF; quem e quando na dica (regra 5).
+  Desde a F5, aceita o nome do registro que deu o valor (`name`; ex.: a exceção na etiqueta "Da exceção"), na dica,
+  antes de quem e quando; a etiqueta continua curta.
 - **C-02 `FiscalCodeSelect`:** busca por código ou descrição; mostra só o que vale para o contexto (direção e destino no
   CFOP, regime na situação tributária) e está em vigência; código sempre com descrição; nunca texto livre; código já
-  gravado fora de vigência continua legível e o campo diz por que trocar (ESP-02, regras 2 a 4).
+  gravado fora de vigência continua legível e o campo diz por que trocar (ESP-02, regras 2 a 4). Desde a F5, aceita os
+  códigos de cenário que o Cerne não emite (`unavailableCodes`): continuam na lista com o selo (`unavailableLabel`) e,
+  escolhidos, o campo mostra o erro (`unavailableError`); a tela explica e bloqueia pela C-16. Sem a prop, como antes.
 - **C-03 `ImpactPanel`:** o que a mudança afeta, com link para a lista, quem será avisado e "Notas já emitidas não
   mudam."; sem nada afetado, uma linha só: "Sem documentos afetados" (Doc. 2, §7.6).
 - **C-04 `ChangeHistory`** (sobre o `EventTimeline`): por gravação, antes e depois de cada campo, autor, data e hora,
@@ -50,6 +55,13 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   aparece (critério geral 9). Usada no emissor (F4); servirá à emissão e aos eventos (F6).
 - **C-10 `CompletenessIndicator`:** "Pronto para nota" ou "Falta 1 informação" / "Faltam N informações", com o que falta
   na dica. Desde a F4, com `notApplicableLabel`, mostra o estado neutro (ex.: "Não sai com nota" no produto).
+- **C-11 `IntentSelect`** (onda F5, 03/12/2026): escolhe uma Operação (ou o modelo de onde ela nasce) pelo que a pessoa
+  quer fazer: itens agrupados pela intenção ("Vender", "Comprar e receber", "Remessas e retornos"…), cada um com a
+  descrição de uso em uma frase e um exemplo. A busca olha o nome, a descrição, o exemplo e o grupo, palavra por
+  palavra, sem diferença de acento nem de maiúscula ("vender soja" acha "Venda de soja" no grupo "Vender"). Item
+  indisponível (cenário que o Cerne não emite) aparece com o selo e não pode ser escolhido; item com selo neutro (ex.:
+  "Já criada") pode. Estados: normal, foco, erro, desabilitado, carregando e sem resultado. Usado na criação da
+  Operação (F5); servirá à emissão da nota (F6).
 - **C-14 `AdvancedSection`:** recolhida por padrão, lembra a escolha (no navegador), avisa erro e valor alterado mesmo
   recolhida (regra 6); o conteúdo continua montado. Desde a F4, aceita um selo neutro no cabeçalho, visível mesmo
   recolhida (`badge`; ex.: "Ainda não obrigatório para você" na reforma tributária do produto, Q-07).
@@ -57,7 +69,9 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   dica diz que notas emitidas não mudam (ESP-04, regra 3).
 - **C-16 `BlockNotice`:** motivo, próximo passo e o botão para o caminho certo; nunca só um campo desabilitado (regra
   2). Nasceu do `ParameterNotice`, que agora a usa. Desde a F3, aceita uma segunda ação ao lado da principal
-  (`secondaryAction`; ex.: "Criar à mão" e "Dispensar" no aviso da conta do catálogo que não coube).
+  (`secondaryAction`; ex.: "Criar à mão" e "Dispensar" no aviso da conta do catálogo que não coube). Desde a F5, aceita
+  linhas depois do motivo, cada uma com a sua ação (`items`; ex.: os grupos de Operações parecidas num aviso só, com
+  "Desativar cópias" em cada grupo), no lugar de vários avisos empilhados.
 - **C-18 `CostApportionment`** (onda F2, 02/12/2026): rateio por categoria e centro, valor e percentual (um calcula o
   outro), conta e "Custeio / Investimento" da categoria em leitura, centros ligados primeiro, origem por linha (C-01),
   total e diferença à vista, a mesma regra de fechamento em todas as telas (`utils/apportionmentRules.ts`); leitura para
@@ -66,15 +80,16 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   "Rateio padrão da categoria" e "Ajustado" (`APPORTIONMENT_VALUE_ORIGINS`), só nas linhas da C-18.
 - **Gravação de configuração `ChangeSaveDialog`** (onda F2): impacto (C-03), vigência (C-15) e motivo num diálogo só,
   com o motivo obrigatório em parâmetro fiscal (`reasonRequired`) e a recusa do servidor no campo certo. Usado por
-  categorias e centros (F2), pelo plano de contas (F3) e pela classificação fiscal do produto e o emissor (F4); servirá
-  a Operação, mensagem e exceção (F5). Desde a F3, mostra um aviso antes do impacto (`warning`, pela C-16; ex.: a conta do catálogo deixa de
+  categorias e centros (F2), pelo plano de contas (F3), pela classificação fiscal do produto e o emissor (F4) e pela
+  Operação, a mensagem da nota e a exceção fiscal (F5). Desde a F3, mostra um aviso antes do impacto (`warning`, pela C-16; ex.: a conta do catálogo deixa de
   receber as atualizações).
 - **`ViewField`/`DetailGrid` com `hint`** (onda F2, aditivo): ajuda (C-07) ao lado do rótulo nos campos em leitura.
   Desde a F4, valor que não é texto (selo, etiqueta) vai num bloco, e não dentro de parágrafo (HTML válido).
 - **`PercentInput` com `onClear` e `tooltip`** (onda F4, aditivo): com `onClear`, apagar todos os dígitos deixa o campo
   vazio (ex.: alíquota do ICMS do produto, que vazia usa a da Operação); sem a prop, devolve 0 como antes. `tooltip`
   põe a ajuda no rótulo, como nos outros campos.
-- As demais peças nascem no kit na onda que as usa: C-11 (F5), C-06 (F6), C-12 (F7), C-17 (F8), C-13 (F10).
+- As demais peças nascem no kit na onda que as usa: C-06 (F6), C-12 (F7), C-17 (F8), C-13 (F10). ~~C-11 (F5)~~ nasceu
+  na F5 (03/12/2026).
 
 **Catálogos fiscais oficiais (ESP-02; base)**
 
@@ -198,6 +213,16 @@ demonstração novo (não portar): `gestor.plataforma@cerne-demo.test` (Renata L
 `src/utils/fiscalCodeRules.ts` com as cinco listas novas e `fiscalCatalogsDemo.ts` com o conteúdo delas. Telas que
 usam: [produtos.md](produtos.md), [emissores.md](emissores.md).
 
+**Onda F5 (03/12/2026):** `src/components/ui/IntentSelect.tsx` (C-11, novo; exporta também as regras puras
+`intentItemMatches`, `visibleIntentItems` e `resolveIntentChoice`) com `IntentSelect.test.tsx`; `ValueOrigin.tsx`
+(`name`), `FiscalCodeSelect.tsx` (`unavailableCodes`, `unavailableLabel`, `unavailableError`) e `BlockNotice.tsx`
+(`items`, tipo `BlockNoticeItem`), todas aditivas; `fiscalKitPieces.test.tsx` com os estados novos (nome na dica da
+C-01, código indisponível com selo e erro na C-02, linhas com a ação de cada uma na C-16); textos `fiscalKit.intentSelect` (3 idiomas e tipo);
+`fiscalCatalogsDemo.ts` com os CFOP do pacote padrão (ativo, armazém geral, brinde, amostra, conserto e os retornos).
+O motor do combobox (zag) não responde a eventos sintéticos no jsdom: a busca e a escolha da C-11 ficam provadas
+pelas regras puras e a lista aberta, pela renderização. Telas que usam: [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md),
+[mensagens-da-nota.md](mensagens-da-nota.md), [regras-fiscais.md](regras-fiscais.md).
+
 **Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
@@ -218,6 +243,9 @@ diálogos "Vincular nota fiscal" e "Conferência física" (hint).
 5. Com `VITE_FISCAL_PROTOTYPE=false` (e Suprimentos ligado): sem exportar, sem glossário, item da Ordem e da Cotação em
    texto livre, Operação abrindo só com `natop_edit`, login de demonstração sem perfis, e as rotas
    `/prototype/fiscal-catalogs` e `/prototype/change-log` fora do simulador.
+5a. (F5) Operações › Nova operação: o campo Modelo é a C-11; buscar "vender soja" deixa "Venda de grãos para entrega
+   futura" e "Venda de soja" (com "Já criada") no grupo "Vender"; um modelo "Indisponível" aparece e não é escolhido.
+   Roteiro completo em [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md).
 6. Testes: `npx vitest run src/utils/fiscalCodeRules.test.ts src/utils/changeLogRules.test.ts src/components/ui
    src/pages/CadastrosBase/OperacoesFiscais src/services/v2/Auth` (`fiscalKitPieces.test.tsx` prova os estados das
    peças) e `npx tsc --noEmit -p .`.
@@ -236,11 +264,13 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
 - [x] **Front (F4):** `ChangeSaveDialog` ao salvar a classificação do produto e o emissor; C-02 na etapa Fiscal; C-10 na
   lista de produtos; C-14 na tributação e na reforma do produto; C-05 reforçada em ativar produção, voltar para
   homologação, trocar regime e apagar a classificação; C-16 na ativação bloqueada; C-09 nasceu no kit (03/12/2026).
-- [ ] **Front (F5 em diante):** usar as peças nas telas de cada onda — `ChangeSaveDialog` ao salvar Operação, mensagem e
-  exceção (F5), C-02 nos campos de código (F5), C-10 nas listas (F5), C-14 na tributação da Operação (F5), C-05 nas
-  ações críticas (F6), C-09 na emissão e nos eventos (F6), C-08 nas listas de configuração vazias.
-- [ ] **Front (F5):** a Operação ganha detalhe em leitura com "Editar" (hoje o modo leitura é o formulário desabilitado,
-  com "Cancelar").
+- [x] **Front (F5):** `ChangeSaveDialog` ao salvar Operação, mensagem e exceção; C-02 nos campos de código; C-10 na
+  lista de Operações; C-14 na tributação da Operação; C-08 nas listas vazias de mensagens e exceções; C-11 nasceu no
+  kit; C-01, C-02 e C-16 com os acréscimos da onda (03/12/2026).
+- [ ] **Front (F6 em diante):** C-05 nas ações críticas (F6), C-09 na emissão e nos eventos (F6), C-11 na escolha da
+  Operação da nota (F6).
+- [x] **Front (F5):** a Operação ganha detalhe em leitura com "Editar" (`prototype/OperacaoDetail.tsx`, 03/12/2026);
+  ~~hoje o modo leitura é o formulário desabilitado, com "Cancelar"~~ (vale só sem a flag).
 - [ ] **Front (F6):** varredura completa dos textos (ESP-07, aceite 1) e o seletor de NF-e lendo a mesma fonte.
 - [ ] **Backend:** catálogos fiscais (carga do CFOP pelo script do ERP, manutenção na Administração da plataforma),
   tipos de produto fiscal no produto, recusa do produto fora do tipo na API, auditoria exposta com motivo e vigência
@@ -259,3 +289,4 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); D-14 (lugar do glossá
 | 02/12/2026 | (commit da onda F2 fiscal) | C-18 `CostApportionment` e `ChangeSaveDialog` no kit; C-01 com as origens do rateio (PF2-1); `hint` no `ViewField`/`DetailGrid`; caixa da F2 marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F3 fiscal) | C-05 reforçada também na importação que exclui contas (PF3-7); `ChangeSaveDialog` com `warning`; C-16 com `secondaryAction`; usuário de demonstração do gestor da plataforma; caixa da F3 marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F4 fiscal) | C-09 `EnvironmentBanner` no kit; C-05 com `size`, C-10 com `notApplicableLabel`, C-14 com `badge`, `ViewField` com valor em bloco e `PercentInput` com `onClear` e `tooltip` (aditivos); cinco listas novas nos catálogos fiscais; caixa da F4 marcada em "A fazer" |
+| 03/12/2026 | (commit da onda F5 fiscal) | C-11 `IntentSelect` no kit (busca palavra por palavra, também no grupo); C-01 com `name`, C-02 com `unavailableCodes`/`unavailableLabel`/`unavailableError` e C-16 com `items` (aditivos); CFOP do pacote padrão nos catálogos; nota do combobox no jsdom; caixas da F5 marcadas em "A fazer" |

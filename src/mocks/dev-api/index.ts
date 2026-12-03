@@ -29,7 +29,10 @@ import { referenceRoutes } from './handlers/reference';
 import { serviceTypesApiReadRoutes, serviceTypesDemoRoutes } from './handlers/serviceTypesDemo';
 import { fiscalOperationsDemoRoutes } from './handlers/fiscalOperationsDemo';
 import { issuersDemoRoutes } from './handlers/issuersDemo';
+import { noteMessagesDemoRoutes } from './handlers/noteMessagesDemo';
+import { operationFiscalDemoRoutes } from './handlers/operationFiscalDemo';
 import { productFiscalDemoRoutes } from './handlers/productFiscalDemo';
+import { taxExceptionsDemoRoutes } from './handlers/taxExceptionsDemo';
 import { loadSynthetic, syntheticHandle } from './synthetic';
 
 export const DEV_MOCKS =
@@ -91,6 +94,10 @@ const routes: MockRoute[] = [
   // `GET /service-types` e `GET /services` (caminhos oficiais desde 25-26/11) para o Apontamento, com os
   // mesmos dados de demonstração; o mock sintético ainda não conhece esses caminhos (02/12).
   ...serviceTypesApiReadRoutes,
+  // Protótipo fiscal (onda F5, 03/12/2026): Operação completa (grupos de intenção, tributação por UF, CFOP por
+  // destino, parecidas, pacote padrão). Antes das rotas de Operações: a primeira rota que casa vence, e a criação
+  // passa a recusar o modelo indisponível e o nome repetido.
+  ...(FISCAL_PROTOTYPE ? operationFiscalDemoRoutes : []),
   // Operações e Tipos de operação de demonstração (01/12): cadastro novo, só com o protótipo ligado.
   ...(PURCHASE_ORDER_PROTOTYPE ? fiscalOperationsDemoRoutes : []),
   // Protótipo fiscal (onda F1, 02/12/2026): catálogos fiscais oficiais e produtos com tipo fiscal (só leitura)
@@ -100,6 +107,9 @@ const routes: MockRoute[] = [
   // Protótipo fiscal (onda F4, 03/12/2026): produtos com a etapa Fiscal (T-09) e emissores de NF-e (T-04).
   ...(FISCAL_PROTOTYPE ? productFiscalDemoRoutes : []),
   ...(FISCAL_PROTOTYPE ? issuersDemoRoutes : []),
+  // Protótipo fiscal (onda F5, 03/12/2026): Mensagens da nota (T-08) e Regras Fiscais como camada de exceção (T-07).
+  ...(FISCAL_PROTOTYPE ? noteMessagesDemoRoutes : []),
+  ...(FISCAL_PROTOTYPE ? taxExceptionsDemoRoutes : []),
   ...farmRoutes,
   ...referenceRoutes,
 ];

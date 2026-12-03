@@ -45,6 +45,14 @@ export interface FiscalCodeSelectProps {
   isRequired?: boolean;
   disabled?: boolean;
   loading?: boolean;
+  /**
+   * Onda F5 (03/12/2026, aditivo): códigos de cenário que o sistema não emite (ex.: substituição tributária). Continuam
+   * na lista, com o selo (`unavailableLabel`) ao lado da descrição, e, escolhidos, o campo mostra `unavailableError`
+   * — a tela explica e bloqueia (C-16; nunca só um item que some). Sem a prop, como antes.
+   */
+  unavailableCodes?: readonly string[];
+  unavailableLabel?: string;
+  unavailableError?: string;
 }
 
 /** AAAA-MM-DD → DD/MM/AAAA. */
@@ -63,27 +71,43 @@ export function FiscalCodeSelect({
   isRequired,
   disabled,
   loading,
+  unavailableCodes,
+  unavailableLabel,
+  unavailableError,
 }: FiscalCodeSelectProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.codeSelect;
   const on = context.on ?? todayYmd();
   const { direction, scope, regime } = context;
+  const unavailableKey = (unavailableCodes ?? []).join('|');
 
-  const options: Option<string>[] = useMemo(
-    () =>
-      selectableFiscalCodes(entries, kind, { direction, scope, regime, on }).map((entry) => ({
-        value: entry.code,
-        label: fiscalCodeLabel(entry),
-      })),
-    [entries, kind, direction, scope, regime, on]
-  );
+  const options: Option<string>[] = useMemo(() => {
+    const unavailable = new Set(unavailableKey ? unavailableKey.split('|') : []);
+    return selectableFiscalCodes(entries, kind, { direction, scope, regime, on }).map((entry) => ({
+      value: entry.code,
+      label:
+        unavailable.has(entry.code) && unavailableLabel ? `${fiscalCodeLabel(entry)} · ${unavailableLabel}` : fiscalCodeLabel(entry),
+    }));
+  }, [entries, kind, direction, scope, regime, on, unavailableKey, unavailableLabel]);
 
   const current = describeFiscalCode(entries, kind, value, on);
+  const isUnavailable = !!value && (unavailableCodes ?? []).includes(value);
   const selected: Option<string> | null = value
-    ? { value, label: current ? fiscalCodeLabel(current.entry) : value }
+    ? {
+        value,
+        label: current
+          ? isUnavailable && unavailableLabel
+            ? `${fiscalCodeLabel(current.entry)} · ${unavailableLabel}`
+            : fiscalCodeLabel(current.entry)
+          : value,
+      }
     : null;
   const problem = value && !loading ? fiscalCodeProblem(current?.entry, { direction, scope, regime, on }) : null;
-  const problemText = problem ? text.problems[problem].replace('{date}', ymdToBr(current?.entry.valid_until)) : undefined;
+  const problemText = problem
+    ? text.problems[problem].replace('{date}', ymdToBr(current?.entry.valid_until))
+    : isUnavailable
+      ? unavailableError
+      : undefined;
 
   return (
     <SelectCombobox<string>

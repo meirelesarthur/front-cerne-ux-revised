@@ -112,6 +112,11 @@ export const languageFiscalKit: ModuleFiscalKit = {
       value_sum: 'El prorrateo suma {value} (diferencia de {diff}).',
     },
   },
+  intentSelect: {
+    placeholder: 'Busque por el nombre o por lo que quiere hacer',
+    empty: 'Nada encontrado para esta búsqueda',
+    unavailable: 'No disponible',
+  },
   glossary: {
     link: '¿Qué significa?',
     title: 'Qué significa',
