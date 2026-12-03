@@ -1,6 +1,6 @@
 # Parametrizações de compra (Fluxo de compra, Faixas de cotação e Alçadas de aprovação)
 
-Atualizado em 02/12/2026 · Status: protótipo (não portar) + proposta para a API
+Atualizado em 03/12/2026 · Status: protótipo (não portar) + proposta para a API
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano; esta é a Onda 6),
 [cotacao-de-compra.md](cotacao-de-compra.md) (onde as regras são aplicadas),
@@ -15,6 +15,26 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ## Regras vigentes
 
+- **03/12/2026 — Onda F10 da fila fiscal (só com `FISCAL_PROTOTYPE`; ESP-24, T-17):**
+  - **Simulador** no Fluxo de compra, depois de "Quem aprova": valor, data, tipo de operação e fazenda → se seria
+    aprovada automaticamente e por quê, ou quem aprova (faixa, aprovações necessárias, aprovadores da faixa e quem
+    fica de fora por não controlar a fazenda), o mínimo de cotações e de quando são as alçadas usadas. Usa as faixas e
+    as alçadas **em vigor na data** e a **mesma decisão** do envio da Cotação e da Ordem avulsa (regra 6, aceite 2).
+    A ciência do encarregado aparece à parte: **"ciência" não conta como aprovação** (regra do dono).
+  - **Vigência e histórico** (regra 8; C-15 e C-04) nas Faixas de cotação e nas Alçadas: salvar pergunta "Vale a partir
+    de" (padrão agora; data passada recusada) e o motivo (opcional). Com data futura, fica **agendada**: a tela mostra
+    o que vale hoje e avisa "Há uma alteração agendada para <data>"; a Cotação e a Ordem usam o que está em vigor. Nas
+    alçadas, o diálogo mostra as compras aguardando aprovação, que **seguem com a alçada de quando foram enviadas**
+    (aceite 5). Cada gravação entra no histórico (embaixo da tela e no histórico geral) e pode ser restaurada.
+  - **Modelos por porte no estado vazio das Alçadas** (regra 9): sem nenhuma alçada, "Comece por um modelo" com
+    Pequena, Média e Grande; "Usar este modelo" cria uma alçada por tipo de compra com as faixas do porte, sem
+    aprovador (a pessoa escolhe quem aprova antes de salvar).
+  - **Modo leitura:** sem `tenant-parameters_edit`, Faixas e Alçadas abrem em leitura, sem "Salvar" (critério geral
+    5), com a explicação na dica do cabeçalho.
+  - **A UI de Alçadas continua a tabela com os campos acima dela** (regra do dono; o desenho não mudou).
+  - **Parâmetros SLA (ESP-26):** o item já saía do menu com o protótipo de compra (Onda 1, 01/12); agora o endereço
+    antigo `/administrativo/sla` também não abre a tela: leva ao Fluxo de compra (aceite 1). Relatórios e Dashboards
+    não foram tocados (ver "Parâmetros SLA" em "O que mudou").
 - **02/12/2026 — Onda F1 da fila fiscal (só com `FISCAL_PROTOTYPE`):** Fluxo de compra, Faixas de cotação, Alçadas de
   aprovação e Aprovadores têm o link **"O que significa?"** no cabeçalho, que abre o glossário canônico (ESP-07, aceite
   4; [kit-fiscal.md](kit-fiscal.md)). O aviso das parametrizações (`ParameterNotice`) usa a mensagem de bloqueio do kit
@@ -108,6 +128,18 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   tela Aprovadores (dados de demonstração com CRUD em memória). Não se lê `/request-authorizers` (no modo demonstração
   ele vem do mock sintético, com nomes aleatórios).
 
+### Premissas da onda F10 (revisáveis; quem decide entre parênteses)
+
+- **PF10-4 (produto):** gravar com "vale a partir de" igual ou anterior a uma alteração agendada **substitui** a
+  agendada (o diálogo avisa antes: "Há uma alteração agendada para <data>. Gravar com data até lá substitui o
+  agendado."). Só existe uma alteração agendada por parametrização.
+- **PF10-5 (produto, com a equipe de operação):** os valores dos modelos por porte — Pequena: até R$ 5.000 com 1
+  aprovação, acima também 1; Média: até R$ 10.000 e até R$ 50.000 com 1, acima 2; Grande: até R$ 20.000 com 1, até
+  R$ 100.000 e acima 2 (`tierSizeTemplate`).
+- **PF10-12 (produto):** mudar as faixas ou as alçadas não mexe nas compras já enviadas: a Cotação e a Ordem avulsa
+  aguardando aprovação seguem com a alçada de quando foram enviadas (o diálogo de salvar as alçadas mostra quantas
+  são).
+
 ### Junção com Autorizadores (`cad-pes-aut`) — como fica no produto
 
 **02/12/2026: aplicada no protótipo** — tela Aprovadores e regras em
@@ -128,6 +160,41 @@ Proposta (a tela de produção **não foi apagada**):
 | `expense_organizer` | Fica (não é alçada). |
 
 ## O que mudou
+
+### Onda F10 da fila fiscal (protótipo, não portar, 03/12/2026)
+
+- **Fluxo de compra** (`PurchaseOrderFlowSettings.tsx`): seção nova "Simular aprovação" (`Section` com hint), com
+  `parametrizacoes/ApprovalSimulatorSection.tsx` (novo): `MaskedInput` (valor), `Input` de data, `Select` de tipo de
+  operação e de fazenda, "Simular" e o resultado no `SummaryPanel` do kit (caminho, prazo da aprovação automática,
+  quem aprova, fora desta fazenda, ciência à parte, mínimo de cotações, "Alçadas em vigor desde").
+- **Faixas de cotação** (`QuoteBandsSettings.tsx`) e **Alçadas** (`ApprovalTiersSettings.tsx`): "Salvar" abre
+  `ParameterSaveDialog` (em `parametrizacoes/ParameterVersioning.tsx`, novo, sobre o `ChangeSaveDialog` do kit, com a
+  dica de vigência que fala de compras e sem a linha "Notas já emitidas não mudam"); o aviso da alteração agendada no
+  topo (`ScheduledNotice`, `BlockNotice`); o histórico embaixo (`ParameterHistory`, peça C-04). Depois de gravar com
+  data futura, o formulário volta ao que vale hoje. Sem `tenant-parameters_edit`: campos, "Adicionar faixa",
+  lixeiras e a linha de cadastro dos níveis desabilitados (`fieldset`), sem "Salvar", e o `HintIcon` no cabeçalho.
+- **Alçadas — estado vazio:** "Comece por um modelo" (`RequestTabHeader` com hint + `ChoiceCardGroup` com os três
+  portes + "Usar este modelo"), só com a flag, para quem pode editar.
+- **Regras puras:** `tierSizeTemplate` e `TIER_SIZE_TEMPLATES` em `purchaseParameters.ts` (com teste);
+  `src/utils/approvalSimulator.ts` (novo, com teste: a soma da aprovação automática no prazo que termina na data, a
+  versão em vigor e a mesma `finishDecision`); `versionInForce`/`addVersion` em `changeLogRules.ts`.
+- **Serviço** (`purchaseParametersService.ts`): `VersionMeta` (motivo e vigência) no PUT das faixas e das alçadas;
+  `fetchParametersSchedule` e `simulateApprovalRoute`.
+- **Dados de demonstração** (não portar): `purchaseParametersDemo.ts` guarda as versões com vigência e grava no
+  histórico (a semente: a dupla aprovação acima de R$ 50.000 em insumos vale desde 28/11/2026, alterada por Marina
+  Duarte); `GET /prototype/purchase-parameters/schedule`. `purchaseOrdersDemo.ts`:
+  `GET /prototype/purchase-orders/approval-simulation` e as compras aguardando aprovação com quem está na vez.
+- **Textos:** `languageGovernance.ts` (PT, EN, ES) + tipo `module-governance`, bloco `governance.purchase`
+  (`simulator`, `effective`, `templates`).
+
+### Parâmetros SLA (ESP-26)
+
+- `src/router/index.tsx`: com `FISCAL_PROTOTYPE`, `/administrativo/sla` redireciona ao Fluxo de compra. O item do
+  menu já saía com `PURCHASE_ORDER_PROTOTYPE` (Onda 1). A tela de produção não foi apagada.
+- **Não tocado (regra do dono):** em Relatórios, "Relatório SLA" (`rel-sup-sla`, `/relatorios/suprimentos`) continua
+  e abre; o painel de Suprimentos (`/dashboards/suprimentos`) abre (aceite 3, conferido no navegador). Na lista de
+  Solicitações, a etiqueta "Atrasada" (pela previsão de entrega, `Solicitacao/index.tsx`) e a ação de linha
+  "Relatório SLA" continuam: ver Pendências de decisão.
 
 ### Onda F1 da fila fiscal (protótipo, não portar, 02/12/2026)
 
@@ -261,6 +328,24 @@ Proposta (a tela de produção **não foi apagada**):
 
 ## Como validar
 
+- **Onda F10 (03/12/2026, com `FISCAL_PROTOTYPE`):**
+  1. **Simulador:** Fluxo de compra › "Simular aprovação": R$ 60.000, Compra de insumos, Fazenda Santa Rita, hoje →
+     "Vai para a alçada", faixa "Acima de R$ 50.000,00", 2 aprovações, João e Carlos, Beatriz "Fora desta fazenda",
+     mínimo de 3 cotações. É o mesmo que a Cotação faria ao enviar (aceite 2).
+  2. **Vigência:** Faixas de cotação, faixa 2 com mínimo 3, "Salvar" → "A partir de uma data" (amanhã) → a tela avisa
+     "Há uma alteração agendada…" e continua mostrando o que vale hoje; o histórico embaixo mostra antes, depois,
+     autor, "Passa a valer em" e o motivo. Salvar de novo com data até a agendada: o diálogo avisa que substitui.
+  3. **Alçadas:** "Salvar" mostra "1 compra aguardando aprovação segue com a alçada de quando foi enviada" (aceite 5)
+     e a dica de vigência fala de compras. Com data de amanhã, o simulador com a data de amanhã já usa a alçada nova
+     ("Alçadas em vigor desde" amanhã).
+  4. **Estado vazio:** remover todas as alçadas → "Comece por um modelo"; "Média" → "Usar este modelo" cria uma alçada
+     por tipo de compra com as faixas do porte, sem aprovador.
+  5. **Leitura:** entrar como `contador@cerne-demo.test` e abrir Faixas e Alçadas: tudo desabilitado, sem "Salvar".
+  6. **SLA:** abrir `/administrativo/sla` → Fluxo de compra; o menu de Suprimentos não tem "Parâmetros SLA"; Relatórios
+     › Suprimentos › Relatório SLA e Dashboards › Suprimentos abrem.
+  7. Testes: `npx vitest run src/utils/approvalSimulator.test.ts src/mocks/dev-api/handlers/purchaseParametersDemo.test.ts src/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.test.ts`.
+  8. Conferido no navegador em 03/12/2026: passos 1 a 6.
+
 0. (02/12, onda F1, com `FISCAL_PROTOTYPE`) Fluxo de compra (`/administrativo/ordens-de-compra/parametros`): "O que
    significa?" no cabeçalho abre o glossário. Conferido no navegador em 02/12/2026.
 1. Menu Suprimentos › **Parametrizações** com Fluxo de compra, Faixas de cotação e Alçadas de aprovação.
@@ -321,6 +406,15 @@ Proposta (a tela de produção **não foi apagada**):
       `max_value`, `level` e `number_quotes` deixam o autorizador; vez de aprovar pela cadeia de encarregados.
 - [ ] **Front:** ao portar, ler os aprovadores de `GET /request-authorizers` (só ativos, da fazenda) no lugar dos dados
       de demonstração.
+- [x] **Front (protótipo, onda F10, 03/12/2026):** simulador de aprovação no Fluxo de compra; vigência, aviso da
+      alteração agendada e histórico em Faixas e Alçadas; modelos por porte no estado vazio das Alçadas; modo leitura
+      sem `tenant-parameters_edit`; `/administrativo/sla` redireciona ao Fluxo de compra.
+- [ ] **Backend:** versões com vigência das faixas e das alçadas (motivo, autor, data), a compra enviada guardando a
+      versão de quando foi enviada (PF10-12) e o simulador lendo as mesmas regras da Cotação.
+- [ ] **Front:** cancelar uma alteração agendada (hoje só dá para substituir; restaurar a versão de antes devolve
+      "Nenhum campo mudou.").
+- [ ] **Backend:** desligar `/administrativo/sla` e o parâmetro de SLA quando o protótipo virar produto (a tela de
+      produção continua no código).
 
 ### Pendências de decisão
 
@@ -340,6 +434,11 @@ Proposta (a tela de produção **não foi apagada**):
 6. ~~**Ordem avulsa e alçada.** A avulsa não passa por aprovação no protótipo. Decidir se a avulsa acima da aprovação
    automática também pede a alçada.~~ Decidida em 02/12/2026: pede, com a mesma regra da Cotação (ver "Regras
    vigentes"); feito no protótipo.
+7. **Sobras do SLA na lista de Solicitações (produto; ESP-26 aceite 2, parcial).** A etiqueta "Atrasada" (pela
+   previsão de entrega) e a ação de linha "Relatório SLA" continuam na lista (`Solicitacao/index.tsx`). A ação abre o
+   relatório de Relatórios, que não foi tocado (regra do dono). Recomendação: manter a etiqueta "Atrasada" (vem da
+   previsão de entrega, não do parâmetro de SLA) e decidir junto com o dono de Relatórios se a ação de linha fica.
+8. **Produto:** PF10-4, PF10-5 e PF10-12 (premissas da onda F10, acima).
 
 ## Registro de edições
 
@@ -352,3 +451,4 @@ Proposta (a tela de produção **não foi apagada**):
 | 02/12/2026 | (commit do objeto único) | Decisão do dono (Solicitação, Cotação e Ordem são etapas de um mesmo objeto, um código só): roteiros com os códigos do pedido (0013, 0023, 0022, 0030; ~~COT-0002, COT-0004, COT-0005, OC-0030~~); a Operação é o "tipo" da Solicitação (pendência 4). Detalhe em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): "O que significa?" nas quatro telas; `ParameterNotice` sobre o `BlockNotice` do kit |
+| 03/12/2026 | (commit da onda F10 fiscal) | Onda F10 da fila fiscal: simulador de aprovação (`SummaryPanel`, "ciência" não conta), vigência e histórico de Faixas e Alçadas (C-15, C-04), modelos por porte no estado vazio das Alçadas, modo leitura, SLA redirecionado; premissas PF10-4, PF10-5 e PF10-12; pendências 7 e 8 |

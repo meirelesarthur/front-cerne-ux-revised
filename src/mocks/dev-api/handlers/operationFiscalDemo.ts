@@ -12,6 +12,9 @@
 // Recusa o mesmo que a tela, com a mesma frase (critério geral 11): `languageOperationFiscal.errors` e, nos códigos,
 // `languageFiscalKit.codeSelect.problems`. Toda gravação passa pelo registro de alterações (motivo obrigatório,
 // vigência sem data passada); a mudança vale na hora e a vigência fica no histórico, como na F4.
+// Onda F10 (03/12/2026): quem grava é o login de demonstração por perfil; com "Exigir segunda checagem" ligada, o
+// Salvar vai para a fila "Aguardando aprovação" (a resposta traz `pending_change` e a Operação não muda até outra
+// pessoa aprovar); cada gravação guarda o retrato inteiro e o histórico restaura uma versão (`saveOperation`).
 //
 // Caminhos (todos sob /prototype/fiscal-operations; registrados ANTES de `fiscalOperationsDemoRoutes`):
 //   GET    /by-intent?search&direction&group&status&incomplete&unused   lista por intenção (T-05)
@@ -28,6 +31,7 @@
 import type { MockRoute } from '../index';
 
 import { languageFiscalKit } from '@/constants/languages/languagePtBr/languageFiscalKit';
+import { languageGovernance } from '@/constants/languages/languagePtBr/languageGovernance';
 import { languageOperationFiscal } from '@/constants/languages/languagePtBr/languageOperationFiscal';
 
 import {
@@ -55,7 +59,13 @@ import type {
   OperationPackageItem,
   OperationUfRuleView,
 } from '@/pages/Fiscal/prototype/operationFiscalService';
-import type { ChangeLogEntry, ChangeValue } from '@/utils/changeLogRules';
+import {
+  type ChangeAuthor,
+  type ChangeLogEntry,
+  type ChangeValue,
+  type RestorePlan,
+  secondCheckApplies,
+} from '@/utils/changeLogRules';
 import {
   CFOP_FIELD_SCOPE,
   type CfopScenario,
@@ -92,10 +102,22 @@ import {
   type TaxValues,
 } from '@/utils/taxPrecedence';
 
-import { DEMO_CHANGE_AUTHOR, recordDemoChange, seedDemoChanges } from './changeLogDemo';
+import {
+  DEMO_CHANGE_AUTHOR,
+  demoChangeAuthor,
+  type DemoChangeInput,
+  demoChangeLogSettings,
+  demoSnapshotOfVersion,
+  queueDemoChange,
+  recordDemoChange,
+  registerDemoRestorer,
+  rememberDemoSnapshot,
+  seedDemoChanges,
+} from './changeLogDemo';
 import { DEMO_FISCAL_CATALOGS } from './fiscalCatalogsDemo';
 import {
   addDemoOperationFromTemplate,
+  DEMO_FINANCIAL_CATEGORIES,
   type DemoOperation,
   type DemoOperationTemplate,
   demoFinancialCategory,
@@ -387,10 +409,24 @@ function readable(snapshot: Snapshot, after: Snapshot): { values: Record<string,
   return { values, fields };
 }
 
-function recordChange(op: DemoOperation, before: Snapshot, after: Snapshot, reason: unknown, effectiveFrom: unknown) {
+/** F10: quem grava, quem aprovou (segunda checagem) e a versão restaurada. */
+interface ChangeExtra {
+  author?: ChangeAuthor;
+  approved_by?: ChangeAuthor | null;
+  restored_version?: number | null;
+}
+
+function changeInput(
+  op: DemoOperation,
+  before: Snapshot,
+  after: Snapshot,
+  reason: unknown,
+  effectiveFrom: unknown,
+  extra: ChangeExtra = {}
+): DemoChangeInput {
   const b = readable(before, after);
   const a = readable(after, after);
-  return recordDemoChange({
+  return {
     area: 'operation',
     record_uuid: op.uuid,
     record_label: after.name,
@@ -399,7 +435,25 @@ function recordChange(op: DemoOperation, before: Snapshot, after: Snapshot, reas
     fields: a.fields,
     reason: typeof reason === 'string' ? reason : null,
     effective_from: typeof effectiveFrom === 'string' && effectiveFrom ? effectiveFrom : todayYmd(),
-  });
+    // F10: quem grava é o login de demonstração por perfil (o usuário de dev grava como a Responsável fiscal).
+    author: extra.author ?? demoChangeAuthor(),
+    approved_by: extra.approved_by ?? null,
+    restored_version: extra.restored_version ?? null,
+  };
+}
+
+function recordChange(
+  op: DemoOperation,
+  before: Snapshot,
+  after: Snapshot,
+  reason: unknown,
+  effectiveFrom: unknown,
+  extra: ChangeExtra = {}
+) {
+  const result = recordDemoChange(changeInput(op, before, after, reason, effectiveFrom, extra));
+  // F10: o retrato inteiro, para restaurar a versão pelo histórico.
+  if (!('error' in result)) rememberDemoSnapshot(result.entry.uuid, before, after);
+  return result;
 }
 
 // ---- leitura -----------------------------------------------------------------------------------------------------
@@ -667,7 +721,12 @@ function checkEditable(op: DemoOperation, raw: unknown): ParsedEditable {
 const firstError = (errors: Record<string, string[]>) => Object.values(errors)[0]?.[0] ?? PT.errors.fixBefore;
 
 /** Aplica o estado fiscal novo, marcando quem alterou cada valor que ficou diferente do pacote. */
-function applyFiscal(op: DemoOperation, state: FiscalState, next: { finality: string | null; cfop: CfopScenario; rules: Map<string, TaxValues> }) {
+function applyFiscal(
+  op: DemoOperation,
+  state: FiscalState,
+  next: { finality: string | null; cfop: CfopScenario; rules: Map<string, TaxValues> },
+  authorName: string = DEMO_CHANGE_AUTHOR.name
+) {
   const content = contentOf(op);
   const now = new Date().toISOString();
   const changedBy = new Map<string, Partial<Record<TaxField, { name: string; at: string }>>>();
@@ -681,7 +740,7 @@ function applyFiscal(op: DemoOperation, state: FiscalState, next: { finality: st
       if (ruleValueOrigin(values[field], defaults[field]) !== 'changed') continue;
       const same = !!previous && ruleValueOrigin(values[field], previous[field]) === 'package';
       const kept = same ? state.changed_by.get(uf)?.[field] : undefined;
-      marks[field] = kept ?? { name: DEMO_CHANGE_AUTHOR.name, at: now };
+      marks[field] = kept ?? { name: authorName, at: now };
     }
     if (Object.keys(marks).length) changedBy.set(uf, marks);
   }
@@ -690,6 +749,96 @@ function applyFiscal(op: DemoOperation, state: FiscalState, next: { finality: st
   state.rules = new Map([...next.rules.entries()].map(([uf, values]) => [uf, { ...values }]));
   state.changed_by = changedBy;
 }
+
+// ---- Onda F10 (03/12/2026): segunda checagem e restaurar pelo histórico -----------------------------------------
+
+/** Aplica o retrato inteiro na Operação (cadastro, parte fiscal e mensagens). */
+function applySnapshot(op: DemoOperation, state: FiscalState, after: Snapshot, authorName: string): DemoOperation {
+  const patched = patchDemoOperation(op.uuid, {
+    name: after.name,
+    description: after.description,
+    is_enabled: after.is_enabled,
+    financial_category_uuid: after.financial_category_uuid,
+    requires_purchase_order: after.requires_purchase_order,
+  });
+  applyFiscal(op, state, { finality: after.finality, cfop: after.cfop, rules: after.rules }, authorName);
+  setDemoOperationMessages(op.uuid, after.message_uuids);
+  return patched ?? op;
+}
+
+/**
+ * Grava a Operação pelo "Salvar" ou pelo restaurar do histórico. Com "Exigir segunda checagem" ligada (ESP-04,
+ * regra 7), a alteração vai para a fila "Aguardando aprovação" e a Operação não muda até outra pessoa aprovar; ao
+ * aprovar, grava sobre o que a Operação tiver naquela hora (premissa PF10-2: "Restaurar o padrão" e "Desativar
+ * cópias parecidas" seguem gravando direto).
+ */
+function saveOperation(
+  op: DemoOperation,
+  after: Snapshot,
+  reason: unknown,
+  effectiveFrom: unknown,
+  extra: ChangeExtra = {}
+): { entry: ChangeLogEntry; pending: boolean; op: DemoOperation } | { error: string } {
+  const state = stateOf(op);
+  const before = snapshotOf(op, state);
+  const author = extra.author ?? demoChangeAuthor();
+  if (secondCheckApplies(demoChangeLogSettings(), 'operation')) {
+    const queued = queueDemoChange(
+      changeInput(op, before, after, reason, effectiveFrom, { ...extra, author }),
+      (approvedBy) => {
+        const current = findOperation(op.uuid);
+        if (!current) return { error: PT.errors.fixBefore };
+        const currentState = stateOf(current);
+        const recorded = recordChange(current, snapshotOf(current, currentState), after, reason, effectiveFrom, {
+          ...extra,
+          author,
+          approved_by: approvedBy,
+        });
+        if ('error' in recorded) return recorded;
+        applySnapshot(current, currentState, after, author.name);
+        return recorded;
+      }
+    );
+    return 'error' in queued ? queued : { entry: queued.entry, pending: true, op };
+  }
+  const recorded = recordChange(op, before, after, reason, effectiveFrom, { ...extra, author });
+  if ('error' in recorded) return recorded;
+  return { entry: recorded.entry, pending: false, op: applySnapshot(op, state, after, author.name) };
+}
+
+const isYes = (value: ChangeValue) => value === true || value === PT.historyValues.yes;
+
+/**
+ * Sem o retrato inteiro (gravações da semente), restaura campo a campo o que o cadastro guarda por valor: nome,
+ * descrição, situação, "exige ordem" e categoria (pelo nome). Outro campo ⇒ `null` (abra a Operação).
+ */
+function snapshotFromPlan(current: Snapshot, plan: RestorePlan): Snapshot | null {
+  const next: Snapshot = { ...current, cfop: { ...current.cfop }, rules: new Map(current.rules), message_uuids: [...current.message_uuids] };
+  for (const { field, after: value } of plan.changes) {
+    if (field === 'name' && typeof value === 'string') next.name = value;
+    else if (field === 'description') next.description = typeof value === 'string' ? value : null;
+    else if (field === 'is_enabled') next.is_enabled = value === true || value === PT.status.active;
+    else if (field === 'requires_purchase_order') next.requires_purchase_order = isYes(value);
+    else if (field === 'financial_category') {
+      const found = value === null ? null : DEMO_FINANCIAL_CATEGORIES.find((c) => c.name === value);
+      if (found === undefined) return null;
+      next.financial_category_uuid = found?.uuid ?? null;
+    } else return null;
+  }
+  return next;
+}
+
+registerDemoRestorer('operation', ({ record_uuid, versions, plan, reason, effective_from, author }) => {
+  const op = findOperation(record_uuid);
+  if (!op) return { error: languageGovernance.history.errors.restoreMissing };
+  const saved = demoSnapshotOfVersion<Snapshot>(versions, plan.version);
+  const target = saved
+    ? { ...saved, cfop: { ...saved.cfop }, rules: new Map(saved.rules), message_uuids: [...saved.message_uuids] }
+    : snapshotFromPlan(snapshotOf(op, stateOf(op)), plan);
+  if (!target) return { error: languageGovernance.history.errors.restoreSnapshot };
+  const result = saveOperation(op, target, reason, effective_from, { author, restored_version: plan.version });
+  return 'error' in result ? result : { entry: result.entry, pending: result.pending };
+});
 
 /** O padrão do modelo (finalidade, códigos do CFOP e regras por UF); o interruptor de exportação fica. */
 function packageDefaultsOf(op: DemoOperation, state: FiscalState) {
@@ -1016,8 +1165,6 @@ export const operationFiscalDemoRoutes: MockRoute[] = [
       const { editable, rules, errors } = checkEditable(op, input.operation);
       if (Object.keys(errors).length) return refuse(firstError(errors), errors);
 
-      const state = stateOf(op);
-      const before = snapshotOf(op, state);
       const after: Snapshot = {
         name: editable.name,
         description: editable.description,
@@ -1031,20 +1178,11 @@ export const operationFiscalDemoRoutes: MockRoute[] = [
       };
       // Categoria e "exige ordem" só valem nos tipos que aceitam: o histórico mostra o que fica gravado.
       const type = demoOperationTypeByUuid(op.operation_type_uuid);
-      if (type && !type.generates_financial) after.financial_category_uuid = before.financial_category_uuid;
-      const recorded = recordChange(op, before, after, input.reason, input.effective_from);
-      if ('error' in recorded) return refuse(recorded.error);
-
-      const patched = patchDemoOperation(op.uuid, {
-        name: editable.name,
-        description: editable.description,
-        is_enabled: editable.is_enabled,
-        financial_category_uuid: after.financial_category_uuid,
-        requires_purchase_order: editable.requires_purchase_order,
-      });
-      applyFiscal(op, state, { finality: editable.finality, cfop: editable.cfop, rules });
-      setDemoOperationMessages(op.uuid, editable.message_uuids);
-      return { body: detailOf(patched ?? op) };
+      if (type && !type.generates_financial) after.financial_category_uuid = op.financial_category_uuid;
+      // F10: com a segunda checagem ligada, a alteração espera a aprovação (`pending_change`); a Operação não muda.
+      const saved = saveOperation(op, after, input.reason, input.effective_from);
+      if ('error' in saved) return refuse(saved.error);
+      return { body: saved.pending ? { ...detailOf(op), pending_change: saved.entry } : detailOf(saved.op) };
     },
   },
   {

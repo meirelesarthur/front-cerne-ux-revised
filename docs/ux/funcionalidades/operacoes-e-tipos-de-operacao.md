@@ -16,6 +16,12 @@ fiscais do kit, glossário, catálogos, registro de alterações e usuários por
 
 ## Regras vigentes
 
+**Onda F10 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`; ESP-04, regra 7).** Com "Exigir segunda checagem"
+ligada no [Histórico de alterações](historico-de-alteracoes.md), salvar, ativar e desativar a Operação vão para
+"Aguardando aprovação": o diálogo avisa, o retorno diz que espera outro responsável e a Operação só muda quando outra
+pessoa que pode alterá-la aprova (quem alterou não aprova). "Restaurar o padrão" e "Desativar cópias parecidas" gravam
+direto (premissa PF10-2). Desligada (o padrão), tudo como na F5.
+
 **Onda F5 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`). Fontes: Doc. 2 v1.6, T-05, T-06, ESP-08 (aceites 1
 a 10 e 13), ESP-13 (aceites 1, 3, 4 e 5), ESP-04 (aceites 2 a 4), ESP-02 (aceites 2 e 3), ESP-03 (aceite 2). Sem a
 flag, valem as regras de 02/12 abaixo.**
@@ -241,6 +247,12 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
 
 ## O que mudou
 
+**Onda F10 (03/12/2026; protótipo, não portar):** `prototype/OperacaoDetail.tsx` lê a opção da segunda checagem
+(`getChangeLogSettings`, `secondCheckApplies`) e junta o aviso dela ao aviso de parecidas no `ChangeSaveDialog`; o
+retorno pendente vem em `pending_change` (`operationFiscalService.ts`) e o aviso de sucesso troca para "Aguardando
+aprovação". Simulador: `operationFiscalDemo.ts` guarda a alteração na fila do `changeLogDemo.ts` em vez de aplicar, e
+restaura pelo histórico. Textos em `governance.operationSave` (3 idiomas e tipo).
+
 **Menu Cadastros › Fiscais:** dois itens novos depois de "Natureza de Operação": "Operações" (`cad-fis-ope`) e "Tipos
 de operação" (`cad-fis-tpo`). Os dois só aparecem com o protótipo ligado (`PURCHASE_ORDER_PROTOTYPE`).
 Arquivos: `src/config/v2/navigationTree.ts`, `src/config/v2/navigationPermissions.ts`, `languageSidebar.ts` e
@@ -408,6 +420,10 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
 
 ## Como validar
 
+0. (03/12, onda F10) Administrativo › Sistema › Histórico de alterações: ligar "Exigir segunda checagem". Como
+   `responsavel.fiscal@cerne-demo.test`, editar uma Operação e salvar: o diálogo avisa que vai esperar a aprovação e a
+   Operação não muda; no histórico, a alteração está em "Aguardando aprovação" e "Aprovar" é recusado para ela. Roteiro
+   completo em [historico-de-alteracoes.md](historico-de-alteracoes.md).
 1. (02/12) Cadastros › Fiscais › Tipos de operação: 16 tipos numa página, entradas primeiro; sem botão "Novo" e sem
    ações de editar ou excluir. "Bonificação recebida": Uso da compra Bonificação, Gera "Estoque"; "Venda de produção":
    Uso da compra "—", Gera "Financeiro, Estoque", aceita Produção própria. ~~7 tipos; Fiscal e Contábil.~~
@@ -549,3 +565,4 @@ Onda F5 (03/12/2026, com `FISCAL_PROTOTYPE`; usuário de dev, sem perfil de demo
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): "Exportar" dos Tipos de operação (CSV no navegador), "O que significa?" nas duas listas, ficha com "Padrão Cerne" + hint no lugar do subtítulo, hint de "Vínculos" reescrito, Operação aberta em modo leitura por quem só consulta, `accepted_product_types` na opção de Operação e `acceptsProductType`; regra e validação de "Dados fiscais" riscadas (a seção já tinha saído da tela); caixas de exportação e de restrição por tipo de produto marcadas |
 | 03/12/2026 | (commit da onda F5 fiscal) | Onda F5 da fila fiscal (`FISCAL_PROTOTYPE`): lista por intenção (T-05) com completude, parecidas e "Desativar cópias"; "Usar modelos" (pacote padrão); "Nova operação" pelo seletor por intenção (C-11, novo no kit); detalhe em leitura com "Editar" (T-06): CFOP do cenário, tributação em "Avançado" (padrão por regime e regras por UF, com origem), exceções que valem, prévia de um item, mensagens ligadas, onde é usada, comparar e restaurar, gravação com impacto, vigência e motivo, histórico; premissas PF5-1 a PF5-19, PF5-40 e PF5-41; regras de 02/12 marcadas como "só sem a flag fiscal" |
 | 03/12/2026 | (commit da onda F9 fiscal) | Onda F9: o pacote também é sugerido pelo assistente de implantação, a partir das atividades da fazenda (regra nova e nota no simulador: `ACTIVITY_PACKAGE`, vínculos das mensagens-modelo, `demoApplyPackageTemplates`, Operações por contratante de demonstração) |
+| 03/12/2026 | (commit da onda F10 fiscal) | Onda F10: segunda checagem na Operação (salvar, ativar e desativar esperam a aprovação de outra pessoa quando a opção está ligada; "Restaurar o padrão" grava direto, PF10-2); restaurar uma versão pelo histórico geral; passo 0 |

@@ -379,6 +379,9 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   // permissão `system-logs_view` — mesma barreira dupla da API
   // (`SystemLogRequest::authorize`). A permissão sozinha não abre o item.
   'adm-sis-log': { permission: 'system-logs_view', role: 'Gestor_Plataf' },
+  // Histórico de alterações (protótipo fiscal, onda F10, 03/12/2026; não portar): quem consulta as atividades
+  // recentes consulta o histórico (premissa PF10-1).
+  'adm-sis-his': { permission: 'recent-activities_view' },
   'ope-agr-pla': { permission: 'plannings_view' },
   'ope-agr-apo': { permission: 'appropriations_view' },
   'ope-agr-rom': { permission: 'transfers_view' },

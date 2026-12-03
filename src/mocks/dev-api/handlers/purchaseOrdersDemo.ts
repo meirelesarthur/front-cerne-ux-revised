@@ -77,6 +77,7 @@ import { supervisorsOf } from '@/pages/Administrativo/OrdensCompra/parametrizaco
 import {
   acknowledgeRound,
   approvalProgress,
+  approvalTurn,
   bandRange,
   canAcknowledge,
   canDecideApprovalNow,
@@ -88,7 +89,6 @@ import {
   quoteRequirement,
 } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters';
 
-import { approvalWindowStart } from '@/pages/Administrativo/Solicitacao/prototype/autoApprovalWindow';
 import { buildQuotationMap } from '@/pages/Administrativo/Solicitacao/prototype/quotationMap';
 import type { PurchaseOrderFlowProfile } from '@/pages/Administrativo/Solicitacao/prototype/purchaseOrderSteps';
 import { legacyTypeOfOperationKind } from '@/pages/Administrativo/Solicitacao/prototype/requestItemKind';
@@ -105,6 +105,7 @@ import {
   lineOperationProblemText,
 } from '@/pages/Administrativo/OrdensCompra/prototype/lineOperation';
 import type { ApportionmentOrigin as CommonApportionmentOrigin } from '@/utils/apportionmentRules';
+import { approvedInWindowOn, type AutoApprovedRow, simulateApproval } from '@/utils/approvalSimulator';
 import { todayYmd } from '@/utils/fiscalCodeRules';
 import { defaultPayableDue, orderPayableBase } from '@/utils/payableFromPurchase';
 
@@ -2263,12 +2264,15 @@ const profileOf = (o: DemoPurchase): PurchaseOrderFlowProfile => o.profile ?? 'p
  * nasceram ativas por ela — as duas usam o mesmo limite.
  */
 function autoApprovedInWindow(): number {
-  const { auto_approval: auto } = purchaseParameters.flow();
+  // F10 (03/12/2026): a mesma soma do simulador de aprovação (`approvedInWindowOn`), no prazo que termina hoje.
   const today = new Date().toISOString().slice(0, 10);
-  const start = approvalWindowStart(today, auto.period, auto.counting);
-  return PURCHASES.flatMap((o) => [o.quote?.autoApproved, o.order?.autoApproved]).reduce(
-    (sum, row) => (row && row.at.slice(0, 10) >= start ? sum + row.value : sum),
-    0
+  return approvedInWindowOn(autoApprovedRows(), today, purchaseParameters.flow().auto_approval).used;
+}
+
+/** As compras aprovadas sem aprovador (Cotações e Ordens avulsas): data e hora e o valor. */
+function autoApprovedRows(): AutoApprovedRow[] {
+  return PURCHASES.flatMap((o) => [o.quote?.autoApproved, o.order?.autoApproved]).filter(
+    (row): row is AutoApprovedRow => !!row
   );
 }
 
@@ -2734,6 +2738,99 @@ function standalonePreview(value: number, operationUuid: string | null | undefin
   };
 }
 
+// ---- Onda F10 da fila fiscal (03/12/2026): simulador de aprovação e compras aguardando aprovação -----------
+
+/**
+ * Simulador das parametrizações (ESP-24, regra 6): o que aconteceria com uma compra de `value` do tipo de
+ * operação, na fazenda e na data — as faixas e as alçadas EM VIGOR NA DATA e a MESMA decisão do envio
+ * (`simulateApproval` chama `finishDecision`, como a Cotação e a avulsa). A ciência aparece à parte e não
+ * conta como aprovação.
+ */
+function approvalSimulation(value: number, operationTypeUuid: string, farmUuid: string, on: string) {
+  const flow = purchaseParameters.flow();
+  const simulation = simulateApproval({
+    value,
+    on,
+    operationTypeUuid,
+    farmUuid,
+    profile: flow.profile,
+    auto: flow.auto_approval,
+    approvers: purchaseParameters.approvers(),
+    ruleVersions: purchaseParameters.approvalRuleVersions(),
+    quoteBandVersions: purchaseParameters.quoteBandVersions(),
+    approvedRows: autoApprovedRows(),
+  });
+  const { decision } = simulation;
+  return {
+    route: decision.route,
+    value,
+    on,
+    profile: flow.profile,
+    auto: { ...flow.auto_approval, used: simulation.window.used, start: simulation.window.start },
+    band: simulation.band,
+    required: decision.required,
+    approvers: decision.approver_uuids.map(personRef),
+    excluded: decision.excluded_uuids.map(personRef),
+    quotes_required: simulation.quotesRequired,
+    science: simulation.science,
+    science_counts_as_approval: simulation.scienceCountsAsApproval,
+    rules_from: simulation.rulesFrom,
+  };
+}
+
+/** Uma compra aguardando aprovação agora, com quem está na vez (o aviso do sino vai só para essas pessoas). */
+export interface DemoAwaitingApproval {
+  uuid: string;
+  kind: 'quotation' | 'order';
+  code: string;
+  /** Fornecedor da Ordem; na Cotação, a fazenda. */
+  partner: string;
+  value: number;
+  requested_at: string;
+  turn_uuids: string[];
+}
+
+/** Compras aguardando aprovação agora (Cotações e Ordens avulsas). Mudar as alçadas não mexe nelas. */
+export function demoPurchasesAwaitingApproval(): DemoAwaitingApproval[] {
+  const approvers = purchaseParameters.approvers();
+  // A vez (`approvalTurn`): a 1ª aprovação é de um aprovador liberado da faixa; a 2ª, do encarregado de quem aprovou.
+  const turnOf = (round: Parameters<typeof approvalTurn>[0]) => {
+    const turn = approvalTurn(round, approvers);
+    return turn.kind === 'done' ? [] : turn.approvers;
+  };
+  return PURCHASES.flatMap((o): DemoAwaitingApproval[] => {
+    const quoteRound = o.quote?.approval;
+    if (o.stage === 'cotacao' && o.quote?.stored === 'aguardando_aprovacao' && quoteRound) {
+      return [
+        {
+          uuid: uuidOf(o.n),
+          kind: 'quotation',
+          code: o.code,
+          partner: o.farm.description,
+          value: quoteRound.value,
+          requested_at: quoteRound.requested_at,
+          turn_uuids: turnOf(quoteRound),
+        },
+      ];
+    }
+    if (hasOrder(o) && poStatus(o) === STANDALONE_ORDER_STATUS.awaitingApproval && o.order.approval) {
+      const round = o.order.approval;
+      return [
+        {
+          uuid: uuidOf(o.n),
+          kind: 'order',
+          code: o.code,
+          partner: PROVIDERS[o.order.provider].name,
+          value: round.value,
+          requested_at: round.requested_at,
+          turn_uuids: turnOf(round),
+        },
+      ];
+    }
+    return [];
+  });
+}
+
 /** "Aprovar como" / "Recusar como" na avulsa: só quem está na vez; completa ⇒ ativa; recusa ⇒ recusada. */
 function decideStandaloneApproval(o: OrderedPurchase, userUuid: string, decision: 'approved' | 'rejected', note?: string) {
   const state = o.order;
@@ -3092,6 +3189,24 @@ const purchaseOrderRoutes: MockRoute[] = [
       return { body: standalonePreview(Number(params.value) || 0, String(params.operation_uuid), farm.uuid) };
     },
   },
+  // Onda F10 da fila fiscal (03/12/2026): simulador das parametrizações —
+  // `?value=&operation_type_uuid=&farm_uuid=&date=` (data padrão hoje), com as regras em vigor na data.
+  ...(FISCAL_PROTOTYPE
+    ? [
+        {
+          method: 'get',
+          pattern: /^\/prototype\/purchase-orders\/approval-simulation$/,
+          handler: ({ params }) => {
+            const farm = FARMS.find((f) => f.uuid === params.farm_uuid);
+            const on = typeof params.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : todayYmd();
+            if (!farm || !params.operation_type_uuid) {
+              return { status: 422, body: null, asError: true, message: 'Dados incompletos.' };
+            }
+            return { body: approvalSimulation(Number(params.value) || 0, String(params.operation_type_uuid), farm.uuid, on) };
+          },
+        } satisfies MockRoute,
+      ]
+    : []),
   // Nova ordem avulsa (02/12/2026, objeto único): o objeto NASCE na etapa Ordem, com o código da sequência
   // comum (0032, 0033…). Dentro da aprovação automática (ou no Simples) nasce "Aguardando a Compra";
   // acima, "Aguardando aprovação" com a alçada; sem alçada para o tipo ou sem aprovador que possa começar
@@ -4155,7 +4270,8 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
   // Cotação (Onda 4, 01/12; desde 02/12, a etapa Cotação do objeto único).
   ...quotationEntityRoutes,
   // Parametrizações de compra (Onda 6, 02/12): fluxo, faixas de cotação e alçadas.
-  ...purchaseParametersRoutes(applyProfileToPending),
+  // F10 (03/12/2026): o impacto ao salvar as alçadas (compras aguardando aprovação seguem com a alçada antiga).
+  ...purchaseParametersRoutes(applyProfileToPending, () => demoPurchasesAwaitingApproval().length),
   ...solicitationActions,
   ...requestPurchaseWriteRoutes,
   // Listas específicas antes do detalhe `/{uuid}`. Só a etapa Solicitação (02/12/2026), menos "Criadas

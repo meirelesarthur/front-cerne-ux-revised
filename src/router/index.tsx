@@ -1342,6 +1342,13 @@ const ReturnFromDocumentPrototypePage = lazy(() => import('@/pages/Fiscal/Devolu
 const FutureDeliveryPrototypePage = lazy(() => import('@/pages/Fiscal/EntregaFutura/prototype/FutureDeliveryPage'));
 /** O mesmo `FUTURE_DELIVERY_ROUTE` de `futureDeliveryService.ts` (aqui sem importar o cliente HTTP). */
 const FUTURE_DELIVERY_ROUTE = '/administrativo/entrega-futura';
+// Protótipo fiscal (onda F10, 03/12/2026; não portar): histórico de alterações geral (T-21) em Administrativo ›
+// Sistema e os perfis de acesso por função (T-19, ESP-05) no lugar da tela de Perfis, atrás de `FISCAL_PROTOTYPE`.
+const ChangeHistoryPrototypePage = lazy(() => import('@/pages/Administrativo/HistoricoAlteracoes/prototype/ChangeHistoryPage'));
+const ProfilesPrototypeList = lazy(() => import('@/pages/CadastrosBase/Perfil/prototype/ProfilesListPage'));
+const ProfilePrototypeDetail = lazy(() => import('@/pages/CadastrosBase/Perfil/prototype/ProfileDetailPage'));
+/** O mesmo `CHANGE_HISTORY_ROUTE` de `changeLogService.ts` (aqui sem importar o cliente HTTP). */
+const CHANGE_HISTORY_ROUTE = '/administrativo/historico-de-alteracoes';
 
 // ---- Privado: Cadastros Base — Armazéns (Warehouses) ----
 // ---- Privado: Doc. Fiscal/Entrada (Invoice, domínio PRÓPRIO — sub-rota
@@ -3840,11 +3847,13 @@ export function AppRoutes() {
 
         {/* Cadastros Base — Perfis (Roles RBAC): rotas REAIS, declaradas ANTES
             do catch-all /cadastros-base/* para vencerem o RoutePlaceholder. */}
+        {/* Protótipo fiscal (onda F10, 03/12/2026; não portar): com `FISCAL_PROTOTYPE`, os mesmos caminhos abrem os
+            perfis de acesso por função (T-19, ESP-05); sem a flag, a tela de sempre. */}
         <Route
           path="/cadastros-base/perfil"
           element={
             <RequirePermission permission="roles_tenant_view">
-              {lazyRoute(PerfilList)}
+              {lazyRoute(FISCAL_PROTOTYPE ? ProfilesPrototypeList : PerfilList)}
             </RequirePermission>
           }
         />
@@ -3852,7 +3861,7 @@ export function AppRoutes() {
           path="/cadastros-base/perfil/novo"
           element={
             <RequirePermission permission="roles_tenant_view">
-              {lazyRoute(PerfilForm)}
+              {lazyRoute(FISCAL_PROTOTYPE ? ProfilePrototypeDetail : PerfilForm)}
             </RequirePermission>
           }
         />
@@ -3860,7 +3869,7 @@ export function AppRoutes() {
           path="/cadastros-base/perfil/:roleId"
           element={
             <RequirePermission permission="roles_tenant_view">
-              {lazyRoute(PerfilForm)}
+              {lazyRoute(FISCAL_PROTOTYPE ? ProfilePrototypeDetail : PerfilForm)}
             </RequirePermission>
           }
         />
@@ -7383,6 +7392,22 @@ export function AppRoutes() {
             element={
               <RequirePermission permission="supply-status-sla_view">
                 {lazyRoute(SlaList)}
+              </RequirePermission>
+            }
+          />
+        )}
+        {/* Protótipo fiscal (onda F10, 03/12/2026; não portar; ESP-24): com `FISCAL_PROTOTYPE`, o endereço antigo dos
+            Parâmetros SLA leva ao Fluxo de compra (prazos e aprovação automática), em vez da página vazia. */}
+        {FISCAL_PROTOTYPE && (
+          <Route path="/administrativo/sla" element={<Navigate to={`${PURCHASE_ORDERS_PATH}/parametros`} replace />} />
+        )}
+        {/* Protótipo fiscal (onda F10, 03/12/2026; não portar): histórico de alterações geral (T-21, ESP-04). */}
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path={CHANGE_HISTORY_ROUTE}
+            element={
+              <RequirePermission permission="recent-activities_view">
+                {lazyRoute(ChangeHistoryPrototypePage)}
               </RequirePermission>
             }
           />

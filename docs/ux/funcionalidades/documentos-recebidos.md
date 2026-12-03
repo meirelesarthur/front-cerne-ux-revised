@@ -72,6 +72,11 @@ As premissas PF7-1 a PF7-17 estão em [nota-de-entrada-por-conferencia.md](nota-
 
 ## O que mudou
 
+**Onda F10 (03/12/2026; ESP-27):** a semente traz a falha da última busca do emissor Boa Vista Grãos (há 40 minutos);
+a lista mostra a falha e a próxima tentativa, e o sino avisa quem manifesta e quem cuida do emissor
+([avisos.md](avisos.md); `demoCaptureFailures`, em `receivedDocumentsDemo.ts`). No simulador não há busca nova: a
+falha fica até recarregar a página.
+
 **Onde fica:** Gestão Fiscal › NF-e › DFe Recebidas e Administrativo › Estoque › DFe Recebidas — `/fiscal/dfes`
 (`?tipo=nfse` abre no tipo NFS-e). Nenhum item novo no menu.
 
@@ -171,3 +176,4 @@ são revisáveis.
 |---|---|---|
 | 03/12/2026 | (commit da onda F7a fiscal) | Doc novo: DFe Recebidas no protótipo (lista única de NF-e, CT-e e NFS-e, situação da manifestação e do lançamento, ordem sugerida ou vinculada, visões e filtros salvos, manifestação em lote, ignorar e voltar, enviar e baixar XML, NFS-e e Favoritos redirecionando), simulador e premissas PF7-18 a PF7-23 |
 | 03/12/2026 | (commit da onda F8 fiscal) | "Devolver" no menu da linha do documento lançado com saldo (`nfe_create`, PF8-1); sementes 012 a 019 (devolução de 10 dos 50 herbicidas, entrega futura e remessas da AgroVale, saldo aberto da Campo Forte); passo 10 e caixa da F8 em "A fazer" |
+| 03/12/2026 | (commit da onda F10 fiscal) | Falha da última captura do emissor Boa Vista Grãos na semente (a lista mostra a falha e a próxima tentativa; o sino avisa quem manifesta e quem cuida do emissor) |

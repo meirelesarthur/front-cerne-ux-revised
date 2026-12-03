@@ -1487,6 +1487,36 @@ export function resetNfeDemo(): void {
 
 const find = (uuid: string) => notes.find((n) => n.uuid === uuid);
 
+/** Onda F10 (03/12/2026): uma nota rejeitada agora, para o aviso do sino (ESP-27, aceite 1). */
+export interface DemoRejectedNfe {
+  uuid: string;
+  number: number | null;
+  recipient: string | null;
+  total: number;
+  rejection: NfeRejection;
+  /** Quem enviou a nota (o nome do histórico). */
+  sent_by: string | null;
+}
+
+/** As notas rejeitadas agora (reemitida e autorizada, sai da lista: o aviso some sozinho). */
+export function demoRejectedNfes(): DemoRejectedNfe[] {
+  seed();
+  return notes
+    .filter((note) => note.status === 'rejected' && note.rejection)
+    .map((note) => {
+      const row = rowOf(note);
+      const sent = [...note.history].reverse().find((h) => h.kind === 'transmitted');
+      return {
+        uuid: note.uuid,
+        number: note.number,
+        recipient: row.recipient,
+        total: row.total,
+        rejection: { ...(note.rejection as NfeRejection), params: { ...(note.rejection as NfeRejection).params } },
+        sent_by: sent?.author ?? null,
+      };
+    });
+}
+
 // ---- onda F8 (03/12/2026; ESP-16): devolução de venda a partir da nota (a devolução mora em `returnsDemo.ts`) ------
 
 type ReturnedByItem = Record<string, { quantity: number; taxes: { icms: number; ipi: number; pis: number; cofins: number } }>;

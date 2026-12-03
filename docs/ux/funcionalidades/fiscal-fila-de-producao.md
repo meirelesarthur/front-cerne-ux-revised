@@ -473,7 +473,34 @@ número; `*` = só o que falta.
 
 ### F10 — Governança: histórico, perfis, parametrizações de compra e avisos
 
-- [ ] **Front:** onda F10 (fatias independentes: histórico; perfis; parametrizações; avisos; nome de exibição).
+- [x] **Front:** onda F10 (03/12/2026; detalhe em [historico-de-alteracoes.md](historico-de-alteracoes.md),
+  [perfis-de-acesso.md](perfis-de-acesso.md), [avisos.md](avisos.md), [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md)
+  e [kit-fiscal.md](kit-fiscal.md)). Entregue: **Histórico de alterações** (`/administrativo/historico-de-alteracoes`,
+  item novo em Administrativo › Sistema, só com a flag) — visão geral filtrável por área, registro, pessoa e período,
+  antes e depois, comparar com outra versão, restaurar (grava versão nova, com motivo e vigência), exportar em CSV;
+  "Exigir segunda checagem" desligada por padrão, com a fila "Aguardando aprovação" no topo, e o autor recusado ao
+  aprovar a própria mudança com a mesma frase na tela e no simulador. **Perfil de Usuário** (os caminhos de sempre,
+  só com a flag) — os 9 modelos da T-19 como Padrão Cerne (cópia para alterar), tarefas por área com o nível, resumo
+  "Pode / Não pode", comparar perfis com "Só as diferenças", modo avançado com o `PermissionTreeSelector`, quem
+  concede não dá o que não tem, o último administrador ativo protegido, cada gravação no histórico, leitura para quem
+  só consulta. **Parametrizações de compra** — simulador de aprovação no Fluxo de compra (`SummaryPanel`; a ciência
+  não conta como aprovação), vigência (C-15), aviso da alteração agendada e histórico (C-04) em Faixas e Alçadas,
+  modelos por porte no estado vazio das Alçadas, modo leitura; a tela das Alçadas continua a tabela com os campos
+  acima. **SLA** — `/administrativo/sla` redireciona ao Fluxo de compra (o item já saía do menu desde a Onda 1).
+  **Sino** — seis avisos com registro e destino, só para quem pode agir, com a linha "o que fazer", e o resolvido some
+  sozinho. Kit: `ChangeSaveDialog` sem vigência e com a dica e a linha final trocáveis; `ImpactPanel.footnote`;
+  `EffectiveDateField.hint`.
+  Aceites atendidos: ESP-04 aceites 5 e 6 (4 agora também nas alçadas); ESP-05 aceites 1 a 5; ESP-24 aceites 2 e 5;
+  ESP-26 aceites 1 e 3 (Relatório SLA e painel de Suprimentos abrem, sem toque); ESP-27 aceites 1 a 4; critério geral
+  5 nas telas da onda. Parciais: ESP-26 aceite 2 (a etiqueta "Atrasada" e a ação "Relatório SLA" continuam na lista de
+  Solicitações; pendência 7 de [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md)); H-07 (o resumo do
+  perfil está na tela; a medida com usuários não foi feita); D-08 só na Operação no protótipo (PF10-2). Fora:
+  **fatia de nome de exibição e glossário cortada** (ESP-29, T-20, F-09, C-13; H-06), porque a D-01 segue aberta
+  (pendência 7); auditoria real da API; edição concorrente; canais de aviso novos; catálogo técnico de permissões;
+  permissões reais por tarefa (PF10-6); cancelar uma alteração agendada. Flag desligada: conferida pelo código.
+  Premissas novas PF10-1 a PF10-3 em [historico-de-alteracoes.md](historico-de-alteracoes.md), PF10-6 a PF10-8 e
+  PF10-10 em [perfis-de-acesso.md](perfis-de-acesso.md), PF10-9 e PF10-11 em [avisos.md](avisos.md) e PF10-4, PF10-5
+  e PF10-12 em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md).
 
 | | |
 |---|---|
@@ -498,7 +525,9 @@ número; `*` = só o que falta.
 6. **Produto:** confirmar os lugares dos itens novos (Histórico em Administrativo › Sistema; Saldo de entrega futura em
    Administrativo › Estoque; Catálogo do plano de contas no módulo Configurações; Glossário em Cadastros Base › Gerais)
    e se o Início pode ganhar o cartão da F9 (premissa PF9-5, em [implantacao-fiscal.md](implantacao-fiscal.md)).
-7. **Produto (D-01):** manter ou cortar a fatia de nome de exibição da F10.
+7. **Produto (D-01):** manter ou cortar a fatia de nome de exibição da F10. Em 03/12/2026 a fatia ficou de fora da
+   onda F10 (ESP-29, T-20, F-09, C-13), porque a decisão segue aberta; se o dono mantiver a alternativa (a), ela entra
+   numa onda própria, com o Glossário em Cadastros Base › Gerais (pendência 6).
 8. **Especialista e financeiro (Q-06, Q-27):** Operação de entrada sugerida e casamento da bonificação, antes da F7.
 
 ## Registro de edições
@@ -516,3 +545,4 @@ número; `*` = só o que falta.
 | 03/12/2026 | (commit da onda F7b fiscal) | Onda F7 feita (caixa marcada com o resumo da F7a e da F7b): Contas a Pagar por título com o título nascido da nota e do "Gerar financeiro" (um só por documento), "Gerar financeiro" na Ordem recebida sem nota, Operação por linha na Ordem da Cotação, permissões da Ordem, Requisição / Saída com centro de custo obrigatório. Aceites atendidos, parciais (ESP-18 1, ESP-30 3, H-08) e fora (ESP-34 1, 2, 4 e 5; ESP-23 6). Premissas novas PF7-24 a PF7-31; doc novo [custo-no-consumo.md](custo-no-consumo.md) |
 | 03/12/2026 | (commit da onda F8 fiscal) | Onda F8 feita: caixa marcada com o que entrou (devolução a partir da nota de entrada, do documento recebido e da NF-e; saldo de entrega futura; entrega futura e remessa na nota de entrada; coluna de entrada da C-17), os aceites atendidos (ESP-16 1 a 7, ESP-20 1 a 6, ESP-03 4, ESP-01 3, H-09, H-14), os parciais (ESP-16 regra 4; ESP-20 regras 6, 7 e 10; D-14) e o que ficou de fora; premissas novas PF8-1 a PF8-14 em [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md) e [entrega-futura.md](entrega-futura.md) (docs novos) |
 | 03/12/2026 | (commit da onda F9 fiscal) | Onda F9 feita: caixa marcada com o que entrou (assistente de implantação fiscal com os sete passos, progresso por emissor, "não vou emitir", certificado vencido recusado, Operações sugeridas pelas atividades, contador, nota de teste rejeitada e autorizada, ativação da produção; checklist da configuração com "Resolver" e "não se aplica"; entradas por Emissores, checklist e Primeiros passos), os aceites atendidos (ESP-14 1 a 6, ESP-13 2, T-02, T-03), os parciais (H-03 e os 15 minutos da T-02 sem medida; ESP-14 regras 1 e 11 pela D-14 e pela PF9-5) e o que ficou de fora (cartão do Início, certificado e SEFAZ reais, Q-12); premissas novas PF9-1 a PF9-16 em [implantacao-fiscal.md](implantacao-fiscal.md) (doc novo) |
+| 03/12/2026 | (commit da onda F10 fiscal) | Onda F10 feita: caixa marcada com o que entrou (histórico de alterações com restaurar, exportar e segunda checagem; perfis por função com modelos, tarefas, resumo, comparar e modo avançado; simulador, vigência, histórico e modelos por porte nas parametrizações de compra; SLA redirecionado; seis avisos no sino), os aceites atendidos (ESP-04 5 e 6, ESP-05 1 a 5, ESP-24 2 e 5, ESP-26 1 e 3, ESP-27 1 a 4), os parciais (ESP-26 2, H-07) e o que ficou de fora (nome de exibição e glossário cortados pela D-01 aberta; pendência 7 atualizada); premissas novas PF10-1 a PF10-12; docs novos [historico-de-alteracoes.md](historico-de-alteracoes.md), [perfis-de-acesso.md](perfis-de-acesso.md) e [avisos.md](avisos.md) |

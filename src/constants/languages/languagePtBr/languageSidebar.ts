@@ -129,6 +129,7 @@ export const languageSidebar: Sidebar = {
     'adm-gd-doc': 'Documentos',
     'adm-sistema': 'Sistema',
     'adm-sis-log': 'Logs do Sistema',
+    'adm-sis-his': 'Histórico de alterações',
     operacional: 'Operacional',
     'ope-apontamento': 'Trabalho e compras',
     'ope-agricultura': 'Agricultura',

@@ -137,6 +137,7 @@ export const navDescriptions: Record<string, string> = {
   // Administrativo › Actividades y Sistema
   'adm-atv-rec': 'Lo que se hizo recientemente en el sistema.',
   'adm-sis-log': 'Registro técnico de acciones del sistema.',
+  'adm-sis-his': 'Quién cambió cada configuración, cuándo y por qué.',
   // Operacional › Trabajo y compras
   'ope-central': 'Elegir entre registro de trabajo y orden de compra.',
   'ope-agr-apo': 'Registrar el trabajo del equipo y los recursos.',

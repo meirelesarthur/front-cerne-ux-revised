@@ -30,9 +30,11 @@ export interface EffectiveDateFieldProps {
   error?: string;
   disabled?: boolean;
   loading?: boolean;
+  /** Dica do rótulo (padrão: a das notas fiscais). Onda F10: faixas e alçadas de compra falam de compras. */
+  hint?: string;
 }
 
-export function EffectiveDateField({ name, value, onChange, today = todayYmd(), error, disabled, loading }: EffectiveDateFieldProps) {
+export function EffectiveDateField({ name, value, onChange, today = todayYmd(), error, disabled, loading, hint }: EffectiveDateFieldProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.effectiveDate;
   const mode: 'now' | 'date' = value === today ? 'now' : 'date';
@@ -54,7 +56,7 @@ export function EffectiveDateField({ name, value, onChange, today = todayYmd(), 
         <Text as="span" fontSize="13px" fontWeight="medium" color="strongText">
           {text.label}
         </Text>
-        <HintIcon label={text.hint} />
+        <HintIcon label={hint ?? text.hint} />
       </Flex>
       <Flex gap={3} align="flex-start" wrap="wrap">
         <Box opacity={disabled ? 0.5 : 1} pointerEvents={disabled ? 'none' : undefined} aria-disabled={disabled}>

@@ -42,6 +42,9 @@
 //   018 AgroVale, NF-e 8890: entrega futura de 50 SC de milho, a lançar (depois dela, a 017 casa);
 //   019 Campo Forte, NF-e 30090: entrega futura de 40 t de NPK 08-28-16 (Safra 2025/2026), lançada e em aberto.
 //
+// Onda F10 (03/12/2026; ESP-27): a última busca do emissor Boa Vista Grãos (GO) falhou há 40 minutos; a lista mostra a
+// falha e a próxima tentativa, e o sino avisa quem manifesta e quem cuida do emissor (`demoCaptureFailures`).
+//
 // Caminhos (todos sob /prototype/received-documents):
 //   GET  /                lista (view, kind, search) com as contagens das visões e a última captura
 //   GET  /filters · POST /filters · DELETE /filters/:uuid   filtros salvos da pessoa (cabeçalho X-Prototype-User)
@@ -130,6 +133,7 @@ import {
   registerPendingShipments,
   resetFutureDeliveryDemo,
 } from './futureDeliveryDemo';
+import { demoIssuerVisible } from './issuersDemo';
 import { demoApportionmentCategory } from './managementStructureDemo';
 import { demoCreatePayable, demoPayableOfDocument, demoPayableProblem, resetPayablesDemo } from './payablesDemo';
 import { demoCreatedProducts } from './productFiscalDemo';
@@ -1127,6 +1131,38 @@ function matchesSearch(doc: DemoReceivedDocument, search: string): boolean {
   );
 }
 
+// ---- Onda F10 (03/12/2026): falha da captura por emissor (aviso do sino, ESP-27) ------------------------------------
+
+/**
+ * Emissor da semente cuja última busca falhou (Boa Vista Grãos, GO). O simulador não faz busca nova: a falha fica
+ * até recarregar a página (na API, a busca que der certo apaga a falha e o aviso some).
+ */
+const CAPTURE_FAILED_ISSUER = '0f4e0000-0000-4000-8000-000000000002';
+
+const localDateTime = (date: Date) => {
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}:00`;
+};
+
+export interface DemoCaptureFailure {
+  issuer_uuid: string;
+  failed_at: string;
+  next_at: string;
+}
+
+function initialCaptureFailures(): DemoCaptureFailure[] {
+  const failed = new Date(Date.now() - 40 * 60_000);
+  const next = new Date(failed.getTime() + 60 * 60_000);
+  return [{ issuer_uuid: CAPTURE_FAILED_ISSUER, failed_at: localDateTime(failed), next_at: localDateTime(next) }];
+}
+
+let captureFailures: DemoCaptureFailure[] = initialCaptureFailures();
+
+/** As falhas de captura de agora, dos emissores do contratante de quem entra. */
+export function demoCaptureFailures(): DemoCaptureFailure[] {
+  return captureFailures.filter((failure) => demoIssuerVisible(failure.issuer_uuid)).map((failure) => ({ ...failure }));
+}
+
 function listDocuments(filter: ReceivedListFilter): ReceivedList {
   const options = entryOptions();
   const scoped = documents
@@ -1139,10 +1175,14 @@ function listDocuments(filter: ReceivedListFilter): ReceivedList {
   ) as Record<ReceivedView, number>;
   const view = filter.view ?? 'pending';
   const today = todayYmd();
+  // F10: a falha da captura aparece aqui e no sino (a mesma fonte).
+  const failure = demoCaptureFailures()[0];
   return {
     rows: scoped.filter((row) => viewIncludes(view, row.launch)),
     counts,
-    capture: { last_at: `${today}T07:40:00`, failed_at: null, next_at: `${today}T08:40:00` },
+    capture: failure
+      ? { last_at: `${today}T07:40:00`, failed_at: failure.failed_at, next_at: failure.next_at }
+      : { last_at: `${today}T07:40:00`, failed_at: null, next_at: `${today}T08:40:00` },
   };
 }
 
@@ -1716,4 +1756,5 @@ export function resetReceivedDocumentsDemo(): void {
   uploadCounter = 100;
   filtersInMemory = {};
   seedF8Launches();
+  captureFailures = initialCaptureFailures();
 }

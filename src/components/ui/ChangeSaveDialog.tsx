@@ -6,6 +6,9 @@
 // da tela. Uma peça só para todas as telas de configuração (categorias e centros na F2; produto e emissor na
 // F4; Operação, mensagem e exceção na F5). Portável.
 //
+// Onda F10 (03/12/2026): `effectiveDate={false}` tira o campo de vigência (vale agora), para os perfis de acesso;
+// `effectiveHint` e `impactFootnote` trocam a dica e a linha final que falam de notas, para as faixas e alçadas de compra.
+//
 // Composição: `CustomDialog` + `BlockNotice` (aviso opcional, F3) + `ImpactPanel` + `EffectiveDateField` +
 // `Textarea`. Estados: normal, com aviso (ex.: a conta do catálogo deixa de receber as atualizações), erro no
 // motivo, erro na vigência, salvando, impacto carregando.
@@ -40,6 +43,15 @@ export interface ChangeSaveDialogProps {
   notify?: string[];
   /** Aviso antes de gravar (ex.: a conta deixa de receber as atualizações do catálogo; ESP-32, regra 5). */
   warning?: string;
+  /**
+   * Mostra "Vale a partir de" (padrão). `false` = vale agora, sem o campo (onda F10: perfis de acesso, que não têm
+   * vigência futura).
+   */
+  effectiveDate?: boolean;
+  /** Dica de "Vale a partir de" (padrão: a das notas). Onda F10: faixas e alçadas de compra. */
+  effectiveHint?: string;
+  /** Linha final do painel de impacto (padrão: notas emitidas não mudam; `null` tira). Onda F10. */
+  impactFootnote?: string | null;
   /** Devolve a recusa do servidor (ou `null` quando gravou). */
   onConfirm: (input: { reason: string | null; effective_from: string }) => Promise<string | null>;
 }
@@ -55,6 +67,9 @@ export function ChangeSaveDialog({
   impactLoading,
   notify,
   warning,
+  effectiveDate = true,
+  effectiveHint,
+  impactFootnote,
   onConfirm,
 }: ChangeSaveDialogProps) {
   const { languageGB } = useLanguage();
@@ -113,8 +128,17 @@ export function ChangeSaveDialog({
     >
       <Stack gap={5}>
         {warning && <BlockNotice reason={warning} mt={0} />}
-        <ImpactPanel items={impact} notify={notify} loading={impactLoading} />
-        <EffectiveDateField name="effective_from" value={effectiveFrom} onChange={setEffectiveFrom} today={today} error={dateError} />
+        <ImpactPanel items={impact} notify={notify} loading={impactLoading} footnote={impactFootnote} />
+        {effectiveDate && (
+          <EffectiveDateField
+            name="effective_from"
+            value={effectiveFrom}
+            onChange={setEffectiveFrom}
+            today={today}
+            error={dateError}
+            hint={effectiveHint}
+          />
+        )}
         <Textarea
           name="reason"
           label={kit.changeLog.reasonLabel}

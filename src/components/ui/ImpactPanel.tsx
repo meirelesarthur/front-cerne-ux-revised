@@ -30,9 +30,14 @@ export interface ImpactPanelProps {
   /** Quem será avisado (segunda checagem ou envolvidos). */
   notify?: string[];
   loading?: boolean;
+  /**
+   * Linha final (padrão: "Notas já emitidas não mudam."). `null` tira a linha, para telas fora do fiscal (onda F10:
+   * faixas e alçadas de compra, onde a linha de impacto já diz o que acontece com o que foi enviado).
+   */
+  footnote?: string | null;
 }
 
-export function ImpactPanel({ items, notify = [], loading }: ImpactPanelProps) {
+export function ImpactPanel({ items, notify = [], loading, footnote }: ImpactPanelProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.impact;
 
@@ -81,7 +86,7 @@ export function ImpactPanel({ items, notify = [], loading }: ImpactPanelProps) {
         ))}
       </Stack>
       {notify.length > 0 && <Text color="strongText">{text.notify.replace('{names}', notify.join(', '))}</Text>}
-      <Text color="fg.muted">{text.issuedUnchanged}</Text>
+      {footnote !== null && <Text color="fg.muted">{footnote ?? text.issuedUnchanged}</Text>}
     </Stack>
   );
 }

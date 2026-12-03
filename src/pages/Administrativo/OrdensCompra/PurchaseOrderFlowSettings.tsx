@@ -14,6 +14,8 @@
 // do cadastro de Aprovadores), com o link para os Aprovadores.
 // ~~Cotação por faixa de valor e a tabela fixa de alçada~~ — saíram para as telas
 // "Faixas de cotação" e "Alçadas de aprovação" (Onda 6).
+// Onda F10 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`): "Simular aprovação" depois de "Quem aprova"
+// (`parametrizacoes/ApprovalSimulatorSection.tsx`; ESP-24, aceite 2).
 // Só aparece com `PURCHASE_ORDER_PROTOTYPE`. "Salvar" grava nos dados de
 // demonstração (`/prototype/purchase-parameters/flow`). Rota
 // `/administrativo/ordens-de-compra/parametros`.
@@ -63,6 +65,7 @@ import {
 } from '../Solicitacao/prototype/purchaseOrderSteps';
 import { RequestTabEmpty, RequestTabHeader } from '../Solicitacao/RequestTabParts';
 
+import { ApprovalSimulatorSection } from './parametrizacoes/ApprovalSimulatorSection';
 import { bandRange } from './parametrizacoes/purchaseParameters';
 import {
   APPROVAL_TIERS_PATH,
@@ -367,6 +370,16 @@ export default function PurchaseOrderFlowSettings() {
           />
         </Flex>
       </Section>
+
+      {/* Onda F10 da fila fiscal (03/12/2026; ESP-24, aceite 2): simulador com as regras em vigor na data. */}
+      {FISCAL_PROTOTYPE && (
+        <Section
+          title={languageGB.governance.purchase.simulator.title}
+          hint={`${languageGB.governance.purchase.simulator.hint} ${languageGB.governance.purchase.simulator.scienceHint}`}
+        >
+          <ApprovalSimulatorSection />
+        </Section>
+      )}
     </FormContainer>
   );
 }

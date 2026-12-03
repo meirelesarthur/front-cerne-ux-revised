@@ -146,6 +146,16 @@ describe('C-03 ImpactPanel', () => {
     expect(screen.getByText('Serão avisados: Helena Prado')).toBeTruthy();
     expect(screen.getByText('Notas já emitidas não mudam.')).toBeTruthy();
   });
+
+  it('fora do fiscal (F10), a linha final troca ou sai', () => {
+    const items = [{ key: 'awaiting', label: '1 compra aguardando aprovação', count: 1 }];
+    const { unmount } = wrap(<ImpactPanel items={items} footnote={null} />);
+    expect(screen.getByText('1 compra aguardando aprovação')).toBeTruthy();
+    expect(screen.queryByText('Notas já emitidas não mudam.')).toBeNull();
+    unmount();
+    wrap(<ImpactPanel items={items} footnote="Compra já enviada não muda." />);
+    expect(screen.getByText('Compra já enviada não muda.')).toBeTruthy();
+  });
 });
 
 describe('C-04 ChangeHistory', () => {
@@ -280,6 +290,15 @@ describe('C-15 EffectiveDateField', () => {
     wrap(<EffectiveDateField name="vigencia" value="2026-11-30" today="2026-12-02" onChange={() => {}} />);
     expect(screen.getByRole('tab', { name: 'A partir de uma data' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText('Escolha hoje ou uma data futura.')).toBeTruthy();
+  });
+
+  it('a dica é a das notas, ou a da tela quando ela passa outra (F10: compras)', () => {
+    const { unmount } = wrap(<EffectiveDateField name="vigencia" value="2026-12-02" today="2026-12-02" onChange={() => {}} />);
+    expect(screen.getByLabelText(/Notas já emitidas não mudam/)).toBeTruthy();
+    unmount();
+    wrap(<EffectiveDateField name="vigencia" value="2026-12-02" today="2026-12-02" onChange={() => {}} hint="Vale para as compras enviadas a partir desta data." />);
+    expect(screen.getByLabelText('Vale para as compras enviadas a partir desta data.')).toBeTruthy();
+    expect(screen.queryByLabelText(/Notas já emitidas não mudam/)).toBeNull();
   });
 });
 

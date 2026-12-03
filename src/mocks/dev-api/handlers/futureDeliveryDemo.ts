@@ -92,6 +92,11 @@ export function registerPendingShipments(source: () => PendingShipment[]): void 
   pendingSource = source;
 }
 
+/** Onda F10 (03/12/2026): as remessas sem entrega futura agora (aviso do sino; ligada, a remessa sai da lista). */
+export function demoPendingShipments(): PendingShipment[] {
+  return pendingSource().map((row) => ({ ...row, supplier: { ...row.supplier } }));
+}
+
 export interface OpenFutureDeliveryInput {
   document_uuid: string;
   label: string;

@@ -7,7 +7,9 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 
 C-18 e o diálogo de gravação; a F3, o aviso do diálogo, a segunda ação da C-16 e a importação na C-05 reforçada; a F4,
 a C-09 e os acréscimos da C-05, C-10, C-14, `ViewField` e `PercentInput`; a F5, a C-11 e os acréscimos da C-01, C-02
 e C-16; a F6, a C-06 e o `SidePanel`; a F7a, a C-12 e a C-17; a F8, a coluna de entrada da C-17; a F9, as etapas
-feitas e o rótulo abaixo no `StepIndicator` e o erro único do `FileUpload`),
+feitas e o rótulo abaixo no `StepIndicator` e o erro único do `FileUpload`; a F10, o diálogo de gravação sem vigência
+e com a dica e a linha final trocáveis),
+[historico-de-alteracoes.md](historico-de-alteracoes.md), [perfis-de-acesso.md](perfis-de-acesso.md),
 [produtos.md](produtos.md), [emissores.md](emissores.md), [implantacao-fiscal.md](implantacao-fiscal.md),
 [nfe-emissao.md](nfe-emissao.md), [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md),
 [documentos-recebidos.md](documentos-recebidos.md),
@@ -44,7 +46,9 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   códigos de cenário que o Cerne não emite (`unavailableCodes`): continuam na lista com o selo (`unavailableLabel`) e,
   escolhidos, o campo mostra o erro (`unavailableError`); a tela explica e bloqueia pela C-16. Sem a prop, como antes.
 - **C-03 `ImpactPanel`:** o que a mudança afeta, com link para a lista, quem será avisado e "Notas já emitidas não
-  mudam."; sem nada afetado, uma linha só: "Sem documentos afetados" (Doc. 2, §7.6).
+  mudam."; sem nada afetado, uma linha só: "Sem documentos afetados" (Doc. 2, §7.6). Desde a F10, a linha final é
+  trocável (`footnote`: outro texto, ou `null` para tirar), para telas fora do fiscal (faixas e alçadas de compra);
+  sem a prop, como antes.
 - **C-04 `ChangeHistory`** (sobre o `EventTimeline`): por gravação, antes e depois de cada campo, autor, data e hora,
   vigência ("Vale a partir de" ou "Passa a valer em") e motivo; só leitura (o histórico só se acrescenta).
 - **C-05 `ProportionalConfirmDialog`** (sobre o `CustomDialog`): simples para o reversível; reforçada (resumo + "Li o
@@ -83,7 +87,8 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   recolhida (regra 6); o conteúdo continua montado. Desde a F4, aceita um selo neutro no cabeçalho, visível mesmo
   recolhida (`badge`; ex.: "Ainda não obrigatório para você" na reforma tributária do produto, Q-07).
 - **C-15 `EffectiveDateField`:** "Vale a partir de" com "Agora" (hoje) ou uma data; data passada é recusada no campo; a
-  dica diz que notas emitidas não mudam (ESP-04, regra 3).
+  dica diz que notas emitidas não mudam (ESP-04, regra 3). Desde a F10, a dica é trocável (`hint`; ex.: nas faixas e
+  alçadas de compra, "compra já enviada segue com a regra de quando foi enviada"); sem a prop, como antes.
 - **C-16 `BlockNotice`:** motivo, próximo passo e o botão para o caminho certo; nunca só um campo desabilitado (regra
   2). Nasceu do `ParameterNotice`, que agora a usa. Desde a F3, aceita uma segunda ação ao lado da principal
   (`secondaryAction`; ex.: "Criar à mão" e "Dispensar" no aviso da conta do catálogo que não coube). Desde a F5, aceita
@@ -118,7 +123,10 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   com o motivo obrigatório em parâmetro fiscal (`reasonRequired`) e a recusa do servidor no campo certo. Usado por
   categorias e centros (F2), pelo plano de contas (F3), pela classificação fiscal do produto e o emissor (F4) e pela
   Operação, a mensagem da nota e a exceção fiscal (F5). Desde a F3, mostra um aviso antes do impacto (`warning`, pela C-16; ex.: a conta do catálogo deixa de
-  receber as atualizações).
+  receber as atualizações). Desde a F10 (aditivos; sem as props, como antes): `effectiveDate={false}` tira o campo de
+  vigência (vale agora; perfis de acesso, PF10-8); `effectiveHint` troca a dica da vigência e `impactFootnote` a linha
+  final do impacto (faixas e alçadas de compra, que não falam de notas). Usado também no restaurar do histórico de
+  alterações e nos perfis (F10).
 - **`ViewField`/`DetailGrid` com `hint`** (onda F2, aditivo): ajuda (C-07) ao lado do rótulo nos campos em leitura.
   Desde a F4, valor que não é texto (selo, etiqueta) vai num bloco, e não dentro de parágrafo (HTML válido).
 - **`PercentInput` com `onClear` e `tooltip`** (onda F4, aditivo): com `onClear`, apagar todos os dígitos deixa o campo
@@ -129,7 +137,8 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   abaixo do número, para caber sete etapas numa linha (assistente de implantação). Sem as props, nada muda.
 - **`FileUpload`** (onda F9, correção): o erro aparece uma vez só, no aviso abaixo do campo; antes, o `errorText` do
   `Field` repetia a mesma frase.
-- As demais peças nascem no kit na onda que as usa: C-13 (F10). ~~C-11 (F5)~~ nasceu na F5 (03/12/2026); ~~C-06
+- As demais peças nascem no kit na onda que as usa: C-13 (fatia de nome de exibição, cortada da F10 em 03/12/2026
+  enquanto a D-01 está aberta). ~~C-11 (F5)~~ nasceu na F5 (03/12/2026); ~~C-06
   (F6)~~ nasceu na F6 (03/12/2026), com o `SidePanel`; ~~C-12 (F7)~~ e ~~C-17 (F8)~~ nasceram na F7a (03/12/2026), na
   nota de entrada; a F8 só acrescentou a coluna de entrada da C-17.
 
@@ -301,6 +310,18 @@ fiscal nova. Fora do kit, `IssuerActivationPanel.tsx` (protótipo, não portar) 
 [implantacao-fiscal.md](implantacao-fiscal.md) (também `StepHeader`, `StepFooter`, `StepBody`, C-05 reforçada pelo
 painel de ativação, C-08, C-09, C-16, `ProgressRing`, `ToggleCard` e `QueryErrorState`).
 
+**Onda F10 (03/12/2026):** `src/components/ui/ChangeSaveDialog.tsx` ganhou `effectiveDate`, `effectiveHint` e
+`impactFootnote`; `ImpactPanel.tsx` (C-03), `footnote`; `EffectiveDateField.tsx` (C-15), `hint`. Todas aditivas: quem
+não passa as props continua igual. `fiscalKitPieces.test.tsx` (linha final trocada e tirada na C-03; dica trocada na
+C-15) e `costApportionmentPieces.test.tsx` (o diálogo sem vigência; a dica e a linha final das faixas e alçadas de
+compra). Nenhuma peça nova; a C-13 ficou de fora com a fatia de nome de exibição (D-01). Logins e simulador (não
+portar): `ana.ribeiro@cerne-demo.test` (Ana Paula Ribeiro, Gerente, com as permissões do modelo "Gerente" dos perfis e
+o uuid dela nas alçadas); a Responsável fiscal entra com o uuid de quem grava nos dados de demonstração;
+`demoTenant.ts` ganhou `currentDemoActor` (uuid e permissões de quem está usando, para o sino, a segunda checagem e os
+perfis recusarem o mesmo que a tela). Telas que usam: [historico-de-alteracoes.md](historico-de-alteracoes.md)
+(também C-04, `SidePanel` e `ToggleRow`), [perfis-de-acesso.md](perfis-de-acesso.md) (também C-04 e `SummaryPanel`)
+e [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (também C-04, C-15 e C-16).
+
 **Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
@@ -337,6 +358,10 @@ diálogos "Vincular nota fiscal" e "Conferência física" (hint).
 5e. (F9) Emissores NFe › Novo: o `StepIndicator` mostra as sete etapas com o rótulo abaixo; as concluídas ficam com o
    ícone de "feito". No passo 2, enviar um arquivo que não é certificado: o erro aparece uma vez só. Roteiro completo em
    [implantacao-fiscal.md](implantacao-fiscal.md).
+5f. (F10) Administrativo › Suprimentos › Alçadas de aprovação › Salvar: o diálogo mostra a compra aguardando aprovação
+   e a dica de "Vale a partir de" fala de compras, sem a linha "Notas já emitidas não mudam."; Perfil de Usuário ›
+   uma cópia › Salvar: o diálogo não tem "Vale a partir de". Roteiros em
+   [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) e [perfis-de-acesso.md](perfis-de-acesso.md).
 6. Testes: `npx vitest run src/utils/fiscalCodeRules.test.ts src/utils/changeLogRules.test.ts src/components/ui
    src/pages/CadastrosBase/OperacoesFiscais src/services/v2/Auth` (`fiscalKitPieces.test.tsx` prova os estados das
    peças) e `npx tsc --noEmit -p .`.
@@ -367,6 +392,10 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
   documento", C-05, C-09 e C-16 na devolução (03/12/2026).
 - [x] **Front (F9):** `StepIndicator` com etapas feitas e rótulo abaixo; `FileUpload` com o erro uma vez só; C-05
   reforçada, C-08, C-09 e C-16 no assistente de implantação e no checklist (03/12/2026).
+- [x] **Front (F10):** `ChangeSaveDialog` sem vigência nos perfis e com a dica e a linha final de compras nas faixas e
+  alçadas; C-03 com `footnote` e C-15 com `hint`; C-04 no histórico geral, nos perfis e nas parametrizações de compra
+  (03/12/2026).
+- [ ] **Produto (D-01):** C-13 e a fatia de nome de exibição e glossário do cliente, cortadas da F10.
 - [x] **Front (F5):** a Operação ganha detalhe em leitura com "Editar" (`prototype/OperacaoDetail.tsx`, 03/12/2026);
   ~~hoje o modo leitura é o formulário desabilitado, com "Cancelar"~~ (vale só sem a flag).
 - [x] **Front (F6):** varredura completa dos textos (ESP-07, aceite 1) e o seletor de códigos da NF-e lendo a mesma
@@ -396,3 +425,4 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); PF6-11 (rótulos que s
 | 03/12/2026 | (commit da onda F7a fiscal) | C-12 `ItemConference` e C-17 `ItemBalance` no kit, com os estados no teste (a C-17 nasceu na F7a, e não na F8: a ordem da nota de entrada já precisa do saldo); caixa da F7a marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F8 fiscal) | C-17 com a coluna de entrada `entry` (aditiva), com o estado no teste; usos da F8 na C-06, C-12 e C-17 corrigidos (a devolução não usa a C-12); passo 5d; caixa da F8 marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F9 fiscal) | `StepIndicator` com `isStepDone` e `labelPlacement` (aditivos), com o teste novo; `FileUpload` com o erro uma vez só; login de demonstração `implantacao@cerne-demo.test`; passo 5e; caixa da F9 marcada em "A fazer" |
+| 03/12/2026 | (commit da onda F10 fiscal) | `ChangeSaveDialog` com `effectiveDate`, `effectiveHint` e `impactFootnote`, C-03 com `footnote` e C-15 com `hint` (aditivos), com os estados no teste; C-13 fora (D-01); login de demonstração `ana.ribeiro@cerne-demo.test` (Gerente) e `currentDemoActor`; passo 5f; caixa da F10 marcada em "A fazer" |

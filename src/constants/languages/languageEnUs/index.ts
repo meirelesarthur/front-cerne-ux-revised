@@ -179,6 +179,7 @@ import { languagePayables } from './languagePayables';
 import { languageFiscalReturn } from './languageFiscalReturn';
 import { languageFutureDelivery } from './languageFutureDelivery';
 import { languageFiscalSetup } from './languageFiscalSetup';
+import { languageGovernance } from './languageGovernance';
 import { languagePackages } from './languagePackages';
 import { languageParameterAnimal } from './languageParameterAnimal';
 import { languageParameters } from './languageParameters';
@@ -427,6 +428,7 @@ export const languageEnUs: Pick<LanguagesDate, 'US'> = {
     fiscalReturn: languageFiscalReturn,
     futureDelivery: languageFutureDelivery,
     fiscalSetup: languageFiscalSetup,
+    governance: languageGovernance,
     categoryMatrix: {
       ...languageCategoryMatrix,
     },

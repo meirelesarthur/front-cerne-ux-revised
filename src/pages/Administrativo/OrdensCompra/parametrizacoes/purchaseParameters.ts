@@ -663,3 +663,38 @@ export function nextApprovalStatus(current: ApprovalFlowStatus, event: ApprovalF
       return null;
   }
 }
+
+// ---- modelos por porte (onda F10 da fila fiscal, 03/12/2026; ESP-24, "modelos por porte no estado vazio") ------
+
+export type TierSizeTemplate = 'small' | 'medium' | 'large';
+
+export const TIER_SIZE_TEMPLATES: readonly TierSizeTemplate[] = ['small', 'medium', 'large'];
+
+/** As faixas de cada porte ("até" e quantas aprovações). Premissa PF10-5: valores sugeridos, revisáveis (produto). */
+const SIZE_TIERS: Record<TierSizeTemplate, { up_to: number | null; required: number }[]> = {
+  small: [
+    { up_to: 5000, required: 1 },
+    { up_to: null, required: 1 },
+  ],
+  medium: [
+    { up_to: 10000, required: 1 },
+    { up_to: 50000, required: 1 },
+    { up_to: null, required: 2 },
+  ],
+  large: [
+    { up_to: 20000, required: 1 },
+    { up_to: 100000, required: 2 },
+    { up_to: null, required: 2 },
+  ],
+};
+
+/**
+ * As alçadas de um porte para cada tipo de compra, ainda sem aprovador (a pessoa escolhe quem aprova cada faixa antes
+ * de salvar; sem aprovador, a gravação é recusada como sempre).
+ */
+export function tierSizeTemplate(size: TierSizeTemplate, operationTypeUuids: readonly string[]): ApprovalRule[] {
+  return operationTypeUuids.map((uuid) => ({
+    operation_type_uuid: uuid,
+    tiers: SIZE_TIERS[size].map((tier) => ({ up_to: tier.up_to, required: tier.required, approver_uuids: [] })),
+  }));
+}

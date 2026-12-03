@@ -15,7 +15,10 @@
 //     motivo) e o aviso de Operações parecidas (não bloqueia; premissa PF5-19). Sucesso: "vale para notas a
 //     partir de {data}". Recusa do servidor: no campo e no rodapé do diálogo;
 //   - excluir só sem uso (C-05 simples); com uso, aviso C-16 que oferece Desativar;
-//   - a reforma tributária da Operação fica de fora até a Q-07 (premissa PF5-14).
+//   - a reforma tributária da Operação fica de fora até a Q-07 (premissa PF5-14);
+//   - onda F10 (03/12/2026; ESP-04, regra 7): com "Exigir segunda checagem" ligada, salvar, ativar e desativar vão
+//     para "Aguardando aprovação" (o diálogo avisa; o aviso de sucesso diz que espera outro responsável) e a
+//     Operação não muda até a aprovação; "Restaurar o padrão" grava direto (premissa PF10-2).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
@@ -49,10 +52,12 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
 
 import { mainCfop, sanitizeCfopScenario, type CfopScenario } from '@/utils/cfopScenario';
+import { secondCheckApplies } from '@/utils/changeLogRules';
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import type { FiscalCodeKind, TaxRegime } from '@/utils/fiscalCodeRules';
 import { pickRegimeFields, type TaxValues } from '@/utils/taxPrecedence';
 
+import { changeLogF10QueryKey, getChangeLogSettings } from '@/pages/Fiscal/prototype/changeLogService';
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import { NOTE_MESSAGES_ROUTE } from '@/pages/Fiscal/prototype/noteMessageService';
 import {
@@ -188,6 +193,7 @@ export default function OperacaoDetail() {
   const shared = languageGB.operationFiscal;
   const D = languageGB.operationFiscalDetail;
   const kit = languageGB.fiscalKit;
+  const GOV = languageGB.governance;
   const typeOptions = languageGB.fiscalOperations.options;
   const S = D.sections;
   const F = D.fields;
@@ -253,6 +259,13 @@ export default function OperacaoDetail() {
     queryKey: [operationFiscalQueryKey.impact, uuid],
     queryFn: () => getOperationImpact(uuid as string),
     enabled: saveOpen && !!uuid,
+    refetchOnWindowFocus: false,
+  });
+  // Onda F10: a opção "Exigir segunda checagem" do Histórico de alterações (o aviso no diálogo de salvar).
+  const settingsQuery = useQuery({
+    queryKey: [changeLogF10QueryKey.settings],
+    queryFn: getChangeLogSettings,
+    enabled: saveOpen,
     refetchOnWindowFocus: false,
   });
 
@@ -388,15 +401,26 @@ export default function OperacaoDetail() {
   async function confirmSave(input: { reason: string | null; effective_from: string }): Promise<string | null> {
     if (!detail || !draft) return null;
     try {
+      let pending = false;
       if (saveKind === 'restore') {
         await restoreOperationDefaults(detail.uuid, input);
       } else {
-        await saveOperationFiscal(detail.uuid, { operation: payloadOf(draft, detail), reason: input.reason, effective_from: input.effective_from });
+        const saved = await saveOperationFiscal(detail.uuid, {
+          operation: payloadOf(draft, detail),
+          reason: input.reason,
+          effective_from: input.effective_from,
+        });
+        pending = !!saved.pending_change;
       }
-      toaster.success({
-        title: saveKind === 'restore' ? D.save.restoredToast : D.save.savedToast,
-        description: D.save.savedDescription.replace('{date}', ymdToBr(input.effective_from)),
-      });
+      // Onda F10 (ESP-04, regra 7): com a segunda checagem ligada, a alteração espera outro responsável aprovar.
+      if (pending) {
+        toaster.success({ title: GOV.operationSave.pendingToast, description: GOV.operationSave.pendingDescription });
+      } else {
+        toaster.success({
+          title: saveKind === 'restore' ? D.save.restoredToast : D.save.savedToast,
+          description: D.save.savedDescription.replace('{date}', ymdToBr(input.effective_from)),
+        });
+      }
       setSaveOpen(false);
       setErrors({});
       setMode('view');
@@ -471,7 +495,7 @@ export default function OperacaoDetail() {
     );
   }, [detail, draft, saveKind, intentQuery.data]);
 
-  const saveWarning =
+  const similarWarning =
     saveKind === 'restore'
       ? D.compare.restoreWarning.replace('{fields}', joinNames(restoreFields))
       : similar.length === 1
@@ -479,6 +503,13 @@ export default function OperacaoDetail() {
         : similar.length > 1
           ? D.save.similarMany.replace('{count}', String(similar.length)).replace('{names}', joinNames(similar.map((op) => op.name)))
           : undefined;
+  // Onda F10: com a segunda checagem ligada, salvar, ativar e desativar esperam outro responsável aprovar
+  // ("Restaurar o padrão" grava direto; premissa PF10-2).
+  const pendingWarning =
+    saveKind !== 'restore' && settingsQuery.data && secondCheckApplies(settingsQuery.data, 'operation')
+      ? GOV.operationSave.pendingWarning
+      : undefined;
+  const saveWarning = [pendingWarning, similarWarning].filter(Boolean).join(' ') || undefined;
 
   const saveTitle = { save: D.save.title, activate: D.save.titleActivate, deactivate: D.save.titleDeactivate, restore: D.save.titleRestore }[saveKind];
 

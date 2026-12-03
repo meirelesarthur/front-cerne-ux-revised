@@ -18,6 +18,11 @@
 // com os campos editáveis em linha e o quadro de avisos embaixo da tela~~.
 // Grava nos dados de demonstração (`/prototype/purchase-parameters/approval-rules`).
 // Rota `/administrativo/ordens-de-compra/parametros/alcadas`.
+// Onda F10 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`; ESP-24): salvar pergunta "Vale a partir de" e o
+// motivo (C-15; as compras aguardando aprovação seguem com a alçada de quando foram enviadas), o aviso da alteração
+// agendada no topo e o histórico (C-04) embaixo (`ParameterVersioning.tsx`); no estado vazio, os modelos por porte
+// (`tierSizeTemplate`, sem aprovador); sem `tenant-parameters_edit`, só leitura. A tabela das alçadas NÃO muda
+// (regra do dono: "a UI de Alçadas é uma tabela com os campos acima dela; não mude esse desenho").
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
@@ -29,12 +34,15 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { ChoiceCardGroup } from '@/components/ui/ChoiceCardGroup';
 import { GlossaryLink } from '@/components/ui/GlossaryLink';
+import { HintIcon } from '@/components/ui/HintIcon';
 
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
+import { usePermissions } from '@/hooks/usePermissions';
 
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 
@@ -48,9 +56,13 @@ import {
   type ApprovalRule,
   type MissingSupervisor,
   normalizeBands,
+  TIER_SIZE_TEMPLATES,
+  type TierSizeTemplate,
+  tierSizeTemplate,
   tiersMissingSupervisor,
   validateApprovalRules,
 } from './purchaseParameters';
+import { ParameterHistory, ParameterSaveDialog, ScheduledNotice } from './ParameterVersioning';
 import {
   APPROVERS_PATH,
   fetchApprovalRules,
@@ -90,6 +102,12 @@ export default function ApprovalTiersSettings() {
   const [entries, setEntries] = useState<Record<string, LevelEntry>>({});
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [sizeChoice, setSizeChoice] = useState<TierSizeTemplate>('medium');
+  const { can } = usePermissions();
+  // Onda F10: só quem altera os parâmetros da empresa muda as alçadas (sem a flag, como antes).
+  const canEdit = !FISCAL_PROTOTYPE || can('tenant-parameters_edit');
+  const TPL = languageGB.governance.purchase.templates;
 
   useEffect(() => {
     if (!saved) return;
@@ -152,17 +170,26 @@ export default function ApprovalTiersSettings() {
     if (key) setEntries(({ [key]: _removed, ...rest }) => rest);
   }
 
+  // O que vai gravado: o nível de cima vai aberto, como o servidor grava (o "até" dele só vale com um nível sem limite).
+  const toSave = () => rules.map((rule) => ({ ...rule, tiers: normalizeBands(rule.tiers) }));
+  const refreshRules = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: purchaseParametersQueryKey.approvalRules }),
+      queryClient.invalidateQueries({ queryKey: ['prototype-quotations'] }),
+    ]);
+
   async function save() {
     setTried(true);
     if (footerError) return;
+    // Onda F10: com a flag, salvar pergunta a vigência e o motivo (C-15) e entra no histórico (C-04).
+    if (FISCAL_PROTOTYPE) {
+      setSaving(true);
+      return;
+    }
     setBusy(true);
     try {
-      // O nível de cima vai aberto, como o servidor grava (o "até" dele só vale com um nível sem limite).
-      await saveApprovalRules(rules.map((rule) => ({ ...rule, tiers: normalizeBands(rule.tiers) })));
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: purchaseParametersQueryKey.approvalRules }),
-        queryClient.invalidateQueries({ queryKey: ['prototype-quotations'] }),
-      ]);
+      await saveApprovalRules(toSave());
+      await refreshRules();
       toaster.success({ title: shared.saved });
     } catch (err) {
       toaster.error({ title: extractApiErrorMessage(err) ?? text.pageTitle });
@@ -171,12 +198,28 @@ export default function ApprovalTiersSettings() {
     }
   }
 
+  // Onda F10 (ESP-24): no estado vazio, as alçadas sugeridas pelo porte para cada tipo de compra, sem aprovador.
+  function applySizeTemplate() {
+    const next = tierSizeTemplate(sizeChoice, entryTypes.map((t) => t.uuid));
+    setRows(next.map((rule) => ({ key: `r${nextKey.current++}`, rule })));
+    setEntries({});
+    toaster.success({ title: TPL.appliedToast });
+  }
+
   return (
     <FormContainer
       title={text.pageTitle}
       subtitle={text.pageSubtitle}
-      // Onda F1 da fila fiscal (02/12/2026): glossário "O que significa?" (ESP-07, aceite 4).
-      headerActions={FISCAL_PROTOTYPE ? <GlossaryLink /> : undefined}
+      // Onda F1 da fila fiscal (02/12/2026): glossário "O que significa?" (ESP-07, aceite 4). Onda F10: sem
+      // permissão de alterar, a tela fica só de leitura (o motivo no hint).
+      headerActions={
+        FISCAL_PROTOTYPE ? (
+          <Flex align="center" gap={2}>
+            {!canEdit && <HintIcon label={languageGB.governance.purchase.effective.readOnly} size={14} />}
+            <GlossaryLink />
+          </Flex>
+        ) : undefined
+      }
       footer={
         <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
           {tried && footerError && (
@@ -185,10 +228,11 @@ export default function ApprovalTiersSettings() {
             </Text>
           )}
           <Button title={shared.cancel} variant="secondary" type="button" onClick={() => navigate(-1)} />
-          <Button title={shared.save} type="button" onClick={save} loading={busy} disabled={busy} />
+          {canEdit && <Button title={shared.save} type="button" onClick={save} loading={busy} disabled={busy} />}
         </Flex>
       }
     >
+      {FISCAL_PROTOTYPE && <ScheduledNotice kind="tiers" />}
       {/* 02/12 (alta fidelidade): a regra da ordem de aprovação e de onde vêm os aprovadores ficam no hint
           do título; o link para os Aprovadores, à direita. ~~Faixa "Protótipo para apresentação", parágrafo
           da regra e o bloco "De onde vêm os aprovadores"~~. */}
@@ -204,8 +248,36 @@ export default function ApprovalTiersSettings() {
         </RequestTabHeader>
       </Box>
 
-      <Flex direction="column" gap={5} maxW="1040px">
+      <Flex
+        as="fieldset"
+        {...({ disabled: !canEdit } as Record<string, boolean>)}
+        direction="column"
+        gap={5}
+        maxW="1040px"
+        border="none"
+        p={0}
+        m={0}
+        minW={0}
+      >
         {rows.length === 0 && <RequestTabEmpty>{text.empty}</RequestTabEmpty>}
+        {FISCAL_PROTOTYPE && canEdit && rows.length === 0 && entryTypes.length > 0 && (
+          <Box borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="xl" px={4} py={4}>
+            <RequestTabHeader title={TPL.title} hint={TPL.description} />
+            <ChoiceCardGroup
+              ariaLabel={TPL.title}
+              options={TIER_SIZE_TEMPLATES.map((size) => ({
+                key: size,
+                title: TPL.sizes[size].name,
+                value: TPL.sizes[size].description,
+              }))}
+              value={sizeChoice}
+              onChange={(key) => setSizeChoice(key as TierSizeTemplate)}
+            />
+            <Flex justify="flex-end" mt={4}>
+              <Button title={TPL.use} type="button" onClick={applySizeTemplate} />
+            </Flex>
+          </Box>
+        )}
         {rows.map(({ key, rule }, ruleIndex) => {
           const typeOptions = entryTypes
             .filter((t) => t.uuid === rule.operation_type_uuid || !rules.some((r) => r.operation_type_uuid === t.uuid))
@@ -253,6 +325,31 @@ export default function ApprovalTiersSettings() {
           />
         </Flex>
       </Flex>
+
+      {FISCAL_PROTOTYPE && (
+        <Box maxW="1040px" mt={8}>
+          <ParameterHistory kind="tiers" />
+        </Box>
+      )}
+      {FISCAL_PROTOTYPE && (
+        <ParameterSaveDialog
+          kind="tiers"
+          isOpen={saving}
+          onClose={() => setSaving(false)}
+          savedTitle={shared.saved}
+          onSave={async (meta) => {
+            await saveApprovalRules(toSave(), meta);
+            await refreshRules();
+            // A tela mostra o que vale hoje: com vigência futura, a resposta é igual à de antes (o cache não muda e o
+            // efeito não roda), então o formulário volta ao que está valendo.
+            const current = queryClient.getQueryData<ApprovalRule[]>(purchaseParametersQueryKey.approvalRules);
+            if (current) {
+              setRows(current.map((rule) => ({ key: `r${nextKey.current++}`, rule })));
+              setEntries({});
+            }
+          }}
+        />
+      )}
     </FormContainer>
   );
 }

@@ -8,6 +8,9 @@
 // construção (`purchaseParameters.ts`). Grava nos dados de demonstração
 // (`/prototype/purchase-parameters/quote-bands`). Rota
 // `/administrativo/ordens-de-compra/parametros/faixas-de-cotacao`.
+// Onda F10 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`; ESP-24, regra 8): salvar pergunta "Vale a partir
+// de" e o motivo (C-15), o aviso da alteração agendada fica no topo e o histórico (C-04) embaixo
+// (`ParameterVersioning.tsx`); sem `tenant-parameters_edit`, a tela fica só de leitura.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -22,10 +25,12 @@ import { FormContainer } from '@/components/Layout/FormContainer';
 import { GlossaryLink } from '@/components/ui/GlossaryLink';
 
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { RepeaterList } from '@/components/ui/RepeaterList';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
+import { usePermissions } from '@/hooks/usePermissions';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 
@@ -39,6 +44,7 @@ import {
   setBandLimit,
   validateQuoteBands,
 } from './purchaseParameters';
+import { ParameterHistory, ParameterSaveDialog, ScheduledNotice } from './ParameterVersioning';
 import { bandLabel, fetchQuoteBands, purchaseParametersQueryKey, saveQuoteBands } from './purchaseParametersService';
 
 export default function QuoteBandsSettings() {
@@ -56,6 +62,10 @@ export default function QuoteBandsSettings() {
   const [bands, setBands] = useState<QuoteBand[]>([]);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const { can } = usePermissions();
+  // Onda F10: só quem altera os parâmetros da empresa muda as faixas (sem a flag, como antes).
+  const canEdit = !FISCAL_PROTOTYPE || can('tenant-parameters_edit');
 
   useEffect(() => {
     if (saved) setBands(saved);
@@ -74,16 +84,24 @@ export default function QuoteBandsSettings() {
   const error = validateQuoteBands(bands);
   const errorText = error ? shared.bandErrors[error.code].replace('{n}', String(error.index + 1)) : '';
 
+  const refreshBands = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: purchaseParametersQueryKey.quoteBands }),
+      queryClient.invalidateQueries({ queryKey: ['prototype-quotations'] }),
+    ]);
+
   async function save() {
     setTried(true);
     if (error) return;
+    // Onda F10: com a flag, salvar pergunta a vigência e o motivo (C-15) e entra no histórico (C-04).
+    if (FISCAL_PROTOTYPE) {
+      setSaving(true);
+      return;
+    }
     setBusy(true);
     try {
       await saveQuoteBands(bands);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: purchaseParametersQueryKey.quoteBands }),
-        queryClient.invalidateQueries({ queryKey: ['prototype-quotations'] }),
-      ]);
+      await refreshBands();
       toaster.success({ title: shared.saved });
     } finally {
       setBusy(false);
@@ -94,8 +112,16 @@ export default function QuoteBandsSettings() {
     <FormContainer
       title={text.pageTitle}
       subtitle={text.pageSubtitle}
-      // Onda F1 da fila fiscal (02/12/2026): glossário "O que significa?" (ESP-07, aceite 4).
-      headerActions={FISCAL_PROTOTYPE ? <GlossaryLink /> : undefined}
+      // Onda F1 da fila fiscal (02/12/2026): glossário "O que significa?" (ESP-07, aceite 4). Onda F10: sem
+      // permissão de alterar, a tela fica só de leitura (o motivo no hint).
+      headerActions={
+        FISCAL_PROTOTYPE ? (
+          <Flex align="center" gap={2}>
+            {!canEdit && <HintIcon label={languageGB.governance.purchase.effective.readOnly} size={14} />}
+            <GlossaryLink />
+          </Flex>
+        ) : undefined
+      }
       footer={
         <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
           {tried && error && (
@@ -104,15 +130,24 @@ export default function QuoteBandsSettings() {
             </Text>
           )}
           <Button title={shared.cancel} variant="secondary" type="button" onClick={() => navigate(-1)} />
-          <Button title={shared.save} type="button" onClick={save} loading={busy} disabled={busy} />
+          {canEdit && <Button title={shared.save} type="button" onClick={save} loading={busy} disabled={busy} />}
         </Flex>
       }
     >
+      {FISCAL_PROTOTYPE && <ScheduledNotice kind="bands" />}
       {/* 02/12 (alta fidelidade): como as faixas se encadeiam e o perfil Simples ficam no hint do título.
           ~~Faixa "Protótipo para apresentação", parágrafo das faixas e a nota do perfil Simples~~. */}
       <RequestTabHeader title={text.bandsTitle} hint={text.bandsHint} />
 
-      <Box maxW="880px">
+      <Box
+        as="fieldset"
+        {...({ disabled: !canEdit } as Record<string, boolean>)}
+        maxW="880px"
+        border="none"
+        p={0}
+        m={0}
+        minW={0}
+      >
         <RepeaterList
           count={bands.length}
           rowKey={(index) => String(index)}
@@ -120,6 +155,7 @@ export default function QuoteBandsSettings() {
           onRemove={(index) => setBands((current) => removeBand(current, index))}
           addLabel={shared.addBand}
           removeLabel={shared.removeBand}
+          disabled={!canEdit}
           align="start"
           renderRow={(index) => {
             const last = index === bands.length - 1;
@@ -164,6 +200,28 @@ export default function QuoteBandsSettings() {
           }}
         />
       </Box>
+
+      {FISCAL_PROTOTYPE && (
+        <Box maxW="880px" mt={8}>
+          <ParameterHistory kind="bands" />
+        </Box>
+      )}
+      {FISCAL_PROTOTYPE && (
+        <ParameterSaveDialog
+          kind="bands"
+          isOpen={saving}
+          onClose={() => setSaving(false)}
+          savedTitle={shared.saved}
+          onSave={async (meta) => {
+            await saveQuoteBands(bands, meta);
+            await refreshBands();
+            // A tela mostra o que vale hoje: com vigência futura, a resposta é igual à de antes (o cache não muda e o
+            // efeito não roda), então o formulário volta ao que está valendo.
+            const current = queryClient.getQueryData<QuoteBand[]>(purchaseParametersQueryKey.quoteBands);
+            if (current) setBands(current);
+          }}
+        />
+      )}
     </FormContainer>
   );
 }

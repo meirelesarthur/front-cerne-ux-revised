@@ -33,12 +33,14 @@ import { futureDeliveryDemoRoutes } from './handlers/futureDeliveryDemo';
 import { issuersDemoRoutes } from './handlers/issuersDemo';
 import { nfeDemoRoutes } from './handlers/nfeDemo';
 import { noteMessagesDemoRoutes } from './handlers/noteMessagesDemo';
+import { notificationsDemoRoutes } from './handlers/notificationsDemo';
 import { operationFiscalDemoRoutes } from './handlers/operationFiscalDemo';
 import { payablesDemoRoutes } from './handlers/payablesDemo';
 import { productFiscalDemoRoutes } from './handlers/productFiscalDemo';
 import { receivedDocumentsDemoRoutes } from './handlers/receivedDocumentsDemo';
 import { requisitionsDemoRoutes } from './handlers/requisitionsDemo';
 import { returnsDemoRoutes } from './handlers/returnsDemo';
+import { rolesDemoRoutes } from './handlers/rolesDemo';
 import { taxExceptionsDemoRoutes } from './handlers/taxExceptionsDemo';
 import { loadSynthetic, syntheticHandle } from './synthetic';
 
@@ -133,6 +135,10 @@ const routes: MockRoute[] = [
   // Protótipo fiscal (onda F9, 03/12/2026; não portar): assistente de implantação fiscal e checklist de configuração
   // (ESP-14; T-02, T-03), por contratante (`handlers/demoTenant.ts`).
   ...(FISCAL_PROTOTYPE ? fiscalSetupDemoRoutes : []),
+  // Protótipo fiscal (onda F10, 03/12/2026; não portar): perfis de acesso por função (ESP-05, T-19) e os avisos do
+  // sino (ESP-27), calculados dos dados das ondas F4 a F8. Com a flag, `/notifications` sai do mock sintético.
+  ...(FISCAL_PROTOTYPE ? rolesDemoRoutes : []),
+  ...(FISCAL_PROTOTYPE ? notificationsDemoRoutes : []),
   ...farmRoutes,
   ...referenceRoutes,
 ];

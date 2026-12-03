@@ -9,7 +9,8 @@
 //   "há X tempo";
 // - clicar marca como lida e navega para a rota interna da `url`;
 // - "Marcar todas como lidas" só com contador > 0;
-// - vazio: "Sem notificações"; erro de carga: estado honesto com retry.
+// - vazio: "Sem notificações"; erro de carga: estado honesto com retry;
+// - onda F10 do protótipo fiscal (03/12/2026; ESP-27): embaixo da mensagem, o que fazer (`detail`), só quando vem.
 //
 // O gatilho (ícone) vem do Header por render prop; o badge é desenhado aqui,
 // com o contador real, sobre o gatilho.
@@ -231,6 +232,12 @@ export function NotificationPanel({ trigger }: NotificationPanelProps) {
                           <Text fontSize="sm" fontWeight="semibold" color="text.primary">
                             {item.message}
                           </Text>
+                          {/* Onda F10 (03/12/2026): o que fazer, quando o aviso traz (ESP-27, regra 1). */}
+                          {item.detail ? (
+                            <Text fontSize="sm" color="text.secondary">
+                              {item.detail}
+                            </Text>
+                          ) : null}
                           <Text fontSize="xs" color="text.secondary">
                             {relativeTime(item.created_at)}
                           </Text>

@@ -22,6 +22,11 @@ export interface NotificationItem {
   /** URL absoluta (origem = `FRONTEND_URL`). Pode vir nula em notificações sem destino. */
   url: string | null;
   created_at: string;
+  /**
+   * O que fazer (ESP-27, regra 1; onda F10 do protótipo fiscal, 03/12/2026). Opcional: as notificações de hoje não
+   * trazem, e o sino só mostra quando vem.
+   */
+  detail?: string | null;
 }
 
 export interface NotificationsMeta {

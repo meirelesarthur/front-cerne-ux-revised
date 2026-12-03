@@ -1144,6 +1144,18 @@ export const menuModules: NavModule[] = [
             path: '/administrativo/logs',
             icon: 'document',
           },
+          // Protótipo fiscal (onda F10, 03/12/2026; T-21, ESP-04; não portar): o histórico de alterações geral. Só com
+          // `FISCAL_PROTOTYPE`; item novo em grupo existente (menu congelado, D-14).
+          ...(FISCAL_PROTOTYPE
+            ? [
+                {
+                  id: 'adm-sis-his',
+                  label: 'Histórico de alterações',
+                  path: '/administrativo/historico-de-alteracoes',
+                  icon: 'clock',
+                } satisfies NavSubItem,
+              ]
+            : []),
         ],
       },
     ],

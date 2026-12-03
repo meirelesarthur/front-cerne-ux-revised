@@ -129,6 +129,11 @@ Decisão do **dono** (em destaque) e do **especialista fiscal** separadas; as de
 
 ## O que mudou
 
+**Onda F10 (03/12/2026; ESP-27, aceite 1):** o aviso do sino da nota rejeitada ([avisos.md](avisos.md)) abre a nota
+com `?campo=rejeicao`; a tela rola uma vez até o item do produto sem o dado ou até o destinatário
+(`prototype/NfePage.tsx`). O simulador expõe as notas rejeitadas de agora (`demoRejectedNfes`, em `nfeDemo.ts`); nota
+reemitida e autorizada sai do sino.
+
 **Onde fica:** Gestão Fiscal › NF-e › NFe Emitidas — `/fiscal/nfe-emitidas` (lista), `/fiscal/nfe-emitidas/novo`
 (`?emissor=<uuid>` abre com o emissor escolhido) e `/fiscal/nfe-emitidas/:nfeId`. `/visualizar` continua o de
 produção. Nenhum item novo no menu.
@@ -251,3 +256,4 @@ conferido no navegador em 03/12/2026 (1366 px).
 | 03/12/2026 | (commit da onda F6 fiscal) | Doc novo: NFe Emitidas no protótipo (lista, nota por intenção, pré-validação C-06, painel lateral, emissão na tela, rejeição e SEFAZ fora do ar, rascunho e duplicar, valor alterado com motivo, financeiro e rateio, C-09), eventos (cancelar, carta de correção) e inutilização na lista e no emissor, simulador e premissas PF6-1 a PF6-12 |
 | 03/12/2026 | (commit da onda F8 fiscal) | "Devolver" na NF-e autorizada com saldo (não na cancelada; não para o Contador); devolução na lista abrindo a tela da devolução; resumo da emissão com a nota de origem e o IPI; caixa da F8 marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F9 fiscal) | Nota de teste do assistente de implantação pelo mesmo simulador, sem título a receber (PF9-7); rejeição nova pela inscrição estadual do emissor (`issuer_ie`); lista por contratante de demonstração |
+| 03/12/2026 | (commit da onda F10 fiscal) | `?campo=rejeicao` (aviso do sino da nota rejeitada) leva ao item ou ao destinatário a corrigir; `demoRejectedNfes` no simulador para o sino |

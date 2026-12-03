@@ -18,6 +18,15 @@
 // As regras (validação, faixa de um valor, decisão ao finalizar, encarregados, fazendas) são as da
 // tela: `pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.ts` e `approvers.ts`.
 // Pessoas, fazendas e aprovadores FICTÍCIOS.
+//
+// Onda F10 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`): faixas de cotação e alçadas ganham
+// VIGÊNCIA (C-15: a versão nova vale a partir da data escolhida, sem efeito retroativo; o que está em
+// vigor hoje é o que a Cotação e a Ordem usam) e HISTÓRICO (C-04: cada gravação entra no histórico de
+// alterações, com quem, quando, o antes e o depois legíveis e o motivo opcional). O PUT aceita `reason` e
+// `effective_from` (padrão hoje). Restaurar pelo histórico grava uma versão nova com o conteúdo antigo.
+//   GET   /prototype/purchase-parameters/schedule   em vigor desde, versões agendadas e compras aguardando
+//                                                   aprovação (o impacto ao salvar as alçadas)
+// Com a flag desligada, o PUT grava como antes (vale na hora, sem histórico).
 // -----------------------------------------------------------------------------
 
 import type { MockRoute } from '../index';
@@ -25,16 +34,38 @@ import type { MockRoute } from '../index';
 import type { AutoApprovalRule } from '@/pages/Administrativo/Solicitacao/prototype/autoApprovalWindow';
 import type { PurchaseOrderFlowProfile } from '@/pages/Administrativo/Solicitacao/prototype/purchaseOrderSteps';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+import { languageGovernance } from '@/constants/languages/languagePtBr/languageGovernance';
+import { languageRequestPurchases } from '@/constants/languages/languagePtBr/languageRequestPurchases';
 import { type Approver, validateApprover } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/approvers';
 import {
   type ApprovalRule,
+  bandRange,
   normalizeBands,
   type QuoteBand,
   tiersMissingSupervisor,
   validateApprovalRules,
   validateQuoteBands,
 } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters';
+import {
+  addVersion,
+  type ChangeAuthor,
+  type ChangeLogEntry,
+  type EffectiveVersion,
+  scheduledVersions,
+  versionInForce,
+} from '@/utils/changeLogRules';
+import { todayYmd } from '@/utils/fiscalCodeRules';
+import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 
+import {
+  demoChangeAuthor,
+  demoSnapshotOfVersion,
+  recordDemoChange,
+  registerDemoRestorer,
+  rememberDemoSnapshot,
+  seedDemoChanges,
+} from './changeLogDemo';
 import { DEMO_OPERATION_TYPE } from './fiscalOperationsDemo';
 
 /** Pessoas de demonstração (as mesmas das Solicitações, Cotações e Ordens). */
@@ -201,7 +232,7 @@ let flow: DemoFlowParameters = {
 };
 
 // Faixas de cotação: até R$ 10.000, 1 cotação; até R$ 50.000, 2; acima, 3.
-let quoteBands: QuoteBand[] = [
+const INITIAL_QUOTE_BANDS: QuoteBand[] = [
   { up_to: 10000, min_quotes: 1 },
   { up_to: 50000, min_quotes: 2 },
   { up_to: null, min_quotes: 3 },
@@ -214,13 +245,15 @@ let quoteBands: QuoteBand[] = [
 //     fora numa Cotação da Santa Rita;
 //   - de R$ 10.000 a R$ 50.000: João ou Marina, 1 necessário — como a Marina é encarregada do João, o
 //     João é quem está liberado; com a 1ª aprovação a rodada termina (não sobe).
-let approvalRules: ApprovalRule[] = [
+// F10: a dupla aprovação acima de R$ 50.000 em insumos vale desde 28/11/2026 (antes, 1 aprovação); a
+// mudança está no histórico de alterações (C-04) e a versão anterior, na vigência (C-15).
+const approvalRulesWith = (insumosTopRequired: number): ApprovalRule[] => [
   {
     operation_type_uuid: DEMO_OPERATION_TYPE.insumos,
     tiers: [
       { up_to: 10000, approver_uuids: [JOAO.uuid], required: 1 },
       { up_to: 50000, approver_uuids: [JOAO.uuid, MARINA.uuid], required: 1 },
-      { up_to: null, approver_uuids: [JOAO.uuid, CARLOS.uuid, BEATRIZ.uuid], required: 2 },
+      { up_to: null, approver_uuids: [JOAO.uuid, CARLOS.uuid, BEATRIZ.uuid], required: insumosTopRequired },
     ],
   },
   {
@@ -236,13 +269,225 @@ let approvalRules: ApprovalRule[] = [
   },
 ];
 
+// ---- Onda F10 (03/12/2026): vigência (C-15) e histórico (C-04) das faixas e das alçadas ------------------
+
+/** Início das parametrizações de demonstração (a primeira versão de cada uma). */
+const FIRST_VERSION = { effective_from: '2026-01-02', at: '2026-01-02T12:00:00.000Z' };
+const TIERS_CHANGE = { effective_from: '2026-11-28', at: '2026-11-28T09:15:00.000Z' };
+
+let quoteBandVersions: EffectiveVersion<QuoteBand[]>[] = [{ ...FIRST_VERSION, value: INITIAL_QUOTE_BANDS }];
+let approvalRuleVersions: EffectiveVersion<ApprovalRule[]>[] = [
+  { ...FIRST_VERSION, value: approvalRulesWith(1) },
+  { ...TIERS_CHANGE, value: approvalRulesWith(2) },
+];
+
+/** A versão em vigor hoje (a que a Cotação e a Ordem usam); sem nenhuma em vigor, a mais antiga. */
+const inForceToday = <T,>(versions: EffectiveVersion<T>[]): T =>
+  (versionInForce(versions, todayYmd()) ?? versions[0]).value;
+
 /** Estado atual (lido pela Cotação ao finalizar e no detalhe). */
 export const purchaseParameters = {
   flow: () => flow,
-  quoteBands: () => quoteBands,
-  approvalRules: () => approvalRules,
+  quoteBands: () => inForceToday(quoteBandVersions),
+  approvalRules: () => inForceToday(approvalRuleVersions),
   approvers: () => approvers,
+  // F10: todas as versões, com a vigência (o simulador escolhe a da data).
+  quoteBandVersions: () => quoteBandVersions,
+  approvalRuleVersions: () => approvalRuleVersions,
 };
+
+const BAND_TEXT = languageRequestPurchases.requestPurchase.form.prototype.parameters;
+const GOV = languageGovernance.history;
+
+/** Texto de uma faixa, como a tela mostra ("Até R$ X", "De R$ X a R$ Y", "Acima de R$ X"). */
+function bandText(range: { from: number | null; to: number | null }): string {
+  if (range.from === null && range.to === null) return BAND_TEXT.anyValue;
+  if (range.from === null) return BAND_TEXT.upTo.replace('{value}', formatCurrencyBRL(range.to ?? 0));
+  if (range.to === null) return BAND_TEXT.above.replace('{value}', formatCurrencyBRL(range.from));
+  return BAND_TEXT.between.replace('{from}', formatCurrencyBRL(range.from)).replace('{to}', formatCurrencyBRL(range.to));
+}
+
+/** As faixas de cotação em uma linha legível (o valor do campo no histórico). */
+export const quoteBandsText = (bands: QuoteBand[]): string =>
+  bands.map((band, index) => `${bandText(bandRange(bands, index))}: ${band.min_quotes ?? 0}`).join(' · ');
+
+/** A alçada de um tipo em uma linha legível: faixa, aprovadores e quantos precisam aprovar. */
+export const approvalRuleText = (rule: ApprovalRule): string =>
+  rule.tiers
+    .map(
+      (tier, index) =>
+        `${bandText(bandRange(rule.tiers, index))}: ${tier.approver_uuids.map(personName).join(', ')} (${tier.required ?? 0})`
+    )
+    .join(' · ');
+
+/** Um campo por tipo de operação (`rule.<uuid do tipo>`). */
+const approvalRulesRecord = (rules: ApprovalRule[]): Record<string, string> =>
+  Object.fromEntries(rules.map((rule) => [`rule.${rule.operation_type_uuid}`, approvalRuleText(rule)]));
+
+/** Registros do histórico (um só por parametrização). */
+export const QUOTE_BANDS_RECORD = { uuid: 'quote-bands', label: 'Faixas de cotação' };
+export const APPROVAL_RULES_RECORD = { uuid: 'approval-rules', label: 'Alçadas de aprovação' };
+
+// A semente do histórico: a dupla aprovação da faixa de cima de insumos (28/11), com o retrato da versão
+// inteira antes e depois (restaurar a versão 0 volta a 1 aprovação).
+{
+  const before = approvalRuleVersions[0].value;
+  const after = approvalRuleVersions[1].value;
+  const beforeRecord = approvalRulesRecord(before);
+  const afterRecord = approvalRulesRecord(after);
+  const [seeded] = seedDemoChanges([
+    {
+      area: 'approval_tier',
+      record_uuid: APPROVAL_RULES_RECORD.uuid,
+      record_label: APPROVAL_RULES_RECORD.label,
+      changes: Object.keys(afterRecord)
+        .filter((field) => beforeRecord[field] !== afterRecord[field])
+        .map((field) => ({ field, before: beforeRecord[field] ?? null, after: afterRecord[field] })),
+      author: { uuid: MARINA.uuid, name: MARINA.name },
+      at: TIERS_CHANGE.at,
+      effective_from: TIERS_CHANGE.effective_from,
+      reason: 'Compras grandes de insumos passam a ter duas aprovações (decisão da diretoria).',
+    },
+  ]);
+  rememberDemoSnapshot(seeded.uuid, before, after);
+}
+
+interface VersionMeta {
+  reason?: string | null;
+  effective_from?: string | null;
+  author?: ChangeAuthor;
+  restored_version?: number | null;
+}
+
+type SaveResult<T> = { value: T; entry: ChangeLogEntry | null } | { error: string };
+
+/**
+ * Grava uma versão nova das faixas de cotação. Com o protótipo fiscal: entra no histórico (a mesma
+ * conferência: nada mudou, vigência no passado) e vale a partir da data; sem ele, vale na hora.
+ */
+function saveQuoteBandVersion(bands: QuoteBand[], meta: VersionMeta = {}): SaveResult<QuoteBand[]> {
+  const at = new Date().toISOString();
+  if (!FISCAL_PROTOTYPE) {
+    quoteBandVersions = addVersion(quoteBandVersions, { effective_from: todayYmd(), at, value: bands });
+    return { value: bands, entry: null };
+  }
+  const effectiveFrom = meta.effective_from || todayYmd();
+  const before = (versionInForce(quoteBandVersions, effectiveFrom) ?? quoteBandVersions[0]).value;
+  const result = recordDemoChange({
+    area: 'purchase_parameters',
+    record_uuid: QUOTE_BANDS_RECORD.uuid,
+    record_label: QUOTE_BANDS_RECORD.label,
+    before: { bands: quoteBandsText(before) },
+    after: { bands: quoteBandsText(bands) },
+    reason: meta.reason ?? null,
+    effective_from: effectiveFrom,
+    author: meta.author ?? demoChangeAuthor(),
+    restored_version: meta.restored_version ?? null,
+  });
+  if ('error' in result) return result;
+  rememberDemoSnapshot(result.entry.uuid, before, bands);
+  quoteBandVersions = addVersion(quoteBandVersions, { effective_from: result.entry.effective_from, at: result.entry.at, value: bands });
+  return { value: bands, entry: result.entry };
+}
+
+/** Alçadas lidas do pedido: só pessoas do cadastro de Aprovadores, níveis na ordem. */
+function rulesFrom(list: unknown): ApprovalRule[] {
+  const registered = new Set(approvers.map((a) => a.user_uuid));
+  return (Array.isArray(list) ? list : []).map((rule: Record<string, any>) => ({
+    operation_type_uuid: String(rule.operation_type_uuid ?? ''),
+    tiers: normalizeBands(
+      (Array.isArray(rule.tiers) ? rule.tiers : []).map((tier: Record<string, any>) => ({
+        up_to: num(tier.up_to),
+        required: num(tier.required),
+        // 02/12: só pessoas do cadastro de Aprovadores.
+        approver_uuids: (Array.isArray(tier.approver_uuids) ? tier.approver_uuids : [])
+          .map(String)
+          .filter((uuid: string) => registered.has(uuid)),
+      }))
+    ),
+  }));
+}
+
+/** A recusa das alçadas (a mesma da tela), ou `null`. */
+function approvalRulesProblem(rules: ApprovalRule[]): string | null {
+  if (validateApprovalRules(rules)) return 'Alçadas de aprovação inválidas.';
+  // 02/12 (regra vigente): na dupla aprovação, todo aprovador da faixa precisa de encarregado.
+  const missing = tiersMissingSupervisor(rules, approvers);
+  if (missing.length) {
+    return `${personName(missing[0].user_uuid)} precisa de um encarregado vinculado: esta faixa exige dupla aprovação.`;
+  }
+  return null;
+}
+
+/** Grava uma versão nova das alçadas (como `saveQuoteBandVersion`). */
+function saveApprovalRuleVersion(rules: ApprovalRule[], meta: VersionMeta = {}): SaveResult<ApprovalRule[]> {
+  const problem = approvalRulesProblem(rules);
+  if (problem) return { error: problem };
+  const at = new Date().toISOString();
+  if (!FISCAL_PROTOTYPE) {
+    approvalRuleVersions = addVersion(approvalRuleVersions, { effective_from: todayYmd(), at, value: rules });
+    return { value: rules, entry: null };
+  }
+  const effectiveFrom = meta.effective_from || todayYmd();
+  const before = (versionInForce(approvalRuleVersions, effectiveFrom) ?? approvalRuleVersions[0]).value;
+  const beforeRecord = approvalRulesRecord(before);
+  const afterRecord = approvalRulesRecord(rules);
+  const result = recordDemoChange({
+    area: 'approval_tier',
+    record_uuid: APPROVAL_RULES_RECORD.uuid,
+    record_label: APPROVAL_RULES_RECORD.label,
+    before: beforeRecord,
+    after: afterRecord,
+    fields: [...new Set([...Object.keys(beforeRecord), ...Object.keys(afterRecord)])],
+    reason: meta.reason ?? null,
+    effective_from: effectiveFrom,
+    author: meta.author ?? demoChangeAuthor(),
+    restored_version: meta.restored_version ?? null,
+  });
+  if ('error' in result) return result;
+  rememberDemoSnapshot(result.entry.uuid, before, rules);
+  approvalRuleVersions = addVersion(approvalRuleVersions, {
+    effective_from: result.entry.effective_from,
+    at: result.entry.at,
+    value: rules,
+  });
+  return { value: rules, entry: result.entry };
+}
+
+if (FISCAL_PROTOTYPE) {
+  // Restaurar pelo histórico (ESP-04, regra 6): uma versão nova com o conteúdo inteiro daquela versão.
+  registerDemoRestorer('purchase_parameters', ({ versions, plan, reason, effective_from, author }) => {
+    const value = demoSnapshotOfVersion<QuoteBand[]>(versions, plan.version);
+    if (!value) return { error: GOV.errors.restoreSnapshot };
+    const result = saveQuoteBandVersion(value, { reason, effective_from, author, restored_version: plan.version });
+    return 'error' in result ? result : { entry: result.entry as ChangeLogEntry };
+  });
+  registerDemoRestorer('approval_tier', ({ versions, plan, reason, effective_from, author }) => {
+    const value = demoSnapshotOfVersion<ApprovalRule[]>(versions, plan.version);
+    if (!value) return { error: GOV.errors.restoreSnapshot };
+    // Só quem ainda está no cadastro de Aprovadores (a recusa é a mesma da tela).
+    const result = saveApprovalRuleVersion(rulesFrom(value), { reason, effective_from, author, restored_version: plan.version });
+    return 'error' in result ? result : { entry: result.entry as ChangeLogEntry };
+  });
+}
+
+/** Em vigor desde e versões agendadas (a mais próxima primeiro), sem o conteúdo. */
+function scheduleOf<T>(versions: EffectiveVersion<T>[]) {
+  const today = todayYmd();
+  return {
+    in_force_from: versionInForce(versions, today)?.effective_from ?? null,
+    scheduled: scheduledVersions(versions, today).map((v) => ({ effective_from: v.effective_from, at: v.at })),
+  };
+}
+
+/** Volta as faixas e as alçadas ao começo (testes). */
+export function resetPurchaseParametersVersions(): void {
+  quoteBandVersions = [{ ...FIRST_VERSION, value: INITIAL_QUOTE_BANDS }];
+  approvalRuleVersions = [
+    { ...FIRST_VERSION, value: approvalRulesWith(1) },
+    { ...TIERS_CHANGE, value: approvalRulesWith(2) },
+  ];
+}
 
 const parseBody = (body: unknown): Record<string, any> => {
   if (typeof body === 'string') {
@@ -340,8 +585,10 @@ const approverRoutes: MockRoute[] = [
       if (!approvers.some((a) => a.user_uuid === match[1])) {
         return { status: 404, body: null, asError: true, message: 'Aprovador não encontrado.' };
       }
-      // Quem está em alguma alçada não sai: tire das alçadas antes (ou desative).
-      if (approvalRules.some((rule) => rule.tiers.some((tier) => tier.approver_uuids.includes(match[1])))) {
+      // Quem está em alguma alçada não sai: tire das alçadas antes (ou desative). F10: vale também para a
+      // versão agendada (a que ainda vai valer).
+      const current = [purchaseParameters.approvalRules(), ...scheduledVersions(approvalRuleVersions, todayYmd()).map((v) => v.value)];
+      if (current.some((rules) => rules.some((rule) => rule.tiers.some((tier) => tier.approver_uuids.includes(match[1]))))) {
         return invalid('Este aprovador está em alçadas de aprovação: tire-o das alçadas antes de excluir, ou desative.');
       }
       approvers = approvers.filter((a) => a.user_uuid !== match[1]);
@@ -352,10 +599,29 @@ const approverRoutes: MockRoute[] = [
 
 /**
  * Rotas das parametrizações. `onProfileChange`: a Cotação aplica o perfil novo ao que está pendente
- * ("o que está pendente segue no fluxo novo", premissa P6-2).
+ * ("o que está pendente segue no fluxo novo", premissa P6-2). `awaitingApproval` (F10): quantas compras
+ * aguardam aprovação agora (seguem com a alçada de quando foram enviadas).
  */
-export function purchaseParametersRoutes(onProfileChange: (profile: PurchaseOrderFlowProfile) => void): MockRoute[] {
+export function purchaseParametersRoutes(
+  onProfileChange: (profile: PurchaseOrderFlowProfile) => void,
+  awaitingApproval: () => number = () => 0
+): MockRoute[] {
   return [
+    ...(FISCAL_PROTOTYPE
+      ? [
+          {
+            method: 'get',
+            pattern: /^\/prototype\/purchase-parameters\/schedule$/,
+            handler: () => ({
+              body: {
+                quote_bands: scheduleOf(quoteBandVersions),
+                approval_rules: scheduleOf(approvalRuleVersions),
+                awaiting_approval: awaitingApproval(),
+              },
+            }),
+          } satisfies MockRoute,
+        ]
+      : []),
     {
       method: 'get',
       pattern: /^\/prototype\/purchase-parameters\/flow$/,
@@ -384,7 +650,7 @@ export function purchaseParametersRoutes(onProfileChange: (profile: PurchaseOrde
     {
       method: 'get',
       pattern: /^\/prototype\/purchase-parameters\/quote-bands$/,
-      handler: () => ({ body: quoteBands }),
+      handler: () => ({ body: purchaseParameters.quoteBands() }),
     },
     {
       method: 'put',
@@ -398,44 +664,29 @@ export function purchaseParametersRoutes(onProfileChange: (profile: PurchaseOrde
           }))
         );
         if (validateQuoteBands(bands)) return invalid('Faixas de cotação inválidas.');
-        quoteBands = bands;
-        return { body: quoteBands };
+        // F10: motivo (opcional) e "vale a partir de" (padrão hoje); devolve as faixas em vigor hoje.
+        const result = saveQuoteBandVersion(bands, { reason: input.reason ?? null, effective_from: input.effective_from ?? null });
+        if ('error' in result) return invalid(result.error);
+        return { body: purchaseParameters.quoteBands() };
       },
     },
     {
       method: 'get',
       pattern: /^\/prototype\/purchase-parameters\/approval-rules$/,
-      handler: () => ({ body: approvalRules }),
+      handler: () => ({ body: purchaseParameters.approvalRules() }),
     },
     {
       method: 'put',
       pattern: /^\/prototype\/purchase-parameters\/approval-rules$/,
       handler: ({ body }) => {
         const input = parseBody(body);
-        const registered = new Set(approvers.map((a) => a.user_uuid));
-        const rules: ApprovalRule[] = (Array.isArray(input.rules) ? input.rules : []).map((rule: Record<string, any>) => ({
-          operation_type_uuid: String(rule.operation_type_uuid ?? ''),
-          tiers: normalizeBands(
-            (Array.isArray(rule.tiers) ? rule.tiers : []).map((tier: Record<string, any>) => ({
-              up_to: num(tier.up_to),
-              required: num(tier.required),
-              // 02/12: só pessoas do cadastro de Aprovadores.
-              approver_uuids: (Array.isArray(tier.approver_uuids) ? tier.approver_uuids : [])
-                .map(String)
-                .filter((uuid: string) => registered.has(uuid)),
-            }))
-          ),
-        }));
-        if (validateApprovalRules(rules)) return invalid('Alçadas de aprovação inválidas.');
-        // 02/12 (regra vigente): na dupla aprovação, todo aprovador da faixa precisa de encarregado.
-        const missing = tiersMissingSupervisor(rules, approvers);
-        if (missing.length) {
-          return invalid(
-            `${personName(missing[0].user_uuid)} precisa de um encarregado vinculado: esta faixa exige dupla aprovação.`
-          );
-        }
-        approvalRules = rules;
-        return { body: approvalRules };
+        // F10: motivo (opcional) e "vale a partir de" (padrão hoje); devolve as alçadas em vigor hoje.
+        const result = saveApprovalRuleVersion(rulesFrom(input.rules), {
+          reason: input.reason ?? null,
+          effective_from: input.effective_from ?? null,
+        });
+        if ('error' in result) return invalid(result.error);
+        return { body: purchaseParameters.approvalRules() };
       },
     },
     ...approverRoutes,

@@ -1,15 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  addVersion,
+  canEditArea,
   type ChangeLogEntry,
   changeProblemMessage,
+  compareVersions,
+  DEFAULT_CHANGE_LOG_SETTINGS,
   diffFields,
   effectiveFromProblem,
   filterChangeLog,
   hasChangeProblems,
   reasonRequired,
+  recordVersions,
+  restorePlan,
+  reviewProblem,
+  scheduledVersions,
+  secondCheckApplies,
+  toCsv,
   validateChange,
   valueOn,
+  versionInForce,
 } from './changeLogRules';
 
 const entry = (over: Partial<ChangeLogEntry>): ChangeLogEntry => ({
@@ -128,5 +139,93 @@ describe('filterChangeLog', () => {
     expect(filterChangeLog(entries, { author: 'sergio' }).map((e) => e.uuid)).toEqual(['2']);
     expect(filterChangeLog(entries, { from: '2026-12-01', to: '2026-12-01' }).map((e) => e.uuid)).toEqual(['2']);
     expect(filterChangeLog(entries).map((e) => e.uuid)).toEqual(['3', '2', '1']);
+  });
+});
+
+// ---- Onda F10 (03/12/2026) -----------------------------------------------------------------------------------
+
+describe('segunda checagem (ESP-04, regra 7; D-08 alternativa a)', () => {
+  it('vem desligada e só vale para parâmetro fiscal', () => {
+    expect(DEFAULT_CHANGE_LOG_SETTINGS.second_check).toBe(false);
+    expect(secondCheckApplies(DEFAULT_CHANGE_LOG_SETTINGS, 'operation')).toBe(false);
+    expect(secondCheckApplies({ second_check: true }, 'operation')).toBe(true);
+    expect(secondCheckApplies({ second_check: true }, 'approval_tier')).toBe(false);
+  });
+
+  it('quem alterou não aprova a própria mudança; sem a permissão de editar, também não', () => {
+    const change = { area: 'operation' as const, author: { uuid: 'u-helena', name: 'Helena Prado' } };
+    expect(reviewProblem(change, { uuid: 'u-helena', permissions: ['natop_edit'] })).toBe('own');
+    expect(reviewProblem(change, { uuid: 'u-renata', permissions: ['natop_view'] })).toBe('permission');
+    expect(reviewProblem(change, { uuid: 'u-renata', permissions: ['natop_edit'] })).toBeNull();
+    expect(canEditArea(['tenant-parameters_edit'], 'approval_tier')).toBe(true);
+  });
+});
+
+describe('versões, comparar e restaurar (ESP-04, regra 6 e aceite 5)', () => {
+  const first = entry({
+    uuid: 'a',
+    at: '2026-11-18T10:00:00.000Z',
+    changes: [{ field: 'description', before: null, after: 'Texto 1' }],
+  });
+  const second = entry({
+    uuid: 'b',
+    at: '2026-11-25T10:00:00.000Z',
+    changes: [
+      { field: 'description', before: 'Texto 1', after: 'Texto 2' },
+      { field: 'requires_purchase_order', before: 'Não', after: 'Sim' },
+    ],
+  });
+
+  it('monta a versão 0 (antes de tudo) e uma por gravação, na ordem da gravação', () => {
+    const versions = recordVersions([second, first]);
+    expect(versions.map((v) => v.number)).toEqual([0, 1, 2]);
+    expect(versions[0].values).toEqual({ description: null, requires_purchase_order: 'Não' });
+    expect(versions[1].values).toEqual({ description: 'Texto 1', requires_purchase_order: 'Não' });
+    expect(versions[2].values).toEqual({ description: 'Texto 2', requires_purchase_order: 'Sim' });
+  });
+
+  it('compara duas versões campo a campo', () => {
+    const [v0, , v2] = recordVersions([first, second]);
+    expect(compareVersions(v0, v2)).toEqual([
+      { field: 'description', before: null, after: 'Texto 2' },
+      { field: 'requires_purchase_order', before: 'Não', after: 'Sim' },
+    ]);
+  });
+
+  it('restaurar a versão anterior grava do atual para o antigo; a versão atual não tem o que restaurar', () => {
+    const versions = recordVersions([first, second]);
+    expect(restorePlan(versions, 1)?.changes).toEqual([
+      { field: 'description', before: 'Texto 2', after: 'Texto 1' },
+      { field: 'requires_purchase_order', before: 'Sim', after: 'Não' },
+    ]);
+    expect(restorePlan(versions, 2)?.changes).toEqual([]);
+    expect(restorePlan(versions, 9)).toBeNull();
+  });
+});
+
+describe('exportar (T-21)', () => {
+  it('separa por ponto e vírgula e põe aspas quando o texto pede', () => {
+    expect(toCsv([['Campo', 'Motivo'], ['Descrição', 'Pedido do "contador"; urgente'], ['Nome', null]])).toBe(
+      'Campo;Motivo\r\nDescrição;"Pedido do ""contador""; urgente"\r\nNome;'
+    );
+  });
+});
+
+describe('vigência de uma configuração inteira (C-15; ESP-24, regra 8)', () => {
+  const v = (effective_from: string, at: string, value: string) => ({ effective_from, at, value });
+
+  it('a data escolhe a versão; o que valia antes continua até a nova data', () => {
+    const versions = [v('2026-01-01', '2026-01-01T00:00:00.000Z', 'A'), v('2026-12-15', '2026-12-03T10:00:00.000Z', 'B')];
+    expect(versionInForce(versions, '2026-12-03')?.value).toBe('A');
+    expect(versionInForce(versions, '2026-12-15')?.value).toBe('B');
+    expect(versionInForce(versions, '2025-12-31')).toBeNull();
+    expect(scheduledVersions(versions, '2026-12-03').map((x) => x.value)).toEqual(['B']);
+  });
+
+  it('a versão nova substitui as agendadas para a mesma data ou depois, sem mexer no passado', () => {
+    const versions = [v('2026-01-01', '2026-01-01T00:00:00.000Z', 'A'), v('2026-12-15', '2026-12-03T10:00:00.000Z', 'B')];
+    const next = addVersion(versions, v('2026-12-10', '2026-12-03T11:00:00.000Z', 'C'));
+    expect(next.map((x) => x.value)).toEqual(['A', 'C']);
+    expect(versionInForce(next, '2026-12-09')?.value).toBe('A');
   });
 });

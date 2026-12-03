@@ -152,4 +152,46 @@ describe('Gravação de configuração (C-03 + C-15 + motivo)', () => {
     const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     expect(onConfirm.mock.calls[0][0]).toEqual({ reason: null, effective_from: ymd });
   });
+
+  it('sem vigência (perfis de acesso, F10), não mostra "Vale a partir de" e grava para hoje', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(null);
+    wrap(
+      <ChangeSaveDialog
+        isOpen
+        onClose={() => undefined}
+        area="profile"
+        title="Salvar o perfil"
+        confirmLabel="Salvar"
+        cancelLabel="Cancelar"
+        impact={[]}
+        effectiveDate={false}
+        onConfirm={onConfirm}
+      />
+    );
+    expect(await screen.findByText('Sem documentos afetados')).toBeTruthy();
+    expect(screen.queryByText('Vale a partir de')).toBeNull();
+    fireEvent.click(screen.getByText('Salvar'));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+    expect(onConfirm.mock.calls[0][0].reason).toBeNull();
+  });
+
+  it('faixas e alçadas de compra (F10): a dica da vigência e a linha final do impacto não falam de notas', async () => {
+    wrap(
+      <ChangeSaveDialog
+        isOpen
+        onClose={() => undefined}
+        area="approval_tier"
+        title="Salvar as alçadas"
+        confirmLabel="Salvar"
+        cancelLabel="Cancelar"
+        impact={[{ key: 'awaiting', label: '1 compra aguardando aprovação', count: 1 }]}
+        effectiveHint="Vale para as compras enviadas a partir desta data."
+        impactFootnote={null}
+        onConfirm={vi.fn().mockResolvedValue(null)}
+      />
+    );
+    expect(await screen.findByText('1 compra aguardando aprovação')).toBeTruthy();
+    expect(screen.queryByText('Notas já emitidas não mudam.')).toBeNull();
+    expect(screen.getByLabelText('Vale para as compras enviadas a partir desta data.')).toBeTruthy();
+  });
 });

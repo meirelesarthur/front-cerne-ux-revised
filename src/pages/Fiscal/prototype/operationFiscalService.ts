@@ -21,6 +21,7 @@ import type {
 } from '@/pages/CadastrosBase/OperacoesFiscais/operationFiscalRules';
 import type { OperationDirection } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import type { OperationTypeLinkView, OperationTypeOption } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+import type { ChangeLogEntry } from '@/utils/changeLogRules';
 import type { CfopScenario } from '@/utils/cfopScenario';
 import type { FiscalScope, TaxRegime } from '@/utils/fiscalCodeRules';
 import type { ResolvedTaxField, TaxField, TaxValues } from '@/utils/taxPrecedence';
@@ -134,6 +135,11 @@ export interface OperationFiscalDetail {
   missing: OperationMissing[];
   similar: Ref[];
   unsupported: UnsupportedReason | null;
+  /**
+   * Onda F10 (03/12/2026): só na resposta do Salvar com "Exigir segunda checagem" ligada — a alteração que ficou
+   * aguardando aprovação (a Operação devolvida continua como estava).
+   */
+  pending_change?: ChangeLogEntry | null;
 }
 
 /** O que a tela edita (o simulador confere e recusa com a mesma frase). */

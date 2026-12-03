@@ -9,8 +9,18 @@
 //   - registro com `tenant` só aparece para aquele contratante; registro sem `tenant` é de Santa Rita. As listas
 //     filtram; a busca por uuid continua valendo para todos (as notas antigas continuam legíveis);
 //   - quem está usando (nome e papel), para "começado por" e para a permissão de "não se aplica" no simulador.
+//     Onda F10 (03/12/2026): também o uuid e as permissões do login (`currentDemoActor`), do mesmo jeito que o
+//     login de demonstração calcula (`services/v2/Auth/dev-demo-profiles.ts`): avisos do sino, segunda checagem
+//     e perfis recusam aqui o mesmo que a tela.
 // Pessoas e documentos fictícios (dígito válido, inventados).
 // -----------------------------------------------------------------------------
+
+import permissionsCatalog from '@/config/v2/permissionsCatalog.json';
+import {
+  type DemoProfileKey,
+  demoProfileByKey,
+  permissionsForProfile,
+} from '@/services/v2/Auth/dev-demo-profiles';
 
 /** A chave do contratante de demonstração (a mesma do plano de contas, F3). */
 export const DEMO_TENANT_STORAGE_KEY = 'dev-demo-tenant';
@@ -60,24 +70,59 @@ export function demoTenantTag(): { tenant?: string } {
 /** A chave do perfil do login de demonstração (`dev-auth-bypass.ts`). */
 const PROFILE_KEY = 'dev-auth-demo-profile';
 
-const PROFILE_USERS: Record<string, { name: string; role: string }> = {
-  responsavel_fiscal: { name: 'Helena Prado', role: 'Responsável fiscal' },
-  faturista: { name: 'Caio Nunes', role: 'Faturista' },
-  contador: { name: 'Sérgio Bastos', role: 'Contador' },
-  gestor_plataforma: { name: 'Renata Lobo', role: 'Gestor_Plataf' },
-  implantacao: { name: DEMO_NEW_TENANT_HOLDER.name, role: 'Administrador' },
+/** O sufixo do uuid de cada perfil (o mesmo de `dev-auth-bypass.ts`). */
+const PROFILE_UUID_SUFFIX: Record<DemoProfileKey, string> = {
+  responsavel_fiscal: 'a1',
+  faturista: 'b1',
+  contador: 'c1',
+  gestor_plataforma: 'd1',
+  implantacao: 'e1',
+  gerente: 'f1',
 };
 
-/** Quem está usando (o perfil do login de demonstração; outro e-mail = o usuário de dev, administrador). */
-export function currentDemoUser(): { name: string; is_admin: boolean } {
-  let key: string | null = null;
+/** O usuário de dev de sempre (outro e-mail no login). */
+export const DEMO_DEV_USER_UUID = '00000000-0000-4000-8000-0000000000aa';
+
+/** Quem está usando, com uuid e permissões (onda F10: avisos, segunda checagem, perfis). */
+export interface DemoActor {
+  uuid: string;
+  name: string;
+  role: string;
+  is_admin: boolean;
+  /** Logado por um perfil de demonstração (sem = o usuário de dev de sempre). */
+  profile: DemoProfileKey | null;
+  permissions: readonly string[];
+}
+
+function storedProfileKey(): string | null {
   try {
-    key = storage()?.getItem(PROFILE_KEY) ?? null;
+    return storage()?.getItem(PROFILE_KEY) ?? null;
   } catch {
-    key = null;
+    return null;
   }
-  const profile = key ? PROFILE_USERS[key] : undefined;
-  if (profile) return { name: profile.name, is_admin: profile.role === 'Administrador' };
+}
+
+/** O uuid do usuário de um perfil de demonstração (o mesmo do login). */
+export function demoProfileUuid(key: DemoProfileKey): string {
+  return (
+    demoProfileByKey(key)?.uuid ?? `00000000-0000-4000-8000-0000000000${PROFILE_UUID_SUFFIX[key]}`
+  );
+}
+
+/** Quem está usando: o perfil do login de demonstração; outro e-mail = o usuário de dev, com todas as permissões. */
+export function currentDemoActor(): DemoActor {
+  const catalog = permissionsCatalog as string[];
+  const profile = demoProfileByKey(storedProfileKey());
+  if (profile) {
+    return {
+      uuid: demoProfileUuid(profile.key),
+      name: profile.name,
+      role: profile.role,
+      is_admin: profile.role === 'Administrador',
+      profile: profile.key,
+      permissions: permissionsForProfile(profile.key, catalog),
+    };
+  }
   let roles = ['Administrador'];
   try {
     const raw = storage()?.getItem('dev-auth-roles');
@@ -85,5 +130,18 @@ export function currentDemoUser(): { name: string; is_admin: boolean } {
   } catch {
     // sem localStorage: o padrão
   }
-  return { name: 'Usuário UX (dev)', is_admin: roles.includes('Administrador') };
+  return {
+    uuid: DEMO_DEV_USER_UUID,
+    name: 'Usuário UX (dev)',
+    role: roles[0] ?? 'Administrador',
+    is_admin: roles.includes('Administrador'),
+    profile: null,
+    permissions: catalog,
+  };
+}
+
+/** Quem está usando (o perfil do login de demonstração; outro e-mail = o usuário de dev, administrador). */
+export function currentDemoUser(): { name: string; is_admin: boolean } {
+  const actor = currentDemoActor();
+  return { name: actor.name, is_admin: actor.is_admin };
 }

@@ -819,6 +819,17 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
       : text.rejection.support
     : null;
 
+  // Onda F10 (03/12/2026; ESP-27, aceite 1): o aviso do sino abre a nota no campo a corrigir (`?campo=rejeicao`), uma
+  // vez: o item do produto sem o dado ou o destinatário; na Operação, o aviso da rejeição já leva a ela.
+  const focusRejection = useRef(searchParams.get('campo') === 'rejeicao');
+  useEffect(() => {
+    if (!focusRejection.current || !rejectionTarget || !editable) return;
+    focusRejection.current = false;
+    if (rejectionTarget.kind === 'product') goTo(`nfe-item-${rejectionTarget.item_key}`);
+    else if (rejectionTarget.kind === 'field') goTo('nfe-field-recipient');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rejectionTarget, editable]);
+
   const unavailable = detail?.status === 'draft' ? detail.unavailable : null;
   const authorization = detail?.authorization ?? null;
   const emitPhase: NfeEmitPhase =
