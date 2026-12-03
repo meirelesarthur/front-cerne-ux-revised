@@ -12,7 +12,8 @@
 //     um aviso com link; não bloqueia;
 //   - "Categoria financeira padrão" (opcional; só compra que gera financeiro) e "Exige ordem de compra na
 //     entrada" (só tipos de entrada de compra);
-//   - quadro "O que esta operação faz" (a regra do tipo, só leitura) e "Dados fiscais" (frase, sem campos).
+//   - quadro "O que esta operação faz" (a regra do tipo, só leitura). ~~"Dados fiscais" (frase, sem
+//     campos)~~ saiu em 02/12/2026 (alta fidelidade: nada de "chega depois" na tela).
 // -----------------------------------------------------------------------------
 
 import { useEffect } from 'react';
@@ -314,7 +315,7 @@ export default function CreateOrUpdateOperacao() {
 
         <Flex direction="column" mt={6}>
           {(showCategory || showRequiresOrder) && (
-            <FormSection title={form.sections.defaults} subtitle={form.sections.defaultsHint}>
+            <FormSection title={form.sections.defaults} hint={form.sections.defaultsHint}>
               <SimpleGrid columns={columnsForm.twoColumns} gap={6} alignItems="end">
                 {showCategory && (
                   <Select
@@ -349,10 +350,8 @@ export default function CreateOrUpdateOperacao() {
               <Text color="fg.muted">{form.sections.summaryEmpty}</Text>
             )}
           </FormSection>
-
-          <FormSection title={form.sections.fiscal}>
-            <Text color="fg.muted">{form.sections.fiscalText}</Text>
-          </FormSection>
+          {/* 02/12 (alta fidelidade): ~~seção "Dados fiscais" ("Chegam com a reestruturação fiscal…")~~ — os
+              campos fiscais entram na tela quando existirem. */}
         </Flex>
       </Form>
     </FormContainer>

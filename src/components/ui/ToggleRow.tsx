@@ -7,9 +7,8 @@ import type { ReactNode } from 'react';
 
 import { Box, Flex } from '@chakra-ui/react';
 
-import { Tooltip } from '../TooLtip';
+import { HintIcon } from './HintIcon';
 import { Switch } from './switch';
-import { Icon } from './Icon';
 
 export interface ToggleRowProps {
   label: string;
@@ -42,13 +41,7 @@ export function ToggleRow({ label, checked, onChange, hint, disabled, children }
       <Switch checked={checked} onCheckedChange={(details: { checked: boolean }) => onChange(details.checked)} disabled={disabled}>
         {label}
       </Switch>
-      {hint && (
-        <Tooltip label={hint}>
-          <Box as="span" display="flex" color="fg.muted" aria-label={hint}>
-            <Icon name="info" size={12} />
-          </Box>
-        </Tooltip>
-      )}
+      {hint && <HintIcon label={hint} />}
       {children && (
         <Box ml="auto" flexShrink={0}>
           {children}

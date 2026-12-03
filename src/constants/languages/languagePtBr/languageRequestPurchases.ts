@@ -132,7 +132,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           confirm: 'Alterar previsão',
           cancel: 'Cancelar',
           toastTitle: 'Previsão alterada',
-          toastDescription: 'Protótipo: a mudança fica só nesta tela e iria para o histórico.',
         },
         delivery: {
           tab: 'Entrega',
@@ -171,8 +170,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         // Reunião de 01/12/2026 (Onda 4): a Cotação como entidade e tela própria.
         quotationEntity: {
           listTitle: 'Cotações',
-          listSubtitle:
-            'Pedidos na etapa Cotação: o mesmo código da solicitação (ou direto, sem solicitação). Ao finalizar, o pedido segue para Ordem de compra.',
+          // 02/12/2026 (alta fidelidade): textos de tela curtos; a regra fica nos docs e nos hints.
+          listSubtitle: 'Pedidos de preço aos fornecedores, da solicitação ou diretos.',
           newButton: 'Nova cotação',
           viewsAriaLabel: 'Visões das cotações',
           views: { andamento: 'Em andamento', canceladas: 'Canceladas', todas: 'Todas' },
@@ -202,8 +201,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           direct: 'Direta',
           answeredOf: '{answered} de {invited}',
           detailTitle: 'Cotação',
-          detailSubtitle:
-            'Pedido de preço aos fornecedores. Ao finalizar, o pedido segue para Ordem de compra; com mais de um fornecedor, os outros viram pedidos-filho.',
+          detailSubtitle: 'Pedido de preço aos fornecedores.',
           back: 'Voltar',
           generalTitle: 'Dados da cotação',
           farm: 'Fazenda',
@@ -224,8 +222,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           quantity: 'Qtde',
           suppliersTitle: 'Fornecedores e respostas',
           ordersTitle: 'Ordens de compra geradas',
-          noOrders:
-            'A cotação ainda não virou ordem de compra. Ao finalizar, o pedido segue para Ordem de compra com o fornecedor de maior valor; cada outro fornecedor vira um pedido-filho (ex.: 0022-2).',
+          noOrders: 'A cotação ainda não gerou ordens de compra.',
           orderProvider: 'Fornecedor',
           orderStatus: 'Situação',
           orderItems: 'Itens',
@@ -238,7 +235,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishButton: 'Finalizar e gerar ordens',
           finishTitle: 'Finalizar e gerar ordens',
           finishDescription:
-            'Escolha o fornecedor de cada item. A sugestão é o menor preço cotado. O pedido vira a ordem do fornecedor de maior valor (mesmo código) e cada outro fornecedor vira um pedido-filho, sempre com o preço cotado.',
+            'Escolha o fornecedor de cada item; a sugestão é o menor preço cotado. Cada fornecedor gera uma ordem de compra, com o preço cotado.',
           finishSupplier: 'Fornecedor',
           finishPrice: '{price}/un.',
           finishNoOne: 'Ninguém cotou este item',
@@ -253,11 +250,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             notQuoted: 'Um fornecedor escolhido não cotou o item.',
           },
           newTitle: 'Nova cotação',
-          newSubtitle: 'Cotação direta, sem solicitação: os itens, a operação e os fornecedores convidados.',
+          newSubtitle: 'Cotação direta, sem solicitação.',
           description: 'Descrição',
           descriptionPlaceholder: 'O que está sendo cotado',
           suppliers: 'Fornecedores convidados',
-          suppliersHint: 'Marque quem vai receber o pedido de preço. O envio por WhatsApp ou e-mail fica na tela da cotação.',
+          suppliersHint: 'Quem recebe o pedido de preço. O envio por WhatsApp ou e-mail fica na tela da cotação.',
           addItem: 'Adicionar item',
           removeItem: 'Remover item',
           create: 'Criar cotação',
@@ -270,10 +267,9 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           },
           acceptButton: 'Aceitar e cotar',
           acceptTitle: 'Aceitar e cotar',
-          acceptDescription:
-            'O pedido segue para a etapa Cotação com o mesmo código (sai da lista de Solicitações e aparece em Cotações), com os fornecedores marcados. A operação vem da solicitação e pode ser trocada. O envio, o mapa de cotações e as ordens ficam na tela da cotação.',
+          acceptDescription: 'O pedido segue para a etapa Cotação com o mesmo código e os fornecedores marcados.',
           acceptSimple:
-            'Perfil Simples: a cotação é automática — um fornecedor, sem link e sem mínimo, com o valor da solicitação — e o pedido segue direto para Ordem de compra.',
+            'Perfil Simples: a cotação é automática, com um fornecedor e o valor da solicitação, e o pedido segue direto para Ordem de compra.',
           acceptConfirm: 'Aceitar e cotar',
           acceptDone: 'O pedido {code} seguiu para {stage}.',
           acceptErrors: {
@@ -291,7 +287,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           addProviderLabel: 'Fornecedor',
           addProviderConfirm: 'Adicionar',
           addProviderDone: 'Fornecedor adicionado à cotação.',
-          addProviderNone: 'Todos os fornecedores de demonstração já estão na cotação.',
+          addProviderNone: 'Todos os fornecedores já estão na cotação.',
           // Onda 6 (02/12/2026): faixa de cotação, alçada e aprovação.
           finishRoutes: {
             direct: 'Perfil Simples: as ordens de compra são geradas direto, sem aprovação.',
@@ -307,7 +303,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           parametersTitle: 'Faixa de cotação e alçada',
           valueLabel: 'Valor da cotação (estimativa)',
           valueHint:
-            'Estimativa pelo melhor preço de cada item; vale o total escolhido ao finalizar — é ele que define a faixa de cotação, a alçada e a aprovação automática.',
+            'Pelo melhor preço de cada item. Ao finalizar, vale o total escolhido: ele define a faixa de cotação, a alçada e a aprovação automática.',
           quoteBandLabel: 'Faixa de cotação',
           quoteRequired: '{band}: exige {required} — {answered} respondida(s)',
           quoteNoMinimum: 'Perfil Simples: sem mínimo de cotações',
@@ -340,7 +336,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           scienceWaiting:
             'A cotação espera a ciência de um encarregado de {requester} (solicitante). Depois, segue para a alçada {type} · {band}: {required} aprovação(ões), valor {value}.',
           scienceNotApproval:
-            'A ciência não aprova: o encarregado que também é aprovador da faixa clica "Aprovar" na etapa de aprovação.',
+            'A ciência não aprova: o encarregado que também é aprovador da faixa aprova na etapa seguinte.',
           finishQuotes:
             'Faltam {missing} cotação(ões) respondida(s) para a faixa do total escolhido ({band}: exige {required}). Troque as escolhas ou aguarde mais respostas para finalizar.',
           finishChosenBand: 'Faixa de cotação do total escolhido: {band} — exige {required}, {answered} respondida(s).',
@@ -372,7 +368,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           approvalHierarchyHint:
             'Quem é encarregado de outro aprovador da faixa espera por ele. Sem vínculo entre si, qualquer um aprova.',
           approvalChainHint:
-            'Dupla aprovação: a 1ª é de um aprovador da faixa (quem é encarregado de outro aprovador da faixa espera por ele); a 2ª, do encarregado de quem aprovou primeiro, mesmo fora da faixa; e assim por diante.',
+            'A 1ª aprovação é de um aprovador da faixa; a 2ª, do encarregado de quem aprovou primeiro, mesmo fora da faixa; e assim por diante.',
           approvalTurnSupervisor: 'Agora: {n}ª aprovação, de {names} (encarregado de {of}).',
           approvalNoSupervisor:
             '{of} não tem encarregado ativo para dar a {n}ª aprovação. Vincule um em Aprovadores, na ficha do encarregado ("É encarregado de").',
@@ -381,8 +377,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         },
         purchaseOrder: {
           listTitle: 'Ordens de compra',
-          listSubtitle:
-            'Pedidos na etapa Ordem de compra, um fornecedor cada: vêm da cotação (mesmo código; os outros fornecedores viram pedidos-filho, como 0022-2) ou são avulsos.',
+          listSubtitle: 'Pedidos na etapa Ordem de compra, um fornecedor cada: da cotação ou avulsos.',
           viewsAriaLabel: 'Visões das ordens de compra',
           views: { abertas: 'Abertas', aprovacao: 'Em aprovação', recebidas: 'Recebidas', todas: 'Todas' },
           originAriaLabel: 'Origem das ordens de compra',
@@ -422,14 +417,14 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           forecastSaved: 'Previsão de entrega salva.',
           newButton: 'Nova ordem avulsa',
           newTitle: 'Nova ordem de compra avulsa',
-          newSubtitle: 'Ordem que começa sozinha, sem solicitação: um fornecedor e os itens combinados com ele.',
+          newSubtitle: 'Ordem avulsa, sem solicitação nem cotação.',
           addItem: 'Adicionar item',
           removeItem: 'Remover item',
           create: 'Criar ordem',
           created: 'Ordem {code} criada.',
           deliveryHint: 'Opcional: preencha o local para gravar a entrega combinada com o fornecedor.',
           paymentHint:
-            'Opcional: com a condição, as parcelas nascem iguais sobre o total financeiro + despesas, a partir do 1º vencimento, e podem ser ajustadas na tabela.',
+            'Opcional. Com a condição, as parcelas nascem iguais sobre o total financeiro + despesas e podem ser ajustadas na tabela.',
           installmentsCount: 'Nº de parcelas',
           firstDue: '1º vencimento',
           intervalDays: 'Dias entre parcelas',
@@ -441,8 +436,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           itemOperation: 'Operação',
           itemOperationSame: 'Mesma da ordem',
           bonusTag: 'Bonificação',
-          bonusHint:
-            'Bonificação não gera financeiro: o valor da linha é só informativo e fica fora do total e das parcelas. Cada linha tem o seu saldo.',
+          bonusHint: 'Bonificação não gera financeiro: o valor é só informativo e fica fora do total e das parcelas.',
           addBonus: 'Adicionar bonificação',
           financialTotal: 'Total financeiro',
           bonusTotal: 'Bonificação (informativo)',
@@ -450,7 +444,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           withBalance: 'Com saldo ({count})',
           noBalance: 'Sem saldo',
           installmentsTitle: 'Parcelas',
-          installmentsAuto: 'Parcelas iguais, geradas do nº de parcelas, do 1º vencimento e do intervalo. Ajuste o vencimento e o valor na própria linha.',
+          installmentsAuto: 'Parcelas iguais, geradas do nº de parcelas, do 1º vencimento e do intervalo. Ajuste o vencimento e o valor na linha.',
           installmentsEdited: 'Parcelas ajustadas à mão. Mudar o nº, o 1º vencimento ou o intervalo gera de novo.',
           installmentsEmpty: 'Informe o nº de parcelas e o 1º vencimento para gerar as parcelas.',
           recalcInstallments: 'Recalcular parcelas',
@@ -475,8 +469,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             noApprover:
               'Sem aprovadores da alçada {type} · {band} na {farm}: nenhum aprovador da faixa controla a fazenda (na dupla aprovação, com encarregado ativo). Ajuste a alçada ou os aprovadores antes de criar a ordem.',
           },
-          pathNoScience:
-            'Perfil Completo: a ordem avulsa não passa pela ciência do encarregado — a ciência vem depois da cotação, e a avulsa não tem cotação.',
+          pathNoScience: 'A ordem avulsa não passa pela ciência do encarregado: a ciência vem depois da cotação.',
           createForApproval: 'Criar e enviar para aprovação',
           createdForApproval: 'Ordem {code} criada: aguardando aprovação ({required} aprovação(ões)).',
           errors: {
@@ -567,7 +560,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         // física". ~~receipt ("Registrar recebimento", que baixava o saldo)~~.
         costApportionment: {
           title: 'Rateio do custo',
-          hint: 'Só o item sem armazém e o serviço viram custo na compra. O rateio nasce dos padrões — categoria da operação (ou do produto ou serviço) e o centro de custo padrão da fazenda da ordem — e cada linha fecha 100%.',
+          hint: 'Só o item sem armazém e o serviço viram custo na compra. O rateio vem da categoria da operação (ou do produto ou serviço) e do centro de custo da fazenda; cada linha fecha 100%.',
           noCostLines: 'Nenhum item vira custo na compra: os itens de armazém viram custo na saída do estoque.',
           item: 'Item',
           category: 'Categoria financeira',
@@ -590,8 +583,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           classifications: { custeio: 'Custeio', investimento: 'Investimento' },
           adjustedBy: 'Ajustado por {name} em {at}.',
           noCategory: 'Sem categoria padrão: o ordenador de despesas escolhe na aprovação.',
-          warehouseLine: 'O custo nasce na saída do estoque (requisição ou apontamento).',
-          purchaseLine: 'O custo nasce na compra (veja o rateio).',
+          warehouseLine: 'Custo na saída do estoque',
+          purchaseLine: 'Custo na compra',
           adjust: 'Ajustar rateio',
           adjustTitle: 'Ajustar o rateio ({name})',
           adjustDescription:
@@ -735,19 +728,15 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           names: { solicitacao: 'Solicitação', cotacao: 'Cotação', ordem: 'Ordem de compra' },
           column: 'Etapa',
           nowIn: 'Este pedido agora está em {stage}.',
-          nowInHint:
-            'Solicitação, Cotação e Ordem de compra são etapas do mesmo pedido ({code}). Aqui fica o que aconteceu nesta etapa; o andamento segue na tela de {stage}.',
           open: 'Abrir em {stage}',
           movedToast: 'O pedido {code} seguiu para {stage}.',
         },
         settings: {
           pageTitle: 'Fluxo de compra',
-          pageSubtitle:
-            'Perfil do fluxo e aprovação automática. As faixas de cotação e as alçadas de aprovação têm telas próprias.',
-          prototypeNote:
-            'Protótipo para apresentação: grava só nos dados de demonstração (recarregar a página volta ao inicial).',
+          pageSubtitle: 'Perfil do fluxo e aprovação automática.',
           flowTitle: 'Como o fluxo anda em cada perfil',
-          flowHint: 'Cada perfil mostra só as etapas por que a compra passa. A Solicitação termina ao virar cotação; a Cotação termina ao gerar as Ordens de compra (uma por fornecedor); recebimento e encerramento acontecem em cada Ordem, na tela dela.',
+          flowHint:
+            'Cada perfil mostra só as etapas por que a compra passa. Recebimento e encerramento acontecem em cada Ordem de compra.',
           flowCaption: {
             simples: 'Cotação automática e direto para a ordem',
             padrao: 'Cotação e aprovação',
@@ -761,8 +750,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             reopen: 'Reabrir: volta à etapa anterior, com justificativa.',
           },
           profileTitle: 'Perfil do fluxo',
-          profileHint:
-            'Um perfil por contratante: vale para todas as fazendas dele. Escolha quanto controle a empresa quer em cada compra.',
+          profileHint: 'Um perfil por contratante: vale para todas as fazendas dele.',
           profiles: {
             simples: 'Sem ciência e aprovação até o limite automático; a cotação é automática (um fornecedor, sem link e sem mínimo) e a ordem nasce dela. Para operações pequenas e compras do dia a dia.',
             padrao: 'Cotação conforme a faixa de valor e aprovação por alçada, sem a etapa de ciência.',
@@ -786,7 +774,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           autoWindowExample: 'Hoje entram na soma as ordens aprovadas sem aprovador de {start} até {today}.',
           whoTitle: 'Quem aprova',
           whoHint:
-            'Lido das alçadas de aprovação cadastradas, nível por nível. Acima da aprovação automática, a cotação e a ordem avulsa vão para a alçada do tipo de operação e da faixa do valor — só com os aprovadores que controlam a fazenda delas.',
+            'Vem das alçadas de aprovação: acima da aprovação automática, aprovam os aprovadores da faixa que controlam a fazenda.',
           typeColumn: 'Tipo de operação',
           levelColumn: 'Nível',
           rangeColumn: 'Valor',
@@ -796,11 +784,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           noRules: 'Nenhuma alçada de aprovação cadastrada.',
           openApprovalTiers: 'Abrir as alçadas de aprovação',
           scienceNote:
-            'Ciência do encarregado do solicitante depois da cotação. O encarregado vem do cadastro de Aprovadores ("É encarregado de"); sem encarregado, a ciência é pulada.',
+            'O encarregado vem do cadastro de Aprovadores ("É encarregado de"); sem encarregado, a ciência é pulada.',
           openApprovers: 'Abrir os aprovadores',
           save: 'Salvar',
           toastTitle: 'Fluxo de compra salvo',
-          toastDescription: 'Gravado nos dados de demonstração: vale para as cotações novas e para as pendentes.',
+          toastDescription: 'Vale para as cotações novas e para as pendentes.',
         },
         // Onda 6 (02/12/2026): Faixas de cotação e Alçadas de aprovação.
         parameters: {
@@ -820,24 +808,22 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           },
           save: 'Salvar',
           cancel: 'Cancelar',
-          saved: 'Parâmetros salvos nos dados de demonstração.',
+          saved: 'Parâmetros salvos.',
           quoteBands: {
             pageTitle: 'Faixas de cotação',
-            pageSubtitle:
-              'Quantas cotações respondidas cada faixa de valor exige. Sem o mínimo, a cotação não gera as ordens de compra.',
+            pageSubtitle: 'Quantas cotações respondidas cada faixa de valor exige.',
             bandsTitle: 'Faixas de valor',
             bandsHint:
-              'Faixas livres: cada uma vai até o limite informado, a seguinte começa onde ela termina e a última não tem teto. O valor é o da cotação (o melhor preço de cada item).',
+              'Cada faixa vai até o limite informado e a última não tem teto. Vale o valor da cotação. No perfil Simples não há mínimo.',
             band: 'Faixa {n}',
             minQuotes: 'Mínimo de cotações respondidas',
-            simpleNote: 'No perfil Simples não há mínimo: a cotação é automática (um fornecedor).',
           },
           approvalTiers: {
             pageTitle: 'Alçadas de aprovação',
             pageSubtitle: 'Por tipo de operação: as faixas de valor, quem aprova cada faixa e quantos precisam aprovar.',
             rulesTitle: 'Alçadas por tipo de operação',
             rulesHint:
-              'Acima da aprovação automática, a cotação (e a ordem avulsa) espera os aprovadores da alçada do tipo da sua operação e da faixa do valor — só os que controlam a fazenda dela. A 1ª aprovação é de um aprovador da faixa (quem é encarregado de outro aprovador da faixa espera por ele); na dupla aprovação, a 2ª é do encarregado de quem aprovou primeiro — por isso todo aprovador de faixa com 2 ou mais precisa ter encarregado.',
+              'Acima da aprovação automática, aprovam os aprovadores ativos da faixa que controlam a fazenda. Na dupla aprovação, a 2ª é do encarregado de quem aprovou primeiro.',
             addRule: 'Adicionar alçada',
             removeRule: 'Remover alçada',
             operationType: 'Tipo de operação',
@@ -847,11 +833,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             approversPlaceholder: 'Escolha quem aprova',
             required: 'Aprovadores necessários',
             requiredHint: 'A 1ª é de um aprovador da faixa; a 2ª em diante, do encarregado de quem aprovou',
-            empty:
-              'Nenhuma alçada cadastrada. Sem alçada, a cotação acima da aprovação automática não finaliza e a ordem avulsa não é criada.',
-            authorizersTitle: 'De onde vêm os aprovadores',
-            authorizersText:
-              'Os aprovadores vêm da tela Aprovadores (aqui só entram os ativos). Cada aprovador só vale nas fazendas que controla: numa cotação de outra fazenda, ele fica de fora. A ciência do encarregado do solicitante (perfil Completo) é outra etapa, antes da aprovação.',
+            empty: 'Nenhuma alçada cadastrada.',
             openAuthorizers: 'Abrir Aprovadores',
             inactiveApprover: '{name} (inativo)',
             openApproverFile: 'Abrir a ficha de {name}',
@@ -860,8 +842,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             limitTooltip: 'Deixe vazio para o nível sem limite (o de cima; só existe um).',
             addLevel: 'Adicionar',
             saveLevel: 'Salvar nível',
-            entryHint:
-              'Cadastrou, cai na tabela: os níveis se ordenam pelo valor e as faixas se recalculam. Valor que já tem nível junta os aprovadores nele, com os necessários informados agora.',
             columns: {
               level: 'Nível',
               range: 'Faixa',
@@ -907,8 +887,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           // Fusão com Autorizadores (02/12/2026): o cadastro de Aprovadores.
           approvers: {
             listTitle: 'Aprovadores',
-            listSubtitle:
-              'Quem aprova compras: as fazendas que controla, de quem é encarregado (ciência) e onde aprova, lido das alçadas.',
+            listSubtitle: 'Quem aprova compras, as fazendas que controla e de quem é encarregado.',
             newButton: 'Novo aprovador',
             searchPlaceholder: 'Buscar por pessoa ou fazenda',
             empty: 'Nenhum aprovador encontrado.',
@@ -930,11 +909,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             inactive: 'Inativo',
             newTitle: 'Novo aprovador',
             editTitle: 'Aprovador',
-            formSubtitle:
-              'A pessoa, as fazendas onde ela vale e de quem é encarregada. O valor e quantos aprovam ficam nas alçadas.',
-            movedTitle: 'O que saiu desta ficha',
-            movedNote:
-              'Alçada máxima (Até) e nível foram para Alçadas de aprovação (o valor e quem aprova cada faixa, por tipo de operação). Mínimo de cotações foi para Faixas de cotação. Autorizador condicional e regras foram substituídos pelo tipo de operação da alçada.',
+            formSubtitle: 'A pessoa, as fazendas onde ela vale e de quem é encarregada.',
             person: 'Pessoa',
             personPlaceholder: 'Escolha a pessoa',
             personHint: 'A ficha é da pessoa: depois de criada, a pessoa não muda.',
@@ -948,7 +923,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             farmsSearch: 'Buscar fazenda',
             supervisesTitle: 'É encarregado de',
             supervisesHint:
-              'As pessoas cuja solicitação ele recebe para dar ciência (perfil Completo, depois da cotação). Uma pessoa pode ter mais de um encarregado; o cadastro de Usuário mostra o mesmo vínculo em "Encarregados". Se apontar para outro aprovador, também vale nas alçadas: na dupla aprovação, é ele quem dá a 2ª aprovação depois desse aprovador (e, na mesma faixa, espera por ele).',
+              'As pessoas cuja solicitação ele recebe para dar ciência (perfil Completo). Se for outro aprovador, na dupla aprovação é ele quem dá a 2ª aprovação.',
             supervisesLabel: 'Pessoas',
             supervisesSearch: 'Buscar pessoa',
             selectedCount: 'Selecionadas',
@@ -962,7 +937,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             breaksDoubleApproval:
               'Ao salvar, {names} fica(m) sem encarregado numa faixa de dupla aprovação: não começa(m) a aprovação dessa faixa até ter um encarregado, e a tela de Alçadas passa a acusar a falta.',
             placesTitle: 'Onde aprova',
-            placesHint: 'Só leitura: as faixas das alçadas em que a pessoa aparece. Para mudar, abra as alçadas.',
+            placesHint: 'Só leitura: as faixas das alçadas em que a pessoa aparece.',
             placeLine: '{type} · {band} · {required} aprovação(ões)',
             placesEmpty: 'Esta pessoa não está em nenhuma alçada.',
             placesInactive: 'Inativo: enquanto estiver assim, não aprova em nenhuma destas faixas.',
@@ -970,7 +945,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             save: 'Salvar',
             cancel: 'Cancelar',
             delete: 'Excluir aprovador',
-            saved: 'Aprovador salvo nos dados de demonstração.',
+            saved: 'Aprovador salvo.',
             deleted: 'Aprovador excluído.',
             notFound: 'Aprovador não encontrado.',
             errors: {

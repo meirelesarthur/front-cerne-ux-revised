@@ -13,7 +13,7 @@
 //     dele): mostra quem é encarregado desta pessoa e avisa quando ela (ou outra,
 //     por causa da mudança) fica sem encarregado numa faixa que exige 2 ou mais.
 // ~~Alçada máxima, nível, mínimo de cotações, condicional e regras~~ não
-// existem mais aqui (a frase de ajuda diz para onde foram). Regras puras em
+// existem mais aqui (para onde foram: só nos docs desde 02/12/2026, alta fidelidade). Regras puras em
 // `approvers.ts` e `purchaseParameters.ts` (com teste). Grava nos dados de
 // demonstração (`/prototype/purchase-parameters/approvers`).
 // Rotas `/administrativo/ordens-de-compra/parametros/aprovadores/novo` e
@@ -251,21 +251,8 @@ export default function ApproverForm() {
         </Flex>
       }
     >
-      <Flex align="center" gap={2} mb={4} px={4} py={3} borderRadius="lg" bg="secondary" color="green.700">
-        <Icon name="info" size="sm" />
-        <Text fontSize="sm" fontWeight="medium">
-          {proto.settings.prototypeNote}
-        </Text>
-      </Flex>
-
-      {/* 02/12: o que saiu da ficha do Autorizador e para onde foi. */}
-      <Box mb={6} px={4} py={3} borderRadius="lg" bg="feedBack.info" color="feedBack.infoMain">
-        <Text fontSize="sm" fontWeight="semibold" mb={1}>
-          {text.movedTitle}
-        </Text>
-        <Text fontSize="sm">{text.movedNote}</Text>
-      </Box>
-
+      {/* 02/12 (alta fidelidade): ~~faixa "Protótipo para apresentação" e o quadro "O que saiu desta ficha"~~
+          (o que saiu da ficha do Autorizador está em `docs/ux/funcionalidades/aprovadores-e-alcadas-fusao.md`). */}
       <SimpleGrid columns={columnsForm.threeColumns} gap={6} mb={6} alignItems="end">
         <Select
           name="approver_person"
@@ -302,7 +289,7 @@ export default function ApproverForm() {
         />
       </SimpleGrid>
 
-      <FormSection title={text.farmsTitle} subtitle={text.farmsHint}>
+      <FormSection title={text.farmsTitle} hint={text.farmsHint}>
         <Box mt={3}>
           <CheckboxListField
             label={text.farmsLabel}
@@ -325,7 +312,7 @@ export default function ApproverForm() {
         </Box>
       </FormSection>
 
-      <FormSection title={text.supervisesTitle} subtitle={text.supervisesHint}>
+      <FormSection title={text.supervisesTitle} hint={text.supervisesHint}>
         <Box mt={3}>
           <CheckboxListField
             label={text.supervisesLabel}
@@ -372,7 +359,7 @@ export default function ApproverForm() {
       </FormSection>
 
       {/* "Onde aprova": só leitura, lido das Alçadas de aprovação. */}
-      <FormSection title={text.placesTitle} subtitle={text.placesHint}>
+      <FormSection title={text.placesTitle} hint={text.placesHint}>
         <Box mt={3} borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="lg" px={4} py={3}>
           {places.length ? (
             <Flex direction="column" gap={2}>

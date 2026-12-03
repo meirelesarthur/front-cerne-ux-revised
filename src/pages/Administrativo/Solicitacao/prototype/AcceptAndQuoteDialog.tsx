@@ -23,6 +23,7 @@ import { CustomDialog } from '@/components/CustomDialog';
 import { Input } from '@/components/Form/Input';
 import { Select } from '@/components/Form/Select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -172,12 +173,13 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
               onChange={(event) => setDeadline(event.target.value)}
             />
             <Box>
-              <Text fontSize="sm" fontWeight="semibold" mb={1}>
-                {text.suppliers}
-              </Text>
-              <Text fontSize="sm" color="fg.muted" mb={2}>
-                {text.suppliersHint}
-              </Text>
+              {/* 02/12 (alta fidelidade): a explicação vai no hint do rótulo. */}
+              <Flex align="center" gap={1} mb={2}>
+                <Text fontSize="sm" fontWeight="semibold">
+                  {text.suppliers}
+                </Text>
+                <HintIcon label={text.suppliersHint} />
+              </Flex>
               <Flex direction="column" gap={2}>
                 {providerOptions.map((option) => (
                   <Checkbox

@@ -77,16 +77,20 @@ export function StandaloneInstallmentsTable({ rows, edited, check, onChange, onR
 
   return (
     <Box mt={6}>
-      <RequestTabHeader title={text.installmentsTitle} count={rows.length}>
+      {/* 02/12 (alta fidelidade): como as parcelas nascem vai no hint do título; na tela fica só o
+          estado "ajustadas à mão" (com o "Recalcular"). */}
+      <RequestTabHeader title={text.installmentsTitle} count={rows.length} hint={text.installmentsAuto}>
         {edited && <Button title={text.recalcInstallments} variant="outline" size="sm" type="button" onClick={onRecalculate} />}
       </RequestTabHeader>
       {rows.length === 0 ? (
         <RequestTabEmpty>{text.installmentsEmpty}</RequestTabEmpty>
       ) : (
         <>
-          <Text fontSize="sm" color="fg.muted" mt={-2} mb={3}>
-            {edited ? text.installmentsEdited : text.installmentsAuto}
-          </Text>
+          {edited && (
+            <Text fontSize="sm" color="fg.muted" mt={-2} mb={3}>
+              {text.installmentsEdited}
+            </Text>
+          )}
           <SimpleTable
             columns={[
               { key: 'seq', header: payment.seq },

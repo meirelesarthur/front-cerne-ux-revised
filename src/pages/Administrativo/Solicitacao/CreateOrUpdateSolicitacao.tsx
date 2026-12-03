@@ -829,7 +829,7 @@ export default function CreateOrUpdateSolicitacao() {
       {/* PROTÓTIPO (02/12/2026, objeto único): o pedido já andou para a Cotação ou a Ordem — esta tela
           fica para leitura, com o link para a etapa atual (mesmo uuid). */}
       {movedOn && prototypeData && (
-        <StageNotice stage={currentStage} uuid={prototypeData.uuid} code={prototypeData.code ?? '—'} />
+        <StageNotice stage={currentStage} uuid={prototypeData.uuid} />
       )}
       {/* PROTÓTIPO (só com dados de demonstração): etapas do processo,
           fornecedor e comprador no topo da ordem já salva. */}
@@ -1150,7 +1150,7 @@ export default function CreateOrUpdateSolicitacao() {
                   de cotações, o envio e as respostas ficam na tela da etapa atual. ~~Resumo "Convertida em
                   cotação" com o link COT-xxxx (Onda 4)~~. */}
               {movedOn && prototypeData ? (
-                <StageNotice stage={currentStage} uuid={prototypeData.uuid} code={prototypeData.code ?? '—'} inTab />
+                <StageNotice stage={currentStage} uuid={prototypeData.uuid} inTab />
               ) : (
                 <RequestQuotationTab
                   requestPurchaseUuid={requestPurchaseId as string}

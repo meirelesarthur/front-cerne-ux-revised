@@ -75,11 +75,9 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
       back: 'Back',
       sections: {
         rule: 'What the type does',
-        ruleHint: 'Every operation of this type follows this rule.',
         links: 'Links',
         linksHint: 'For information only: which type reverses, delivers or is the counterpart of which.',
         operations: 'Operations of this type',
-        operationsHint: 'The registered operations that use this type.',
       },
       noLinks: 'This type has no link to another.',
       noOperations: 'No operation uses this type.',
@@ -92,7 +90,7 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     pluralLabel: 'Operations',
     list: {
       pageTitle: 'Operations',
-      pageSubtitle: 'Formerly the operation nature: the name on purchase orders and invoices. The rule comes from the type.',
+      pageSubtitle: 'The operations used on purchase orders and invoices.',
       deletedToast: 'Operation deleted.',
       actions: { edit: 'Edit', delete: 'Delete' },
       emptyState: {
@@ -149,9 +147,6 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         defaultsHint: 'They apply to purchase orders and invoices with this operation.',
         summary: 'What this operation does',
         summaryEmpty: 'Choose the template to see the type rule.',
-        fiscal: 'Tax data',
-        fiscalText:
-          'Coming with the tax restructuring: scenario CFOP, NF-e purpose, rules by state and messages.',
       },
     },
   },

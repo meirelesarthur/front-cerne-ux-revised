@@ -29,6 +29,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 
@@ -147,15 +148,19 @@ export function QuotationParametersBlock({ quotation }: { quotation: QuotationEn
       {/* Texto corrido (as frases são longas para o campo só-leitura de altura fixa). */}
       <SimpleGrid columns={{ base: 1, md: 2 }} columnGap={5} rowGap={4}>
         {[
-          { label: text.valueLabel, value: money(parameters.value) },
+          // 02/12 (alta fidelidade): "vale o total escolhido ao finalizar" vai no hint do rótulo.
+          { label: text.valueLabel, value: money(parameters.value), hint: text.valueHint },
           { label: text.quoteBandLabel, value: quoteText },
           { label: text.scienceLabel, value: scienceText },
           { label: text.approvalLabel, value: approvalText },
         ].map((field) => (
           <Box key={field.label}>
-            <Text fontSize="sm" color="fg.muted" mb={1}>
-              {field.label}
-            </Text>
+            <Flex align="center" gap={1} mb={1}>
+              <Text fontSize="sm" color="fg.muted">
+                {field.label}
+              </Text>
+              {field.hint && <HintIcon label={field.hint} />}
+            </Flex>
             <Text fontWeight="medium" color="strongText">
               {field.value}
             </Text>
@@ -174,9 +179,6 @@ export function QuotationParametersBlock({ quotation }: { quotation: QuotationEn
       {(approval.route === 'noRule' || approval.route === 'noApprover') && (
         <ParameterNotice>{approvalText}</ParameterNotice>
       )}
-      <Text fontSize="sm" color="fg.muted" mt={2}>
-        {text.valueHint}
-      </Text>
     </Box>
   );
 }
@@ -238,17 +240,15 @@ export function QuotationScienceStage({ quotation }: { quotation: QuotationEntit
 
   return (
     <Box mt={8}>
-      <RequestTabHeader title={text.scienceTitle} />
-      <Text fontSize="sm" color="fg.muted" mt={-2} mb={1}>
+      {/* 02/12 (alta fidelidade): "a ciência não aprova" no hint do título. */}
+      <RequestTabHeader title={text.scienceTitle} hint={text.scienceNotApproval} />
+      <Text fontSize="sm" color="fg.muted" mt={-2} mb={4}>
         {text.scienceWaiting
           .replace('{requester}', science.requester.name)
           .replace('{type}', round?.operation_type?.name ?? '—')
           .replace('{band}', round ? bandLabel(round.band, templates, money) : '—')
           .replace('{required}', String(round?.required ?? 0))
           .replace('{value}', money(round?.value ?? 0))}
-      </Text>
-      <Text fontSize="sm" color="fg.muted" mb={4}>
-        {text.scienceNotApproval}
       </Text>
       <SimpleTable columns={columns} rows={rows} ariaLabel={text.scienceTitle} />
       <PrototypeJustifyDialog

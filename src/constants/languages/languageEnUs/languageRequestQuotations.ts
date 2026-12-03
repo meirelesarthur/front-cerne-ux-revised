@@ -310,7 +310,7 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       title: 'Send quotation to {provider}',
       subtitle: 'The link is the same for every contact. Each send is recorded in the history.',
       passwordCallout:
-        "The link asks for a password: the first 4 digits of the supplier's CNPJ or CPF, numbers only. The message explains the rule without writing the password.",
+        "The link asks for a password: the first 4 digits of the supplier's CNPJ or CPF, numbers only.",
       contactsTitle: 'Contacts',
       columns: {
         contact: 'Contact',

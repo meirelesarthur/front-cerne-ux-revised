@@ -265,6 +265,7 @@ export default function PurchaseOrderEntityDetail() {
         <InputReadOnly
           label={text.forecast}
           value={data.delivery_forecast ? formatDate(data.delivery_forecast) : text.forecastPending}
+          tooltip={text.forecastHint}
         />
         <InputReadOnly label={text.financialTotal} value={formatCurrencyBRL(data.total)} />
         {/* 01/12/2026 (Onda 2): a Operação no lugar da categoria. */}
@@ -274,9 +275,6 @@ export default function PurchaseOrderEntityDetail() {
           <InputReadOnly label={text.rejectionNote} value={data.rejection_note} />
         )}
       </SimpleGrid>
-      <Text fontSize="sm" color="fg.muted" mt={2}>
-        {text.forecastHint}
-      </Text>
 
       {/* Decisão do dono (02/12/2026): avulsa acima da aprovação automática — a rodada da alçada (painel
           comum com a Cotação) e o histórico de aprovações. */}

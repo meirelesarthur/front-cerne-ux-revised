@@ -197,10 +197,7 @@ export default function QuotationNewForm() {
       </Box>
 
       <Box mt={8}>
-        <RequestTabHeader title={text.suppliers} count={form.provider_uuids.length} />
-        <Text fontSize="sm" color="fg.muted" mt={-2} mb={4}>
-          {text.suppliersHint}
-        </Text>
+        <RequestTabHeader title={text.suppliers} count={form.provider_uuids.length} hint={text.suppliersHint} />
         <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap={3}>
           {providers.map((provider) => (
             <Checkbox

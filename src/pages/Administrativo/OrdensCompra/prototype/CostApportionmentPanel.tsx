@@ -135,10 +135,8 @@ export function CostApportionmentSection({ lines }: { lines: CostLineView[] }) {
 
   return (
     <Box mt={8}>
-      <RequestTabHeader title={text.title} />
-      <Text fontSize="sm" color="fg.muted" mt={-2} mb={4}>
-        {text.hint}
-      </Text>
+      {/* 02/12 (alta fidelidade): de onde nasce o rateio vai no hint do título. */}
+      <RequestTabHeader title={text.title} hint={text.hint} />
       {rows.length ? (
         <SimpleTable columns={columns} rows={rows} ariaLabel={text.title} />
       ) : (

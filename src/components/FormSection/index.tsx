@@ -6,15 +6,21 @@
 // nativos da SPA (`SimpleGrid`, `columnsForm`, tokens semânticos de `src/theme.ts`).
 import type { CSSProperties, ReactNode } from 'react';
 
-import { Box, SimpleGrid } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid } from '@chakra-ui/react';
 
+import { HintIcon } from '@/components/ui/HintIcon';
 import { columnsForm } from '@/constants/coluns-form';
 
 export interface FormSectionProps {
   /** Título da seção (obrigatório — casa com o divisor). */
   title: string;
-  /** Texto de apoio abaixo do título, fora da área do divisor. */
+  /** Texto de apoio abaixo do título, fora da área do divisor. Curto: explicação vai em `hint`. */
   subtitle?: string;
+  /**
+   * Explicação curta da seção, no ícone de ajuda ao lado do título (alta fidelidade, decisão do dono de
+   * 02/12/2026: explicação nunca vira parágrafo na tela).
+   */
+  hint?: string;
   /** Número de colunas do grid de campos. `1` renderiza os filhos em bloco (sem grid). */
   columns?: 1 | 2 | 3;
   /**
@@ -41,6 +47,7 @@ const FLUID_MIN_WIDTH: Record<2 | 3, string> = {
 export function FormSection({
   title,
   subtitle,
+  hint,
   columns = 1,
   responsive = false,
   divider = true,
@@ -58,16 +65,19 @@ export function FormSection({
         borderBottom={divider ? '1px solid' : 'none'}
         borderColor="cardBorder"
       >
-        <Box
-          as="span"
-          fontSize="16px"
-          fontWeight="600"
-          color="cardTextPrimary"
-          lineHeight="1.4"
-          fontFamily="heading"
-        >
-          {title}
-        </Box>
+        <Flex as="span" display="inline-flex" align="center" gap="6px">
+          <Box
+            as="span"
+            fontSize="16px"
+            fontWeight="600"
+            color="cardTextPrimary"
+            lineHeight="1.4"
+            fontFamily="heading"
+          >
+            {title}
+          </Box>
+          {hint && <HintIcon label={hint} size={14} />}
+        </Flex>
       </Box>
 
       {subtitle && (

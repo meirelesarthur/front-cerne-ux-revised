@@ -132,7 +132,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           confirm: 'Cambiar previsión',
           cancel: 'Cancelar',
           toastTitle: 'Previsión cambiada',
-          toastDescription: 'Prototipo: el cambio queda solo en esta pantalla e iría al historial.',
         },
         delivery: {
           tab: 'Entrega',
@@ -171,8 +170,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         // Reunión del 01/12/2026 (Ola 4): la Cotización como entidad y pantalla propia.
         quotationEntity: {
           listTitle: 'Cotizaciones',
-          listSubtitle:
-            'Pedidos en la etapa Cotización: el mismo código de la solicitud (o directo, sin solicitud). Al finalizar, el pedido sigue a Orden de compra.',
+          // 02/12/2026 (alta fidelidad): textos de pantalla cortos; la regla queda en los docs y en los hints.
+          listSubtitle: 'Pedidos de precio a los proveedores, de la solicitud o directos.',
           newButton: 'Nueva cotización',
           viewsAriaLabel: 'Vistas de las cotizaciones',
           views: { andamento: 'En curso', canceladas: 'Canceladas', todas: 'Todas' },
@@ -202,8 +201,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           direct: 'Directa',
           answeredOf: '{answered} de {invited}',
           detailTitle: 'Cotización',
-          detailSubtitle:
-            'Pedido de precio a los proveedores. Al finalizar, el pedido sigue a Orden de compra; con más de un proveedor, los demás se vuelven pedidos hijo.',
+          detailSubtitle: 'Pedido de precio a los proveedores.',
           back: 'Volver',
           generalTitle: 'Datos de la cotización',
           farm: 'Finca',
@@ -224,8 +222,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           quantity: 'Cant.',
           suppliersTitle: 'Proveedores y respuestas',
           ordersTitle: 'Órdenes de compra generadas',
-          noOrders:
-            'La cotización aún no se volvió orden de compra. Al finalizar, el pedido sigue a Orden de compra con el proveedor de mayor valor; cada otro proveedor se vuelve un pedido hijo (ej.: 0022-2).',
+          noOrders: 'La cotización aún no generó órdenes de compra.',
           orderProvider: 'Proveedor',
           orderStatus: 'Situación',
           orderItems: 'Ítems',
@@ -238,7 +235,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishButton: 'Finalizar y generar órdenes',
           finishTitle: 'Finalizar y generar órdenes',
           finishDescription:
-            'Elija el proveedor de cada ítem. La sugerencia es el menor precio cotizado. El pedido se vuelve la orden del proveedor de mayor valor (mismo código) y cada otro proveedor se vuelve un pedido hijo, siempre con el precio cotizado.',
+            'Elija el proveedor de cada ítem; la sugerencia es el menor precio cotizado. Cada proveedor genera una orden de compra, con el precio cotizado.',
           finishSupplier: 'Proveedor',
           finishPrice: '{price}/un.',
           finishNoOne: 'Nadie cotizó este ítem',
@@ -253,11 +250,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             notQuoted: 'Un proveedor elegido no cotizó el ítem.',
           },
           newTitle: 'Nueva cotización',
-          newSubtitle: 'Cotización directa, sin solicitud: los ítems, la operación y los proveedores invitados.',
+          newSubtitle: 'Cotización directa, sin solicitud.',
           description: 'Descripción',
           descriptionPlaceholder: 'Lo que se está cotizando',
           suppliers: 'Proveedores invitados',
-          suppliersHint: 'Marque quién recibirá el pedido de precio. El envío por WhatsApp o e-mail está en la pantalla de la cotización.',
+          suppliersHint: 'Quién recibe el pedido de precio. El envío por WhatsApp o e-mail está en la pantalla de la cotización.',
           addItem: 'Agregar ítem',
           removeItem: 'Quitar ítem',
           create: 'Crear cotización',
@@ -270,10 +267,9 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           },
           acceptButton: 'Aceptar y cotizar',
           acceptTitle: 'Aceptar y cotizar',
-          acceptDescription:
-            'El pedido sigue a la etapa Cotización con el mismo código (sale de la lista de Solicitudes y aparece en Cotizaciones), con los proveedores marcados. La operación viene de la solicitud y se puede cambiar. El envío, el mapa de cotizaciones y las órdenes están en la pantalla de la cotización.',
+          acceptDescription: 'El pedido sigue a la etapa Cotización con el mismo código y los proveedores marcados.',
           acceptSimple:
-            'Perfil Simple: la cotización es automática — un proveedor, sin enlace y sin mínimo, con el valor de la solicitud — y el pedido sigue directo a Orden de compra.',
+            'Perfil Simple: la cotización es automática, con un proveedor y el valor de la solicitud, y el pedido sigue directo a Orden de compra.',
           acceptConfirm: 'Aceptar y cotizar',
           acceptDone: 'El pedido {code} siguió a {stage}.',
           acceptErrors: {
@@ -291,7 +287,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           addProviderLabel: 'Proveedor',
           addProviderConfirm: 'Agregar',
           addProviderDone: 'Proveedor agregado a la cotización.',
-          addProviderNone: 'Todos los proveedores de demostración ya están en la cotización.',
+          addProviderNone: 'Todos los proveedores ya están en la cotización.',
           // Ola 6 (02/12/2026): rango de cotización, nivel y aprobación.
           finishRoutes: {
             direct: 'Perfil Simple: las órdenes de compra se generan directo, sin aprobación.',
@@ -307,7 +303,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           parametersTitle: 'Rango de cotización y nivel',
           valueLabel: 'Valor de la cotización (estimación)',
           valueHint:
-            'Estimación por el mejor precio de cada ítem; vale el total elegido al finalizar — es él quien define el rango de cotización, el nivel y la aprobación automática.',
+            'Por el mejor precio de cada ítem. Al finalizar, vale el total elegido: define el rango de cotización, el nivel y la aprobación automática.',
           quoteBandLabel: 'Rango de cotización',
           quoteRequired: '{band}: exige {required} — {answered} respondida(s)',
           quoteNoMinimum: 'Perfil Simple: sin mínimo de cotizaciones',
@@ -340,7 +336,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           scienceWaiting:
             'La cotización espera el conocimiento de un encargado de {requester} (solicitante). Después, sigue al nivel {type} · {band}: {required} aprobación(es), valor {value}.',
           scienceNotApproval:
-            'El conocimiento no aprueba: el encargado que también es aprobador del rango hace clic en "Aprobar" en la etapa de aprobación.',
+            'El conocimiento no aprueba: el encargado que también es aprobador del rango aprueba en la etapa siguiente.',
           finishQuotes:
             'Faltan {missing} cotización(es) respondida(s) para el rango del total elegido ({band}: exige {required}). Cambie las elecciones o espere más respuestas para finalizar.',
           finishChosenBand: 'Rango de cotización del total elegido: {band} — exige {required}, {answered} respondida(s).',
@@ -372,7 +368,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           approvalHierarchyHint:
             'Quien es encargado de otro aprobador del rango espera por él. Sin vínculo entre sí, cualquiera aprueba.',
           approvalChainHint:
-            'Doble aprobación: la 1ª es de un aprobador del rango (quien es encargado de otro aprobador del rango espera por él); la 2ª, del encargado de quien aprobó primero, aunque esté fuera del rango; y así sucesivamente.',
+            'La 1ª aprobación es de un aprobador del rango; la 2ª, del encargado de quien aprobó primero, aunque esté fuera del rango; y así sucesivamente.',
           approvalTurnSupervisor: 'Ahora: {n}ª aprobación, de {names} (encargado de {of}).',
           approvalNoSupervisor:
             '{of} no tiene encargado activo para dar la {n}ª aprobación. Vincule uno en Aprobadores, en la ficha del encargado ("Es encargado de").',
@@ -381,8 +377,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         },
         purchaseOrder: {
           listTitle: 'Órdenes de compra',
-          listSubtitle:
-            'Pedidos en la etapa Orden de compra, un proveedor cada uno: vienen de la cotización (mismo código; los demás proveedores se vuelven pedidos hijo, como 0022-2) o son sueltos.',
+          listSubtitle: 'Pedidos en la etapa Orden de compra, un proveedor cada uno: de la cotización o sueltos.',
           viewsAriaLabel: 'Vistas de las órdenes de compra',
           views: { abertas: 'Abiertas', aprovacao: 'En aprobación', recebidas: 'Recibidas', todas: 'Todas' },
           originAriaLabel: 'Origen de las órdenes de compra',
@@ -422,14 +417,14 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           forecastSaved: 'Previsión de entrega guardada.',
           newButton: 'Nueva orden suelta',
           newTitle: 'Nueva orden de compra suelta',
-          newSubtitle: 'Orden que empieza sola, sin solicitud: un proveedor y los ítems acordados con él.',
+          newSubtitle: 'Orden suelta, sin solicitud ni cotización.',
           addItem: 'Agregar ítem',
           removeItem: 'Quitar ítem',
           create: 'Crear orden',
           created: 'Orden {code} creada.',
           deliveryHint: 'Opcional: complete el lugar para guardar la entrega acordada con el proveedor.',
           paymentHint:
-            'Opcional: con la condición, las cuotas nacen iguales sobre el total financiero + gastos, desde el 1er vencimiento, y se pueden ajustar en la tabla.',
+            'Opcional. Con la condición, las cuotas nacen iguales sobre el total financiero + gastos y se pueden ajustar en la tabla.',
           installmentsCount: 'Nº de cuotas',
           firstDue: '1er vencimiento',
           intervalDays: 'Días entre cuotas',
@@ -441,8 +436,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           itemOperation: 'Operación',
           itemOperationSame: 'La misma de la orden',
           bonusTag: 'Bonificación',
-          bonusHint:
-            'La bonificación no genera financiero: el valor de la línea es solo informativo y queda fuera del total y de las cuotas. Cada línea tiene su saldo.',
+          bonusHint: 'La bonificación no genera financiero: el valor es solo informativo y queda fuera del total y de las cuotas.',
           addBonus: 'Agregar bonificación',
           financialTotal: 'Total financiero',
           bonusTotal: 'Bonificación (informativo)',
@@ -451,7 +445,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           noBalance: 'Sin saldo',
           installmentsTitle: 'Cuotas',
           installmentsAuto:
-            'Cuotas iguales, generadas del nº de cuotas, del 1er vencimiento y del intervalo. Ajuste el vencimiento y el valor en la propia línea.',
+            'Cuotas iguales, generadas del nº de cuotas, del 1er vencimiento y del intervalo. Ajuste el vencimiento y el valor en la línea.',
           installmentsEdited: 'Cuotas ajustadas a mano. Cambiar el nº, el 1er vencimiento o el intervalo las genera de nuevo.',
           installmentsEmpty: 'Indique el nº de cuotas y el 1er vencimiento para generar las cuotas.',
           recalcInstallments: 'Recalcular cuotas',
@@ -476,8 +470,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             noApprover:
               'Sin aprobadores del nivel {type} · {band} en {farm}: ningún aprobador del rango controla la finca (en la doble aprobación, con encargado activo). Ajuste el nivel o los aprobadores antes de crear la orden.',
           },
-          pathNoScience:
-            'Perfil Completo: la orden suelta no pasa por el conocimiento del encargado — el conocimiento viene después de la cotización, y la orden suelta no tiene cotización.',
+          pathNoScience: 'La orden suelta no pasa por el conocimiento del encargado: el conocimiento viene después de la cotización.',
           createForApproval: 'Crear y enviar a aprobación',
           createdForApproval: 'Orden {code} creada: esperando aprobación ({required} aprobación(es)).',
           errors: {
@@ -568,7 +561,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         // "Conferencia física". ~~receipt ("Registrar recepción", que bajaba el saldo)~~.
         costApportionment: {
           title: 'Prorrateo del costo',
-          hint: 'Solo el ítem sin almacén y el servicio se vuelven costo en la compra. El prorrateo nace de los valores por defecto — la categoría de la operación (o del producto o servicio) y el centro de costo por defecto de la hacienda de la orden — y cada línea cierra el 100%.',
+          hint: 'Solo el ítem sin almacén y el servicio se vuelven costo en la compra. El prorrateo viene de la categoría de la operación (o del producto o servicio) y del centro de costo de la hacienda; cada línea cierra el 100%.',
           noCostLines: 'Ningún ítem se vuelve costo en la compra: los ítems de almacén se vuelven costo a la salida del stock.',
           item: 'Ítem',
           category: 'Categoría financiera',
@@ -591,8 +584,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           classifications: { custeio: 'Costeo', investimento: 'Inversión' },
           adjustedBy: 'Ajustado por {name} el {at}.',
           noCategory: 'Sin categoría por defecto: el ordenador de gastos la elige en la aprobación.',
-          warehouseLine: 'El costo nace a la salida del stock (requisición o registro de campo).',
-          purchaseLine: 'El costo nace en la compra (vea el prorrateo).',
+          warehouseLine: 'Costo a la salida del stock',
+          purchaseLine: 'Costo en la compra',
           adjust: 'Ajustar prorrateo',
           adjustTitle: 'Ajustar el prorrateo ({name})',
           adjustDescription:
@@ -736,19 +729,15 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           names: { solicitacao: 'Solicitud', cotacao: 'Cotización', ordem: 'Orden de compra' },
           column: 'Etapa',
           nowIn: 'Este pedido ahora está en {stage}.',
-          nowInHint:
-            'Solicitud, Cotización y Orden de compra son etapas del mismo pedido ({code}). Aquí queda lo que pasó en esta etapa; el avance sigue en la pantalla de {stage}.',
           open: 'Abrir en {stage}',
           movedToast: 'El pedido {code} siguió a {stage}.',
         },
         settings: {
           pageTitle: 'Flujo de compra',
-          pageSubtitle:
-            'Perfil del flujo y aprobación automática. Los rangos de cotización y los niveles de aprobación tienen pantallas propias.',
-          prototypeNote:
-            'Prototipo para presentación: se guarda solo en los datos de demostración (recargar la página vuelve al inicio).',
+          pageSubtitle: 'Perfil del flujo y aprobación automática.',
           flowTitle: 'Cómo avanza el flujo en cada perfil',
-          flowHint: 'Cada perfil muestra solo las etapas por las que pasa la compra. La solicitud termina al convertirse en cotización; la cotización termina al generar las órdenes de compra (una por proveedor); la recepción y el cierre ocurren en cada orden, en su propia pantalla.',
+          flowHint:
+            'Cada perfil muestra solo las etapas por las que pasa la compra. La recepción y el cierre ocurren en cada orden de compra.',
           flowCaption: {
             simples: 'Cotización automática y directo a la orden',
             padrao: 'Cotización y aprobación',
@@ -762,8 +751,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             reopen: 'Reabrir: vuelve a la etapa anterior, con justificación.',
           },
           profileTitle: 'Perfil del flujo',
-          profileHint:
-            'Un perfil por contratante: vale para todas sus fincas. Elija cuánto control quiere la empresa en cada compra.',
+          profileHint: 'Un perfil por contratante: vale para todas sus fincas.',
           profiles: {
             simples: 'Sin conocimiento ni aprobación hasta el límite automático; la cotización es automática (un proveedor, sin enlace y sin mínimo) y la orden nace de ella. Para operaciones pequeñas y compras del día a día.',
             padrao: 'Cotización según el rango de valor y aprobación por niveles, sin la etapa de conocimiento.',
@@ -787,7 +775,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           autoWindowExample: 'Hoy entran en la suma las órdenes aprobadas sin aprobador del {start} al {today}.',
           whoTitle: 'Quién aprueba',
           whoHint:
-            'Leído de los niveles de aprobación registrados, nivel por nivel. Por encima de la aprobación automática, la cotización y la orden suelta van al nivel del tipo de operación y del rango de valor — solo con los aprobadores que controlan su finca.',
+            'Viene de los niveles de aprobación: por encima de la aprobación automática, aprueban los aprobadores del rango que controlan la finca.',
           typeColumn: 'Tipo de operación',
           levelColumn: 'Nivel',
           rangeColumn: 'Valor',
@@ -797,11 +785,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           noRules: 'Ningún nivel de aprobación registrado.',
           openApprovalTiers: 'Abrir los niveles de aprobación',
           scienceNote:
-            'Conocimiento del encargado del solicitante después de la cotización. El encargado viene del registro de Aprobadores ("Es encargado de"); sin encargado, el conocimiento se omite.',
+            'El encargado viene del registro de Aprobadores ("Es encargado de"); sin encargado, el conocimiento se omite.',
           openApprovers: 'Abrir los aprobadores',
           save: 'Guardar',
           toastTitle: 'Flujo de compra guardado',
-          toastDescription: 'Guardado en los datos de demostración: vale para las cotizaciones nuevas y las pendientes.',
+          toastDescription: 'Vale para las cotizaciones nuevas y las pendientes.',
         },
         // Ola 6 (02/12/2026): rangos de cotización y niveles de aprobación.
         parameters: {
@@ -821,24 +809,22 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           },
           save: 'Guardar',
           cancel: 'Cancelar',
-          saved: 'Parámetros guardados en los datos de demostración.',
+          saved: 'Parámetros guardados.',
           quoteBands: {
             pageTitle: 'Rangos de cotización',
-            pageSubtitle:
-              'Cuántas cotizaciones respondidas exige cada rango de valor. Sin el mínimo, la cotización no genera las órdenes de compra.',
+            pageSubtitle: 'Cuántas cotizaciones respondidas exige cada rango de valor.',
             bandsTitle: 'Rangos de valor',
             bandsHint:
-              'Rangos libres: cada uno va hasta el límite informado, el siguiente empieza donde termina y el último no tiene techo. El valor es el de la cotización (el mejor precio de cada ítem).',
+              'Cada rango va hasta el límite informado y el último no tiene techo. Vale el valor de la cotización. En el perfil Simple no hay mínimo.',
             band: 'Rango {n}',
             minQuotes: 'Mínimo de cotizaciones respondidas',
-            simpleNote: 'En el perfil Simple no hay mínimo: la cotización es automática (un proveedor).',
           },
           approvalTiers: {
             pageTitle: 'Niveles de aprobación',
             pageSubtitle: 'Por tipo de operación: los rangos de valor, quién aprueba cada rango y cuántos deben aprobar.',
             rulesTitle: 'Niveles por tipo de operación',
             rulesHint:
-              'Por encima de la aprobación automática, la cotización (y la orden suelta) espera a los aprobadores del nivel de su tipo de operación y del rango del valor — solo los que controlan su finca. La 1ª aprobación es de un aprobador del rango (quien es encargado de otro aprobador del rango espera por él); en la doble aprobación, la 2ª es del encargado de quien aprobó primero — por eso todo aprobador de rango con 2 o más necesita encargado.',
+              'Por encima de la aprobación automática, aprueban los aprobadores activos del rango que controlan la finca. En la doble aprobación, la 2ª es del encargado de quien aprobó primero.',
             addRule: 'Agregar nivel',
             removeRule: 'Quitar nivel',
             operationType: 'Tipo de operación',
@@ -848,11 +834,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             approversPlaceholder: 'Elija quién aprueba',
             required: 'Aprobadores necesarios',
             requiredHint: 'La 1ª es de un aprobador del rango; la 2ª en adelante, del encargado de quien aprobó',
-            empty:
-              'Ningún nivel registrado. Sin nivel, la cotización por encima de la aprobación automática no se finaliza y la orden suelta no se crea.',
-            authorizersTitle: 'De dónde vienen los aprobadores',
-            authorizersText:
-              'Los aprobadores vienen de la pantalla Aprobadores (aquí solo entran los activos). Cada aprobador solo vale en las fincas que controla: en una cotización de otra finca, queda fuera. El conocimiento del encargado del solicitante (perfil Completo) es otra etapa, antes de la aprobación.',
+            empty: 'Ningún nivel registrado.',
             openAuthorizers: 'Abrir Aprobadores',
             inactiveApprover: '{name} (inactivo)',
             openApproverFile: 'Abrir la ficha de {name}',
@@ -861,8 +843,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             limitTooltip: 'Déjelo vacío para el tramo sin límite (el de arriba; solo existe uno).',
             addLevel: 'Agregar',
             saveLevel: 'Guardar tramo',
-            entryHint:
-              'Al registrar, pasa a la tabla: los tramos se ordenan por valor y los rangos se recalculan. Un valor que ya tiene tramo junta los aprobadores en él, con los necesarios informados ahora.',
             columns: {
               level: 'Tramo',
               range: 'Rango',
@@ -907,8 +887,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           // Fusión con Autorizadores (02/12/2026): el registro de Aprobadores.
           approvers: {
             listTitle: 'Aprobadores',
-            listSubtitle:
-              'Quién aprueba compras: las fincas que controla, de quién es encargado (conocimiento) y dónde aprueba, leído de los niveles.',
+            listSubtitle: 'Quién aprueba compras, las fincas que controla y de quién es encargado.',
             newButton: 'Nuevo aprobador',
             searchPlaceholder: 'Buscar por persona o finca',
             empty: 'Ningún aprobador encontrado.',
@@ -930,11 +909,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             inactive: 'Inactivo',
             newTitle: 'Nuevo aprobador',
             editTitle: 'Aprobador',
-            formSubtitle:
-              'La persona, las fincas donde vale y de quién es encargada. El valor y cuántos aprueban quedan en los niveles.',
-            movedTitle: 'Lo que salió de esta ficha',
-            movedNote:
-              'Límite máximo (Hasta) y nivel pasaron a Niveles de aprobación (el valor y quién aprueba cada rango, por tipo de operación). Mínimo de cotizaciones pasó a Rangos de cotización. Autorizador condicional y reglas fueron sustituidos por el tipo de operación del nivel.',
+            formSubtitle: 'La persona, las fincas donde vale y de quién es encargada.',
             person: 'Persona',
             personPlaceholder: 'Elija la persona',
             personHint: 'La ficha es de la persona: una vez creada, la persona no cambia.',
@@ -948,7 +923,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             farmsSearch: 'Buscar finca',
             supervisesTitle: 'Es encargado de',
             supervisesHint:
-              'Las personas cuya solicitud recibe para dar conocimiento (perfil Completo, después de la cotización). Una persona puede tener más de un encargado; el registro de Usuario muestra el mismo vínculo en "Encargados". Si apunta a otro aprobador, también vale en los niveles: en la doble aprobación, es él quien da la 2ª aprobación después de ese aprobador (y, en el mismo rango, espera por él).',
+              'Las personas cuya solicitud recibe para dar conocimiento (perfil Completo). Si es otro aprobador, en la doble aprobación es él quien da la 2ª aprobación.',
             supervisesLabel: 'Personas',
             supervisesSearch: 'Buscar persona',
             selectedCount: 'Seleccionadas',
@@ -962,7 +937,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             breaksDoubleApproval:
               'Al guardar, {names} queda(n) sin encargado en un rango de doble aprobación: no empieza(n) la aprobación de ese rango hasta tener un encargado, y la pantalla de Niveles pasa a señalar la falta.',
             placesTitle: 'Dónde aprueba',
-            placesHint: 'Solo lectura: los rangos de los niveles en que aparece la persona. Para cambiar, abra los niveles.',
+            placesHint: 'Solo lectura: los rangos de los niveles en que aparece la persona.',
             placeLine: '{type} · {band} · {required} aprobación(es)',
             placesEmpty: 'Esta persona no está en ningún nivel.',
             placesInactive: 'Inactivo: mientras siga así, no aprueba en ninguno de estos rangos.',
@@ -970,7 +945,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             save: 'Guardar',
             cancel: 'Cancelar',
             delete: 'Eliminar aprobador',
-            saved: 'Aprobador guardado en los datos de demostración.',
+            saved: 'Aprobador guardado.',
             deleted: 'Aprobador eliminado.',
             notFound: 'Aprobador no encontrado.',
             errors: {

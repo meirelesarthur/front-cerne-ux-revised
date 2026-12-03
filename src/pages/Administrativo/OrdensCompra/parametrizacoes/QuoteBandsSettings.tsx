@@ -19,7 +19,6 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { MaskedInput } from '@/components/Form/MaskedInput';
 import { FormContainer } from '@/components/Layout/FormContainer';
-import { Icon } from '@/components/ui/Icon';
 import { RepeaterList } from '@/components/ui/RepeaterList';
 import { toaster } from '@/components/ui/toaster';
 
@@ -104,17 +103,9 @@ export default function QuoteBandsSettings() {
         </Flex>
       }
     >
-      <Flex align="center" gap={2} mb={6} px={4} py={3} borderRadius="lg" bg="secondary" color="green.700">
-        <Icon name="info" size="sm" />
-        <Text fontSize="sm" fontWeight="medium">
-          {proto.settings.prototypeNote}
-        </Text>
-      </Flex>
-
-      <RequestTabHeader title={text.bandsTitle} />
-      <Text fontSize="sm" color="fg.muted" mt={-2} mb={4}>
-        {text.bandsHint}
-      </Text>
+      {/* 02/12 (alta fidelidade): como as faixas se encadeiam e o perfil Simples ficam no hint do título.
+          ~~Faixa "Protótipo para apresentação", parágrafo das faixas e a nota do perfil Simples~~. */}
+      <RequestTabHeader title={text.bandsTitle} hint={text.bandsHint} />
 
       <Box maxW="880px">
         <RepeaterList
@@ -168,9 +159,6 @@ export default function QuoteBandsSettings() {
           }}
         />
       </Box>
-      <Text fontSize="sm" color="fg.muted" mt={4}>
-        {text.simpleNote}
-      </Text>
     </FormContainer>
   );
 }

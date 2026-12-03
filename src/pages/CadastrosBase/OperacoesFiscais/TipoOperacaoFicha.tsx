@@ -70,11 +70,13 @@ export default function TipoOperacaoFicha() {
             </Text>
           )}
 
-          <FormSection title={text.detail.sections.rule} subtitle={text.detail.sections.ruleHint}>
+          {/* 02/12 (alta fidelidade): ~~subtítulos explicativos das seções~~; "só informativo" dos vínculos
+              vai no hint do título. */}
+          <FormSection title={text.detail.sections.rule}>
             <OperationTypeFacts rule={type} />
           </FormSection>
 
-          <FormSection title={text.detail.sections.links} subtitle={text.detail.sections.linksHint}>
+          <FormSection title={text.detail.sections.links} hint={text.detail.sections.linksHint}>
             {lines.length ? (
               <Flex direction="column" gap={2}>
                 {lines.map((line) => (
@@ -91,7 +93,7 @@ export default function TipoOperacaoFicha() {
             )}
           </FormSection>
 
-          <FormSection title={text.detail.sections.operations} subtitle={text.detail.sections.operationsHint}>
+          <FormSection title={text.detail.sections.operations}>
             {operations.length ? (
               <Flex direction="column" gap={2}>
                 {operations.map((operation) => (

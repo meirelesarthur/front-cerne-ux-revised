@@ -78,11 +78,10 @@ export interface ModuleFiscalOperations {
       back: string;
       sections: {
         rule: string;
-        ruleHint: string;
         links: string;
+        /** Hint (ícone de ajuda) do título "Vínculos". */
         linksHint: string;
         operations: string;
-        operationsHint: string;
       };
       noLinks: string;
       noOperations: string;
@@ -143,11 +142,10 @@ export interface ModuleFiscalOperations {
       duplicate: { message: string; open: string };
       sections: {
         defaults: string;
+        /** Hint (ícone de ajuda) do título "Padrões da compra". */
         defaultsHint: string;
         summary: string;
         summaryEmpty: string;
-        fiscal: string;
-        fiscalText: string;
       };
     };
   };

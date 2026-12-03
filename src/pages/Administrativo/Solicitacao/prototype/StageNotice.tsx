@@ -32,13 +32,12 @@ interface StageNoticeProps {
   /** Etapa em que o objeto está agora. */
   stage: PurchaseStage;
   uuid: string;
-  code: string;
   /** Tela onde o aviso aparece (sem margem de cima quando é a 1ª coisa da aba). */
   inTab?: boolean;
 }
 
 /** "Este pedido agora está em <etapa>", com o botão para a tela da etapa atual. */
-export function StageNotice({ stage, uuid, code, inTab }: StageNoticeProps) {
+export function StageNotice({ stage, uuid, inTab }: StageNoticeProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.requestPurchases.requestPurchase.form.prototype.stage;
   const stageName = useStageName()(stage);
@@ -57,12 +56,10 @@ export function StageNotice({ stage, uuid, code, inTab }: StageNoticeProps) {
         borderRadius="xl"
         bg="cardBG"
       >
+        {/* 02/12 (alta fidelidade): ~~"Solicitação, Cotação e Ordem de compra são etapas do mesmo pedido…"~~. */}
         <Box flex="1" minW={0}>
-          <Text fontWeight="semibold" color="strongText" mb={1}>
+          <Text fontWeight="semibold" color="strongText">
             {text.nowIn.replace('{stage}', stageName)}
-          </Text>
-          <Text fontSize="sm" color="fg.muted">
-            {text.nowInHint.replace('{code}', code).replace('{stage}', stageName)}
           </Text>
         </Box>
         <Button

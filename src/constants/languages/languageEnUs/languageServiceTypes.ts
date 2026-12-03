@@ -77,7 +77,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
         entries: 'Required entries',
         entriesHint: 'The Appointment only closes with at least one entry in each checked group.',
         execution: 'Execution',
-        executionHint: 'Says what happens when a service of this type is bought through a Purchase order.',
         preview: 'How the Appointment looks',
         services: 'Services of this type',
         servicesHint: 'To link or unlink a service, edit the service and choose its type.',
@@ -108,11 +107,9 @@ export const languageServiceTypes: ModuleServiceTypes = {
         requiresOccurrence: 'The occurrence, with a diagnosis, becomes mandatory.',
         requiresSignature: 'The person in charge signs in the app when finishing.',
         notifyOnFinish: 'Sends a notice to someone when the Appointment is finished.',
-        generatesExecution: 'See the text below: what changes with Yes and with No.',
+        generatesExecution:
+          'On, a service of this type bought through a Purchase order generates the execution (Appointment) when received. Off, the order only records the purchase and the cost.',
       },
-      executionYes:
-        'Yes: a service bought through a Purchase order of this type generates the execution (Appointment) when it is received.',
-      executionNo: 'No: the Purchase order only records the purchase and the cost; no execution is created.',
       preview: {
         intro: 'With these parameters, the Appointment of this type asks for:',
         empty: 'No extra field is mandatory.',

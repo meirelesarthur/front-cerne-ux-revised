@@ -298,16 +298,20 @@ export function ApprovalRoundPanel({
     <Box mt={8}>
       {round && (
         <>
-          <RequestTabHeader title={text.approvalTitle} />
+          {/* Como a ordem funciona nesta rodada: no hint do título (alta fidelidade, 02/12/2026). */}
+          <RequestTabHeader
+            title={text.approvalTitle}
+            hint={
+              round.required > 1
+                ? text.approvalChainHint
+                : stages.length > 1
+                  ? text.approvalHierarchyHint
+                  : undefined
+            }
+          />
           {summary && (
             <Text fontSize="sm" color="fg.muted" mt={-2} mb={1}>
               {summary}
-            </Text>
-          )}
-          {/* Como a ordem funciona nesta rodada. */}
-          {(round.required > 1 || stages.length > 1) && (
-            <Text fontSize="sm" color="fg.muted" mb={1}>
-              {round.required > 1 ? text.approvalChainHint : text.approvalHierarchyHint}
             </Text>
           )}
           {turn.kind === 'supervisor' && turn.approvers.length > 0 && (

@@ -30,6 +30,7 @@ import { Button } from '@/components/Button';
 import { MaskedInput } from '@/components/Form/MaskedInput';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { Icon } from '@/components/ui/Icon';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
@@ -73,15 +74,11 @@ import {
 
 const PROFILES: PurchaseOrderFlowProfile[] = ['simples', 'padrao', 'completo'];
 
+/** Seção da tela: título com a explicação no ícone de ajuda (alta fidelidade, 02/12/2026). */
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <Box mb={8}>
-      <RequestTabHeader title={title} />
-      {hint && (
-        <Text fontSize="sm" color="fg.muted" mt={-2} mb={4}>
-          {hint}
-        </Text>
-      )}
+      <RequestTabHeader title={title} hint={hint} />
       {children}
     </Box>
   );
@@ -206,13 +203,6 @@ export default function PurchaseOrderFlowSettings() {
         </>
       }
     >
-      <Flex align="center" gap={2} mb={6} px={4} py={3} borderRadius="lg" bg="secondary" color="green.700">
-        <Icon name="info" size="sm" />
-        <Text fontSize="sm" fontWeight="medium">
-          {text.prototypeNote}
-        </Text>
-      </Flex>
-
       <Section title={text.flowTitle} hint={text.flowHint}>
         <Flex direction="column" gap={3}>
           {flow.map((row) => {
@@ -231,7 +221,7 @@ export default function PurchaseOrderFlowSettings() {
                 bg="cardBG"
                 minW={0}
               >
-                <Flex align="baseline" gap={2} wrap="wrap">
+                <Flex align="center" gap={2} wrap="wrap">
                   <Text fontWeight="semibold" color={active ? 'green.700' : 'strongText'}>
                     {steps.profiles[row.key]}
                   </Text>
@@ -239,16 +229,12 @@ export default function PurchaseOrderFlowSettings() {
                   <Text fontSize="sm" color="fg.muted">
                     · {text.flowCaption[row.key]}
                   </Text>
+                  {/* 02/12 (fusão com Autorizadores): quem dá a Ciência, no Completo — em hint (alta fidelidade). */}
+                  {row.key === 'completo' && <HintIcon label={text.scienceNote} />}
                 </Flex>
                 <Box minW={0}>
                   <StepTrack items={row.items} ariaLabel={`${text.flowTitle}: ${steps.profiles[row.key]}`} />
                 </Box>
-                {/* 02/12 (fusão com Autorizadores): quem dá a Ciência, explícito no Completo. */}
-                {row.key === 'completo' && (
-                  <Text fontSize="sm" color="fg.muted">
-                    {text.scienceNote}
-                  </Text>
-                )}
               </Flex>
             );
           })}

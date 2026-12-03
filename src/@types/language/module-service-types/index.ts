@@ -93,21 +93,20 @@ export interface ModuleServiceTypes {
         textMax: string;
       };
       placeholders: { name: string; description: string; grouper: string };
+      /** `*Hint`: hint (ícone de ajuda) do título da seção (alta fidelidade, 02/12/2026). */
       sections: {
         appointment: string;
         appointmentHint: string;
         entries: string;
         entriesHint: string;
         execution: string;
-        executionHint: string;
         preview: string;
         services: string;
         servicesHint: string;
       };
       params: ServiceTypeParamLabels;
+      /** Hint de cada interruptor; `generatesExecution` diz o que muda ligado e desligado. */
       hints: ServiceTypeParamLabels;
-      executionYes: string;
-      executionNo: string;
       preview: {
         intro: string;
         empty: string;

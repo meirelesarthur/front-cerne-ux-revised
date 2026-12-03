@@ -339,7 +339,8 @@ export default function CreateOrUpdateTipoServico() {
           />
         </Box>
 
-        <FormSection title={form.sections.appointment} subtitle={form.sections.appointmentHint}>
+        {/* 02/12 (alta fidelidade): as explicações das seções vão no hint do título. */}
+        <FormSection title={form.sections.appointment} hint={form.sections.appointmentHint}>
           <SimpleGrid columns={columnsForm.threeColumns} gap={4} mb={4}>
             <NumberInput
               name="min_photos"
@@ -384,7 +385,7 @@ export default function CreateOrUpdateTipoServico() {
           </SimpleGrid>
         </FormSection>
 
-        <FormSection title={form.sections.entries} subtitle={form.sections.entriesHint}>
+        <FormSection title={form.sections.entries} hint={form.sections.entriesHint}>
           <SimpleGrid columns={columnsForm.threeColumns} gap={3}>
             {paramToggle('required_labor', form.params.requiredLabor, form.hints.requiredLabor)}
             {paramToggle('required_machines', form.params.requiredMachines, form.hints.requiredMachines)}
@@ -392,26 +393,11 @@ export default function CreateOrUpdateTipoServico() {
           </SimpleGrid>
         </FormSection>
 
-        <FormSection title={form.sections.execution} subtitle={form.sections.executionHint}>
+        {/* O que muda com Sim e com Não fica no hint do interruptor. ~~Subtítulo da seção e as duas frases
+            "Sim: …" / "Não: …" sob o interruptor~~ (02/12/2026, alta fidelidade). */}
+        <FormSection title={form.sections.execution}>
           <Box maxW="420px">
             {paramToggle('generates_execution', form.params.generatesExecution, form.hints.generatesExecution)}
-          </Box>
-          <Box mt={3}>
-            <Text
-              fontSize="sm"
-              color={values.generates_execution ? 'strongText' : 'fg.muted'}
-              fontWeight={values.generates_execution ? 'semibold' : 'normal'}
-            >
-              {form.executionYes}
-            </Text>
-            <Text
-              fontSize="sm"
-              mt={1}
-              color={values.generates_execution ? 'fg.muted' : 'strongText'}
-              fontWeight={values.generates_execution ? 'normal' : 'semibold'}
-            >
-              {form.executionNo}
-            </Text>
           </Box>
         </FormSection>
 
@@ -444,7 +430,7 @@ export default function CreateOrUpdateTipoServico() {
         </FormSection>
 
         {isEditing && (
-          <FormSection title={form.sections.services} subtitle={form.sections.servicesHint}>
+          <FormSection title={form.sections.services} hint={form.sections.servicesHint}>
             {linkedServicesQuery.isLoading ? null : linkedCount === 0 ? (
               <Text fontSize="sm" color="fg.muted">
                 {form.services.empty}

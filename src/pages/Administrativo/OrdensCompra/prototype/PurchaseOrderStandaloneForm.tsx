@@ -33,6 +33,7 @@ import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { Badge } from '@/components/ui/Badge';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { RepeaterList } from '@/components/ui/RepeaterList';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { toaster } from '@/components/ui/toaster';
@@ -98,7 +99,11 @@ function StandaloneOrderPath({
   const text = languageGB.requestPurchases.requestPurchase.form.prototype.purchaseOrder;
   return (
     <Box mt={8}>
-      <RequestTabHeader title={text.pathTitle} />
+      {/* 02/12 (alta fidelidade): "a avulsa não passa pela ciência" (perfil Completo) no hint do título. */}
+      <RequestTabHeader
+        title={text.pathTitle}
+        hint={preview?.route === 'approval' && preview.profile === 'completo' ? text.pathNoScience : undefined}
+      />
       {preview ? (
         <>
           <ParameterNotice tone={blocked ? 'warn' : 'ok'}>
@@ -110,11 +115,6 @@ function StandaloneOrderPath({
             </Text>
           </ParameterNotice>
           {preview.route === 'approval' && <ExcludedApprovers people={preview.excluded} />}
-          {preview.route === 'approval' && preview.profile === 'completo' && (
-            <Text fontSize="sm" color="fg.muted" mt={2}>
-              {text.pathNoScience}
-            </Text>
-          )}
         </>
       ) : (
         <Text fontSize="sm" color="fg.muted">
@@ -295,6 +295,7 @@ export default function PurchaseOrderStandaloneForm() {
           type="date"
           value={form.delivery_forecast}
           onChange={(event) => set({ delivery_forecast: event.target.value })}
+          tooltip={text.forecastHint}
         />
         <Select
           name="operation"
@@ -306,9 +307,6 @@ export default function PurchaseOrderStandaloneForm() {
           isRequired
         />
       </SimpleGrid>
-      <Text fontSize="sm" color="fg.muted" mt={2}>
-        {text.forecastHint}
-      </Text>
 
       <Box mt={8}>
         <RequestTabHeader title={text.itemsTitle} count={form.items.length} />
@@ -358,12 +356,11 @@ export default function PurchaseOrderStandaloneForm() {
                     onChange={(option) => setItem(item.key, { operation_uuid: option?.value ?? null })}
                   />
                 </SimpleGrid>
+                {/* 02/12 (alta fidelidade): a regra da bonificação no hint ao lado da etiqueta. */}
                 {bonus && (
                   <Flex gap={2} align="center" mt={2} wrap="wrap">
                     <Badge label={text.bonusTag} variant="info" />
-                    <Text fontSize="sm" color="fg.muted">
-                      {text.bonusHint}
-                    </Text>
+                    <HintIcon label={text.bonusHint} />
                   </Flex>
                 )}
               </Box>
@@ -390,10 +387,7 @@ export default function PurchaseOrderStandaloneForm() {
 
       {/* Entrega combinada com o fornecedor (opcional: vai se tiver o local). */}
       <Box mt={8}>
-        <RequestTabHeader title={proto.delivery.tab} />
-        <Text fontSize="sm" color="fg.muted" mt={-2} mb={4}>
-          {text.deliveryHint}
-        </Text>
+        <RequestTabHeader title={proto.delivery.tab} hint={text.deliveryHint} />
         <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
           <Select
             name="freight_type"
@@ -433,10 +427,7 @@ export default function PurchaseOrderStandaloneForm() {
 
       {/* Pagamento (opcional: vai se tiver a condição); parcelas iguais sobre itens + despesas. */}
       <Box mt={8}>
-        <RequestTabHeader title={proto.payment.tab} />
-        <Text fontSize="sm" color="fg.muted" mt={-2} mb={4}>
-          {text.paymentHint}
-        </Text>
+        <RequestTabHeader title={proto.payment.tab} hint={text.paymentHint} />
         <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
           <Input
             name="payment_condition"

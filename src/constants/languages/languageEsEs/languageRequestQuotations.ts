@@ -312,7 +312,7 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       title: 'Enviar cotización a {provider}',
       subtitle: 'El enlace es el mismo para todos los contactos. Cada envío queda registrado en el historial.',
       passwordCallout:
-        'El enlace pide contraseña: los 4 primeros dígitos del CNPJ o CPF del proveedor, solo números. El mensaje explica la regla sin escribir la contraseña.',
+        'El enlace pide contraseña: los 4 primeros dígitos del CNPJ o CPF del proveedor, solo números.',
       contactsTitle: 'Contactos',
       columns: {
         contact: 'Contacto',

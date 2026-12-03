@@ -77,7 +77,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
         entries: 'Lançamentos obrigatórios',
         entriesHint: 'O Apontamento só fecha com ao menos um lançamento em cada grupo marcado.',
         execution: 'Execução',
-        executionHint: 'Diz o que acontece quando um serviço deste tipo é comprado por Ordem de compra.',
         preview: 'Como fica o Apontamento',
         services: 'Serviços deste tipo',
         servicesHint: 'Para ligar ou desligar um serviço, edite o serviço e escolha o tipo dele.',
@@ -108,11 +107,10 @@ export const languageServiceTypes: ModuleServiceTypes = {
         requiresOccurrence: 'A ocorrência, com diagnóstico, passa a ser obrigatória.',
         requiresSignature: 'O responsável assina no aplicativo ao concluir.',
         notifyOnFinish: 'Envia um aviso a alguém quando o Apontamento é concluído.',
-        generatesExecution: 'Veja o texto abaixo: o que muda com Sim e com Não.',
+        // 02/12/2026 (alta fidelidade): ~~"Veja o texto abaixo" + as frases "Sim: …" / "Não: …" na tela~~.
+        generatesExecution:
+          'Ligado, o serviço deste tipo comprado por Ordem de compra gera a execução (Apontamento) ao ser recebido. Desligado, a ordem só registra a compra e o custo.',
       },
-      executionYes:
-        'Sim: o serviço comprado por Ordem de compra deste tipo gera a execução (Apontamento) quando é recebido.',
-      executionNo: 'Não: a Ordem de compra só registra a compra e o custo; nenhuma execução é criada.',
       preview: {
         intro: 'Com estes parâmetros, o Apontamento deste tipo pede:',
         empty: 'Nenhum campo extra é obrigatório.',

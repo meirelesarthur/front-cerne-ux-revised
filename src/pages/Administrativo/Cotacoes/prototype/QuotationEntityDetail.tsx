@@ -228,7 +228,7 @@ export default function QuotationEntityDetail() {
       }
     >
       {/* 02/12/2026 (objeto único): finalizada, o pedido anda para a Ordem — aqui fica para leitura. */}
-      {data.stage !== 'cotacao' && <StageNotice stage={data.stage} uuid={data.uuid} code={data.code} />}
+      {data.stage !== 'cotacao' && <StageNotice stage={data.stage} uuid={data.uuid} />}
       <ProcessStepsBar
         steps={quotationSteps(data.status, data.flow_profile, { scienceSkipped: data.science_skipped })}
         ariaLabel={text.stepsAriaLabel}

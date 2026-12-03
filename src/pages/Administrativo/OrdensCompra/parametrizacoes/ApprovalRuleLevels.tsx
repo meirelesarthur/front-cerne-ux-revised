@@ -278,9 +278,7 @@ export function ApprovalRuleLevels({
           {text.merged.replace('{t}', String(entry.mergedInto + 1))}
         </Text>
       )}
-      <Text fontSize="sm" color="fg.muted">
-        {text.entryHint}
-      </Text>
+      {/* 02/12 (alta fidelidade): ~~"Cadastrou, cai na tabela…" sob a linha de cadastro~~. */}
 
       {/* Tabela dos níveis. */}
       {tiers.length === 0 ? (

@@ -29,7 +29,6 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
-import { Icon } from '@/components/ui/Icon';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -185,17 +184,20 @@ export default function ApprovalTiersSettings() {
         </Flex>
       }
     >
-      <Flex align="center" gap={2} mb={6} px={4} py={3} borderRadius="lg" bg="secondary" color="green.700">
-        <Icon name="info" size="sm" />
-        <Text fontSize="sm" fontWeight="medium">
-          {proto.settings.prototypeNote}
-        </Text>
-      </Flex>
-
-      <RequestTabHeader title={text.rulesTitle} />
-      <Text fontSize="sm" color="fg.muted" mt={-2} mb={4}>
-        {text.rulesHint}
-      </Text>
+      {/* 02/12 (alta fidelidade): a regra da ordem de aprovação e de onde vêm os aprovadores ficam no hint
+          do título; o link para os Aprovadores, à direita. ~~Faixa "Protótipo para apresentação", parágrafo
+          da regra e o bloco "De onde vêm os aprovadores"~~. */}
+      <Box maxW="1040px">
+        <RequestTabHeader title={text.rulesTitle} hint={text.rulesHint}>
+          <Button
+            title={text.openAuthorizers}
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={() => navigate(APPROVERS_PATH)}
+          />
+        </RequestTabHeader>
+      </Box>
 
       <Flex direction="column" gap={5} maxW="1040px">
         {rows.length === 0 && <RequestTabEmpty>{text.empty}</RequestTabEmpty>}
@@ -246,21 +248,6 @@ export default function ApprovalTiersSettings() {
           />
         </Flex>
       </Flex>
-
-      {/* 02/12: os aprovadores vêm da tela Aprovadores (pessoa, fazendas, encarregado de); a alçada mora aqui. */}
-      <Box mt={8} maxW="1040px">
-        <RequestTabHeader title={text.authorizersTitle} />
-        <Text fontSize="sm" color="fg.muted" mt={-2} mb={3}>
-          {text.authorizersText}
-        </Text>
-        <Button
-          title={text.openAuthorizers}
-          variant="outline"
-          size="sm"
-          type="button"
-          onClick={() => navigate(APPROVERS_PATH)}
-        />
-      </Box>
     </FormContainer>
   );
 }

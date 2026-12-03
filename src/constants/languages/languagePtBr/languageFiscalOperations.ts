@@ -75,11 +75,9 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
       back: 'Voltar',
       sections: {
         rule: 'O que o tipo faz',
-        ruleHint: 'Toda operação deste tipo segue esta regra.',
         links: 'Vínculos',
         linksHint: 'Só informativo: qual tipo desfaz, entrega ou é contrapartida de qual.',
         operations: 'Operações deste tipo',
-        operationsHint: 'As operações cadastradas que usam este tipo.',
       },
       noLinks: 'Este tipo não tem vínculo com outro.',
       noOperations: 'Nenhuma operação usa este tipo.',
@@ -92,7 +90,7 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     pluralLabel: 'Operações',
     list: {
       pageTitle: 'Operações',
-      pageSubtitle: 'A antiga natureza de operação: o nome na ordem de compra e nas notas. A regra vem do tipo.',
+      pageSubtitle: 'As operações usadas na ordem de compra e nas notas.',
       deletedToast: 'Operação excluída.',
       actions: { edit: 'Editar', delete: 'Excluir' },
       emptyState: {
@@ -149,9 +147,6 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         defaultsHint: 'Valem para as ordens de compra e as notas com esta operação.',
         summary: 'O que esta operação faz',
         summaryEmpty: 'Escolha o modelo para ver a regra do tipo.',
-        fiscal: 'Dados fiscais',
-        fiscalText:
-          'Chegam com a reestruturação fiscal: CFOP do cenário, finalidade da NF-e, regras por UF e mensagens.',
       },
     },
   },

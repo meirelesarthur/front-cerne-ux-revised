@@ -182,7 +182,6 @@ export interface ModuleRequestPurchases {
           confirm: string;
           cancel: string;
           toastTitle: string;
-          toastDescription: string;
         };
         delivery: {
           tab: string;
@@ -745,14 +744,12 @@ export interface ModuleRequestPurchases {
           names: { solicitacao: string; cotacao: string; ordem: string };
           column: string;
           nowIn: string;
-          nowInHint: string;
           open: string;
           movedToast: string;
         };
         settings: {
           pageTitle: string;
           pageSubtitle: string;
-          prototypeNote: string;
           flowTitle: string;
           flowHint: string;
           flowCaption: { simples: string; padrao: string; completo: string };
@@ -812,7 +809,6 @@ export interface ModuleRequestPurchases {
             bandsHint: string;
             band: string;
             minQuotes: string;
-            simpleNote: string;
           };
           approvalTiers: {
             pageTitle: string;
@@ -829,8 +825,6 @@ export interface ModuleRequestPurchases {
             required: string;
             requiredHint: string;
             empty: string;
-            authorizersTitle: string;
-            authorizersText: string;
             openAuthorizers: string;
             /** 02/12/2026: aprovador inativo que ainda está na faixa. */
             inactiveApprover: string;
@@ -841,7 +835,6 @@ export interface ModuleRequestPurchases {
             limitTooltip: string;
             addLevel: string;
             saveLevel: string;
-            entryHint: string;
             columns: { level: string; range: string; approvers: string; required: string; actions: string };
             levelsAriaLabel: string;
             editing: string;
@@ -893,8 +886,6 @@ export interface ModuleRequestPurchases {
             newTitle: string;
             editTitle: string;
             formSubtitle: string;
-            movedTitle: string;
-            movedNote: string;
             person: string;
             personPlaceholder: string;
             personHint: string;

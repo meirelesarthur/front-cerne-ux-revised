@@ -132,7 +132,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           confirm: 'Change forecast',
           cancel: 'Cancel',
           toastTitle: 'Forecast changed',
-          toastDescription: 'Prototype: the change stays on this screen and would go to the history.',
         },
         delivery: {
           tab: 'Delivery',
@@ -171,8 +170,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         // Meeting of 12/01/2026 (Wave 4): the Quotation as its own entity and screen.
         quotationEntity: {
           listTitle: 'Quotations',
-          listSubtitle:
-            'Requests in the Quotation stage: the same code as the request (or direct, without a request). When finished, the request moves on to Purchase order.',
+          // 12/02/2026 (high fidelity): short on-screen texts; the rule stays in the docs and the hints.
+          listSubtitle: 'Price requests to suppliers, from a request or direct.',
           newButton: 'New quotation',
           viewsAriaLabel: 'Quotation views',
           views: { andamento: 'In progress', canceladas: 'Cancelled', todas: 'All' },
@@ -202,8 +201,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           direct: 'Direct',
           answeredOf: '{answered} of {invited}',
           detailTitle: 'Quotation',
-          detailSubtitle:
-            'Price request to suppliers. When finished, the request moves on to Purchase order; with more than one supplier, the others become child requests.',
+          detailSubtitle: 'Price request to suppliers.',
           back: 'Back',
           generalTitle: 'Quotation details',
           farm: 'Farm',
@@ -224,8 +222,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           quantity: 'Qty',
           suppliersTitle: 'Suppliers and answers',
           ordersTitle: 'Generated purchase orders',
-          noOrders:
-            'The quotation has not become a purchase order yet. When finished, the request moves on to Purchase order with the highest-value supplier; each other supplier becomes a child request (e.g. 0022-2).',
+          noOrders: 'The quotation has not generated purchase orders yet.',
           orderProvider: 'Supplier',
           orderStatus: 'Status',
           orderItems: 'Items',
@@ -238,7 +235,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           finishButton: 'Finish and generate orders',
           finishTitle: 'Finish and generate orders',
           finishDescription:
-            'Choose the supplier for each item. The suggestion is the lowest quoted price. The request becomes the order of the highest-value supplier (same code) and each other supplier becomes a child request, always with the quoted price.',
+            'Choose the supplier for each item; the suggestion is the lowest quoted price. Each supplier generates one purchase order, with the quoted price.',
           finishSupplier: 'Supplier',
           finishPrice: '{price}/unit',
           finishNoOne: 'Nobody quoted this item',
@@ -253,11 +250,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             notQuoted: 'A chosen supplier did not quote the item.',
           },
           newTitle: 'New quotation',
-          newSubtitle: 'Direct quotation, without a request: the items, the operation and the invited suppliers.',
+          newSubtitle: 'Direct quotation, without a request.',
           description: 'Description',
           descriptionPlaceholder: 'What is being quoted',
           suppliers: 'Invited suppliers',
-          suppliersHint: 'Check who will receive the price request. Sending by WhatsApp or e-mail is on the quotation screen.',
+          suppliersHint: 'Who receives the price request. Sending by WhatsApp or e-mail is on the quotation screen.',
           addItem: 'Add item',
           removeItem: 'Remove item',
           create: 'Create quotation',
@@ -270,10 +267,9 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           },
           acceptButton: 'Accept and quote',
           acceptTitle: 'Accept and quote',
-          acceptDescription:
-            'The request moves on to the Quotation stage with the same code (it leaves the Requests list and shows up in Quotations), with the checked suppliers. The operation comes from the request and can be changed. Sending, the quotation map and the orders are on the quotation screen.',
+          acceptDescription: 'The request moves on to the Quotation stage with the same code and the checked suppliers.',
           acceptSimple:
-            'Simple profile: the quotation is automatic — one supplier, no link and no minimum, with the request value — and the request moves straight on to Purchase order.',
+            'Simple profile: the quotation is automatic, with one supplier and the request value, and the request moves straight on to Purchase order.',
           acceptConfirm: 'Accept and quote',
           acceptDone: 'Request {code} moved on to {stage}.',
           acceptErrors: {
@@ -291,7 +287,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           addProviderLabel: 'Supplier',
           addProviderConfirm: 'Add',
           addProviderDone: 'Supplier added to the quotation.',
-          addProviderNone: 'All demonstration suppliers are already in the quotation.',
+          addProviderNone: 'All suppliers are already in the quotation.',
           // Wave 6 (12/02/2026): quotation range, approval level and approval.
           finishRoutes: {
             direct: 'Simple profile: the purchase orders are generated right away, without approval.',
@@ -307,7 +303,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           parametersTitle: 'Quotation range and approval level',
           valueLabel: 'Quotation value (estimate)',
           valueHint:
-            'Estimate by the best price of each item; the total chosen on finishing is what counts — it defines the quotation range, the level and the automatic approval.',
+            'By the best price of each item. On finishing, the chosen total counts: it defines the quotation range, the level and the automatic approval.',
           quoteBandLabel: 'Quotation range',
           quoteRequired: '{band}: requires {required} — {answered} answered',
           quoteNoMinimum: 'Simple profile: no minimum of quotes',
@@ -340,7 +336,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           scienceWaiting:
             'The quotation waits for the acknowledgment of a supervisor of {requester} (requester). Then it goes to the {type} · {band} level: {required} approval(s), value {value}.',
           scienceNotApproval:
-            'The acknowledgment does not approve: a supervisor who is also an approver of the range clicks "Approve" at the approval step.',
+            'The acknowledgment does not approve: a supervisor who is also an approver of the range approves at the next step.',
           finishQuotes:
             '{missing} answered quote(s) missing for the range of the chosen total ({band}: requires {required}). Change the choices or wait for more answers to finish.',
           finishChosenBand: 'Quotation range of the chosen total: {band} — requires {required}, {answered} answered.',
@@ -372,7 +368,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           approvalHierarchyHint:
             'Whoever supervises another approver of the range waits for them. Without a link between them, anyone approves.',
           approvalChainHint:
-            'Double approval: the 1st comes from an approver of the range (whoever supervises another approver of the range waits for them); the 2nd from the supervisor of whoever approved first, even outside the range; and so on.',
+            'The 1st approval comes from an approver of the range; the 2nd from the supervisor of whoever approved first, even outside the range; and so on.',
           approvalTurnSupervisor: 'Now: approval #{n}, by {names} (supervisor of {of}).',
           approvalNoSupervisor:
             '{of} has no active supervisor to give approval #{n}. Link one in Approvers, on the supervisor\'s form ("Supervises").',
@@ -381,8 +377,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         },
         purchaseOrder: {
           listTitle: 'Purchase orders',
-          listSubtitle:
-            'Requests in the Purchase order stage, one supplier each: they come from the quotation (same code; the other suppliers become child requests, like 0022-2) or are standalone.',
+          listSubtitle: 'Requests in the Purchase order stage, one supplier each: from a quotation or standalone.',
           viewsAriaLabel: 'Purchase order views',
           views: { abertas: 'Open', aprovacao: 'In approval', recebidas: 'Received', todas: 'All' },
           originAriaLabel: 'Purchase order origin',
@@ -422,14 +417,14 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           forecastSaved: 'Delivery forecast saved.',
           newButton: 'New standalone order',
           newTitle: 'New standalone purchase order',
-          newSubtitle: 'Order that starts on its own, without a request: one supplier and the items agreed with it.',
+          newSubtitle: 'Standalone order, without a request or a quotation.',
           addItem: 'Add item',
           removeItem: 'Remove item',
           create: 'Create order',
           created: 'Order {code} created.',
           deliveryHint: 'Optional: fill in the place to record the delivery agreed with the supplier.',
           paymentHint:
-            'Optional: with a condition, installments start equal over the financial total + expenses, from the first due date, and can be adjusted in the table.',
+            'Optional. With a condition, installments start equal over the financial total + expenses and can be adjusted in the table.',
           installmentsCount: 'No. of installments',
           firstDue: 'First due date',
           intervalDays: 'Days between installments',
@@ -441,8 +436,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           itemOperation: 'Operation',
           itemOperationSame: 'Same as the order',
           bonusTag: 'Bonus',
-          bonusHint:
-            'Bonus does not generate payables: the line value is informative only and stays out of the total and the installments. Each line has its own balance.',
+          bonusHint: 'Bonus does not generate payables: the value is informative only and stays out of the total and the installments.',
           addBonus: 'Add bonus',
           financialTotal: 'Financial total',
           bonusTotal: 'Bonus (informative)',
@@ -451,7 +445,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           noBalance: 'No balance',
           installmentsTitle: 'Installments',
           installmentsAuto:
-            'Equal installments, generated from the number of installments, the first due date and the interval. Adjust the due date and value in the row itself.',
+            'Equal installments, generated from the number of installments, the first due date and the interval. Adjust the due date and value in the row.',
           installmentsEdited: 'Installments adjusted by hand. Changing the number, first due date or interval generates them again.',
           installmentsEmpty: 'Enter the number of installments and the first due date to generate the installments.',
           recalcInstallments: 'Recalculate installments',
@@ -476,8 +470,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             noApprover:
               'No approvers of the {type} · {band} level at {farm}: no approver of the range controls the farm (for double approval, with an active supervisor). Adjust the level or the approvers before creating the order.',
           },
-          pathNoScience:
-            'Complete profile: a standalone order skips the supervisor acknowledgment — the acknowledgment comes after the quotation, and a standalone order has no quotation.',
+          pathNoScience: 'A standalone order skips the supervisor acknowledgment: the acknowledgment comes after the quotation.',
           createForApproval: 'Create and send for approval',
           createdForApproval: 'Order {code} created: awaiting approval ({required} approval(s)).',
           errors: {
@@ -568,7 +561,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         // ~~receipt ("Register receipt", which lowered the balance)~~.
         costApportionment: {
           title: 'Cost allocation',
-          hint: 'Only items without a warehouse and services become cost on purchase. The allocation starts from the defaults — the category of the operation (or of the product or service) and the default cost center of the order farm — and each line closes at 100%.',
+          hint: 'Only items without a warehouse and services become cost on purchase. The allocation comes from the category of the operation (or of the product or service) and the farm cost center; each line closes at 100%.',
           noCostLines: 'No item becomes cost on purchase: warehouse items become cost when they leave the stock.',
           item: 'Item',
           category: 'Financial category',
@@ -591,8 +584,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           classifications: { custeio: 'Operating cost', investimento: 'Investment' },
           adjustedBy: 'Adjusted by {name} on {at}.',
           noCategory: 'No default category: the expense officer chooses it at approval.',
-          warehouseLine: 'Cost arises when it leaves the stock (requisition or field record).',
-          purchaseLine: 'Cost arises on purchase (see the allocation).',
+          warehouseLine: 'Cost when it leaves the stock',
+          purchaseLine: 'Cost on purchase',
           adjust: 'Adjust allocation',
           adjustTitle: 'Adjust the allocation ({name})',
           adjustDescription:
@@ -736,17 +729,15 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           names: { solicitacao: 'Request', cotacao: 'Quotation', ordem: 'Purchase order' },
           column: 'Stage',
           nowIn: 'This request is now in {stage}.',
-          nowInHint:
-            'Request, Quotation and Purchase order are stages of the same request ({code}). Here is what happened in this stage; it moves on in the {stage} screen.',
           open: 'Open in {stage}',
           movedToast: 'Request {code} moved on to {stage}.',
         },
         settings: {
           pageTitle: 'Purchase flow',
-          pageSubtitle: 'Flow profile and automatic approval. Quotation ranges and approval levels have their own screens.',
-          prototypeNote: 'Presentation prototype: saved only in the demonstration data (reloading the page resets it).',
+          pageSubtitle: 'Flow profile and automatic approval.',
           flowTitle: 'How the flow moves in each profile',
-          flowHint: 'Each profile shows only the steps the purchase goes through. The request ends when it becomes a quotation; the quotation ends when it generates the purchase orders (one per supplier); receipt and closing happen in each order, on its own screen.',
+          flowHint:
+            'Each profile shows only the steps the purchase goes through. Receipt and closing happen in each purchase order.',
           flowCaption: {
             simples: 'Automatic quotation and straight to the order',
             padrao: 'Quotation and approval',
@@ -760,8 +751,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             reopen: 'Reopen: back to the previous step, with a justification.',
           },
           profileTitle: 'Flow profile',
-          profileHint:
-            'One profile per tenant: it applies to all of its farms. Choose how much control the company wants on each purchase.',
+          profileHint: 'One profile per tenant: it applies to all of its farms.',
           profiles: {
             simples: 'No acknowledgment or approval up to the automatic limit; the quotation is automatic (one supplier, no link and no minimum) and the order comes from it. For small operations and everyday purchases.',
             padrao: 'Quotation by value range and approval by level, without the acknowledgment step.',
@@ -785,7 +775,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           autoWindowExample: 'Today the sum includes orders approved without an approver from {start} to {today}.',
           whoTitle: 'Who approves',
           whoHint:
-            'Read from the registered approval levels, level by level. Above automatic approval, the quotation and the standalone order go to the level of the operation type and value range — only with the approvers who control their farm.',
+            'From the approval levels: above automatic approval, the approvers of the range who control the farm approve.',
           typeColumn: 'Operation type',
           levelColumn: 'Level',
           rangeColumn: 'Value',
@@ -795,11 +785,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           noRules: 'No approval level registered.',
           openApprovalTiers: 'Open approval levels',
           scienceNote:
-            'Acknowledgment by the requester\'s supervisor after the quotation. The supervisor comes from the Approvers registry ("Supervises"); without a supervisor, the acknowledgment is skipped.',
+            'The supervisor comes from the Approvers registry ("Supervises"); without a supervisor, the acknowledgment is skipped.',
           openApprovers: 'Open approvers',
           save: 'Save',
           toastTitle: 'Purchase flow saved',
-          toastDescription: 'Saved in the demonstration data: applies to new and pending quotations.',
+          toastDescription: 'Applies to new and pending quotations.',
         },
         // Wave 6 (12/02/2026): quotation ranges and approval levels.
         parameters: {
@@ -819,23 +809,22 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           },
           save: 'Save',
           cancel: 'Cancel',
-          saved: 'Settings saved in the demonstration data.',
+          saved: 'Settings saved.',
           quoteBands: {
             pageTitle: 'Quotation ranges',
-            pageSubtitle: 'How many answered quotes each value range requires. Without the minimum, the quotation does not generate purchase orders.',
+            pageSubtitle: 'How many answered quotes each value range requires.',
             bandsTitle: 'Value ranges',
             bandsHint:
-              'Free ranges: each goes up to the limit entered, the next starts where it ends and the last has no ceiling. The value is the quotation value (the best price of each item).',
+              'Each range goes up to the limit entered and the last has no ceiling. The quotation value counts. The Simple profile has no minimum.',
             band: 'Range {n}',
             minQuotes: 'Minimum answered quotes',
-            simpleNote: 'The Simple profile has no minimum: the quotation is automatic (one supplier).',
           },
           approvalTiers: {
             pageTitle: 'Approval levels',
             pageSubtitle: 'By operation type: the value ranges, who approves each range and how many must approve.',
             rulesTitle: 'Levels by operation type',
             rulesHint:
-              'Above automatic approval, the quotation (and the standalone order) waits for the approvers of the level of its operation type and value range — only those who control its farm. The 1st approval comes from an approver of the range (whoever supervises another approver of the range waits for them); for double approval, the 2nd comes from the supervisor of whoever approved first — so every approver of a range with 2 or more needs a supervisor.',
+              'Above automatic approval, the active approvers of the range who control the farm approve. For double approval, the 2nd comes from the supervisor of whoever approved first.',
             addRule: 'Add level',
             removeRule: 'Remove level',
             operationType: 'Operation type',
@@ -845,11 +834,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             approversPlaceholder: 'Choose who approves',
             required: 'Required approvers',
             requiredHint: 'The 1st comes from an approver of the range; the 2nd onwards from the supervisor of whoever approved',
-            empty:
-              'No approval level registered. Without a level, a quotation above automatic approval cannot be finished and a standalone order cannot be created.',
-            authorizersTitle: 'Where approvers come from',
-            authorizersText:
-              'Approvers come from the Approvers screen (only active ones are listed here). Each approver only counts on the farms they control: on a quotation from another farm, they are left out. The acknowledgment by the requester\'s supervisor (Complete profile) is a separate step, before the approval.',
+            empty: 'No approval level registered.',
             openAuthorizers: 'Open Approvers',
             inactiveApprover: '{name} (inactive)',
             openApproverFile: 'Open {name}\'s form',
@@ -858,8 +843,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             limitTooltip: 'Leave empty for the tier with no limit (the top one; there is only one).',
             addLevel: 'Add',
             saveLevel: 'Save tier',
-            entryHint:
-              'Once added, it goes to the table: tiers are sorted by value and the ranges are recalculated. A value that already has a tier merges the approvers into it, with the required number entered now.',
             columns: {
               level: 'Tier',
               range: 'Range',
@@ -904,8 +887,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           // Merge with Authorizers (12/02/2026): the Approvers registry.
           approvers: {
             listTitle: 'Approvers',
-            listSubtitle:
-              'Who approves purchases: the farms they control, whom they supervise (acknowledgment) and where they approve, read from the levels.',
+            listSubtitle: 'Who approves purchases, the farms they control and whom they supervise.',
             newButton: 'New approver',
             searchPlaceholder: 'Search by person or farm',
             empty: 'No approver found.',
@@ -927,11 +909,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             inactive: 'Inactive',
             newTitle: 'New approver',
             editTitle: 'Approver',
-            formSubtitle:
-              'The person, the farms where they count and whom they supervise. The value and how many approve live in the levels.',
-            movedTitle: 'What left this form',
-            movedNote:
-              'Maximum limit (Up to) and level went to Approval levels (the value and who approves each range, by operation type). Minimum quotes went to Quotation ranges. Conditional authorizer and rules were replaced by the operation type of the level.',
+            formSubtitle: 'The person, the farms where they count and whom they supervise.',
             person: 'Person',
             personPlaceholder: 'Choose the person',
             personHint: 'The form belongs to the person: once created, the person does not change.',
@@ -945,7 +923,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             farmsSearch: 'Search farm',
             supervisesTitle: 'Supervises',
             supervisesHint:
-              'The people whose requests they receive to acknowledge (Complete profile, after the quotation). A person may have more than one supervisor; the User registry shows the same link in "Supervisors". If it points to another approver, it also counts in the levels: for double approval, they give the 2nd approval after that approver (and, in the same range, wait for them).',
+              'The people whose requests they receive to acknowledge (Complete profile). If it is another approver, for double approval they give the 2nd approval.',
             supervisesLabel: 'People',
             supervisesSearch: 'Search person',
             selectedCount: 'Selected',
@@ -959,7 +937,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             breaksDoubleApproval:
               'On save, {names} will have no supervisor in a double-approval range: they cannot start that range\'s approval until they have a supervisor, and the Approval levels screen will flag it.',
             placesTitle: 'Where they approve',
-            placesHint: 'Read only: the level ranges where the person appears. To change them, open the levels.',
+            placesHint: 'Read only: the level ranges where the person appears.',
             placeLine: '{type} · {band} · {required} approval(s)',
             placesEmpty: 'This person is in no level.',
             placesInactive: 'Inactive: while so, they approve in none of these ranges.',
@@ -967,7 +945,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             save: 'Save',
             cancel: 'Cancel',
             delete: 'Delete approver',
-            saved: 'Approver saved in the demonstration data.',
+            saved: 'Approver saved.',
             deleted: 'Approver deleted.',
             notFound: 'Approver not found.',
             errors: {

@@ -77,7 +77,6 @@ export const languageServiceTypes: ModuleServiceTypes = {
         entries: 'Asientos obligatorios',
         entriesHint: 'El Apunte solo se cierra con al menos un asiento en cada grupo marcado.',
         execution: 'Ejecución',
-        executionHint: 'Dice qué pasa cuando un servicio de este tipo se compra por Orden de compra.',
         preview: 'Cómo queda el Apunte',
         services: 'Servicios de este tipo',
         servicesHint: 'Para vincular o desvincular un servicio, edite el servicio y elija su tipo.',
@@ -108,11 +107,9 @@ export const languageServiceTypes: ModuleServiceTypes = {
         requiresOccurrence: 'La ocurrencia, con diagnóstico, pasa a ser obligatoria.',
         requiresSignature: 'El responsable firma en la aplicación al concluir.',
         notifyOnFinish: 'Envía un aviso a alguien cuando se concluye el Apunte.',
-        generatesExecution: 'Vea el texto abajo: qué cambia con Sí y con No.',
+        generatesExecution:
+          'Activado, el servicio de este tipo comprado por Orden de compra genera la ejecución (Apunte) al recibirse. Desactivado, la orden solo registra la compra y el costo.',
       },
-      executionYes:
-        'Sí: el servicio comprado por Orden de compra de este tipo genera la ejecución (Apunte) cuando se recibe.',
-      executionNo: 'No: la Orden de compra solo registra la compra y el costo; no se crea ninguna ejecución.',
       preview: {
         intro: 'Con estos parámetros, el Apunte de este tipo pide:',
         empty: 'Ningún campo extra es obligatorio.',
