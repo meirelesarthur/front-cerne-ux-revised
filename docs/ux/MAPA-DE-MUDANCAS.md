@@ -1,25 +1,25 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `88b9a31` · 1225 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `16d8c9f` · 1245 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
 | Área | Novos | Alterados | Removidos |
 |---|---:|---:|---:|
-| `src/pages/CadastrosBase` | 35 | 171 | 1 |
+| `src/pages/CadastrosBase` | 39 | 171 | 1 |
 | `src/pages/Operacional` | 5 | 200 | 1 |
 | `src/pages/Administrativo` | 85 | 96 | 1 |
 | `src/pages/BaseRegistrations` | 1 | 137 | 0 |
-| `src/constants` | 18 | 54 | 0 |
+| `src/constants` | 21 | 54 | 0 |
 | `src/components/ui` | 63 | 3 | 0 |
-| `src/pages/Fiscal` | 5 | 34 | 0 |
-| `docs/ux` | 36 | 0 | 0 |
+| `src/pages/Fiscal` | 6 | 34 | 0 |
+| `docs/ux` | 37 | 0 | 0 |
+| `src/@types` | 8 | 22 | 0 |
 | `src/pages/Financeiro` | 3 | 27 | 0 |
-| `src/@types` | 7 | 22 | 0 |
-| `src/mocks` | 19 | 0 | 0 |
+| `src/mocks` | 23 | 0 | 0 |
+| `src/utils` | 16 | 2 | 0 |
 | `src/pages/Public` | 9 | 6 | 0 |
-| `src/utils` | 12 | 2 | 0 |
 | `scripts/dev-db` | 13 | 0 | 0 |
 | `src/components/(raiz)` | 1 | 12 | 0 |
 | `src/services` | 5 | 8 | 0 |
@@ -27,10 +27,10 @@
 | `src/config` | 6 | 3 | 0 |
 | `public/icons` | 8 | 0 | 0 |
 | `src/components/Form` | 0 | 8 | 0 |
+| `src/pages/Configuracoes` | 2 | 6 | 0 |
 | `src/pages/Planos` | 5 | 3 | 0 |
 | `src/components/GuidedTour` | 7 | 0 | 0 |
 | `src/components/Suprimentos` | 1 | 5 | 0 |
-| `src/pages/Configuracoes` | 0 | 6 | 0 |
 | `src/pages/Onboarding` | 6 | 0 | 0 |
 | `src/styles` | 0 | 6 | 0 |
 | `src/pages/Integracoes` | 0 | 5 | 0 |
@@ -68,6 +68,7 @@
 | `yarn.lock` | 0 | 1 | 0 |
 
 ### Arquivos novos em `src/`
+- `src/@types/language/module-chart-of-accounts/index.ts`
 - `src/@types/language/module-fiscal-kit/index.ts`
 - `src/@types/language/module-fiscal-operations/index.ts`
 - `src/@types/language/module-management-structure/index.ts`
@@ -154,18 +155,21 @@
 - `src/config/v2/purchaseOrderPrototype.ts`
 - `src/config/v2/purchaseOrdersFeature.ts`
 - `src/config/v2/serviceOrdersFeature.ts`
+- `src/constants/languages/languageEnUs/languageChartOfAccounts.ts`
 - `src/constants/languages/languageEnUs/languageFiscalKit.ts`
 - `src/constants/languages/languageEnUs/languageFiscalOperations.ts`
 - `src/constants/languages/languageEnUs/languageManagementStructure.ts`
 - `src/constants/languages/languageEnUs/languageServiceTypes.ts`
 - `src/constants/languages/languageEnUs/languageSidebarDescriptions.ts`
 - `src/constants/languages/languageEnUs/languageSubscription.ts`
+- `src/constants/languages/languageEsEs/languageChartOfAccounts.ts`
 - `src/constants/languages/languageEsEs/languageFiscalKit.ts`
 - `src/constants/languages/languageEsEs/languageFiscalOperations.ts`
 - `src/constants/languages/languageEsEs/languageManagementStructure.ts`
 - `src/constants/languages/languageEsEs/languageServiceTypes.ts`
 - `src/constants/languages/languageEsEs/languageSidebarDescriptions.ts`
 - `src/constants/languages/languageEsEs/languageSubscription.ts`
+- `src/constants/languages/languagePtBr/languageChartOfAccounts.ts`
 - `src/constants/languages/languagePtBr/languageFiscalKit.ts`
 - `src/constants/languages/languagePtBr/languageFiscalOperations.ts`
 - `src/constants/languages/languagePtBr/languageManagementStructure.ts`
@@ -181,6 +185,10 @@
 - `src/mocks/dev-api/data/reference/states.json`
 - `src/mocks/dev-api/generated/schemas.json`
 - `src/mocks/dev-api/handlers/changeLogDemo.ts`
+- `src/mocks/dev-api/handlers/chartOfAccountsCatalogData.ts`
+- `src/mocks/dev-api/handlers/chartOfAccountsDemo.test.ts`
+- `src/mocks/dev-api/handlers/chartOfAccountsDemo.ts`
+- `src/mocks/dev-api/handlers/chartOfAccountsImportSample.csv`
 - `src/mocks/dev-api/handlers/farms.ts`
 - `src/mocks/dev-api/handlers/fiscalCatalogsDemo.ts`
 - `src/mocks/dev-api/handlers/fiscalOperationsDemo.ts`
@@ -299,6 +307,10 @@
 - `src/pages/CadastrosBase/OperacoesFiscais/operationTypesExport.ts`
 - `src/pages/CadastrosBase/OperacoesFiscais/productFilterText.test.ts`
 - `src/pages/CadastrosBase/OperacoesFiscais/productFilterText.ts`
+- `src/pages/CadastrosBase/PlanAccount/prototype/AccountImportDialog.tsx`
+- `src/pages/CadastrosBase/PlanAccount/prototype/PlanoContaDetail.tsx`
+- `src/pages/CadastrosBase/PlanAccount/prototype/PlanoContasList.tsx`
+- `src/pages/CadastrosBase/PlanAccount/prototype/accountView.tsx`
 - `src/pages/CadastrosBase/ServicosAgricolas/CreateOrUpdateServico.tsx`
 - `src/pages/CadastrosBase/ServicosAgricolas/FilterSideServicos.tsx`
 - `src/pages/CadastrosBase/ServicosAgricolas/HeaderTable.tsx`
@@ -314,6 +326,8 @@
 - `src/pages/CadastrosBase/TiposServico/serviceTypeParams.ts`
 - `src/pages/CadastrosBase/TiposServico/serviceTypeRoutes.ts`
 - `src/pages/CadastrosBase/TiposServico/serviceTypeService.ts`
+- `src/pages/Configuracoes/CatalogoPlanoContas/prototype/CatalogDialogs.tsx`
+- `src/pages/Configuracoes/CatalogoPlanoContas/prototype/CatalogoPlanoContas.tsx`
 - `src/pages/Errors/copy.ts`
 - `src/pages/Errors/index.tsx`
 - `src/pages/Financeiro/ContasAPagar/prototype/ExpenseKitApportionment.tsx`
@@ -322,6 +336,7 @@
 - `src/pages/Fiscal/prototype/RecordHistory.tsx`
 - `src/pages/Fiscal/prototype/RecordRemoval.tsx`
 - `src/pages/Fiscal/prototype/changeLogService.ts`
+- `src/pages/Fiscal/prototype/chartOfAccountsService.ts`
 - `src/pages/Fiscal/prototype/fiscalCatalogService.ts`
 - `src/pages/Fiscal/prototype/managementStructureService.ts`
 - `src/pages/GroupHub/index.test.tsx`
@@ -358,10 +373,14 @@
 - `src/services/v2/Auth/dev-demo-profiles.ts`
 - `src/services/v2/ServiceTypes/service-type-service.ts`
 - `src/services/v2/Services/service-service.ts`
+- `src/utils/accountImportPreview.test.ts`
+- `src/utils/accountImportPreview.ts`
 - `src/utils/apportionmentRules.test.ts`
 - `src/utils/apportionmentRules.ts`
 - `src/utils/changeLogRules.test.ts`
 - `src/utils/changeLogRules.ts`
+- `src/utils/chartOfAccountsSync.test.ts`
+- `src/utils/chartOfAccountsSync.ts`
 - `src/utils/costCenterRules.test.ts`
 - `src/utils/costCenterRules.ts`
 - `src/utils/financialCategoryRules.test.ts`
@@ -376,41 +395,43 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 
 | Componente | Arquivo | Para quê | Consumidores |
 |---|---|---|---:|
-| `toaster` | `src/components/ui/toaster.tsx` |  | 470 |
-| `PageHeader` | `src/components/ui/PageHeader.tsx` | Título de página (DS `PageHeader`): título 24px em negrito, contador opcional em pílula e | 180 |
+| `toaster` | `src/components/ui/toaster.tsx` |  | 476 |
+| `PageHeader` | `src/components/ui/PageHeader.tsx` | Título de página (DS `PageHeader`): título 24px em negrito, contador opcional em pílula e | 182 |
 | `ButtonFilter` | `src/components/ButtonFilter.tsx` | Botão "Filtros" das listagens (DS `FilterButton`): borda 1.5px; com filtros ativos vira verde | 96 |
-| `ListToolbar` | `src/components/ui/ListToolbar.tsx` | Barra das listagens (DS `ListToolbar`): busca inline + botão "Filtros" na mesma linha. | 90 |
-| `StatusTag` | `src/components/ui/StatusTag.tsx` | Tag de SITUAÇÃO para a própria linha da tabela: pílula com o fundo na cor da situação e o texto | 48 |
+| `ListToolbar` | `src/components/ui/ListToolbar.tsx` | Barra das listagens (DS `ListToolbar`): busca inline + botão "Filtros" na mesma linha. | 92 |
+| `StatusTag` | `src/components/ui/StatusTag.tsx` | Tag de SITUAÇÃO para a própria linha da tabela: pílula com o fundo na cor da situação e o texto | 51 |
 | `switch` | `src/components/ui/switch.tsx` |  | 38 |
-| `SimpleTable` | `src/components/ui/SimpleTable.tsx` | Tabela de leitura (sem paginação/ordenação): cabeçalho em caixa-alta no padrão do DS, linhas com | 29 |
+| `SimpleTable` | `src/components/ui/SimpleTable.tsx` | Tabela de leitura (sem paginação/ordenação): cabeçalho em caixa-alta no padrão do DS, linhas com | 33 |
 | `checkbox` | `src/components/ui/checkbox.tsx` |  | 29 |
 | `Icon` | `src/components/ui/Icon.tsx` | Ícone do sistema — porte fiel de `Icon.tsx` do design system `cerne`. Única forma de | 25 |
-| `FormSection` | `src/components/FormSection/index.tsx` | Adaptação Chakra v3 (não cópia) do `FormSection` do design system `cerne` | 17 |
-| `Badge` | `src/components/ui/Badge.tsx` | Selo de status/classificação — porte fiel de `Badge.tsx` do design system `cerne`: | 14 |
+| `FormSection` | `src/components/FormSection/index.tsx` | Adaptação Chakra v3 (não cópia) do `FormSection` do design system `cerne` | 18 |
+| `Badge` | `src/components/ui/Badge.tsx` | Selo de status/classificação — porte fiel de `Badge.tsx` do design system `cerne`: | 17 |
+| `HintIcon` | `src/components/ui/HintIcon.tsx` | Ícone de ajuda (DS "hint"): o "i" esmaecido com a explicação curta no tooltip. Fonte única do | 16 |
 | `tooltip` | `src/components/ui/tooltip.tsx` |  | 14 |
-| `HintIcon` | `src/components/ui/HintIcon.tsx` | Ícone de ajuda (DS "hint"): o "i" esmaecido com a explicação curta no tooltip. Fonte única do | 12 |
+| `GlossaryLink` | `src/components/ui/GlossaryLink.tsx` | Glossário canônico — "O que significa?" (ESP-07, aceite 4; onda F1 da fila fiscal, 02/12/2026). Link | 12 |
 | `ToggleRow` | `src/components/ui/ToggleRow.tsx` | Campo booleano em linha (DS `ToggleRow`): interruptor + rótulo e, opcional, ícone de ajuda com | 12 |
-| `GlossaryLink` | `src/components/ui/GlossaryLink.tsx` | Glossário canônico — "O que significa?" (ESP-07, aceite 4; onda F1 da fila fiscal, 02/12/2026). Link | 10 |
 | `RepeaterList` | `src/components/ui/RepeaterList.tsx` | Lista dinâmica (adicionar/remover linhas) — DS `RepeaterList`. A moldura (vazio tracejado, | 9 |
 | `StepBody` | `src/components/ui/StepBody.tsx` | Corpo de uma etapa de wizard (DS): conteúdo centralizado, largura máxima 760px. | 6 |
+| `ProportionalConfirmDialog` | `src/components/ui/ProportionalConfirmDialog.tsx` | C-05 — Confirmação proporcional (ESP-01; onda F1 da fila fiscal, 02/12/2026). Dois níveis (regra 4): a | 5 |
+| `SegmentedControl` | `src/components/ui/SegmentedControl.tsx` | Controle segmentado (2–4 opções mutuamente exclusivas, uma sempre ativa). Ex.: Vincular a | 5 |
 | `steps` | `src/components/ui/steps.tsx` | ----------------------------------------------------------------------------- | 5 |
 | `DashboardGrid` | `src/components/ui/DashboardGrid.tsx` | ----------------------------------------------------------------------------- | 4 |
 | `RemainingBalance` | `src/components/ui/RemainingBalance.tsx` | Indicador "ao vivo" de saldo de uma divisão (rateio): mostra quanto já foi distribuído do | 4 |
-| `SegmentedControl` | `src/components/ui/SegmentedControl.tsx` | Controle segmentado (2–4 opções mutuamente exclusivas, uma sempre ativa). Ex.: Vincular a | 4 |
 | `StepFooter` | `src/components/ui/StepFooter.tsx` | Rodapé padrão de formulário multi-etapas — porte fiel de `StepFooter.tsx` do | 4 |
 | `StepHeader` | `src/components/ui/StepHeader.tsx` | Cabeçalho de etapa de wizard — porte fiel de `StepHeader.tsx` do design system | 4 |
 | `dialog` | `src/components/ui/dialog.tsx` |  | 4 |
+| `BlockNotice` | `src/components/ui/BlockNotice.tsx` | C-16 — Mensagem de bloqueio (ESP-01; onda F1 da fila fiscal, 02/12/2026). Explica por que algo não é | 3 |
+| `ChangeSaveDialog` | `src/components/ui/ChangeSaveDialog.tsx` | Gravação de configuração (ESP-04; onda F2 da fila fiscal, 02/12/2026). Antes de salvar, a pessoa vê o que a | 3 |
 | `FormSurface` | `src/components/ui/FormSurface.tsx` | Superfície de formulário que pode ser MODAL (`dialog`, o `CustomDialog` de sempre) ou PAINEL | 3 |
+| `ImpactPanel` | `src/components/ui/ImpactPanel.tsx` | C-03 — Painel de impacto (ESP-01 e ESP-04; onda F1 da fila fiscal, 02/12/2026). Mostra, ANTES de salvar, o | 3 |
 | `PageCard` | `src/components/ui/PageCard.tsx` | Casca visual compartilhada (bg/shadow/radius + overflow hidden), fonte única | 3 |
 | `StepIndicator` | `src/components/ui/StepIndicator.tsx` | Indicador de etapas de configurador (estilo "simulador"): quadradinho numerado + rótulo, | 3 |
 | `ViewSelect` | `src/components/ui/ViewSelect.tsx` | Seletor de VISÃO de uma lista: um botão só, na linha da busca (mesma altura), | 3 |
 | `radio` | `src/components/ui/radio.tsx` | ----------------------------------------------------------------------------- | 3 |
-| `BlockNotice` | `src/components/ui/BlockNotice.tsx` | C-16 — Mensagem de bloqueio (ESP-01; onda F1 da fila fiscal, 02/12/2026). Explica por que algo não é | 2 |
-| `ChangeSaveDialog` | `src/components/ui/ChangeSaveDialog.tsx` | Gravação de configuração (ESP-04; onda F2 da fila fiscal, 02/12/2026). Antes de salvar, a pessoa vê o que a | 2 |
 | `CostApportionment` | `src/components/ui/CostApportionment.tsx` | C-18 — Rateio (ESP-01 e ESP-30; onda F2 da fila fiscal, 02/12/2026). Classifica um valor por categoria | 2 |
+| `EventTimeline` | `src/components/ui/EventTimeline.tsx` | Linha do tempo de EVENTOS (histórico, trâmite, auditoria): um ponto colorido | 2 |
 | `HubPage` | `src/components/ui/HubPage.tsx` | ----------------------------------------------------------------------------- | 2 |
 | `ImageEditorDialog` | `src/components/ui/ImageEditorDialog.tsx` | Modal "Editar imagem" (referência de UX do pedido): prévia quadrada do recorte, régua de escala, | 2 |
-| `ImpactPanel` | `src/components/ui/ImpactPanel.tsx` | C-03 — Painel de impacto (ESP-01 e ESP-04; onda F1 da fila fiscal, 02/12/2026). Mostra, ANTES de salvar, o | 2 |
 | `ModuleLinkCard` | `src/components/ui/ModuleLinkCard.tsx` | Card que leva a um módulo: ícone, título, uma linha de apoio e, opcionalmente, uma tag de | 2 |
 | `StepTrack` | `src/components/ui/StepTrack.tsx` | Linha de ETAPAS de um processo (ex.: Pedido → Cotação → Aprovação → …): um | 2 |
 | `SummaryPanel` | `src/components/ui/SummaryPanel.tsx` | Painel de RESUMO escuro, fixo à direita de um configurador (modelo "simulador"): título com | 2 |
@@ -424,7 +445,6 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `ConfidenceMeter` | `src/components/ui/ConfidenceMeter.tsx` | Medidor de confiança (0–100) por FAIXA: alta ≥90 (verde), média 60–89 (âmbar), baixa <60 | 1 |
 | `DashedActionButton` | `src/components/ui/DashedActionButton.tsx` | Ação secundária em contorno tracejado, com seta à direita (ex.: "Copiar resumo da proposta →"), | 1 |
 | `ErrorStatusPage` | `src/components/ui/ErrorStatusPage.tsx` | Tela cheia de ERRO por status HTTP (design "404" do Figma GB-CERNE, nó 54212:6543): barra com | 1 |
-| `EventTimeline` | `src/components/ui/EventTimeline.tsx` | Linha do tempo de EVENTOS (histórico, trâmite, auditoria): um ponto colorido | 1 |
 | `GiaTierCard` | `src/components/ui/GiaTierCard.tsx` | Cartão de um nível da GIA (assistente de IA): nome do nível e plano onde vem, métricas (janela de | 1 |
 | `GuidedEmptyState` | `src/components/ui/GuidedEmptyState.tsx` | C-08 — Estado vazio guiado (ESP-01; onda F1 da fila fiscal, 02/12/2026). Lista de configuração vazia nunca | 1 |
 | `MatchCandidateCard` | `src/components/ui/MatchCandidateCard.tsx` | Cartão de candidato de conciliação: título + subtítulo, MOTIVOS do casamento (✓ atendido, | 1 |
@@ -433,7 +453,6 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `PlanOptionCard` | `src/components/ui/PlanOptionCard.tsx` | Cartão selecionável de plano (Pro / Deluxe / Enterprise): nome na cor do plano, | 1 |
 | `PlanTierCard` | `src/components/ui/PlanTierCard.tsx` | Cartão de um plano na "escada" de planos (visão de resumo): faixa de cor no topo, nome e | 1 |
 | `ProgressRing` | `src/components/ui/ProgressRing.tsx` | Anel de progresso (0–100) com o percentual no centro. Puro CSS (conic-gradient): | 1 |
-| `ProportionalConfirmDialog` | `src/components/ui/ProportionalConfirmDialog.tsx` | C-05 — Confirmação proporcional (ESP-01; onda F1 da fila fiscal, 02/12/2026). Dois níveis (regra 4): a | 1 |
 | `QuantityStepper` | `src/components/ui/QuantityStepper.tsx` | Seletor de quantidade: régua (opcional) e − [número] + (campo editável) na mesma linha. | 1 |
 | `QueueTabs` | `src/components/ui/QueueTabs.tsx` | Abas de "fila de trabalho" com contador por aba (ex.: Para revisar 8 · Sugestões 3). | 1 |
 | `ReconciliationDetailPanel` | `src/components/ui/ReconciliationDetailPanel.tsx` | Painel de detalhe da transação selecionada (lado direito do workspace): cabeçalho com | 1 |
@@ -457,7 +476,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 
 ## 4. Telas migradas por padrão
 ### PageHeader (título/descrição de listagem do DS)
-180 telas.
+182 telas.
   - `src/pages/Administrativo/Adiantamento/index.tsx`
   - `src/pages/Administrativo/AtividadesRecentes/index.tsx`
   - `src/pages/Administrativo/Autorizacao/index.tsx`
@@ -518,10 +537,10 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/BaseRegistrations/PaymentTerms/index.tsx`
   - `src/pages/BaseRegistrations/Permissions/index.tsx`
   - `src/pages/BaseRegistrations/ProductGroups/index.tsx`
-  - … (+120; use `git grep -l "from '@/components/ui/PageHeader'" src/pages`)
+  - … (+122; use `git grep -l "from '@/components/ui/PageHeader'" src/pages`)
 
 ### ListToolbar (busca inline + Filtros)
-90 telas.
+92 telas.
   - `src/pages/Administrativo/Autorizacao/index.tsx`
   - `src/pages/Administrativo/Compras/index.tsx`
   - `src/pages/Administrativo/Cotacoes/index.tsx`
@@ -582,7 +601,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/CadastrosBase/Emissores/index.tsx`
   - `src/pages/CadastrosBase/Especies/index.tsx`
   - `src/pages/CadastrosBase/EstagioReprodutivo/index.tsx`
-  - … (+30; use `git grep -l "from '@/components/ui/ListToolbar'" src/pages`)
+  - … (+32; use `git grep -l "from '@/components/ui/ListToolbar'" src/pages`)
 
 ### ButtonFilter (botão Filtros do DS)
 92 telas.
@@ -649,7 +668,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - … (+32; use `git grep -l "from '@/components/ButtonFilter'" src/pages`)
 
 ### FormSection (seção de formulário)
-17 telas.
+18 telas.
   - `src/pages/Administrativo/OrdensCompra/parametrizacoes/ApproverForm.tsx`
   - `src/pages/CadastrosBase/Categorias/prototype/CategoriaDetail.tsx`
   - `src/pages/CadastrosBase/CentroCusto/CreateOrUpdateCentroCusto.tsx`
@@ -657,6 +676,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateOperacao.tsx`
   - `src/pages/CadastrosBase/OperacoesFiscais/TipoOperacaoFicha.tsx`
   - `src/pages/CadastrosBase/PlanAccount/CreateOrUpdatePlanAccount.tsx`
+  - `src/pages/CadastrosBase/PlanAccount/prototype/PlanoContaDetail.tsx`
   - `src/pages/CadastrosBase/Produtos/Catalogo/ProductFormFields.tsx`
   - `src/pages/CadastrosBase/Produtos/Catalogo/ProdutoEstoqueFinanceiroTab.tsx`
   - `src/pages/CadastrosBase/Produtos/Catalogo/ProdutoFiscalTab.tsx`
@@ -712,7 +732,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/CadastrosBase/Fazendas/steps/StepIdentificacao.tsx`
 
 ### SimpleTable (tabela simples do kit)
-29 telas.
+33 telas.
   - `src/pages/Administrativo/Cotacoes/prototype/FinishQuotationDialog.tsx`
   - `src/pages/Administrativo/Cotacoes/prototype/QuotationApprovalPanel.tsx`
   - `src/pages/Administrativo/Cotacoes/prototype/QuotationEntityDetail.tsx`
@@ -739,6 +759,10 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/CadastrosBase/Categorias/prototype/CategoriaDetail.tsx`
   - `src/pages/CadastrosBase/Categorias/prototype/DefaultSplitTab.tsx`
   - `src/pages/CadastrosBase/CentroCusto/prototype/CentroCustoDetail.tsx`
+  - `src/pages/CadastrosBase/PlanAccount/prototype/AccountImportDialog.tsx`
+  - `src/pages/CadastrosBase/PlanAccount/prototype/PlanoContaDetail.tsx`
+  - `src/pages/CadastrosBase/PlanAccount/prototype/accountView.tsx`
+  - `src/pages/Configuracoes/CatalogoPlanoContas/prototype/CatalogoPlanoContas.tsx`
   - `src/pages/Planos/Contratacao/index.tsx`
   - `src/pages/Public/RequestQuotation/RequestQuotationPublicItems.tsx`
   - `src/pages/Public/RequestQuotation/RequestQuotationPublicPaymentRow.tsx`
@@ -905,3 +929,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 0846da2 fix(ux): textos explicativos saem da tela (alta fidelidade) e explicacoes viram hint (HintIcon no kit)
 - bf683f9 feat(fiscal): onda F1 - kit fiscal, catalogos, registro de alteracoes, glossario, perfis de demonstracao e busca de itens pelo tipo de produto
 - 88b9a31 feat(fiscal): onda F2 - estrutura gerencial com categorias financeiras, centros de custo e rateio unico (C-18) nas telas de compra e financeiras
+- 16d8c9f feat(fiscal): onda F3 - plano de contas do contratante e catalogo da plataforma
