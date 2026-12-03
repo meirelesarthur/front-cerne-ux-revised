@@ -24,6 +24,11 @@
 
 import type { MockResult, MockRoute } from '../index';
 
+import {
+  apportionmentProblem,
+  bornApportionment,
+  checkApportionment as checkCommonApportionment,
+} from '@/utils/apportionmentRules';
 import { evaluateQuotationUnlock, onlyDigits } from '@/utils/requestQuotationPassword';
 
 import {
@@ -107,6 +112,13 @@ import {
   demoOperationTypeOf,
   demoOperationTypeRule,
 } from './fiscalOperationsDemo';
+import {
+  DEMO_APPORTIONMENT_ERRORS,
+  demoCategoryDefaultShares,
+  demoManagementCenterOfFarm,
+  demoManagementFarmDefaultCenter,
+  registerDemoProductDefaults,
+} from './managementStructureDemo';
 import {
   DEMO_FARMS,
   DEMO_PEOPLE,
@@ -569,7 +581,12 @@ const CAT = DEMO_FINANCIAL_CATEGORY;
 // Onda F1 da fila fiscal (02/12/2026): cada produto ganhou o TIPO DE PRODUTO FISCAL (ESP-03, regra 3) — a busca
 // de itens da Ordem e da Cotação só traz os aceitos pelo Tipo da Operação (ESP-08, aceite 11). Entraram um
 // imobilizado, uma mercadoria para revenda e quatro serviços, para cobrir os demais tipos.
-const DEMO_PRODUCTS: Record<string, { warehouse: boolean; category: string | null; product_type: FiscalProductType }> = {
+// Onda F2 (02/12/2026; ESP-33, regra 8): produtos com CENTRO DE CUSTO padrão (`cost_center`), que alimenta o
+// rateio da Ordem quando é da fazenda dela (aceite 5): o combustível e as peças da oficina da Santa Rita.
+const DEMO_PRODUCTS: Record<
+  string,
+  { warehouse: boolean; category: string | null; product_type: FiscalProductType; cost_center?: string | null }
+> = {
   'NPK 20-05-20': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
   'Ureia 45%': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
   'Soja TMG 7063': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
@@ -583,8 +600,8 @@ const DEMO_PRODUCTS: Record<string, { warehouse: boolean; category: string | nul
   'Óleo 15W-40': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo' },
   'Óleo hidráulico 68': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo' },
   'Graxa de lítio': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo' },
-  'Diesel S10': { warehouse: false, category: CAT.combustiveis, product_type: 'uso_consumo' },
-  'Rolamento 32212': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
+  'Diesel S10': { warehouse: false, category: CAT.combustiveis, product_type: 'uso_consumo', cost_center: 'demo-cc-004' },
+  'Rolamento 32212': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', cost_center: 'demo-cc-004' },
   'Retentor JD': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
   'Filtro JD RE504836': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
   'Filtro JD RE533026': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
@@ -603,6 +620,19 @@ const DEMO_PRODUCTS: Record<string, { warehouse: boolean; category: string | nul
  * Onda F1 da fila fiscal: o catálogo para a busca de itens (`GET /prototype/purchase-products`, em
  * `fiscalCatalogsDemo.ts`), com o tipo de produto fiscal. Ordem alfabética.
  */
+// Onda F2: a estrutura gerencial mostra os produtos em "Onde é usada" (categoria e centro padrão).
+registerDemoProductDefaults(
+  Object.entries(DEMO_PRODUCTS).map(([name, product]) => ({
+    name,
+    category_uuid: product.category,
+    cost_center_uuid: product.cost_center ?? null,
+  }))
+);
+
+/** Centro da fazenda pelo uuid: com a flag fiscal, da estrutura gerencial (fonte única); sem ela, o de antes. */
+const centerOfFarm = (uuid: string | null | undefined, farmUuid: string) =>
+  FISCAL_PROTOTYPE ? demoManagementCenterOfFarm(uuid, farmUuid) : demoCostCenterOfFarm(uuid, farmUuid);
+
 export function demoPurchaseProducts(): { uuid: string; name: string; product_type: FiscalProductType }[] {
   return Object.entries(DEMO_PRODUCTS)
     .map(([name, product], index) => ({ uuid: `demo-pr-${String(index + 1).padStart(3, '0')}`, name, product_type: product.product_type }))
@@ -672,7 +702,7 @@ function itemApportionment(
     return {
       rows: stored.rows.map((row) => ({
         category: demoFinancialCategory(row.category_uuid),
-        cost_center: demoCostCenterOfFarm(row.cost_center_uuid, farmUuid),
+        cost_center: centerOfFarm(row.cost_center_uuid, farmUuid),
         percent: row.percent,
         origin: 'adjusted',
       })),
@@ -680,6 +710,39 @@ function itemApportionment(
     };
   }
   const known = product ? DEMO_PRODUCTS[product] : undefined;
+  // Onda F2 (02/12/2026; ESP-30, regra 5; ESP-33, aceite 5): com a flag fiscal, o rateio nasce pela regra comum
+  // da C-18 — categoria da Operação → do produto; centro do produto (da fazenda); sem ele, o rateio padrão da
+  // categoria na fazenda; sem ele, o centro padrão da fazenda.
+  if (FISCAL_PROTOTYPE) {
+    const categoryRef = (uuid: string | null | undefined) => {
+      const found = demoFinancialCategory(uuid);
+      return found ? { ...found } : null;
+    };
+    const born = bornApportionment(
+      {
+        operation: categoryRef(demoOperationDefaultCategory(operationUuid)?.uuid),
+        item: known
+          ? {
+              kind: 'product',
+              category: categoryRef(known.category),
+              cost_center: demoManagementCenterOfFarm(known.cost_center ?? null, farmUuid),
+            }
+          : null,
+        categoryDefault: (categoryUuid) => demoCategoryDefaultShares(categoryUuid, farmUuid),
+        farmCenter: demoManagementFarmDefaultCenter(farmUuid),
+      },
+      100
+    );
+    return {
+      rows: born.map((line) => ({
+        category: line.category ? (demoFinancialCategory(line.category.uuid) ?? null) : null,
+        cost_center: line.cost_center,
+        percent: line.percent,
+        origin: line.origin === 'category' ? 'farm' : (line.origin as ApportionmentRow['origin']),
+      })),
+      adjusted: null,
+    };
+  }
   return {
     rows: defaultApportionment(
       mode,
@@ -722,10 +785,20 @@ function saveApportionmentLines(
     }));
     const view: ApportionmentRow[] = rows.map((row: DemoApportionment['rows'][number]) => ({
       category: demoFinancialCategory(row.category_uuid),
-      cost_center: demoCostCenterOfFarm(row.cost_center_uuid, farmUuid),
+      cost_center: centerOfFarm(row.cost_center_uuid, farmUuid),
       percent: row.percent,
       origin: 'adjusted',
     }));
+    // Onda F2 (02/12/2026): com a flag fiscal, a mesma regra e a mesma frase da peça de rateio (C-18).
+    if (FISCAL_PROTOTYPE) {
+      const common = checkCommonApportionment(
+        view.map((row) => ({ category: row.category, cost_center: row.cost_center, percent: row.percent, value: 0 }))
+      );
+      const message = apportionmentProblem(common, DEMO_APPORTIONMENT_ERRORS);
+      if (message) return message;
+      parsed.push({ target, rows, view });
+      continue;
+    }
     const check = checkApportionment(view);
     if (check.error) {
       return check.error === 'sum'

@@ -22,6 +22,7 @@ import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 import { changeLogDemoRoutes } from './handlers/changeLogDemo';
 import { farmRoutes } from './handlers/farms';
 import { fiscalCatalogsDemoRoutes } from './handlers/fiscalCatalogsDemo';
+import { managementStructureDemoRoutes } from './handlers/managementStructureDemo';
 import { purchaseOrderDemoRoutes } from './handlers/purchaseOrdersDemo';
 import { referenceRoutes } from './handlers/reference';
 import { serviceTypesApiReadRoutes, serviceTypesDemoRoutes } from './handlers/serviceTypesDemo';
@@ -75,6 +76,9 @@ function headerReader(config: InternalAxiosRequestConfig) {
 // Protótipo da Ordem de compra: dados de demonstração de fazenda nas rotas da OC
 // (antes do sintético). Ver `config/v2/purchaseOrderPrototype.ts`.
 const routes: MockRoute[] = [
+  // Protótipo fiscal (onda F2, 02/12/2026): estrutura gerencial (categorias, centros e as opções do rateio C-18).
+  // Antes das rotas de Suprimentos: com a flag, as opções de centros e de categorias vêm daqui (fonte única).
+  ...(FISCAL_PROTOTYPE ? managementStructureDemoRoutes : []),
   ...(PURCHASE_ORDER_PROTOTYPE ? purchaseOrderDemoRoutes : []),
   // Tipos de serviço e Serviços de demonstração (27/11): cadastro novo, só com o protótipo ligado.
   ...(PURCHASE_ORDER_PROTOTYPE ? serviceTypesDemoRoutes : []),

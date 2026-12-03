@@ -3,7 +3,8 @@
 Atualizado em 02/12/2026 · Status: feito (peças do kit, portáveis) + protótipo (não portar: flag, mocks, serviços e
 usuários de demonstração)
 
-Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1),
+Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
+C-18 e o diálogo de gravação), [rateio-unico.md](rateio-unico.md),
 [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (exportar, glossário, modo leitura),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (busca de itens pelo tipo de
 produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md)
@@ -23,8 +24,8 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
 
 - Cada peça tem um único comportamento; de uma tela para outra muda só o conteúdo (regra 1). Nenhuma tela cria versão
   própria (aceite 2): quem precisar, usa estas.
-- **C-01 `ValueOrigin`:** só as etiquetas "Padrão do pacote", "Da Operação", "Do produto", "Da exceção", "Do documento"
-  e "Alterado por você"; com UF quando o valor vem de regra por UF; quem e quando na dica (regra 5).
+- **C-01 `ValueOrigin`:** nos valores fiscais, só as etiquetas "Padrão do pacote", "Da Operação", "Do produto", "Da
+  exceção", "Do documento" e "Alterado por você" (no rateio, também as da F2, abaixo); com UF quando o valor vem de regra por UF; quem e quando na dica (regra 5).
 - **C-02 `FiscalCodeSelect`:** busca por código ou descrição; mostra só o que vale para o contexto (direção e destino no
   CFOP, regime na situação tributária) e está em vigência; código sempre com descrição; nunca texto livre; código já
   gravado fora de vigência continua legível e o campo diz por que trocar (ESP-02, regras 2 a 4).
@@ -46,8 +47,17 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   dica diz que notas emitidas não mudam (ESP-04, regra 3).
 - **C-16 `BlockNotice`:** motivo, próximo passo e o botão para o caminho certo; nunca só um campo desabilitado (regra
   2). Nasceu do `ParameterNotice`, que agora a usa.
-- As demais peças nascem no kit na onda que as usa: C-18 (F2), C-09 (F4), C-11 (F5), C-06 (F6), C-12 (F7), C-17 (F8),
-  C-13 (F10).
+- **C-18 `CostApportionment`** (onda F2, 02/12/2026): rateio por categoria e centro, valor e percentual (um calcula o
+  outro), conta e "Custeio / Investimento" da categoria em leitura, centros ligados primeiro, origem por linha (C-01),
+  total e diferença à vista, a mesma regra de fechamento em todas as telas (`utils/apportionmentRules.ts`); leitura para
+  quem só consulta. Detalhe em [rateio-unico.md](rateio-unico.md).
+- **C-01 no rateio** (onda F2, premissa PF2-1): além das seis etiquetas fiscais, "Do Serviço", "Do fornecedor",
+  "Rateio padrão da categoria" e "Ajustado" (`APPORTIONMENT_VALUE_ORIGINS`), só nas linhas da C-18.
+- **Gravação de configuração `ChangeSaveDialog`** (onda F2): impacto (C-03), vigência (C-15) e motivo num diálogo só,
+  com o motivo obrigatório em parâmetro fiscal (`reasonRequired`) e a recusa do servidor no campo certo. Usado por
+  categorias e centros (F2); servirá a produto e emissor (F4) e a Operação, mensagem e exceção (F5).
+- **`ViewField`/`DetailGrid` com `hint`** (onda F2, aditivo): ajuda (C-07) ao lado do rótulo nos campos em leitura.
+- As demais peças nascem no kit na onda que as usa: C-09 (F4), C-11 (F5), C-06 (F6), C-12 (F7), C-17 (F8), C-13 (F10).
 
 **Catálogos fiscais oficiais (ESP-02; base)**
 
@@ -147,6 +157,13 @@ e-mail escolhe o perfil; o perfil fica guardado com a sessão e sai no logout), 
 índices e em `@types/language/index.d.ts`); `fiscalOperations` ganhou `operationType.list.export`,
 `detail.platformDefault`/`platformDefaultHint` e `productFilter` (~~`detail.readOnlyNote`~~ saiu).
 
+**Onda F2 (02/12/2026):** `src/components/ui/CostApportionment.tsx` (C-18, novo), `ChangeSaveDialog.tsx` (novo),
+`costApportionmentPieces.test.tsx` (estados das duas); `fiscalKit.ts` (`ApportionmentValueOrigin`,
+`APPORTIONMENT_VALUE_ORIGINS`); `src/components/Form/ViewField.tsx` e `DetailGrid.tsx` (`hint` opcional); textos
+`fiscalKit.valueOrigin` (+4 origens) e `fiscalKit.apportionment` (3 idiomas e tipo); regra pura
+`src/utils/apportionmentRules.ts`. Telas que usam: [rateio-unico.md](rateio-unico.md),
+[categorias-financeiras.md](categorias-financeiras.md), [centro-de-custo.md](centro-de-custo.md).
+
 **Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
@@ -178,10 +195,11 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
 
 ## A fazer
 
-- [ ] **Front (F2 em diante):** usar as peças nas telas de cada onda — C-03, C-04 e C-15 ao salvar parâmetro fiscal
-  (F2: categorias e centros; F4: produto e emissor; F5: Operação, mensagem e exceção), C-02 nos campos de código (F4,
-  F5), C-10 nas listas (F4, F5), C-14 na tributação (F5), C-05 nas ações críticas (F4, F6), C-08 nas listas de
-  configuração vazias.
+- [x] **Front (F2):** C-03, C-04 e C-15 (pelo `ChangeSaveDialog`) ao salvar categorias e centros; C-08 nos centros da
+  fazenda sem centro; C-18 nasceu no kit (02/12/2026).
+- [ ] **Front (F4 em diante):** usar as peças nas telas de cada onda — `ChangeSaveDialog` ao salvar parâmetro fiscal (F4:
+  produto e emissor; F5: Operação, mensagem e exceção), C-02 nos campos de código (F4, F5), C-10 nas listas (F4, F5),
+  C-14 na tributação (F5), C-05 nas ações críticas (F4, F6), C-08 nas listas de configuração vazias.
 - [ ] **Front (F5):** a Operação ganha detalhe em leitura com "Editar" (hoje o modo leitura é o formulário desabilitado,
   com "Cancelar").
 - [ ] **Front (F6):** varredura completa dos textos (ESP-07, aceite 1) e o seletor de NF-e lendo a mesma fonte.
@@ -199,3 +217,4 @@ configurações).
 | Data | Commit | O que mudou |
 |---|---|---|
 | 02/12/2026 | (commit da onda F1 fiscal) | Doc novo: flag `FISCAL_PROTOTYPE`, peças C-01 a C-16 do kit (as da F1), catálogos fiscais de demonstração, registro de alterações, glossário "O que significa?", usuários de demonstração por perfil, fim da limpeza de alta fidelidade e premissas PF1-1 a PF1-10 |
+| 02/12/2026 | (commit da onda F2 fiscal) | C-18 `CostApportionment` e `ChangeSaveDialog` no kit; C-01 com as origens do rateio (PF2-1); `hint` no `ViewField`/`DetailGrid`; caixa da F2 marcada em "A fazer" |

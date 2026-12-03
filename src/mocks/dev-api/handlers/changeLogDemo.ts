@@ -141,6 +141,14 @@ export function recordDemoChange(input: DemoChangeInput): { entry: ChangeLogEntr
   return { entry };
 }
 
+/**
+ * Onda F2 (02/12/2026): histórico inicial vindo de outro mock (gravações passadas, com data e autor
+ * próprios), sem passar pela conferência de vigência. Só para a semente de demonstração.
+ */
+export function seedDemoChanges(seeds: Omit<ChangeLogEntry, 'uuid'>[]): void {
+  entries = [...entries, ...seeds.map(seed)];
+}
+
 /** O histórico de um registro (mais novo primeiro). */
 export function demoChangesOf(area: ChangeArea, recordUuid: string): ChangeLogEntry[] {
   return filterChangeLog(entries, { area, record_uuid: recordUuid });

@@ -142,6 +142,10 @@ Cada premissa vale para o protótipo e é revisável: decidida de outro jeito, m
   [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md),
   [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md),
   [cotacao-de-compra.md](cotacao-de-compra.md) e [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md).
+- **Onda F2 (02/12/2026):** feita — [categorias-financeiras.md](categorias-financeiras.md) (com as premissas PF2-1 a
+  PF2-16), [centro-de-custo.md](centro-de-custo.md), [rateio-unico.md](rateio-unico.md), [kit-fiscal.md](kit-fiscal.md)
+  (C-18 e `ChangeSaveDialog`) e [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md)
+  (rateio sobre a C-18).
 
 ## Como validar
 
@@ -201,7 +205,23 @@ número; `*` = só o que falta.
 
 ### F2 — Estrutura gerencial: categorias, centros de custo e rateio único
 
-- [ ] **Front:** onda F2 (pode ser fatiada: F2a categorias e centros; F2b a C-18 nas telas financeiras).
+- [x] **Front:** onda F2 (02/12/2026; detalhe em [categorias-financeiras.md](categorias-financeiras.md),
+  [centro-de-custo.md](centro-de-custo.md) e [rateio-unico.md](rateio-unico.md)). Entregue: **F2a** — Categorias
+  Financeiras (árvore com DRE ou "Fora do resultado", Custo de Produção, "Custeio / Investimento", "Padrão Cerne",
+  destaque e filtro "Sem linha da DRE"; detalhe em leitura com Dados, Centros vinculados, Rateio padrão por fazenda com
+  hectares, Onde é usada e Histórico; nova descendente; desativar/excluir pelo uso), "Rateios / Categorias" abrindo a
+  aba "Rateio padrão", Centros de Custo (sem "Condição", Rateado com distribuição, fazendas, "Recebe apontamento",
+  categorias em leitura, "Padrão Cerne", modelo por atividade no estado vazio guiado), Baixa de Estoque sem o campo de
+  centro; gravação com impacto, vigência e motivo (`ChangeSaveDialog`, novo no kit) e histórico; **F2b** — C-18
+  (`CostApportionment`) no kit com a regra única, na Ordem e na Cotação e em Contas a Pagar, Contas a Receber,
+  Adiantamento e Mov. Caixa / Bancário (formulário e "Editar rateio"), com "Classificação" fora do Contas a Pagar.
+  Aceites atendidos: ESP-31 aceites 1 a 7 (8 conferido: o Serviço já mostra a classificação da categoria, sem "Tipo de
+  custo"); ESP-33 aceites 1, 3, 4 e 5 (2 parcial: o modelo fica na tela de Centros; o passo do painel Primeiros passos
+  não foi tocado); ESP-30 aceites 1 (nas telas desta onda), 4 e 5 (3 parcial: a peça e o simulador da Ordem recusam com
+  a mesma frase; os formulários financeiros mantêm a mensagem do esquema deles e a API sintética não confere);
+  ESP-04 aceites 2 e 4 nestas telas (3 vale só para parâmetro fiscal: aqui o motivo é opcional, provado na peça);
+  modo leitura com o Contador; categoria e centro em uso só desativam. Flag desligada: conferida pelo código. Premissas
+  novas PF2-1 a PF2-16 em [categorias-financeiras.md](categorias-financeiras.md).
 
 | | |
 |---|---|
@@ -349,3 +369,4 @@ número; `*` = só o que falta.
 |---|---|---|
 | 02/12/2026 | `809bac8` | Fila de produção do protótipo fiscal (ondas F1 a F10) a partir dos documentos fiscais 1.6, da convergência com Suprimentos e do estado do protótipo na branch `fiscal` |
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 feita (caixa marcada, com o que entrou, os aceites atendidos e o que fica para as próximas ondas); logins de demonstração por perfil em "Como validar"; premissas novas PF1-1 a PF1-10 em [kit-fiscal.md](kit-fiscal.md) |
+| 02/12/2026 | (commit da onda F2 fiscal) | Onda F2 feita (F2a e F2b na mesma entrega): caixa marcada com o que entrou, os aceites atendidos e os parciais; premissas novas PF2-1 a PF2-16 em [categorias-financeiras.md](categorias-financeiras.md) |

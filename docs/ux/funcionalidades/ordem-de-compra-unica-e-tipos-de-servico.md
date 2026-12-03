@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 02/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 02/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto; onda F2: rateio sobre a C-18) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu)
@@ -115,10 +115,16 @@ Base: `CORE_WORKSPACE/06-Propostas_Evolucao/convergencia-suprimentos-fiscal.md` 
 - **02/12/2026 — O rateio da Ordem (peça C-18) só vale para o custo que nasce na compra:** item **sem armazém** e
   **serviço** (Q-22, ESP-34). Para cada linha assim, o rateio (categoria financeira, centro de custo e percentual)
   **nasce dos padrões**, na ordem da ESP-30 (regra 5): **Operação (categoria padrão) → produto (ou o Serviço) →
-  fornecedor → categoria na fazenda**. O **centro de custo vem da fazenda da Ordem** (o centro padrão dela), nunca da
-  Operação. Cada divisão mostra a **origem** (Operação, Produto, Serviço… ou "Ajustado").
+  fornecedor → categoria na fazenda**. ~~O **centro de custo vem da fazenda da Ordem** (o centro padrão dela), nunca da
+  Operação.~~ (Substituída em 02/12/2026 pela onda F2 fiscal, com `FISCAL_PROTOTYPE`; sem a flag fiscal vale como
+  estava.) **O centro nunca vem da Operação (D-25): vem do produto (se for da fazenda da Ordem), senão do rateio
+  padrão da categoria na fazenda, senão do centro padrão da fazenda** (premissas PF2-3 e PF2-4, em
+  [categorias-financeiras.md](categorias-financeiras.md)). Cada divisão mostra a **origem** pela C-01 ("Da Operação",
+  "Do produto", "Rateio padrão da categoria"… ou "Ajustado").
 - **02/12/2026 — Classificação e conta em leitura:** a classificação **Custeio/Investimento** aparece só para leitura,
-  herdada da categoria (D-21); a conta contábil é **"Definida pela categoria"** (D-19 = A).
+  herdada da categoria (D-21); ~~a conta contábil é **"Definida pela categoria"** (D-19 = A)~~ (substituída em
+  02/12/2026, onda F2: com a flag fiscal, **a conta contábil da categoria aparece pelo código e nome**, ou "Sem conta
+  contábil"; D-19 = A). Detalhe da peça em [rateio-unico.md](rateio-unico.md).
 - **02/12/2026 — Fechamento:** cada **linha** da Ordem fecha **100%** (premissa PR-1); o erro aponta a divisão e a
   diferença; nada é ajustado em silêncio (ESP-30, regras 2 e 10).
 - **02/12/2026 — Item de armazém não tem rateio na Ordem:** a linha mostra **"O custo nasce na saída do estoque
@@ -690,6 +696,13 @@ Decisões do dono de 02/12/2026 (regras em "Custo, rateio e saldo da Ordem", aci
   o centro de custo.", "A soma dá 60% (diferença de 40%)."). Só a linha que mudou fica "Ajustado".
 - **Cotação:** com a rodada aberta, a seção "Rateio do custo" dos itens escolhidos aparece embaixo do painel; o ajuste
   segue para a Ordem (e para os filhos por fornecedor) ao finalizar.
+- **Onda F2 fiscal (02/12/2026, com `FISCAL_PROTOTYPE`):** a seção e o editor passam a compor a peça única do kit
+  (`CostApportionment`, C-18): por linha da Ordem, a tabela em leitura (categoria com "Custeio / Investimento", centro,
+  conta contábil da categoria, %, valor e origem C-01, com o total) e, no editor do ordenador, valor e percentual (um
+  calcula o outro), centros ligados à categoria primeiro e a frase comum da recusa ("O rateio soma 90% (diferença de
+  10%)."), a mesma do simulador. ~~O texto do editor "Ordenador de despesas: ajuste a categoria…"~~ sai (alta
+  fidelidade; as ajudas ficam nos campos). Sem a flag fiscal, o painel da leva 2. Detalhe em
+  [rateio-unico.md](rateio-unico.md).
 
 **Vincular nota e conferência física**
 
@@ -1186,6 +1199,7 @@ recarregar entre os passos de um mesmo roteiro)**
 | 02/12/2026 | (commit da leva 2 da Ordem) | Decisões do dono (convergência com a fiscal): rateio do custo (C-18) só do item sem armazém e do serviço, nascido dos padrões (Operação → produto; centro da fazenda), classificação e conta em leitura, 100% por linha; item de armazém com "O custo nasce na saída do estoque"; ordenador de despesas na vez ajusta o rateio na aprovação (Ordem e Cotação, herdado); ~~"Registrar recebimento"~~ vira "Vincular nota" (casamento item a item, bloqueios, divergência de preço pela alçada) e "Conferência física" (sem mexer no saldo; serviço sem nota conclui); regra "A Operação classifica o custo" (24/11) riscada; premissas PR-1 a PR-10; dados 0031 (mista) e 0024 (Cotação de serviço) |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): busca de itens da Ordem avulsa e da Cotação direta pelo tipo de produto aceito pelo Tipo da Operação, com mensagem de bloqueio (C-16) e atalho para a ficha do tipo; recusa igual no simulador; produtos de demonstração com tipo fiscal (+ imobilizado, revenda e serviços); explicações dos diálogos "Vincular nota fiscal" e "Conferência física" viram hint; `ParameterNotice` sobre o `BlockNotice` do kit |
+| 02/12/2026 | (commit da onda F2 fiscal) | Onda F2 (`FISCAL_PROTOTYPE`): rateio da Ordem e da Cotação sobre a C-18 do kit; centro do produto e rateio padrão da categoria na fazenda no rateio que nasce (regra do centro da fazenda riscada, PF2-3/PF2-4); conta da categoria pelo código e nome; Diesel S10 e Rolamento 32212 com centro padrão |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

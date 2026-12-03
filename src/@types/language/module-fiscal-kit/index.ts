@@ -19,6 +19,11 @@ export interface ModuleFiscalKit {
     exception: string;
     document: string;
     changed: string;
+    /** Origens do rateio (C-18; premissa PF2-1). */
+    service: string;
+    provider: string;
+    category: string;
+    adjusted: string;
     /** "{origin} · {uf}" — quando o valor vem de regra por UF. */
     withUf: string;
     /** Dica da etiqueta: "{name} em {date}". */
@@ -93,6 +98,42 @@ export interface ModuleFiscalKit {
     reasonLabel: string;
     reasonPlaceholder: string;
     errors: { reason: string; none: string };
+  };
+  /** C-18: rateio (ESP-30; onda F2). As recusas são as mesmas do simulador. */
+  apportionment: {
+    title: string;
+    category: string;
+    costCenter: string;
+    value: string;
+    percent: string;
+    account: string;
+    /** Categoria sem conta ligada (ESP-30, regra 4): aviso, sem bloquear. */
+    noAccount: string;
+    classification: string;
+    classifications: { custeio: string; investimento: string };
+    origin: string;
+    /** Dica do campo de centro: os ligados à categoria vêm primeiro. */
+    centerHint: string;
+    /** Sufixo do centro ligado à categoria na lista. */
+    linkedCenter: string;
+    addRow: string;
+    removeRow: string;
+    empty: string;
+    /** "{value}" — total do documento. */
+    total: string;
+    balance: { allocated: string; remaining: string; over: string; balanced: string };
+    /** "{name} em {date}" — quem ajustou a linha. */
+    adjustedBy: string;
+    /** Marcas {row}, {percent}, {diff}, {value}. */
+    errors: {
+      empty: string;
+      category: string;
+      cost_center: string;
+      amount: string;
+      duplicate: string;
+      percent_sum: string;
+      value_sum: string;
+    };
   };
   /** C-07 e C-16 não têm texto próprio: o conteúdo é da tela. */
   /** ESP-07: glossário canônico ("O que significa?"). */

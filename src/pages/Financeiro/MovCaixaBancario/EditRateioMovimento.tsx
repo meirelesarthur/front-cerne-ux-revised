@@ -48,6 +48,8 @@ import { FormContainer } from '@/components/Layout/FormContainer';
 import { MovementAllocationEditor } from '@/components/MovementAllocationEditor/MovementAllocationEditor';
 import type { AllocationsFieldValues } from '@/components/MovementAllocationEditor/MovementAllocationEditor';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useCustomFormQueryByGuid } from '@/hooks/useCustomFormQueryByGuid';
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -73,6 +75,8 @@ import type {
 } from '@/@types/v2/Movements';
 
 import type { UseFieldArrayAppend } from 'react-hook-form';
+
+import { MovementKitApportionment } from './prototype/MovementKitApportionment';
 
 // Mesmo formatador local usado em `index.tsx`/`MovementAllocationEditor.tsx`
 // deste módulo (sem utilitário compartilhado no projeto para isso).
@@ -135,6 +139,8 @@ export default function EditRateioMovimento() {
     handleSubmit,
     reset,
     setError,
+    setValue,
+    watch,
     formState: { errors, dirtyFields },
   } = useForm<MovementAllocationFormType>({
     mode: 'onChange',
@@ -330,23 +336,36 @@ export default function EditRateioMovimento() {
         {/* Rateio — componente reutilizável TASK-MV-FE-03, `useFieldArray`
             vive AQUI no pai (mesma decisão estrutural de
             `CreateOrUpdateMovimento.tsx`). */}
-        <MovementAllocationEditor
-          control={control}
-          fields={allocationFields}
-          // Cast pragmático — mesmo racional documentado em
-          // `MovementAllocationEditor.tsx`/`CreateOrUpdateMovimento.tsx`.
-          append={
-            appendAllocation as unknown as UseFieldArrayAppend<
-              AllocationsFieldValues,
-              'allocations'
-            >
-          }
-          remove={removeAllocation}
-          headerValue={headerValue}
-          errors={errors}
-          languageGB={languageGB}
-          disabled={!canSave}
-        />
+        {/* Protótipo fiscal (onda F2, 02/12/2026; ESP-30): com `FISCAL_PROTOTYPE`, a peça única de rateio
+            (C-18), gravando no mesmo campo. Sem a flag, como antes. */}
+        {FISCAL_PROTOTYPE ? (
+          <MovementKitApportionment
+            allocations={watch('allocations') ?? []}
+            onChange={(next) => setValue('allocations', next, { shouldDirty: true, shouldValidate: true })}
+            total={headerValue}
+            kind={movementData?.type === 'E' ? 'income' : 'expense'}
+            disabled={!canSave}
+            error={(errors.allocations as { message?: string } | undefined)?.message}
+          />
+        ) : (
+          <MovementAllocationEditor
+            control={control}
+            fields={allocationFields}
+            // Cast pragmático — mesmo racional documentado em
+            // `MovementAllocationEditor.tsx`/`CreateOrUpdateMovimento.tsx`.
+            append={
+              appendAllocation as unknown as UseFieldArrayAppend<
+                AllocationsFieldValues,
+                'allocations'
+              >
+            }
+            remove={removeAllocation}
+            headerValue={headerValue}
+            errors={errors}
+            languageGB={languageGB}
+            disabled={!canSave}
+          />
+        )}
       </Form>
     </FormContainer>
   );

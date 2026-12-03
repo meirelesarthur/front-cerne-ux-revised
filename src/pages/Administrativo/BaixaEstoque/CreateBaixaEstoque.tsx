@@ -40,6 +40,8 @@ import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { toaster } from '@/components/ui/toaster';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -349,6 +351,10 @@ export default function CreateBaixaEstoque() {
                 placeholder ("Selecione o centro de custo (opcional)") e o
                 aviso (`costCenterHint`) vazavam na coluna estreita do grid
                 de 4 colunas; com o dobro da largura, ambos cabem sem cortar. */}
+            {/* Protótipo fiscal (onda F2, 02/12/2026; D-22, ESP-33 regra 6 e aceite 4): com `FISCAL_PROTOTYPE`,
+                o campo sai — a API nunca o grava e o centro obrigatório na saída é da Requisição (ESP-34).
+                Sem a flag, como antes. */}
+            {!FISCAL_PROTOTYPE && (
             <Box gridColumn={{ base: 'auto', md: 'span 2' }}>
               <Controller
                 name="cost_center"
@@ -378,6 +384,7 @@ export default function CreateBaixaEstoque() {
                 )}
               />
             </Box>
+            )}
 
             {/* BAIXA-07 (homolog R1) — (a) label renomeado "Observação do
                 tipo"→"Observação" (i18n, `formText.header.typeNote`); (b)

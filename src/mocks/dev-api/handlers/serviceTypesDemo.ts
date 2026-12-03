@@ -192,6 +192,14 @@ let services = buildServices();
 let typeCounter = 100;
 let serviceCounter = 100;
 
+/** Onda F2 da fila fiscal (02/12/2026): Serviços com a categoria como padrão ("Onde é usada", ESP-31). */
+export function demoServicesUsingCategory(categoryUuid: string): { uuid: string; name: string }[] {
+  return services
+    .filter((s) => s.financial_category_uuid === categoryUuid)
+    .map((s) => ({ uuid: s.uuid, name: s.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
 // ---- utilidades -------------------------------------------------------------
 
 const parseBody = (body: unknown) => {

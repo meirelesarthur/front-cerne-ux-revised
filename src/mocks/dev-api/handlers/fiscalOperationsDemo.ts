@@ -80,9 +80,22 @@ export const DEMO_FINANCIAL_CATEGORY = {
   formacaoLavoura: categoryUuid(10),
 } as const;
 
+/**
+ * Onda F2 da fila fiscal (02/12/2026): categorias de despesa criadas ou renomeadas na tela de Categorias
+ * Financeiras (`managementStructureDemo.ts`) entram aqui, para a Operação, o Serviço e o rateio da Ordem
+ * acharem pelo uuid. A lista acima continua a fonte das categorias de demonstração.
+ */
+const registeredCategories = new Map<string, DemoFinancialCategory>();
+
+/** Registra (ou atualiza) uma categoria de despesa vinda da estrutura gerencial. */
+export function registerDemoFinancialCategory(category: DemoFinancialCategory): void {
+  registeredCategories.set(category.uuid, { ...category });
+}
+
 /** Categoria (uuid, nome e classificação) pelo uuid; `null` quando não existe. */
 export function demoFinancialCategory(uuid: string | null | undefined): DemoFinancialCategory | null {
-  return (uuid && DEMO_FINANCIAL_CATEGORIES.find((c) => c.uuid === uuid)) || null;
+  if (!uuid) return null;
+  return registeredCategories.get(uuid) ?? DEMO_FINANCIAL_CATEGORIES.find((c) => c.uuid === uuid) ?? null;
 }
 
 // ---- Tipos de operação (lista fixa) -------------------------------------------
@@ -320,6 +333,14 @@ export function demoOperationMovesStock(uuid: string | null | undefined): boolea
  */
 export function demoOperationDefaultCategory(uuid: string | null | undefined): DemoFinancialCategory | null {
   return demoFinancialCategory(findOperation(uuid)?.financial_category_uuid);
+}
+
+/** Onda F2 (02/12/2026): Operações que têm a categoria como padrão ("Onde é usada", ESP-31, regra 9). */
+export function demoOperationsUsingCategory(categoryUuid: string): { uuid: string; name: string }[] {
+  return operations
+    .filter((o) => o.financial_category_uuid === categoryUuid)
+    .map((o) => ({ uuid: o.uuid, name: o.name }))
+    .sort(byName);
 }
 
 let operationCounter = 0;

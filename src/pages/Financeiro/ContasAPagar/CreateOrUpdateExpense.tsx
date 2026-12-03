@@ -74,6 +74,8 @@ import { toaster } from '@/components/ui/toaster';
 // (`segment='incomes'`) — aqui `segment='expenses'`, SEM tocar o componente.
 import { XmlPrefillModal } from '@/components/XmlPrefill';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useAuth } from '@/hooks/useAuth';
 import { useCurrentFarm } from '@/hooks/useCurrentFarm';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -178,6 +180,7 @@ import { ExpenseLivestockBlock } from './appropriation/ExpenseLivestockBlock';
 import { ExpenseMaintenanceBlock } from './appropriation/ExpenseMaintenanceBlock';
 import { EXPENSES_BASE_PATH } from './constants';
 import { ExpenseApportionmentTab } from './ExpenseApportionmentTab';
+import { ExpenseKitApportionment } from './prototype/ExpenseKitApportionment';
 import {
   extractCategoryHarvestErrors,
   resolveHeaderHarvestUuid,
@@ -2043,6 +2046,10 @@ export default function CreateOrUpdateExpense() {
                 />
               )}
 
+              {/* Protótipo fiscal (onda F2, 02/12/2026; D-21, ESP-31 aceite 2): com `FISCAL_PROTOTYPE`, a
+                  classificação do gasto não é pedida no título — "Custeio / Investimento" vem da categoria de cada
+                  linha do rateio (C-18). O campo continua no formulário com o valor de sempre (envio igual). */}
+              {!FISCAL_PROTOTYPE && (
               <Controller
                 name="classification"
                 control={control}
@@ -2060,6 +2067,7 @@ export default function CreateOrUpdateExpense() {
                   />
                 )}
               />
+              )}
 
               {/* TASK-FE-036-123 (B-09 Opção C parcial, `GAP-036-115`) —
                   Select "Modalidade" (Direta/Indireta), default Indireta
@@ -2612,18 +2620,30 @@ export default function CreateOrUpdateExpense() {
           {/* ---- ABA 2: Rateio ---- */}
           {/* @ts-ignore */}
           <Tabs.Content value="1">
-            <ExpenseApportionmentTab
-              control={control}
-              errors={errors}
-              watch={watch}
-              setValue={setValue}
-              isLoading={!!isLoading}
-              canSave={canSave}
-              hasMoved={hasMoved}
-              isEditing={isEditing}
-              showHarvestColumn={isEditing}
-              listAreasForActiveFarm={listAreasForActiveFarm}
-            />
+            {/* Protótipo fiscal (onda F2, 02/12/2026; ESP-30): com `FISCAL_PROTOTYPE`, a peça única de rateio
+                (C-18) no lugar da aba de hoje, gravando no mesmo campo. Sem a flag, como antes. */}
+            {FISCAL_PROTOTYPE ? (
+              <ExpenseKitApportionment
+                watch={watch}
+                setValue={setValue}
+                errors={errors}
+                disabled={!canSave || !!isLoading}
+                hasMoved={hasMoved}
+              />
+            ) : (
+              <ExpenseApportionmentTab
+                control={control}
+                errors={errors}
+                watch={watch}
+                setValue={setValue}
+                isLoading={!!isLoading}
+                canSave={canSave}
+                hasMoved={hasMoved}
+                isEditing={isEditing}
+                showHarvestColumn={isEditing}
+                listAreasForActiveFarm={listAreasForActiveFarm}
+              />
+            )}
           </Tabs.Content>
 
           {/* ---- ABA 3: Parcelamento — SÓ em criação + SÓ Tipo de

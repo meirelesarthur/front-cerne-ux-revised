@@ -34,6 +34,8 @@ import { Select } from '@/components/Form/Select';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { Textarea } from '@/components/Form/Textarea';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useLanguage } from '@/hooks/useLanguage';
 
 import { columnsForm } from '@/constants/coluns-form';
@@ -47,6 +49,7 @@ import type { AdvanceForm } from '@/@types/v2/Advances';
 import type { TypeTitleOptionItem } from '@/@types/v2/BaseRegistrations/typeTitles';
 
 import { FinancialApportionmentFieldArray } from './FinancialApportionmentFieldArray';
+import { AdvanceKitApportionment } from './prototype/AdvanceKitApportionment';
 import { FinancialInstallmentsFieldArray } from './FinancialInstallmentsFieldArray';
 
 import type { Control, FieldErrors, UseFormSetValue, UseFormWatch } from 'react-hook-form';
@@ -372,18 +375,31 @@ export function FinancialBlock({
             <Text fontSize="sm" fontWeight="semibold" color="fg.muted" mb={4}>
               {text.sections.apportionment}
             </Text>
-            <FinancialApportionmentFieldArray
-              control={control}
-              errors={errors}
-              watch={watch}
-              setValue={setValue}
-              isLoading={isLoading}
-              canSave={canSave}
-              pickedCategoryOptions={pickedCategoryOptions}
-              setPickedCategoryOptions={setPickedCategoryOptions}
-              pickedCenterOptions={pickedCenterOptions}
-              setPickedCenterOptions={setPickedCenterOptions}
-            />
+            {/* Protótipo fiscal (onda F2, 02/12/2026; ESP-30): com `FISCAL_PROTOTYPE`, a peça única de rateio
+                (C-18), gravando no mesmo campo. Sem a flag, como antes. */}
+            {FISCAL_PROTOTYPE ? (
+              <AdvanceKitApportionment
+                watch={watch}
+                setValue={setValue}
+                errors={errors}
+                disabled={!canSave || isLoading}
+                pickedCategoryOptions={pickedCategoryOptions}
+                pickedCenterOptions={pickedCenterOptions}
+              />
+            ) : (
+              <FinancialApportionmentFieldArray
+                control={control}
+                errors={errors}
+                watch={watch}
+                setValue={setValue}
+                isLoading={isLoading}
+                canSave={canSave}
+                pickedCategoryOptions={pickedCategoryOptions}
+                setPickedCategoryOptions={setPickedCategoryOptions}
+                pickedCenterOptions={pickedCenterOptions}
+                setPickedCenterOptions={setPickedCenterOptions}
+              />
+            )}
           </Box>
         </>
       )}

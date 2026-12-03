@@ -16,6 +16,8 @@ export interface DetailItem {
   /** Chave estável do item na lista — cai para `label` (depois índice) quando ausente. */
   itemKey?: string;
   label?: string;
+  /** Ajuda do campo (C-07), opcional (onda F2 fiscal, 02/12/2026). */
+  hint?: string;
   value?: ReactNode;
 }
 
@@ -34,6 +36,7 @@ export function DetailGrid({ items, columns = columnsForm.default, gap = 6 }: De
         <ViewField
           key={item.itemKey ?? item.label ?? index}
           label={item.label}
+          hint={item.hint}
           value={item.value}
         />
       ))}

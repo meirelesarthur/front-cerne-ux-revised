@@ -165,6 +165,7 @@ import { languageOperations } from './languageOperations';
 import { languageServiceTypes } from './languageServiceTypes';
 import { languageFiscalOperations } from './languageFiscalOperations';
 import { languageFiscalKit } from './languageFiscalKit';
+import { languageManagementStructure } from './languageManagementStructure';
 import { languagePackages } from './languagePackages';
 import { languageParameterAnimal } from './languageParameterAnimal';
 import { languageParameters } from './languageParameters';
@@ -397,6 +398,7 @@ export const languagePtBr: Pick<LanguagesDate, 'BR'> = {
       ...languageFiscalOperations,
     },
     fiscalKit: languageFiscalKit,
+    managementStructure: languageManagementStructure,
     categoryMatrix: {
       ...languageCategoryMatrix,
     },

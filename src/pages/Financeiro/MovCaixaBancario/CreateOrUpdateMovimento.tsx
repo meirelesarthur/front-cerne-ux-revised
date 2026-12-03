@@ -92,6 +92,8 @@ import type { AllocationsFieldValues } from '@/components/MovementAllocationEdit
 import { Tooltip } from '@/components/TooLtip';
 import { Switch } from '@/components/ui/switch';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useAuth } from '@/hooks/useAuth';
 import { useCustomFormQueryByGuid } from '@/hooks/useCustomFormQueryByGuid';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -145,6 +147,7 @@ import {
 import { generatedObligationsCount, isOpeningBalanceRow } from './movement-list-totals';
 import { applyServerFieldErrors } from './movement-server-errors';
 import { useObligationDraftRedirect } from './useObligationDraftRedirect';
+import { MovementKitApportionment } from './prototype/MovementKitApportionment';
 
 import { ClientFormModal } from '../../CadastrosBase/Clientes/ClientFormModal';
 import {
@@ -1005,6 +1008,18 @@ export default function CreateOrUpdateMovimento() {
         {/* Rateio (campos #18-22 do contrato) — componente reutilizável
             TASK-MV-FE-03, `useFieldArray` vive AQUI no pai. */}
         <Box mt={6}>
+          {/* Protótipo fiscal (onda F2, 02/12/2026; ESP-30): com `FISCAL_PROTOTYPE`, a peça única de rateio
+              (C-18), gravando no mesmo campo. Sem a flag, como antes. */}
+          {FISCAL_PROTOTYPE ? (
+            <MovementKitApportionment
+              allocations={watch('allocations') ?? []}
+              onChange={(next) => setValue('allocations', next, { shouldDirty: true, shouldValidate: true })}
+              total={Number(watchedValue) || 0}
+              kind={typeValue === 'E' ? 'income' : 'expense'}
+              disabled={!canSave}
+              error={(errors.allocations as { message?: string } | undefined)?.message}
+            />
+          ) : (
           <MovementAllocationEditor
             control={control}
             fields={allocationFields}
@@ -1027,6 +1042,7 @@ export default function CreateOrUpdateMovimento() {
             disabled={!canSave}
             categoryOptionsParams={allocationCategoryParams}
           />
+          )}
         </Box>
       </Form>
 

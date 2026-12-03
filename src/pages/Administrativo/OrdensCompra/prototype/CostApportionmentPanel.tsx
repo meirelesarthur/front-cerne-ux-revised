@@ -19,7 +19,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid, Stack, Text } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 
@@ -27,13 +27,27 @@ import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { MaskedInput } from '@/components/Form/MaskedInput';
 import { Select } from '@/components/Form/Select';
+import { CostApportionment } from '@/components/ui/CostApportionment';
 import { RemainingBalance } from '@/components/ui/RemainingBalance';
 import { RepeaterList } from '@/components/ui/RepeaterList';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useLanguage } from '@/hooks/useLanguage';
 
+import {
+  type ApportionmentCategory,
+  type ApportionmentLine,
+  checkApportionment as checkKitApportionment,
+} from '@/utils/apportionmentRules';
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
+
+import {
+  listApportionmentCategories,
+  listApportionmentCenters,
+  managementQueryKey,
+} from '@/pages/Fiscal/prototype/managementStructureService';
 
 import {
   financialCategoryQueryKey,
@@ -81,8 +95,159 @@ function checkMessage(check: ApportionmentCheck, errors: ReturnType<typeof useCo
     .replace('{diff}', check.diff.toLocaleString('pt-BR'));
 }
 
+// ---- Onda F2 da fila fiscal (02/12/2026): a peça única de rateio (C-18) ------------------------------------
+// Com `FISCAL_PROTOTYPE`, a leitura e o editor do ordenador compõem `CostApportionment` do kit: valor e
+// percentual (um calcula o outro), conta contábil da categoria em leitura, centros ligados à categoria primeiro,
+// origem por linha (C-01) e a mesma regra de soma das telas financeiras e do simulador (`apportionmentRules`).
+// Sem a flag, o painel de antes (abaixo, `Legacy…`).
+
+/** Linha da Ordem → linhas da C-18 (valores pelo total da linha; categoria com a conta, quando a lista tem). */
+export function toKitLines(line: CostLineView, categories: ApportionmentCategory[]): ApportionmentLine[] {
+  const values = apportionmentValues(line.total, line.apportionment);
+  return line.apportionment.map((row, index) => ({
+    category: row.category ? (categories.find((c) => c.uuid === row.category?.uuid) ?? { ...row.category, account: null }) : null,
+    cost_center: row.cost_center,
+    value: values[index] ?? 0,
+    percent: row.percent,
+    origin: row.origin === 'farm' ? 'category' : row.origin,
+  }));
+}
+
+/** Linhas da C-18 → divisões da Ordem (a Ordem grava o percentual; o valor sai do total da linha). */
+export function fromKitLines(lines: ApportionmentLine[]): ApportionmentRow[] {
+  return lines.map((line) => ({
+    category: line.category ? { uuid: line.category.uuid, name: line.category.name, classification: line.category.classification ?? 'custeio' } : null,
+    cost_center: line.cost_center,
+    percent: line.percent,
+    origin: line.origin === 'category' ? 'farm' : line.origin === 'document' ? null : line.origin,
+  }));
+}
+
+function useKitCategories(enabled: boolean) {
+  return useQuery({
+    queryKey: [managementQueryKey.categoryOptions, 'expense'],
+    queryFn: () => listApportionmentCategories('expense'),
+    enabled: enabled && FISCAL_PROTOTYPE,
+    refetchOnWindowFocus: false,
+  });
+}
+
+function KitLineHeader({ line }: { line: CostLineView }) {
+  const text = useCostApportionmentTexts();
+  return (
+    <Flex justify="space-between" align="baseline" gap={3} wrap="wrap" mb={3}>
+      <Text fontWeight="semibold" color="strongText">
+        {line.name}
+      </Text>
+      <Text fontSize="sm" color="fg.muted">
+        {text.lineTotal.replace('{value}', formatCurrencyBRL(line.total))}
+      </Text>
+    </Flex>
+  );
+}
+
+function KitApportionmentSection({ lines }: { lines: CostLineView[] }) {
+  const text = useCostApportionmentTexts();
+  const costLines = lines.filter((line) => costInPurchase(line.cost_mode));
+  const { data: categories = [], isLoading } = useKitCategories(costLines.length > 0);
+  return (
+    <Box mt={8}>
+      <RequestTabHeader title={text.title} hint={text.hint} />
+      {costLines.length ? (
+        <Stack gap={6}>
+          {costLines.map((line) => (
+            <Box key={line.uuid}>
+              <KitLineHeader line={line} />
+              <CostApportionment
+                name={`order-${line.uuid}`}
+                total={line.total}
+                lines={toKitLines(line, categories)}
+                categories={categories}
+                centers={[]}
+                readOnly
+                loading={isLoading}
+                adjustedBy={line.adjusted ? { name: line.adjusted.by.name, at: line.adjusted.at } : null}
+              />
+            </Box>
+          ))}
+        </Stack>
+      ) : (
+        <RequestTabEmpty>{text.noCostLines}</RequestTabEmpty>
+      )}
+    </Box>
+  );
+}
+
+function KitApportionmentDialog({ isOpen, onClose, lines, farmUuid, editorName, onSave }: CostApportionmentDialogProps) {
+  const text = useCostApportionmentTexts();
+  const kit = useLanguage().languageGB.fiscalKit.apportionment;
+  const costLines = useMemo(() => lines.filter((line) => costInPurchase(line.cost_mode)), [lines]);
+  const [draft, setDraft] = useState<Record<string, ApportionmentLine[]>>({});
+  const [busy, setBusy] = useState(false);
+  const { data: categories = [] } = useKitCategories(isOpen);
+  const { data: centers = [] } = useQuery({
+    queryKey: [managementQueryKey.centerOptions, farmUuid],
+    queryFn: () => listApportionmentCenters(farmUuid),
+    enabled: isOpen && !!farmUuid,
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setDraft(Object.fromEntries(costLines.map((line) => [line.uuid, toKitLines(line, categories)])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, categories.length]);
+
+  const valid = costLines.every((line) => !checkKitApportionment(draft[line.uuid] ?? [], line.total).error);
+
+  async function save() {
+    setBusy(true);
+    try {
+      await onSave(costLines.map((line) => ({ uuid: line.uuid, rows: fromKitLines(draft[line.uuid] ?? []) })));
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <CustomDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={text.adjustTitle.replace('{name}', editorName)}
+      size="form"
+      scrollableBody
+      footer={
+        <Flex gap={3}>
+          <Button title={text.cancel} variant="secondary" type="button" onClick={onClose} />
+          <Button title={text.save} type="button" onClick={save} loading={busy} disabled={!valid || busy} />
+        </Flex>
+      }
+    >
+      <Flex direction="column" gap={6} aria-label={kit.title}>
+        {costLines.map((line) => (
+          <Box key={line.uuid} borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="xl" p={4}>
+            <KitLineHeader line={line} />
+            <CostApportionment
+              name={`order-${line.uuid}`}
+              total={line.total}
+              lines={draft[line.uuid] ?? []}
+              onChange={(next) => setDraft((current) => ({ ...current, [line.uuid]: next }))}
+              categories={categories}
+              centers={centers}
+            />
+          </Box>
+        ))}
+      </Flex>
+    </CustomDialog>
+  );
+}
+
 /** Rateio em leitura: só as linhas com custo na compra (item sem armazém e serviço). */
 export function CostApportionmentSection({ lines }: { lines: CostLineView[] }) {
+  return FISCAL_PROTOTYPE ? <KitApportionmentSection lines={lines} /> : <LegacyCostApportionmentSection lines={lines} />;
+}
+
+function LegacyCostApportionmentSection({ lines }: { lines: CostLineView[] }) {
   const text = useCostApportionmentTexts();
   const costLines = lines.filter((line) => costInPurchase(line.cost_mode));
 
@@ -157,7 +322,11 @@ export interface CostApportionmentDialogProps {
 }
 
 /** Editor do rateio na aprovação: só o ordenador de despesas na vez abre (ESP-30, regra 7). */
-export function CostApportionmentDialog({ isOpen, onClose, lines, farmUuid, editorName, onSave }: CostApportionmentDialogProps) {
+export function CostApportionmentDialog(props: CostApportionmentDialogProps) {
+  return FISCAL_PROTOTYPE ? <KitApportionmentDialog {...props} /> : <LegacyCostApportionmentDialog {...props} />;
+}
+
+function LegacyCostApportionmentDialog({ isOpen, onClose, lines, farmUuid, editorName, onSave }: CostApportionmentDialogProps) {
   const text = useCostApportionmentTexts();
   const costLines = useMemo(() => lines.filter((line) => costInPurchase(line.cost_mode)), [lines]);
   const [draft, setDraft] = useState<Record<string, ApportionmentRow[]>>({});

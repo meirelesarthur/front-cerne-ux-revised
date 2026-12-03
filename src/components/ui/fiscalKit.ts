@@ -8,10 +8,23 @@
 //   - C-03 impacto: sem nada afetado, uma linha só (`impactIsEmpty`; Doc. 2, §7.6).
 // -----------------------------------------------------------------------------
 
-/** C-01: de onde veio o valor (ESP-01, regra 5). Nenhuma outra etiqueta existe. */
-export type ValueOriginKind = 'package' | 'operation' | 'product' | 'exception' | 'document' | 'changed';
+/** C-01: de onde veio o valor fiscal (ESP-01, regra 5). */
+export type FiscalValueOrigin = 'package' | 'operation' | 'product' | 'exception' | 'document' | 'changed';
 
-export const VALUE_ORIGINS: readonly ValueOriginKind[] = ['package', 'operation', 'product', 'exception', 'document', 'changed'];
+/**
+ * C-01 no rateio (C-18; onda F2, premissa PF2-1): a ESP-30, regra 5, pede a origem por linha com o Serviço, o
+ * fornecedor e o rateio padrão da categoria, que não estão na lista da ESP-01, regra 5; "Ajustado" diz que
+ * alguém mudou a linha na etapa (quem e quando na dica). "Da Operação", "Do produto" e "Do documento" são os
+ * mesmos da lista fiscal.
+ */
+export type ApportionmentValueOrigin = 'service' | 'provider' | 'category' | 'adjusted';
+
+export type ValueOriginKind = FiscalValueOrigin | ApportionmentValueOrigin;
+
+export const VALUE_ORIGINS: readonly FiscalValueOrigin[] = ['package', 'operation', 'product', 'exception', 'document', 'changed'];
+
+/** Etiquetas que só o rateio usa (C-18). */
+export const APPORTIONMENT_VALUE_ORIGINS: readonly ApportionmentValueOrigin[] = ['service', 'provider', 'category', 'adjusted'];
 
 /** C-05: ações críticas que pedem confirmação REFORÇADA (resumo + ciência explícita). ESP-01, regra 4. */
 export type ReinforcedAction =

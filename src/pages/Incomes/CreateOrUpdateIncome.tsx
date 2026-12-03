@@ -52,6 +52,8 @@ import { toaster } from '@/components/ui/toaster';
 // (`CreateOrUpdateInvoice.tsx`), generalizado por `segment`.
 import { XmlPrefillModal } from '@/components/XmlPrefill';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useAuth } from '@/hooks/useAuth';
 import { useCurrentFarm } from '@/hooks/useCurrentFarm';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -94,6 +96,7 @@ import type {
 import type { IncomeXmlDraft } from '@/@types/v2/XmlPrefill';
 
 import { IncomeApportionmentTab } from './IncomeApportionmentTab';
+import { IncomeKitApportionment } from './prototype/IncomeKitApportionment';
 import { IncomeAutomaticWriteoffSection } from './IncomeAutomaticWriteoffSection';
 import { IncomeInstallmentsTab } from './IncomeInstallmentsTab';
 import { useIncomeForm } from './useIncomes';
@@ -1481,17 +1484,31 @@ export default function CreateOrUpdateIncome() {
 
           {/* @ts-ignore */}
           <Tabs.Content value="apportionment">
-            <IncomeApportionmentTab
-              control={control}
-              errors={errors}
-              watch={watch}
-              setValue={setValue}
-              isLoading={!!isLoading}
-              canSave={canSave}
-              isLocked={isLocked}
-              totalAmount={watchedAmount}
-              incomeData={incomeData}
-            />
+            {/* Protótipo fiscal (onda F2, 02/12/2026; ESP-30): com `FISCAL_PROTOTYPE`, a peça única de rateio
+                (C-18) no lugar da aba de hoje, gravando no mesmo campo. Sem a flag, como antes. */}
+            {FISCAL_PROTOTYPE ? (
+              <IncomeKitApportionment
+                watch={watch}
+                setValue={setValue}
+                errors={errors}
+                disabled={!canSave || !!isLoading}
+                isLocked={isLocked}
+                totalAmount={watchedAmount}
+                incomeData={incomeData}
+              />
+            ) : (
+              <IncomeApportionmentTab
+                control={control}
+                errors={errors}
+                watch={watch}
+                setValue={setValue}
+                isLoading={!!isLoading}
+                canSave={canSave}
+                isLocked={isLocked}
+                totalAmount={watchedAmount}
+                incomeData={incomeData}
+              />
+            )}
           </Tabs.Content>
         </Tabs.Root>
       </Form>

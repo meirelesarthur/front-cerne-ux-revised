@@ -1,7 +1,9 @@
 # Plano de Contas
 
-Atualizado em 28/10/2026 · Status: feito
-Relacionados: —
+Atualizado em 02/12/2026 · Status: feito
+Relacionados: [categorias-financeiras.md](categorias-financeiras.md) (onda F2: a conta contábil padrão fica na
+categoria e aparece em leitura nos rateios, D-19), [rateio-unico.md](rateio-unico.md),
+[fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (as telas do plano e do catálogo são da onda F3)
 
 ## Regras vigentes
 
@@ -42,6 +44,8 @@ Testes automáticos: —
 
 - [ ] Conferir salvar (a API de dev lê o plano de contas do dump e não grava).
 - [ ] Conferir "Criar descendente".
+- [ ] **Front (F3):** "categorias ligadas" da conta passam a vir da conta padrão de cada categoria (onda F2, D-19); hoje
+  a ligação ainda é editada aqui, de muitos para muitos, na tela de produção.
 
 ## Registro de edições
 
@@ -49,3 +53,4 @@ Testes automáticos: —
 |---|---|---|
 | 28/10/2026 | df0d254 | UX-plano-contas-001 · Formulário com `FormSection`, `ToggleRow` e descrição em 2 colunas; prévia de código na API de dev. |
 | 26/11/2026 | — | Doc reorganizado na estrutura da lei 6 (sem mudança de conteúdo). |
+| 02/12/2026 | (commit da onda F2 fiscal) | Relacionados e "A fazer": a conta padrão passa a ficar na categoria (onda F2); a tela do plano não mudou |

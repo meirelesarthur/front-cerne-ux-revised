@@ -30,6 +30,7 @@ import { PublicRoute } from '@/components/PublicRoute';
 import { RequirePermission } from '@/components/RequirePermission';
 import { RequireRole } from '@/components/RequireRole';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 import { SERVICE_EXPENSES_ROUTE } from '@/pages/BaseRegistrations/ServiceExpenses/serviceExpenseRoutes';
 import {
@@ -2530,6 +2531,11 @@ const CreateOrUpdateAgrupador = lazy(
 // Listagem em árvore/grid (TASK-FE-311) + formulário create/edit (TASK-FE-312).
 // Menu (`cad-fin-cat`) já existia — só faltava o wiring de rota (TASK-FE-313).
 const CategoriasFinanceirasList = lazy(() => import('@/pages/CadastrosBase/Categorias'));
+// Protótipo fiscal (onda F2, 02/12/2026; não portar): estrutura gerencial atrás de `FISCAL_PROTOTYPE`.
+const CategoriasPrototypeList = lazy(() => import('@/pages/CadastrosBase/Categorias/prototype/CategoriasList'));
+const CategoriaPrototypeDetail = lazy(() => import('@/pages/CadastrosBase/Categorias/prototype/CategoriaDetail'));
+const CentrosCustoPrototypeList = lazy(() => import('@/pages/CadastrosBase/CentroCusto/prototype/CentrosCustoList'));
+const CentroCustoPrototypeDetail = lazy(() => import('@/pages/CadastrosBase/CentroCusto/prototype/CentroCustoDetail'));
 const CreateOrUpdateFinancialCategory = lazy(
   () => import('@/pages/CadastrosBase/Categorias/CreateOrUpdateFinancialCategory')
 );
@@ -3794,50 +3800,80 @@ export function AppRoutes() {
           }
         />
 
+        {/* Protótipo fiscal (onda F2, 02/12/2026; não portar enquanto a API não existir): com
+            `FISCAL_PROTOTYPE`, Centros de Custo abre a estrutura gerencial (T-29, ESP-33): lista com fazendas e
+            modelo por atividade, detalhe em leitura (`/:id/detalhe`), editando (`/:id`) e novo descendente
+            (`/novo/:parentUuid`); a rota de criar centro raiz sem botão (`/novo`) volta para a lista. As rotas
+            de produção abaixo ficam para a flag desligada. */}
+        {FISCAL_PROTOTYPE && (
+          <>
+            <Route
+              path="/cadastros-base/centros-custo"
+              element={<RequirePermission permission="costcenters_view">{lazyRoute(CentrosCustoPrototypeList)}</RequirePermission>}
+            />
+            <Route path="/cadastros-base/centros-custo/novo" element={<Navigate to="/cadastros-base/centros-custo" replace />} />
+            <Route
+              path="/cadastros-base/centros-custo/novo/:parentUuid"
+              element={<RequirePermission permission="costcenters_create">{lazyRoute(CentroCustoPrototypeDetail)}</RequirePermission>}
+            />
+            <Route
+              path="/cadastros-base/centros-custo/:costCenterId"
+              element={<RequirePermission permission="costcenters_view">{lazyRoute(CentroCustoPrototypeDetail)}</RequirePermission>}
+            />
+            <Route
+              path="/cadastros-base/centros-custo/:costCenterId/detalhe"
+              element={<RequirePermission permission="costcenters_view">{lazyRoute(CentroCustoPrototypeDetail)}</RequirePermission>}
+            />
+          </>
+        )}
         {/* Cadastros Base — Centros de Custo: rotas REAIS, declaradas ANTES
             do catch-all /cadastros-base/* para vencerem o RoutePlaceholder. */}
-        <Route
-          path="/cadastros-base/centros-custo"
-          element={
-            <RequirePermission permission="costcenters_view">
-              {lazyRoute(CentroCustoList)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/centros-custo/novo"
-          element={
-            <RequirePermission permission="costcenters_view">
-              {lazyRoute(CreateOrUpdateCentroCusto)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/centros-custo/novo/:parentUuid"
-          element={
-            <RequirePermission permission="costcenters_view">
-              {lazyRoute(CreateOrUpdateCentroCusto)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/centros-custo/:costCenterId"
-          element={
-            <RequirePermission permission="costcenters_view">
-              {lazyRoute(CreateOrUpdateCentroCusto)}
-            </RequirePermission>
-          }
-        />
-        {/* TASK-FE-CC-09a — tela de Detalhe (somente leitura), mesmo padrão
-            de rota de `/cadastros-base/safras/:harvestId/detalhe`. */}
-        <Route
-          path="/cadastros-base/centros-custo/:costCenterId/detalhe"
-          element={
-            <RequirePermission permission="costcenters_view">
-              {lazyRoute(DetalheCentroCusto)}
-            </RequirePermission>
-          }
-        />
+        {!FISCAL_PROTOTYPE && (
+          <>
+            <Route
+              path="/cadastros-base/centros-custo"
+              element={
+                <RequirePermission permission="costcenters_view">
+                  {lazyRoute(CentroCustoList)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/centros-custo/novo"
+              element={
+                <RequirePermission permission="costcenters_view">
+                  {lazyRoute(CreateOrUpdateCentroCusto)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/centros-custo/novo/:parentUuid"
+              element={
+                <RequirePermission permission="costcenters_view">
+                  {lazyRoute(CreateOrUpdateCentroCusto)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/centros-custo/:costCenterId"
+              element={
+                <RequirePermission permission="costcenters_view">
+                  {lazyRoute(CreateOrUpdateCentroCusto)}
+                </RequirePermission>
+              }
+            />
+            {/* TASK-FE-CC-09a — tela de Detalhe (somente leitura), mesmo padrão
+                de rota de `/cadastros-base/safras/:harvestId/detalhe`. */}
+            <Route
+              path="/cadastros-base/centros-custo/:costCenterId/detalhe"
+              element={
+                <RequirePermission permission="costcenters_view">
+                  {lazyRoute(DetalheCentroCusto)}
+                </RequirePermission>
+              }
+            />
+          </>
+        )}
 
         {/* Cadastros Base — Autorizadores (RequestAuthorizer, Lote 06 /
             esteira 089, Frente C, F-141): rotas REAIS, declaradas ANTES do
@@ -4629,30 +4665,39 @@ export function AppRoutes() {
             backend via `apportionments_create`/`apportionments_edit`/
             `apportionments_delete` (403) — aqui só evitamos renderizar a
             tela sem a permissão mínima de leitura. */}
-        <Route
-          path="/cadastros-base/rateios-categorias"
-          element={
-            <RequirePermission permission="apportionments_view">
-              {lazyRoute(ApportionmentList)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/rateios-categorias/novo"
-          element={
-            <RequirePermission permission="apportionments_view">
-              {lazyRoute(CreateOrUpdateApportionment)}
-            </RequirePermission>
-          }
-        />
-        <Route
-          path="/cadastros-base/rateios-categorias/:apportionmentId"
-          element={
-            <RequirePermission permission="apportionments_view">
-              {lazyRoute(CreateOrUpdateApportionment)}
-            </RequirePermission>
-          }
-        />
+        {/* Protótipo fiscal (onda F2, 02/12/2026; ESP-31, regra 7; não portar): com `FISCAL_PROTOTYPE`, o item
+            "Rateios / Categorias" (cad-est-rat) fica no menu e abre as Categorias Financeiras com a linha
+            abrindo na aba "Rateio padrão" (ninguém procura o rateio padrão em outro menu). */}
+        {FISCAL_PROTOTYPE ? (
+          <Route path="/cadastros-base/rateios-categorias/*" element={<Navigate to="/cadastros-base/categorias?aba=rateio" replace />} />
+        ) : (
+          <>
+            <Route
+              path="/cadastros-base/rateios-categorias"
+              element={
+                <RequirePermission permission="apportionments_view">
+                  {lazyRoute(ApportionmentList)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/rateios-categorias/novo"
+              element={
+                <RequirePermission permission="apportionments_view">
+                  {lazyRoute(CreateOrUpdateApportionment)}
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="/cadastros-base/rateios-categorias/:apportionmentId"
+              element={
+                <RequirePermission permission="apportionments_view">
+                  {lazyRoute(CreateOrUpdateApportionment)}
+                </RequirePermission>
+              }
+            />
+          </>
+        )}
 
         {/* Cadastros Base — Família de Bens (FamilyEquipment): LISTAGEM real
             (TASK-FE-FE-01) + formulário create/edit real (TASK-FE-FE-02),
@@ -5735,19 +5780,22 @@ export function AppRoutes() {
             `/:financialCategoryUuid` para não ser capturada como se fosse um
             uuid (aceita `?parentUuid=` — "criar filho" da árvore, único modo
             de criação alcançável, GAP-FE-100). */}
+        {/* Protótipo fiscal (onda F2, 02/12/2026; T-28, ESP-31; não portar): com `FISCAL_PROTOTYPE`, a lista e o
+            detalhe da estrutura gerencial (abre em leitura; "novo" só como descendente). Sem a flag, as de
+            produção. */}
         <Route
           path="/cadastros-base/categorias"
           element={
             <RequirePermission permission="financialcategories_view">
-              {lazyRoute(CategoriasFinanceirasList)}
+              {lazyRoute(FISCAL_PROTOTYPE ? CategoriasPrototypeList : CategoriasFinanceirasList)}
             </RequirePermission>
           }
         />
         <Route
           path="/cadastros-base/categorias/novo"
           element={
-            <RequirePermission permission="financialcategories_view">
-              {lazyRoute(CreateOrUpdateFinancialCategory)}
+            <RequirePermission permission={FISCAL_PROTOTYPE ? 'financialcategories_create' : 'financialcategories_view'}>
+              {lazyRoute(FISCAL_PROTOTYPE ? CategoriaPrototypeDetail : CreateOrUpdateFinancialCategory)}
             </RequirePermission>
           }
         />
@@ -5755,7 +5803,7 @@ export function AppRoutes() {
           path="/cadastros-base/categorias/:financialCategoryUuid"
           element={
             <RequirePermission permission="financialcategories_view">
-              {lazyRoute(CreateOrUpdateFinancialCategory)}
+              {lazyRoute(FISCAL_PROTOTYPE ? CategoriaPrototypeDetail : CreateOrUpdateFinancialCategory)}
             </RequirePermission>
           }
         />

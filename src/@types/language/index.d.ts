@@ -146,6 +146,7 @@ import { ModuleOperations } from './module-operations';
 import { ModuleServiceTypes } from './module-service-types';
 import { ModuleFiscalOperations } from './module-fiscal-operations';
 import { ModuleFiscalKit } from './module-fiscal-kit';
+import { ModuleManagementStructure } from './module-management-structure';
 import { ModulePackages } from './module-packages';
 import { ModuleParameterAnimals } from './module-parameter-animals';
 import { ModuleParameters } from './module-parameters';
@@ -387,6 +388,8 @@ export interface LanguageDate {
   fiscalOperations: ModuleFiscalOperations;
   /** Peças fiscais do kit (C-01 a C-16) e glossário canônico (ESP-07); onda F1 da fila fiscal (02/12/2026). */
   fiscalKit: ModuleFiscalKit;
+  /** Estrutura gerencial: Categorias Financeiras e Centros de Custo; onda F2 da fila fiscal (02/12/2026). */
+  managementStructure: ModuleManagementStructure;
   /** Módulo de Estágio Reprodutivo (CategoryMatrix — Cadastros Base / Pecuária) */
   categoryMatrix: ModuleCategoryMatrix;
   /** Módulo de Estados (State — Cadastros Base / Geografia) */

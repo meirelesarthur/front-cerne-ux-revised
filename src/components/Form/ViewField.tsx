@@ -27,11 +27,15 @@
 // -----------------------------------------------------------------------------
 import type { ReactNode } from 'react';
 
-import { Box, Text } from '@chakra-ui/react';
+import { Box, Flex, Text } from '@chakra-ui/react';
+
+import { HintIcon } from '@/components/ui/HintIcon';
 
 export interface ViewFieldProps {
   /** Rótulo do campo — renderizado em uppercase, `xs`, dentro da caixa. */
   label?: string;
+  /** Ajuda do campo (C-07), ao lado do rótulo. Opcional, aditivo (onda F2 fiscal, 02/12/2026). */
+  hint?: string;
   /** Valor a exibir. `undefined`/`null`/`''` viram `—` automaticamente. */
   value?: ReactNode;
 }
@@ -40,7 +44,7 @@ function hasValue(value: ReactNode): boolean {
   return value !== undefined && value !== null && value !== '';
 }
 
-export function ViewField({ label, value }: ViewFieldProps) {
+export function ViewField({ label, hint, value }: ViewFieldProps) {
   return (
     <Box
       bg="bg.muted"
@@ -51,16 +55,18 @@ export function ViewField({ label, value }: ViewFieldProps) {
       py={3}
     >
       {label && (
-        <Text
-          fontSize="xs"
-          fontWeight="semibold"
-          color="fg.subtle"
-          textTransform="uppercase"
-          letterSpacing="wide"
-          mb={1}
-        >
-          {label}
-        </Text>
+        <Flex align="center" gap="6px" mb={1}>
+          <Text
+            fontSize="xs"
+            fontWeight="semibold"
+            color="fg.subtle"
+            textTransform="uppercase"
+            letterSpacing="wide"
+          >
+            {label}
+          </Text>
+          {hint && <HintIcon label={hint} size={12} />}
+        </Flex>
       )}
       <Text fontSize="sm" color="fg.default">
         {hasValue(value) ? value : '—'}
