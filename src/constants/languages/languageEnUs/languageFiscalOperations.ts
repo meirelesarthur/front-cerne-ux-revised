@@ -53,7 +53,7 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     pluralLabel: 'Operation types',
     list: {
       pageTitle: 'Operation types',
-      pageSubtitle: 'Fixed platform list: what each type does and which products it accepts. Read only.',
+      pageSubtitle: 'What each operation type does and which product types it accepts.',
       emptyState: {
         titleEmpty: 'No operation types',
         descriptionEmpty: 'The platform list did not load. Try again.',
@@ -69,14 +69,28 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         productTypes: 'Accepted product types',
         operations: 'Operations',
       },
+      export: {
+        button: 'Export',
+        hint: 'Downloads the list for the accountant: what each type does, the accepted products, the links and your Operations.',
+        fileName: 'operation-types',
+        error: 'The file could not be generated. Try again.',
+        header: {
+          name: 'Operation type',
+          description: 'Description',
+          links: 'Links',
+          operations: 'Customer operations',
+        },
+      },
     },
     detail: {
-      readOnlyNote: 'Fixed platform type: it cannot be created, edited or deleted.',
+      platformDefault: 'Cerne default',
+      platformDefaultHint: 'Type kept by the platform: you view it and use it in your Operations, but you do not create, change or delete it.',
       back: 'Back',
       sections: {
         rule: 'What the type does',
         links: 'Links',
-        linksHint: 'For information only: which type reverses, delivers or is the counterpart of which.',
+        linksHint:
+          'Which type reverses, delivers or is the counterpart of which. Returns and shipments are only offered from a document whose type allows them.',
         operations: 'Operations of this type',
       },
       noLinks: 'This type has no link to another.',
@@ -149,5 +163,18 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         summaryEmpty: 'Choose the template to see the type rule.',
       },
     },
+  },
+
+  productFilter: {
+    placeholder: 'Search the product',
+    chooseOperation: 'Choose the Operation to search the product',
+    empty: 'No product accepted by this Operation',
+    hiddenOne: '"{products}" does not show in the search: the Operation "{operation}" is of type "{type}", which only accepts {accepted}.',
+    hiddenMany:
+      '{count} products with "{search}" do not show in the search: the Operation "{operation}" is of type "{type}", which only accepts {accepted}.',
+    hiddenNextStep: 'To buy this product, use on the line an Operation that accepts its type.',
+    notAccepted: '"{product}" is not accepted by the Operation "{operation}": the type "{type}" only accepts {accepted}.',
+    notAcceptedNextStep: 'Change the product or the line Operation.',
+    openType: 'See operation type',
   },
 };

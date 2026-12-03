@@ -18,6 +18,9 @@
 // dentro da aprovação automática) ou "Aguardando aprovação" (alçada, faixa e
 // aprovadores na fazenda); sem alçada para o tipo ou sem aprovador na fazenda,
 // não cria. Sem ciência: a avulsa não tem cotação.
+// Onda F1 da fila fiscal (02/12/2026, `FISCAL_PROTOTYPE`): o item da linha é buscado no catálogo e só traz os
+// produtos que o Tipo da Operação da linha aceita (`OperationProductField`, com a mensagem de bloqueio C-16 e o
+// atalho para a ficha do tipo); produto recusado impede o salvar, como no simulador.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -38,6 +41,8 @@ import { RepeaterList } from '@/components/ui/RepeaterList';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { toaster } from '@/components/ui/toaster';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useLanguage } from '@/hooks/useLanguage';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
@@ -45,6 +50,7 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import { columnsForm } from '@/constants/coluns-form';
 
 import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+import { fiscalCatalogQueryKey, listPurchaseProducts } from '@/pages/Fiscal/prototype/fiscalCatalogService';
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 import { ExcludedApprovers, ParameterNotice } from '../parametrizacoes/ApprovalRoundPanel';
 import { bandLabel } from '../parametrizacoes/purchaseParametersService';
@@ -75,6 +81,7 @@ import {
   standaloneOrderTotal,
   validateStandaloneOrder,
 } from './standaloneOrder';
+import { notAcceptedProduct, OperationProductField } from './OperationProductField';
 import { StandaloneInstallmentsTable } from './StandaloneInstallmentsTable';
 
 /** Caminho bloqueado: sem alçada para o tipo ou sem aprovador da faixa que possa começar na fazenda. */
@@ -164,6 +171,18 @@ export default function PurchaseOrderStandaloneForm() {
   // "Adicionar bonificação" já vem com a primeira operação que não gera financeiro.
   const bonusOperation = (operations ?? []).find((o) => o.generates_financial === false)?.uuid ?? null;
 
+  // Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): o item da linha sai do catálogo, filtrado pelo tipo de produto
+  // que o Tipo da Operação da linha aceita (ESP-08, aceite 11); sem a flag, texto livre como antes.
+  const { data: products, isLoading: productsLoading } = useQuery({
+    queryKey: [fiscalCatalogQueryKey.purchaseProducts],
+    queryFn: listPurchaseProducts,
+    enabled: FISCAL_PROTOTYPE,
+  });
+  const lineOperation = (item: StandaloneOrderItemForm) =>
+    (operations ?? []).find((o) => o.uuid === (item.operation_uuid ?? form.operation_uuid)) ?? null;
+  const productRefused =
+    FISCAL_PROTOTYPE && form.items.some((item) => !!notAcceptedProduct(products ?? [], lineOperation(item), item.description));
+
   const freightOptions = [
     { label: proto.delivery.cif, value: 'CIF' },
     { label: proto.delivery.fob, value: 'FOB' },
@@ -224,7 +243,8 @@ export default function PurchaseOrderStandaloneForm() {
 
   async function save() {
     setTried(true);
-    if (error || blocked) return;
+    // Produto que a Operação da linha não aceita: a linha já mostra o motivo (C-16); não grava.
+    if (error || blocked || productRefused) return;
     setBusy(true);
     try {
       const created = await createStandaloneOrder(buildStandaloneOrderPayload(form, generatesFinancial));
@@ -323,14 +343,27 @@ export default function PurchaseOrderStandaloneForm() {
             const bonus = isBonusItem(form, item, generatesFinancial);
             return (
               <Box w="full">
-                <SimpleGrid columns={{ base: 1, md: 4 }} gap={4} w="full">
-                  <Input
-                    name={`item_description_${item.key}`}
-                    label={text.item}
-                    value={item.description}
-                    onChange={(event) => setItem(item.key, { description: event.target.value })}
-                    isRequired
-                  />
+                <SimpleGrid columns={{ base: 1, md: 4 }} gap={4} w="full" gridAutoFlow="row dense">
+                  {FISCAL_PROTOTYPE ? (
+                    <OperationProductField
+                      name={`item_description_${item.key}`}
+                      label={text.item}
+                      value={item.description}
+                      onChange={(productName) => setItem(item.key, { description: productName })}
+                      operation={lineOperation(item)}
+                      products={products ?? []}
+                      loading={productsLoading}
+                      isRequired
+                    />
+                  ) : (
+                    <Input
+                      name={`item_description_${item.key}`}
+                      label={text.item}
+                      value={item.description}
+                      onChange={(event) => setItem(item.key, { description: event.target.value })}
+                      isRequired
+                    />
+                  )}
                   <NumberInput
                     name={`item_quantity_${item.key}`}
                     label={text.quantity}

@@ -83,6 +83,11 @@ interface SelectComboboxProps<T extends string | number = string> {
   loading?: boolean;
   /** Texto exibido quando o filtro não encontra nenhuma opção. */
   emptyLabel?: string;
+  /**
+   * Opcional/aditivo (onda F1 da fila fiscal, 02/12/2026): avisa o que foi digitado na busca — ex.: a busca de
+   * itens diz por que um produto digitado não aparece (C-16). Ausente = comportamento anterior.
+   */
+  onInputValueChange?: (value: string) => void;
 }
 
 export function SelectCombobox<T extends string | number = string>({
@@ -103,6 +108,7 @@ export function SelectCombobox<T extends string | number = string>({
   noClearable,
   loading = false,
   emptyLabel = 'Nenhum registro encontrado',
+  onInputValueChange,
 }: SelectComboboxProps<T>) {
   const { contains } = useFilter({ sensitivity: 'base' });
 
@@ -135,6 +141,7 @@ export function SelectCombobox<T extends string | number = string>({
   function handleInputValueChange(details: { inputValue: string }) {
     setInputValue(details.inputValue);
     filter(details.inputValue);
+    onInputValueChange?.(details.inputValue);
   }
 
   function handleValueChange(details: { value: string[] }) {
@@ -157,6 +164,8 @@ export function SelectCombobox<T extends string | number = string>({
       filter('');
     } else {
       setInputValue(value?.label ?? '');
+      // Ao fechar, o texto volta ao valor escolhido: quem acompanha a busca fica sabendo.
+      onInputValueChange?.(value?.label ?? '');
     }
   }
 

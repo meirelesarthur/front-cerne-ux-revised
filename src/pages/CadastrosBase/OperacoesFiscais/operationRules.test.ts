@@ -2,16 +2,56 @@ import { describe, expect, it } from 'vitest';
 
 import {
   acceptsDefaultCategory,
+  acceptsProductType,
   activeEffects,
   areSimilarOperationNames,
   findSimilarOperation,
+  hiddenProductsMatching,
   isPurchaseType,
   linkLines,
   normalizeOperationName,
   OPERATION_EFFECT_KEYS,
+  productsForOperationType,
   PURCHASE_USES,
   typeLinksOf,
 } from './operationRules';
+
+describe('tipos de produto aceitos (ESP-03, regra 4; ESP-08, aceite 11)', () => {
+  const insumos = { accepted_product_types: ['insumo' as const] };
+  const bonificacao = { accepted_product_types: ['insumo' as const, 'uso_consumo' as const, 'revenda' as const] };
+  const catalog = [
+    { name: 'Ureia 45%', product_type: 'insumo' as const },
+    { name: 'Diesel S10', product_type: 'uso_consumo' as const },
+    { name: 'Pulverizador de barras', product_type: 'imobilizado' as const },
+    { name: 'Produto sem classificação', product_type: null },
+  ];
+
+  it('aceita só o tipo de produto que o tipo da Operação aceita; sem tipo fiscal, não entra', () => {
+    expect(acceptsProductType(insumos, 'insumo')).toBe(true);
+    expect(acceptsProductType(insumos, 'uso_consumo')).toBe(false);
+    expect(acceptsProductType(insumos, null)).toBe(false);
+    expect(acceptsProductType({ accepted_product_types: [] }, 'insumo')).toBe(false);
+  });
+
+  it('a busca da linha traz só os aceitos; os demais ficam para a mensagem de bloqueio', () => {
+    const { accepted, hidden } = productsForOperationType(catalog, insumos);
+    expect(accepted.map((p) => p.name)).toEqual(['Ureia 45%']);
+    expect(hidden.map((p) => p.name)).toEqual(['Diesel S10', 'Pulverizador de barras', 'Produto sem classificação']);
+    expect(productsForOperationType(catalog, bonificacao).accepted.map((p) => p.name)).toEqual(['Ureia 45%', 'Diesel S10']);
+  });
+
+  it('sem Operação escolhida, nada aparece', () => {
+    expect(productsForOperationType(catalog, null).accepted).toEqual([]);
+  });
+
+  it('o que foi digitado e ficou de fora é achado sem acento e sem caixa', () => {
+    const { hidden } = productsForOperationType(catalog, insumos);
+    expect(hiddenProductsMatching(hidden, 'diesel').map((p) => p.name)).toEqual(['Diesel S10']);
+    expect(hiddenProductsMatching(hidden, 'PULVERIZADOR').map((p) => p.name)).toEqual(['Pulverizador de barras']);
+    expect(hiddenProductsMatching(hidden, 'ureia')).toEqual([]);
+    expect(hiddenProductsMatching(hidden, '  ')).toEqual([]);
+  });
+});
 
 describe('efeitos (decisão do dono de 02/12/2026)', () => {
   it('só restam "Gera financeiro" e "Movimenta estoque"', () => {

@@ -36,7 +36,7 @@ dono testa e aprova antes de o time fazer backend, banco e API.
    demonstração", "grava só na memória", "chega na próxima onda" ou explicação de regra na tela. Explicação para o
    usuário final só como `hint` (ícone de ajuda com dica). Seção que depende de onda futura **não aparece** até a onda
    chegar. Notas de protótipo só nos docs e em comentários.
-2. **Flag (recomendação): `FISCAL_PROTOTYPE`**, nova, em `src/config/v2/fiscalPrototype.ts`, valendo
+2. **Flag `FISCAL_PROTOTYPE`** (recomendação da fila; criada na F1, 02/12/2026), em `src/config/v2/fiscalPrototype.ts`, valendo
    `PURCHASE_ORDER_PROTOTYPE && import.meta.env.VITE_FISCAL_PROTOTYPE !== 'false'`. Motivos: as ondas mexem em telas de
    produção (NF-e, Doc. Fiscal / Entrada, Produtos, Emissores, Categorias, Centros de custo, Plano de contas, Contas a
    Pagar) e precisam desligar sozinhas, sem desligar Suprimentos; a fronteira do que não se porta fica clara; e a
@@ -137,12 +137,18 @@ Cada premissa vale para o protótipo e é revisável: decidida de outro jeito, m
 
 ## O que mudou
 
-- Este documento (fila de produção nova). Nenhum código mudou por causa dele.
+- Este documento (fila de produção nova).
+- **Onda F1 (02/12/2026):** feita — o que mudou por tela e por arquivo está em [kit-fiscal.md](kit-fiscal.md),
+  [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md),
+  [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md),
+  [cotacao-de-compra.md](cotacao-de-compra.md) e [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md).
 
 ## Como validar
 
 - **Ambiente:** `yarn dev` com `VITE_DEV_MOCKS=true` (as duas flags ligam juntas; `VITE_FISCAL_PROTOTYPE=false` desliga
-  só o fiscal) ou o build de demonstração. Logins de demonstração por perfil (e-mails `.test`) criados na F1.
+  só o fiscal) ou o build de demonstração. Logins de demonstração por perfil (e-mails `.test`, qualquer senha) criados
+  na F1: `responsavel.fiscal@cerne-demo.test`, `faturista@cerne-demo.test` e `contador@cerne-demo.test`
+  ([kit-fiscal.md](kit-fiscal.md)).
 - **Por onda:** conferir a linha "Aceite" da onda, rodar o roteiro de teste com usuário indicado (U-xx do Doc. 2 §8.3),
   repetir as telas com o usuário Contador (modo leitura) e com a flag desligada (tela de produção igual a antes).
 - **Fora dos roteiros desta fila:** U-10 (relatórios) e U-11 (teste de árvore, depende da D-14).
@@ -172,7 +178,15 @@ número; `*` = só o que falta.
 
 ### F1 — Fundação fiscal (kit, flag, catálogos, tipos e nomes)
 
-- [ ] **Front:** onda F1.
+- [x] **Front:** onda F1 (02/12/2026; detalhe em [kit-fiscal.md](kit-fiscal.md)). Entregue: flag `FISCAL_PROTOTYPE`;
+  peças C-01, C-02, C-03, C-04, C-05, C-08, C-10, C-14, C-15, C-16 no kit (C-07 = `HintIcon`) e o glossário "O que
+  significa?"; catálogos fiscais e registro de alterações de demonstração; produtos com tipo fiscal; usuários
+  Responsável fiscal, Faturista e Contador; "Exportar" dos Tipos de operação; busca de itens da Ordem e da Cotação pelo
+  tipo de produto, com C-16 e atalho para a ficha do tipo; Operação em modo leitura para quem só consulta; fim da
+  limpeza de alta fidelidade. Aceites atendidos: ESP-02 aceite 5 e C-02 com as regras 2 a 4; ESP-03 aceites 1, 3 (na
+  compra), 5 e 6; ESP-07 aceites 2 a 4 nas telas do protótipo; ESP-08 aceite 11; ESP-01 regras 1 a 6 nas peças. Flag
+  desligada: conferida pelo código (não no navegador). As peças ainda não aparecem nas telas além do C-16 e do C-07:
+  entram nas ondas que as usam. Premissas novas PF1-1 a PF1-10 no doc do kit.
 
 | | |
 |---|---|
@@ -333,4 +347,5 @@ número; `*` = só o que falta.
 
 | Data | Commit | O que mudou |
 |---|---|---|
-| 02/12/2026 | (não commitado) | Fila de produção do protótipo fiscal (ondas F1 a F10) a partir dos documentos fiscais 1.6, da convergência com Suprimentos e do estado do protótipo na branch `fiscal` |
+| 02/12/2026 | `809bac8` | Fila de produção do protótipo fiscal (ondas F1 a F10) a partir dos documentos fiscais 1.6, da convergência com Suprimentos e do estado do protótipo na branch `fiscal` |
+| 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 feita (caixa marcada, com o que entrou, os aceites atendidos e o que fica para as próximas ondas); logins de demonstração por perfil em "Como validar"; premissas novas PF1-1 a PF1-10 em [kit-fiscal.md](kit-fiscal.md) |

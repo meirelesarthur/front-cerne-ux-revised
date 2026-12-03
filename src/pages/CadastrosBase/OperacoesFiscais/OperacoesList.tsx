@@ -22,9 +22,12 @@ import { ContainerGrid } from '@/components/ContainerGrid';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
+import { GlossaryLink } from '@/components/ui/GlossaryLink';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusTag } from '@/components/ui/StatusTag';
+
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
 import { TableProvider } from '@/contexts/TableContext';
 
@@ -162,7 +165,9 @@ export default function OperacoesList() {
       columnHelper.display({
         id: 'acoes',
         header: '',
-        cell: ({ row }) => (
+        // Quem só consulta (ex.: Contador, F1) não vê menu de ações vazio: a linha abre a Operação em leitura.
+        cell: ({ row }) =>
+          (canEdit || canDelete) && (
           <Flex justify="flex-end">
             <Actions size="sm">
               {canEdit && (
@@ -208,7 +213,15 @@ export default function OperacoesList() {
         setPagination={handlePaginatedQuery}
         enableMultiRowSelection={false}
       >
-        <HeaderGrid header={<HeaderTable languageGB={languageGB} route={OPERATIONS_ROUTE} />}>
+        <HeaderGrid
+          header={
+            <>
+              {/* Onda F1 da fila fiscal (02/12/2026): glossário "O que significa?" (ESP-07, aceite 4). */}
+              {FISCAL_PROTOTYPE && <GlossaryLink />}
+              <HeaderTable languageGB={languageGB} route={OPERATIONS_ROUTE} />
+            </>
+          }
+        >
           <PageHeader title={text.list.pageTitle} description={text.list.pageSubtitle} />
         </HeaderGrid>
 

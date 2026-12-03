@@ -3,6 +3,8 @@
 // padrão de alta fidelidade (decisão do dono, 02/12/2026): a explicação que o usuário final precisa
 // vira hint ao lado do rótulo ou do título — nunca parágrafo na tela. Usado por `ToggleRow`,
 // `FormSection` e pelos cabeçalhos de seção das telas (`RequestTabHeader`).
+// É a C-07 (ajuda contextual) do kit fiscal (ESP-01, regra 3): o texto segue "o que é, quando usar, o que
+// acontece se mudar", em até 3 linhas; vídeo só quando houver conteúdo do Cerne (Q-19).
 
 import { Box } from '@chakra-ui/react';
 

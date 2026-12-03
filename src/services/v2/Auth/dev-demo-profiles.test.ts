@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+
+import permissionsCatalog from '@/config/v2/permissionsCatalog.json';
+
+import { demoProfileByEmail, permissionsForProfile } from './dev-demo-profiles';
+
+const catalog = permissionsCatalog as string[];
+
+describe('usuários de demonstração por perfil (base da ESP-05)', () => {
+  it('o e-mail escolhe o perfil, sem caixa e sem espaços; outro e-mail não tem perfil', () => {
+    expect(demoProfileByEmail(' Contador@Cerne-Demo.test ')?.key).toBe('contador');
+    expect(demoProfileByEmail('faturista@cerne-demo.test')?.key).toBe('faturista');
+    expect(demoProfileByEmail('ux.dev@local.test')).toBeNull();
+    expect(demoProfileByEmail(undefined)).toBeNull();
+  });
+
+  it('Contador: só consulta — nenhuma permissão de criar, editar ou excluir (ESP-05, aceite 3)', () => {
+    const perms = permissionsForProfile('contador', catalog);
+    expect(perms).toContain('natop_view');
+    expect(perms).toContain('nfe_view');
+    expect(perms.some((p) => /_(create|edit|delete)$/.test(p))).toBe(false);
+  });
+
+  it('Faturista: opera os documentos fiscais e não altera Operações (ESP-05, aceite 1)', () => {
+    const perms = permissionsForProfile('faturista', catalog);
+    expect(perms).toContain('nfe_create');
+    expect(perms).toContain('natop_view');
+    expect(perms).not.toContain('natop_edit');
+    expect(perms).not.toContain('natop_create');
+    expect(perms).not.toContain('tax-rules_edit');
+  });
+
+  it('Responsável fiscal: o catálogo inteiro', () => {
+    expect(permissionsForProfile('responsavel_fiscal', catalog)).toHaveLength(catalog.length);
+  });
+});

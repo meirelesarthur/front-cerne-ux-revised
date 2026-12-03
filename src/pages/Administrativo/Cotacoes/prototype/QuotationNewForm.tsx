@@ -7,6 +7,8 @@
 // fornecedores convidados. Regra em `quotationEntityRules.ts` (com teste). Ao
 // salvar, abre o detalhe da Cotação (envio, mapa e "Finalizar e gerar ordens").
 // Rota `/administrativo/ordens-de-compra/cotacoes/nova`.
+// Onda F1 da fila fiscal (02/12/2026, `FISCAL_PROTOTYPE`): o item é buscado no catálogo e só traz os produtos
+// que o Tipo da Operação da cotação aceita (`OperationProductField`, com a mensagem de bloqueio C-16).
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -24,13 +26,17 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { RepeaterList } from '@/components/ui/RepeaterList';
 import { toaster } from '@/components/ui/toaster';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useLanguage } from '@/hooks/useLanguage';
 
 import { columnsForm } from '@/constants/coluns-form';
 
 import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+import { fiscalCatalogQueryKey, listPurchaseProducts } from '@/pages/Fiscal/prototype/fiscalCatalogService';
 
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
+import { notAcceptedProduct, OperationProductField } from '../../OrdensCompra/prototype/OperationProductField';
 import { fetchStandaloneOrderOptions, purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
 
 import {
@@ -80,6 +86,16 @@ export default function QuotationNewForm() {
   const operationOptions = (operations ?? []).map((o) => ({ label: o.name, value: o.uuid }));
   const providers = options?.providers ?? [];
 
+  // Onda F1 da fila fiscal: catálogo de produtos filtrado pelo tipo aceito pela Operação da cotação.
+  const { data: products, isLoading: productsLoading } = useQuery({
+    queryKey: [fiscalCatalogQueryKey.purchaseProducts],
+    queryFn: listPurchaseProducts,
+    enabled: FISCAL_PROTOTYPE,
+  });
+  const operation = (operations ?? []).find((o) => o.uuid === form.operation_uuid) ?? null;
+  const productRefused =
+    FISCAL_PROTOTYPE && form.items.some((item) => !!notAcceptedProduct(products ?? [], operation, item.description));
+
   const error = validateDirectQuotation(form);
   const set = (patch: Partial<DirectQuotationForm>) => setForm((current) => ({ ...current, ...patch }));
   const setItem = (key: string, patch: Partial<DirectQuotationForm['items'][number]>) =>
@@ -97,7 +113,7 @@ export default function QuotationNewForm() {
 
   async function save() {
     setTried(true);
-    if (error) return;
+    if (error || productRefused) return;
     setBusy(true);
     try {
       const created = await createDirectQuotation(buildDirectQuotationPayload(form));
@@ -175,14 +191,27 @@ export default function QuotationNewForm() {
           renderRow={(index) => {
             const item = form.items[index];
             return (
-              <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} w="full">
-                <Input
-                  name={`quotation_item_${item.key}`}
-                  label={text.item}
-                  value={item.description}
-                  onChange={(event) => setItem(item.key, { description: event.target.value })}
-                  isRequired
-                />
+              <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} w="full" gridAutoFlow="row dense">
+                {FISCAL_PROTOTYPE ? (
+                  <OperationProductField
+                    name={`quotation_item_${item.key}`}
+                    label={text.item}
+                    value={item.description}
+                    onChange={(productName) => setItem(item.key, { description: productName })}
+                    operation={operation}
+                    products={products ?? []}
+                    loading={productsLoading}
+                    isRequired
+                  />
+                ) : (
+                  <Input
+                    name={`quotation_item_${item.key}`}
+                    label={text.item}
+                    value={item.description}
+                    onChange={(event) => setItem(item.key, { description: event.target.value })}
+                    isRequired
+                  />
+                )}
                 <NumberInput
                   name={`quotation_quantity_${item.key}`}
                   label={text.quantity}

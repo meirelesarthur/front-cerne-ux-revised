@@ -15,6 +15,10 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ## Regras vigentes
 
+- **02/12/2026 — Onda F1 da fila fiscal (só com `FISCAL_PROTOTYPE`):** Fluxo de compra, Faixas de cotação, Alçadas de
+  aprovação e Aprovadores têm o link **"O que significa?"** no cabeçalho, que abre o glossário canônico (ESP-07, aceite
+  4; [kit-fiscal.md](kit-fiscal.md)). O aviso das parametrizações (`ParameterNotice`) usa a mensagem de bloqueio do kit
+  (`BlockNotice`, C-16), sem mudar o visual.
 - **01/12 — Três parametrizações separadas:** Fluxo de compra, Faixas de cotação e Alçadas de aprovação, cada uma com a
   sua tela, no grupo "Parametrizações" de Suprimentos.
 - **01/12 — Fluxo de compra:** perfil (Simples, Padrão, Completo) e aprovação automática por **valor + prazo +
@@ -124,6 +128,12 @@ Proposta (a tela de produção **não foi apagada**):
 | `expense_organizer` | Fica (não é alçada). |
 
 ## O que mudou
+
+### Onda F1 da fila fiscal (protótipo, não portar, 02/12/2026)
+
+- `GlossaryLink` (kit) no `headerActions` de `PurchaseOrderFlowSettings.tsx`, `QuoteBandsSettings.tsx` e
+  `ApprovalTiersSettings.tsx` e ao lado de "Novo" em `ApproversList.tsx`, com `FISCAL_PROTOTYPE`.
+- `ParameterNotice` (`ApprovalRoundPanel.tsx`) passa a renderizar o `BlockNotice` do kit (fonte única; mesmo visual).
 
 ### Menu e rotas (protótipo)
 
@@ -251,6 +261,8 @@ Proposta (a tela de produção **não foi apagada**):
 
 ## Como validar
 
+0. (02/12, onda F1, com `FISCAL_PROTOTYPE`) Fluxo de compra (`/administrativo/ordens-de-compra/parametros`): "O que
+   significa?" no cabeçalho abre o glossário. Conferido no navegador em 02/12/2026.
 1. Menu Suprimentos › **Parametrizações** com Fluxo de compra, Faixas de cotação e Alçadas de aprovação.
 2. **Faixas de cotação:** as 3 faixas; "Adicionar faixa" cria "De R$ 50.000 a R$ 100.000" e a última vira "Acima de R$
    100.000"; remover a última volta a 3 (a 3ª fica "Acima de R$ 50.000"); limite da faixa 2 menor que o da 1 → "O
@@ -339,3 +351,4 @@ Proposta (a tela de produção **não foi apagada**):
 | 02/12/2026 | (commit dos níveis em tabela) | Pedido do dono: níveis de cada alçada como linha de cadastro (Até · Aprovadores múltiplos · Necessários · Adicionar) acima de uma tabela (`SimpleTable`); o sistema ordena, recalcula as faixas e junta valor repetido; editar carrega nos campos ("Salvar nível"/"Cancelar"); avisos de encarregado (bloqueia), inativo e sem fazenda na linha do nível com "Abrir a ficha"; `approvalTierLevels.ts` com teste; `tierMissingSupervisor` em `purchaseParameters.ts`; textos nos 3 idiomas + tipo. ~~Cartão por nível com campos em linha (`RepeaterList`) e quadro de avisos embaixo~~ |
 | 02/12/2026 | (commit do objeto único) | Decisão do dono (Solicitação, Cotação e Ordem são etapas de um mesmo objeto, um código só): roteiros com os códigos do pedido (0013, 0023, 0022, 0030; ~~COT-0002, COT-0004, COT-0005, OC-0030~~); a Operação é o "tipo" da Solicitação (pendência 4). Detalhe em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
+| 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): "O que significa?" nas quatro telas; `ParameterNotice` sobre o `BlockNotice` do kit |

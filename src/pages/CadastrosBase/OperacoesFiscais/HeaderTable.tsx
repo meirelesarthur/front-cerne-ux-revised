@@ -10,6 +10,8 @@ import { useNavigate } from 'react-router-dom';
 
 import { ButtonAdd } from '@/components/ButtonAdd';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { usePermissions } from '@/hooks/usePermissions';
 import { useTable } from '@/hooks/useTable';
 
@@ -27,7 +29,9 @@ export function HeaderTable({ languageGB, route, readOnly }: HeaderTableProps) {
   const navigate = useNavigate();
   const { can } = usePermissions();
   const { table } = useTable();
-  const canOpen = readOnly ? can('natop_view') : can('natop_edit');
+  // Onda F1 da fila fiscal (02/12/2026): quem só consulta abre a Operação em modo leitura (critério geral 5;
+  // ESP-05, regra 4: nenhuma tela exige permissão de edição para abrir). Sem a flag, como antes.
+  const canOpen = readOnly || FISCAL_PROTOTYPE ? can('natop_view') : can('natop_edit');
 
   useEffect(() => {
     const selected = table?.getSelectedRowModel()?.rows[0]?.original as { uuid?: string } | undefined;

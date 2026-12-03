@@ -25,6 +25,7 @@ import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { Textarea } from '@/components/Form/Textarea';
 import { Badge } from '@/components/ui/Badge';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 import { ToggleRow } from '@/components/ui/ToggleRow';
@@ -125,7 +126,13 @@ export function PhysicalConferenceDialog({ isOpen, onClose, order, onDone }: Phy
     <CustomDialog
       isOpen={isOpen}
       onClose={onClose}
-      title={text.dialogTitle}
+      // Alta fidelidade (onda F1 da fila fiscal, 02/12/2026): ~~parágrafo de explicação no corpo~~ → hint.
+      title={
+        <Flex as="span" align="center" gap="6px">
+          {text.dialogTitle}
+          <HintIcon label={text.description} size={14} />
+        </Flex>
+      }
       subtitle={`${proto.purchaseOrder.detailTitle} ${order.code} · ${order.provider.name}`}
       size="lg"
       scrollableBody
@@ -141,9 +148,6 @@ export function PhysicalConferenceDialog({ isOpen, onClose, order, onDone }: Phy
         </Flex>
       }
     >
-      <Text fontSize="sm" color="fg.muted" mb={4}>
-        {text.description}
-      </Text>
       <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} mb={4}>
         <Select
           name="conference_by"

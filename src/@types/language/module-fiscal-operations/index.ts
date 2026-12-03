@@ -71,10 +71,21 @@ export interface ModuleFiscalOperations {
         productTypes: string;
         operations: string;
       };
+      /** "Exportar" para o contador (onda F1 da fila fiscal; ESP-03, aceite 5): arquivo gerado no navegador. */
+      export: {
+        button: string;
+        hint: string;
+        fileName: string;
+        error: string;
+        header: { name: string; description: string; links: string; operations: string };
+      };
     };
     /** Ficha só leitura (`/cadastros-base/tipos-de-operacao/:uuid`). */
     detail: {
-      readOnlyNote: string;
+      /** Etiqueta "Vale para" da ficha (§7.3 do Doc. 2): o tipo é da plataforma. */
+      platformDefault: string;
+      /** Hint da etiqueta (alta fidelidade: a regra não vira parágrafo na tela). */
+      platformDefaultHint: string;
       back: string;
       sections: {
         rule: string;
@@ -148,5 +159,22 @@ export interface ModuleFiscalOperations {
         summaryEmpty: string;
       };
     };
+  };
+
+  /**
+   * Busca de itens da Ordem de compra e da Cotação pelo tipo de produto aceito pelo Tipo da Operação (onda F1
+   * da fila fiscal; ESP-03, aceite 3; ESP-08, aceite 11). Marcadores: {products}, {count}, {search},
+   * {operation}, {type}, {accepted}, {product}. `notAccepted` é a mesma mensagem que o simulador devolve.
+   */
+  productFilter: {
+    placeholder: string;
+    chooseOperation: string;
+    empty: string;
+    hiddenOne: string;
+    hiddenMany: string;
+    hiddenNextStep: string;
+    notAccepted: string;
+    notAcceptedNextStep: string;
+    openType: string;
   };
 }

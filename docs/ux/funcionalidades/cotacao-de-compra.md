@@ -1,6 +1,6 @@
 # Cotação de compra (tela própria)
 
-Atualizado em 02/12/2026 (leva 2 da Ordem: rateio na aprovação) · Status: protótipo (não portar) + proposta para a API
+Atualizado em 02/12/2026 (leva 2 da Ordem: rateio na aprovação; onda F1 da fila fiscal: busca do item) · Status: protótipo (não portar) + proposta para a API
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano; esta é a Onda 4),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (Solicitação e Ordem),
@@ -13,6 +13,11 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ## Regras vigentes
 
+- **02/12/2026 — Onda F1 da fila fiscal (só com `FISCAL_PROTOTYPE`):** na Nova cotação, o item é buscado no catálogo e
+  só traz os produtos cujo tipo o Tipo da Operação da cotação aceita (ESP-08, aceite 11), com a mensagem de bloqueio
+  (C-16) e o atalho para a ficha do tipo; produto recusado não grava, e o simulador recusa com a mesma frase. Detalhe em
+  [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) ("Onda F1 da fila
+  fiscal").
 - **02/12/2026 — A Cotação é uma ETAPA do objeto único de compra** (decisão do dono): Solicitação, Cotação e Ordem são
   etapas de um mesmo registro, com **um código só** (a 0022 é Solicitação, depois Cotação, depois Ordem). A tela de
   Cotações lista só os pedidos na etapa Cotação. Detalhe, mapa etapa × situação e premissas em
@@ -82,6 +87,12 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   confirmada — a Ciência é do encarregado do solicitante e é a etapa de verdade entre Cotação e Aprovação.)
 
 ## O que mudou
+
+### Onda F1 da fila fiscal (protótipo, não portar, 02/12/2026)
+
+- `Cotacoes/prototype/QuotationNewForm.tsx`: com `FISCAL_PROTOTYPE`, o campo do item é o `OperationProductField`
+  (`OrdensCompra/prototype/`), sobre o `SelectCombobox`, com `BlockNotice` (C-16, kit); salvar com produto recusado não
+  envia. Simulador: o POST `/prototype/quotations` recusa o produto que o tipo da Operação não aceita.
 
 ### Menu e rotas (protótipo)
 
@@ -253,6 +264,10 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ## Como validar
 
+0. (02/12, onda F1, com `FISCAL_PROTOTYPE`) Nova cotação com a Operação "Aplicação por terceiros": a busca do item
+   traz só os 4 serviços (Diária de colheita manual, Frete de insumos, Pulverização aérea, Revisão de máquinas). Sem
+   Operação, o item fica desabilitado com "Escolha a Operação para buscar o produto". Conferido no navegador em
+   02/12/2026.
 1. Menu Suprimentos: Solicitações de compra, **Cotações**, Ordens de compra e Parametrizações (Onda 6).
 2. **Cotações** (02/12: só a etapa Cotação, códigos do pedido): em "Em andamento" aparecem ~~0023, 0014 e 0013~~
    0024, 0023, 0014 e 0013 (leva 2, 02/12);
@@ -361,3 +376,4 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 02/12/2026 | (commit do objeto único) | Decisão do dono: a Cotação é a etapa Cotação do objeto único (um código só; ~~COT-xxxx~~, ~~"Convertida em cotação"~~, ~~registro de apoio~~); lista só da etapa, visões Em andamento/Canceladas/Todas; Operação herdada da Solicitação e trocável enquanto aberta; origem = etapa Solicitação do mesmo pedido; finalizar leva o pedido à Ordem (maior valor) com filhos por fornecedor; aviso "agora está em <etapa>"; roteiros e dados de demonstração com os códigos novos |
 | 02/12/2026 | (commit da leva 2 da Ordem) | Decisões do dono: rateio do custo dos itens escolhidos (só sem armazém e serviço) na Cotação que aguarda a alçada, ajustado pelo ordenador de despesas na vez ("Ajustar rateio" no painel comum) e herdado pela Ordem; Cotação 0024 de demonstração (serviço tomado, aguardando a Ana); roteiro 16 |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
+| 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): busca do item da Nova cotação pelo tipo de produto aceito pela Operação, com mensagem de bloqueio e recusa igual no simulador |

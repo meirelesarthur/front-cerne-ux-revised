@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+
+import { completenessOf, confirmationLevel, impactIsEmpty, REINFORCED_ACTIONS, VALUE_ORIGINS } from './fiscalKit';
+
+describe('C-05 confirmação proporcional (ESP-01, regra 4)', () => {
+  it('reforçada só nas seis ações críticas', () => {
+    expect(REINFORCED_ACTIONS).toHaveLength(6);
+    REINFORCED_ACTIONS.forEach((action) => expect(confirmationLevel(action)).toBe('reinforced'));
+  });
+
+  it('qualquer ação reversível é simples', () => {
+    ['delete_draft', 'deactivate_operation', 'remove_line', 'restore_default', ''].forEach((action) =>
+      expect(confirmationLevel(action)).toBe('simple')
+    );
+  });
+});
+
+describe('C-01 origem do valor (ESP-01, regra 5)', () => {
+  it('tem só as seis etiquetas, na ordem da especificação', () => {
+    expect(VALUE_ORIGINS).toEqual(['package', 'operation', 'product', 'exception', 'document', 'changed']);
+  });
+});
+
+describe('C-10 completude', () => {
+  it('nada faltando = pronto; conta só o que tem rótulo', () => {
+    expect(completenessOf([])).toEqual({ ready: true, count: 0 });
+    expect(completenessOf(['NCM', '  '])).toEqual({ ready: false, count: 1 });
+    expect(completenessOf(['NCM', 'Origem'])).toEqual({ ready: false, count: 2 });
+  });
+});
+
+describe('C-03 impacto', () => {
+  it('sem contagem e sem aviso, é uma linha só', () => {
+    expect(impactIsEmpty([{ count: 0 }, { count: 0 }])).toBe(true);
+    expect(impactIsEmpty([])).toBe(true);
+    expect(impactIsEmpty([{ count: 0 }, { count: 2 }])).toBe(false);
+    expect(impactIsEmpty([{ count: 0 }], ['Helena Prado'])).toBe(false);
+  });
+});

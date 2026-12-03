@@ -17,6 +17,8 @@ import { Button } from '@/components/Button';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { Badge } from '@/components/ui/Badge';
+import { HintIcon } from '@/components/ui/HintIcon';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -44,7 +46,14 @@ export default function TipoOperacaoFicha() {
   return (
     <FormContainer
       title={type?.name ?? text.singularLabel}
-      subtitle={text.detail.readOnlyNote}
+      // Onda F1 da fila fiscal (alta fidelidade, 02/12/2026): ~~subtítulo "Tipo fixo da plataforma: não se cria…"~~
+      // vira a etiqueta "Vale para: Padrão Cerne" (§7.3 do Doc. 2) com a regra no hint.
+      headerActions={
+        <Flex align="center" gap="6px">
+          <Badge label={text.detail.platformDefault} variant="neutral" />
+          <HintIcon label={text.detail.platformDefaultHint} size={14} />
+        </Flex>
+      }
       footer={
         <Button
           title={text.detail.back}

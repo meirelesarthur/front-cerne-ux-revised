@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 02/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 02/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu)
@@ -9,6 +9,21 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 > **Solicitações de compra** e a **Ordem de compra** é outra coisa (ver "Regras vigentes").
 
 ## Regras vigentes
+
+**Onda F1 da fila fiscal (02/12/2026; protótipo, não portar; só com `FISCAL_PROTOTYPE`)** — ver
+[fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) e [kit-fiscal.md](kit-fiscal.md)
+
+- **Busca de itens pelo tipo de produto** (ESP-03, regra 4 e aceite 3; ESP-08, regra 16 e aceite 11): na **Ordem avulsa**
+  e na **Cotação direta**, o item da linha sai do catálogo de produtos e a busca só traz os produtos cujo **tipo de
+  produto fiscal** é aceito pelo Tipo da Operação da linha (na Ordem, a Operação da linha ou, vazia, a da ordem; na
+  Cotação, a da cotação). Sem Operação escolhida, o campo fica desabilitado com "Escolha a Operação para buscar o
+  produto".
+- **Digitar um produto que existe mas ficou de fora** mostra a mensagem de bloqueio do kit (C-16): o motivo (a
+  Operação, o tipo e o que ele aceita), o próximo passo e o atalho **"Ver tipo de operação"**, que abre a ficha do tipo
+  em outra aba (a ordem não se perde).
+- **Produto já escolhido que a Operação da linha deixou de aceitar** (trocou a Operação): a linha mostra a recusa e a
+  ordem não é gravada. O simulador recusa igual (422), com **a mesma frase** (`productNotAcceptedText`).
+- Sem a flag, a linha volta ao texto livre de antes.
 
 **Cadastros (Tipos de serviço, Serviços e Operações)**
 
@@ -753,6 +768,26 @@ textos `prototype.costApportionment`, `prototype.invoiceLink`, `prototype.confer
 tipo; ~~`prototype.receipt`~~). Kit: `SimpleTable`, `RepeaterList`, `RemainingBalance`, `Select`, `MaskedInput`,
 `NumberInput`, `ToggleRow`, `Badge`, `CustomDialog`, `ParameterNotice`.
 
+### Onda F1 da fila fiscal — busca de itens pelo tipo de produto (protótipo, não portar, 02/12/2026)
+
+- **Ordem avulsa** (`/administrativo/ordens-de-compra/ordens/nova`) e **Cotação direta**
+  (`/administrativo/ordens-de-compra/cotacoes/nova`): o campo "Produto / descrição" da linha vira a busca do catálogo
+  (`OrdensCompra/prototype/OperationProductField.tsx`, sobre o `SelectCombobox` do formulário), filtrada pela regra
+  `productsForOperationType` (`OperacoesFiscais/operationRules.ts`). As mensagens saem de `productFilterText.ts` (o
+  simulador usa o mesmo texto). Mensagem de bloqueio: `BlockNotice` (C-16, kit). A grade da linha usa
+  `gridAutoFlow="row dense"` para o aviso ocupar a linha inteira embaixo dos campos.
+- **Diálogos "Vincular nota fiscal" e "Conferência física"** (alta fidelidade): o parágrafo de explicação no corpo
+  saiu e virou hint (`HintIcon`) ao lado do título.
+- **`ParameterNotice`** (aviso das parametrizações, usado na Ordem e na Cotação) passou a usar o `BlockNotice` do kit:
+  mesmo visual, uma fonte só.
+- **Simulador:** `purchaseOrdersDemo.ts` — os produtos de demonstração ganharam o tipo de produto fiscal (insumo, uso e
+  consumo) e entraram um imobilizado ("Pulverizador de barras 2.000 L", "Plantadeira 9 linhas"), uma mercadoria para
+  revenda ("Ração para cães 15 kg") e quatro serviços ("Pulverização aérea (ha)", "Revisão de máquinas (hora
+  técnica)", "Frete de insumos (t)", "Diária de colheita manual"); `demoPurchaseProducts()` alimenta
+  `GET /prototype/purchase-products` (em `fiscalCatalogsDemo.ts`); o POST da Ordem avulsa e o da Cotação direta recusam
+  o produto que o tipo da Operação da linha não aceita. `fiscalOperationsDemo.ts`: a opção de Operação traz
+  `accepted_product_types` e o mock exporta `demoOperationTypeRule`.
+
 ### Ajustes globais de 26/11
 
 - **Trilha do topo:** `findItemByPath` (`config/v2/navigationTree.ts`) escolhe o item de menu **mais específico**
@@ -952,6 +987,17 @@ recarregar entre os passos de um mesmo roteiro)**
 
 **Testes automáticos**
 
+- **Onda F1 da fila fiscal (02/12/2026, com `FISCAL_PROTOTYPE`):** Nova ordem avulsa → Operação "Compra de
+  defensivos" → a busca do item traz só insumos (Adjuvante, Herbicida, Inoculante, Inseticida, Milho, NPK, Soja,
+  Tratamento de sementes, Ureia); digitar "diesel" mostra "Nenhum produto aceito por esta Operação" e, abaixo da
+  linha, '"Diesel S10" não aparece na busca: a Operação "Compra de defensivos" é do tipo "Compra de insumos", que aceita
+  só Insumo.' com "Ver tipo de operação" (abre `/cadastros-base/tipos-de-operacao/demo-ot-002` em outra aba). Escolher
+  "Ureia 45%" e trocar a Operação da linha para "Compra de combustíveis e lubrificantes": a recusa aparece e "Criar
+  ordem" não grava; o simulador devolve 422 com a mesma frase. Nova cotação com "Aplicação por terceiros": só os 4
+  serviços. Sem a flag (`VITE_FISCAL_PROTOTYPE=false`), o item volta ao texto livre. Conferido no navegador em
+  02/12/2026 (com a flag ligada).
+- `npx vitest run src/pages/CadastrosBase/OperacoesFiscais` (`operationRules.test.ts`: tipos de produto aceitos;
+  `productFilterText.test.ts`: as frases da busca e da recusa).
 - `npx vitest run src/pages/Administrativo/Solicitacao src/pages/Administrativo/OrdensCompra`
   (inclui `quotationRanking.test.ts`, `OrdensCompra/purchaseOrderViews.test.ts` e os testes do protótipo em
   `Solicitacao/prototype/`: `purchaseOrderSteps`, `duplicateOrder`, `prototypeFields`, `purchaseOrderCategories`,
@@ -1139,6 +1185,7 @@ recarregar entre os passos de um mesmo roteiro)**
 | 02/12/2026 | (commit do objeto único) | Decisões do dono: Solicitação, Cotação e Ordem são etapas de um mesmo objeto (um código só, filtros por etapa, três pontos de partida, filhos por fornecedor "0022-2", aviso "agora está em <etapa>", histórico das etapas, "Criadas por mim" com a coluna Etapa) e a Operação é o "tipo" da Solicitação e da Cotação (coluna e filtro nas listas); mapa etapa × situação da API (proposta) e o que falta na API; mock com uma coleção só; premissas PO-1 a PO-8; roteiros com os códigos novos (~~COT-xxxx, OC-xxxx~~) |
 | 02/12/2026 | (commit da leva 2 da Ordem) | Decisões do dono (convergência com a fiscal): rateio do custo (C-18) só do item sem armazém e do serviço, nascido dos padrões (Operação → produto; centro da fazenda), classificação e conta em leitura, 100% por linha; item de armazém com "O custo nasce na saída do estoque"; ordenador de despesas na vez ajusta o rateio na aprovação (Ordem e Cotação, herdado); ~~"Registrar recebimento"~~ vira "Vincular nota" (casamento item a item, bloqueios, divergência de preço pela alçada) e "Conferência física" (sem mexer no saldo; serviço sem nota conclui); regra "A Operação classifica o custo" (24/11) riscada; premissas PR-1 a PR-10; dados 0031 (mista) e 0024 (Cotação de serviço) |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
+| 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): busca de itens da Ordem avulsa e da Cotação direta pelo tipo de produto aceito pelo Tipo da Operação, com mensagem de bloqueio (C-16) e atalho para a ficha do tipo; recusa igual no simulador; produtos de demonstração com tipo fiscal (+ imobilizado, revenda e serviços); explicações dos diálogos "Vincular nota fiscal" e "Conferência física" viram hint; `ParameterNotice` sobre o `BlockNotice` do kit |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

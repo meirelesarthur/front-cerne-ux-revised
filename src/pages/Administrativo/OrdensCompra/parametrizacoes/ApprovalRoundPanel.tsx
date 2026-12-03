@@ -32,6 +32,7 @@ import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 
 import { Button } from '@/components/Button';
+import { BlockNotice } from '@/components/ui/BlockNotice';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -63,28 +64,11 @@ export function useApprovalRoundTexts() {
 
 /**
  * Aviso das parametrizações (faltam cotações, sem alçada, encarregado fora da fazenda…) ou, com
- * `tone="ok"`, o caminho que segue sem bloqueio. Tokens do tema; usado na Cotação e na Ordem avulsa.
+ * `tone="ok"`, o caminho que segue sem bloqueio. Usado na Cotação e na Ordem avulsa. Desde a onda F1 da fila
+ * fiscal (02/12/2026), o visual é o da mensagem de bloqueio do kit (`BlockNotice`, C-16): uma fonte só.
  */
 export function ParameterNotice({ tone = 'warn', children }: { tone?: 'warn' | 'ok'; children: ReactNode }) {
-  const warn = tone === 'warn';
-  return (
-    <Box
-      mt={4}
-      px={4}
-      py={3}
-      borderRadius="lg"
-      bg={warn ? 'feedBack.warn' : 'secondary'}
-      color={warn ? 'feedBack.warnMain' : 'green.700'}
-    >
-      {typeof children === 'string' ? (
-        <Text fontSize="sm" fontWeight="medium">
-          {children}
-        </Text>
-      ) : (
-        children
-      )}
-    </Box>
-  );
+  return <BlockNotice tone={tone}>{children}</BlockNotice>;
 }
 
 /** "Não aprovam nesta fazenda: …" (aprovadores da faixa que ficam de fora). */

@@ -82,6 +82,47 @@ export function acceptsDefaultCategory(
   return isPurchaseType(rule) && rule.generates_financial;
 }
 
+// ---- Tipos de produto aceitos (ESP-03, regra 4; onda F1 da fila fiscal) ----------
+
+/**
+ * O produto pode ser usado numa Operação deste tipo? Só se o tipo aceita o tipo de produto fiscal dele (ESP-03,
+ * regra 4; vale na nota e na compra). Produto sem tipo fiscal não entra: todo produto que sai em nota ou entra
+ * por compra tem exatamente um tipo (ESP-03, regra 3).
+ */
+export function acceptsProductType(
+  rule: Pick<OperationTypeRule, 'accepted_product_types'>,
+  productType: FiscalProductType | null | undefined
+): boolean {
+  return !!productType && (rule.accepted_product_types ?? []).includes(productType);
+}
+
+/** Produto do catálogo para a busca de itens (Ordem de compra, Cotação). */
+export interface ProductForOperation {
+  name: string;
+  product_type: FiscalProductType | null;
+}
+
+/**
+ * Divide o catálogo pela regra do tipo da Operação: os aceitos aparecem na busca; os demais ficam fora e
+ * alimentam a mensagem de bloqueio (C-16). Sem regra (Operação ainda não escolhida), nada é aceito.
+ */
+export function productsForOperationType<T extends ProductForOperation>(
+  products: T[],
+  rule: Pick<OperationTypeRule, 'accepted_product_types'> | null | undefined
+): { accepted: T[]; hidden: T[] } {
+  const accepted: T[] = [];
+  const hidden: T[] = [];
+  products.forEach((product) => (rule && acceptsProductType(rule, product.product_type) ? accepted : hidden).push(product));
+  return { accepted, hidden };
+}
+
+/** Produtos fora da busca cujo nome contém o que foi digitado (sem acento e sem caixa). Vazio = nenhum. */
+export function hiddenProductsMatching<T extends ProductForOperation>(hidden: T[], search: string): T[] {
+  const term = normalizeOperationName(search);
+  if (!term) return [];
+  return hidden.filter((product) => normalizeOperationName(product.name).includes(term));
+}
+
 // ---- Vínculos entre tipos (só informativos) -------------------------------------
 
 /** Como o vínculo é cadastrado na base fixa (um sentido só). */

@@ -53,7 +53,7 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     pluralLabel: 'Tipos de operación',
     list: {
       pageTitle: 'Tipos de operación',
-      pageSubtitle: 'Lista fija de la plataforma: qué hace cada tipo y qué productos acepta. Solo consulta.',
+      pageSubtitle: 'Qué hace cada tipo de operación y qué tipos de producto acepta.',
       emptyState: {
         titleEmpty: 'Ningún tipo de operación',
         descriptionEmpty: 'La lista de la plataforma no cargó. Intente de nuevo.',
@@ -69,14 +69,28 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         productTypes: 'Tipos de producto aceptados',
         operations: 'Operaciones',
       },
+      export: {
+        button: 'Exportar',
+        hint: 'Descarga la lista para el contador: qué hace cada tipo, los productos aceptados, los vínculos y sus Operaciones.',
+        fileName: 'tipos-de-operacion',
+        error: 'No fue posible generar el archivo. Intente de nuevo.',
+        header: {
+          name: 'Tipo de operación',
+          description: 'Descripción',
+          links: 'Vínculos',
+          operations: 'Operaciones del cliente',
+        },
+      },
     },
     detail: {
-      readOnlyNote: 'Tipo fijo de la plataforma: no se crea, no se edita y no se elimina.',
+      platformDefault: 'Estándar Cerne',
+      platformDefaultHint: 'Tipo mantenido por la plataforma: usted lo consulta y lo usa en sus Operaciones, pero no lo crea, no lo modifica ni lo elimina.',
       back: 'Volver',
       sections: {
         rule: 'Qué hace el tipo',
         links: 'Vínculos',
-        linksHint: 'Solo informativo: qué tipo deshace, entrega o es contrapartida de cuál.',
+        linksHint:
+          'Qué tipo deshace, entrega o es contrapartida de cuál. La devolución y la remesa solo se ofrecen a partir de un documento cuyo tipo lo permite.',
         operations: 'Operaciones de este tipo',
       },
       noLinks: 'Este tipo no tiene vínculo con otro.',
@@ -149,5 +163,18 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         summaryEmpty: 'Elija el modelo para ver la regla del tipo.',
       },
     },
+  },
+
+  productFilter: {
+    placeholder: 'Busque el producto',
+    chooseOperation: 'Elija la Operación para buscar el producto',
+    empty: 'Ningún producto aceptado por esta Operación',
+    hiddenOne: '"{products}" no aparece en la búsqueda: la Operación "{operation}" es del tipo "{type}", que solo acepta {accepted}.',
+    hiddenMany:
+      '{count} productos con "{search}" no aparecen en la búsqueda: la Operación "{operation}" es del tipo "{type}", que solo acepta {accepted}.',
+    hiddenNextStep: 'Para comprar ese producto, use en la línea una Operación que acepte su tipo.',
+    notAccepted: '"{product}" no es aceptado por la Operación "{operation}": el tipo "{type}" solo acepta {accepted}.',
+    notAcceptedNextStep: 'Cambie el producto o la Operación de la línea.',
+    openType: 'Ver tipo de operación',
   },
 };

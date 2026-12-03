@@ -53,7 +53,7 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     pluralLabel: 'Tipos de operação',
     list: {
       pageTitle: 'Tipos de operação',
-      pageSubtitle: 'Lista fixa da plataforma: o que cada tipo faz e que produtos aceita. Só consulta.',
+      pageSubtitle: 'O que cada tipo de operação faz e que tipos de produto aceita.',
       emptyState: {
         titleEmpty: 'Nenhum tipo de operação',
         descriptionEmpty: 'A lista da plataforma não carregou. Tente de novo.',
@@ -69,14 +69,28 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         productTypes: 'Tipos de produto aceitos',
         operations: 'Operações',
       },
+      export: {
+        button: 'Exportar',
+        hint: 'Baixa a lista para o contador: o que cada tipo faz, os produtos aceitos, os vínculos e as suas Operações.',
+        fileName: 'tipos-de-operacao',
+        error: 'Não foi possível gerar o arquivo. Tente de novo.',
+        header: {
+          name: 'Tipo de operação',
+          description: 'Descrição',
+          links: 'Vínculos',
+          operations: 'Operações do cliente',
+        },
+      },
     },
     detail: {
-      readOnlyNote: 'Tipo fixo da plataforma: não se cria, não se edita e não se exclui.',
+      platformDefault: 'Padrão Cerne',
+      platformDefaultHint: 'Tipo mantido pela plataforma: você consulta e usa nas suas Operações, mas não cria, não altera nem exclui.',
       back: 'Voltar',
       sections: {
         rule: 'O que o tipo faz',
         links: 'Vínculos',
-        linksHint: 'Só informativo: qual tipo desfaz, entrega ou é contrapartida de qual.',
+        linksHint:
+          'Qual tipo desfaz, entrega ou é contrapartida de qual. A devolução e a remessa só são oferecidas a partir de um documento cujo tipo permite.',
         operations: 'Operações deste tipo',
       },
       noLinks: 'Este tipo não tem vínculo com outro.',
@@ -149,5 +163,18 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         summaryEmpty: 'Escolha o modelo para ver a regra do tipo.',
       },
     },
+  },
+
+  productFilter: {
+    placeholder: 'Busque o produto',
+    chooseOperation: 'Escolha a Operação para buscar o produto',
+    empty: 'Nenhum produto aceito por esta Operação',
+    hiddenOne: '"{products}" não aparece na busca: a Operação "{operation}" é do tipo "{type}", que aceita só {accepted}.',
+    hiddenMany:
+      '{count} produtos com "{search}" não aparecem na busca: a Operação "{operation}" é do tipo "{type}", que aceita só {accepted}.',
+    hiddenNextStep: 'Para comprar esse produto, use na linha uma Operação que aceite o tipo dele.',
+    notAccepted: '"{product}" não é aceito pela Operação "{operation}": o tipo "{type}" aceita só {accepted}.',
+    notAcceptedNextStep: 'Troque o produto ou a Operação da linha.',
+    openType: 'Ver tipo de operação',
   },
 };

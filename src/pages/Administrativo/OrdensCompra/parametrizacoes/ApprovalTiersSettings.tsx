@@ -29,6 +29,9 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { GlossaryLink } from '@/components/ui/GlossaryLink';
+
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -172,6 +175,8 @@ export default function ApprovalTiersSettings() {
     <FormContainer
       title={text.pageTitle}
       subtitle={text.pageSubtitle}
+      // Onda F1 da fila fiscal (02/12/2026): glossário "O que significa?" (ESP-07, aceite 4).
+      headerActions={FISCAL_PROTOTYPE ? <GlossaryLink /> : undefined}
       footer={
         <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
           {tried && footerError && (

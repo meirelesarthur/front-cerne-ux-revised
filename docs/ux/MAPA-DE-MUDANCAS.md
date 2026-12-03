@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `e0cc783` · 1152 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `0846da2` · 1155 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -12,9 +12,9 @@
 | `src/pages/Administrativo` | 83 | 95 | 1 |
 | `src/pages/BaseRegistrations` | 1 | 137 | 0 |
 | `src/constants` | 12 | 54 | 0 |
-| `src/components/ui` | 45 | 3 | 0 |
+| `src/components/ui` | 46 | 3 | 0 |
 | `src/pages/Fiscal` | 0 | 34 | 0 |
-| `docs/ux` | 32 | 0 | 0 |
+| `docs/ux` | 33 | 0 | 0 |
 | `src/@types` | 5 | 22 | 0 |
 | `src/pages/Financeiro` | 0 | 27 | 0 |
 | `src/mocks` | 15 | 0 | 0 |
@@ -55,6 +55,7 @@
 | `public/favicon.svg` | 1 | 0 | 0 |
 | `public/site.webmanifest` | 0 | 1 | 0 |
 | `src/assets` | 1 | 0 | 0 |
+| `src/components/FormSection` | 0 | 1 | 0 |
 | `src/components/GridSettings` | 0 | 1 | 0 |
 | `src/components/MovementAllocationEditor` | 0 | 1 | 0 |
 | `src/components/NotFound` | 0 | 1 | 0 |
@@ -94,6 +95,7 @@
 - `src/components/ui/EventTimeline.tsx`
 - `src/components/ui/FormSurface.tsx`
 - `src/components/ui/GiaTierCard.tsx`
+- `src/components/ui/HintIcon.tsx`
 - `src/components/ui/HubPage.tsx`
 - `src/components/ui/Icon.tsx`
 - `src/components/ui/ImageEditorDialog.tsx`
@@ -311,19 +313,20 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 
 | Componente | Arquivo | Para quê | Consumidores |
 |---|---|---|---:|
-| `toaster` | `src/components/ui/toaster.tsx` |  | 465 |
+| `toaster` | `src/components/ui/toaster.tsx` |  | 466 |
 | `PageHeader` | `src/components/ui/PageHeader.tsx` | Título de página (DS `PageHeader`): título 24px em negrito, contador opcional em pílula e | 178 |
 | `ButtonFilter` | `src/components/ButtonFilter.tsx` | Botão "Filtros" das listagens (DS `FilterButton`): borda 1.5px; com filtros ativos vira verde | 96 |
 | `ListToolbar` | `src/components/ui/ListToolbar.tsx` | Barra das listagens (DS `ListToolbar`): busca inline + botão "Filtros" na mesma linha. | 88 |
 | `StatusTag` | `src/components/ui/StatusTag.tsx` | Tag de SITUAÇÃO para a própria linha da tabela: pílula com o fundo na cor da situação e o texto | 44 |
 | `switch` | `src/components/ui/switch.tsx` |  | 38 |
 | `checkbox` | `src/components/ui/checkbox.tsx` |  | 28 |
-| `Icon` | `src/components/ui/Icon.tsx` | Ícone do sistema — porte fiel de `Icon.tsx` do design system `cerne`. Única forma de | 27 |
 | `SimpleTable` | `src/components/ui/SimpleTable.tsx` | Tabela de leitura (sem paginação/ordenação): cabeçalho em caixa-alta no padrão do DS, linhas com | 26 |
+| `Icon` | `src/components/ui/Icon.tsx` | Ícone do sistema — porte fiel de `Icon.tsx` do design system `cerne`. Única forma de | 25 |
 | `FormSection` | `src/components/FormSection/index.tsx` | Adaptação Chakra v3 (não cópia) do `FormSection` do design system `cerne` | 15 |
 | `tooltip` | `src/components/ui/tooltip.tsx` |  | 14 |
+| `Badge` | `src/components/ui/Badge.tsx` | Selo de status/classificação — porte fiel de `Badge.tsx` do design system `cerne`: | 10 |
 | `ToggleRow` | `src/components/ui/ToggleRow.tsx` | Campo booleano em linha (DS `ToggleRow`): interruptor + rótulo e, opcional, ícone de ajuda com | 10 |
-| `Badge` | `src/components/ui/Badge.tsx` | Selo de status/classificação — porte fiel de `Badge.tsx` do design system `cerne`: | 9 |
+| `HintIcon` | `src/components/ui/HintIcon.tsx` | Ícone de ajuda (DS "hint"): o "i" esmaecido com a explicação curta no tooltip. Fonte única do | 9 |
 | `RepeaterList` | `src/components/ui/RepeaterList.tsx` | Lista dinâmica (adicionar/remover linhas) — DS `RepeaterList`. A moldura (vazio tracejado, | 7 |
 | `StepBody` | `src/components/ui/StepBody.tsx` | Corpo de uma etapa de wizard (DS): conteúdo centralizado, largura máxima 760px. | 6 |
 | `steps` | `src/components/ui/steps.tsx` | ----------------------------------------------------------------------------- | 5 |
@@ -809,3 +812,9 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 5de57b4 docs(ux): mapa de mudancas regenerado com objeto unico, alcadas em tabela e tipos de servico
 - c6a0c73 feat(suprimentos): tipos de operacao fixos, operacao a partir de modelo, uso da compra e categoria financeira padrao em operacoes e servicos
 - e0cc783 feat(suprimentos): rateio do custo na ordem, vincular nota com casamento item a item e conferencia fisica
+- 8dc1f96 docs(ux): mapa de mudancas regenerado com as levas fiscais de suprimentos
+- 637df9c docs(ux): referencias da especificacao 22 trocadas pela ESP-08 da versao 1.6 fiscal
+- 44953aa docs(ux): lei 6 do doc por funcionalidade, docs reestruturados, ToggleRow com conteudo a direita e tokens de tema (resgate da outra sessao)
+- 54c2d8e docs(ux): regra de alta fidelidade sem textos explicativos na tela, so hint
+- 809bac8 docs(ux): fila de producao fiscal em ondas F1 a F10 para o prototipo
+- 0846da2 fix(ux): textos explicativos saem da tela (alta fidelidade) e explicacoes viram hint (HintIcon no kit)

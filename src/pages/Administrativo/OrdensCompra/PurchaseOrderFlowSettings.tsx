@@ -30,6 +30,9 @@ import { Button } from '@/components/Button';
 import { MaskedInput } from '@/components/Form/MaskedInput';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { GlossaryLink } from '@/components/ui/GlossaryLink';
+
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { Icon } from '@/components/ui/Icon';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
@@ -196,6 +199,8 @@ export default function PurchaseOrderFlowSettings() {
     <FormContainer
       title={text.pageTitle}
       subtitle={text.pageSubtitle}
+      // Onda F1 da fila fiscal (02/12/2026): glossário "O que significa?" (ESP-07, aceite 4).
+      headerActions={FISCAL_PROTOTYPE ? <GlossaryLink /> : undefined}
       footer={
         <>
           <Button title={languageGB.defaltStrings.cancel} variant="secondary" type="button" onClick={() => navigate(-1)} />

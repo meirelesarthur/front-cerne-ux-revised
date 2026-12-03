@@ -175,6 +175,11 @@ export interface OperationOption {
   purchase_use?: OperationTypeRule['purchase_use'];
   /** Categoria financeira padrão da Operação (02/12/2026; o rateio da Ordem parte dela). */
   financial_category_uuid?: string | null;
+  /**
+   * Tipos de produto fiscal aceitos pelo Tipo (onda F1 da fila fiscal, 02/12/2026): a busca de itens da Ordem e
+   * da Cotação só traz esses (ESP-08, aceite 11).
+   */
+  accepted_product_types?: OperationTypeRule['accepted_product_types'];
 }
 
 /**

@@ -1,0 +1,106 @@
+// src/components/ui/FiscalCodeSelect.tsx
+// C-02 — Seletor de código fiscal (ESP-01 e ESP-02; onda F1 da fila fiscal, 02/12/2026). Escolhe CFOP,
+// situação tributária, NCM, CEST, origem, finalidade da NF-e ou UF sem decorar código: busca pelo código ou
+// pela descrição e mostra só o que vale para o contexto (direção e destino no CFOP, regime do emissor na
+// situação tributária) e está em vigência. Código nunca aparece sem descrição; nunca há texto livre (ESP-02,
+// regras 2 a 4). Um código já gravado que saiu de vigência continua legível, com descrição, e o campo diz por
+// que precisa ser trocado. Portável: a lista chega pronta (`entries`, da fonte única de catálogos).
+//
+// Composição: `SelectCombobox` do formulário (busca no cliente sobre a lista carregada).
+// Estados: normal, foco, erro (do formulário ou do próprio código), desabilitado, carregando, sem resultado.
+
+import { useMemo } from 'react';
+
+import { SelectCombobox } from '@/components/Form/SelectCombobox';
+
+import { useLanguage } from '@/hooks/useLanguage';
+
+import {
+  describeFiscalCode,
+  type FiscalCodeContext,
+  type FiscalCodeEntry,
+  type FiscalCodeKind,
+  fiscalCodeLabel,
+  fiscalCodeProblem,
+  selectableFiscalCodes,
+  todayYmd,
+} from '@/utils/fiscalCodeRules';
+
+import type { Option } from '@/@types/option';
+
+export interface FiscalCodeSelectProps {
+  name: string;
+  label?: string;
+  kind: FiscalCodeKind;
+  /** A lista oficial (fonte única); o seletor filtra pelo contexto e pela vigência. */
+  entries: FiscalCodeEntry[];
+  context?: FiscalCodeContext;
+  /** Código gravado (ou `null`). */
+  value: string | null;
+  onChange: (code: string | null) => void;
+  /** Erro do formulário; sem ele, o próprio seletor acusa código fora da lista, de vigência ou do contexto. */
+  error?: string;
+  /** Ajuda do campo (C-07): o que é, quando usar e o que acontece se mudar. */
+  hint?: string;
+  isRequired?: boolean;
+  disabled?: boolean;
+  loading?: boolean;
+}
+
+/** AAAA-MM-DD → DD/MM/AAAA. */
+const ymdToBr = (ymd: string | null | undefined) => (ymd ? ymd.split('-').reverse().join('/') : '');
+
+export function FiscalCodeSelect({
+  name,
+  label,
+  kind,
+  entries,
+  context = {},
+  value,
+  onChange,
+  error,
+  hint,
+  isRequired,
+  disabled,
+  loading,
+}: FiscalCodeSelectProps) {
+  const { languageGB } = useLanguage();
+  const text = languageGB.fiscalKit.codeSelect;
+  const on = context.on ?? todayYmd();
+  const { direction, scope, regime } = context;
+
+  const options: Option<string>[] = useMemo(
+    () =>
+      selectableFiscalCodes(entries, kind, { direction, scope, regime, on }).map((entry) => ({
+        value: entry.code,
+        label: fiscalCodeLabel(entry),
+      })),
+    [entries, kind, direction, scope, regime, on]
+  );
+
+  const current = describeFiscalCode(entries, kind, value, on);
+  const selected: Option<string> | null = value
+    ? { value, label: current ? fiscalCodeLabel(current.entry) : value }
+    : null;
+  const problem = value && !loading ? fiscalCodeProblem(current?.entry, { direction, scope, regime, on }) : null;
+  const problemText = problem ? text.problems[problem].replace('{date}', ymdToBr(current?.entry.valid_until)) : undefined;
+
+  return (
+    <SelectCombobox<string>
+      name={name}
+      label={label}
+      options={options}
+      value={selected}
+      onChange={(option) => onChange(option?.value ?? null)}
+      placeholder={text.placeholder}
+      emptyLabel={text.empty}
+      error={error ?? problemText}
+      tooltip={hint}
+      isRequired={isRequired}
+      disabled={disabled}
+      loading={loading}
+    />
+  );
+}
+
+export default FiscalCodeSelect;

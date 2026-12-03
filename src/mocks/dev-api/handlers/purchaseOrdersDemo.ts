@@ -90,6 +90,11 @@ import { legacyTypeOfOperationKind } from '@/pages/Administrativo/Solicitacao/pr
 
 import { awardTotal, buildAwardOrders, suggestAward } from '@/pages/Administrativo/Cotacoes/prototype/quotationAward';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+import { languageFiscalOperations } from '@/constants/languages/languagePtBr/languageFiscalOperations';
+import { acceptsProductType, type FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import { productNotAcceptedText } from '@/pages/CadastrosBase/OperacoesFiscais/productFilterText';
+
 import {
   DEMO_FINANCIAL_CATEGORY,
   DEMO_OPERATION,
@@ -100,6 +105,7 @@ import {
   demoOperationMovesStock,
   demoOperationRef,
   demoOperationTypeOf,
+  demoOperationTypeRule,
 } from './fiscalOperationsDemo';
 import {
   DEMO_FARMS,
@@ -560,28 +566,72 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 // Nomes fictícios; a chave é o nome do produto como aparece nos itens.
 // -----------------------------------------------------------------------------
 const CAT = DEMO_FINANCIAL_CATEGORY;
-const DEMO_PRODUCTS: Record<string, { warehouse: boolean; category: string | null }> = {
-  'NPK 20-05-20': { warehouse: true, category: CAT.insumos },
-  'Ureia 45%': { warehouse: true, category: CAT.insumos },
-  'Soja TMG 7063': { warehouse: true, category: CAT.insumos },
-  'Milho híbrido': { warehouse: true, category: CAT.insumos },
-  'Inoculante Azospirillum': { warehouse: true, category: CAT.insumos },
-  'Tratamento de sementes': { warehouse: true, category: CAT.insumos },
-  'NPK 08-28-16': { warehouse: true, category: CAT.insumos },
-  'Herbicida pré-emergente': { warehouse: true, category: CAT.insumos },
-  'Inseticida lagarta': { warehouse: true, category: CAT.insumos },
-  'Adjuvante Fixa+ 5 L': { warehouse: true, category: CAT.insumos },
-  'Óleo 15W-40': { warehouse: true, category: CAT.combustiveis },
-  'Óleo hidráulico 68': { warehouse: true, category: CAT.combustiveis },
-  'Graxa de lítio': { warehouse: true, category: CAT.combustiveis },
-  'Diesel S10': { warehouse: false, category: CAT.combustiveis },
-  'Rolamento 32212': { warehouse: false, category: CAT.manutencaoMaquinas },
-  'Retentor JD': { warehouse: false, category: CAT.manutencaoMaquinas },
-  'Filtro JD RE504836': { warehouse: false, category: CAT.manutencaoMaquinas },
-  'Filtro JD RE533026': { warehouse: false, category: CAT.manutencaoMaquinas },
-  'Motorredutor pivô': { warehouse: false, category: CAT.manutencaoMaquinas },
-  'Papel A4 (resma)': { warehouse: false, category: CAT.materialConsumo },
+// Onda F1 da fila fiscal (02/12/2026): cada produto ganhou o TIPO DE PRODUTO FISCAL (ESP-03, regra 3) — a busca
+// de itens da Ordem e da Cotação só traz os aceitos pelo Tipo da Operação (ESP-08, aceite 11). Entraram um
+// imobilizado, uma mercadoria para revenda e quatro serviços, para cobrir os demais tipos.
+const DEMO_PRODUCTS: Record<string, { warehouse: boolean; category: string | null; product_type: FiscalProductType }> = {
+  'NPK 20-05-20': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
+  'Ureia 45%': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
+  'Soja TMG 7063': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
+  'Milho híbrido': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
+  'Inoculante Azospirillum': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
+  'Tratamento de sementes': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
+  'NPK 08-28-16': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
+  'Herbicida pré-emergente': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
+  'Inseticida lagarta': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
+  'Adjuvante Fixa+ 5 L': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
+  'Óleo 15W-40': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo' },
+  'Óleo hidráulico 68': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo' },
+  'Graxa de lítio': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo' },
+  'Diesel S10': { warehouse: false, category: CAT.combustiveis, product_type: 'uso_consumo' },
+  'Rolamento 32212': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
+  'Retentor JD': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
+  'Filtro JD RE504836': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
+  'Filtro JD RE533026': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
+  'Motorredutor pivô': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
+  'Papel A4 (resma)': { warehouse: false, category: CAT.materialConsumo, product_type: 'uso_consumo' },
+  'Pulverizador de barras 2.000 L': { warehouse: false, category: CAT.maquinasImplementos, product_type: 'imobilizado' },
+  'Plantadeira 9 linhas': { warehouse: false, category: CAT.maquinasImplementos, product_type: 'imobilizado' },
+  'Ração para cães 15 kg': { warehouse: true, category: null, product_type: 'revenda' },
+  'Pulverização aérea (ha)': { warehouse: false, category: CAT.servicosTerceiros, product_type: 'servico' },
+  'Revisão de máquinas (hora técnica)': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'servico' },
+  'Frete de insumos (t)': { warehouse: false, category: CAT.fretes, product_type: 'servico' },
+  'Diária de colheita manual': { warehouse: false, category: CAT.maoDeObra, product_type: 'servico' },
 };
+
+/**
+ * Onda F1 da fila fiscal: o catálogo para a busca de itens (`GET /prototype/purchase-products`, em
+ * `fiscalCatalogsDemo.ts`), com o tipo de produto fiscal. Ordem alfabética.
+ */
+export function demoPurchaseProducts(): { uuid: string; name: string; product_type: FiscalProductType }[] {
+  return Object.entries(DEMO_PRODUCTS)
+    .map(([name, product], index) => ({ uuid: `demo-pr-${String(index + 1).padStart(3, '0')}`, name, product_type: product.product_type }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/**
+ * Onda F1 da fila fiscal (ESP-03, regra 4; critério geral 11): o simulador recusa o item cujo produto não é
+ * aceito pelo Tipo da Operação da linha, com a MESMA mensagem da tela (`productFilter.notAccepted`, PT-BR).
+ * Item com nome fora do catálogo (texto livre de antes) passa. Só com `FISCAL_PROTOTYPE`.
+ */
+function productNotAcceptedMessage(items: { description: string; operation_uuid: string | null }[]): string | null {
+  if (!FISCAL_PROTOTYPE) return null;
+  for (const item of items) {
+    const name = catalogProduct(item.description);
+    const type = demoOperationTypeRule(item.operation_uuid);
+    const operation = demoOperationRef(item.operation_uuid);
+    if (!name || !type || !operation) continue;
+    if (!acceptsProductType(type, DEMO_PRODUCTS[name].product_type)) {
+      return productNotAcceptedText(languageFiscalOperations, {
+        product: name,
+        operation: operation.name,
+        type: type.name,
+        acceptedTypes: type.accepted_product_types,
+      });
+    }
+  }
+  return null;
+}
 
 const normName = (value: string) =>
   value
@@ -2701,6 +2751,12 @@ const purchaseOrderRoutes: MockRoute[] = [
           operation_uuid: item.operation_uuid && item.operation_uuid !== operationUuid ? item.operation_uuid : null,
         })
       );
+      // Onda F1 da fila fiscal: produto fora dos tipos aceitos pela Operação da linha é recusado (mesma
+      // mensagem da tela).
+      const refused = productNotAcceptedMessage(
+        items.map((item) => ({ description: item.description, operation_uuid: item.operation_uuid ?? operationUuid }))
+      );
+      if (refused) return { status: 422, body: null, asError: true, message: refused };
       const n = nextNumber();
       const now = new Date().toISOString();
       const o: OrderedPurchase = {
@@ -3415,6 +3471,11 @@ const quotationEntityRoutes: MockRoute[] = [
       if (!farm || !demoOperationRef(input.operation_uuid) || providers.length === 0 || items.length === 0) {
         return { status: 422, body: null, asError: true, message: 'Dados incompletos.' };
       }
+      // Onda F1 da fila fiscal: a Operação da Cotação vale para todos os itens.
+      const refused = productNotAcceptedMessage(
+        items.map((item: { description: string }) => ({ description: item.description, operation_uuid: input.operation_uuid ?? null }))
+      );
+      if (refused) return { status: 422, body: null, asError: true, message: refused };
       const n = nextNumber();
       const now = new Date().toISOString();
       const o: DemoPurchase = {

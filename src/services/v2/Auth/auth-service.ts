@@ -92,7 +92,7 @@ export interface SessionData {
  * Retorna { user, farms, active_farm_uuid, token } no envelope ApiResponse.
  */
 export async function login(credentials: LoginCredentials) {
-  if (DEV_AUTH_BYPASS) return devLogin() as any; // DEV ONLY — ver dev-auth-bypass.ts
+  if (DEV_AUTH_BYPASS) return devLogin(credentials.email) as any; // DEV ONLY — ver dev-auth-bypass.ts (o e-mail escolhe o perfil de demonstração)
 
   await ensureCsrfCookie(); // no-op no modo token
 

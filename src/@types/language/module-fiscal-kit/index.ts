@@ -1,0 +1,107 @@
+// src/@types/language/module-fiscal-kit/index.ts
+// -----------------------------------------------------------------------------
+// Textos das peças fiscais do kit (C-01 a C-16; ESP-01) e do glossário canônico (ESP-07, seção 7.9 do Doc. 2).
+// Onda F1 da fila fiscal (02/12/2026). As peças são portáveis; o conteúdo de cada tela vem da própria tela.
+// -----------------------------------------------------------------------------
+
+export interface FiscalKitGlossaryTerm {
+  term: string;
+  /** Uma frase (ESP-07, aceite 4). */
+  definition: string;
+}
+
+export interface ModuleFiscalKit {
+  /** C-01: as seis etiquetas de origem (ESP-01, regra 5). */
+  valueOrigin: {
+    package: string;
+    operation: string;
+    product: string;
+    exception: string;
+    document: string;
+    changed: string;
+    /** "{origin} · {uf}" — quando o valor vem de regra por UF. */
+    withUf: string;
+    /** Dica da etiqueta: "{name} em {date}". */
+    changedBy: string;
+  };
+  /** C-02: seletor de código fiscal. */
+  codeSelect: {
+    placeholder: string;
+    empty: string;
+    problems: {
+      unknown: string;
+      /** "{date}" = último dia de vigência. */
+      not_in_force: string;
+      direction: string;
+      scope: string;
+      regime: string;
+    };
+  };
+  /** C-03: painel de impacto. */
+  impact: {
+    title: string;
+    none: string;
+    issuedUnchanged: string;
+    /** "{names}". */
+    notify: string;
+    open: string;
+  };
+  /** C-04: histórico do registro. */
+  history: {
+    ariaLabel: string;
+    empty: string;
+    emptyValue: string;
+    /** "{date}". */
+    effectiveFrom: string;
+    /** "{date}" — vigência futura. */
+    scheduled: string;
+  };
+  /** C-05: confirmação proporcional. */
+  confirm: {
+    cancel: string;
+    confirm: string;
+    summaryTitle: string;
+    acknowledge: string;
+  };
+  /** C-10: completude. */
+  completeness: {
+    ready: string;
+    missingOne: string;
+    /** "{count}". */
+    missingMany: string;
+    /** Dica: "Falta: {items}". */
+    missingList: string;
+  };
+  /** C-14: seção avançada. */
+  advanced: {
+    show: string;
+    hide: string;
+    changed: string;
+    errors: string;
+  };
+  /** C-15: vigência. */
+  effectiveDate: {
+    label: string;
+    now: string;
+    fromDate: string;
+    date: string;
+    hint: string;
+    errors: { past: string; invalid: string };
+  };
+  /** Registro de alterações (base da ESP-04): motivo e recusas; o simulador devolve as mesmas frases. */
+  changeLog: {
+    reasonLabel: string;
+    reasonPlaceholder: string;
+    errors: { reason: string; none: string };
+  };
+  /** C-07 e C-16 não têm texto próprio: o conteúdo é da tela. */
+  /** ESP-07: glossário canônico ("O que significa?"). */
+  glossary: {
+    link: string;
+    title: string;
+    searchPlaceholder: string;
+    empty: string;
+    close: string;
+    terms: FiscalKitGlossaryTerm[];
+  };
+}

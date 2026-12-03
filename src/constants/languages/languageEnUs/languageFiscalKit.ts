@@ -1,0 +1,139 @@
+// Fiscal kit pieces (C-01 to C-16) and canonical glossary (ESP-07), EN-US. Fiscal queue wave F1 (12/02/2026).
+
+import type { ModuleFiscalKit } from '@/@types/language/module-fiscal-kit';
+
+export const languageFiscalKit: ModuleFiscalKit = {
+  valueOrigin: {
+    package: 'Package default',
+    operation: 'From the Operation',
+    product: 'From the product',
+    exception: 'From the exception',
+    document: 'From the document',
+    changed: 'Changed by you',
+    withUf: '{origin} · {uf}',
+    changedBy: '{name} on {date}',
+  },
+  codeSelect: {
+    placeholder: 'Search by code or description',
+    empty: 'No code applies to this case',
+    problems: {
+      unknown: 'Choose a code from the list.',
+      not_in_force: 'Code no longer in force since {date}. Choose another one.',
+      direction: 'This code does not apply to the Operation direction.',
+      scope: 'This code does not apply to the invoice destination.',
+      regime: 'This code does not apply to the issuer tax regime.',
+    },
+  },
+  impact: {
+    title: 'This change affects',
+    none: 'No documents affected',
+    issuedUnchanged: 'Invoices already issued do not change.',
+    notify: 'Will be notified: {names}',
+    open: 'See list',
+  },
+  history: {
+    ariaLabel: 'Change history',
+    empty: 'No changes recorded.',
+    emptyValue: '(empty)',
+    effectiveFrom: 'In force from {date}',
+    scheduled: 'Takes effect on {date}',
+  },
+  confirm: {
+    cancel: 'Cancel',
+    confirm: 'Confirm',
+    summaryTitle: 'What will happen',
+    acknowledge: 'I have read the summary and want to continue.',
+  },
+  completeness: {
+    ready: 'Ready for invoicing',
+    missingOne: '1 item missing',
+    missingMany: '{count} items missing',
+    missingList: 'Missing: {items}',
+  },
+  advanced: {
+    show: 'Show',
+    hide: 'Collapse',
+    changed: 'With changed values',
+    errors: 'Fix the fields in this section',
+  },
+  effectiveDate: {
+    label: 'In force from',
+    now: 'Now',
+    fromDate: 'From a date',
+    date: 'Date',
+    hint: 'The change applies to invoices issued from this date on. Invoices already issued do not change.',
+    errors: {
+      past: 'Choose today or a future date.',
+      invalid: 'Enter the date.',
+    },
+  },
+  changeLog: {
+    reasonLabel: 'Reason for the change',
+    reasonPlaceholder: 'E.g.: adjustment requested by the accountant',
+    errors: {
+      reason: 'Enter the reason for the change.',
+      none: 'No field changed.',
+    },
+  },
+  glossary: {
+    link: 'What does it mean?',
+    title: 'What it means',
+    searchPlaceholder: 'Search term',
+    empty: 'No term found.',
+    close: 'Close',
+    terms: [
+      {
+        term: 'Operation',
+        definition:
+          'What the document represents and what it does; it is the former nature of operation and serves the invoice, the request, the quotation, each order item, freight and the RPA.',
+      },
+      {
+        term: 'Operation type',
+        definition:
+          'The rule behind the Operation, in a fixed platform list: sale, return, shipment, future delivery, purchase for consumption, purchase of inputs and others.',
+      },
+      {
+        term: 'Nature of operation',
+        definition: 'The legal term shown on the DANFE and in the invoice XML; in the register, it is the Operation.',
+      },
+      {
+        term: 'Purchase use',
+        definition: 'What the purchase is for: consumption, input, resale, fixed asset, service, freight or bonus.',
+      },
+      {
+        term: 'Service type and Service',
+        definition: 'The farm field work, formerly called Operations and Activities.',
+      },
+      {
+        term: 'Product type (fiscal)',
+        definition:
+          'How the product goes into the invoice: input, own production, goods for resale, use and consumption, fixed asset or service.',
+      },
+      {
+        term: 'Management classification',
+        definition: 'Whether the expense is operating cost or investment; on screen it shows as "Operating cost / Investment".',
+      },
+      {
+        term: 'Financial category',
+        definition: 'What the expense or revenue is; it sets the income statement line, the management classification and the ledger account.',
+      },
+      {
+        term: 'Cost center',
+        definition: 'Where the expense or revenue is allocated.',
+      },
+      {
+        term: 'Ledger account',
+        definition:
+          "The account in the company's chart of accounts, copied from the standard catalog; in allocations, it comes from the financial category.",
+      },
+      {
+        term: 'Income statement',
+        definition: 'The official result, monthly and yearly, built from the income statement line of each financial category.',
+      },
+      {
+        term: 'Production cost',
+        definition: 'The cost analysis by activity and by cost center, regular and accumulated.',
+      },
+    ],
+  },
+};

@@ -16,9 +16,12 @@ import axios, { AxiosError, type AxiosAdapter, type AxiosInstance, type Internal
 
 import { DEMO_MODE } from '@/config/demoMode';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
+import { changeLogDemoRoutes } from './handlers/changeLogDemo';
 import { farmRoutes } from './handlers/farms';
+import { fiscalCatalogsDemoRoutes } from './handlers/fiscalCatalogsDemo';
 import { purchaseOrderDemoRoutes } from './handlers/purchaseOrdersDemo';
 import { referenceRoutes } from './handlers/reference';
 import { serviceTypesApiReadRoutes, serviceTypesDemoRoutes } from './handlers/serviceTypesDemo';
@@ -80,6 +83,10 @@ const routes: MockRoute[] = [
   ...serviceTypesApiReadRoutes,
   // Operações e Tipos de operação de demonstração (01/12): cadastro novo, só com o protótipo ligado.
   ...(PURCHASE_ORDER_PROTOTYPE ? fiscalOperationsDemoRoutes : []),
+  // Protótipo fiscal (onda F1, 02/12/2026): catálogos fiscais oficiais e produtos com tipo fiscal (só leitura)
+  // e registro de alterações. Só com `FISCAL_PROTOTYPE` (ver `config/v2/fiscalPrototype.ts`).
+  ...(FISCAL_PROTOTYPE ? fiscalCatalogsDemoRoutes : []),
+  ...(FISCAL_PROTOTYPE ? changeLogDemoRoutes : []),
   ...farmRoutes,
   ...referenceRoutes,
 ];

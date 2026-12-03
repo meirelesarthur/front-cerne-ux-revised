@@ -160,6 +160,7 @@ import { languageXmlDocuments } from './languageXmlDocuments';
 import { languageOperations } from './languageOperations';
 import { languageServiceTypes } from './languageServiceTypes';
 import { languageFiscalOperations } from './languageFiscalOperations';
+import { languageFiscalKit } from './languageFiscalKit';
 import { languagePackages } from './languagePackages';
 import { languageParameterAnimal } from './languageParameterAnimal';
 import { languageParameters } from './languageParameters';
@@ -395,6 +396,7 @@ export const languageEsEs: Pick<LanguagesDate, 'ES'> = {
     fiscalOperations: {
       ...languageFiscalOperations,
     },
+    fiscalKit: languageFiscalKit,
     categoryMatrix: {
       ...languageCategoryMatrix,
     },

@@ -273,6 +273,15 @@ export function demoOperationTypeOf(uuid: string | null | undefined): { uuid: st
   return type ? { uuid: type.uuid, name: type.name } : null;
 }
 
+/**
+ * Onda F1 da fila fiscal (02/12/2026): a regra do Tipo da operação (nome e tipos de produto aceitos), para a
+ * recusa do item cujo produto o tipo não aceita (ESP-03, regra 4). `null` quando a operação não existe.
+ */
+export function demoOperationTypeRule(uuid: string | null | undefined): (OperationTypeRule & { uuid: string; name: string }) | null {
+  const type = typeOfOperation(findOperation(uuid));
+  return type ? { ...type } : null;
+}
+
 /** Operação (uuid e nome) para a Ordem de compra; `null` quando não existe. Lê o estado atual (em memória). */
 export function demoOperationRef(uuid: string | null | undefined): { uuid: string; name: string } | null {
   const found = findOperation(uuid);
@@ -482,6 +491,8 @@ const operationRoutes: MockRoute[] = [
           item_kind: type?.item_kind ?? 'produto',
           purchase_use: type?.purchase_use ?? null,
           financial_category_uuid: operation.financial_category_uuid,
+          // Onda F1 da fila fiscal (02/12/2026): a busca de itens só traz os tipos de produto aceitos.
+          accepted_product_types: type?.accepted_product_types ?? [],
         }));
       return { body: rows };
     },

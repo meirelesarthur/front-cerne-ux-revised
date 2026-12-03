@@ -5,12 +5,35 @@ Atualizado em 02/12/2026 · Status: protótipo (não portar)
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano em ondas da reunião de
 Suprimentos), [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (Ordem de compra),
 [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alçadas por tipo de operação),
-[tipos-de-servico-e-servicos.md](tipos-de-servico-e-servicos.md) (Serviço com categoria financeira padrão, D-21)
+[tipos-de-servico-e-servicos.md](tipos-de-servico-e-servicos.md) (Serviço com categoria financeira padrão, D-21),
+[fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (ondas fiscais F1 a F10), [kit-fiscal.md](kit-fiscal.md) (peças
+fiscais do kit, glossário, catálogos, registro de alterações e usuários por perfil)
 
 > Tela de apresentação, só com dados de demonstração. Tudo fica na memória do navegador: recarregar a página volta ao
 > início. Nada vai para a API e nada disso deve ser portado enquanto o backend não existir.
 
 ## Regras vigentes
+
+**Onda F1 da fila fiscal (02/12/2026; só com `FISCAL_PROTOTYPE`)**
+
+- **Tipos de operação → "Exportar"** (T-26; ESP-03, aceite 5): baixa a lista inteira para o contador, num arquivo CSV
+  gerado no navegador (`;` e acentos que o Excel abre direto): tipo, descrição, direção, produto ou serviço, uso da
+  compra, o que gera, tipos de produto aceitos, vínculos e as Operações do cliente (com "(inativa)").
+- **"O que significa?"** (ESP-07, aceite 4) nas listas de Operações e de Tipos de operação: abre o glossário canônico
+  (os 12 termos da seção 7.9 do Doc. 2, uma frase cada, com busca). Sem rota.
+- **A ficha do Tipo mostra a etiqueta "Padrão Cerne"** (o "Vale para" da seção 7.3 do Doc. 2), com a regra no hint
+  ("você consulta e usa, mas não cria, não altera nem exclui"). ~~Subtítulo "Tipo fixo da plataforma: não se cria, não
+  se edita e não se exclui."~~ Substituído em 02/12/2026 (alta fidelidade: regra não vira texto na tela).
+- **Quem só consulta abre a Operação em modo leitura** (critério geral 5; ESP-05, regra 4): clicar na linha abre com
+  `natop_view` (antes pedia `natop_edit`); o título é o nome da Operação, os campos ficam desabilitados e não há
+  "Salvar". A lista não mostra menu de ações vazio. Para conferir: usuário de demonstração Contador (`kit-fiscal.md`).
+- **O tipo de produto aceito vale na compra** (ESP-03, regra 4; ESP-08, aceite 11): a busca de itens da Ordem avulsa
+  e da Cotação direta só traz os produtos aceitos pelo Tipo da Operação da linha (detalhe em
+  [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md)); regra
+  `acceptsProductType`. A opção de Operação (`/options`) traz `accepted_product_types`.
+- **Hint de "Vínculos"** reescrito sem "só informativo": diz qual tipo desfaz, entrega ou é contrapartida de qual e que
+  a devolução e a remessa só são oferecidas a partir de um documento cujo tipo permite (ESP-03, regra 5; o efeito chega
+  na F8).
 
 > 02/12/2026 (leva 2 da Ordem): a "Categoria financeira padrão" da Operação passou a alimentar o rateio da Ordem de
 > compra — ver a regra logo abaixo de "Campos novos da Operação".
@@ -59,8 +82,9 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
   cadastrado na linha, o **"Movimenta estoque"** do Tipo decide se ela conta como item de armazém (premissa PR-2).
   Detalhe em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) ("Custo,
   rateio e saldo da Ordem").
-- **02/12 — Seção "Dados fiscais" só leitura,** com uma frase: "Chegam com a reestruturação fiscal: CFOP do cenário,
-  finalidade da NF-e, regras por UF e mensagens." Sem campos falsos.
+- ~~**02/12 — Seção "Dados fiscais" só leitura,** com uma frase: "Chegam com a reestruturação fiscal: CFOP do cenário,
+  finalidade da NF-e, regras por UF e mensagens." Sem campos falsos.~~ Substituída em 02/12/2026 (alta fidelidade,
+  decisão do dono): a seção **não aparece** até os campos fiscais existirem (onda F5 da fila fiscal).
 - **02/12 — A lista de Operações mostra** Nome, Tipo de operação, Direção, Uso da compra, Categoria padrão e Status
   (~~Produto ou serviço~~ saiu da lista; continua no quadro "O que esta operação faz").
 - **02/12 — Sem etiquetas:** os efeitos aparecem em texto ("Financeiro, Estoque"; "Sim"/"Não" na ficha);
@@ -84,7 +108,7 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
   redirecionamento (mantém o resto do caminho: `/novo` e `/:uuid`).
 - **02/12 — Os campos fiscais da natureza (CFOP, tributação, finalidade da nota e afins) migram para a Operação ~~e o
   Tipo de operação~~ na frente fiscal** (o Tipo é fixo desde a decisão da leva fiscal). O protótipo ainda não tem esses
-  campos: só a frase da seção "Dados fiscais" (ver "A fazer").
+  campos; eles entram na onda F5 da fila fiscal (ver "A fazer").
 - **02/12 — A Operação é o "tipo" da Solicitação e da Cotação** (decisão do dono): ela pauta as mecânicas por trás —
   produto ou serviço vem do Tipo de operação dela, a alçada usa o tipo de operação e, no futuro, as restrições de
   produto. Na Solicitação, o campo ~~"Produto ou serviço"~~ virou **Operação** (as ativas de entrada); por baixo, para a
@@ -133,12 +157,18 @@ Operações fiscais.
   "Estoque", "Nenhum"), Tipos de produto aceitos e Operações (quantas usam). Sem "Novo", sem ações de editar/excluir;
   ~~Finalidade~~, ~~Gera (etiquetas)~~ e ~~Status~~ saíram. 20 por página (os 16 tipos cabem numa página); entradas
   primeiro, depois saídas. A busca procura no nome e na descrição.
-- Clicar na linha abre a **ficha só leitura** (`TipoOperacaoFicha.tsx`): descrição, aviso "Tipo fixo da plataforma",
-  "O que o tipo faz" (`DetailGrid` do kit: Direção, Produto ou serviço, Uso da compra — só entrada —, Gera financeiro,
+- Clicar na linha abre a **ficha só leitura** (`TipoOperacaoFicha.tsx`): descrição, ~~aviso "Tipo fixo da plataforma"~~
+  etiqueta "Padrão Cerne" com hint no canto do cabeçalho (F1, `Badge` + `HintIcon` no `headerActions` do
+  `FormContainer`), "O que o tipo faz" (`DetailGrid` do kit: Direção, Produto ou serviço, Uso da compra — só entrada —, Gera financeiro,
   Movimenta estoque, Tipos de produto aceitos), "Vínculos" (uma linha por tipo de vínculo: "Desfaz: …", "Desfeito por:
   …", "Entrega de: …", "Entregue por: …", "Contrapartida de: …") e "Operações deste tipo" (links para as Operações).
 - `/cadastros-base/tipos-de-operacao/novo` redireciona para a lista (`router/index.tsx`).
-- Arquivos: `TiposOperacaoList.tsx`, `TipoOperacaoFicha.tsx` (novo); ~~`CreateOrUpdateTipoOperacao.tsx`~~ (removido).
+- **Onda F1 (02/12/2026, `FISCAL_PROTOTYPE`):** no cabeçalho da lista, "O que significa?" (`GlossaryLink`, kit) e o
+  botão "Exportar" (com dica): lê a lista inteira (`listOperationTypes`, 100 por página) e baixa
+  `tipos-de-operacao.csv` (`downloadBlob`), montado por `operationTypesExport.ts` (`operationTypesCsv`, puro, com
+  teste). O subtítulo da página passou a dizer só o que a tela mostra.
+- Arquivos: `TiposOperacaoList.tsx`, `TipoOperacaoFicha.tsx` (novo); ~~`CreateOrUpdateTipoOperacao.tsx`~~ (removido);
+  `operationTypesExport.ts` (F1).
 
 **Operações** (`/cadastros-base/operacoes`; ~~`/cadastros-base/operacoes-fiscais`~~ até 02/12):
 
@@ -147,9 +177,12 @@ Operações fiscais.
 - Formulário (02/12): **Modelo** (obrigatório na criação; na edição, "Modelo" só leitura com o modelo de origem), Nome,
   Descrição e Status; aviso de duplicidade (o `ParameterNotice` das parametrizações, com link "Abrir operação");
   seção "Padrões da compra" (Categoria financeira padrão e o interruptor "Exige ordem de compra na entrada", cada um só
-  quando o tipo aceita); "O que esta operação faz" (a regra do tipo, só leitura, com o nome do tipo); "Dados fiscais"
-  (a frase). ~~Seletor de Tipo de operação~~ saiu (o tipo vem do modelo).
-- Arquivos: `OperacoesList.tsx`, `CreateOrUpdateOperacao.tsx`.
+  quando o tipo aceita); "O que esta operação faz" (a regra do tipo, só leitura, com o nome do tipo); ~~"Dados fiscais"
+  (a frase)~~ (saiu em 02/12/2026, alta fidelidade). ~~Seletor de Tipo de operação~~ saiu (o tipo vem do modelo).
+- **Onda F1 (02/12/2026, `FISCAL_PROTOTYPE`):** "O que significa?" no cabeçalho da lista; a linha abre com `natop_view`
+  (`HeaderTable.tsx`); sem permissão de salvar, o título do formulário é o nome da Operação (modo leitura); a coluna de
+  ações não mostra menu vazio para quem só consulta.
+- Arquivos: `OperacoesList.tsx`, `CreateOrUpdateOperacao.tsx`, `HeaderTable.tsx`.
 
 **Peças comuns** (mesma pasta): `operationRules.ts` (listas fixas — direção, produto ou serviço, uso da compra, tipos
 de produto —, efeitos, `isPurchaseType`, `acceptsDefaultCategory`, vínculos `typeLinksOf`/`linkLines` e o aviso de
@@ -174,7 +207,9 @@ tipo faz e que produtos aceita." (3 idiomas, `languageSidebarDescriptions.ts`).
 **Textos:** módulo `fiscalOperations` nos 3 idiomas (`languageFiscalOperations.ts`) e tipo em
 `src/@types/language/module-fiscal-operations/index.ts` (02/12: `options.purchaseUse`, `productType`, `linkKind`,
 `classification`; `facts`; `operationType.detail`; `operation.form` com modelo, duplicidade, padrões e dados fiscais;
-~~`options.purpose`~~, ~~`operationType.form`~~ e ~~`inUseError`~~ saíram).
+~~`options.purpose`~~, ~~`operationType.form`~~ e ~~`inUseError`~~ saíram). Onda F1 (02/12/2026):
+`operationType.list.export`, `operationType.detail.platformDefault`/`platformDefaultHint` (~~`readOnlyNote`~~ saiu) e
+`productFilter` (busca de itens pelo tipo de produto), nos 3 idiomas e no tipo.
 
 **Dados de demonstração (não portar):** `src/mocks/dev-api/handlers/fiscalOperationsDemo.ts`, caminhos
 `/prototype/operation-types` (só leitura: lista, `/options`, detalhe; ~~criar, editar, excluir~~),
@@ -222,7 +257,8 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
    operação ativa "Compra de defensivos" deste tipo…" com "Abrir operação". Trocar o nome para "Compra de defensivos
    biológicos" mantém o aviso (nome parecido); "Compra de corretivos" (outro modelo) não avisa. Salvar funciona mesmo
    com o aviso. Escolher "Venda de milho": sem "Padrões da compra" (saída). "Bonificação de fornecedor": só o
-   interruptor (não gera financeiro). A seção "Dados fiscais" mostra só a frase. Salvar sem modelo: "Escolha o modelo."
+   interruptor (não gera financeiro). ~~A seção "Dados fiscais" mostra só a frase.~~ Não há seção "Dados fiscais".
+   Salvar sem modelo: "Escolha o modelo."
 5. (02/12) Editar "Compra de defensivos": "Modelo" só leitura com "Compra de defensivos"; sem seletor de tipo; o aviso
    não aparece (a própria operação não conta).
 6. Ordens de compra › Nova ordem avulsa: o seletor Operação lista só as operações ativas de entrada (não aparece
@@ -242,7 +278,16 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
    `/cadastros-base/operacoes-fiscais/novo` leva a `/cadastros-base/operacoes/novo`. Conferido no navegador em
    02/12/2026 (menu Fiscais: Emissores NFe, Sincronização DFe, NFSe Recebidas, Regras Fiscais, Contador, Operações,
    Tipos de operação, Informações Complementares, Plano de Contas; trilha "Cadastros Base / Operações").
-8. Testes: `npx vitest run src/pages/CadastrosBase/OperacoesFiscais` e `npx tsc --noEmit -p .`.
+7a. (02/12, onda F1, com `FISCAL_PROTOTYPE`) Tipos de operação: "O que significa?" abre o glossário (buscar "centro"
+   deixa Centro de custo e Custo de Produção); "Exportar" baixa `tipos-de-operacao.csv` com 17 linhas (cabeçalho e 16
+   tipos), ex.: "Compra de insumos;…;Desfeito por: Devolução de compra;Compra de defensivos, Compra de fertilizantes,
+   Compra de sementes". A ficha de "Compra de insumos" mostra "Padrão Cerne" com hint, sem subtítulo. Entrar como
+   `contador@cerne-demo.test` (qualquer senha): Operações sem "Novo" e sem menu de ações; a linha abre "Compra de
+   defensivos" com o nome no título, campos desabilitados e só "Cancelar". Conferido no navegador em 02/12/2026.
+   Com `VITE_FISCAL_PROTOTYPE=false`: sem "Exportar" e sem "O que significa?"; a linha de Operação volta a pedir
+   `natop_edit`.
+8. Testes: `npx vitest run src/pages/CadastrosBase/OperacoesFiscais` (inclui `operationTypesExport.test.ts` e
+   `productFilterText.test.ts`, F1) e `npx tsc --noEmit -p .`.
 
 ## A fazer
 
@@ -254,9 +299,9 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
   "Operações" é a fiscal, em `/cadastros-base/operacoes`.
 - [ ] **Merge (Atlas):** juntar com a branch da frente de serviços — lá sai a rota agrícola de `/cadastros-base/operacoes`
   e o item `cad-agr-ope`; aqui entra a rota fiscal no mesmo caminho (declarada antes da agrícola, com o protótipo).
-- [ ] **Frente fiscal:** levar os campos da natureza de operação (CFOP do cenário, finalidade da NF-e, grupo de
-  intenção, regras por UF, mensagens — ESP-08) para a Operação (hoje só a frase em "Dados fiscais"); definir
-  permissões próprias no lugar de `natop_*`.
+- [ ] **Frente fiscal (onda F5):** levar os campos da natureza de operação (CFOP do cenário, finalidade da NF-e, grupo
+  de intenção, regras por UF, mensagens — ESP-08) para a Operação; ~~hoje só a frase em "Dados fiscais"~~ (a seção saiu
+  em 02/12/2026); definir permissões próprias no lugar de `natop_*`.
 - [x] ~~**Produto:** tipos de operação fixos × editáveis.~~ Decidido em 02/12/2026: lista fixa da plataforma, só
   consulta; feito no protótipo.
 - [ ] **Backend (proposta, D-15):** a Operação é a **mesma tabela** da natureza de operação; entram `operation_type`
@@ -270,13 +315,17 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
   gravado.
 - [ ] **Validar com o especialista:** a tabela de tipos de produto aceitos e de vínculos (montada pela equipe Cerne a
   partir do Doc. 2; a de efeitos segue a ESP-03, regra 6); se "Compra para entrega futura" fica com uso "Insumo".
-- [ ] **Exportar para o contador** a lista de tipos (T-26, ação "exportar"): fora deste protótipo.
+- [x] **Exportar para o contador** a lista de tipos (T-26, ação "exportar"): feito na onda F1 (02/12/2026), arquivo
+  gerado no navegador. ~~Fora deste protótipo.~~
+- [ ] **Backend:** exportação dos Tipos de operação pela API (hoje o arquivo nasce no navegador, da mesma lista).
 - [x] **Front:** usar a Operação na Ordem de compra, no lugar de Tipo e Categoria (Onda 2 do plano, 01/12).
 - [x] **Front:** usar a Operação na Cotação, quando ela virar tela própria (Onda 4 do plano). 02/12: também na
       Solicitação, no lugar de "Produto ou serviço" (decisão do dono), e como coluna e filtro das listas.
 - [ ] **Backend:** `operation_uuid` no POST/PUT de `/request-purchases` e no filtro das listas; tipo legado derivado do
       Tipo de operação (ou o `type` deixa de ser pedido).
-- [ ] **Front:** restringir os tipos de operação pelo tipo de produto do item (Onda 4 do plano).
+- [x] **Front:** restringir os tipos de operação pelo tipo de produto do item (Onda 4 do plano). Feito na onda F1
+  (02/12/2026) no sentido da ESP-08, aceite 11: a busca de itens da Ordem e da Cotação só traz os produtos aceitos
+  pelo Tipo da Operação. A nota de entrada e a NF-e seguem nas F6 e F7.
 - [ ] **Frente fiscal:** detalhe por tipo de operação (CFOP por cenário, tributação por UF, operação vinculada,
   finalidade da nota), conforme o levantamento fiscal.
 - [ ] **Backend:** tabelas, permissões próprias e API dos dois cadastros.
@@ -295,3 +344,4 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
 | 02/12/2026 | (commit da leva fiscal) | Decisões do dono (convergência com a fiscal): Tipos de operação viram lista fixa só de consulta (16 tipos, ficha só leitura com tipos de produto aceitos e vínculos; sem Novo/Editar/Excluir); efeitos só financeiro e estoque; "Finalidade" vira "Uso da compra" (sem "Outros", só compra); Operação = natureza evoluída (D-15), nasce de modelo, aviso de duplicidade, "Categoria financeira padrão" e "Exige ordem de compra na entrada", seção "Dados fiscais"; categorias financeiras de demonstração (D-21) e rota `/prototype/financial-categories/options`; opções de entrada só com tipos de compra; Alçadas só com tipos de compra; sem etiquetas (`EffectBadges` removido) |
 | 02/12/2026 | (commit da leva 2 da Ordem) | A categoria padrão da Operação vira a 1ª origem do rateio da Ordem (só item sem armazém e serviço; centro de custo da fazenda, nunca da Operação); `demoOperationMovesStock` (linha sem produto); "A fazer (próxima leva)" do rateio marcado como feito |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
+| 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): "Exportar" dos Tipos de operação (CSV no navegador), "O que significa?" nas duas listas, ficha com "Padrão Cerne" + hint no lugar do subtítulo, hint de "Vínculos" reescrito, Operação aberta em modo leitura por quem só consulta, `accepted_product_types` na opção de Operação e `acceptsProductType`; regra e validação de "Dados fiscais" riscadas (a seção já tinha saído da tela); caixas de exportação e de restrição por tipo de produto marcadas |

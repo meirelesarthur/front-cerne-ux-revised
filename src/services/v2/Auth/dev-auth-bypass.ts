@@ -15,7 +15,10 @@
 // -----------------------------------------------------------------------------
 
 import { DEMO_MODE } from '@/config/demoMode';
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import permissionsCatalog from '@/config/v2/permissionsCatalog.json';
+
+import { demoProfileByEmail, demoProfileByKey, permissionsForProfile } from './dev-demo-profiles';
 
 export const DEV_AUTH_BYPASS =
   (import.meta.env.DEV && import.meta.env.VITE_DEV_AUTH_BYPASS === 'true') ||
@@ -38,28 +41,51 @@ function devRoles(): string[] {
   return ['Administrador'];
 }
 
-const devUser = {
-  uuid: '00000000-0000-4000-8000-0000000000aa',
-  user_id: 0,
-  name: 'Usuário UX (dev)',
-  username: 'Usuário UX (dev)',
-  email: 'ux.dev@local.test',
-  photo: null,
-  photo_url: null,
-  lang: 'pt-BR',
-  roles: devRoles(),
-  permissions: permissionsCatalog as string[],
-  farm_scoped_permissions: [] as string[],
-};
+// Onda F1 da fila fiscal (02/12/2026, com `FISCAL_PROTOTYPE`): o e-mail do login escolhe um usuário de
+// demonstração por perfil (`dev-demo-profiles.ts`: Responsável fiscal, Faturista, Contador em consulta). O
+// perfil fica guardado junto da sessão; outro e-mail = o usuário de dev de sempre.
+const PROFILE_KEY = 'dev-auth-demo-profile';
+const PROFILE_UUID_SUFFIX = { responsavel_fiscal: 'a1', faturista: 'b1', contador: 'c1' } as const;
+
+function storedProfile() {
+  if (!FISCAL_PROTOTYPE) return null;
+  try {
+    return demoProfileByKey(localStorage.getItem(PROFILE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function devUser() {
+  const profile = storedProfile();
+  const catalog = permissionsCatalog as string[];
+  return {
+    uuid: `00000000-0000-4000-8000-0000000000${profile ? PROFILE_UUID_SUFFIX[profile.key] : 'aa'}`,
+    user_id: 0,
+    name: profile?.name ?? 'Usuário UX (dev)',
+    username: profile?.name ?? 'Usuário UX (dev)',
+    email: profile?.email ?? 'ux.dev@local.test',
+    photo: null,
+    photo_url: null,
+    lang: 'pt-BR',
+    roles: profile ? [profile.role] : devRoles(),
+    permissions: profile ? permissionsForProfile(profile.key, catalog) : catalog,
+    farm_scoped_permissions: [] as string[],
+  };
+}
 
 const ok = <T,>(data: T) => ({ data: { success: true, message: 'dev-bypass', data, errors: null, meta: null } });
 
 export const devHasSession = () => localStorage.getItem(SESSION_KEY) === '1';
 
-export function devLogin() {
+export function devLogin(email?: string) {
   localStorage.setItem(SESSION_KEY, '1');
+  const profile = FISCAL_PROTOTYPE ? demoProfileByEmail(email) : null;
+  if (profile) localStorage.setItem(PROFILE_KEY, profile.key);
+  else localStorage.removeItem(PROFILE_KEY);
+  const user = devUser();
   return ok({
-    user: { uuid: devUser.uuid, name: devUser.name, email: devUser.email },
+    user: { uuid: user.uuid, name: user.name, email: user.email },
     farms: [{ uuid: DEV_FARM_UUID, name: 'Fazenda UX (dev)' }],
     active_farm_uuid: DEV_FARM_UUID,
     token: 'dev-bypass-token',
@@ -72,9 +98,10 @@ export function devProfile() {
     return Promise.reject(Object.assign(new Error('Unauthenticated (dev-bypass)'), { response: { status: 401 } }));
   }
   localStorage.setItem('app-active-farm', DEV_FARM_UUID);
-  return Promise.resolve(ok(devUser));
+  return Promise.resolve(ok(devUser()));
 }
 
 export function devLogout() {
   localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(PROFILE_KEY);
 }

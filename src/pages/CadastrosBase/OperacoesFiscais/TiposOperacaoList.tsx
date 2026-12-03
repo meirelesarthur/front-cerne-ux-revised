@@ -8,19 +8,27 @@
 // nem Excluir. Clicar na linha abre a ficha só leitura. Colunas: Nome (e descrição), Direção, Produto ou
 // serviço, Uso da compra, Gera (financeiro, estoque), Tipos de produto aceitos e Operações (quantas usam).
 // Tudo em texto (sem etiquetas).
+// Onda F1 da fila fiscal (02/12/2026, com `FISCAL_PROTOTYPE`): "Exportar" para o contador (T-26; ESP-03, aceite
+// 5), arquivo CSV gerado no navegador com a lista inteira (`operationTypesExport.ts`), e o glossário "O que
+// significa?" (ESP-07, aceite 4).
 // -----------------------------------------------------------------------------
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import { Box, Text } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { FiFileText } from 'react-icons/fi';
 
+import { Button } from '@/components/Button';
 import { ContainerGrid } from '@/components/ContainerGrid';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
+import { GlossaryLink } from '@/components/ui/GlossaryLink';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { toaster } from '@/components/ui/toaster';
+
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
 import { TableProvider } from '@/contexts/TableContext';
 
@@ -30,6 +38,7 @@ import { useListSearch } from '@/hooks/useListSearch';
 import { userPaginatedQuery } from '@/hooks/usePaginatedQueryStorage';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
+import { downloadBlob } from '@/utils/downloadBlob';
 import { styleColumTable } from '@/utils/style-colum-table';
 
 import { HeaderTable } from './HeaderTable';
@@ -41,6 +50,10 @@ import {
   type OperationTypeItem,
   type SearchFilter,
 } from './operationService';
+import { operationTypesCsv } from './operationTypesExport';
+
+/** A lista fixa inteira cabe numa página (16 tipos). */
+const EXPORT_PAGE_SIZE = 100;
 
 export default function TiposOperacaoList() {
   const { languageGB } = useLanguage();
@@ -122,6 +135,41 @@ export default function TiposOperacaoList() {
   const items = typesList.data?.data?.items;
   const isEmpty = !isLoading && (items?.length ?? 0) === 0;
 
+  // Exportar (F1): a lista inteira, sem a busca da tela (o contador recebe todos os tipos).
+  const [exporting, setExporting] = useState(false);
+  async function exportTypes() {
+    const exportText = text.list.export;
+    setExporting(true);
+    try {
+      const all = (await listOperationTypes({ page: 1, per_page: EXPORT_PAGE_SIZE })).data?.items ?? [];
+      const csv = operationTypesCsv(all, {
+        header: {
+          name: exportText.header.name,
+          description: exportText.header.description,
+          direction: text.list.table.direction,
+          itemKind: text.list.table.itemKind,
+          purchaseUse: text.list.table.purchaseUse,
+          effects: text.list.table.effects,
+          productTypes: text.list.table.productTypes,
+          links: exportText.header.links,
+          operations: exportText.header.operations,
+        },
+        direction: (t) => options.direction[t.direction],
+        itemKind: (t) => options.itemKind[t.item_kind],
+        purchaseUse: (t) => purchaseUseText(t, options),
+        effects: (t) => effectsText(t, options),
+        productTypes: (t) => productTypesText(t, options),
+        linkKind: (kind) => options.linkKind[kind],
+        inactive: languageGB.fiscalOperations.operationType.detail.inactive,
+      });
+      downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${exportText.fileName}.csv`);
+    } catch {
+      toaster.error({ title: exportText.error });
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <ContainerGrid>
       <TableProvider
@@ -131,7 +179,27 @@ export default function TiposOperacaoList() {
         setPagination={handlePaginatedQuery}
         enableMultiRowSelection={false}
       >
-        <HeaderGrid header={<HeaderTable languageGB={languageGB} route={OPERATION_TYPES_ROUTE} readOnly />}>
+        <HeaderGrid
+          header={
+            <>
+              <HeaderTable languageGB={languageGB} route={OPERATION_TYPES_ROUTE} readOnly />
+              {FISCAL_PROTOTYPE && (
+                <>
+                  <GlossaryLink />
+                  <Button
+                    title={text.list.export.button}
+                    tooltip={text.list.export.hint}
+                    variant="secondary"
+                    type="button"
+                    onClick={exportTypes}
+                    loading={exporting}
+                    disabled={exporting || isLoading}
+                  />
+                </>
+              )}
+            </>
+          }
+        >
           <PageHeader title={text.list.pageTitle} description={text.list.pageSubtitle} />
         </HeaderGrid>
 

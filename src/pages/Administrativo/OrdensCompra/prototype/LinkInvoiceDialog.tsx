@@ -31,6 +31,7 @@ import { MaskedInput } from '@/components/Form/MaskedInput';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { Badge } from '@/components/ui/Badge';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 
@@ -273,7 +274,13 @@ export function LinkInvoiceDialog({ isOpen, onClose, order, onDone }: LinkInvoic
     <CustomDialog
       isOpen={isOpen}
       onClose={onClose}
-      title={text.dialogTitle}
+      // Alta fidelidade (onda F1 da fila fiscal, 02/12/2026): ~~parágrafo de explicação no corpo~~ → hint.
+      title={
+        <Flex as="span" align="center" gap="6px">
+          {text.dialogTitle}
+          <HintIcon label={text.description} size={14} />
+        </Flex>
+      }
       subtitle={`${proto.purchaseOrder.detailTitle} ${order.code} · ${order.provider.name}`}
       size="form"
       scrollableBody
@@ -295,9 +302,6 @@ export function LinkInvoiceDialog({ isOpen, onClose, order, onDone }: LinkInvoic
         </Flex>
       }
     >
-      <Text fontSize="sm" color="fg.muted" mb={4}>
-        {text.description}
-      </Text>
       <SimpleGrid columns={{ base: 1, md: 4 }} gap={4} mb={5}>
         <Input
           name="nf_number"

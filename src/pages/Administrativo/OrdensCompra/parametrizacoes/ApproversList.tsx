@@ -20,7 +20,10 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { ContainerGrid } from '@/components/ContainerGrid';
 import { ListToolbar } from '@/components/ui/ListToolbar';
+import { GlossaryLink } from '@/components/ui/GlossaryLink';
 import { PageHeader } from '@/components/ui/PageHeader';
+
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 
@@ -132,9 +135,13 @@ export default function ApproversList() {
     <ContainerGrid>
       <Flex mb={2} justify="space-between" align="flex-start" gap={4} wrap="wrap">
         <PageHeader title={text.listTitle} description={text.listSubtitle} count={visible.length} />
-        {can('request-authorizers_create') && (
-          <Button title={text.newButton} type="button" onClick={() => navigate(APPROVER_NEW_PATH)} />
-        )}
+        <Flex gap={4} align="center">
+          {/* Onda F1 da fila fiscal (02/12/2026): glossário "O que significa?" (ESP-07, aceite 4). */}
+          {FISCAL_PROTOTYPE && <GlossaryLink />}
+          {can('request-authorizers_create') && (
+            <Button title={text.newButton} type="button" onClick={() => navigate(APPROVER_NEW_PATH)} />
+          )}
+        </Flex>
       </Flex>
       <ListToolbar search={search} onSearch={setSearch} searchPlaceholder={text.searchPlaceholder} />
       <Box mt={3}>

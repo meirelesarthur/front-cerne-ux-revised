@@ -1,0 +1,201 @@
+# Kit fiscal, catálogos, registro de alterações, glossário e usuários por perfil (onda F1)
+
+Atualizado em 02/12/2026 · Status: feito (peças do kit, portáveis) + protótipo (não portar: flag, mocks, serviços e
+usuários de demonstração)
+
+Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1),
+[operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (exportar, glossário, modo leitura),
+[ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (busca de itens pelo tipo de
+produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md)
+
+> Fontes (fora deste repositório): Doc. 2 v1.6, §6.3 (C-01 a C-18), §6.4 (ESP-01, ESP-02, ESP-03, ESP-04, ESP-05,
+> ESP-07) e §7.3, §7.4, §7.9; Doc. 1 v1.6, §6.5 (UT-01 a UT-07). O texto deles não é repetido aqui.
+
+## Regras vigentes
+
+**Flag (02/12/2026, recomendação da fila aprovada para a F1)**
+
+- `FISCAL_PROTOTYPE` (`src/config/v2/fiscalPrototype.ts`) = `PURCHASE_ORDER_PROTOTYPE` e
+  `VITE_FISCAL_PROTOTYPE !== 'false'`. Liga junto com Suprimentos e desliga sozinha. Tudo o que as ondas fiscais criam ou
+  mudam nas telas fica atrás dela; sem ela, as telas ficam como antes da F1. Registrada no `CLAUDE.md` (não portar).
+
+**Peças do kit (ESP-01, regras 1 a 6; portáveis, em `src/components/ui/`)**
+
+- Cada peça tem um único comportamento; de uma tela para outra muda só o conteúdo (regra 1). Nenhuma tela cria versão
+  própria (aceite 2): quem precisar, usa estas.
+- **C-01 `ValueOrigin`:** só as etiquetas "Padrão do pacote", "Da Operação", "Do produto", "Da exceção", "Do documento"
+  e "Alterado por você"; com UF quando o valor vem de regra por UF; quem e quando na dica (regra 5).
+- **C-02 `FiscalCodeSelect`:** busca por código ou descrição; mostra só o que vale para o contexto (direção e destino no
+  CFOP, regime na situação tributária) e está em vigência; código sempre com descrição; nunca texto livre; código já
+  gravado fora de vigência continua legível e o campo diz por que trocar (ESP-02, regras 2 a 4).
+- **C-03 `ImpactPanel`:** o que a mudança afeta, com link para a lista, quem será avisado e "Notas já emitidas não
+  mudam."; sem nada afetado, uma linha só: "Sem documentos afetados" (Doc. 2, §7.6).
+- **C-04 `ChangeHistory`** (sobre o `EventTimeline`): por gravação, antes e depois de cada campo, autor, data e hora,
+  vigência ("Vale a partir de" ou "Passa a valer em") e motivo; só leitura (o histórico só se acrescenta).
+- **C-05 `ProportionalConfirmDialog`** (sobre o `CustomDialog`): simples para o reversível; reforçada (resumo + "Li o
+  resumo e quero continuar.") só em cancelar nota, inutilizar numeração, ativar produção, trocar regime ou ambiente do
+  emissor e apagar a classificação fiscal do produto (regra 4; `confirmationLevel`).
+- **C-07 = `HintIcon`** (já existia): ajuda em até 3 linhas, "o que é, quando usar, o que acontece se mudar" (regra 3).
+- **C-08 `GuidedEmptyState`:** lista de configuração vazia diz em uma linha o que guarda e oferece "Usar modelo" ou
+  "Criar a partir de modelo"; sem permissão, a ação fica desabilitada com o motivo na dica (ESP-05, regra 7).
+- **C-10 `CompletenessIndicator`:** "Pronto para nota" ou "Falta 1 informação" / "Faltam N informações", com o que falta
+  na dica.
+- **C-14 `AdvancedSection`:** recolhida por padrão, lembra a escolha (no navegador), avisa erro e valor alterado mesmo
+  recolhida (regra 6); o conteúdo continua montado.
+- **C-15 `EffectiveDateField`:** "Vale a partir de" com "Agora" (hoje) ou uma data; data passada é recusada no campo; a
+  dica diz que notas emitidas não mudam (ESP-04, regra 3).
+- **C-16 `BlockNotice`:** motivo, próximo passo e o botão para o caminho certo; nunca só um campo desabilitado (regra
+  2). Nasceu do `ParameterNotice`, que agora a usa.
+- As demais peças nascem no kit na onda que as usa: C-18 (F2), C-09 (F4), C-11 (F5), C-06 (F6), C-12 (F7), C-17 (F8),
+  C-13 (F10).
+
+**Catálogos fiscais oficiais (ESP-02; base)**
+
+- Uma fonte única de demonstração (`fiscalCatalogsDemo.ts`): CFOP, CST do ICMS (regime normal), CSOSN (Simples
+  Nacional), CST de PIS/COFINS e de IPI (por direção), origem, NCM e CEST do agro, finalidades da NF-e e UFs. O cliente
+  só consulta: não existe gravação de lista (aceite 5).
+- Regras puras em `src/utils/fiscalCodeRules.ts` (portável): vigência, contexto, recusa de texto livre
+  (`checkFiscalCode`) e direção e destino do CFOP pelo primeiro dígito (`cfopFacts`).
+
+**Tipos de produto aceitos (ESP-03, regras 3 e 4; aceites 1, 3, 5 e 6)**
+
+- Todo produto do catálogo de compra tem um tipo de produto fiscal; um produto só entra em Operação cujo tipo aceita o
+  tipo dele (`acceptsProductType`). Produto sem tipo fiscal não entra.
+- Na F1: a busca de itens da Ordem avulsa e da Cotação direta só traz os aceitos, com C-16 e atalho para a ficha do tipo
+  (detalhe no doc da Ordem). Os Tipos de operação seguem sem criar nem editar (aceite 1), com "Exportar" e as Operações
+  do cliente na ficha (aceite 5), e com "Compra para consumo" e "Compra de insumos" separados, cada um com a sua alçada
+  (aceite 6, já existia).
+
+**Registro de alterações (base da ESP-04)**
+
+- Toda gravação de configuração guarda área, registro, campo, antes, depois, autor, data e hora, vigência e motivo
+  (regra 1). Motivo obrigatório em parâmetro fiscal: Operação, emissor, mensagem, regra ou exceção, classificação fiscal
+  do produto (regra 2). Vigência padrão "agora", sem data passada (regra 3). Só acrescenta (regra 6).
+- Regras puras em `src/utils/changeLogRules.ts` (portável): `diffFields`, `reasonRequired`, `effectiveFromProblem`,
+  `validateChange`, `changeProblemMessage` (a mesma frase na tela e no simulador), `valueOn` (o valor numa data:
+  ESP-04, aceite 1) e `filterChangeLog`.
+- As telas passam a gravar e mostrar o histórico nas ondas seguintes (F2 em diante); a F1 entrega a base.
+
+**Glossário canônico (ESP-07)**
+
+- "O que significa?" (`GlossaryLink`, kit) abre um diálogo, sem rota, com os 12 termos da seção 7.9 do Doc. 2 e a
+  definição em uma frase, com busca (aceite 4). Fica nas listas de Operações e de Tipos de operação e nas quatro telas de
+  parametrização de compra.
+- Varredura dos textos das telas do protótipo (aceite 2): não há "Operação de compra" nem "Operação" para trabalho de
+  campo; o título de cada tela do protótipo é o nome do item de menu (aceite 3). "Natureza de Operação" só aparece no
+  item de menu de produção, que sai com o protótipo ligado (o aceite 1 completo é da F6).
+
+**Usuários de demonstração por perfil (base da ESP-05; não portar)**
+
+- Com a flag, o login de demonstração escolhe o perfil pelo e-mail (qualquer senha):
+  `responsavel.fiscal@cerne-demo.test` (Helena Prado, Responsável fiscal: tudo liberado),
+  `faturista@cerne-demo.test` (Caio Nunes, Faturista: consulta tudo e opera os documentos fiscais; não altera Operações,
+  regras fiscais nem emissores) e `contador@cerne-demo.test` (Sérgio Bastos, Contador: só ver, relatórios e arquivos).
+  Outro e-mail = o usuário de dev de sempre, com todas as permissões.
+- Quem só consulta abre a Operação em modo leitura, sem "Salvar" (critério geral 5).
+
+**Alta fidelidade (decisão do dono, 02/12/2026)**
+
+- Sobra da limpeza terminada na F1: ficha do Tipo (subtítulo de regra → etiqueta "Padrão Cerne" com hint), hint de
+  "Vínculos" sem "só informativo", subtítulo da lista de Tipos sem "Só consulta", e o parágrafo de regra dos diálogos
+  "Vincular nota fiscal" e "Conferência física" virou hint. A frase de "Dados fiscais" já tinha saído do código e dos 3
+  idiomas; o doc de Operações foi corrigido (regra riscada).
+
+### Premissas revisáveis (decisões abertas assumidas na F1)
+
+| Código | Premissa | Onde mexe se mudar |
+|---|---|---|
+| PF1-1 | A exportação dos Tipos de operação é um CSV com `;` e BOM (abre direto no Excel em português), gerado no navegador a partir da lista inteira | `operationTypesExport.ts` |
+| PF1-2 | Perfis de demonstração pelo catálogo de permissões: Contador = sufixos de leitura (`_view`, `_report`, `_danfe`, `_xml`, `_export`, `_get`); Faturista = leitura + documentos fiscais (`nfe_`, `nfse_`, `cte_`, `mdfe_`, `dfe_`, `invoices_`, `invoicedocument_`); Responsável fiscal = tudo. O mapa tarefa → permissões de verdade é da UT-05 (F10) | `dev-demo-profiles.ts` |
+| PF1-3 | Produto sem tipo de produto fiscal não entra em Operação nenhuma; item com nome fora do catálogo (texto livre de antes) passa no simulador | `acceptsProductType`, `purchaseOrdersDemo.ts` |
+| PF1-4 | Tipo de produto dos itens de demonstração: defensivos, fertilizantes e sementes = insumo; combustível, lubrificantes, peças e material de escritório = uso e consumo | `purchaseOrdersDemo.ts` (`DEMO_PRODUCTS`) |
+| PF1-5 | O atalho "Ver tipo de operação" da mensagem de bloqueio abre a ficha em outra aba, para não perder a ordem ou a cotação em digitação | `OperationProductField.tsx` |
+| PF1-6 | O glossário mostra termo e definição; a coluna "Nunca usar" da tabela 7.9 fica só nos docs | `languageFiscalKit.ts` (3 idiomas) |
+| PF1-7 | Sem a central de configurações (D-14), "O que significa?" fica no cabeçalho de cada tela fiscal e de parametrização | telas citadas acima |
+| PF1-8 | A ficha do Tipo antecipa só a etiqueta "Vale para: Padrão Cerne" (§7.3); o resto da ESP-06 segue fora da fila | `TipoOperacaoFicha.tsx` |
+| PF1-9 | Vigências dos códigos são de demonstração (desde 01/01/2003); o CFOP 5929 aparece vencido em 31/12/2025 só para mostrar a ESP-02, regra 2; os dois CEST precisam ser conferidos na carga real | `fiscalCatalogsDemo.ts` |
+| PF1-10 | O seletor de código (C-02) é composto sobre o `SelectCombobox` do formulário (contorno 1px e foco azul, herdados); o ajuste ao campo do DS (1,5px, foco verde) vale para todos os usos do combobox, fora desta onda | `SelectCombobox.tsx` |
+
+## O que mudou
+
+**Flag:** `src/config/v2/fiscalPrototype.ts` (novo); `CLAUDE.md` (uma frase em "Infraestrutura só de desenvolvimento").
+
+**Kit (`src/components/ui/`, novos):** `ValueOrigin.tsx` (C-01), `FiscalCodeSelect.tsx` (C-02), `ImpactPanel.tsx` (C-03),
+`ChangeHistory.tsx` (C-04), `ProportionalConfirmDialog.tsx` (C-05), `GuidedEmptyState.tsx` (C-08),
+`CompletenessIndicator.tsx` (C-10), `AdvancedSection.tsx` (C-14), `EffectiveDateField.tsx` (C-15), `BlockNotice.tsx`
+(C-16), `GlossaryLink.tsx` (ESP-07) e `fiscalKit.ts` (regras puras das peças). `HintIcon.tsx` (C-07): só o comentário.
+Compõem `Badge`, `EventTimeline`, `CustomDialog`, `Checkbox`, `SegmentedControl`, `ListToolbar`, `Icon`, `Tooltip`,
+`SelectCombobox` e `Input`. `SelectCombobox.tsx` ganhou `onInputValueChange` (opcional, aditivo).
+
+**Regras puras (portáveis):** `src/utils/fiscalCodeRules.ts`, `src/utils/changeLogRules.ts`; em
+`CadastrosBase/OperacoesFiscais/`: `acceptsProductType`, `productsForOperationType`, `hiddenProductsMatching`
+(`operationRules.ts`), `operationTypesExport.ts`, `productFilterText.ts`.
+
+**Serviços do protótipo (não portar):** `src/pages/Fiscal/prototype/fiscalCatalogService.ts` (catálogos e produtos) e
+`changeLogService.ts` (histórico).
+
+**Simulador (não portar):** `src/mocks/dev-api/handlers/fiscalCatalogsDemo.ts` (`GET /prototype/fiscal-catalogs/:kind`,
+`GET /prototype/purchase-products`) e `changeLogDemo.ts` (`GET`/`POST /prototype/change-log`, com histórico inicial da
+"Compra de defensivos", uma vigência futura na "Venda de soja" e uma alçada; `recordDemoChange` para os outros mocks),
+registrados em `src/mocks/dev-api/index.ts` atrás da flag. Produtos com tipo fiscal em `purchaseOrdersDemo.ts`;
+`demoOperationTypeRule` e `accepted_product_types` em `fiscalOperationsDemo.ts`.
+
+**Usuários por perfil (não portar):** `src/services/v2/Auth/dev-demo-profiles.ts` (novo), `dev-auth-bypass.ts` (o
+e-mail escolhe o perfil; o perfil fica guardado com a sessão e sai no logout), `auth-service.ts` (passa o e-mail).
+
+**Textos:** módulo novo `fiscalKit` (`languageFiscalKit.ts` nos 3 idiomas, tipo `module-fiscal-kit`, registrado nos 3
+índices e em `@types/language/index.d.ts`); `fiscalOperations` ganhou `operationType.list.export`,
+`detail.platformDefault`/`platformDefaultHint` e `productFilter` (~~`detail.readOnlyNote`~~ saiu).
+
+**Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
+Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
+diálogos "Vincular nota fiscal" e "Conferência física" (hint).
+
+## Como validar
+
+1. `yarn dev` com `VITE_DEV_MOCKS=true` (as duas flags ligam juntas). Cadastros Base › Fiscais › Tipos de operação:
+   "O que significa?" e "Exportar" no cabeçalho; roteiro em
+   [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (passo 7a).
+2. Nova ordem avulsa e Nova cotação: roteiro em
+   [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) e
+   [cotacao-de-compra.md](cotacao-de-compra.md).
+3. Sair e entrar com `contador@cerne-demo.test` (qualquer senha): Operações sem "Novo"; a Operação abre em leitura.
+   Entrar com outro e-mail volta ao usuário de dev.
+4. Simulador (console do navegador, com a página aberta): `GET /prototype/fiscal-catalogs/cfop` traz 60 códigos;
+   `GET /prototype/change-log?record_uuid=demo-op-002` traz 2 gravações; `POST /prototype/change-log` de Operação sem
+   motivo devolve 422 "Informe o motivo da alteração."; com vigência passada, "Escolha hoje ou uma data futura.".
+5. Com `VITE_FISCAL_PROTOTYPE=false` (e Suprimentos ligado): sem exportar, sem glossário, item da Ordem e da Cotação em
+   texto livre, Operação abrindo só com `natop_edit`, login de demonstração sem perfis, e as rotas
+   `/prototype/fiscal-catalogs` e `/prototype/change-log` fora do simulador.
+6. Testes: `npx vitest run src/utils/fiscalCodeRules.test.ts src/utils/changeLogRules.test.ts src/components/ui
+   src/pages/CadastrosBase/OperacoesFiscais src/services/v2/Auth` (`fiscalKitPieces.test.tsx` prova os estados das
+   peças) e `npx tsc --noEmit -p .`.
+
+Conferido no navegador em 02/12/2026 (flag ligada): glossário e exportação dos Tipos, ficha com "Padrão Cerne", busca
+de itens na Ordem e na Cotação (filtro, aviso, recusa e o 422 do simulador com a mesma frase), Contador em leitura,
+glossário no Fluxo de compra, hint do "Vincular nota fiscal", catálogos e registro de alterações pelo simulador. A
+flag desligada foi conferida só pelo código (o servidor de revisão roda com ela ligada).
+
+## A fazer
+
+- [ ] **Front (F2 em diante):** usar as peças nas telas de cada onda — C-03, C-04 e C-15 ao salvar parâmetro fiscal
+  (F2: categorias e centros; F4: produto e emissor; F5: Operação, mensagem e exceção), C-02 nos campos de código (F4,
+  F5), C-10 nas listas (F4, F5), C-14 na tributação (F5), C-05 nas ações críticas (F4, F6), C-08 nas listas de
+  configuração vazias.
+- [ ] **Front (F5):** a Operação ganha detalhe em leitura com "Editar" (hoje o modo leitura é o formulário desabilitado,
+  com "Cancelar").
+- [ ] **Front (F6):** varredura completa dos textos (ESP-07, aceite 1) e o seletor de NF-e lendo a mesma fonte.
+- [ ] **Backend:** catálogos fiscais (carga do CFOP pelo script do ERP, manutenção na Administração da plataforma),
+  tipos de produto fiscal no produto, recusa do produto fora do tipo na API, auditoria exposta com motivo e vigência
+  (ESP-04, regra 10).
+- [ ] **Produto (UT-05, F10):** mapa tarefa → permissões dos perfis-modelo (os de demonstração são provisórios, PF1-2).
+- [ ] **Especialista fiscal:** conferir os CEST e as descrições resumidas; a lista inicial de tipos de produto aceitos.
+
+**Pendências de decisão:** as premissas PF1-1 a PF1-10 acima (revisáveis); D-14 (lugar do glossário numa central de
+configurações).
+
+## Registro de edições
+
+| Data | Commit | O que mudou |
+|---|---|---|
+| 02/12/2026 | (commit da onda F1 fiscal) | Doc novo: flag `FISCAL_PROTOTYPE`, peças C-01 a C-16 do kit (as da F1), catálogos fiscais de demonstração, registro de alterações, glossário "O que significa?", usuários de demonstração por perfil, fim da limpeza de alta fidelidade e premissas PF1-1 a PF1-10 |

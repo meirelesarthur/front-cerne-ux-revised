@@ -33,6 +33,8 @@ import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useRequest } from '@/hooks/useRequest';
@@ -218,7 +220,15 @@ export default function CreateOrUpdateOperacao() {
 
   return (
     <FormContainer
-      title={isEditing ? form.title.edit : form.title.create}
+      // Onda F1 da fila fiscal (02/12/2026): quem só consulta (ex.: Contador) abre em modo leitura — o título é
+      // o nome da Operação, sem "Editar" nem "Salvar" (critério geral 5). Sem a flag, como antes.
+      title={
+        isEditing
+          ? FISCAL_PROTOTYPE && !canSave
+            ? (detailQuery.data?.name ?? text.singularLabel)
+            : form.title.edit
+          : form.title.create
+      }
       footer={
         <>
           <Button

@@ -77,6 +77,7 @@ com Autorizadores de 02/12/2026, `adm-sup-apr` — Aprovadores; com o protótipo
 `/cadastros-base/natureza-operacao*` e `/cadastros-base/operacoes-fiscais*` redirecionam e as Operações
 (`src/pages/CadastrosBase/OperacoesFiscais/**`) ficam em `/cadastros-base/operacoes`.
 Só liga com os dados fictícios; não portar enquanto a API não existir (o `StepTrack` do kit é portável).
+**Protótipo fiscal** (fila F1 a F10, 02/12/2026): a flag `FISCAL_PROTOTYPE` (`src/config/v2/fiscalPrototype.ts`) só liga com `PURCHASE_ORDER_PROTOTYPE`, desliga sozinha com `VITE_FISCAL_PROTOTYPE=false` e guarda tudo o que as ondas fiscais criam ou mudam (não portar; as peças fiscais do kit, em `docs/ux/funcionalidades/kit-fiscal.md`, são portáveis).
 Só existem em `yarn dev` (`import.meta.env.DEV`) e saem do bundle no `vite build` — **exceto** no deploy de revisão deste repo:
 `.env.production` liga `VITE_DEMO_MODE=true` (demo sem backend, login aberto, dados fictícios; decisão do dono em 25/11/2026).
 No front oficial, não porte `.env.production` nem `demoMode.ts`. Flags (`.env`, nunca versionado): `VITE_DEV_AUTH_BYPASS`, `VITE_DEV_MOCKS`, `VITE_DEV_MOCKS_API_FIRST`, `VITE_DEV_MOCKS_SYNTHETIC`. Detalhes em `docs/ux/README.md`.
