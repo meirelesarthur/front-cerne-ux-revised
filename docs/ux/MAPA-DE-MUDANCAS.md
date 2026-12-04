@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `0991934` · 1532 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `d48b5d1` · 1541 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -11,13 +11,13 @@
 | `src/pages/Operacional` | 5 | 200 | 1 |
 | `src/pages/Administrativo` | 93 | 97 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
-| `src/constants` | 63 | 57 | 0 |
-| `src/components/ui` | 73 | 3 | 0 |
+| `src/constants` | 63 | 60 | 0 |
+| `src/components/ui` | 74 | 3 | 0 |
 | `src/pages/Fiscal` | 42 | 34 | 0 |
 | `src/utils` | 64 | 2 | 0 |
-| `src/mocks` | 56 | 0 | 0 |
+| `src/mocks` | 59 | 0 | 0 |
 | `docs/ux` | 50 | 0 | 0 |
-| `src/@types` | 22 | 24 | 0 |
+| `src/@types` | 22 | 26 | 0 |
 | `src/pages/Financeiro` | 7 | 27 | 0 |
 | `src/pages/Public` | 9 | 6 | 0 |
 | `scripts/dev-db` | 13 | 0 | 0 |
@@ -119,6 +119,7 @@
 - `src/components/ui/EnvironmentBanner.tsx`
 - `src/components/ui/ErrorStatusPage.tsx`
 - `src/components/ui/EventTimeline.tsx`
+- `src/components/ui/FieldNote.tsx`
 - `src/components/ui/FiscalCodeSelect.tsx`
 - `src/components/ui/FormSurface.tsx`
 - `src/components/ui/GiaTierCard.tsx`
@@ -283,6 +284,9 @@
 - `src/mocks/dev-api/handlers/payablesDemo.ts`
 - `src/mocks/dev-api/handlers/productFiscalDemo.test.ts`
 - `src/mocks/dev-api/handlers/productFiscalDemo.ts`
+- `src/mocks/dev-api/handlers/productGroupsDemo.test.ts`
+- `src/mocks/dev-api/handlers/productGroupsDemo.ts`
+- `src/mocks/dev-api/handlers/productGroupsDemoStore.ts`
 - `src/mocks/dev-api/handlers/purchaseOrdersDemo.ts`
 - `src/mocks/dev-api/handlers/purchaseParametersDemo.test.ts`
 - `src/mocks/dev-api/handlers/purchaseParametersDemo.ts`
@@ -721,6 +725,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `ConfidenceMeter` | `src/components/ui/ConfidenceMeter.tsx` | Medidor de confiança (0–100) por FAIXA: alta ≥90 (verde), média 60–89 (âmbar), baixa <60 | 1 |
 | `DashedActionButton` | `src/components/ui/DashedActionButton.tsx` | Ação secundária em contorno tracejado, com seta à direita (ex.: "Copiar resumo da proposta →"), | 1 |
 | `ErrorStatusPage` | `src/components/ui/ErrorStatusPage.tsx` | Tela cheia de ERRO por status HTTP (design "404" do Figma GB-CERNE, nó 54212:6543): barra com | 1 |
+| `FieldNote` | `src/components/ui/FieldNote.tsx` | Nota de campo (nota de entrada, 04/12/2026; pedido do dono: o destino do item empurrava o campo "Armazém" uma linha | 1 |
 | `GiaTierCard` | `src/components/ui/GiaTierCard.tsx` | Cartão de um nível da GIA (assistente de IA): nome do nível e plano onde vem, métricas (janela de | 1 |
 | `ItemConference` | `src/components/ui/ItemConference.tsx` | C-12 — Conferência item a item (ESP-01; onda F7a da fila fiscal, 03/12/2026). Casa o documento (a nota) com a | 1 |
 | `MatchCandidateCard` | `src/components/ui/MatchCandidateCard.tsx` | Cartão de candidato de conciliação: título + subtítulo, MOTIVOS do casamento (✓ atendido, | 1 |
@@ -1282,3 +1287,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - e569958 feat(dev-api): dados ficticios realistas no mock sintetico
 - a367faf feat(fiscal): dfe recebidas sem ct-e e com filtro por emissor
 - 0991934 feat(fiscal): tipos de operacao com modelos do padrao cerne
+- d48b5d1 feat(fiscal): aplica as respostas das presuncoes e o tipo de produto pelo grupo
