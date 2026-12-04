@@ -5,12 +5,17 @@
 // existe. Caminhos próprios, que não colidem com `/operations` (operação agrícola) nem com a natureza de
 // operação de hoje.
 //
-// Decisões do dono de 02/12/2026: os Tipos de operação são uma lista FIXA da plataforma (só consulta: sem
-// criar, editar nem excluir); a Operação é a natureza de operação evoluída (na API, a MESMA tabela, D-15),
-// nasce de um modelo e ganha "Categoria financeira padrão" e "Exige ordem de compra na entrada".
+// Decisões do dono de 02/12/2026: ~~os Tipos de operação são uma lista FIXA da plataforma (só consulta)~~ (vale só
+// sem `FISCAL_PROTOTYPE`); a Operação é a natureza de operação evoluída (na API, a MESMA tabela, D-15), nasce de um
+// modelo e ganha "Categoria financeira padrão" e "Exige ordem de compra na entrada".
+// Decisão do dono de 04/12/2026 (com `FISCAL_PROTOTYPE`): os Tipos de operação nascem de MODELOS do Padrão Cerne, com
+// versão. A empresa edita (o tipo vira "Personalizado"), copia um modelo ou cria em branco ("Próprio"), e é avisada
+// quando o modelo ganha versão nova ("Usar o modelo"). Regra pura em `src/utils/operationTypeModels.ts`.
 // -----------------------------------------------------------------------------
 
 import api from '@/services/api';
+
+import type { OperationTypeModel, OperationTypeOrigin, OperationTypeValues } from '@/utils/operationTypeModels';
 
 import type { Response, ResponsePagination } from '@/@types/response-api';
 
@@ -29,7 +34,7 @@ export const OPERATIONS_ROUTE = '/cadastros-base/operacoes';
 export const LEGACY_OPERATIONS_ROUTE = '/cadastros-base/operacoes-fiscais';
 /** Cadastro de produção "Natureza de Operação": com o protótipo, redireciona para as Operações. */
 export const NATURE_OPERATION_ROUTE = '/cadastros-base/natureza-operacao';
-/** Lista fixa (só consulta) e ficha `/:uuid`; ~~`/novo`~~ redireciona para a lista (02/12/2026). */
+/** Lista e ficha `/:uuid`; `/novo` cria com `FISCAL_PROTOTYPE` (04/12/2026) e, sem a flag, redireciona para a lista. */
 export const OPERATION_TYPES_ROUTE = '/cadastros-base/tipos-de-operacao';
 
 export const OPERATION_TYPES_PATH = '/prototype/operation-types';
@@ -39,6 +44,7 @@ export const operationTypeQueryKey = {
   list: 'prototype-operation-types-list',
   detail: 'prototype-operation-types-detail',
   options: 'prototype-operation-types-options',
+  models: 'prototype-operation-types-models',
 } as const;
 
 export const operationQueryKey = {
@@ -56,8 +62,8 @@ export interface OperationTypeLinkView {
 }
 
 /**
- * Item da lista FIXA de Tipos de operação (decisão do dono de 02/12/2026: só consulta). Os uuids
- * `demo-ot-001…007` continuam os mesmos (as Alçadas os usam).
+ * Tipo de operação: com `FISCAL_PROTOTYPE`, com origem e modelo (04/12/2026); sem a flag, a lista fixa de 02/12. Os
+ * uuids `demo-ot-001…007` continuam os mesmos (as Alçadas os usam).
  */
 export interface OperationTypeItem extends OperationTypeRule {
   uuid: string;
@@ -68,6 +74,30 @@ export interface OperationTypeItem extends OperationTypeRule {
   /** As operações do cliente ligadas ao tipo (ficha; ESP-03, aceite 5). */
   operations?: { uuid: string; name: string; is_enabled: boolean }[];
   links?: OperationTypeLinkView[];
+  // ---- 04/12/2026 (com `FISCAL_PROTOTYPE`): modelos do Padrão Cerne e tipos da empresa ----
+  /** "Padrão Cerne", "Personalizado" ou "Próprio". Ausente sem a flag fiscal (lista fixa de 02/12). */
+  origin?: OperationTypeOrigin;
+  /** O modelo de origem na versão atual (`null` = "Próprio"). */
+  template?: OperationTypeModel | null;
+  /** Versão do modelo com que o tipo está alinhado. */
+  template_version?: number | null;
+  /** Personalizado com versão nova do modelo: aviso "Modelo atualizado". */
+  model_update_pending?: boolean;
+  /** Criado pela empresa e sem uso: pode excluir. */
+  can_delete?: boolean;
+}
+
+/** Filtros da lista de tipos (04/12/2026): busca, origem e "só com modelo atualizado". */
+export interface OperationTypeFilter extends SearchFilter {
+  origin?: OperationTypeOrigin;
+  updates?: '1';
+}
+
+/** O que a ficha grava ao criar ou editar (com `template_uuid` só na criação a partir de um modelo). */
+export interface OperationTypePayload extends OperationTypeValues {
+  template_uuid?: string | null;
+  reason?: string | null;
+  effective_from?: string;
 }
 
 /** Opção do seletor de tipo: traz a regra para o resumo "O que esta operação faz" e para as Alçadas. */
@@ -120,7 +150,7 @@ interface ListEnvelope<T> {
 
 type ListParams = { page?: number; per_page?: number } & SearchFilter;
 
-// ---- Tipos de operação (lista fixa, só leitura) --------------------------------
+// ---- Tipos de operação (leitura; criar, editar, usar o modelo e excluir só com `FISCAL_PROTOTYPE`) ----
 
 export async function listOperationTypes(params: ListParams): Promise<ResponsePagination<OperationTypeItem[]>> {
   const { data } = await api.V2.get<ListEnvelope<OperationTypeItem>>(OPERATION_TYPES_PATH, {
@@ -138,6 +168,51 @@ export async function listOperationTypeOptions(): Promise<OperationTypeOption[]>
 
 export async function getOperationType(uuid: string) {
   const { data } = await api.V2.get<Response<OperationTypeItem>>(`${OPERATION_TYPES_PATH}/${uuid}`);
+  return data;
+}
+
+// ---- 04/12/2026 (com `FISCAL_PROTOTYPE`): modelos, criar, editar, usar o modelo e excluir ------------------
+
+export async function listOperationTypesFiltered(
+  params: ListParams & OperationTypeFilter
+): Promise<ResponsePagination<OperationTypeItem[]>> {
+  const { data } = await api.V2.get<ListEnvelope<OperationTypeItem>>(OPERATION_TYPES_PATH, {
+    page: params.page,
+    per_page: params.per_page,
+    search: params.search || undefined,
+    origin: params.origin || undefined,
+    updates: params.updates || undefined,
+  });
+  return toGridResponse(data);
+}
+
+/** Os modelos do Padrão Cerne na versão atual ("Novo tipo" a partir de um modelo). */
+export async function listOperationTypeModels(): Promise<OperationTypeModel[]> {
+  const { data } = await api.V2.get<Response<OperationTypeModel[]>>(`${OPERATION_TYPES_PATH}/models`);
+  return data.data ?? [];
+}
+
+export async function createOperationType(payload: OperationTypePayload): Promise<OperationTypeItem> {
+  const { data } = await api.V2.post<Response<OperationTypeItem>>(OPERATION_TYPES_PATH, payload);
+  return data.data;
+}
+
+export async function updateOperationType(uuid: string, payload: OperationTypePayload): Promise<OperationTypeItem> {
+  const { data } = await api.V2.put<Response<OperationTypeItem>>(`${OPERATION_TYPES_PATH}/${uuid}`, payload);
+  return data.data;
+}
+
+/** "Usar o modelo": a regra do modelo (versão atual) entra no tipo; nome e descrição ficam. */
+export async function adoptOperationTypeModel(
+  uuid: string,
+  input: { reason: string | null; effective_from: string }
+): Promise<OperationTypeItem> {
+  const { data } = await api.V2.post<Response<OperationTypeItem>>(`${OPERATION_TYPES_PATH}/${uuid}/use-model`, input);
+  return data.data;
+}
+
+export async function deleteOperationType(uuid: string) {
+  const { data } = await api.V2.delete(`${OPERATION_TYPES_PATH}/${uuid}`);
   return data;
 }
 

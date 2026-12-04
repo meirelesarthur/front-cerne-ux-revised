@@ -7,6 +7,7 @@ import type { ModuleGovernance } from '@/@types/language/module-governance';
 export const languageGovernance: ModuleGovernance = {
   areas: {
     operation: 'Operation',
+    operation_type: 'Operation type',
     issuer: 'Issuer',
     note_message: 'Invoice message',
     tax_rule: 'Tax rule or exception',

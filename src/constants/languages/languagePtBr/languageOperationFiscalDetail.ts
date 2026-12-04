@@ -63,7 +63,7 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     name: 'Único no cliente. É o nome que a pessoa escolhe na nota e na ordem de compra.',
     template: 'O modelo do Padrão Cerne de onde a Operação nasceu. Use "Comparar com o modelo" para ver o que mudou.',
     origin: 'Modelo: igual ao padrão. Cópia renomeada: nasceu do modelo com outro nome. Própria: sem modelo.',
-    operationType: 'Lista fixa da plataforma. Define a direção, os efeitos e os produtos aceitos.',
+    operationType: 'Define a direção, os efeitos e os produtos aceitos. Vem de um modelo do Padrão Cerne ou foi cadastrado pela empresa.',
     finality: 'Normal na maioria das notas; devolução quando a nota devolve mercadoria.',
     cfop: 'Só os códigos da direção da Operação e do destino do campo. Ao escolher um, os campos vazios recebem o par.',
     exportEnabled: 'Ligue quando esta Operação também for usada para vender ao exterior.',

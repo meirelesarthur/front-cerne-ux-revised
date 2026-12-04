@@ -24,6 +24,7 @@
 /** Onde a alteração foi feita (área do histórico geral). */
 export type ChangeArea =
   | 'operation'
+  | 'operation_type'
   | 'issuer'
   | 'note_message'
   | 'tax_rule'
@@ -38,6 +39,7 @@ export type ChangeArea =
 /** Parâmetros fiscais: o motivo é obrigatório (ESP-04, regra 2). */
 export const FISCAL_PARAMETER_AREAS: readonly ChangeArea[] = [
   'operation',
+  'operation_type',
   'issuer',
   'note_message',
   'tax_rule',
@@ -212,6 +214,7 @@ export function filterChangeLog(entries: ChangeLogEntry[], filter: ChangeLogFilt
  */
 export const AREA_EDIT_PERMISSION: Record<ChangeArea, string> = {
   operation: 'natop_edit',
+  operation_type: 'natop_edit',
   issuer: 'issue_edit',
   note_message: 'additional-info_edit',
   tax_rule: 'tax-rules_edit',

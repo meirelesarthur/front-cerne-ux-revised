@@ -63,7 +63,7 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     name: 'Unique for the customer. It is the name people choose on the invoice and the purchase order.',
     template: 'The Cerne default template the Operation came from. Use "Compare with template" to see what changed.',
     origin: 'Template: same as the default. Renamed copy: created from the template with another name. Own: no template.',
-    operationType: 'Fixed platform list. It sets the direction, the effects and the accepted products.',
+    operationType: 'Sets the direction, the effects and the accepted products. It comes from a Cerne default template or was created by the company.',
     finality: 'Normal for most invoices; return when the invoice returns goods.',
     cfop: "Only codes for the Operation's direction and the field's destination. When you choose one, empty fields get the matching code.",
     exportEnabled: 'Turn on when this Operation is also used to sell abroad.',

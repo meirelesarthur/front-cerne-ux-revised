@@ -11,6 +11,7 @@
 
 export type GovernanceChangeArea =
   | 'operation'
+  | 'operation_type'
   | 'issuer'
   | 'note_message'
   | 'tax_rule'

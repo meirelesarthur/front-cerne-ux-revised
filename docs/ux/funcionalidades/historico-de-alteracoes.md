@@ -1,6 +1,6 @@
 # Histórico de alterações (visão geral, restaurar e segunda checagem)
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar)
+Atualizado em 04/12/2026 · Status: protótipo (não portar)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10),
 [kit-fiscal.md](kit-fiscal.md) (C-03, C-04, C-15 e `ChangeSaveDialog`),
@@ -34,7 +34,9 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
   histórico); o item "Histórico de alterações" (`adm-sis-his`) usa essa permissão. Nenhuma permissão nova.
 - **PF10-2 (produto):** no protótipo, só o "Salvar", "Ativar" e "Desativar" da Operação e o restaurar pelo histórico
   passam pela fila da segunda checagem. "Restaurar o padrão" e "Desativar cópias parecidas" gravam direto. Emissor,
-  mensagem, exceção e classificação do produto gravam direto (a regra 7 vale para eles na API).
+  mensagem, exceção e classificação do produto gravam direto (a regra 7 vale para eles na API). Desde 04/12/2026, o
+  Tipo de operação (área "Tipo de operação", nova) também grava direto (premissa PT-4 em
+  [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)) e, na visão geral, abre a ficha do tipo.
 - **PF10-3 (produto):** ligar ou desligar a segunda checagem pede `config_edit`; sem ela, o interruptor aparece
   desligado para mexer, com a explicação na dica.
 
@@ -130,3 +132,4 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
 |---|---|---|
 | 03/12/2026 | (commit da onda F10 fiscal) | Doc criado: histórico geral (T-21) com filtros, comparar, restaurar e exportar; segunda checagem opcional (D-08 a) com a fila "Aguardando aprovação"; premissas PF10-1 a PF10-3 |
 | 03/12/2026 | (commit da rodada final fiscal) | Fila "Aguardando aprovação" com larguras mínimas menores (`ChangeHistoryPage.tsx`): "Aprovar" e "Recusar" sem rolar a tabela em 1366 px; recusa da autora e "Recusar" conferidos no navegador |
+| 04/12/2026 | (commit dos modelos dos tipos) | Área nova "Tipo de operação" (`operation_type`): editar e "Usar o modelo" dos Tipos de operação entram no histórico; grava direto, sem a segunda checagem (PT-4); na visão geral, abre a ficha do tipo |

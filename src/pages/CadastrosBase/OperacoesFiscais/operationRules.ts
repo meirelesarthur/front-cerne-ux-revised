@@ -4,6 +4,7 @@
 //
 // Decisões do dono de 02/12/2026 (convergência Suprimentos × fiscal, ESP-03, ESP-08, ESP-22, D-15):
 //   - Tipos de operação = LISTA FIXA da plataforma, só consulta (o cliente não cria, não edita, não exclui);
+//     com `FISCAL_PROTOTYPE`, substituída em 04/12/2026 pelos modelos do Padrão Cerne (`utils/operationTypeModels.ts`);
 //   - efeitos: só "Gera financeiro" e "Movimenta estoque" (~~"Gera fiscal" e "Gera contábil"~~ saíram:
 //     campos sem efeito, Q-21/D-04);
 //   - ~~"Finalidade"~~ vira "Uso da compra" (consumo, insumo, revenda, imobilizado, serviço, frete,

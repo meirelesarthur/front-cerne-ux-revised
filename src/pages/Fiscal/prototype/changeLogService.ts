@@ -109,6 +109,8 @@ export function changeRecordPath(area: ChangeArea, recordUuid: string): string {
   switch (area) {
     case 'operation':
       return `/cadastros-base/operacoes/${id}`;
+    case 'operation_type':
+      return `/cadastros-base/tipos-de-operacao/${id}`;
     case 'issuer':
       return `/cadastros-base/emissores/${id}`;
     case 'note_message':
