@@ -4,7 +4,7 @@
 import type { ModuleReceivedDocuments } from '@/@types/language/module-received-documents';
 
 export const languageReceivedDocuments: ModuleReceivedDocuments = {
-  kinds: { nfe: 'NF-e', cte: 'CT-e', nfse: 'NFS-e' },
+  kinds: { nfe: 'NF-e', nfse: 'NFS-e' },
   numberSeries: '{kind} {number} · Series {series}',
   numberOnly: '{kind} {number}',
   manifestStates: {
@@ -26,7 +26,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
 
   list: {
     pageTitle: 'Received documents',
-    pageSubtitle: 'NF-e, CT-e and NFS-e issued to your farms.',
+    pageSubtitle: 'NF-e and NFS-e issued to your farms.',
     captureLast: 'Last capture on {date}',
     captureFailed: 'Capture failed on {date}. Next attempt on {next}.',
     captureHint: "Documents issued to the farms' tax ID and registration arrive in this list on their own.",
@@ -41,12 +41,16 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     },
     kindLabel: 'Document type',
     kindAll: 'All',
+    issuerLabel: 'Issuer',
+    issuerAll: 'All issuers',
+    issuerIe: 'SR {ie}',
     searchPlaceholder: 'Search by number, supplier or access key',
     saveFilter: 'Save filter',
     deleteFilter: 'Delete filter',
     columns: {
       document: 'Document',
       supplier: 'Supplier',
+      issuer: 'Issuer',
       value: 'Amount',
       manifest: 'Acknowledgment',
       launch: 'Entry',
@@ -55,7 +59,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     orderSuggested: 'Suggested',
     orderLinked: 'Linked',
     orderAwaiting: 'In approval',
-    manifestNotApplicable: 'CT-e and NFS-e are not acknowledged.',
+    manifestNotApplicable: 'NFS-e is not acknowledged.',
     selectRow: 'Select {document}',
     selectPage: 'Select the NF-e on this page',
     selectedOne: '1 selected',
@@ -156,7 +160,8 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     errors: {
       file: 'Choose the XML file.',
       type: 'Upload an .xml file.',
-      invalid: 'The file is not an NF-e, CT-e or NFS-e XML.',
+      invalid: 'The file is not an NF-e or NFS-e XML.',
+      cte: 'Received CT-e stays in Tax Management › e-Freight (CT-e) › Acknowledge CT-e.',
       duplicate: 'This document is already in the list: {document} from {supplier}.',
     },
   },

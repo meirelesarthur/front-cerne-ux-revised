@@ -49,7 +49,7 @@ export function LaunchStateTag({ state, text }: { state: LaunchState; text: Modu
   return <StatusTag size="sm" label={text.launchStates[state]} color={LAUNCH_STATE_COLOR[state]} />;
 }
 
-/** Manifestação do documento; CT-e e NFS-e não recebem (traço com a dica). */
+/** Manifestação do documento; a NFS-e não recebe (traço com a dica). */
 export function ManifestCell({ state, text }: { state: ManifestState | null; text: ModuleReceivedDocuments }) {
   if (state === null) {
     return (

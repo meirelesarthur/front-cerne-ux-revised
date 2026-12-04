@@ -216,7 +216,7 @@ novo no menu.
   documento lançado); `productFiscalDemo.ts` (`demoCreatedProducts`: o produto cadastrado pelo XML entra na nota).
   Documentos: 5612 (diesel e óleo, casa com a 0031, memória), 5640 (diesel 3,51% acima da 0031), 30118 (ureia sem
   memória, sugere pela descrição; 0012-2), 30131 (a segunda nota da ureia), 77452 (NPK 24 t para saldo de 20 t na
-  0012), 9921 (Operação que exige ordem, sem ordem), 77310 (lançada na 0012), CT-e 1185 (frete, despesa direta), NFS-e
+  0012), 9921 (Operação que exige ordem, sem ordem), 77310 (lançada na 0012), NFS-e 1185 (frete municipal, despesa direta; era CT-e até 04/12/2026), NFS-e
   418 (serviços da 0024) e 77501 (adjuvante com 2 de bonificação, 0030).
 - **Textos:** módulo `receivedDocuments` (o mesmo de [documentos-recebidos.md](documentos-recebidos.md)), parte
   `entry`, com singular e plural ("1 item entra no estoque", "N itens entram…"; "Falta decidir a divergência de 1
@@ -282,7 +282,7 @@ menu, sem recarregar, para ver o efeito na Ordem.
 4. 30118: sem memória, "Parece Ureia 45%" › "Usar": casa com a 0012-2; confirmar. A 30131 já vem com o produto "Do
    fornecedor" (aceite 2).
 5. 77452: NPK "Acima do saldo" (24 t para 20 t); decidir; as parcelas herdadas da 0012 fecham o valor da nota.
-6. CT-e 1185: frete como despesa, rateio nascido do rateio padrão da categoria; "Sem ordem de compra".
+6. NFS-e 1185: frete como despesa, rateio nascido do rateio padrão da categoria; "Sem ordem de compra".
 7. Com `responsavel.fiscal`, na 30118: "Cadastrar produto" › cadastro a partir do XML › o item fica com o produto novo
    ("Alterado por você") › "Completar produto" abre a etapa Fiscal no painel lateral; salvo o tipo, o botão some.
 8. 77501: o adjuvante casa com a linha de compra e a bonificação (CFOP 5910) com a linha de bonificação da 0030
@@ -294,8 +294,8 @@ menu, sem recarregar, para ver o efeito na Ordem.
 
 **Contas a pagar (F7b)**
 
-11. CT-e 1185 › Confirmar entrada: a nota lançada mostra "Título CP-xxxx em contas a pagar." e "Ver título a pagar",
-    que abre o título: origem "Nota de entrada · CT-e 1185 · Série 1", uma parcela, rateio "Fretes" 60/40 com a conta
+11. NFS-e 1185 › Confirmar entrada: a nota lançada mostra "Título CP-xxxx em contas a pagar." e "Ver título a pagar",
+    que abre o título: origem "Nota de entrada · NFS-e 1185", uma parcela, rateio "Fretes" 60/40 com a conta
     "4.1.1.02.004 · Fretes da produção". Pelo menu, Financeiro › Contas a Pagar: o título novo está na lista, com a
     origem ligada.
 12. Contas a Pagar › CP-0003 (NF-e 77310, só itens de estoque): "Itens de estoque: R$ 69.600,00" e "Todo o valor é de
@@ -363,3 +363,4 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
 | 03/12/2026 | (commit da onda F7b fiscal) | Contas a pagar: o título nasce da nota confirmada (ou da alçada aprovada), um só por documento, com a parte de estoque à parte e o rateio em leitura com a conta da categoria; lista por título e título em leitura atrás da flag; "Ver título a pagar" na nota lançada; PF7-17 riscada (substituída pela PF7-24); premissas PF7-24, PF7-25, PF7-28 e PF7-30 |
 | 03/12/2026 | (commit da onda F8 fiscal) | Entrega futura (título sem estoque, saldo aberto) e simples remessa (estoque sem título, entrega proposta, recusas acima do saldo e sem entrega futura) na conferência; Operação pelo CFOP (PF8-5, PF7-9 ajustada); seção "Entrega futura" com a C-17; "Devolver" na nota lançada; caixa da F8 marcada em "A fazer" |
 | 03/12/2026 | (commit da rodada final fiscal) | Conferidos no navegador: a NFS-e 418 vinculada à ordem 0024 e a linha de pagamento parcial do título; sem mudança de tela |
+| 04/12/2026 | (commit da DFe sem CT-e e com emissor) | A semente 1185 da Transportes Rio Grande passa de CT-e a NFS-e de frete municipal (decisão do dono: o CT-e recebido sai da DFe Recebidas; ver `documentos-recebidos.md`); passos 6 e 11 com o novo rótulo |

@@ -113,7 +113,9 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
 - **Simulador (não portar):** `src/mocks/dev-api/handlers/issuersDemo.ts` — Joaquim Ferreira Lima (produtor pessoa
   física, TO, regime normal, produção, certificado válido, nota de teste feita, ICMS desonerado ligado, série 2 com
   nota emitida) e Agropecuária Boa Vista Ltda (GO, Simples Nacional, homologação, certificado vencendo em 20 dias, sem
-  nota de teste, uma nota em digitação); contadores e pessoas fictícios (e-mails `.test`); o "Novo" de produção cria
+  nota de teste, uma nota em digitação) e, desde 04/12/2026, Pedro Ferreira Lima (o segundo produtor da Santa Rita,
+  TO, inscrição própria, só recebe documentos; a DFe Recebidas filtra por ele); contadores e pessoas fictícios (e-mails
+  `.test`); o "Novo" de produção cria
   aqui. Teste `issuersDemo.test.ts`. Registrado em `src/mocks/dev-api/index.ts` atrás da flag.
 - **Textos:** módulo novo `fiscalIssuers` (`languageFiscalIssuers.ts` nos 3 idiomas, tipo `module-fiscal-issuers`,
   registrado nos 3 índices e em `@types/language/index.d.ts`), com singular e plural ("1 Operação", "N Operações"; "1
@@ -136,7 +138,7 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
 
 `yarn dev` com `VITE_DEV_MOCKS=true`; login `responsavel.fiscal@cerne-demo.test` (qualquer senha).
 
-1. Cadastros Base › Fiscais › Emissores NFe: os dois emissores com ambiente, certificado (o de GO em destaque, "Vence em
+1. Cadastros Base › Fiscais › Emissores NFe: os três emissores com ambiente, certificado (o de GO em destaque, "Vence em
    20 dias"), série padrão e situação; "Em homologação" e "Certificado a vencer" deixam só o de GO.
 2. Abrir o de GO: faixa de homologação fixa no topo; "Ativar produção" bloqueada com "Ainda não há nota de teste
    autorizada em homologação." e o atalho "Emitir nota de teste".
@@ -193,3 +195,4 @@ revisáveis.
 | 03/12/2026 | (commit da onda F6 fiscal) | Onda F6 no emissor: nota de teste aberta com o emissor escolhido e marcada na autorização em homologação, numeração da série pela emissão, "Numerações inutilizadas" e "Inutilizar numeração" no detalhe; passo 9 em "Como validar"; caixa da F6 marcada |
 | 03/12/2026 | (commit da onda F9 fiscal) | Regra do "Novo emissor" riscada e substituída: "Novo" e o estado vazio abrem o assistente de implantação; "Ver checklist" na lista; `onIssueTest` no painel de ativação; simulador por contratante de demonstração; passo 10 em "Como validar"; caixa da F9 marcada |
 | 03/12/2026 | (commit da rodada final fiscal) | Painel de ativação sem o aviso de HTML inválido no console (`validateDOMNesting`): o motivo e o próximo passo do bloqueio viram `span` em bloco (`IssuerActivationPanel.tsx`); a tela não muda |
+| 04/12/2026 | (commit da DFe sem CT-e e com emissor) | Simulador: terceiro emissor, Pedro Ferreira Lima (segundo produtor da Santa Rita, só recebe documentos), para o filtro por emissor da DFe Recebidas (ver `documentos-recebidos.md`); passo 1 com os três emissores |

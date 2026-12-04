@@ -86,10 +86,32 @@ describe('lista (ESP-18)', () => {
     // Onda F8: mais 8 notas (012 a 019), 4 delas lançadas pela própria confirmação na carga da semente.
     expect(result.counts).toMatchObject({ pending: 13, divergent: 3, launched: 5, ignored: 1, awaitingApproval: 0, all: 19 });
     expect(list({ view: 'divergent' }).rows.map((row) => row.uuid).sort()).toEqual(['demo-rd-002', 'demo-rd-004', 'demo-rd-006']);
-    expect(list({ view: 'all', kind: 'nfse' }).rows.map((row) => row.uuid)).toEqual(['demo-rd-009']);
+    // 04/12/2026 (decisão do dono): sem CT-e; o frete municipal (008) é NFS-e.
+    expect(list({ view: 'all', kind: 'nfse' }).rows.map((row) => row.uuid).sort()).toEqual(['demo-rd-008', 'demo-rd-009']);
     expect(rowOf('demo-rd-001').order).toMatchObject({ code: '0031', relation: 'suggested' });
     expect(rowOf('demo-rd-007')).toMatchObject({ launch: 'linked', order: { code: '0012', relation: 'linked' } });
     expect(rowOf('demo-rd-008').manifest).toBeNull();
+  });
+
+  it('filtra pelo emissor da fazenda (N emissores na Santa Rita) e lista os emissores', () => {
+    const result = list({ view: 'all' });
+    expect(result.issuers.map((issuer) => issuer.name)).toEqual([
+      'Agropecuária Boa Vista Ltda',
+      'Joaquim Ferreira Lima',
+      'Pedro Ferreira Lima',
+    ]);
+    const pedro = result.issuers.find((issuer) => issuer.name === 'Pedro Ferreira Lima')!;
+    expect(pedro.ie).toBe('290000034');
+    expect(list({ view: 'all', issuer: pedro.uuid }).rows.map((row) => row.uuid).sort()).toEqual([
+      'demo-rd-005',
+      'demo-rd-008',
+      'demo-rd-011',
+    ]);
+    const boaVista = result.issuers.find((issuer) => issuer.name === 'Agropecuária Boa Vista Ltda')!;
+    expect(list({ view: 'all', issuer: boaVista.uuid }).rows.map((row) => row.uuid).sort()).toEqual(['demo-rd-009', 'demo-rd-012']);
+    expect(rowOf('demo-rd-001').issuer).toMatchObject({ name: 'Joaquim Ferreira Lima', ie: '290000012' });
+    // As contagens das visões seguem o emissor escolhido.
+    expect(list({ issuer: pedro.uuid }).counts.all).toBe(3);
   });
 
   it('busca por número, fornecedor e chave', () => {
@@ -128,8 +150,9 @@ describe('lista (ESP-18)', () => {
   });
 
   it('filtros salvos são de cada pessoa e não repetem o nome', () => {
-    const saved = call('post', `${BASE}/filters`, { name: 'NFS-e a lançar', filter: { view: 'pending', kind: 'nfse' } }, {}, 'Helena Prado');
-    expect((saved.body as SavedReceivedFilter).filter).toMatchObject({ view: 'pending', kind: 'nfse' });
+    const issuer = list().issuers[0].uuid;
+    const saved = call('post', `${BASE}/filters`, { name: 'NFS-e a lançar', filter: { view: 'pending', kind: 'nfse', issuer } }, {}, 'Helena Prado');
+    expect((saved.body as SavedReceivedFilter).filter).toMatchObject({ view: 'pending', kind: 'nfse', issuer });
     expect(call('get', `${BASE}/filters`, null, {}, 'Helena Prado').body).toHaveLength(1);
     expect(call('get', `${BASE}/filters`, null, {}, 'Caio Nunes').body).toHaveLength(0);
     expect(call('post', `${BASE}/filters`, { name: 'nfs-e a lançar', filter: {} }, {}, 'Helena Prado').message).toBe(
@@ -148,7 +171,21 @@ describe('lista (ESP-18)', () => {
     const fresh = file.xml.replace('<nNF>5612</nNF>', '<nNF>5699</nNF>').replace(/Id="NFe\d{44}"/, 'Id="NFe"');
     const created = call('post', `${BASE}/upload`, { file_name: 'nova.xml', xml: fresh, author }).body as ReceivedDocumentRow;
     expect(created).toMatchObject({ kind: 'nfe', number: '5699', supplier: { uuid: 'demo-prov-posto' }, manifest: 'pending' });
+    // O emissor sai do destinatário do XML.
+    expect(file.xml).toContain('<dest><CPF>48392017579</CPF>');
+    expect(created.issuer).toMatchObject({ name: 'Joaquim Ferreira Lima' });
     expect(call('post', `${BASE}/upload`, { file_name: 'x.xml', xml: '<html/>', author }).message).toBe(PT.upload.errors.invalid);
+    // 04/12/2026: CT-e recebido não entra aqui; a recusa diz onde ele fica.
+    const cte = '<?xml version="1.0"?><cteProc versao="4.00"><CTe><infCte Id="CTe1"><ide><nCT>1</nCT></ide></infCte></CTe></cteProc>';
+    expect(call('post', `${BASE}/upload`, { file_name: 'frete.xml', xml: cte, author }).message).toBe(PT.upload.errors.cte);
+  });
+
+  it('NFS-e: o tomador do XML define o emissor', () => {
+    const file = call('get', `${BASE}/demo-rd-008/xml`).body as { file_name: string; xml: string };
+    expect(file.xml).toContain('<TomadorServico>');
+    const fresh = file.xml.replace('<Numero>1185</Numero>', '<Numero>1199</Numero>');
+    const created = call('post', `${BASE}/upload`, { file_name: 'nfse.xml', xml: fresh, author }).body as ReceivedDocumentRow;
+    expect(created).toMatchObject({ kind: 'nfse', number: '1199', manifest: null, issuer: { name: 'Pedro Ferreira Lima' } });
   });
 });
 
@@ -227,7 +264,7 @@ describe('nota de entrada (ESP-19)', () => {
     expect(confirm('demo-rd-010', draft).body).toMatchObject({ result: 'linked', order_code: '0030' });
   });
 
-  it('008 CT-e sem ordem: despesa direta com o rateio dos padrões', () => {
+  it('008 NFS-e de frete sem ordem: despesa direta com o rateio dos padrões', () => {
     const { detail: d, options: o, draft } = draftOf('demo-rd-008');
     expect(draft.order_uuid).toBeNull();
     const shares = call('post', `${BASE}/demo-rd-008/shares`, {

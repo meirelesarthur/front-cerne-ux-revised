@@ -17,7 +17,8 @@ export function entryInvoicePath(input: { document?: string | null; order?: stri
   return query ? `${ENTRY_INVOICE_ROUTE}?${query}` : ENTRY_INVOICE_ROUTE;
 }
 
-export type ReceivedKind = 'nfe' | 'cte' | 'nfse';
+// 04/12/2026 (decisão do dono): o CT-e recebido não entra nesta lista; fica em Gestão Fiscal › CT-e › Manifestar CTe.
+export type ReceivedKind = 'nfe' | 'nfse';
 export type ManifestState = 'pending' | 'awareness' | 'confirmed' | 'unknown' | 'notPerformed';
 export type ManifestEvent = Exclude<ManifestState, 'pending'>;
 export const MANIFEST_EVENTS: readonly ManifestEvent[] = ['awareness', 'confirmed', 'unknown', 'notPerformed'];

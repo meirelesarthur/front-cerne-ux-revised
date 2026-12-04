@@ -2,8 +2,12 @@
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F7a, 03/12/2026; não portar enquanto a API não existir) — DOCUMENTOS RECEBIDOS (T-12,
 // ESP-18). Rota /fiscal/dfes, só com `FISCAL_PROTOTYPE`; sem a flag, a lista de produção (`../index.tsx`).
-//   - lista única de NF-e, CT-e e NFS-e, com a manifestação e a situação do lançamento (regras 1 e 2); "NFSe
+//   - lista única de NF-e e NFS-e, com a manifestação e a situação do lançamento (regras 1 e 2); "NFSe
 //     Recebidas" abre esta lista já no tipo NFS-e (`?tipo=nfse`), e os itens de menu de hoje continuam (D-14);
+//   - 04/12/2026 (decisões do dono): o CT-e recebido fica fora (está em Gestão Fiscal › CT-e › Manifestar CTe) e a lista
+//     filtra pelo emissor da fazenda que recebeu o documento (uma fazenda pode ter vários emissores), com a coluna
+//     Emissor. Como hoje, o filtro é de um emissor só; aqui ele é opcional ("Todos os emissores") para as visões
+//     contarem a fila inteira (no Cerne de hoje a lista só abre depois de escolher o emissor);
 //   - visões prontas ("A lançar", "Com divergência", ...) e os filtros salvos da pessoa (regra 6);
 //   - manifestação de um ou em lote (até 20; só NF-e), lançar pela nota de entrada por conferência (T-13), lançar
 //     retorno e animal pelos fluxos de hoje, ignorar com motivo e voltar para a fila, baixar e enviar o XML;
@@ -22,6 +26,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Actions } from '@/components/Action';
 import { Button } from '@/components/Button';
 import { ContainerGrid } from '@/components/ContainerGrid';
+import { Select } from '@/components/Form/Select';
 import { QueryErrorState } from '@/components/QueryErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { BulkActionBar } from '@/components/ui/BulkActionBar';
@@ -36,6 +41,8 @@ import { ViewSelect } from '@/components/ui/ViewSelect';
 
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
+
+import type { Option } from '@/@types/option';
 
 import { downloadBlob } from '@/utils/downloadBlob';
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
@@ -64,11 +71,11 @@ import { IgnoreDialog, ManifestDialog, SaveFilterDialog, UploadXmlDialog } from 
 import { documentLabel, LaunchStateTag, ManifestCell } from './receivedDocumentsView';
 
 type KindFilter = 'all' | ReceivedKind;
-const KINDS: KindFilter[] = ['all', 'nfe', 'cte', 'nfse'];
+const KINDS: KindFilter[] = ['all', 'nfe', 'nfse'];
 const SAVED_PREFIX = 'saved:';
 
 const kindFromQuery = (value: string | null): KindFilter =>
-  value === 'nfe' || value === 'cte' || value === 'nfse' ? value : 'all';
+  value === 'nfe' || value === 'nfse' ? value : 'all';
 
 export default function ReceivedDocumentsList() {
   const { languageGB } = useLanguage();
@@ -90,6 +97,7 @@ export default function ReceivedDocumentsList() {
   // ---- filtros ----
   const [view, setView] = useState<ReceivedView>('pending');
   const [kind, setKind] = useState<KindFilter>(() => kindFromQuery(searchParams.get('tipo')));
+  const [issuer, setIssuer] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [activeSaved, setActiveSaved] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -115,8 +123,8 @@ export default function ReceivedDocumentsList() {
   };
 
   const listQuery = useQuery({
-    queryKey: [receivedDocumentsQueryKey.list, view, kind, search],
-    queryFn: () => listReceivedDocuments({ view, kind: kind === 'all' ? undefined : kind, search }),
+    queryKey: [receivedDocumentsQueryKey.list, view, kind, issuer, search],
+    queryFn: () => listReceivedDocuments({ view, kind: kind === 'all' ? undefined : kind, issuer: issuer ?? undefined, search }),
     refetchOnWindowFocus: false,
   });
   const savedQuery = useQuery({
@@ -128,6 +136,8 @@ export default function ReceivedDocumentsList() {
   const counts = listQuery.data?.counts;
   const capture = listQuery.data?.capture;
   const saved = savedQuery.data ?? [];
+  const issuerOptions: Option[] = (listQuery.data?.issuers ?? []).map((item) => ({ value: item.uuid, label: item.name }));
+  const issuerValue = issuerOptions.find((option) => option.value === issuer) ?? null;
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: [receivedDocumentsQueryKey.list] });
@@ -136,6 +146,7 @@ export default function ReceivedDocumentsList() {
   const applySaved = (filter: SavedReceivedFilter) => {
     setView(filter.filter.view ?? 'pending');
     chooseKind(filter.filter.kind ?? 'all');
+    setIssuer(filter.filter.issuer ?? null);
     setSearch(filter.filter.search ?? '');
     setActiveSaved(filter.uuid);
     resetSelection();
@@ -280,6 +291,7 @@ export default function ReceivedDocumentsList() {
       : []),
     { key: 'document', header: L.columns.document, minWidth: '150px' },
     { key: 'supplier', header: L.columns.supplier, minWidth: '190px' },
+    { key: 'issuer', header: L.columns.issuer, minWidth: '160px' },
     { key: 'value', header: L.columns.value, align: 'right' },
     { key: 'manifest', header: L.columns.manifest },
     // A ordem (sugerida, vinculada ou na alçada) fica sob a situação do lançamento: uma coluna a menos em 1366 px.
@@ -338,6 +350,18 @@ export default function ReceivedDocumentsList() {
           </Text>
         </Stack>
       ),
+      issuer: row.issuer ? (
+        <Stack gap={0} minW={0}>
+          <Text lineClamp="1">{row.issuer.name}</Text>
+          {row.issuer.ie && (
+            <Text fontSize="sm" color="fg.muted" whiteSpace="nowrap">
+              {fill(L.issuerIe, { ie: row.issuer.ie })}
+            </Text>
+          )}
+        </Stack>
+      ) : (
+        <Text color="fg.muted">—</Text>
+      ),
       value: (
         <Text whiteSpace="nowrap" css={{ fontVariantNumeric: 'tabular-nums' }}>
           {money(row.value)}
@@ -358,7 +382,7 @@ export default function ReceivedDocumentsList() {
     ...RECEIVED_VIEWS.map((key) => ({ key: key as string, label: L.views[key], count: counts?.[key] })),
     ...saved.map((filter) => ({ key: `${SAVED_PREFIX}${filter.uuid}`, label: filter.name, icon: 'star' as const })),
   ];
-  const filtered = !!search || kind !== 'all' || view !== 'all';
+  const filtered = !!search || kind !== 'all' || !!issuer || view !== 'all';
 
   return (
     <ContainerGrid>
@@ -401,6 +425,19 @@ export default function ReceivedDocumentsList() {
             resetSelection();
           }}
         />
+        <Box role="group" aria-label={L.issuerLabel} w={{ base: 'full', md: '18rem' }}>
+          <Select
+            name="issuer"
+            placeholder={L.issuerAll}
+            options={issuerOptions}
+            value={issuerValue}
+            onChange={(picked) => {
+              setIssuer((picked as Option | null)?.value ?? null);
+              setActiveSaved(null);
+              resetSelection();
+            }}
+          />
+        </Box>
         <Flex gap={2} ml={{ base: 0, md: 'auto' }} wrap="wrap">
           {activeSaved ? (
             <Button title={L.deleteFilter} variant="ghost_danger" size="sm" type="button" onClick={() => void removeSaved()} />
@@ -463,7 +500,7 @@ export default function ReceivedDocumentsList() {
       <IgnoreDialog row={ignoreRow} onClose={() => setIgnoreRow(null)} onDone={refresh} author={author} />
       <SaveFilterDialog
         isOpen={saveOpen}
-        filter={{ view, kind: kind === 'all' ? undefined : kind, search: search || undefined }}
+        filter={{ view, kind: kind === 'all' ? undefined : kind, issuer: issuer ?? undefined, search: search || undefined }}
         onClose={() => setSaveOpen(false)}
         onSaved={async (filter) => {
           await queryClient.invalidateQueries({ queryKey: [receivedDocumentsQueryKey.filters] });

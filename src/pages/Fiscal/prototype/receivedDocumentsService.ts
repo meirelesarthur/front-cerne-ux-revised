@@ -57,6 +57,14 @@ export interface ReceivedSupplier {
   document: string;
 }
 
+/** O emissor da fazenda que recebeu o documento (destinatário): uma fazenda pode ter vários (04/12/2026). */
+export interface ReceivedIssuer {
+  uuid: string;
+  name: string;
+  document: string;
+  ie: string | null;
+}
+
 export interface ReceivedDocumentRow {
   uuid: string;
   kind: ReceivedKind;
@@ -65,9 +73,10 @@ export interface ReceivedDocumentRow {
   access_key: string | null;
   supplier: ReceivedSupplier;
   farm: { uuid: string; name: string } | null;
+  issuer: ReceivedIssuer | null;
   issued_at: string;
   value: number;
-  /** `null` = o tipo não recebe manifestação (CT-e e NFS-e). */
+  /** `null` = o tipo não recebe manifestação (NFS-e). */
   manifest: ManifestState | null;
   launch: LaunchState;
   order: { uuid: string; code: string; relation: 'suggested' | 'linked' | 'awaiting' } | null;
@@ -81,6 +90,8 @@ export interface ReceivedDocumentRow {
 export interface ReceivedListFilter {
   view?: ReceivedView;
   kind?: ReceivedKind;
+  /** Uuid do emissor (destinatário); como o filtro de emissor da lista de DF-e de hoje. */
+  issuer?: string;
   search?: string;
 }
 
@@ -88,6 +99,8 @@ export interface ReceivedList {
   rows: ReceivedDocumentRow[];
   counts: Record<ReceivedView, number>;
   capture: { last_at: string; failed_at: string | null; next_at: string | null };
+  /** Os emissores do contratante, para o filtro. */
+  issuers: ReceivedIssuer[];
 }
 
 export interface SavedReceivedFilter {
@@ -332,6 +345,7 @@ export async function listReceivedDocuments(filter: ReceivedListFilter): Promise
   const { data } = await api.V2.get<Response<ReceivedList>>(BASE, {
     view: filter.view,
     kind: filter.kind,
+    issuer: filter.issuer || undefined,
     search: filter.search || undefined,
   });
   return data.data;

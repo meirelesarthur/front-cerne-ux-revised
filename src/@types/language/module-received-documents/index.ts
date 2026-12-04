@@ -6,7 +6,7 @@
 // `entry.errors`. Plurais em pares `One`/`Many` (`{count}` no plural).
 // -----------------------------------------------------------------------------
 
-export type ReceivedKindKey = 'nfe' | 'cte' | 'nfse';
+export type ReceivedKindKey = 'nfe' | 'nfse';
 export type ManifestStateKey = 'pending' | 'awareness' | 'confirmed' | 'unknown' | 'notPerformed';
 export type ManifestEventKey = 'awareness' | 'confirmed' | 'unknown' | 'notPerformed';
 export type LaunchStateKey = 'toLaunch' | 'draft' | 'divergent' | 'awaitingApproval' | 'launched' | 'linked' | 'ignored';
@@ -63,12 +63,16 @@ export interface ModuleReceivedDocuments {
     views: Record<ReceivedViewKey, string>;
     kindLabel: string;
     kindAll: string;
+    issuerLabel: string;
+    issuerAll: string;
+    issuerIe: string;
     searchPlaceholder: string;
     saveFilter: string;
     deleteFilter: string;
     columns: {
       document: string;
       supplier: string;
+      issuer: string;
       value: string;
       manifest: string;
       launch: string;
@@ -151,7 +155,7 @@ export interface ModuleReceivedDocuments {
     removeFile: string;
     confirm: string;
     done: string;
-    errors: { file: string; type: string; invalid: string; duplicate: string };
+    errors: { file: string; type: string; invalid: string; cte: string; duplicate: string };
   };
 
   entry: {

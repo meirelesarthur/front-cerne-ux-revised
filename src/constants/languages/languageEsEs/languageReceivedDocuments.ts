@@ -4,7 +4,7 @@
 import type { ModuleReceivedDocuments } from '@/@types/language/module-received-documents';
 
 export const languageReceivedDocuments: ModuleReceivedDocuments = {
-  kinds: { nfe: 'NF-e', cte: 'CT-e', nfse: 'NFS-e' },
+  kinds: { nfe: 'NF-e', nfse: 'NFS-e' },
   numberSeries: '{kind} {number} · Serie {series}',
   numberOnly: '{kind} {number}',
   manifestStates: {
@@ -26,7 +26,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
 
   list: {
     pageTitle: 'Documentos recibidos',
-    pageSubtitle: 'NF-e, CT-e y NFS-e emitidas para sus haciendas.',
+    pageSubtitle: 'NF-e y NFS-e emitidas para sus haciendas.',
     captureLast: 'Última captura el {date}',
     captureFailed: 'La captura falló el {date}. Próximo intento el {next}.',
     captureHint: 'Los documentos emitidos para el CNPJ y la inscripción de las haciendas llegan solos a esta lista.',
@@ -41,12 +41,16 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     },
     kindLabel: 'Tipo de documento',
     kindAll: 'Todos',
+    issuerLabel: 'Emisor',
+    issuerAll: 'Todos los emisores',
+    issuerIe: 'IE {ie}',
     searchPlaceholder: 'Buscar por número, proveedor o clave',
     saveFilter: 'Guardar filtro',
     deleteFilter: 'Eliminar filtro',
     columns: {
       document: 'Documento',
       supplier: 'Proveedor',
+      issuer: 'Emisor',
       value: 'Valor',
       manifest: 'Manifestación',
       launch: 'Registro',
@@ -55,7 +59,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     orderSuggested: 'Sugerida',
     orderLinked: 'Vinculada',
     orderAwaiting: 'En la escala',
-    manifestNotApplicable: 'CT-e y NFS-e no reciben manifestación.',
+    manifestNotApplicable: 'NFS-e no recibe manifestación.',
     selectRow: 'Seleccionar {document}',
     selectPage: 'Seleccionar las NF-e de esta página',
     selectedOne: '1 seleccionado',
@@ -156,7 +160,8 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     errors: {
       file: 'Elija el archivo XML.',
       type: 'Envíe un archivo .xml.',
-      invalid: 'El archivo no es XML de NF-e, CT-e ni NFS-e.',
+      invalid: 'El archivo no es XML de NF-e ni NFS-e.',
+      cte: 'El CT-e recibido queda en Gestión Fiscal › Conocimiento de Transporte Electrónico (CT-e) › Manifestar CT-e.',
       duplicate: 'Este documento ya está en la lista: {document} de {supplier}.',
     },
   },

@@ -14,6 +14,8 @@ import { issuersDemoRoutes, resetIssuersDemo } from './issuersDemo';
 
 const TO = '0f4e0000-0000-4000-8000-000000000001';
 const GO = '0f4e0000-0000-4000-8000-000000000002';
+// 04/12/2026: o segundo produtor da Santa Rita (só recebe documentos; a DFe Recebidas filtra por ele).
+const TO_PEDRO = '0f4e0000-0000-4000-8000-000000000003';
 
 function call(method: MockRequest['method'], path: string, body: unknown = null, params: Record<string, unknown> = {}): MockResult {
   const route = issuersDemoRoutes.find((r) => r.method === method && r.pattern.test(path));
@@ -52,9 +54,9 @@ const save = (uuid: string, change: Partial<IssuerEditable>, reason: string | nu
 beforeEach(() => resetIssuersDemo());
 
 describe('lista (aceite 1)', () => {
-  it('mostra os dois emissores com ambiente, certificado e série padrão', () => {
+  it('mostra os emissores com ambiente, certificado e série padrão', () => {
     const rows = list();
-    expect(rows.map((r) => r.uuid).sort()).toEqual([TO, GO]);
+    expect(rows.map((r) => r.uuid).sort()).toEqual([TO, GO, TO_PEDRO]);
     const go = rows.find((r) => r.uuid === GO) as IssuerRow;
     expect(go).toMatchObject({ uf: 'GO', regime: 'simples', environment: 'homologacao', default_series: 1 });
     expect(rows.find((r) => r.uuid === TO)).toMatchObject({ uf: 'TO', regime: 'normal', environment: 'producao' });
