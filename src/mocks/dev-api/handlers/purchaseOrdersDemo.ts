@@ -1348,7 +1348,7 @@ const PURCHASES: DemoPurchase[] = [
     authorizer: JOAO,
     profile: 'completo',
     buyer: CARLOS,
-    // 02/12: quem dá a ciência é o encarregado do solicitante (João é encarregado do Usuário UX).
+    // 02/12: quem dá a ciência é o encarregado do solicitante (João é encarregado do Rodrigo).
     approvals: [{ level: 1, label: LEVEL_SUPERVISOR, user: JOAO, status: 'pending' }],
   },
   // Roteiro principal (Completo): ainda na Solicitação, com as respostas que o comprador já pediu

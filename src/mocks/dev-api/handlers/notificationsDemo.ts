@@ -71,7 +71,7 @@ function userUuidByName(name: string | null | undefined): string | null {
   if (!name) return null;
   const profile = DEMO_PROFILES.find((p) => p.name === name);
   if (profile) return demoProfileUuid(profile.key);
-  return name === 'Usuário UX (dev)' ? DEMO_DEV_USER_UUID : null;
+  return name === 'Rodrigo Albuquerque' ? DEMO_DEV_USER_UUID : null;
 }
 
 function nfeNotices(): Notice[] {

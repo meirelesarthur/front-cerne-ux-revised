@@ -5,7 +5,7 @@
 // Em memória (recarregar a página volta ao início):
 //   - os 9 modelos "Padrão Cerne" (regra 1): o cliente não altera, cria uma cópia; e os perfis da empresa
 //     ("Faturista da Boa Vista" e "Comprador sênior"), com histórico de várias pessoas e datas;
-//   - pessoas fictícias (e-mails `.test`), cada uma com um perfil; só o "Usuário UX (dev)" é administrador ativo
+//   - pessoas fictícias (e-mails `.test`), cada uma com um perfil; só o "Rodrigo Albuquerque" é administrador ativo
 //     (há um administrador inativo, que não conta);
 //   - criar a partir de um modelo ou de outro perfil, alterar (nome e tarefas) e trocar o perfil de uma pessoa;
 //   - recusa o mesmo que a tela, com a mesma frase (critério geral 11; `utils/profileTasks.ts`): nome vazio ou
@@ -141,7 +141,7 @@ function initialUsers(): DemoAccessUser[] {
   return [
     {
       uuid: DEMO_DEV_USER_UUID,
-      name: 'Usuário UX (dev)',
+      name: 'Rodrigo Albuquerque',
       email: 'ux.dev@cerne-demo.test',
       active: true,
       profile_uuid: std('administrador'),

@@ -87,8 +87,8 @@ function devUser() {
     // Onda F10: a pessoa que já existe nos dados de demonstração entra com o uuid dela (ex.: aprovadora).
     uuid: profile?.uuid ?? userUuid(profile ? PROFILE_UUID_SUFFIX[profile.key] : 'aa'),
     user_id: 0,
-    name: profile?.name ?? 'Usuário UX (dev)',
-    username: profile?.name ?? 'Usuário UX (dev)',
+    name: profile?.name ?? 'Rodrigo Albuquerque',
+    username: profile?.name ?? 'Rodrigo Albuquerque',
     email: profile?.email ?? 'ux.dev@local.test',
     photo: null,
     photo_url: null,
@@ -114,7 +114,7 @@ export function devLogin(email?: string) {
   const user = devUser();
   return ok({
     user: { uuid: user.uuid, name: user.name, email: user.email },
-    farms: [{ uuid: DEV_FARM_UUID, name: 'Fazenda UX (dev)' }],
+    farms: [{ uuid: DEV_FARM_UUID, name: 'Fazenda Santa Rita' }],
     active_farm_uuid: DEV_FARM_UUID,
     token: 'dev-bypass-token',
   });

@@ -132,7 +132,7 @@ export function currentDemoActor(): DemoActor {
   }
   return {
     uuid: DEMO_DEV_USER_UUID,
-    name: 'Usuário UX (dev)',
+    name: 'Rodrigo Albuquerque',
     role: roles[0] ?? 'Administrador',
     is_admin: roles.includes('Administrador'),
     profile: null,
