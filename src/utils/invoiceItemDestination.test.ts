@@ -26,11 +26,11 @@ describe('itemDestination — destino pelo tipo do produto (ESP-19, regra 6)', (
     expect(itemDestination(facts({ product_type: 'servico' }))).toBe('expense');
   });
 
-  it('insumo, uso e consumo e revenda: estoque com armazém, despesa sem', () => {
+  // "Mercadoria para revenda" saiu dos tipos de produto (presunção 5, 04/12/2026): a mercadoria é insumo.
+  it('insumo e uso e consumo: estoque com armazém, despesa sem', () => {
     expect(itemDestination(facts({ product_type: 'insumo', product_warehouse: true }))).toBe('stock');
     expect(itemDestination(facts({ product_type: 'uso_consumo', product_warehouse: true }))).toBe('stock');
     expect(itemDestination(facts({ product_type: 'uso_consumo', product_warehouse: false }))).toBe('expense');
-    expect(itemDestination(facts({ product_type: 'revenda', product_warehouse: true }))).toBe('stock');
   });
 
   it('sem produto cadastrado vale o Tipo da Operação', () => {

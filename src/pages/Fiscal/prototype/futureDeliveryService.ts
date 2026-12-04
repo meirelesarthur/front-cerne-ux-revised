@@ -49,7 +49,11 @@ export interface FutureDeliveryDetail {
   supplier: { uuid: string | null; name: string; document: string };
   farm: { uuid: string; name: string } | null;
   issued_at: string;
-  harvest: string;
+  /**
+   * A safra escolhida por quem lançou a nota de entrega futura (decisão do dono, 04/12/2026, presunção 16); `null`
+   * quando não foi escolhida (como a safra da NF-e, é opcional).
+   */
+  harvest: string | null;
   value: number;
   status: FutureDeliveryStatus;
   items: FutureDeliveryItemFacts[];

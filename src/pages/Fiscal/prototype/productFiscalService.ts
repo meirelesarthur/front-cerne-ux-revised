@@ -30,6 +30,7 @@ const BASE = '/prototype/products';
 export const productFiscalQueryKey = {
   list: 'prototype-products',
   fiscal: 'prototype-product-fiscal',
+  groupUsage: 'prototype-product-group-usage',
   operations: 'prototype-product-operations',
   templates: 'prototype-product-fiscal-templates',
   sources: 'prototype-product-fiscal-sources',
@@ -61,9 +62,18 @@ export interface ProductOperationRef {
   direction: 'entrada' | 'saida';
 }
 
+/** O grupo do produto com o tipo de produto fiscal dele (decisão do dono de 04/12/2026: o tipo vem do grupo). */
+export interface ProductFiscalGroup {
+  uuid: string;
+  description: string;
+  product_type: FiscalProductType | null;
+}
+
 export interface ProductFiscalDetail {
   product: { uuid: string; code: string; description: string };
+  /** O que o produto guarda: `product_type` é a exceção ao tipo do grupo (`null` = segue o grupo). */
   fiscal: ProductFiscalClassification;
+  group: ProductFiscalGroup | null;
   /** Notas em digitação com o produto (impacto da gravação, C-03). */
   draft_invoices: number;
 }
@@ -77,6 +87,15 @@ export interface ProductFiscalSavePayload {
   /** Código e descrição do produto (a identificação é gravada pelo cadastro de produção). */
   code?: string;
   description?: string;
+  /** Grupo escolhido no formulário (o tipo vem dele; o cadastro de produção grava o grupo depois). */
+  group_uuid?: string | null;
+}
+
+/** Produtos de um grupo: quantos seguem o tipo do grupo e quantos têm o próprio. */
+export interface ProductGroupUsage {
+  following: number;
+  own: number;
+  total: number;
 }
 
 export interface ProductFiscalTemplate {
@@ -129,6 +148,12 @@ export async function getProductFiscal(uuid: string): Promise<ProductFiscalDetai
 
 export async function saveProductFiscal(uuid: string, payload: ProductFiscalSavePayload): Promise<ProductFiscalDetail> {
   const { data } = await api.V2.put<Response<ProductFiscalDetail>>(`${BASE}/${uuid}/fiscal`, payload);
+  return data.data;
+}
+
+/** Impacto da troca do tipo no grupo: os produtos que seguem o grupo mudam de tipo junto. */
+export async function getProductGroupUsage(groupUuid: string): Promise<ProductGroupUsage> {
+  const { data } = await api.V2.get<Response<ProductGroupUsage>>(`/prototype/product-groups/${groupUuid}/usage`);
   return data.data;
 }
 

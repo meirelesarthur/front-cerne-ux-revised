@@ -36,6 +36,8 @@
 // Tarefa TASK-GRP-01, não é responsabilidade destes tipos.
 // -----------------------------------------------------------------------------
 
+import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+
 // ============================================
 // PRODUCT GROUP (resposta da API)
 // ============================================
@@ -44,6 +46,12 @@ export interface ProductGroupListItem {
   uuid: string;
   description: string;
   is_enabled: boolean;
+  /**
+   * PROTÓTIPO FISCAL (04/12/2026; não portar até a API ter o campo): tipo de produto fiscal do grupo, que os
+   * produtos do grupo usam (decisão do dono). Um de `PRODUCT_FISCAL_TYPES` ou `null`. Só vem do simulador
+   * (`mocks/dev-api/handlers/productGroupsDemo.ts`) com `FISCAL_PROTOTYPE`.
+   */
+  product_type?: FiscalProductType | null;
 }
 
 export interface ProductGroupDetail extends ProductGroupListItem {
@@ -108,6 +116,13 @@ export interface ProductGroupOptionsListEnvelope {
 export interface ProductGroupPayload {
   description: string;
   is_enabled: boolean;
+  /**
+   * PROTÓTIPO FISCAL (04/12/2026; não portar até a API ter o campo): tipo de produto fiscal do grupo e, quando a
+   * troca do tipo muda produtos que seguem o grupo (parâmetro fiscal, C-03), o motivo e a vigência.
+   */
+  product_type?: FiscalProductType | null;
+  reason?: string | null;
+  effective_from?: string | null;
 }
 
 // ============================================
@@ -136,4 +151,6 @@ export interface ProductGroupForm {
    * `boolean` puro só no submit (`ProductGroupPayload.is_enabled`).
    */
   is_enabled: 'true' | 'false' | undefined;
+  /** PROTÓTIPO FISCAL (04/12/2026; não portar): tipo de produto fiscal do grupo (vazio = o grupo não define). */
+  product_type?: FiscalProductType | null;
 }

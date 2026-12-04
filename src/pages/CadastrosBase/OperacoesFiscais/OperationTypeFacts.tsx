@@ -18,15 +18,19 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import type { ModuleFiscalOperations } from '@/@types/language/module-fiscal-operations';
 
-import { activeEffects, EFFECT_LABEL_KEY, type OperationTypeRule } from './operationRules';
+import { activeEffects, EFFECT_LABEL_KEY, movesStockWithThirdParty, type OperationTypeRule } from './operationRules';
 import { OPERATIONS_ROUTE } from './operationService';
 
 type Options = ModuleFiscalOperations['options'];
 
-/** "Financeiro, Estoque" · "Estoque" · "Nenhum". */
+/** "Financeiro, Estoque" · "Estoque com terceiro" (armazém geral, parceria rural) · "Nenhum". */
 export function effectsText(rule: OperationTypeRule, options: Options): string {
   const active = activeEffects(rule);
-  return active.length ? active.map((key) => options.effects[EFFECT_LABEL_KEY[key]]).join(', ') : options.noEffects;
+  const label = (key: (typeof active)[number]) =>
+    key === 'moves_stock' && movesStockWithThirdParty(rule)
+      ? options.effects.stockWithThirdParty
+      : options.effects[EFFECT_LABEL_KEY[key]];
+  return active.length ? active.map(label).join(', ') : options.noEffects;
 }
 
 /** "Insumo, Uso e consumo". */
@@ -57,7 +61,7 @@ export function OperationTypeFacts({ rule, typeName }: OperationTypeFactsProps) 
     // "Uso da compra" só existe nos tipos de entrada (vazio vira "—" nas entradas que não são compra).
     ...(rule.direction === 'entrada' ? [{ label: facts.purchaseUse, value: purchaseUseText(rule, options) }] : []),
     { label: facts.generatesFinancial, value: yesNo(rule.generates_financial) },
-    { label: facts.movesStock, value: yesNo(rule.moves_stock) },
+    { label: facts.movesStock, value: movesStockWithThirdParty(rule) ? options.yesWithThirdParty : yesNo(rule.moves_stock) },
     { label: facts.productTypes, value: productTypesText(rule, options) },
   ];
 

@@ -37,7 +37,6 @@ import {
   closeDeliveryProblemText,
   deliveryItemBalance,
   type FutureDeliveryProblemTexts,
-  harvestOf,
   type ShipmentReceive,
   shipmentProblemText,
 } from '@/utils/futureDeliveryBalance';
@@ -103,6 +102,8 @@ export interface OpenFutureDeliveryInput {
   supplier: { uuid: string | null; name: string; document: string };
   farm: { uuid: string; name: string } | null;
   issued_at: string;
+  /** A safra escolhida na nota de entrega futura (presunção 16, 04/12/2026); opcional, como na NF-e. */
+  harvest: string | null;
   value: number;
   items: { key: string; product: string; unit: string; purchased: number }[];
 }
@@ -119,7 +120,7 @@ export function demoOpenFutureDelivery(input: OpenFutureDeliveryInput): FutureDe
     supplier: { ...input.supplier },
     farm: input.farm ? { ...input.farm } : null,
     issued_at: input.issued_at,
-    harvest: harvestOf(input.issued_at),
+    harvest: input.harvest?.trim() || null,
     value: input.value,
     status: 'open',
     items: input.items.map((item) => ({ ...item, purchased: round3(item.purchased), received: 0 })),
@@ -291,7 +292,8 @@ function listDeliveries(params: Record<string, unknown>): FutureDeliveryList {
   });
   const products = new Set<string>();
   deliveries.forEach((delivery) => delivery.items.forEach((item) => products.add(item.product)));
-  const harvests = new Set<string>(deliveries.map((delivery) => delivery.harvest));
+  // A safra escolhida na nota (presunção 16); a entrega futura sem safra não entra no filtro.
+  const harvests = new Set<string>(deliveries.flatMap((delivery) => (delivery.harvest ? [delivery.harvest] : [])));
 
   return {
     deliveries: scoped.filter((delivery) => view === 'all' || delivery.status === view).map(clone),

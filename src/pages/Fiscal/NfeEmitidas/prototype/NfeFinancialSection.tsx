@@ -211,7 +211,14 @@ export function NfeFinancialSection({
             value: (
               <Stack gap={0}>
                 <Text as="span">{financial.generates ? R.createsReceivable : R.noReceivable}</Text>
-                <Text as="span">{resolved.operation?.moves_stock ? R.stock : R.noStock}</Text>
+                {/* Remessa para armazém geral ou parceria rural: estoque com terceiro, sem baixar o patrimônio (presunção 3). */}
+                <Text as="span">
+                  {!resolved.operation?.moves_stock
+                    ? R.noStock
+                    : resolved.operation.stock_with_third_party
+                      ? R.stockWithThirdParty
+                      : R.stock}
+                </Text>
               </Stack>
             ),
           },

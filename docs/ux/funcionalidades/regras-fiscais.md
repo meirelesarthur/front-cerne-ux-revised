@@ -1,6 +1,6 @@
 # Regras Fiscais (camada de exceção)
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`)
+Atualizado em 04/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`)
 
 Relacionados: [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (ordem da tributação e prévia do
 item na Operação, mesma onda), [mensagens-da-nota.md](mensagens-da-nota.md) (mesma onda), [kit-fiscal.md](kit-fiscal.md)
@@ -18,13 +18,20 @@ os de produção.
 - **D-03 (pendente):** a recomendação aplicada no protótipo é a alternativa A — as Regras Fiscais viram a camada de
   exceção que participa da nota. O item de menu e o título continuam "Regras Fiscais", no mesmo lugar (Cadastros Base ›
   Fiscais), até a decisão. A descrição do cartão deixa de prometer "regras aplicadas nas notas" e passa a ser
-  "Exceções de tributação por produto, Operação e UF, que valem na nota." (regra 1; aceite 1).
+  "Exceções de tributação por produto, Operação e UF, que valem na nota." (regra 1; aceite 1). Desde 04/12/2026
+  (presunção 6), a exceção não participa da nota até a resposta do especialista fiscal; a descrição ficou como estava
+  porque o cadastro não muda (pergunta ao dono em "Pendências de decisão").
 - Uma exceção tem nome, descrição opcional, a quem se aplica (produtos, tipos de produto fiscal, Operações e UFs de
   emissão; campo vazio vale para todos; produtos e tipos somam), tributação, vigência e situação (ativa, agendada,
   encerrada ou desativada).
-- Na nota, cada valor que a exceção define vale antes da regra da Operação para a UF do emissor e do produto, campo a
+- ~~Na nota, cada valor que a exceção define vale antes da regra da Operação para a UF do emissor e do produto, campo a
   campo; campo vazio segue a Operação ou o produto (regra 2; a ordem é a mesma de `taxPrecedence`, premissa PF5-1 em
-  [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)).
+  [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)).~~ Substituída em 04/12/2026 pela regra abaixo.
+- Na nota, a tributação do item é a regra da Operação para a UF do emissor e, na falta, a do produto no emissor; a
+  exceção não vem mais primeiro (decisão do dono, 04/12/2026 (presunção 6); PF5-1 em
+  [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)). Onde a exceção entra é pergunta ao especialista
+  fiscal ("Pendências de decisão"); até a resposta, as exceções cadastradas não mudam a nota, nem a prévia do item na
+  Operação. O cadastro de Regras Fiscais fica como está (mesma decisão).
 - Os campos de tributação dependem do escopo: CST do ICMS e alíquota quando alguma UF do escopo é do regime normal;
   CSOSN quando alguma é do Simples; PIS, COFINS e IPI só quando todas as Operações do escopo são da mesma direção
   (PF5-32). Código sempre pelo seletor (C-02), com descrição, nunca texto livre.
@@ -61,6 +68,13 @@ os de produção.
 | PF5-39 | Nome único entre todas as exceções (ativas ou não), sem diferenciar acento nem maiúsculas | `taxExceptionForm.ts` (`normalizeExceptionName`) | dono |
 
 ## O que mudou
+
+**Presunção 6 (04/12/2026; não portar):** a exceção sai da tributação da nota e da prévia do item na Operação. Regra
+pura `src/utils/taxPrecedence.ts` sem a camada da exceção; `nfeDemo.ts` e `operationFiscalDemo.ts` não resolvem mais a
+exceção; a prévia (`OperationPreviewPanel.tsx`) perde o link "Da exceção". O cadastro, o simulador
+`taxExceptionsDemo.ts` e a regra `taxExceptionScope.ts` não mudam. Na Operação, a ajuda da prévia e a seção "Exceções
+cadastradas para esta Operação" passam a dizer que as exceções não mudam a tributação da nota (`precedenceHint`,
+`exceptionsTitle`, `exceptionsHint`, nos 3 idiomas).
 
 **Onde fica:** Cadastros Base › Fiscais › Regras Fiscais — rotas `/cadastros-base/regras-fiscais` (lista),
 `/cadastros-base/regras-fiscais/novo` e `/cadastros-base/regras-fiscais/:taxRuleId` (detalhe; `?editar=1` abre em
@@ -119,7 +133,9 @@ edição). Mesmo item de menu, agora `cad-fis-exc` com a flag (mesmo rótulo, me
 
 Testes: `npx vitest run src/mocks/dev-api/handlers/taxExceptionsDemo.test.ts
 src/pages/BaseRegistrations/TaxRules/prototype/taxExceptionForm.test.ts src/utils/taxExceptionScope.test.ts` (34
-testes) e `npx tsc --noEmit -p .`, verificados em 03/12/2026.
+testes) e `npx tsc --noEmit -p .`, verificados em 03/12/2026. Em 04/12/2026 (presunção 6), os mesmos três passam, com
+`src/utils/taxPrecedence.test.ts`, `src/mocks/dev-api/handlers/operationFiscalDemo.test.ts` e
+`src/mocks/dev-api/handlers/nfeDemo.test.ts` (a soja em TO sai "Da Operação · TO", sem o CST 51 da exceção).
 
 Conferido no navegador em 03/12/2026: passos 1, 2 e 6 (lista com as quatro situações; "Diferimento do ICMS — soja em
 grão (TO)" com os itens afetados e as duas gravações no Histórico; Contador e Faturista sem "Novo", "Editar",
@@ -129,11 +145,12 @@ conferidos no navegador: passos 3 a 5 (cobertos pelos testes do simulador e de `
 
 ## A fazer
 
-- [ ] **Front (F6):** na nota, o item que usa a exceção mostra "Da exceção" com o nome (C-01; regra 5) e a tributação
-  da exceção (aceite 2 completo na emissão).
+- [ ] ~~**Front (F6):** na nota, o item que usa a exceção mostra "Da exceção" com o nome (C-01; regra 5) e a tributação
+  da exceção (aceite 2 completo na emissão).~~ Suspensa em 04/12/2026 (presunção 6): volta só com a resposta do
+  especialista fiscal.
 - [x] **Front (protótipo):** conferir no navegador os passos 1, 2 e 6 (03/12/2026).
 - [ ] **Front (protótipo):** conferir no navegador os passos 3 a 5 (criação com conflito, gravação e desativar).
-- [ ] **Backend:** exceção na ordem da tributação da emissão, escopo, prévia dos itens afetados, conflito, histórico com
+- [ ] **Backend:** exceção na tributação da emissão só depois da resposta do especialista (presunção 6), escopo, prévia dos itens afetados, conflito, histórico com
   motivo e vigência; descrição do item de menu corrigida também no front oficial (regra 1, em qualquer alternativa).
 - [ ] **Especialista fiscal:** PF5-32, PF5-33 e PF5-36 (campos da exceção, direção de PIS e COFINS, impacto).
 - [ ] **Produto:** decisão D-03 (alternativa A ou B) e o nome do item de menu.
@@ -141,8 +158,16 @@ conferidos no navegador: passos 3 a 5 (cobertos pelos testes do simulador e de `
 **Pendências de decisão:** D-03 (produto); PF5-30, PF5-31, PF5-34, PF5-35, PF5-37, PF5-38 e PF5-39 (dono); PF5-32,
 PF5-33 e PF5-36 (especialista fiscal).
 
+- **Especialista fiscal (presunção 6, 04/12/2026):** onde a exceção fiscal entra na tributação do item? Antes da regra
+  da Operação para a UF do emissor, entre ela e a do produto, só na falta das duas, ou só para alguns campos? Até a
+  resposta, as exceções não mudam a nota.
+- **Dono:** a descrição do item de menu e do cabeçalho ("Exceções de tributação por produto, Operação e UF, que valem
+  na nota.") ficou como estava, porque o cadastro não muda; com a presunção 6, "que valem na nota" deixou de ser
+  verdade até a resposta do especialista.
+
 ## Registro de edições
 
 | Data | Commit | O que mudou |
 |---|---|---|
 | 03/12/2026 | (commit da onda F5 fiscal) | Doc novo: Regras Fiscais como camada de exceção (ESP-10 alternativa A, recomendação D-03), lista e detalhe com escopo, prévia dos itens afetados, conflito bloqueado, gravação com impacto, vigência e motivo, histórico, simulador e premissas PF5-30 a PF5-39; conferência no navegador da onda (passos 1, 2 e 6) |
+| 04/12/2026 | (commit das presunções) | Presunção 6: a exceção não vem mais primeiro na nota nem na prévia da Operação (regra riscada); onde ela entra vira pergunta ao especialista fiscal; caixa "Da exceção" da F6 suspensa; cadastro sem mudança |

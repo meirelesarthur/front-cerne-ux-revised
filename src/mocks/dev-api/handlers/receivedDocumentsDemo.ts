@@ -23,10 +23,13 @@
 //   005 Campo Forte, NF-e 30131: ureia 4 t, a segunda nota (a memória aprendida na 003 preenche o produto);
 //   006 Cerrado Agro, NF-e 9921: inseticida com Operação que exige ordem, sem ordem que case (C-16 com atalho);
 //   007 AgroNutri, NF-e 77310: já lançada e vinculada à 0012 (20 t);
-//   008 Transportes Rio Grande, CT-e 1185: frete de insumos, despesa direta (sem ordem);
+//   008 Transportes Rio Grande, NFS-e 1185: frete de insumos dentro do município, despesa direta (sem ordem);
 //   009 TratorMaq, NFS-e 418: os dois serviços da 0024 (a ordem só aparece depois de aprovada a Cotação);
 //   010 AgroNutri, NF-e 77501: adjuvante 10 + 2 de bonificação (CFOP 5910) → 0030 (Q-27, PR-7, PR-8);
-//   011 Sementes Brasil Central, NF-e 11873: ignorada com motivo.
+//   011 Sementes Brasil Central, NF-e 11873: a lançar (até 04/12/2026 era ignorada; presunção 13 tirou "Ignorar").
+// 04/12/2026 (decisões do dono): o CT-e recebido não entra nesta lista (fica em Gestão Fiscal › CT-e › Manifestar CTe);
+// cada documento traz o emissor da fazenda que o recebeu (destinatário), e a lista filtra por ele. A Santa Rita tem
+// dois emissores (Joaquim e Pedro Ferreira Lima): 005, 008 e 011 são do Pedro; as da Boa Vista, da Boa Vista Grãos.
 //
 // Onda F8 (03/12/2026; ESP-16 e ESP-20): a Operação diz o efeito. Entrega futura gera o título e abre o saldo em
 // `futureDeliveryDemo.ts`, sem mexer no estoque; simples remessa entra no estoque, baixa o saldo e não gera título
@@ -46,12 +49,12 @@
 // falha e a próxima tentativa, e o sino avisa quem manifesta e quem cuida do emissor (`demoCaptureFailures`).
 //
 // Caminhos (todos sob /prototype/received-documents):
-//   GET  /                lista (view, kind, search) com as contagens das visões e a última captura
+//   GET  /                lista (view, kind, issuer, search) com as contagens, a última captura e os emissores
 //   GET  /filters · POST /filters · DELETE /filters/:uuid   filtros salvos da pessoa (cabeçalho X-Prototype-User)
 //   POST /manifest        manifestação em lote (até 20; só NF-e; justificativa em desconhecimento e não realizada)
-//   POST /upload          XML enviado na tela (NF-e, CT-e ou NFS-e)
+//   POST /upload          XML enviado na tela (NF-e ou NFS-e; CT-e é recusado com o caminho da Manifestar CTe)
 //   GET  /options         Operações de entrada, produtos e armazéns da nota de entrada
-//   GET  /:uuid · GET /:uuid/xml · POST /:uuid/ignore · POST /:uuid/restore
+//   GET  /:uuid · GET /:uuid/xml   (sem "ignorar" nem "voltar para a fila" desde 04/12/2026, presunção 13)
 //   POST /:uuid/shares    rateio dos padrões para os itens sem linha de ordem
 //   POST /:uuid/draft     rascunho · POST /:uuid/confirm   confirma a entrada (confere de novo; recusa com a frase)
 // -----------------------------------------------------------------------------
@@ -67,6 +70,7 @@ import {
   apportionmentLinesToRows,
   entryCheck,
   entryProblemText,
+  findProduct,
   initialEntryDraft,
   type EntryProblemTexts,
   memoryHit,
@@ -96,6 +100,7 @@ import type {
   EntryDocItem,
   EntryDocumentDetail,
   EntryDraft,
+  EntryDraftItem,
   EntryHistoryEntry,
   EntryLaunchRecord,
   EntryMemoryHit,
@@ -133,7 +138,14 @@ import {
   registerPendingShipments,
   resetFutureDeliveryDemo,
 } from './futureDeliveryDemo';
-import { demoIssuerVisible } from './issuersDemo';
+import { demoHarvests } from './nfeDemo';
+import {
+  type DemoReceivingIssuer,
+  demoIssuerVisible,
+  demoReceivingIssuerByDocument,
+  demoReceivingIssuers,
+  demoSeedReceivingIssuer,
+} from './issuersDemo';
 import { demoApportionmentCategory } from './managementStructureDemo';
 import { demoCreatePayable, demoPayableOfDocument, demoPayableProblem, resetPayablesDemo } from './payablesDemo';
 import { demoCreatedProducts } from './productFiscalDemo';
@@ -261,6 +273,8 @@ function entryOptions(): EntryOptions {
     operations,
     products: [...catalog, ...created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
     warehouses: WAREHOUSES,
+    // Presunção 16 (04/12/2026): a safra da entrega futura é escolhida, entre as mesmas da NF-e.
+    harvests: demoHarvests(),
   };
 }
 
@@ -329,12 +343,13 @@ interface DemoReceivedDocument {
   access_key: string | null;
   supplier: ReceivedSupplier;
   farm: { uuid: string; name: string } | null;
+  /** O emissor da fazenda que recebeu o documento (destinatário). */
+  issuer: DemoReceivingIssuer | null;
   issued_at: string;
   value: number;
   manifest: ManifestState | null;
   items: EntryDocItem[];
   duplicates: EntryInstallment[];
-  ignored: { at: string; by: string; reason: string } | null;
   draft: EntryDraft | null;
   launch_record: EntryLaunchRecord | null;
   band_rejected_at: string | null;
@@ -393,6 +408,8 @@ interface SeedInput {
   uf: string;
   provider: string;
   farm: { uuid: string; name: string };
+  /** Emissor da semente (1 Joaquim, 2 Boa Vista Grãos, 3 Pedro); sem ele, o da fazenda (1 ou 2). */
+  issuer?: number;
   issued_at: string;
   manifest: ManifestState | null;
   items: EntryDocItem[];
@@ -404,7 +421,7 @@ const uuidOfDoc = (n: number) => `demo-rd-${String(n).padStart(3, '0')}`;
 function seedDocument(input: SeedInput): DemoReceivedDocument {
   const supplier = supplierOf(input.provider);
   const value = round2(input.items.reduce((sum, item) => sum + item.total, 0));
-  const model = input.kind === 'nfe' ? '55' : input.kind === 'cte' ? '57' : '';
+  const model = input.kind === 'nfe' ? '55' : '';
   const uuid = uuidOfDoc(input.n);
   const capturedAt = `${input.issued_at}T18:${pad(10 + input.n)}:00`;
   return {
@@ -417,12 +434,12 @@ function seedDocument(input: SeedInput): DemoReceivedDocument {
       : null,
     supplier,
     farm: input.farm,
+    issuer: demoSeedReceivingIssuer(input.issuer ?? (input.farm.uuid === BOA_VISTA.uuid ? 2 : 1)),
     issued_at: input.issued_at,
     value,
     manifest: input.manifest,
     items: input.items,
     duplicates: (input.duplicates ?? []).map((row, index) => ({ seq: index + 1, due_date: row.due_date, value: row.value })),
-    ignored: null,
     draft: null,
     launch_record: null,
     band_rejected_at: null,
@@ -443,7 +460,8 @@ const NPK = { ncm: '31052000', cfop: '5101', unit: 't' };
 const PESTICIDE = { ncm: '38089119', cfop: '5102', unit: 'L' };
 const ADJUVANT = { ncm: '38089329', cfop: '5102', unit: 'UN' };
 const ADJUVANT_BONUS = { ncm: '38089329', cfop: '5910', unit: 'UN' };
-const FREIGHT = { ncm: null, cfop: '5356', unit: 't' };
+/** Frete dentro do município: NFS-e, sem NCM nem CFOP (04/12/2026; o CT-e recebido fica na Manifestar CTe). */
+const FREIGHT = { ncm: null, cfop: null, unit: 't' };
 const SERVICE = { ncm: null, cfop: null, unit: 'SV' };
 const SEED = { ncm: '12019000', cfop: '5101', unit: 'SC' };
 // Onda F8: compra no balcão, entrega futura (x922) e simples remessa (x117) — CFOP de quem vende.
@@ -523,6 +541,7 @@ function initialDocuments(): DemoReceivedDocument[] {
       uf: '52',
       provider: PROV.campoforte,
       farm: SANTA_RITA,
+      issuer: 3,
       issued_at: '2026-12-02',
       manifest: 'pending',
       items: [docItem('i1', 'CF-UR45-BB', 'UREIA AGRICOLA 45% N BIG BAG', UREA, 4, 3900)],
@@ -555,15 +574,16 @@ function initialDocuments(): DemoReceivedDocument[] {
     }),
     seedDocument({
       n: 8,
-      kind: 'cte',
+      kind: 'nfse',
       number: '1185',
-      series: '1',
+      series: null,
       uf: '17',
       provider: PROV.riogrande,
       farm: SANTA_RITA,
+      issuer: 3,
       issued_at: '2026-12-01',
       manifest: null,
-      items: [docItem('i1', 'FRT-TON', 'FRETE RODOVIARIO DE INSUMOS - TONELADA', FREIGHT, 20, 120, { icms: 288, ipi: 0, pis: 0, cofins: 0 })],
+      items: [docItem('i1', 'FRT-TON', 'FRETE MUNICIPAL DE INSUMOS - TONELADA', FREIGHT, 20, 120)],
       duplicates: [{ due_date: '2026-12-16', value: 2400 }],
     }),
     seedDocument({
@@ -609,6 +629,7 @@ function initialDocuments(): DemoReceivedDocument[] {
       uf: '52',
       provider: PROV.sementes,
       farm: SANTA_RITA,
+      issuer: 3,
       issued_at: '2026-11-27',
       manifest: 'awareness',
       items: [docItem('i1', 'SBC-SOJA-TMG', 'SEMENTE DE SOJA TMG 7063 IPRO', SEED, 40, 315)],
@@ -743,14 +764,8 @@ function initialDocuments(): DemoReceivedDocument[] {
     { kind: 'linked', at: '2026-11-25T10:12:00', by: 'Helena Prado', params: { code: '0012' } },
     { kind: 'memory_learned', at: '2026-11-25T10:12:00', by: 'Helena Prado', params: { code: 'AN-NPK200520', product: 'NPK 20-05-20' } }
   );
-  // 011: ignorada com motivo.
-  const ignored = docs[10];
-  ignored.ignored = {
-    at: '2026-11-28T09:10:00',
-    by: 'Helena Prado',
-    reason: 'Nota emitida para a fazenda errada; o fornecedor vai cancelar e emitir de novo.',
-  };
-  ignored.history.push({ kind: 'ignored', at: '2026-11-28T09:10:00', by: 'Helena Prado', params: { reason: ignored.ignored.reason } });
+  // 011: até 04/12/2026 vinha ignorada; desde a decisão do dono (presunção 13) não há "Ignorar" e ela fica na fila a
+  // lançar, como todo documento.
   return docs;
 }
 
@@ -894,7 +909,6 @@ function baseDetail(doc: DemoReceivedDocument): Omit<EntryDocumentDetail, 'launc
       duplicates: doc.duplicates.map((row) => ({ ...row })),
     },
     launch_record: doc.launch_record,
-    ignored: doc.ignored,
     band_rejected_at: doc.band_rejected_at,
     memory: memoryHits,
     orders,
@@ -912,7 +926,6 @@ function baseDetail(doc: DemoReceivedDocument): Omit<EntryDocumentDetail, 'launc
 const HARD_DIVERGENCE = new Set(['supplier', 'orderCancelled', 'duplicate', 'orderRequired']);
 
 function launchStateOf(doc: DemoReceivedDocument, base: Omit<EntryDocumentDetail, 'launch'>, options: EntryOptions): LaunchState {
-  if (doc.ignored) return 'ignored';
   const link = demoEntryLinkState(doc.uuid);
   if (link?.state === 'linked') return 'linked';
   if (link?.state === 'awaiting_approval') return 'awaitingApproval';
@@ -955,8 +968,25 @@ function seedLaunchSnapshot(doc: DemoReceivedDocument, options: EntryOptions): v
   record.orders = [before];
   if (record.draft.items.length === 0) {
     const base = baseDetail(doc);
-    record.draft = initialEntryDraft({ ...base, orders: [before], launch: 'linked' }, options, before.uuid);
+    const draft = initialEntryDraft({ ...base, orders: [before], launch: 'linked' }, options, before.uuid);
+    // O armazém começa vazio na conferência (04/12/2026, presunção 20); na nota que já nasce lançada, fica o que
+    // quem lançou escolheu: o armazém do tipo do produto na fazenda da nota.
+    record.draft = { ...draft, items: draft.items.map((item) => ({ ...item, ...seedWarehouse(doc, item, options) })) };
   }
+}
+
+/** Armazém escolhido nas notas da semente que já nascem lançadas (o do tipo do produto na fazenda da nota). */
+function seedWarehouse(
+  doc: DemoReceivedDocument,
+  item: EntryDraftItem,
+  options: EntryOptions
+): Pick<EntryDraftItem, 'warehouse_uuid' | 'warehouse_origin'> {
+  const product = findProduct(options.products, item.product);
+  const warehouse =
+    product?.warehouse && product.warehouse_kind && doc.farm
+      ? options.warehouses.find((candidate) => candidate.farm_uuid === doc.farm?.uuid && candidate.kind === product.warehouse_kind)
+      : undefined;
+  return warehouse ? { warehouse_uuid: warehouse.uuid, warehouse_origin: 'changed' } : { warehouse_uuid: null, warehouse_origin: null };
 }
 
 function detailOf(doc: DemoReceivedDocument, options: EntryOptions = entryOptions()): EntryDocumentDetail {
@@ -972,7 +1002,7 @@ function rowOf(doc: DemoReceivedDocument, options: EntryOptions): ReceivedDocume
   let order: ReceivedDocumentRow['order'] = null;
   if (link) order = { uuid: link.order.uuid, code: link.order.code, relation: link.state === 'linked' ? 'linked' : 'awaiting' };
   else if (doc.launch_record?.order) order = { ...doc.launch_record.order, relation: 'linked' };
-  else if (!doc.ignored) {
+  else {
     const uuid = doc.draft ? doc.draft.order_uuid : detail.suggested_order_uuid;
     const found = uuid ? detail.orders.find((candidate) => candidate.uuid === uuid) : undefined;
     if (found) order = { uuid: found.uuid, code: found.code, relation: 'suggested' };
@@ -985,6 +1015,7 @@ function rowOf(doc: DemoReceivedDocument, options: EntryOptions): ReceivedDocume
     access_key: doc.access_key,
     supplier: { ...doc.supplier },
     farm: doc.farm ? { ...doc.farm } : null,
+    issuer: doc.issuer ? { ...doc.issuer } : null,
     issued_at: doc.issued_at,
     value: doc.value,
     manifest: doc.manifest,
@@ -1007,7 +1038,6 @@ const UF_BY_IBGE: Record<string, string> = { '17': 'TO', '31': 'MG', '51': 'MT',
 
 /** Situação da nota para a devolução: lançada (ou vinculada) e não cancelada. */
 function entryReturnState(doc: DemoReceivedDocument): ReturnSourceState {
-  if (doc.ignored) return 'notLaunched';
   const link = demoEntryLinkState(doc.uuid);
   if (link?.state === 'linked') return 'active';
   return doc.launch_record && doc.launch_record.state !== 'awaiting_approval' ? 'active' : 'notLaunched';
@@ -1083,7 +1113,7 @@ export function demoEntryReturnPartners(): { uuid: string; name: string; documen
 function pendingShipments(): PendingShipment[] {
   const options = entryOptions();
   return documents.flatMap((doc) => {
-    if (doc.ignored || doc.launch_record) return [];
+    if (doc.launch_record) return [];
     const base = baseDetail(doc);
     const draft = doc.draft ?? initialEntryDraft({ ...base, launch: 'toLaunch' }, options);
     const check = entryCheck({
@@ -1167,6 +1197,7 @@ function listDocuments(filter: ReceivedListFilter): ReceivedList {
   const options = entryOptions();
   const scoped = documents
     .filter((doc) => !filter.kind || doc.kind === filter.kind)
+    .filter((doc) => !filter.issuer || doc.issuer?.uuid === filter.issuer)
     .filter((doc) => matchesSearch(doc, filter.search ?? ''))
     .map((doc) => rowOf(doc, options))
     .sort((a, b) => b.issued_at.localeCompare(a.issued_at) || b.number.localeCompare(a.number));
@@ -1183,6 +1214,7 @@ function listDocuments(filter: ReceivedListFilter): ReceivedList {
     capture: failure
       ? { last_at: `${today}T07:40:00`, failed_at: failure.failed_at, next_at: failure.next_at }
       : { last_at: `${today}T07:40:00`, failed_at: null, next_at: `${today}T08:40:00` },
+    issuers: demoReceivingIssuers(),
   };
 }
 
@@ -1218,18 +1250,25 @@ const escapeXml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, 
 function documentXml(doc: DemoReceivedDocument): string {
   const supplierDoc = doc.supplier.document.replace(/\D/g, '');
   const idTag = supplierDoc.length === 11 ? 'CPF' : 'CNPJ';
+  // O destinatário (NF-e) ou tomador (NFS-e) é o emissor da fazenda que recebeu o documento.
+  const destDoc = (doc.issuer?.document ?? '').replace(/\D/g, '');
   if (doc.kind === 'nfse') {
+    const takerTag = destDoc.length === 11 ? 'Cpf' : 'Cnpj';
+    const taker = doc.issuer
+      ? `<TomadorServico><IdentificacaoTomador><CpfCnpj><${takerTag}>${destDoc}</${takerTag}></CpfCnpj></IdentificacaoTomador>` +
+        `<RazaoSocial>${escapeXml(doc.issuer.name)}</RazaoSocial></TomadorServico>`
+      : '';
     const discriminacao = doc.items.map((item) => `${item.supplier_code} | ${item.description} | ${item.quantity} | ${item.unit_price}`).join(' ;; ');
     return [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<CompNfse><Nfse><InfNfse>',
       `<Numero>${doc.number}</Numero><DataEmissao>${doc.issued_at}T09:00:00</DataEmissao>`,
       `<PrestadorServico><IdentificacaoPrestador><Cnpj>${supplierDoc}</Cnpj></IdentificacaoPrestador><RazaoSocial>${escapeXml(doc.supplier.name)}</RazaoSocial></PrestadorServico>`,
+      taker,
       `<Servico><Valores><ValorServicos>${doc.value.toFixed(2)}</ValorServicos></Valores><Discriminacao>${escapeXml(discriminacao)}</Discriminacao></Servico>`,
       '</InfNfse></Nfse></CompNfse>',
     ].join('');
   }
-  const isCte = doc.kind === 'cte';
   const det = doc.items
     .map(
       (item, index) =>
@@ -1238,19 +1277,19 @@ function documentXml(doc: DemoReceivedDocument): string {
         `<vUnCom>${item.unit_price}</vUnCom><vProd>${item.total.toFixed(2)}</vProd></prod></det>`
     )
     .join('');
-  const root = isCte ? 'cteProc' : 'nfeProc';
-  const doc_ = isCte ? 'CTe' : 'NFe';
-  const inf = isCte ? 'infCte' : 'infNFe';
-  const numberTag = isCte ? 'nCT' : 'nNF';
-  const total = isCte ? `<vPrest><vTPrest>${doc.value.toFixed(2)}</vTPrest></vPrest>` : `<total><ICMSTot><vNF>${doc.value.toFixed(2)}</vNF></ICMSTot></total>`;
+  const destTag = destDoc.length === 11 ? 'CPF' : 'CNPJ';
+  const dest = doc.issuer
+    ? `<dest><${destTag}>${destDoc}</${destTag}><xNome>${escapeXml(doc.issuer.name)}</xNome><IE>${doc.issuer.ie ?? ''}</IE></dest>`
+    : '';
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<${root} versao="4.00"><${doc_}><${inf} Id="${doc_}${doc.access_key ?? ''}" versao="4.00">`,
-    `<ide><${numberTag}>${doc.number}</${numberTag}><serie>${doc.series ?? '1'}</serie><dhEmi>${doc.issued_at}T09:00:00-03:00</dhEmi></ide>`,
+    `<nfeProc versao="4.00"><NFe><infNFe Id="NFe${doc.access_key ?? ''}" versao="4.00">`,
+    `<ide><nNF>${doc.number}</nNF><serie>${doc.series ?? '1'}</serie><dhEmi>${doc.issued_at}T09:00:00-03:00</dhEmi></ide>`,
     `<emit><${idTag}>${supplierDoc}</${idTag}><xNome>${escapeXml(doc.supplier.name)}</xNome></emit>`,
+    dest,
     det,
-    total,
-    `</${inf}></${doc_}></${root}>`,
+    `<total><ICMSTot><vNF>${doc.value.toFixed(2)}</vNF></ICMSTot></total>`,
+    `</infNFe></NFe></nfeProc>`,
   ].join('');
 }
 
@@ -1258,14 +1297,17 @@ const tag = (xml: string, name: string) => {
   const found = new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`).exec(xml);
   return found ? found[1].trim() : null;
 };
+/** O emissor da fazenda pelo CPF/CNPJ do destinatário; sem ele (XML sem destinatário), o primeiro emissor. */
+const receivingIssuerOf = (document: string | null) =>
+  (document ? demoReceivingIssuerByDocument(document.replace(/\D/g, '')) : null) ?? demoSeedReceivingIssuer(1);
 const unescapeXml = (value: string) => value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const numberOf = (value: string | null) => {
   const parsed = Number(String(value ?? '').replace(',', '.'));
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-/** Leitura mínima do XML enviado (NF-e, CT-e ou NFS-e); `null` quando não é nenhum deles. */
-function parseXml(xml: string): Omit<DemoReceivedDocument, 'uuid' | 'history' | 'ignored' | 'draft' | 'launch_record' | 'band_rejected_at' | 'payable'> | null {
+/** Leitura mínima do XML enviado (NF-e ou NFS-e); `null` quando não é nenhum deles. O CT-e é recusado antes, na rota de envio. */
+function parseXml(xml: string): Omit<DemoReceivedDocument, 'uuid' | 'history' | 'draft' | 'launch_record' | 'band_rejected_at' | 'payable'> | null {
   const providerByDocument = (digits: string): ReceivedSupplier | null => {
     const found = demoEntryProviders().find((provider) => provider.document.replace(/\D/g, '') === digits);
     return found ? { uuid: found.uuid, name: found.name, document: found.document } : null;
@@ -1290,6 +1332,7 @@ function parseXml(xml: string): Omit<DemoReceivedDocument, 'uuid' | 'history' | 
       access_key: null,
       supplier,
       farm: SANTA_RITA,
+      issuer: receivingIssuerOf(tag(tag(xml, 'TomadorServico') ?? '', 'Cpf') ?? tag(tag(xml, 'TomadorServico') ?? '', 'Cnpj')),
       issued_at: (tag(xml, 'DataEmissao') ?? todayYmd()).slice(0, 10),
       value: value || round2(items.reduce((sum, item) => sum + item.total, 0)),
       manifest: null,
@@ -1298,13 +1341,12 @@ function parseXml(xml: string): Omit<DemoReceivedDocument, 'uuid' | 'history' | 
     };
   }
   const isNfe = /<(nfeProc|NFe)\b/.test(xml);
-  const isCte = /<(cteProc|CTe)\b/.test(xml);
-  if (!isNfe && !isCte) return null;
-  const number = tag(xml, isCte ? 'nCT' : 'nNF');
+  if (!isNfe) return null;
+  const number = tag(xml, 'nNF');
   const emit = tag(xml, 'emit') ?? '';
   const supplierDoc = (tag(emit, 'CNPJ') ?? tag(emit, 'CPF') ?? '').replace(/\D/g, '');
   if (!number || !supplierDoc) return null;
-  const keyMatch = /Id="(?:NFe|CTe)(\d{44})"/.exec(xml);
+  const keyMatch = /Id="NFe(\d{44})"/.exec(xml);
   const dets = xml.match(/<det\b[\s\S]*?<\/det>/g) ?? [];
   const fiscal = (cfop: string | null, ncm: string | null, unit: string) => ({ ncm: ncm || null, cfop: cfop || null, unit: unit || 'UN' });
   const items = dets.map((det, index) =>
@@ -1317,20 +1359,22 @@ function parseXml(xml: string): Omit<DemoReceivedDocument, 'uuid' | 'history' | 
       numberOf(tag(det, 'vUnCom'))
     )
   );
-  const total = numberOf(tag(xml, isCte ? 'vTPrest' : 'vNF'));
-  if (items.length === 0 && isCte) items.push(docItem('i1', 'FRETE', 'FRETE', FREIGHT, 1, total));
+  const total = numberOf(tag(xml, 'vNF'));
   if (items.length === 0) return null;
+  const destXml = tag(xml, 'dest') ?? '';
+  const destDoc = tag(destXml, 'CPF') ?? tag(destXml, 'CNPJ');
   const supplier = providerByDocument(supplierDoc) ?? { uuid: null, name: unescapeXml(tag(emit, 'xNome') ?? '—'), document: supplierDoc };
   return {
-    kind: isCte ? 'cte' : 'nfe',
+    kind: 'nfe',
     number,
     series: tag(xml, 'serie') ?? '1',
     access_key: keyMatch ? keyMatch[1] : null,
     supplier,
     farm: SANTA_RITA,
+    issuer: receivingIssuerOf(destDoc),
     issued_at: (tag(xml, 'dhEmi') ?? todayYmd()).slice(0, 10),
     value: total || round2(items.reduce((sum, item) => sum + item.total, 0)),
-    manifest: isCte ? null : 'pending',
+    manifest: 'pending',
     items,
     duplicates: [],
   };
@@ -1366,7 +1410,6 @@ function defaultShares(
 function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, at: string = nowIso()): MockResult {
   const options = entryOptions();
   const detail = detailOf(doc, options);
-  if (detail.launch === 'ignored') return refuse(PT.entry.errors.notEditable);
   const launched = detail.launch === 'launched' || detail.launch === 'linked' || detail.launch === 'awaitingApproval';
   const shares = defaultShares(
     doc,
@@ -1450,9 +1493,10 @@ function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, 
   doc.band_rejected_at = null;
   doc.payable = payableBase;
   doc.history.push({ kind: 'launched', at, by, params: {} });
-  if (orderRef) doc.history.push({ kind: state === 'linked' ? 'linked' : 'approval', at, by, params: { code: orderRef.code } });
-  // Onda F7b (ESP-19, aceite 6): lançada ou vinculada, o título nasce agora; na alçada, quando aprovada.
-  if (state !== 'awaiting_approval') createDocumentPayable(doc, orderRef, by, at);
+  if (orderRef) doc.history.push({ kind: 'linked', at, by, params: { code: orderRef.code } });
+  // Onda F7b (ESP-19, aceite 6): lançada ou vinculada, o título nasce agora. Desde 04/12/2026 (presunção 9), a nota
+  // de entrada nunca vai à alçada: o preço acima da ordem aceito fica registrado no vínculo com a Ordem.
+  createDocumentPayable(doc, orderRef, by, at);
 
   // Onda F8 (ESP-20, regra 1): a entrega futura abre o saldo a receber (o estoque entra com as remessas).
   if (check.future_items.length > 0) {
@@ -1462,6 +1506,8 @@ function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, 
       supplier: { ...doc.supplier },
       farm: doc.farm ? { ...doc.farm } : null,
       issued_at: doc.issued_at,
+      // Presunção 16 (04/12/2026): a safra escolhida na nota; não é mais calculada pela data de emissão.
+      harvest: draft.harvest ?? null,
       value: round2(check.future_items.reduce((sum, item) => sum + item.value, 0)),
       items: check.future_items.map((item) => ({
         key: item.key,
@@ -1519,8 +1565,9 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
     pattern: route(''),
     handler: ({ params }) => {
       const view = RECEIVED_VIEWS.includes(params.view as ReceivedView) ? (params.view as ReceivedView) : 'pending';
-      const kind = ['nfe', 'cte', 'nfse'].includes(params.kind as string) ? (params.kind as ReceivedKind) : undefined;
-      return { body: listDocuments({ view, kind, search: typeof params.search === 'string' ? params.search : '' }) };
+      const kind = ['nfe', 'nfse'].includes(params.kind as string) ? (params.kind as ReceivedKind) : undefined;
+      const issuer = typeof params.issuer === 'string' && params.issuer ? params.issuer : undefined;
+      return { body: listDocuments({ view, kind, issuer, search: typeof params.search === 'string' ? params.search : '' }) };
     },
   },
   {
@@ -1543,7 +1590,7 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
       const saved: SavedReceivedFilter = {
         uuid: `rf-${Date.now().toString(36)}-${mine.length + 1}`,
         name,
-        filter: { view: raw.view, kind: raw.kind, search: raw.search || undefined },
+        filter: { view: raw.view, kind: raw.kind, issuer: raw.issuer || undefined, search: raw.search || undefined },
       };
       writeFilters({ ...all, [user]: [...mine, saved] });
       return { status: 201, body: saved };
@@ -1592,7 +1639,10 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
     pattern: route('\\/upload'),
     handler: ({ body }) => {
       const input = parseBody(body);
-      const parsed = parseXml(String(input.xml ?? ''));
+      const xml = String(input.xml ?? '');
+      // 04/12/2026: CT-e recebido não entra nesta lista; a recusa diz onde ele fica.
+      if (/<(cteProc|CTe)\b/.test(xml)) return refuse(PT.upload.errors.cte);
+      const parsed = parseXml(xml);
       if (!parsed) return refuse(PT.upload.errors.invalid);
       const duplicate = documents.find(
         (doc) =>
@@ -1608,7 +1658,6 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
       const doc: DemoReceivedDocument = {
         ...parsed,
         uuid: uuidOfDoc(uploadCounter),
-        ignored: null,
         draft: null,
         launch_record: null,
         band_rejected_at: null,
@@ -1632,36 +1681,6 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
       if (!doc) return notFound();
       const name = `${doc.kind.toUpperCase()}-${doc.access_key ?? `${doc.supplier.document.replace(/\D/g, '')}-${doc.number}`}.xml`;
       return { body: { file_name: name, xml: documentXml(doc) } };
-    },
-  },
-  {
-    method: 'post',
-    pattern: route('\\/([^/]+)\\/ignore'),
-    handler: ({ match, body }) => {
-      const doc = findDocument(match[1]);
-      if (!doc) return notFound();
-      const input = parseBody(body);
-      const reason = String(input.reason ?? '').trim();
-      if (!reason) return refuse(PT.ignore.errors.reason);
-      const detail = detailOf(doc);
-      if (!isPendingLaunch(detail.launch)) return refuse(PT.ignore.errors.launched);
-      const at = nowIso();
-      const by = authorOf(input);
-      doc.ignored = { at, by, reason };
-      doc.history.push({ kind: 'ignored', at, by, params: { reason } });
-      return { body: null };
-    },
-  },
-  {
-    method: 'post',
-    pattern: route('\\/([^/]+)\\/restore'),
-    handler: ({ match, body }) => {
-      const doc = findDocument(match[1]);
-      if (!doc) return notFound();
-      if (!doc.ignored) return { body: null };
-      doc.ignored = null;
-      doc.history.push({ kind: 'restored', at: nowIso(), by: authorOf(parseBody(body)), params: {} });
-      return { body: null };
     },
   },
   {
@@ -1725,20 +1744,27 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
 // ---- onda F8: as notas lançadas da semente passam pela confirmação da tela -------------------------------------
 
 /** Lança a nota da semente pela mesma confirmação da tela, sem ordem, na data e com a pessoa da semente. */
-function seedLaunch(uuid: string, at: string): void {
+function seedLaunch(uuid: string, at: string, harvest: string | null = null): void {
   const doc = findDocument(uuid);
   if (!doc) return;
   const options = entryOptions();
   const base = baseDetail(doc);
   const detail = { ...base, launch: 'toLaunch' as const };
-  const draft = withOrder(initialEntryDraft(detail, options), detail, options, null);
+  const initial = withOrder(initialEntryDraft(detail, options), detail, options, null);
+  // O armazém começa vazio (04/12/2026, presunção 20): a semente escolhe o do tipo do produto, como a pessoa faria.
+  // A safra da entrega futura também é escolhida (presunção 16).
+  const draft = {
+    ...initial,
+    harvest,
+    items: initial.items.map((item) => ({ ...item, ...seedWarehouse(doc, item, options) })),
+  };
   confirmEntry(doc, draft, 'Helena Prado', at);
 }
 
 function seedF8Launches(): void {
   // Ordem de lançamento: a entrega futura antes da remessa dela.
-  seedLaunch(uuidOfDoc(19), '2026-06-22T09:40:00');
-  seedLaunch(uuidOfDoc(13), '2026-10-06T10:15:00');
+  seedLaunch(uuidOfDoc(19), '2026-06-22T09:40:00', 'Safra 2025/2026');
+  seedLaunch(uuidOfDoc(13), '2026-10-06T10:15:00', 'Safra 2026/2027');
   seedLaunch(uuidOfDoc(14), '2026-11-11T08:50:00');
   seedLaunch(uuidOfDoc(12), '2026-11-19T14:20:00');
 }

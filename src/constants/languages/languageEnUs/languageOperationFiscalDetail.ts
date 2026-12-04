@@ -36,7 +36,7 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usage: 'Invoices from the last 90 days, draft invoices and similar Operations.',
   },
   fields: {
-    name: 'Display name',
+    name: 'Name',
     description: 'Description',
     template: 'Source template',
     origin: 'Origin',
@@ -63,7 +63,7 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     name: 'Unique for the customer. It is the name people choose on the invoice and the purchase order.',
     template: 'The Cerne default template the Operation came from. Use "Compare with template" to see what changed.',
     origin: 'Template: same as the default. Renamed copy: created from the template with another name. Own: no template.',
-    operationType: 'Fixed platform list. It sets the direction, the effects and the accepted products.',
+    operationType: 'Sets the direction, the effects and the accepted products. It comes from a Cerne default template or was created by the company.',
     finality: 'Normal for most invoices; return when the invoice returns goods.',
     cfop: "Only codes for the Operation's direction and the field's destination. When you choose one, empty fields get the matching code.",
     exportEnabled: 'Turn on when this Operation is also used to sell abroad.',
@@ -102,8 +102,8 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usesProduct: "In {uf}, the product's taxation applies.",
     useRuleHint: "When off, items issued in this state use each product's taxation.",
     noUfs: 'No active issuer issues invoices.',
-    exceptionsTitle: 'Exceptions that apply to this Operation',
-    exceptionsHint: "Registered in Tax Rules. They apply before the Operation's rule, only for their products and states.",
+    exceptionsTitle: 'Exceptions registered for this Operation',
+    exceptionsHint: "Registered in Tax Rules. They don't change the invoice's taxation.",
     exceptionStatus: { active: 'Active', scheduled: 'Scheduled', ended: 'Ended', inactive: 'Deactivated' },
   },
   preview: {

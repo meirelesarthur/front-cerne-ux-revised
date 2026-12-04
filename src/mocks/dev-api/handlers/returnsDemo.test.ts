@@ -127,7 +127,15 @@ describe('devolução de compra (ESP-16)', () => {
     }).body as ReturnView;
     expect(moved).toMatchObject({ partner: { name: 'AgroVale Distribuidora' }, partner_reason: expect.stringContaining('fornecedor') });
     expect(entryReturn(5, { operation_uuid: 'demo-op-003' }).message).toMatch(/não desfaz/);
-    expect(entryReturn(5, { reason: '' }).message).toBe(PT.blocks.reason.reason);
+  });
+
+  it('o motivo da devolução é opcional e vai para a nota só quando preenchido (presunção 19, 04/12/2026)', () => {
+    const blank = entryReturn(5, { reason: '' });
+    expect(blank.status).toBe(201);
+    expect((blank.body as ReturnView).reason).toBe('');
+    expect(entryReturn(5, { reason: 'x'.repeat(256) }).message).toBe(
+      PT.blocks.reasonLength.reason.replace('{max}', '255')
+    );
   });
 });
 

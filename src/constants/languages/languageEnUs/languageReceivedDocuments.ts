@@ -4,7 +4,7 @@
 import type { ModuleReceivedDocuments } from '@/@types/language/module-received-documents';
 
 export const languageReceivedDocuments: ModuleReceivedDocuments = {
-  kinds: { nfe: 'NF-e', cte: 'CT-e', nfse: 'NFS-e' },
+  kinds: { nfe: 'NF-e', nfse: 'NFS-e' },
   numberSeries: '{kind} {number} · Series {series}',
   numberOnly: '{kind} {number}',
   manifestStates: {
@@ -21,12 +21,11 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     awaitingApproval: 'Awaiting approval',
     launched: 'Entered',
     linked: 'Linked to order',
-    ignored: 'Ignored',
   },
 
   list: {
     pageTitle: 'Received documents',
-    pageSubtitle: 'NF-e, CT-e and NFS-e issued to your farms.',
+    pageSubtitle: 'NF-e and NFS-e issued to your farms.',
     captureLast: 'Last capture on {date}',
     captureFailed: 'Capture failed on {date}. Next attempt on {next}.',
     captureHint: "Documents issued to the farms' tax ID and registration arrive in this list on their own.",
@@ -36,17 +35,20 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       divergent: 'With differences',
       awaitingApproval: 'Awaiting approval',
       launched: 'Entered',
-      ignored: 'Ignored',
       all: 'All',
     },
     kindLabel: 'Document type',
     kindAll: 'All',
+    issuerLabel: 'Issuer',
+    issuerAll: 'All issuers',
+    issuerIe: 'SR {ie}',
     searchPlaceholder: 'Search by number, supplier or access key',
     saveFilter: 'Save filter',
     deleteFilter: 'Delete filter',
     columns: {
       document: 'Document',
       supplier: 'Supplier',
+      issuer: 'Issuer',
       value: 'Amount',
       manifest: 'Acknowledgment',
       launch: 'Entry',
@@ -55,7 +57,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     orderSuggested: 'Suggested',
     orderLinked: 'Linked',
     orderAwaiting: 'In approval',
-    manifestNotApplicable: 'CT-e and NFS-e are not acknowledged.',
+    manifestNotApplicable: 'NFS-e is not acknowledged.',
     selectRow: 'Select {document}',
     selectPage: 'Select the NF-e on this page',
     selectedOne: '1 selected',
@@ -77,12 +79,9 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       launchAnimal: 'Enter animal',
       manifest: 'Acknowledge',
       downloadXml: 'Download XML',
-      ignore: 'Ignore',
-      restore: 'Back to the queue',
       returnDocument: 'Return',
     },
     toasts: {
-      restored: 'Document back in the to-enter queue.',
       filterSaved: 'Filter saved.',
       filterDeleted: 'Filter deleted.',
     },
@@ -121,18 +120,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     },
   },
 
-  ignore: {
-    title: 'Ignore document',
-    reasonLabel: 'Reason',
-    reasonPlaceholder: 'E.g.: invoice issued to the wrong farm; the supplier will cancel it',
-    confirm: 'Ignore',
-    done: 'Document ignored. It stays in the Ignored filter.',
-    errors: {
-      reason: 'Enter the reason for ignoring the document.',
-      launched: 'A document already entered cannot be ignored.',
-    },
-  },
-
   saveFilter: {
     title: 'Save filter',
     nameLabel: 'Filter name',
@@ -156,7 +143,8 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     errors: {
       file: 'Choose the XML file.',
       type: 'Upload an .xml file.',
-      invalid: 'The file is not an NF-e, CT-e or NFS-e XML.',
+      invalid: 'The file is not an NF-e or NFS-e XML.',
+      cte: 'Received CT-e stays in Tax Management › e-Freight (CT-e) › Acknowledge CT-e.',
       duplicate: 'This document is already in the list: {document} from {supplier}.',
     },
   },
@@ -207,6 +195,8 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       futureDestination: 'To be received with the shipments',
       futureHint: 'The future delivery invoice creates the payable and opens the balance to receive. Stock comes in with each shipment.',
       shipmentHint: 'The shipment enters stock and lowers the future delivery balance. The payable was already created with the future delivery.',
+      harvest: 'Harvest',
+      harvestPlaceholder: 'Select the harvest',
       option: '{document} · {date} · balance {balance} {unit}',
       proposed: 'Proposed',
       proposedHint: 'The oldest future delivery from this supplier with a balance of the product.',
@@ -230,8 +220,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       asset: 'Goes to fixed assets',
     },
     destinationHint: 'The destination comes from the product type: stock, fixed assets or expense.',
-    suggestion: 'Looks like {product}',
-    useSuggestion: 'Use',
     createProduct: 'Register product',
     completeProduct: 'Complete product',
     correctionHint: "On confirming, the change is recorded and applies to this supplier's next invoices.",
@@ -286,7 +274,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       undecided: {
         reasonOne: 'The difference on 1 item has not been decided.',
         reasonMany: 'The differences on {count} items have not been decided.',
-        nextStep: 'On each highlighted item, choose: accept, refuse the item or ask for a fix.',
+        nextStep: 'On each highlighted item, choose: accept or ask for a fix.',
       },
       adjust: {
         reasonOne: 'You asked the supplier for a fix on 1 item.',
@@ -295,7 +283,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       },
       empty: {
         reason: 'No item goes into this invoice.',
-        nextStep: 'Accept at least one item or ignore the document in the list.',
+        nextStep: 'Accept at least one item to enter the invoice.',
       },
       warehouse: {
         reasonOne: 'The warehouse of 1 stock item is missing.',
@@ -333,14 +321,12 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       assetOne: '1 item goes to fixed assets ({value}).',
       assetMany: '{count} items go to fixed assets ({value}).',
       order: 'The balance of order {code} goes down with the accepted items.',
-      approval: 'There is a price above the order: the invoice goes to the approval band, and the balance only goes down after approval.',
       confirm: 'Confirm entry',
     },
     launchInfo: {
       launched: 'Entered on {date} by {name}.',
       linked: 'Linked to order {code}.',
       awaitingApproval: 'Awaiting approval from the band on order {code}.',
-      ignored: 'Ignored on {date} by {name}. Reason: {reason}',
       rejectedBand: 'The approval band refused the price on {date}. Decide the items with differences again.',
     },
     toasts: {
@@ -356,8 +342,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
         captured: 'Document received',
         uploaded: 'XML uploaded',
         manifested: 'Acknowledgment: {event}',
-        ignored: 'Ignored. Reason: {reason}',
-        restored: 'Back in the to-enter queue',
         draft: 'Draft saved',
         launched: 'Entry confirmed',
         linked: 'Linked to order {code}',

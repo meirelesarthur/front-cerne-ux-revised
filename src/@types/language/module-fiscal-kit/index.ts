@@ -24,6 +24,8 @@ export interface ModuleFiscalKit {
     provider: string;
     category: string;
     adjusted: string;
+    /** Origem nos cadastros: o valor vem do grupo do produto (decisão do dono de 04/12/2026; premissa PG-1). */
+    group: string;
     /** "{origin} · {uf}" — quando o valor vem de regra por UF. */
     withUf: string;
     /** Dica da etiqueta: "{name} em {date}". */

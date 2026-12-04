@@ -597,7 +597,8 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 const CAT = DEMO_FINANCIAL_CATEGORY;
 // Onda F1 da fila fiscal (02/12/2026): cada produto ganhou o TIPO DE PRODUTO FISCAL (ESP-03, regra 3) — a busca
 // de itens da Ordem e da Cotação só traz os aceitos pelo Tipo da Operação (ESP-08, aceite 11). Entraram um
-// imobilizado, uma mercadoria para revenda e quatro serviços, para cobrir os demais tipos.
+// imobilizado, uma mercadoria para revenda e quatro serviços, para cobrir os demais tipos. Desde 04/12/2026
+// (presunção 5) a mercadoria para revenda é insumo: quem diz que é revenda é a Operação.
 // Onda F2 (02/12/2026; ESP-33, regra 8): produtos com CENTRO DE CUSTO padrão (`cost_center`), que alimenta o
 // rateio da Ordem quando é da fazenda dela (aceite 5): o combustível e as peças da oficina da Santa Rita.
 const DEMO_PRODUCTS: Record<
@@ -626,7 +627,7 @@ const DEMO_PRODUCTS: Record<
   'Papel A4 (resma)': { warehouse: false, category: CAT.materialConsumo, product_type: 'uso_consumo' },
   'Pulverizador de barras 2.000 L': { warehouse: false, category: CAT.maquinasImplementos, product_type: 'imobilizado' },
   'Plantadeira 9 linhas': { warehouse: false, category: CAT.maquinasImplementos, product_type: 'imobilizado' },
-  'Ração para cães 15 kg': { warehouse: true, category: null, product_type: 'revenda' },
+  'Ração para cães 15 kg': { warehouse: true, category: null, product_type: 'insumo' },
   'Pulverização aérea (ha)': { warehouse: false, category: CAT.servicosTerceiros, product_type: 'servico' },
   'Revisão de máquinas (hora técnica)': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'servico' },
   'Frete de insumos (t)': { warehouse: false, category: CAT.fretes, product_type: 'servico' },
@@ -3100,18 +3101,21 @@ export interface DemoEntryLinkInput {
   /** Itens que entram e baixam o saldo: linha da ordem, quantidade e preço da nota. */
   items: { line_uuid: string; quantity: number; unit_price: number }[];
   value: number;
-  /** Preço acima da tolerância aceito: a nota vai para a alçada (o saldo só baixa se aprovada). */
+  /**
+   * Preço acima da ordem aceito na conferência. Não vai à alçada (decisão do dono, 04/12/2026, presunção 9): a nota
+   * vincula na hora e a diferença fica registrada no trâmite da Ordem.
+   */
   price_divergences: { line_uuid: string; invoice_price: number; diff_percent: number }[];
 }
 
 /**
- * Vincula a nota de entrada à Ordem (D-26: só a nota casada baixa o saldo). Sem divergência de preço aceita,
- * vincula e baixa na hora; com ela, a Ordem espera a alçada. Devolve a situação ou a frase da recusa.
+ * Vincula a nota de entrada à Ordem (D-26: só a nota casada baixa o saldo) e baixa o saldo na hora; o preço acima
+ * da ordem aceito fica registrado no trâmite. Devolve a situação ou a frase da recusa.
  */
 export function demoLinkEntryInvoice(
   orderUuid: string,
   input: DemoEntryLinkInput
-): { status: 'linked' | 'awaiting_approval' } | { error: string } {
+): { status: 'linked' } | { error: string } {
   const o = byUuid(orderUuid);
   if (!o || !hasOrder(o)) return { error: 'Ordem de compra não encontrada.' };
   if (![6, 7].includes(poStatus(o))) return { error: 'A ordem não está aguardando entrega.' };
@@ -3128,13 +3132,19 @@ export function demoLinkEntryInvoice(
       .filter((row) => row.index >= 0),
     document_uuid: input.document_uuid,
   };
-  if (input.price_divergences.length === 0) {
-    linkInvoiceOnOrder(o, record, ME);
-    return { status: 'linked' };
+  linkInvoiceOnOrder(o, record, ME);
+  if (input.price_divergences.length > 0) {
+    const accepted = input.price_divergences
+      .map((d) => {
+        const item = o.order.items[poItemIndex(o, d.line_uuid)];
+        const percent = `${d.diff_percent.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+        return item ? `${poItemName(item)} ${percent}` : percent;
+      })
+      .join('; ');
+    const last = o.movements[o.movements.length - 1];
+    if (last) last.justify = `${last.justify} Preço acima da ordem aceito na conferência: ${accepted}.`;
   }
-  const notePrice = new Map(input.items.map((row) => [row.line_uuid, row.unit_price]));
-  const refused = sendInvoiceToApproval(o, record, notePrice, input.price_divergences, ME);
-  return refused ? { error: refused } : { status: 'awaiting_approval' };
+  return { status: 'linked' };
 }
 
 /** Situação do documento na Ordem: nota vinculada, esperando a alçada ou nada (fonte única do saldo). */

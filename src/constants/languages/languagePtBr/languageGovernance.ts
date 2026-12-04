@@ -8,6 +8,7 @@ import type { ModuleGovernance } from '@/@types/language/module-governance';
 export const languageGovernance: ModuleGovernance = {
   areas: {
     operation: 'Operação',
+    operation_type: 'Tipo de operação',
     issuer: 'Emissor',
     note_message: 'Mensagem da nota',
     tax_rule: 'Regra ou exceção fiscal',
@@ -192,7 +193,7 @@ export const languageGovernance: ModuleGovernance = {
     levels: { view: 'Ver', operate: 'Operar', configure: 'Configurar', approve: 'Aprovar' },
     tasks: {
       'fiscal.view': 'Consultar notas, Operações, regras fiscais e o histórico',
-      'fiscal.issue': 'Emitir e corrigir notas',
+      'fiscal.issue': 'Emitir, corrigir e cancelar notas',
       'fiscal.receive': 'Lançar notas recebidas e manifestar',
       'fiscal.configure': 'Alterar Operações, regras fiscais, mensagens e emissores',
       'purchases.view': 'Consultar solicitações, cotações e ordens de compra',
@@ -343,27 +344,6 @@ export const languageGovernance: ModuleGovernance = {
       readOnly: 'Só quem altera os parâmetros da empresa muda esta tela.',
       dateHint:
         'A mudança vale para as compras enviadas a partir desta data. Compra já enviada segue com a regra de quando foi enviada.',
-    },
-    templates: {
-      title: 'Comece por um modelo',
-      description:
-        'Faixas sugeridas pelo porte da empresa, para cada tipo de compra. Depois escolha quem aprova cada faixa.',
-      sizes: {
-        small: {
-          name: 'Pequena',
-          description: 'Até R$ 5.000,00 com 1 aprovação; acima, também 1.',
-        },
-        medium: {
-          name: 'Média',
-          description: 'Até R$ 10.000,00 e até R$ 50.000,00 com 1 aprovação; acima, 2.',
-        },
-        large: {
-          name: 'Grande',
-          description: 'Até R$ 20.000,00 com 1 aprovação; até R$ 100.000,00 e acima, 2.',
-        },
-      },
-      use: 'Usar este modelo',
-      appliedToast: 'Modelo aplicado. Escolha quem aprova cada faixa e salve.',
     },
   },
   notices: {

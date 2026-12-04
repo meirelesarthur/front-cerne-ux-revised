@@ -1,6 +1,6 @@
 # Nota de entrada por conferência (Doc. Fiscal / Entrada)
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-12 e C-17 do kit e
+Atualizado em 04/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-12 e C-17 do kit e
 regras puras (portáveis)
 
 Relacionados: [documentos-recebidos.md](documentos-recebidos.md) (de onde a nota é lançada),
@@ -41,16 +41,25 @@ XML já lido) continua na nota de produção (PF7-8).
 - Embaixo da ordem, o saldo por linha (C-17): pedido, recebido e saldo, com "Sem saldo" na linha zerada.
 - Cada item da nota casa com a linha da ordem pelo produto + Operação (compra e bonificação são linhas separadas, PR-7)
   e mostra nota × ordem (quantidade × preço), recebido e saldo, com o estado: "Confere", "Preço abaixo da ordem" (só
-  destaque, PR-5), "Sem ordem", "Escolha o produto" ou "Recusado" (C-12).
+  destaque, PR-5), "Sem ordem" ou "Escolha o produto" (C-12). ~~"Recusado"~~ Substituída em 04/12/2026: não há mais
+  item recusado (ver abaixo).
 - Divergência ("Acima do saldo", "Preço X% acima", "Sem linha na ordem", "Linha sem saldo") fica destacada e pede
-  decisão no item: "Aceitar", "Recusar o item" ou "Pedir ajuste". Não se confirma com divergência sem decisão (regra 5;
-  aceite 4).
-  - Aceitar quantidade acima do saldo: a linha da ordem fecha e o excedente entra (PF7-1).
-  - Aceitar preço acima da tolerância (2%, PR-5): a nota vai para a aprovação da alçada da ordem e o saldo só baixa
-    quando aprovada (PR-6); a dica do "Aceitar" diz isso.
-  - Recusar o item: ele não entra no destino, no valor nem no saldo (PF7-2).
+  decisão no item: "Aceitar" ou "Pedir ajuste". Não se confirma com divergência sem decisão (regra 5; aceite 4).
+  - **A nota de entrada nunca vai à alçada** (decisão do dono, 04/12/2026, presunções 9 e 11): nem pela quantidade
+    nem pelo preço.
+  - Aceitar quantidade acima do saldo: a linha da ordem fecha e o excedente entra (PF7-1; decisão do dono, 04/12/2026
+    (presunção 11): fica como está).
+  - ~~Aceitar preço acima da tolerância (2%, PR-5): a nota vai para a aprovação da alçada da ordem e o saldo só baixa
+    quando aprovada (PR-6); a dica do "Aceitar" diz isso.~~ Substituída em 04/12/2026 pela regra seguinte.
+  - Preço acima da ordem, em qualquer percentual (sem tolerância de 2%), é divergência; "Aceitar" lança o item com o
+    preço da nota e a diferença fica registrada (na conferência gravada e na movimentação da ordem); a dica do
+    "Aceitar" diz isso (decisão do dono, 04/12/2026 (presunção 9)).
+  - ~~Recusar o item: ele não entra no destino, no valor nem no saldo (PF7-2).~~ Substituída em 04/12/2026: "Recusar o
+    item" sai da tela, botão e efeito, até o especialista fiscal decidir; devolução só depois de lançada a nota, pelo
+    "Devolver" (decisão do dono, 04/12/2026 (presunção 10)).
   - Pedir ajuste: a nota não é confirmada; o rascunho guarda a conferência e o documento fica "Com divergência".
-  - Item sem linha na ordem ou com linha sem saldo não pode ser aceito: só recusar ou pedir ajuste (PF7-4).
+  - Item sem linha na ordem ou com linha sem saldo não pode ser aceito: só pedir ajuste ou trocar a ordem (PF7-4;
+    ~~"só recusar ou pedir ajuste"~~ substituída em 04/12/2026 com a saída do "Recusar o item").
 - Bloqueios (C-16, com motivo, próximo passo e o caminho): documento já lançado; fornecedor diferente do da ordem;
   ordem cancelada; nota já vinculada à ordem; Operação que exige ordem sem ordem vinculada ("Criar ordem de compra" e
   "Abrir a Operação"); produto de tipo que a Operação não aceita (a mesma frase da Ordem). Esses aparecem ao abrir; os
@@ -63,7 +72,11 @@ XML já lido) continua na nota de produção (PF7-8).
 - O par fornecedor + código do item já conhecido traz o produto e a Operação, com a etiqueta "Do fornecedor" (C-01). O
   primeiro lançamento ensina; trocar o produto mostra "Alterado por você" e, ao confirmar, a correção fica no histórico
   e vale para as próximas notas (regra 2; aceite 2; PF7-6).
-- Sem memória, a semelhança da descrição só sugere: "Parece <produto>" com "Usar"; nunca preenche sozinha (PF7-5).
+- ~~Sem memória, a semelhança da descrição só sugere: "Parece <produto>" com "Usar"; nunca preenche sozinha
+  (PF7-5).~~ Substituída em 04/12/2026 pela regra seguinte.
+- Sem memória, a descrição com 90% ou mais de semelhança preenche o produto, com a etiqueta "Do documento" (C-01);
+  abaixo de 90%, a pessoa escolhe (sem "Parece / Usar"). A memória do fornecedor vem sempre antes (decisão do dono,
+  04/12/2026 (presunção 23): seguir o Cerne, API-13).
 - "Cadastrar produto" (com `products_create`) abre o cadastro a partir do XML (`CreateProductFromXmlModal`); o produto
   novo entra no item. "Completar produto" (com `products_edit`), no produto sem tipo fiscal, abre a etapa Fiscal no
   painel lateral (F4) (PF7-15).
@@ -77,16 +90,22 @@ XML já lido) continua na nota de produção (PF7-8).
   aceite 5). Cada item diz quando entra no custo: "Fica em estoque e entra no custo quando sair", "Entra no custo
   agora" ou "Entra no patrimônio" (ESP-34, regra 2; aceite 6). Desde a F8, o item de entrega futura diz "A receber
   pelas remessas" (ver abaixo).
-- O armazém só aparece no item de estoque, com o padrão do produto na fazenda da nota (PF7-16); o item de entrega
-  futura não pede armazém (F8).
+- ~~O armazém só aparece no item de estoque, com o padrão do produto na fazenda da nota (PF7-16)~~ Substituída em
+  04/12/2026: o armazém só aparece no item de estoque e começa vazio; a pessoa escolhe (decisão do dono, 04/12/2026
+  (presunção 20)). O item de entrega futura não pede armazém (F8).
+- No item, Produto, Operação e Armazém ficam na mesma linha; o texto do destino ("Estoque · Fica em estoque e entra no
+  custo quando sair") fica embaixo do campo, como as etiquetas de origem, com a explicação na dica, e não empurra o
+  campo para baixo (presunção 20).
 
 **Impostos, parcelas e rateio**
 
 - Impostos por item (ICMS, IPI, PIS, COFINS) e o total, em leitura, numa seção recolhida (C-14) (regra 7).
 - "Parcelas e rateio": a parte dos itens de estoque (fora do rateio, com a explicação na dica) e a parte no rateio
   (ESP-34, regra 3; PF7-3). As parcelas vêm da ordem, na mesma proporção, ajustadas ao valor da nota; sem ordem, das
-  duplicatas do documento; sem elas, uma parcela 30 dias depois da emissão. Revisáveis; somam o valor da nota (regra
-  8; PF7-11).
+  duplicatas do documento; ~~sem elas, uma parcela 30 dias depois da emissão~~ (substituída em 04/12/2026) sem elas,
+  uma parcela com vencimento e valor em branco: só o que está no XML vem preenchido (decisão do dono, 04/12/2026
+  (presunção 18)). Revisáveis; somam o valor da nota e a gravação recusa parcela sem vencimento ou valor (regra 8;
+  PF7-11).
 - O rateio usa a peça única (C-18): vem das linhas da ordem ("Do documento") ou, sem ordem, dos padrões (ESP-30); fecha
   100% e o valor dos itens que entram no custo agora. Quem ajusta fica registrado (ESP-30, regra 6; aceite 2 na parte
   da nota). Nota sem valor a pagar diz "Esta nota não gera valor a pagar." A bonificação fica fora das parcelas e do
@@ -95,15 +114,18 @@ XML já lido) continua na nota de produção (PF7-8).
 **Confirmar**
 
 - "Confirmar entrada" abre a confirmação simples (C-05) com o que vai acontecer: quantos itens entram no estoque, no
-  custo agora e no patrimônio (com os valores) e o saldo da ordem que baixa, ou a ida para a alçada.
+  custo agora e no patrimônio (com os valores) e o saldo da ordem que baixa (~~ou a ida para a alçada~~, substituída
+  em 04/12/2026: a nota nunca vai à alçada, presunção 9).
 - Confirmada, a nota grava a entrada, o vínculo nota × ordem × item e o título a pagar com as parcelas e o rateio
   (ver "Contas a pagar", abaixo). Só a nota casada baixa o saldo: a Ordem mostra a nota na aba Notas fiscais e o saldo
   novo ("Parcialmente recebida") (regra 9; aceite 7; ESP-23, aceite 4; D-26).
 - O documento lançado abre em leitura com a conferência como foi feita (o saldo do momento), a ordem vinculada e as
-  parcelas (PF7-14). Com a alçada recusando o preço, o documento volta "Com divergência", sem decisões nos itens.
+  parcelas (PF7-14). ~~Com a alçada recusando o preço, o documento volta "Com divergência", sem decisões nos
+  itens.~~ Substituída em 04/12/2026 (presunção 9): sem alçada, a nota confirmada fica vinculada na hora.
 - "Salvar rascunho" guarda a conferência em andamento (regra 12).
-- Aba "Histórico": recebido ou enviado, manifestação, ignorado e de volta, rascunho, entrada confirmada, vinculada,
-  enviada à alçada, aprovada, recusada, produto aprendido e associação corrigida, com autor e data.
+- Aba "Histórico": recebido ou enviado, manifestação, ~~ignorado e de volta~~ (saiu em 04/12/2026, presunção 13: sem "Ignorar", ver [documentos-recebidos.md](documentos-recebidos.md)), rascunho, entrada confirmada, vinculada,
+  produto aprendido e associação corrigida, com autor e data (~~enviada à alçada, aprovada, recusada~~: substituída em
+  04/12/2026, presunção 9).
 - Quem faz o quê: abrir pede `invoices_create`, `invoices_edit` ou `invoices_view`; conferir e confirmar,
   `invoices_create` ou `invoices_edit`; "Devolver" (F8), `nfe_create` (PF8-1). O Contador vê a nota em leitura (sem
   decisões, sem "Confirmar entrada", sem "Devolver").
@@ -123,8 +145,9 @@ XML já lido) continua na nota de produção (PF7-8).
 
 **Contas a pagar (onda F7b, 03/12/2026; ESP-19, aceite 6; ESP-25; ESP-32, aceite 7)**
 
-- **O título nasce da nota confirmada:** lançada ou vinculada na hora; com o preço na alçada, só quando a alçada
-  aprova; recusada, não nasce (PF7-24). A nota lançada mostra "Título CP-xxxx em contas a pagar." com **"Ver título a
+- **O título nasce da nota confirmada:** lançada ou vinculada na hora (PF7-24; ~~com o preço na alçada, só quando a
+  alçada aprova; recusada, não nasce~~ substituída em 04/12/2026: a nota nunca vai à alçada, decisão do dono,
+  04/12/2026 (presunção 9)). A nota lançada mostra "Título CP-xxxx em contas a pagar." com **"Ver título a
   pagar"**. Sem redigitação: as parcelas e o rateio são os da nota (ESP-19, aceite 6; ESP-30, aceite 2).
 - **Um título só por documento** (ESP-25, aceite 4): a nota que já tem título não gera outro, e a ordem com nota
   vinculada não gera título pelo "Gerar financeiro" ("A ordem 0012 tem nota vinculada: o título nasce da nota."). A
@@ -152,24 +175,24 @@ Saída) em [custo-no-consumo.md](custo-no-consumo.md).
 
 | Código | Quem decide | Premissa | Onde mexe se mudar |
 |---|---|---|---|
-| PF7-1 | **Dono** | Aceitar quantidade acima do saldo não passa pela alçada (só o preço passa, PR-6): a linha da ordem fecha e o excedente entra no destino sem baixar mais saldo | `purchaseOrderReceiving.ts` (`conferEntryInvoice`), `purchaseOrdersDemo.ts` (`demoLinkEntryInvoice`) |
+| PF7-1 | **Dono** | Decidida em 04/12/2026 (presunção 11): aceitar quantidade acima do saldo não passa pela alçada ~~(só o preço passa, PR-6)~~ (desde a presunção 9, nada passa): a linha da ordem fecha e o excedente entra no destino sem baixar mais saldo | `purchaseOrderReceiving.ts` (`conferEntryInvoice`), `purchaseOrdersDemo.ts` (`demoLinkEntryInvoice`) |
 | PF7-7 | **Dono** | `/administrativo/doc-fiscal/novo` sem documento mostra os documentos a lançar e "Enviar XML"; a digitação da nota à mão sai desta tela | `EntryInvoicePage.tsx` (`EntryDocumentPicker`) |
 | PF7-8 | **Dono** | A nota que chega pelo fluxo de DF-e de produção, com o XML já lido (`dfeXmlDraft`), segue na nota de produção | `EntryInvoicePage.tsx` (`hasHandoff`) |
 | PF7-3 | **Dono e financeiro** | O rateio da nota cobre os itens de despesa e os de patrimônio; os de estoque ficam à parte, com o valor, e as duas partes somam o valor a pagar | `invoiceItemDestination.ts` (`destinationInApportionment`), `EntryPaymentSection.tsx` |
-| PF7-2 | **Especialista fiscal** | Item recusado não entra no destino, no valor nem no saldo, e a nota é lançada com os aceitos. O tratamento fiscal da recusa parcial (devolução ou recusa no recebimento) fica com o especialista | `conferEntryInvoice`, `entryInvoiceCheck.ts` |
+| PF7-2 | **Especialista fiscal** | ~~Item recusado não entra no destino, no valor nem no saldo, e a nota é lançada com os aceitos.~~ Substituída em 04/12/2026 (decisão do dono, presunção 10): "Recusar o item" sai da conferência até o especialista decidir; a devolução acontece depois de lançada a nota. Continua aberto, com o especialista, o tratamento fiscal da recusa parcial (devolução ou recusa no recebimento) | `conferEntryInvoice` (`EntryDecision`), `entryInvoiceCheck.ts` |
 | PF7-9 | **Especialista fiscal (Q-06)** | Operação de entrada sugerida pela linha da ordem casada, depois (desde a F8) pelo CFOP da entrega futura e da remessa (PF8-5, em [entrega-futura.md](entrega-futura.md)), depois pela memória do fornecedor, sempre editável; o CFOP final 910 escolhe a linha de bonificação | `entryInvoiceCheck.ts` (`suggestItemOperation`, `isBonusCfop`) |
 | PF7-10 | **Especialista fiscal e financeiro (Q-27)** | A bonificação casa com a linha de bonificação da ordem (produto + Operação), entra no estoque pelo valor da nota (a confirmação mostra esse valor) e fica fora das parcelas, do rateio e do valor a pagar (PR-8) | `conferEntryInvoice`, `EntryInvoicePage.tsx` (`askConfirm`), `entryInvoiceFinance.ts` |
-| PF7-4 | Revisável | Item sem linha na ordem ou com linha sem saldo não pode ser aceito: só recusar ou pedir ajuste (segue a PR-7) | `conferEntryInvoice` |
-| PF7-5 | Revisável | A descrição sugere o produto a partir de 60% de semelhança; só sugere, nunca preenche | `supplierProductMemory.ts` (`DESCRIPTION_SUGGESTION_MIN`) |
+| PF7-4 | Revisável | Item sem linha na ordem ou com linha sem saldo não pode ser aceito: só ~~recusar ou~~ pedir ajuste ou trocar a ordem (segue a PR-7; "recusar" saiu em 04/12/2026, presunção 10) | `conferEntryInvoice` |
+| PF7-5 | **Dono** | ~~A descrição sugere o produto a partir de 60% de semelhança; só sugere, nunca preenche~~ Substituída em 04/12/2026 (presunção 23): a descrição com 90% ou mais preenche o produto ("Do documento"); abaixo, a pessoa escolhe; a memória vem antes (API-13) | `supplierProductMemory.ts` (`DESCRIPTION_MATCH_MIN`), `entryInvoiceCheck.ts` (`knownProduct`) |
 | PF7-6 | Revisável | A memória do fornecedor guarda o produto e a Operação de cada código de item; a correção fica no histórico do documento | `supplierProductMemory.ts`, `receivedDocumentsDemo.ts` |
-| PF7-11 | Revisável | Parcelas: as em aberto da ordem, na mesma proporção, ajustadas ao valor da nota; sem ordem, as duplicatas; sem elas, uma parcela 30 dias depois da emissão | `entryInvoiceFinance.ts` (`inheritInstallments`), `entryInvoiceCheck.ts` |
+| PF7-11 | **Dono** | Parcelas: as em aberto da ordem, na mesma proporção, ajustadas ao valor da nota; sem ordem, as duplicatas; sem elas, ~~uma parcela 30 dias depois da emissão~~ (substituída em 04/12/2026, presunção 18) uma parcela em branco | `entryInvoiceFinance.ts` (`inheritInstallments`, `blankInstallment`), `entryInvoiceCheck.ts`, `EntryPaymentSection.tsx` |
 | PF7-12 | Revisável | Só a ordem em aberto (aprovada e com saldo) é sugerida; empate fica com a mais antiga. A ordem em aprovação (a 0024, enquanto a Cotação não é aprovada) e a que espera a alçada por outra nota não aparecem | `entryInvoiceCheck.ts` (`suggestOrder`), `purchaseOrdersDemo.ts` (`demoEntryOpenOrders`) |
 | PF7-13 | Revisável | Fornecedor de XML enviado que não está no cadastro: a nota abre sem memória e sem ordem sugerida | `receivedDocumentsDemo.ts` (`/upload`) |
 | PF7-14 | Revisável | O documento lançado mostra a conferência como foi feita (saldo do momento) e a ordem vinculada, lidos do registro do lançamento | `receivedDocumentsDemo.ts` (`launch_record`, `seedLaunchSnapshot`) |
 | PF7-15 | Revisável | Produto cadastrado pelo XML sem tipo fiscal não impede a entrada; o tipo é completado pelo painel lateral | `EntryItemDetail.tsx`, `entryInvoiceCheck.ts` |
-| PF7-16 | Revisável | Armazém padrão pelo tipo de armazém do produto na fazenda da nota: lubrificantes no almoxarifado da oficina, insumos no depósito; o diesel não tem armazém no catálogo (entra no custo na compra) | `receivedDocumentsDemo.ts` (armazéns), `purchaseOrdersDemo.ts` |
+| PF7-16 | **Dono** | ~~Armazém padrão pelo tipo de armazém do produto na fazenda da nota~~ Substituída em 04/12/2026 (presunção 20): o armazém começa vazio e a pessoa escolhe; só as notas da semente que já nascem lançadas guardam o armazém do tipo do produto na fazenda (lubrificantes no almoxarifado da oficina, insumos no depósito); o diesel não tem armazém no catálogo (entra no custo na compra) | `entryInvoiceCheck.ts` (`itemDraftFor`), `receivedDocumentsDemo.ts` (`seedWarehouse`) |
 | PF7-17 | Revisável | ~~Antes da F7b, confirmar grava as parcelas e o rateio no lançamento (a base do título); a tela da nota não mostra título a pagar~~ Substituída em 03/12/2026 pela PF7-24 | `receivedDocumentsDemo.ts` (`/confirm`, `payable`) |
-| PF7-24 | **Dono** | O título nasce na confirmação da nota (lançada ou vinculada na hora); na alçada do preço, só depois de aprovada; recusada, não nasce | `receivedDocumentsDemo.ts` (`createDocumentPayable`), `payablesDemo.ts` |
+| PF7-24 | **Dono** | O título nasce na confirmação da nota (lançada ou vinculada na hora); ~~na alçada do preço, só depois de aprovada; recusada, não nasce~~ (substituída em 04/12/2026, presunção 9: a nota nunca vai à alçada) | `receivedDocumentsDemo.ts` (`createDocumentPayable`), `payablesDemo.ts` |
 | PF7-28 | **Dono** | Contas a Pagar, com a flag, lista por título e abre o título em leitura; pagar, editar e "Novo título" ficam no formulário de produção | `PayablesPrototypeList.tsx`, `PayablePrototypeDetail.tsx`, `src/router/index.tsx` |
 | PF7-25 | **Financeiro** | O título cobre o valor inteiro do documento; a parte dos itens de estoque fica fora do rateio e aparece à parte, e o rateio cobre só o que entra no custo agora | `payableFromPurchase.ts`, `PayablePrototypeDetail.tsx` |
 | PF7-30 | **Especialista fiscal e financeiro** | Fornecedor do documento fora do cadastro: o título leva o nome e o CNPJ/CPF do documento | `receivedDocumentsDemo.ts` (`payableDraftOf`) |
@@ -186,7 +209,7 @@ novo no menu.
 | Documentos a lançar | `PageHeader` "Nota de entrada" com "Enviar XML"; tabela com documento, fornecedor, valor e "Conferir"; vindo da Ordem, só os do fornecedor dela |
 | Conferência | Título com o documento, fornecedor e emissão e a situação do lançamento; C-16 no topo quando algo impede; abas "Conferência" e "Histórico". Seções: Documento (em leitura, chave em grupos de 4); Ordem de compra (seleção, "Sugerida", "Abrir a ordem", C-17); Itens (C-12, com produto, Operação, destino e armazém embaixo de cada item); Impostos do documento (C-14 recolhida); Parcelas e rateio (partes, parcelas, C-18); rodapé com Voltar, Salvar rascunho e Confirmar entrada |
 | Confirmar | C-05 simples com o que entra no estoque, no custo e no patrimônio e o efeito na ordem |
-| Lançada | Tudo em leitura, com a linha "Lançada em … por …. Vinculada à ordem …." (ou aguardando a alçada) |
+| Lançada | Tudo em leitura, com a linha "Lançada em … por …. Vinculada à ordem …." (~~ou aguardando a alçada~~, substituída em 04/12/2026, presunção 9) |
 | Ordem de compra | "Vincular nota" abre a nota de entrada com a ordem; depois da confirmação, a aba Notas fiscais mostra a nota e o saldo baixa |
 
 - **Telas novas (não portar):** `src/pages/Invoices/prototype/` — `EntryInvoicePage.tsx` (documentos a lançar,
@@ -212,15 +235,44 @@ novo no menu.
   regras puras numa conferência só, a mesma da tela e do simulador) com `entryInvoiceCheck.test.ts`.
 - **Simulador (não portar):** `receivedDocumentsDemo.ts` (`/prototype/received-documents/options`, `/:uuid`,
   `/:uuid/shares`, `/:uuid/draft`, `/:uuid/confirm`); `purchaseOrdersDemo.ts` (a Ordem é a fonte única do saldo: ordens
-  em aberto do fornecedor, vínculo pelo mesmo caminho do "Vincular nota" ou da alçada, nota 77310 da 0012 ligada ao
+  em aberto do fornecedor, vínculo pelo mesmo caminho do "Vincular nota" (~~ou da alçada~~, substituída em 04/12/2026, presunção 9), nota 77310 da 0012 ligada ao
   documento lançado); `productFiscalDemo.ts` (`demoCreatedProducts`: o produto cadastrado pelo XML entra na nota).
   Documentos: 5612 (diesel e óleo, casa com a 0031, memória), 5640 (diesel 3,51% acima da 0031), 30118 (ureia sem
   memória, sugere pela descrição; 0012-2), 30131 (a segunda nota da ureia), 77452 (NPK 24 t para saldo de 20 t na
-  0012), 9921 (Operação que exige ordem, sem ordem), 77310 (lançada na 0012), CT-e 1185 (frete, despesa direta), NFS-e
+  0012), 9921 (Operação que exige ordem, sem ordem), 77310 (lançada na 0012), NFS-e 1185 (frete municipal, despesa direta; era CT-e até 04/12/2026), NFS-e
   418 (serviços da 0024) e 77501 (adjuvante com 2 de bonificação, 0030).
 - **Textos:** módulo `receivedDocuments` (o mesmo de [documentos-recebidos.md](documentos-recebidos.md)), parte
   `entry`, com singular e plural ("1 item entra no estoque", "N itens entram…"; "Falta decidir a divergência de 1
   item", "… de N itens"; "Falta o armazém de 1 item", "… de N itens"); textos da C-12 e da C-17 em `fiscalKit`.
+
+**Decisões do dono sobre as presunções (04/12/2026; não portar, exceto o kit e as regras puras):**
+
+| Tela ou ação | O que a pessoa vê |
+|---|---|
+| Item com divergência | Só "Aceitar" e "Pedir ajuste"; "Recusar o item" saiu (presunção 10). Preço acima da ordem em qualquer percentual é divergência; a dica do "Aceitar" diz que o item entra com o preço da nota e a diferença fica registrada (presunção 9) |
+| Item sem memória | Descrição com 90% ou mais: o produto vem preenchido com "Do documento"; abaixo, o campo fica vazio; "Parece … / Usar" saiu (presunção 23) |
+| Item de estoque | Produto, Operação e Armazém na mesma linha; Armazém vazio; o destino embaixo do campo, com a dica (presunção 20) |
+| Parcelas | Sem ordem e sem duplicata: uma parcela com vencimento e valor vazios; "Adicionar parcela" sugere 30 dias depois da última só quando ela tem vencimento (presunção 18) |
+| Confirmar e lançada | Sem a linha da alçada; a nota com preço aceito fica vinculada na hora e o título nasce na confirmação (presunção 9) |
+
+- **Kit (portável):** `src/components/ui/FieldNote.tsx` (nova): texto curto embaixo do campo, com `HintIcon`; com
+  `label`, ocupa o lugar de um campo (mesmo rótulo do `Field` e a altura de 38px), para alinhar na linha.
+- **Regras puras (portáveis):** `purchaseOrderReceiving.ts` (`ENTRY_PRICE_TOLERANCE_PERCENT = 0`, decisões só
+  `accept` e `adjust`, sem `needs_approval` na conferência da nota; `PRICE_TOLERANCE_PERCENT` e `matchInvoice` do
+  "Vincular nota" sem a flag não mudam); `supplierProductMemory.ts` (`DESCRIPTION_MATCH_MIN = 0.9`);
+  `entryInvoiceFinance.ts` (`blankInstallment`; `inheritInstallments` sem vencimento padrão devolve a parcela em
+  branco).
+- **Conferência e telas (não portar):** `entryInvoiceCheck.ts` (`knownProduct`: memória, depois descrição;
+  `productByDescription` no lugar de `productSuggestion`; armazém vazio; parcelas só do XML ou da ordem; sem
+  `needs_approval`); `EntryItemDetail.tsx` (sem "Parece / Usar"; destino pela `FieldNote`); `EntryPaymentSection.tsx`
+  (parcela em branco; sem `issuedAt`); `EntryInvoicePage.tsx` (confirmação sem a alçada).
+- **Simulador (não portar):** `purchaseOrdersDemo.ts` (`demoLinkEntryInvoice` sempre vincula e registra na movimentação
+  da ordem "Preço acima da ordem aceito na conferência: <item> <x,xx%>"); `receivedDocumentsDemo.ts` (confirmar cria o
+  título sempre; `seedWarehouse` nas notas da semente que nascem lançadas); `receivedDocumentsService.ts` (origem
+  `description` do produto; armazém só `changed`).
+- **Textos:** saíram `entry.suggestion`, `entry.useSuggestion` e `confirmDialog.approval`; mudaram
+  `blocks.undecided.nextStep` (módulo `receivedDocuments`) e `acceptPriceHint` (módulo `fiscalKit`), nos 3 idiomas e
+  no tipo.
 
 **Contas a pagar (onda F7b, 03/12/2026; não portar):**
 
@@ -240,7 +292,8 @@ novo no menu.
   `orderPayableBase` e `orderFinancialAction` para a Ordem) e `payableFromPurchase.test.ts`.
 - **Simulador (não portar):** `payablesDemo.ts` (títulos CP-0001 a CP-0005 de demonstração, lista por situação e busca,
   título com a conta da categoria, histórico; recusa com a mesma frase da regra) e `payablesDemo.test.ts`;
-  `receivedDocumentsDemo.ts` cria o título ao confirmar a nota (ou ao aprovar a alçada).
+  `receivedDocumentsDemo.ts` cria o título ao confirmar a nota (~~ou ao aprovar a alçada~~, substituída em 04/12/2026,
+  presunção 9).
 - **Kit:** nenhuma peça nova; usados `PageHeader`, `ListToolbar`, `SegmentedControl`, `StatusTag`, `FormContainer`,
   `FormSection`, `DetailGrid`, `SimpleTable`, `CostApportionment` (C-18, leitura), `HintIcon`, `EventTimeline`.
 - **Textos:** módulo novo `payables` (lista, título, histórico, recusas, "Gerar financeiro" e os atalhos), nos 3 idiomas
@@ -273,16 +326,19 @@ novo no menu.
 menu, sem recarregar, para ver o efeito na Ordem.
 
 1. DFe Recebidas › 5612 › Lançar: a 0031 vem "Sugerida"; diesel e óleo com o produto e a Operação "Do fornecedor"; o
-   óleo no almoxarifado da oficina, o diesel "Entra no custo agora". Confirmar entrada: a confirmação diz o que entra no estoque e no
-   custo e que o saldo da 0031 baixa; a 0031 fica "Parcialmente recebida", com a nota na aba Notas fiscais.
+   óleo com Produto, Operação e Armazém na mesma linha, o Armazém vazio e o destino embaixo do campo; confirmar sem
+   armazém rola até "Falta o armazém"; escolher o almoxarifado da oficina; o diesel "Entra no custo agora". Confirmar
+   entrada: a confirmação diz o que entra no estoque e no custo e que o saldo da 0031 baixa; a 0031 fica
+   "Parcialmente recebida", com a nota na aba Notas fiscais.
 2. Ordem 0031 › "Vincular nota": só os documentos da Posto Estrada Real; "Conferir" na 5640: diesel "Preço 3,51%
-   acima"; confirmar sem decidir rola até o aviso; "Aceitar" (dica da alçada) › Confirmar: a nota vai para a alçada da
-   0031.
+   acima", só com "Aceitar" e "Pedir ajuste"; confirmar sem decidir rola até o aviso; "Aceitar" (a dica diz que a
+   diferença fica registrada) › Confirmar: a nota fica vinculada à 0031 na hora, sem alçada, e o título nasce.
 3. 9921: aviso "A Operação … exige ordem de compra na entrada", com "Criar ordem de compra" e "Abrir a Operação".
-4. 30118: sem memória, "Parece Ureia 45%" › "Usar": casa com a 0012-2; confirmar. A 30131 já vem com o produto "Do
-   fornecedor" (aceite 2).
-5. 77452: NPK "Acima do saldo" (24 t para 20 t); decidir; as parcelas herdadas da 0012 fecham o valor da nota.
-6. CT-e 1185: frete como despesa, rateio nascido do rateio padrão da categoria; "Sem ordem de compra".
+4. 30118: sem memória, a ureia já vem preenchida pela descrição ("Do documento"), sem "Parece / Usar": casa com a
+   0012-2; escolher o armazém; confirmar. A 30131 já vem com o produto "Do fornecedor" (aceite 2).
+5. 77452: NPK "Acima do saldo" (24 t para 20 t); "Aceitar" fecha a linha, sem alçada; as parcelas herdadas da 0012
+   fecham o valor da nota.
+6. NFS-e 1185: frete como despesa, rateio nascido do rateio padrão da categoria; "Sem ordem de compra".
 7. Com `responsavel.fiscal`, na 30118: "Cadastrar produto" › cadastro a partir do XML › o item fica com o produto novo
    ("Alterado por você") › "Completar produto" abre a etapa Fiscal no painel lateral; salvo o tipo, o botão some.
 8. 77501: o adjuvante casa com a linha de compra e a bonificação (CFOP 5910) com a linha de bonificação da 0030
@@ -294,8 +350,8 @@ menu, sem recarregar, para ver o efeito na Ordem.
 
 **Contas a pagar (F7b)**
 
-11. CT-e 1185 › Confirmar entrada: a nota lançada mostra "Título CP-xxxx em contas a pagar." e "Ver título a pagar",
-    que abre o título: origem "Nota de entrada · CT-e 1185 · Série 1", uma parcela, rateio "Fretes" 60/40 com a conta
+11. NFS-e 1185 › Confirmar entrada: a nota lançada mostra "Título CP-xxxx em contas a pagar." e "Ver título a pagar",
+    que abre o título: origem "Nota de entrada · NFS-e 1185", uma parcela, rateio "Fretes" 60/40 com a conta
     "4.1.1.02.004 · Fretes da produção". Pelo menu, Financeiro › Contas a Pagar: o título novo está na lista, com a
     origem ligada.
 12. Contas a Pagar › CP-0003 (NF-e 77310, só itens de estoque): "Itens de estoque: R$ 69.600,00" e "Todo o valor é de
@@ -316,8 +372,14 @@ src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts src/components/ui/fisca
 src/utils/entryInvoiceFinance.test.ts src/utils/invoiceItemDestination.test.ts src/utils/supplierProductMemory.test.ts
 src/pages/Administrativo/OrdensCompra src/pages/Administrativo/Cotacoes src/pages/Administrativo/Solicitacao` e
 `npx tsc --noEmit -p .`, verificados em 03/12/2026. F7b: `npx vitest run src/utils/payableFromPurchase.test.ts
-src/mocks/dev-api/handlers/payablesDemo.test.ts` (um título só por nota e por ordem; ordem com nota recusada; a nota
-que vai para a alçada não gera título na confirmação).
+src/mocks/dev-api/handlers/payablesDemo.test.ts` (um título só por nota e por ordem; ordem com nota recusada; ~~a nota
+que vai para a alçada não gera título na confirmação~~ desde 04/12/2026, a nota com preço aceito fica vinculada e gera
+o título na confirmação).
+
+Decisões de 04/12/2026 (presunções 9, 10, 11, 18, 20 e 23): os testes acima mais
+`src/utils/futureDeliveryBalance.test.ts src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts
+src/mocks/dev-api/handlers/returnsDemo.test.ts` (452 testes em 43 arquivos) e `npx tsc --noEmit -p .`, verificados em
+04/12/2026. Não conferido no navegador.
 
 Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 9 (F7a) e 11 a 13 (F7b; a lista cabe na
 largura, sem rolagem lateral). Não conferidos: a NFS-e 418 com a 0024 depois da Cotação aprovada (o teste do simulador
@@ -337,7 +399,8 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
   centro de custo obrigatório (ESP-34, aceite 3, em [custo-no-consumo.md](custo-no-consumo.md)).
 - [ ] **Front:** um título de demonstração pago em parte, para ver a linha "Em aberto: R$ …" da lista; pagar e editar o
   título nascido da compra no formulário de produção quando a API existir (PF7-28).
-- [ ] **Backend:** título a pagar nascido da nota confirmada (e da alçada aprovada), com as parcelas e o rateio da
+- [ ] **Backend:** título a pagar nascido da nota confirmada (~~e da alçada aprovada~~, substituída em 04/12/2026,
+  presunção 9), com as parcelas e o rateio da
   nota, a parte de estoque fora do rateio e a conta pela categoria; um título só por documento, recusado também ao
   gravar; fornecedor fora do cadastro (PF7-30); a lista por título com origem.
 - [x] **Front (F8, 03/12/2026):** entrega futura e simples remessa nesta tela; "Devolver" a partir da nota de entrada
@@ -347,13 +410,26 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
   padrão pela nota (regra 2, fim).
 - [ ] **Backend:** leitura do XML no lugar dos itens de demonstração; memória fornecedor + código (com a correção);
   conferência com a mesma regra da tela (casamento por produto + Operação, decisão por item, bloqueios, nota repetida
-  recusada também ao gravar); vínculo nota × ordem × item gravado e baixa do saldo só pela nota casada; alçada do preço;
-  destino pelo tipo do produto e custo na saída para o item de estoque; parcelas e rateio herdados; rascunho; histórico.
-- [ ] **Especialista fiscal:** PF7-2, PF7-9 e PF7-10 (Q-06, Q-27).
+  recusada também ao gravar); vínculo nota × ordem × item gravado e baixa do saldo só pela nota casada; ~~alçada do
+  preço~~ (substituída em 04/12/2026: a nota nunca vai à alçada; a diferença de preço aceita fica registrada);
+  destino pelo tipo do produto e custo na saída para o item de estoque; parcelas e rateio herdados (sem parcela
+  inventada: só o XML ou a ordem); produto pela descrição a partir de 90% (API-13); rascunho; histórico.
+- [ ] **Front (limpeza):** tirar o que ficou sem uso com a saída da alçada na nota: `launchInfo.awaitingApproval` e
+  `toasts.awaitingApproval` (`EntryInvoicePage.tsx` e textos), os eventos de histórico "enviada à alçada", "aprovada" e
+  "recusada", `syncWithOrder` e o estado `awaiting_approval` em `receivedDocumentsDemo.ts`, e o "Recusado" da C-12 se o
+  especialista fiscal não trouxer a recusa de volta.
+- [ ] **Especialista fiscal:** PF7-2 (se "Recusar o item" volta e com que efeito), PF7-9 e PF7-10 (Q-06, Q-27).
 
-**Pendências de decisão:** PF7-1, PF7-7, PF7-8, PF7-24 e PF7-28 (dono); PF7-3 (dono e financeiro); PF7-25
-(financeiro); PF7-2 e PF7-9 (especialista fiscal); PF7-10 e PF7-30 (especialista fiscal e financeiro); as demais
-(PF7-4 a PF7-6 e PF7-11 a PF7-16) são revisáveis.
+**Pendências de decisão:**
+
+- **Produto:** tabela de apelidos (alias) de produto, para a descrição do XML achar o produto além da semelhança de
+  90%: alias por fornecedor (como a memória do fornecedor) ou geral? (proposta, 04/12/2026, junto da presunção 23).
+- **Produto:** item sem linha na ordem ou com linha sem saldo, sem "Recusar o item", só tem "Pedir ajuste" (PF7-4):
+  passa a poder ser aceito?
+- PF7-7, PF7-8, PF7-24 e PF7-28 (dono); PF7-3 (dono e financeiro); PF7-25 (financeiro); PF7-2 e PF7-9 (especialista
+  fiscal); PF7-10 e PF7-30 (especialista fiscal e financeiro); as demais (PF7-4, PF7-6 e PF7-12 a PF7-15) são
+  revisáveis. Decididas em 04/12/2026: PF7-1 (presunção 11), PF7-5 (presunção 23), PF7-11 (presunção 18) e PF7-16
+  (presunção 20).
 
 ## Registro de edições
 
@@ -363,3 +439,6 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
 | 03/12/2026 | (commit da onda F7b fiscal) | Contas a pagar: o título nasce da nota confirmada (ou da alçada aprovada), um só por documento, com a parte de estoque à parte e o rateio em leitura com a conta da categoria; lista por título e título em leitura atrás da flag; "Ver título a pagar" na nota lançada; PF7-17 riscada (substituída pela PF7-24); premissas PF7-24, PF7-25, PF7-28 e PF7-30 |
 | 03/12/2026 | (commit da onda F8 fiscal) | Entrega futura (título sem estoque, saldo aberto) e simples remessa (estoque sem título, entrega proposta, recusas acima do saldo e sem entrega futura) na conferência; Operação pelo CFOP (PF8-5, PF7-9 ajustada); seção "Entrega futura" com a C-17; "Devolver" na nota lançada; caixa da F8 marcada em "A fazer" |
 | 03/12/2026 | (commit da rodada final fiscal) | Conferidos no navegador: a NFS-e 418 vinculada à ordem 0024 e a linha de pagamento parcial do título; sem mudança de tela |
+| 04/12/2026 | (commit da DFe sem CT-e e com emissor) | A semente 1185 da Transportes Rio Grande passa de CT-e a NFS-e de frete municipal (decisão do dono: o CT-e recebido sai da DFe Recebidas; ver `documentos-recebidos.md`); passos 6 e 11 com o novo rótulo |
+| 04/12/2026 | (commit das presunções) | Decisões do dono sobre as presunções 9, 10, 11, 18, 20 e 23: a nota de entrada nunca vai à alçada (sem tolerância de 2%; "Aceitar" registra a diferença de preço); "Recusar o item" sai até o especialista fiscal decidir; quantidade acima do saldo fica como está; parcela sem ordem e sem duplicata em branco; armazém vazio e Produto, Operação e Armazém na mesma linha com o destino embaixo (`FieldNote`, nova no kit); descrição com 90% ou mais preenche o produto, sem "Parece / Usar"; PF7-1, PF7-2, PF7-5, PF7-11, PF7-16 e PF7-24 atualizadas; proposta da tabela de apelidos nas pendências |
+| 04/12/2026 | (commit das presunções) | Frente fiscal, presunções 13 e 16 (edição mínima): o histórico não tem mais "ignorado e de volta" (sem "Ignorar", ver `documentos-recebidos.md`); a nota de entrega futura ganhou o campo "Safra" na seção "Entrega futura" (ver `entrega-futura.md`) |

@@ -167,8 +167,11 @@ export interface NfeOptions {
 
 // ---- nota resolvida ---------------------------------------------------------------------------------------------
 
-/** Origem de um valor fiscal do item (C-01). */
-export type NfeValueOrigin = 'operation' | 'product' | 'exception' | 'changed';
+/**
+ * Origem de um valor fiscal do item (C-01). Sem "Da exceção" desde 04/12/2026 (decisão do dono, presunção 6): as
+ * exceções de Regras Fiscais não mudam a nota.
+ */
+export type NfeValueOrigin = 'operation' | 'product' | 'changed';
 
 export interface NfeResolvedValue {
   field: OverridableField;
@@ -181,7 +184,6 @@ export interface NfeResolvedValue {
   resolved_origin: Exclude<NfeValueOrigin, 'changed'>;
   /** UF da regra da Operação (etiqueta "Da Operação · TO"). */
   uf: string | null;
-  exception_name: string | null;
   /** Quem alterou na Operação (regra por UF) ou na nota. */
   changed_by: { name: string; at: string } | null;
   override: FiscalValueOverride | null;
@@ -237,6 +239,8 @@ export interface NfeResolvedOperation {
   unsupported: NfeUnsupportedReason | null;
   generates_financial: boolean;
   moves_stock: boolean;
+  /** Remessa para armazém geral ou parceria rural: estoque com terceiro, não baixa o patrimônio (presunção 3). */
+  stock_with_third_party?: boolean;
   cfop: CfopScenario;
 }
 

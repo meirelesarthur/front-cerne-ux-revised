@@ -36,6 +36,8 @@ export function useChangeFieldLabels(typeName: (uuid: string) => string | null) 
           }
           return pick(base);
         }
+        case 'operation_type':
+          return pick(languageGB.fiscalOperations.operationType.historyFields);
         case 'issuer':
           return pick(languageGB.fiscalIssuers.historyFields);
         case 'note_message':

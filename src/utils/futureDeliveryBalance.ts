@@ -10,7 +10,7 @@
 //     é bloqueada (regra 3).
 //   - O saldo nunca fica negativo (regra 7): aplicar a remessa confere de novo; acima do saldo, não aplica.
 //   - Saldo zero conclui a entrega futura (regra 5). Encerrar o saldo à mão exige permissão e motivo (regra 6).
-//   - Safra pela data de emissão: julho a junho (premissa PF8-7, em `entrega-futura.md`).
+//   - A safra é a escolhida na nota de entrega futura (decisão do dono, 04/12/2026, presunção 16); sem cálculo aqui.
 // -----------------------------------------------------------------------------
 
 export type FutureDeliveryStatus = 'open' | 'concluded' | 'closed';
@@ -198,15 +198,9 @@ export function closeDeliveryProblem(input: {
   return null;
 }
 
-// ---- safra e textos --------------------------------------------------------------------------------------------
-
-/** Safra pela data de emissão: julho a junho ("Safra 2026/2027" para 05/10/2026). */
-export function harvestOf(ymd: string): string {
-  const year = Number(ymd.slice(0, 4));
-  const month = Number(ymd.slice(5, 7));
-  const start = month >= 7 ? year : year - 1;
-  return `Safra ${start}/${start + 1}`;
-}
+// ---- textos ----------------------------------------------------------------------------------------------------
+// A safra não é mais calculada pela data de emissão: é a pessoa quem escolhe, na nota de entrega futura (decisão do
+// dono, 04/12/2026, presunção 16; substitui PF8-7).
 
 export interface FutureDeliveryBlockText {
   reason: string;

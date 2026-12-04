@@ -1,39 +1,37 @@
 // src/pages/Invoices/prototype/EntryItemDetail.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F7a, 03/12/2026; não portar enquanto a API não existir) — o que fica sob cada item da
-// conferência da nota de entrada (T-13, ESP-19): produto (memória do fornecedor, sugestão pela descrição, cadastrar a
-// partir do XML, completar o fiscal do produto), Operação de entrada (sugerida pela linha da ordem e editável, Q-06),
-// destino pelo tipo do produto e quando entra no custo (ESP-34), e o armazém só para o item que fica em estoque.
+// conferência da nota de entrada (T-13, ESP-19): produto (memória do fornecedor; sem ela, a descrição com 90% ou mais,
+// "Do documento"; cadastrar a partir do XML, completar o fiscal do produto), Operação de entrada (sugerida pela linha
+// da ordem e editável, Q-06), destino pelo tipo do produto e quando entra no custo (ESP-34), e o armazém só para o
+// item que fica em estoque, começando vazio (decisões do dono de 04/12/2026, presunções 20 e 23).
+// Produto, Operação e Armazém ficam na mesma linha; o destino vai embaixo do Armazém (`FieldNote`), como as
+// etiquetas de origem; sem armazém, o destino ocupa o lugar do campo (pedido do dono, 04/12/2026).
 // Onda F8 (03/12/2026; ESP-20): a Operação sugerida pelo CFOP aparece como "Do documento"; o item de entrega futura
 // fica "A receber pelas remessas" (sem armazém); o item de simples remessa escolhe a entrega futura que baixa, com a
 // mais antiga com saldo já proposta (selo "Proposta").
 // -----------------------------------------------------------------------------
 
-import { Box, Flex, SimpleGrid, Stack, Text } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid, Stack } from '@chakra-ui/react';
 
 import { Button } from '@/components/Button';
 import { DetailGrid } from '@/components/Form/DetailGrid';
 import { Select } from '@/components/Form/Select';
 import { Badge } from '@/components/ui/Badge';
+import { FieldNote } from '@/components/ui/FieldNote';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { ValueOrigin } from '@/components/ui/ValueOrigin';
 
 import type { Option } from '@/@types/option';
 import type { ModuleReceivedDocuments } from '@/@types/language/module-received-documents';
 
-import {
-  type EntryCheckItem,
-  productSuggestion,
-  sameProductName,
-} from '@/pages/Fiscal/prototype/entryInvoiceCheck';
+import { type EntryCheckItem, sameProductName } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
 import type {
   EntryMemoryHit,
   EntryOperationOption,
   EntryProductRef,
   EntryWarehouseOption,
 } from '@/pages/Fiscal/prototype/receivedDocumentsService';
-
-import { fill } from '../../Fiscal/NfeEmitidas/prototype/nfeView';
 
 const productValue = (ref: EntryProductRef) => ref.uuid ?? `line:${ref.name}`;
 
@@ -111,8 +109,15 @@ export function EntryItemDetail({
   const showWarehouse = enters && item.needs_warehouse && !!product;
   const deliverySelectOptions: Option<string>[] = deliveryOptions.map((option) => ({ value: option.uuid, label: option.label }));
 
+  // Desde 04/12/2026 (presunção 23), o produto preenchido pela descrição (90% ou mais) é "Do documento".
   const productOrigin =
-    item.draft.product_origin === 'memory' ? 'provider' : item.draft.product_origin === 'changed' ? 'changed' : null;
+    item.draft.product_origin === 'memory'
+      ? 'provider'
+      : item.draft.product_origin === 'description'
+        ? 'document'
+        : item.draft.product_origin === 'changed'
+          ? 'changed'
+          : null;
   // Onda F8: a Operação sugerida pelo CFOP do documento também é "Do documento".
   const operationOrigin =
     item.draft.operation_origin === 'order' || item.draft.operation_origin === 'cfop'
@@ -142,8 +147,6 @@ export function EntryItemDetail({
     );
   }
 
-  const suggestion = product ? null : productSuggestion(item.doc, candidates);
-
   return (
     <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap={4} alignItems="start">
       <Stack gap={2} minW={0}>
@@ -164,14 +167,6 @@ export function EntryItemDetail({
           <Flex align="center" gap={1} wrap="wrap">
             <ValueOrigin origin={productOrigin} />
             {corrected && <HintIcon label={E.correctionHint} />}
-          </Flex>
-        )}
-        {suggestion && (
-          <Flex align="center" gap={2} wrap="wrap">
-            <Text fontSize="sm" color="fg.muted">
-              {fill(E.suggestion, { product: suggestion.name })}
-            </Text>
-            <Button title={E.useSuggestion} variant="ghost" size="sm" type="button" onClick={() => onProduct(suggestion)} />
           </Flex>
         )}
         {(!product && canCreateProduct) || (incomplete && canCompleteProduct && item.product) ? (
@@ -235,29 +230,23 @@ export function EntryItemDetail({
         )}
       </Stack>
 
-      <Stack gap={3} minW={0}>
-        {product && (
-          <Stack gap="2px">
-            <Flex align="center" gap={1}>
-              <Text fontSize="xs" fontWeight="semibold" textTransform="uppercase" letterSpacing="0.06em" color="fg.muted">
-                {F.destination}
-              </Text>
-              <HintIcon label={destinationHint} />
-            </Flex>
-            <Text fontSize="md">{destinationText}</Text>
-          </Stack>
-        )}
-        {showWarehouse && (
-          <Select
-            name={fieldName('warehouse')}
-            label={F.warehouse}
-            placeholder={E.placeholders.warehouse}
-            isRequired
-            options={warehouseOptions}
-            value={warehouseOptions.find((option) => option.value === item.draft.warehouse_uuid) ?? null}
-            onChange={(selected) => onWarehouse((selected as Option<string> | null)?.value ?? null)}
-            error={showErrors && !item.draft.warehouse_uuid ? E.placeholders.warehouse : undefined}
-          />
+      <Stack gap={2} minW={0}>
+        {showWarehouse ? (
+          <>
+            <Select
+              name={fieldName('warehouse')}
+              label={F.warehouse}
+              placeholder={E.placeholders.warehouse}
+              isRequired
+              options={warehouseOptions}
+              value={warehouseOptions.find((option) => option.value === item.draft.warehouse_uuid) ?? null}
+              onChange={(selected) => onWarehouse((selected as Option<string> | null)?.value ?? null)}
+              error={showErrors && !item.draft.warehouse_uuid ? E.placeholders.warehouse : undefined}
+            />
+            <FieldNote text={destinationText} hint={destinationHint} />
+          </>
+        ) : (
+          product && <FieldNote label={F.destination} text={destinationText} hint={destinationHint} />
         )}
       </Stack>
     </SimpleGrid>

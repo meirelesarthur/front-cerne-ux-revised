@@ -87,10 +87,6 @@ export function fiscalValueText(
 export function ResolvedOrigin({ value }: { value: NfeResolvedValue }) {
   if (value.origin === 'changed')
     return <ValueOrigin origin="changed" changedBy={value.override?.by ?? null} />;
-  if (value.origin === 'exception')
-    return (
-      <ValueOrigin origin="exception" name={value.exception_name} changedBy={value.changed_by} />
-    );
   if (value.origin === 'operation')
     return <ValueOrigin origin="operation" uf={value.uf} changedBy={value.changed_by} />;
   return <ValueOrigin origin="product" />;

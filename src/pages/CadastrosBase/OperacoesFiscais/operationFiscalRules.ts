@@ -14,7 +14,7 @@ import { type CfopScenario, type CfopScenarioField, cfopFieldProblem, cfopScenar
 import { cfopFacts, type TaxRegime } from '@/utils/fiscalCodeRules';
 import { isTaxationComplete, type OperationUfRule, ruleForUf, type TaxValues } from '@/utils/taxPrecedence';
 
-import type { OperationDirection, OperationTypeEffects } from './operationRules';
+import { movesStockWithThirdParty, type OperationDirection, type OperationTypeRule } from './operationRules';
 
 /** Grupos de intenção da lista (T-05), na ordem da tela. */
 export const INTENT_GROUPS = [
@@ -75,12 +75,35 @@ export function operationMissing(input: OperationCompletenessInput): OperationMi
   return missing;
 }
 
-/** Chave da frase de cada efeito (ESP-08, regra 6): o que acontece ao emitir ou lançar a nota. */
-export type EffectSentence = 'receivable' | 'payable' | 'noFinancial' | 'stockOut' | 'stockIn' | 'noStock';
+/**
+ * Chave da frase de cada efeito (ESP-08, regra 6): o que acontece ao emitir ou lançar a nota. Estoque com terceiro
+ * (presunção 3, 04/12/2026): a remessa passa a produção para o estoque com terceiro sem baixar o patrimônio
+ * (`stockToThirdParty`); o retorno a devolve ao estoque da fazenda (`stockFromThirdParty`).
+ */
+export type EffectSentence =
+  | 'receivable'
+  | 'payable'
+  | 'noFinancial'
+  | 'stockOut'
+  | 'stockIn'
+  | 'stockToThirdParty'
+  | 'stockFromThirdParty'
+  | 'noStock';
 
-export function effectSentences(direction: OperationDirection, effects: OperationTypeEffects): EffectSentence[] {
+export function effectSentences(
+  direction: OperationDirection,
+  effects: Pick<OperationTypeRule, 'generates_financial' | 'moves_stock' | 'stock_with_third_party'>
+): EffectSentence[] {
   const financial: EffectSentence = effects.generates_financial ? (direction === 'saida' ? 'receivable' : 'payable') : 'noFinancial';
-  const stock: EffectSentence = effects.moves_stock ? (direction === 'saida' ? 'stockOut' : 'stockIn') : 'noStock';
+  const stock: EffectSentence = !effects.moves_stock
+    ? 'noStock'
+    : movesStockWithThirdParty(effects)
+      ? direction === 'saida'
+        ? 'stockToThirdParty'
+        : 'stockFromThirdParty'
+      : direction === 'saida'
+        ? 'stockOut'
+        : 'stockIn';
   return [financial, stock];
 }
 

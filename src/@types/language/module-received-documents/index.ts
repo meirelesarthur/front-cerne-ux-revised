@@ -2,23 +2,21 @@
 // -----------------------------------------------------------------------------
 // Textos dos DOCUMENTOS RECEBIDOS (T-12, ESP-18) e da NOTA DE ENTRADA POR CONFERÊNCIA (T-13, ESP-19). Onda F7a da
 // fila fiscal (03/12/2026; protótipo, não portar enquanto a API não existir). As recusas são as mesmas do simulador
-// (critério geral 11): `manifest.errors`, `ignore.errors`, `upload.errors`, `saveFilter.errors`, `entry.blocks` e
-// `entry.errors`. Plurais em pares `One`/`Many` (`{count}` no plural).
+// (critério geral 11): `manifest.errors`, `upload.errors`, `saveFilter.errors`, `entry.blocks` e `entry.errors`.
+// Plurais em pares `One`/`Many` (`{count}` no plural). Sem "Ignorar" desde 04/12/2026 (decisão do dono, presunção 13).
 // -----------------------------------------------------------------------------
 
-export type ReceivedKindKey = 'nfe' | 'cte' | 'nfse';
+export type ReceivedKindKey = 'nfe' | 'nfse';
 export type ManifestStateKey = 'pending' | 'awareness' | 'confirmed' | 'unknown' | 'notPerformed';
 export type ManifestEventKey = 'awareness' | 'confirmed' | 'unknown' | 'notPerformed';
-export type LaunchStateKey = 'toLaunch' | 'draft' | 'divergent' | 'awaitingApproval' | 'launched' | 'linked' | 'ignored';
-export type ReceivedViewKey = 'pending' | 'divergent' | 'awaitingApproval' | 'launched' | 'ignored' | 'all';
+export type LaunchStateKey = 'toLaunch' | 'draft' | 'divergent' | 'awaitingApproval' | 'launched' | 'linked';
+export type ReceivedViewKey = 'pending' | 'divergent' | 'awaitingApproval' | 'launched' | 'all';
 export type EntryDestinationKey = 'stock' | 'asset' | 'expense';
 export type EntryCostTimingKey = 'now' | 'onExit' | 'asset';
 export type EntryHistoryKind =
   | 'captured'
   | 'uploaded'
   | 'manifested'
-  | 'ignored'
-  | 'restored'
   | 'draft'
   | 'launched'
   | 'linked'
@@ -63,12 +61,16 @@ export interface ModuleReceivedDocuments {
     views: Record<ReceivedViewKey, string>;
     kindLabel: string;
     kindAll: string;
+    issuerLabel: string;
+    issuerAll: string;
+    issuerIe: string;
     searchPlaceholder: string;
     saveFilter: string;
     deleteFilter: string;
     columns: {
       document: string;
       supplier: string;
+      issuer: string;
       value: string;
       manifest: string;
       launch: string;
@@ -94,12 +96,10 @@ export interface ModuleReceivedDocuments {
       launchAnimal: string;
       manifest: string;
       downloadXml: string;
-      ignore: string;
-      restore: string;
       /** Onda F8: devolução a partir do documento lançado (T-14). */
       returnDocument: string;
     };
-    toasts: { restored: string; filterSaved: string; filterDeleted: string };
+    toasts: { filterSaved: string; filterDeleted: string };
   };
 
   manifest: {
@@ -125,15 +125,6 @@ export interface ModuleReceivedDocuments {
     };
   };
 
-  ignore: {
-    title: string;
-    reasonLabel: string;
-    reasonPlaceholder: string;
-    confirm: string;
-    done: string;
-    errors: { reason: string; launched: string };
-  };
-
   saveFilter: {
     title: string;
     nameLabel: string;
@@ -151,7 +142,7 @@ export interface ModuleReceivedDocuments {
     removeFile: string;
     confirm: string;
     done: string;
-    errors: { file: string; type: string; invalid: string; duplicate: string };
+    errors: { file: string; type: string; invalid: string; cte: string; duplicate: string };
   };
 
   entry: {
@@ -189,6 +180,9 @@ export interface ModuleReceivedDocuments {
       futureDestination: string;
       futureHint: string;
       shipmentHint: string;
+      /** Safra escolhida na nota de entrega futura (presunção 16, 04/12/2026). */
+      harvest: string;
+      harvestPlaceholder: string;
       option: string;
       proposed: string;
       proposedHint: string;
@@ -208,8 +202,6 @@ export interface ModuleReceivedDocuments {
     destinations: Record<EntryDestinationKey, string>;
     costTiming: Record<EntryCostTimingKey, string>;
     destinationHint: string;
-    suggestion: string;
-    useSuggestion: string;
     createProduct: string;
     completeProduct: string;
     correctionHint: string;
@@ -271,14 +263,12 @@ export interface ModuleReceivedDocuments {
       assetOne: string;
       assetMany: string;
       order: string;
-      approval: string;
       confirm: string;
     };
     launchInfo: {
       launched: string;
       linked: string;
       awaitingApproval: string;
-      ignored: string;
       rejectedBand: string;
     };
     toasts: {

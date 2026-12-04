@@ -45,11 +45,10 @@ describe('taxPrecedence', () => {
     expect(to.find((f) => f.field === 'ipi_cst')).toMatchObject({ value: '53', origin: 'product' });
   });
 
-  it('a exceção vence nos campos que define e diz o nome (ESP-10, regra 5)', () => {
-    const exception = { uuid: 'x', name: 'Diferimento — soja', values: { icms_cst: '51' } };
-    const to = resolveTaxation({ regime: 'normal', issuer_uf: 'TO', rules, product, exception });
-    expect(to.find((f) => f.field === 'icms_cst')).toMatchObject({ value: '51', origin: 'exception', exception_name: 'Diferimento — soja' });
-    expect(to.find((f) => f.field === 'pis_cst')).toMatchObject({ origin: 'operation' });
+  it('só duas origens: a regra da Operação e, na falta, o produto (decisão do dono, 04/12/2026, presunção 6)', () => {
+    const to = resolveTaxation({ regime: 'normal', issuer_uf: 'TO', rules, product });
+    expect(new Set(to.map((f) => f.origin))).toEqual(new Set(['operation', 'product']));
+    expect(to.find((f) => f.field === 'icms_cst')).toMatchObject({ value: '41', origin: 'operation' });
   });
 
   it('completude: obrigatórios por regime e alíquota só quando tributa', () => {

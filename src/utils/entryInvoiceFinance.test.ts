@@ -31,8 +31,13 @@ describe('parcelas herdadas da ordem (ESP-19, regra 8)', () => {
     expect(installmentsProblem(list, 1000)).toBeNull();
   });
 
-  it('sem parcela em aberto, uma parcela no vencimento padrão', () => {
+  it('sem parcela em aberto, uma parcela no vencimento padrão; sem vencimento padrão, uma parcela em branco', () => {
     expect(inheritInstallments([], 20766, '2027-01-02')).toEqual([{ seq: 1, due_date: '2027-01-02', value: 20766 }]);
+    // Nota de entrada sem ordem e sem duplicata (04/12/2026, presunção 18): data e valor vazios, e a gravação recusa.
+    const blank = inheritInstallments([], 20766, null);
+    expect(blank).toEqual([{ seq: 1, due_date: '', value: 0 }]);
+    expect(installmentsProblem(blank, 20766)).toBe('date');
+    expect(installmentsProblem([{ ...blank[0], due_date: '2027-01-02' }], 20766)).toBe('value');
   });
 
   it('o valor mudou: reparte de novo; a soma tem de fechar', () => {

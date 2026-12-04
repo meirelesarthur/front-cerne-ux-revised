@@ -5834,9 +5834,20 @@ export function AppRoutes() {
             da natureza de operação. As Operações saíram daqui em 02/12/2026: ficam em
             `/cadastros-base/operacoes` (mais acima); o caminho provisório `/cadastros-base/operacoes-fiscais`
             agora só redireciona. Decisão do dono de 02/12/2026: lista fixa da plataforma, só consulta —
-            `/:uuid` é a ficha só leitura e ~~`/novo`~~ redireciona para a lista (vem ANTES de `/:uuid`). */}
+            `/:uuid` é a ficha só leitura e ~~`/novo`~~ redireciona para a lista (vem ANTES de `/:uuid`).
+            Decisão do dono de 04/12/2026 (com `FISCAL_PROTOTYPE`): a empresa cadastra o tipo dela — `/novo` (em branco)
+            e `/novo?modelo=<uuid>` (cópia de um modelo do Padrão Cerne) abrem a ficha em criação (`natop_create`). */}
         {PURCHASE_ORDER_PROTOTYPE && (
-          <Route path="/cadastros-base/tipos-de-operacao/novo" element={<Navigate to="/cadastros-base/tipos-de-operacao" replace />} />
+          <Route
+            path="/cadastros-base/tipos-de-operacao/novo"
+            element={
+              FISCAL_PROTOTYPE ? (
+                <RequirePermission permission="natop_create">{lazyRoute(TipoOperacaoFicha)}</RequirePermission>
+              ) : (
+                <Navigate to="/cadastros-base/tipos-de-operacao" replace />
+              )
+            }
+          />
         )}
         {PURCHASE_ORDER_PROTOTYPE &&
           [

@@ -6,11 +6,15 @@
 //   - C-12 (`conferEntryInvoice`): casa cada item da nota com a linha da ordem por produto + Operação, com saldo,
 //     preço e a decisão obrigatória da divergência; bonificação casa com a linha de bonificação e fica fora do
 //     valor (Q-27, PR-7, PR-8);
-//   - memória do produto por fornecedor (`supplierProductMemory`); a semelhança da descrição só sugere;
+//   - memória do produto por fornecedor (`supplierProductMemory`); sem memória, a descrição com 90% ou mais de
+//     semelhança preenche o produto (API-13; decisão do dono, 04/12/2026, presunção 23); abaixo, a pessoa escolhe;
 //   - Operação de entrada sugerida pela linha da ordem e editável (Q-06): o CFOP de bonificação escolhe a linha de
 //     bonificação quando o mesmo produto tem as duas;
-//   - destino pelo tipo do produto e quando entra no custo (`invoiceItemDestination`; ESP-34, regras 1 a 3);
-//   - parcelas e rateio herdados e revisáveis (`entryInvoiceFinance`; ESP-19, regra 8; ESP-30, regra 6);
+//   - destino pelo tipo do produto e quando entra no custo (`invoiceItemDestination`; ESP-34, regras 1 a 3); o
+//     armazém começa vazio, como no Cerne de hoje (decisão do dono, 04/12/2026, presunção 20);
+//   - parcelas e rateio herdados e revisáveis (`entryInvoiceFinance`; ESP-19, regra 8; ESP-30, regra 6); sem ordem e
+//     sem duplicata no XML, a parcela começa em branco (decisão do dono, 04/12/2026, presunção 18);
+//   - a nota de entrada nunca vai à alçada: o preço acima da ordem aceito fica registrado (presunção 9);
 //   - o que impede confirmar (C-16), na ordem: documento já lançado, fornecedor, ordem cancelada, nota repetida,
 //     ordem exigida pela Operação (ESP-08, aceite 12), produto, Operação, tipo de produto aceito, remessa sem
 //     entrega futura ou acima do saldo, divergência sem decisão, ajuste pedido, nada entra, armazém, parcelas e
@@ -59,7 +63,7 @@ import {
   type ShipmentReceive,
 } from '@/utils/futureDeliveryBalance';
 import {
-  DESCRIPTION_SUGGESTION_MIN,
+  DESCRIPTION_MATCH_MIN,
   descriptionSimilarity,
   normalizeSupplierCode,
   suggestByDescription,
@@ -92,7 +96,6 @@ import type {
   EntryOrderView,
   EntryProductOption,
   EntryProductRef,
-  EntryWarehouseOption,
 } from './receivedDocumentsService';
 
 // ---- leituras básicas --------------------------------------------------------------------------------------------
@@ -148,8 +151,11 @@ export function productCandidates(products: readonly EntryProductOption[], order
   return [...lines, ...products.map((product) => ({ uuid: product.uuid, name: product.name }))];
 }
 
-/** Sugestão de produto pela descrição do documento (só sugere; ESP-19, regra 2). */
-export function productSuggestion(
+/**
+ * Produto pela descrição do documento, com 90% ou mais de semelhança (API-13; decisão do dono, 04/12/2026, presunção
+ * 23): preenche o item, com a etiqueta de origem. Abaixo do limite, nenhum (a pessoa escolhe).
+ */
+export function productByDescription(
   item: Pick<EntryDocItem, 'description'>,
   candidates: readonly EntryProductRef[]
 ): EntryProductRef | null {
@@ -186,20 +192,10 @@ export function suggestItemOperation(
   return memoryOperation ? { operation_uuid: memoryOperation, origin: 'memory' } : { operation_uuid: null, origin: null };
 }
 
-/** Armazém padrão do produto na fazenda do documento (o tipo de armazém do produto). */
-export function defaultWarehouse(
-  product: EntryProductOption | null,
-  farmUuid: string | null,
-  warehouses: readonly EntryWarehouseOption[]
-): string | null {
-  if (!product?.warehouse || !product.warehouse_kind || !farmUuid) return null;
-  return warehouses.find((warehouse) => warehouse.farm_uuid === farmUuid && warehouse.kind === product.warehouse_kind)?.uuid ?? null;
-}
-
 /**
  * Ordem sugerida (ESP-19, regra 3): a ordem em aberto do fornecedor com mais itens da nota casando (pela memória
- * ou pela descrição); empate fica com a mais antiga (a lista vem da mais antiga para a mais nova). Sem casamento,
- * nenhuma.
+ * ou pela descrição, com o mesmo limite de 90% que preenche o produto); empate fica com a mais antiga (a lista vem
+ * da mais antiga para a mais nova). Sem casamento, nenhuma.
  */
 export function suggestOrder(
   orders: readonly EntryOrderView[],
@@ -219,7 +215,7 @@ export function suggestOrder(
             lineBalance(line) > 0 &&
             (hit
               ? sameProductName(hit.product.name, line.product)
-              : descriptionSimilarity(item.description, line.product) >= DESCRIPTION_SUGGESTION_MIN)
+              : descriptionSimilarity(item.description, line.product) >= DESCRIPTION_MATCH_MIN)
         );
       }).length;
       if (score > bestScore) {
@@ -232,61 +228,76 @@ export function suggestOrder(
 
 // ---- rascunho: começo e mudanças ---------------------------------------------------------------------------------
 
+/**
+ * O produto que o item já traz: o da memória do fornecedor ("Do fornecedor"); sem memória, o da descrição com 90% ou
+ * mais ("Do documento"); senão, nenhum.
+ */
+function knownProduct(
+  item: EntryDocItem,
+  memory: EntryMemoryHit | null,
+  candidates: readonly EntryProductRef[]
+): { product: EntryProductRef | null; origin: EntryDraftItem['product_origin'] } {
+  if (memory) return { product: memory.product, origin: 'memory' };
+  const found = productByDescription(item, candidates);
+  return found ? { product: found, origin: 'description' } : { product: null, origin: null };
+}
+
 function itemDraftFor(
   item: EntryDocItem,
-  product: EntryProductRef | null,
-  productOrigin: EntryDraftItem['product_origin'],
   order: EntryOrderView | null,
   memory: EntryMemoryHit | null,
-  options: EntryOptions,
-  farmUuid: string | null
+  options: EntryOptions
 ): EntryDraftItem {
-  const operation = suggestItemOperation(item, product, order, memory?.operation_uuid ?? null, deliveryOperations(options.operations));
-  const warehouse = defaultWarehouse(findProduct(options.products, product), farmUuid, options.warehouses);
+  const known = knownProduct(item, memory, productCandidates(options.products, order));
+  const operation = suggestItemOperation(item, known.product, order, memory?.operation_uuid ?? null, deliveryOperations(options.operations));
+  // O armazém começa vazio, como no Cerne de hoje (decisão do dono, 04/12/2026, presunção 20; saiu a PF7-16).
   return {
     key: item.key,
-    product,
-    product_origin: productOrigin,
+    product: known.product,
+    product_origin: known.origin,
     operation_uuid: operation.operation_uuid,
     operation_origin: operation.origin,
     decision: null,
-    warehouse_uuid: warehouse,
-    warehouse_origin: warehouse ? 'product' : null,
+    warehouse_uuid: null,
+    warehouse_origin: null,
   };
 }
 
-/** O rascunho que nasce do documento: ordem sugerida (ou a escolhida), produto da memória, Operação e armazém. */
+/** O rascunho que nasce do documento: ordem sugerida (ou a escolhida), produto (memória ou descrição) e Operação. */
 export function initialEntryDraft(detail: EntryDocumentDetail, options: EntryOptions, preferredOrderUuid?: string | null): EntryDraft {
   const preferred = preferredOrderUuid ? detail.orders.find((order) => order.uuid === preferredOrderUuid) : undefined;
   const orderUuid = preferred?.uuid ?? detail.suggested_order_uuid;
   const order = detail.orders.find((candidate) => candidate.uuid === orderUuid) ?? null;
-  const farmUuid = detail.document.farm?.uuid ?? null;
   return {
     order_uuid: order?.uuid ?? null,
     order_origin: preferred ? 'chosen' : order ? 'suggested' : null,
-    items: detail.document.items.map((item) => {
-      const hit = memoryHit(detail.memory, item.supplier_code);
-      return itemDraftFor(item, hit?.product ?? null, hit ? 'memory' : null, order, hit, options, farmUuid);
-    }),
+    items: detail.document.items.map((item) => itemDraftFor(item, order, memoryHit(detail.memory, item.supplier_code), options)),
     installments: null,
     apportionment: null,
     apportionment_adjusted_by: null,
   };
 }
 
-/** Troca a ordem: as Operações sugeridas seguem a ordem nova (a escolhida por quem confere fica). */
+/**
+ * Troca a ordem: as Operações sugeridas seguem a ordem nova (a escolhida por quem confere fica); o item ainda sem
+ * produto tenta de novo pela descrição (a ordem nova pode trazer a linha de serviço que casa).
+ */
 export function withOrder(draft: EntryDraft, detail: EntryDocumentDetail, options: EntryOptions, orderUuid: string | null): EntryDraft {
   const order = detail.orders.find((candidate) => candidate.uuid === orderUuid) ?? null;
+  const candidates = productCandidates(options.products, order);
   return {
     ...draft,
     order_uuid: order?.uuid ?? null,
     order_origin: order ? 'chosen' : null,
     items: draft.items.map((current) => {
       const item = detail.document.items.find((candidate) => candidate.key === current.key);
-      if (!item || current.operation_origin === 'changed') return { ...current, decision: null };
+      if (!item) return { ...current, decision: null };
       const hit = memoryHit(detail.memory, item.supplier_code);
-      const operation = suggestItemOperation(item, current.product, order, hit?.operation_uuid ?? null, deliveryOperations(options.operations));
-      return { ...current, operation_uuid: operation.operation_uuid, operation_origin: operation.origin, decision: null };
+      const known = current.product ? null : knownProduct(item, hit, candidates);
+      const withKnown = known?.product ? { ...current, product: known.product, product_origin: known.origin } : current;
+      if (withKnown.operation_origin === 'changed') return { ...withKnown, decision: null };
+      const operation = suggestItemOperation(item, withKnown.product, order, hit?.operation_uuid ?? null, deliveryOperations(options.operations));
+      return { ...withKnown, operation_uuid: operation.operation_uuid, operation_origin: operation.origin, decision: null };
     }),
     installments: null,
     apportionment: null,
@@ -294,7 +305,7 @@ export function withOrder(draft: EntryDraft, detail: EntryDocumentDetail, option
   };
 }
 
-/** Troca o produto de um item: a Operação e o armazém sugeridos acompanham (os escolhidos ficam). */
+/** Troca o produto de um item: a Operação sugerida acompanha (a escolhida fica); o armazém escolhido fica. */
 export function withProduct(
   draft: EntryDraft,
   detail: EntryDocumentDetail,
@@ -303,7 +314,6 @@ export function withProduct(
   product: EntryProductRef | null
 ): EntryDraft {
   const order = detail.orders.find((candidate) => candidate.uuid === draft.order_uuid) ?? null;
-  const farmUuid = detail.document.farm?.uuid ?? null;
   return {
     ...draft,
     items: draft.items.map((current) => {
@@ -316,18 +326,12 @@ export function withProduct(
         current.operation_origin === 'changed'
           ? { operation_uuid: current.operation_uuid, origin: 'changed' as const }
           : suggestItemOperation(item, product, order, hit?.operation_uuid ?? null, deliveryOperations(options.operations));
-      const warehouse =
-        current.warehouse_origin === 'changed'
-          ? current.warehouse_uuid
-          : defaultWarehouse(findProduct(options.products, product), farmUuid, options.warehouses);
       return {
         ...current,
         product,
         product_origin: product ? (fromMemory ? 'memory' : 'changed') : null,
         operation_uuid: operation.operation_uuid,
         operation_origin: operation.origin,
-        warehouse_uuid: warehouse,
-        warehouse_origin: current.warehouse_origin === 'changed' ? 'changed' : warehouse ? 'product' : null,
         decision: null,
       };
     }),
@@ -392,7 +396,10 @@ export interface EntryCheck {
   apportionment_check: ApportionmentCheck | null;
   problems: EntryProblem[];
   blocked: boolean;
-  needs_approval: boolean;
+  /**
+   * Preço acima da ordem aceito: não vai à alçada (decisão do dono, 04/12/2026, presunção 9); fica registrado no
+   * vínculo com a ordem e na conferência gravada.
+   */
   price_divergences: { line_uuid: string; invoice_price: number; diff_percent: number }[];
   /** Quanto baixa de cada linha da ordem. */
   receive: { line_uuid: string; quantity: number; unit_price: number }[];
@@ -413,12 +420,6 @@ export interface EntryCheckInput {
   /** Onda F8: entregas futuras do fornecedor (para a simples remessa). */
   deliveries?: readonly EntryFutureDelivery[];
 }
-
-const addDays = (ymd: string, days: number) => {
-  const date = new Date(`${ymd.slice(0, 10)}T12:00:00`);
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
-};
 
 /** Linhas do rateio ajustado (rascunho) no formato da peça C-18. */
 export function apportionmentRowsToLines(rows: readonly EntryApportionmentRow[]): ApportionmentLine[] {
@@ -558,13 +559,12 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
   const totals = destinationTotals(entering.map((item) => ({ destination: item.destination, value: item.value })));
   const value = conference.value;
 
-  // ---- parcelas: as do rascunho, ou herdadas (da ordem; sem ordem, das duplicatas) ----
-  const fallbackDue = addDays(document.issued_at, 30);
+  // ---- parcelas: as do rascunho, ou herdadas (da ordem; sem ordem, das duplicatas do XML; sem elas, em branco) ----
   const installments =
     value <= 0
       ? []
       : (draft.installments ??
-        inheritInstallments(order ? order.installments : document.duplicates.map((d) => ({ ...d, status: 'open' as const })), value, fallbackDue));
+        inheritInstallments(order ? order.installments : document.duplicates.map((d) => ({ ...d, status: 'open' as const })), value, null));
 
   // ---- rateio: o ajustado (proporcional ao total de agora) ou o herdado da ordem e dos padrões ----
   const apportionedTotal = totals.apportioned;
@@ -643,7 +643,6 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
     apportionment_check: apportionmentCheck,
     problems,
     blocked,
-    needs_approval: !blocked && conference.needs_approval,
     price_divergences: items
       .filter((item) => item.row.decision === 'accept' && item.row.divergences.includes('price') && item.line)
       .map((item) => ({

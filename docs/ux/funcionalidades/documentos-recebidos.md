@@ -14,36 +14,59 @@ lançado), [entrega-futura.md](entrega-futura.md) (remessa e saldo), [fiscal-fil
 
 ## Regras vigentes
 
+**Decisões do dono de 04/12/2026.**
+
+- O CT-e recebido não entra nesta lista: fica em Gestão Fiscal › CT-e › Manifestar CTe, como no Cerne de hoje (lá
+  ele recebe o desacordo e não é lançado). A lista é de NF-e e NFS-e; o filtro por tipo tem "Todos", "NF-e" e "NFS-e";
+  "Enviar XML" recusa o CT-e e diz onde ele fica. Substitui a lista de NF-e, CT-e e NFS-e da onda F7a (riscada abaixo).
+- Filtro por emissor: uma fazenda pode ter vários emissores (cada produtor com a sua inscrição), e a lista filtra pelo
+  emissor que recebeu o documento (o destinatário da NF-e ou o tomador da NFS-e). Um emissor por vez, como hoje; o
+  padrão é "Todos os emissores". A coluna Emissor mostra o nome e a IE. O filtro salvo guarda o emissor.
+- Diferença com o Cerne de hoje: lá a lista só abre depois de escolher o emissor (RN-1 da tela de DF-e). Aqui o filtro
+  é opcional, para as visões ("A lançar" e as outras) contarem a fila inteira (PF7-32, a decidir pelo dono).
+- Sem "Ignorar" (decisão do dono, 04/12/2026 (presunção 13)): todo documento fica na fila até ser lançado. Saem a
+  ação "Ignorar" com motivo, "Voltar para a fila", a situação "Ignorado" e a visão "Ignorados" (substitui a regra 6 da
+  ESP-18 e a PF7-23, riscadas abaixo). Nenhuma marca "pessoal".
+
 **Protótipo, onda F7a (03/12/2026; ESP-18).** Sem a flag, `/fiscal/dfes` e `/cadastros-base/nfse-recebidas` ficam
 como estão.
 
-- Uma lista só para NF-e, CT-e e NFS-e emitidas para as fazendas, com tipo, número e série, fornecedor (com CNPJ),
+- Uma lista só para ~~NF-e, CT-e e NFS-e~~ NF-e e NFS-e (CT-e: substituída em 04/12/2026, ver acima) emitidas para as
+  fazendas, com tipo, número e série, fornecedor (com CNPJ), emissor (desde 04/12/2026),
   valor, emissão, situação da manifestação e situação do lançamento: "A lançar", "Em conferência", "Com divergência",
-  "Aguardando aprovação", "Lançado", "Vinculado à ordem" e "Ignorado" (regra 2; aceite 2).
+  "Aguardando aprovação", "Lançado" e "Vinculado à ordem" (~~e "Ignorado"~~: substituída em 04/12/2026, presunção 13)
+  (regra 2; aceite 2).
 - A ordem de compra aparece embaixo da situação do lançamento: a sugerida ("Sugerida"), a vinculada ("Vinculada") ou a
   que espera a alçada ("Na alçada") (ESP-19, regra 3).
 - Visões prontas: "A lançar" (padrão; junta a lançar, em conferência e com divergência), "Com divergência",
-  "Aguardando aprovação", "Lançados" (lançado e vinculado à ordem), "Ignorados" e "Todos". Filtro por tipo (fica no
-  endereço, `?tipo=`, e volta ao recarregar) e busca por número, fornecedor ou chave (regra 7).
-- Filtros salvos por pessoa: "Salvar filtro" guarda a visão, o tipo e a busca com um nome; o filtro volta no acesso
+  "Aguardando aprovação", "Lançados" (lançado e vinculado à ordem), ~~"Ignorados"~~ (substituída em 04/12/2026,
+  presunção 13) e "Todos". Filtro por tipo (fica no
+  endereço, `?tipo=`, e volta ao recarregar), filtro por emissor (desde 04/12/2026) e busca por número, fornecedor ou
+  chave (regra 7).
+- Filtros salvos por pessoa: "Salvar filtro" guarda a visão, o tipo, o emissor e a busca com um nome; o filtro volta no acesso
   seguinte e pode ser excluído (regra 7; aceite 4; PF7-20).
-- "Lançar" abre a nota de entrada por conferência; o documento já lançado (ou na alçada) mostra "Ver lançamento" no
+- "Lançar" abre a nota de entrada por conferência; o documento já lançado (~~ou na alçada~~: desde 04/12/2026 a nota de entrada nunca vai à alçada, presunção 9, ver
+  [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md)) mostra "Ver lançamento" no
   lugar de "Lançar" e abre o lançamento em leitura (regras 3 e 5; aceite 3). "Lançar retorno" e "Lançar animal" ficam
   na NF-e a lançar e abrem os fluxos de hoje (regra 5; PF7-22).
 - Manifestação só na NF-e: ciência, confirmação, desconhecimento e operação não realizada, de um documento ou em lote
   de até 20 (seleção pelas caixas, barra de ações). Desconhecimento e operação não realizada pedem justificativa de 15
-  a 255 caracteres; CT-e e NFS-e mostram "—" com a explicação na dica (regra 4; PF7-21).
-- "Ignorar" pede o motivo e tira o documento da fila a lançar sem apagá-lo: ele fica em "Ignorados", com o motivo no
-  histórico, e volta com "Voltar para a fila". Documento lançado não pode ser ignorado (regra 6; aceite 5; PF7-23).
-- "Baixar XML" em todos os documentos; "Enviar XML" acrescenta um documento à lista (NF-e, CT-e ou NFS-e). O mesmo
-  documento não entra duas vezes: a recusa diz qual é (regra 3).
+  a 255 caracteres; a NFS-e mostra "—" com a explicação na dica (regra 4; PF7-21; ~~CT-e e NFS-e~~: o CT-e saiu
+  em 04/12/2026).
+- ~~"Ignorar" pede o motivo e tira o documento da fila a lançar sem apagá-lo: ele fica em "Ignorados", com o motivo no
+  histórico, e volta com "Voltar para a fila". Documento lançado não pode ser ignorado (regra 6; aceite 5; PF7-23).~~
+  Substituída em 04/12/2026: sem "Ignorar" (decisão do dono, presunção 13, no alto desta seção).
+- "Baixar XML" em todos os documentos; "Enviar XML" acrescenta um documento à lista (NF-e ou NFS-e; ~~CT-e~~,
+  substituída em 04/12/2026: o CT-e é recusado com o caminho da Manifestar CTe). O emissor sai do destinatário (NF-e)
+  ou do tomador (NFS-e) do XML. O mesmo documento não entra duas vezes: a recusa diz qual é (regra 3).
 - O cabeçalho mostra a hora da última captura, com a explicação na dica; com falha, a próxima tentativa (regra 8).
 - A NFS-e segue o mesmo lançamento, sem estoque (regra 9). "NFSe Recebidas" abre esta lista já no tipo NFS-e
   (`?tipo=nfse`) e Favoritos › DF-e abre esta lista (aceite 1, parcial; PF7-18).
 - Quem faz o quê: ver pede `dfe_view`, `dfe_fiscal_view` ou `nfse_view`; manifestar, `dfe_manifest` ou
-  `dfe_fiscal_manifest`; lançar, ignorar e voltar para a fila, `dfe_launch`, `dfe_fiscal_launch` ou `nfse_launch`;
-  enviar XML, `dfe_create`, `dfe_fiscal_create` ou `nfse_create`; baixar XML, `dfe_xml`, `dfe_fiscal_xml` ou
-  `nfse_xml`. O Contador vê a lista toda e abre o lançamento em leitura, sem manifestar, lançar nem ignorar.
+  `dfe_fiscal_manifest`; lançar, `dfe_launch`, `dfe_fiscal_launch` ou `nfse_launch` (~~ignorar e voltar para a
+  fila~~: saíram em 04/12/2026, presunção 13); enviar XML, `dfe_create`, `dfe_fiscal_create` ou `nfse_create`; baixar
+  XML, `dfe_xml`, `dfe_fiscal_xml` ou `nfse_xml`. O Contador vê a lista toda e abre o lançamento em leitura, sem
+  manifestar nem lançar.
 - Os textos de recusa da tela e do simulador são os mesmos (critério geral 11).
 
 **Onda F8 (03/12/2026; ESP-16).**
@@ -64,13 +87,47 @@ As premissas PF7-1 a PF7-17 estão em [nota-de-entrada-por-conferencia.md](nota-
 | Código | Quem decide | Premissa | Onde mexe se mudar |
 |---|---|---|---|
 | PF7-18 | **Dono (D-14)** | O menu está congelado: os itens de hoje ficam ("DFe Recebidas" em Gestão Fiscal › NF-e e em Administrativo › Estoque; "NFSe Recebidas" em Cadastros Base › Fiscais), todos abrindo esta lista; Favoritos › DF-e, que abria uma tela vazia, redireciona para ela. Tirar os itens depende da D-14 (ESP-18, regra 1 e aceite 1 parciais) | `src/router/index.tsx`, `navigationTree.ts` (quando a D-14 sair) |
-| PF7-23 | **Dono** | Ignorar é desfeito por "Voltar para a fila" (com histórico), por quem pode lançar; o documento lançado não é ignorado | `ReceivedDocumentsList.tsx`, `receivedDocumentsDemo.ts` (`/ignore`, `/restore`) |
+| PF7-23 | Decidida em 04/12/2026 | ~~Ignorar é desfeito por "Voltar para a fila" (com histórico), por quem pode lançar; o documento lançado não é ignorado~~. Decisão do dono, 04/12/2026 (presunção 13): não existe "Ignorar"; o documento fica na fila até ser lançado | `ReceivedDocumentsList.tsx`, `receivedDocumentsDemo.ts` (sem `/ignore` e `/restore`) |
 | PF7-21 | **Especialista fiscal** | Manifestação como hoje: só NF-e; justificativa de 15 a 255 caracteres só em desconhecimento e operação não realizada; lote de até 20. Nenhum prazo legal na tela: quem recusa fora do prazo é a SEFAZ | `receivedDocumentsRules.ts` (`MANIFEST_*`), `ReceivedDocumentsDialogs.tsx` |
 | PF7-19 | Revisável | "Com divergência" junta o item com divergência (decidida ou não), o bloqueio da conferência (fornecedor, ordem cancelada, nota repetida, ordem exigida) e a recusa da alçada | `receivedDocumentsDemo.ts` (`launchStateOf`) |
 | PF7-20 | Revisável | Filtros salvos por pessoa (pelo nome de quem entra); no protótipo, guardados no navegador | `receivedDocumentsDemo.ts` (`/filters`) |
 | PF7-22 | Revisável | "Lançar retorno" abre o retorno de hoje (`/fiscal/dfes/:id/retorno`) e "Lançar animal", a compra de animais; os dois só na NF-e a lançar | `ReceivedDocumentsList.tsx` (`actionsFor`) |
+| PF7-32 | **Dono** | Filtro por emissor opcional ("Todos os emissores"), para as visões contarem a fila inteira; no Cerne de hoje a lista só abre com o emissor escolhido (04/12/2026) | `ReceivedDocumentsList.tsx` (`issuer`), `receivedDocumentsDemo.ts` (`listDocuments`) |
 
 ## O que mudou
+
+**Presunção 13 (04/12/2026; não portar): sem "Ignorar".**
+
+- **Lista:** `ReceivedDocumentsList.tsx` sem "Ignorar" e "Voltar para a fila" no menu da linha e sem a visão
+  "Ignorados"; `ReceivedDocumentsDialogs.tsx` sem o diálogo de ignorar; `receivedDocumentsView.tsx` sem a cor do
+  "Ignorado".
+- **Regras e serviço (não portar):** `receivedDocumentsRules.ts` (`LaunchState` e visões sem `ignored`);
+  `receivedDocumentsService.ts` sem `ignoreDocument`, `restoreDocument`, o campo `ignored` e os históricos de ignorar
+  e voltar.
+- **Simulador (não portar):** `receivedDocumentsDemo.ts` sem as rotas `/ignore` e `/restore`; a semente 011 (NF-e
+  11873 da Sementes Brasil Central) fica a lançar.
+- **Nota de entrada:** `EntryInvoicePage.tsx` sem o aviso e o histórico do documento ignorado (edição mínima, ver
+  [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md)).
+- **Textos:** saem `launchStates.ignored`, `views.ignored`, `actions.ignore` e `actions.restore`, `toasts.restored`, o
+  bloco `ignore`, `launchInfo.ignored` e os históricos `ignored` e `restored`, nos 3 idiomas e no tipo
+  `module-received-documents`.
+
+**Decisões de 04/12/2026 (CT-e fora e filtro por emissor).**
+
+- **Lista:** `ReceivedDocumentsList.tsx` — tipos "Todos", "NF-e" e "NFS-e" (`?tipo=cte` cai em "Todos"); seletor de
+  emissor (`Select` do kit, "Todos os emissores") ao lado do tipo; coluna Emissor (nome e IE) depois do fornecedor;
+  o filtro salvo leva o emissor. `receivedDocumentsView.tsx`: comentário da manifestação sem o CT-e.
+- **Regras e serviço (não portar):** `receivedDocumentsRules.ts` — `ReceivedKind` só `nfe` e `nfse`;
+  `receivedDocumentsService.ts` — `ReceivedIssuer`, `issuer` na linha e no filtro, `issuers` na resposta da lista.
+- **Simulador (não portar):** `receivedDocumentsDemo.ts` — cada documento tem o emissor da fazenda que o recebeu; a
+  semente 008 da Transportes Rio Grande vira NFS-e 1185 de frete municipal (sem NCM, CFOP e ICMS), para manter o caso
+  de despesa direta sem ordem; 005, 008 e 011 são do segundo emissor da Santa Rita; o XML baixado traz o destinatário
+  (NF-e) ou o tomador (NFS-e), e o XML enviado é lido por eles; o CT-e enviado é recusado.
+  `issuersDemo.ts` — terceiro emissor, Pedro Ferreira Lima (CPF e IE inventados, Santa Rita, só recebe documentos), e
+  `demoReceivingIssuers`, `demoSeedReceivingIssuer` e `demoReceivingIssuerByDocument`.
+- **Textos:** `kinds` sem `cte`; subtítulo "NF-e e NFS-e emitidas para as suas fazendas."; `issuerLabel`,
+  `issuerAll`, `issuerIe` e `columns.issuer`; `manifestNotApplicable` só da NFS-e; `upload.errors.invalid` sem CT-e e
+  `upload.errors.cte` com o caminho do menu, nos 3 idiomas e no tipo `module-received-documents`.
 
 **Onda F10 (03/12/2026; ESP-27):** a semente traz a falha da última busca do emissor Boa Vista Grãos (há 40 minutos);
 a lista mostra a falha e a próxima tentativa, e o sino avisa quem manifesta e quem cuida do emissor
@@ -82,12 +139,12 @@ falha fica até recarregar a página.
 
 | Tela | O que a pessoa vê |
 |---|---|
-| Lista | `PageHeader` com a última captura (dica) e "Enviar XML"; `ListToolbar` com busca, filtro por tipo (`SegmentedControl`) e as visões e filtros salvos (`ViewSelect`, com "Salvar filtro" e "Excluir filtro"); colunas documento (número, série e emissão), fornecedor (nome e CNPJ), valor, manifestação e lançamento (situação e a ordem embaixo); menu de ações por linha |
+| Lista | `PageHeader` com a última captura (dica) e "Enviar XML"; `ListToolbar` com busca, filtro por tipo (`SegmentedControl`), filtro por emissor (`Select`, desde 04/12/2026) e as visões e filtros salvos (`ViewSelect`, com "Salvar filtro" e "Excluir filtro"); colunas documento (número, série e emissão), fornecedor (nome e CNPJ), emissor (nome e IE), valor, manifestação e lançamento (situação e a ordem embaixo); menu de ações por linha |
 | Seleção | Caixa nas NF-e (até 20) e `BulkActionBar` com "Manifestar" e "Limpar seleção" |
-| Diálogos | Manifestar (um ou em lote; a manifestação com a explicação de cada uma e a justificativa com contador); Ignorar (motivo); Salvar filtro (nome, sem repetir); Enviar XML (arquivo `.xml`, recusa do repetido) |
+| Diálogos | Manifestar (um ou em lote; a manifestação com a explicação de cada uma e a justificativa com contador); Salvar filtro (nome, sem repetir); Enviar XML (arquivo `.xml`, recusa do repetido) |
 
 - **Telas novas (não portar):** `src/pages/Fiscal/Dfe/prototype/` — `ReceivedDocumentsList.tsx`,
-  `ReceivedDocumentsDialogs.tsx` (manifestar, ignorar, salvar filtro, enviar XML; o envio também é usado na nota de
+  `ReceivedDocumentsDialogs.tsx` (manifestar, salvar filtro, enviar XML; o envio também é usado na nota de
   entrada) e `receivedDocumentsView.tsx` (rótulo do documento, situação do lançamento e da manifestação).
 - **Rotas (só com a flag):** `src/router/index.tsx` — `/fiscal/dfes` abre esta lista; `/cadastros-base/nfse-recebidas`
   redireciona para `/fiscal/dfes?tipo=nfse`; `/favoritos/dfe` redireciona para `/fiscal/dfes`. Sem a flag, as de
@@ -97,13 +154,13 @@ falha fica até recarregar a página.
 - **Regras puras do protótipo (não portar):** `src/pages/Fiscal/prototype/receivedDocumentsRules.ts` (visões,
   limites da manifestação, caminho da nota de entrada).
 - **Serviço do protótipo (não portar):** `src/pages/Fiscal/prototype/receivedDocumentsService.ts` (lista, filtros,
-  manifestação, envio de XML, ignorar e voltar, XML, e as chamadas da nota de entrada).
+  manifestação, envio de XML, XML, e as chamadas da nota de entrada).
 - **Simulador (não portar):** `src/mocks/dev-api/handlers/receivedDocumentsDemo.ts` (rotas
   `/prototype/received-documents`, sem captura nem SEFAZ) com `receivedDocumentsDemo.test.ts`; registrado em
   `src/mocks/dev-api/index.ts` atrás da flag. Fornecedores fictícios (CNPJ e CPF inventados com dígito válido): Posto
   Estrada Real (NF-e 5612 e 5640), Campo Forte Fertilizantes (30118 e 30131), AgroNutri Insumos (77452, 77310 lançada
-  e 77501 com bonificação), Cerrado Agro (9921), Transportes Rio Grande (CT-e 1185), TratorMaq (NFS-e 418) e Sementes
-  Brasil Central (11873 ignorada).
+  e 77501 com bonificação), Cerrado Agro (9921), Transportes Rio Grande (NFS-e 1185 de frete; CT-e até 04/12/2026), TratorMaq (NFS-e 418) e Sementes
+  Brasil Central (11873 a lançar; ignorada até 04/12/2026).
 - **Textos:** módulo novo `receivedDocuments` (`languageReceivedDocuments.ts` nos 3 idiomas, tipo
   `module-received-documents`, registrado nos 3 índices e em `@types/language/index.d.ts`), com singular e plural ("1
   selecionado", "N selecionados"; "Manifestação registrada.", "N documentos manifestados.").
@@ -127,12 +184,12 @@ falha fica até recarregar a página.
 `contador@cerne-demo.test` (qualquer senha). O simulador volta ao começo quando a página é recarregada.
 
 1. Gestão Fiscal › NF-e › DFe Recebidas: visão "A lançar" com as contagens; a 5612 com a 0031 "Sugerida", a 77310 em
-   "Lançados" com a 0012 "Vinculada", a 11873 em "Ignorados" com o motivo.
+   "Lançados" com a 0012 "Vinculada", a 11873 em "A lançar"; não há visão "Ignorados".
 2. Filtro por tipo NFS-e e busca por "AgroNutri"; "Salvar filtro" com um nome; recarregar a página: o filtro continua
    em "Filtros salvos"; "Excluir filtro" tira.
 3. Selecionar duas NF-e e "Manifestar" › Confirmação da operação: as duas mudam. "Desconhecimento da operação" com
    menos de 15 caracteres é recusado.
-4. "Ignorar" sem motivo é recusado; com motivo, o documento vai para "Ignorados"; "Voltar para a fila" traz de volta.
+4. O menu da linha não tem "Ignorar" nem "Voltar para a fila" (presunção 13).
 5. "Lançar" na 5612 abre a nota de entrada; depois de confirmada, a linha mostra "Ver lançamento".
 6. "Enviar XML" com o XML baixado de um documento da lista: recusado como repetido.
 7. Cadastros Base › Fiscais › NFSe Recebidas: abre esta lista no tipo NFS-e.
@@ -140,9 +197,12 @@ falha fica até recarregar a página.
 9. Com `VITE_FISCAL_PROTOTYPE=false`: a lista de DF-e e a de NFS-e de produção.
 10. Visão "Lançados", NF-e 30144 da Campo Forte: o menu da linha tem "Devolver", que abre a devolução com os 50
     herbicidas. Com `contador@cerne-demo.test`, a ação não aparece.
+11. O tipo tem só "Todos", "NF-e" e "NFS-e". Emissor "Pedro Ferreira Lima": "A lançar" mostra 3 (NF-e 30131, NFS-e
+    1185 e, desde a presunção 13, NF-e 11873), com a coluna Emissor "Pedro Ferreira Lima" e "IE 290000034"; "Todos os emissores" volta à fila inteira.
+12. "Enviar XML" com um XML de CT-e: recusado com "CT-e recebido fica em Gestão Fiscal › CT-e › Manifestar CTe.".
 
 Testes: `src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts` (lista, visões, filtros salvos, manifestação,
-ignorar e voltar, envio de XML, conferência e confirmação pelo simulador), `returnsDemo.test.ts` (quando a nota
+envio de XML, conferência e confirmação pelo simulador; ignorar e voltar até 04/12/2026), `returnsDemo.test.ts` (quando a nota
 lançada oferece "Devolver" e quando deixa de oferecer) e `npx tsc --noEmit -p .`, verificados em 03/12/2026.
 
 Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 5, 7 e 8. A 768 px, com o menu principal
@@ -153,22 +213,38 @@ código).
 Passo 10 conferido no navegador em 03/12/2026 (1366 px) com a Responsável fiscal; a ação escondida para o Contador foi
 conferida na nota de entrada e na NF-e, e na lista só pelo código (`canReturn`).
 
+Passo 11 conferido no navegador em 04/12/2026 (painel de 800 px), sem erro no console. Passo 12 só pelo teste do
+simulador (o navegador de teste não escolhe arquivo). Testes de 04/12/2026: `receivedDocumentsDemo.test.ts` (filtro
+por emissor, lista de emissores, emissor pelo destinatário e pelo tomador, recusa do CT-e, 008 como NFS-e de frete),
+`issuersDemo.test.ts` (três emissores) e os demais do fiscal ligados ao emissor (9 arquivos, 99 testes), mais
+`npx tsc --noEmit -p .`.
+
+Presunção 13 (04/12/2026): `receivedDocumentsDemo.test.ts` (contagens sem "Ignorados", a 011 na fila, rota de ignorar
+inexistente) e `src/pages/Fiscal/prototype/entryInvoiceCheck.test.ts` passam, e `npx tsc --noEmit -p .` sai vazio;
+passos 1, 4 e 11 não conferidos no navegador.
+
 ## A fazer
 
 - [ ] **Produto (D-14):** um item de menu só para documentos recebidos; sair os de Administrativo, Favoritos e
   Cadastros Base (ESP-18, regra 1).
 - [x] **Front (F8):** "Devolver" no documento lançado com saldo a devolver (ESP-16, regra 1).
-- [ ] **Front:** DANFE do documento recebido; marcas "pessoal" e "remessa" com a explicação (a de remessa segue a
-  ESP-20, regra 10, e ficou fora da F8); estado vazio que leva à configuração da captura do emissor (ESP-18, regras 8
+- [ ] **Front:** DANFE do documento recebido; marca "remessa" com a explicação (segue a ESP-20, regra 10, e ficou fora
+  da F8; a marca "pessoal" saiu em 04/12/2026, presunção 13); estado vazio que leva à configuração da captura do emissor (ESP-18, regras 8
   e 10).
 - [ ] **Backend:** `returnable` na linha e no detalhe do documento (NF-e lançada, Operação com devolução e saldo a
   devolver).
-- [ ] **Backend:** lista única de NF-e, CT-e e NFS-e com as duas situações e a ordem sugerida; manifestação em lote;
-  ignorar com motivo e voltar; filtros salvos por pessoa; envio de XML que recusa o repetido; hora da última captura e
+- [ ] **Backend:** filtro por emissor (a `DfeIndexRequest` de hoje já aceita `issue_uuid`) e o emissor que recebeu o
+  documento na linha (nome e IE do destinatário ou do tomador), com a lista dos emissores das fazendas da pessoa.
+- [ ] **Backend:** lista única de NF-e e NFS-e (sem CT-e desde 04/12/2026) com as duas situações e a ordem sugerida; manifestação em lote;
+  filtros salvos por pessoa; envio de XML que recusa o repetido; hora da última captura e
   da próxima tentativa.
 
-**Pendências de decisão:** PF7-18 e PF7-23 (dono); PF7-21 (especialista fiscal); as demais (PF7-19, PF7-20 e PF7-22)
-são revisáveis.
+- [ ] **Front (navegador):** conferir os passos 1, 4 e 11 sem "Ignorar".
+
+**Pendências de decisão:** PF7-18 e PF7-32 (dono; PF7-23 decidida em 04/12/2026, presunção 13); o que fazer com o
+documento que nunca será lançado (nota pessoal ou recebida por engano) agora que ele não sai da fila (dono); PF7-21 (especialista fiscal); as demais (PF7-19, PF7-20 e
+PF7-22) são revisáveis. Aberta e fora desta tela: o frete pago pela fazenda que chega por CT-e não vira despesa pelo
+XML (no Cerne de hoje o CT-e recebido só tem desacordo).
 
 ## Registro de edições
 
@@ -179,3 +255,5 @@ são revisáveis.
 | 03/12/2026 | (commit da onda F10 fiscal) | Falha da última captura do emissor Boa Vista Grãos na semente (a lista mostra a falha e a próxima tentativa; o sino avisa quem manifesta e quem cuida do emissor) |
 | 03/12/2026 | (commit da rodada final fiscal) | Envio de XML: o campo do arquivo mostra "Trocar arquivo" e "Remover arquivo" no idioma da pessoa (`ReceivedDocumentsDialogs.tsx`, textos `upload.changeFile` e `upload.removeFile` nos três idiomas e no tipo); envio conferido no navegador |
 | 04/12/2026 | (commit do termo fornecedor) | Texto: "a segunda revenda" vira "o segundo fornecedor" nas sementes da entrega futura (decisão do dono; ver `entrega-futura.md`) |
+| 04/12/2026 | (commit da DFe sem CT-e e com emissor) | Decisões do dono: o CT-e recebido sai da lista (fica na Manifestar CTe; envio de CT-e recusado) e a lista filtra pelo emissor, com a coluna Emissor; semente 008 vira NFS-e de frete; segundo emissor da Santa Rita; PF7-32; passos 11 e 12 |
+| 04/12/2026 | (commit das presunções) | Presunção 13: sem "Ignorar", "Voltar para a fila", situação "Ignorado" e visão "Ignorados" (regra 6 da ESP-18 riscada, PF7-23 decidida); a 11873 fica a lançar; marca "pessoal" fora do "A fazer"; passos 1, 4 e 11 |

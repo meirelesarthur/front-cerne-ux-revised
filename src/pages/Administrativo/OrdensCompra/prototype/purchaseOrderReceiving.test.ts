@@ -222,59 +222,62 @@ describe('conferEntryInvoice — nota de entrada por conferência (C-12; onda F7
       ['d', 'ok', 3000],
       ['o', 'ok', 4],
     ]);
-    expect(result).toMatchObject({ blocked: false, needs_approval: false, divergent: 0, undecided: 0, value: 20766 });
+    expect(result).toMatchObject({ blocked: false, divergent: 0, undecided: 0, value: 20766 });
     expect(result.receive).toEqual({ d: 3000, o: 4 });
   });
 
-  it('preço acima da tolerância pede decisão; aceitar manda para a alçada', () => {
+  it('preço acima da ordem (sem tolerância fixa) pede decisão; aceitar lança e baixa o saldo, sem alçada (presunção 9)', () => {
     const items = [{ key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 2000, unit_price: 6.49 }];
     const pending = conferEntryInvoice(input({ items }));
-    expect(pending.rows[0]).toMatchObject({ status: 'divergent', divergences: ['price'], options: ['accept', 'reject', 'adjust'] });
+    expect(pending.rows[0]).toMatchObject({ status: 'divergent', divergences: ['price'], options: ['accept', 'adjust'] });
     expect(pending).toMatchObject({ blocked: true, block_reason: 'undecided', undecided: 1 });
     const accepted = conferEntryInvoice(input({ items: [{ ...items[0], decision: 'accept' }] }));
-    expect(accepted).toMatchObject({ blocked: false, needs_approval: true, undecided: 0, value: 12980 });
+    expect(accepted).toMatchObject({ blocked: false, undecided: 0, value: 12980 });
+    expect(accepted).not.toHaveProperty('needs_approval');
     expect(accepted.receive).toEqual({ d: 2000 });
+    // Sem os 2% de antes: 1% acima já é divergência.
+    const onePercent = conferEntryInvoice(input({ items: [{ ...items[0], unit_price: 6.33 }] }));
+    expect(onePercent.rows[0].divergences).toEqual(['price']);
   });
 
   it('quantidade acima do saldo é destacada (não bloqueio duro): aceitar fecha a linha e o excedente entra', () => {
     const items = [{ key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 5200, unit_price: 6.27 }];
     expect(conferEntryInvoice(input({ items })).rows[0]).toMatchObject({ divergences: ['quantity'], decision: null });
     const accepted = conferEntryInvoice(input({ items: [{ ...items[0], decision: 'accept' }] }));
-    expect(accepted).toMatchObject({ blocked: false, needs_approval: false, receive: { d: 5000 }, value: 32604 });
+    expect(accepted).toMatchObject({ blocked: false, receive: { d: 5000 }, value: 32604 });
   });
 
-  it('recusar o item: não entra no valor nem no saldo; pedir ajuste impede confirmar', () => {
-    const rejected = conferEntryInvoice(
+  it('sem "Recusar o item" (presunção 10): todo item entra; pedir ajuste impede confirmar', () => {
+    const accepted = conferEntryInvoice(
       input({
         items: [
-          { key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 2000, unit_price: 6.49, decision: 'reject' },
+          { key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 2000, unit_price: 6.49, decision: 'accept' },
           { key: '2', product: 'Óleo 15W-40', operation_uuid: DIESEL, quantity: 4, unit_price: 489 },
         ],
       })
     );
-    expect(rejected.rows[0]).toMatchObject({ status: 'rejected', enters: false, receive: 0 });
-    expect(rejected).toMatchObject({ blocked: false, value: 1956, receive: { o: 4 } });
+    expect(accepted.rows.map((row) => [row.enters, row.options])).toEqual([
+      [true, ['accept', 'adjust']],
+      [true, []],
+    ]);
+    expect(accepted).toMatchObject({ blocked: false, value: 14936, receive: { d: 2000, o: 4 } });
     const adjust = conferEntryInvoice(
       input({ items: [{ key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 2000, unit_price: 6.49, decision: 'adjust' }] })
     );
     expect(adjust.block_reason).toBe('adjust');
-    const allRejected = conferEntryInvoice(
-      input({ items: [{ key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 2000, unit_price: 6.49, decision: 'reject' }] })
-    );
-    expect(allRejected.block_reason).toBe('empty');
   });
 
-  it('linha sem saldo (C-17) e item sem linha: só recusar ou pedir ajuste', () => {
+  it('linha sem saldo (C-17) e item sem linha: só pedir ajuste', () => {
     const closed = order({ lines: [{ ...order().lines[0], received_quantity: 5000 }] });
     const noBalance = conferEntryInvoice(
       input({ order: closed, items: [{ key: '1', product: 'Diesel S10', operation_uuid: DIESEL, quantity: 10, unit_price: 6.27, decision: 'accept' }] })
     );
-    expect(noBalance.rows[0]).toMatchObject({ divergences: ['noBalance'], options: ['reject', 'adjust'], decision: null });
+    expect(noBalance.rows[0]).toMatchObject({ divergences: ['noBalance'], options: ['adjust'], decision: null });
     expect(noBalance.block_reason).toBe('undecided');
     const unmatched = conferEntryInvoice(
       input({ items: [{ key: '1', product: 'Graxa de lítio', operation_uuid: DIESEL, quantity: 2, unit_price: 50 }] })
     );
-    expect(unmatched.rows[0]).toMatchObject({ divergences: ['unmatched'], line: null, options: ['reject', 'adjust'] });
+    expect(unmatched.rows[0]).toMatchObject({ divergences: ['unmatched'], line: null, options: ['adjust'] });
   });
 
   it('bonificação casa por produto + Operação, sem conferir preço, e fica fora do valor (Q-27, PR-8)', () => {

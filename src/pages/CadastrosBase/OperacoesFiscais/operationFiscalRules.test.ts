@@ -55,6 +55,13 @@ describe('operationFiscalRules', () => {
     expect(effectSentences('entrada', { generates_financial: false, moves_stock: true })).toEqual(['noFinancial', 'stockIn']);
   });
 
+  it('armazém geral e parceria rural: estoque com terceiro, sem baixar o patrimônio (presunção 3, 04/12/2026)', () => {
+    const withThirdParty = { generates_financial: false, moves_stock: true, stock_with_third_party: true };
+    expect(effectSentences('saida', withThirdParty)).toEqual(['noFinancial', 'stockToThirdParty']);
+    expect(effectSentences('entrada', withThirdParty)).toEqual(['noFinancial', 'stockFromThirdParty']);
+    expect(effectSentences('saida', { ...withThirdParty, moves_stock: false })).toEqual(['noFinancial', 'noStock']);
+  });
+
   it('cenário não suportado: substituição tributária e importação', () => {
     expect(unsupportedTaxReason({ icms_cst: '60' })).toBe('substitution');
     expect(unsupportedTaxReason({ icms_csosn: '500' })).toBe('substitution');

@@ -38,11 +38,13 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     noFinancial: 'Does not create financial entries.',
     stockOut: 'When issued, reduces stock.',
     stockIn: 'When the invoice is posted, adds to stock.',
+    stockToThirdParty: 'When issued, moves to stock held by a third party, without leaving the farm assets.',
+    stockFromThirdParty: 'When the invoice is posted, moves back from stock held by a third party to the farm stock.',
     noStock: 'Does not move stock.',
   },
   precedence:
     "In this Operation, the CFOP comes from the Operation; taxation comes from the Operation's rule for the issuer's state and, when there is none, from the product.",
-  precedenceHint: "An active exception in Tax Rules applies before the Operation's rule, only for its products and states.",
+  precedenceHint: "The exceptions registered in Tax Rules don't change the invoice's taxation.",
   unsupported: {
     title: 'Cerne does not issue this scenario yet',
     reasons: {

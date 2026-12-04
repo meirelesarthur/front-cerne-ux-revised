@@ -23,17 +23,21 @@ export interface ModuleFiscalOperations {
       frete: string;
       bonificacao: string;
     };
-    /** Tipos de produto fiscal (ESP-03). */
+    /** Tipos de produto fiscal (ESP-03). ~~Mercadoria para revenda~~ saiu em 04/12/2026 (presunção 5). */
     productType: {
       insumo: string;
       producao_propria: string;
-      revenda: string;
       uso_consumo: string;
       imobilizado: string;
       servico: string;
     };
-    /** Rótulos curtos dos efeitos (coluna "Gera" da lista de tipos). */
-    effects: { generatesFinancial: string; movesStock: string };
+    /**
+     * Rótulos curtos dos efeitos (coluna "Gera" da lista de tipos). `stockWithThirdParty` no lugar de `movesStock`
+     * nos tipos de estoque com terceiro (armazém geral e parceria rural; presunção 3, 04/12/2026).
+     */
+    effects: { generatesFinancial: string; movesStock: string; stockWithThirdParty: string };
+    /** "Movimenta estoque" dos tipos de estoque com terceiro (quadro da regra). */
+    yesWithThirdParty: string;
     /** Nenhum efeito ligado. */
     noEffects: string;
     /** Como um tipo se liga a outro (linhas da ficha; só informativo). */
@@ -70,22 +74,44 @@ export interface ModuleFiscalOperations {
         effects: string;
         productTypes: string;
         operations: string;
+        /** Coluna "Origem" (04/12/2026, com `FISCAL_PROTOTYPE`). */
+        origin: string;
       };
-      /** "Exportar" para o contador (onda F1 da fila fiscal; ESP-03, aceite 5): arquivo gerado no navegador. */
-      export: {
-        button: string;
-        hint: string;
-        fileName: string;
-        error: string;
-        header: { name: string; description: string; links: string; operations: string };
-      };
+      /** Filtro rápido pela origem (04/12/2026). */
+      filterLabel: string;
+      filters: { all: string; standard: string; customized: string; own: string };
+      /** Botão "Novo tipo" (04/12/2026). */
+      create: string;
+      /** Aviso dos modelos atualizados. Marcadores: {count}, {name}, {version}, {date}. */
+      updates: { one: string; many: string; item: string; open: string };
     };
-    /** Ficha só leitura (`/cadastros-base/tipos-de-operacao/:uuid`). */
+    /**
+     * Origem do tipo (decisão do dono de 04/12/2026, que substitui a "lista fixa" de 02/12): "Padrão Cerne" (igual ao
+     * modelo), "Personalizado" (veio do modelo e foi alterado, ou copiado dele) e "Próprio" (criado em branco).
+     */
+    origin: { standard: string; customized: string; own: string };
+    /** Hint de cada etiqueta (alta fidelidade: a regra não vira parágrafo na tela). */
+    originHint: { standard: string; customized: string; own: string };
+    /** Etiqueta do tipo personalizado cujo modelo tem versão nova, e o hint dela. */
+    modelUpdated: string;
+    modelUpdatedHint: string;
+    /** "Novo tipo": em branco ou a partir de um modelo (fluxo de cópia). */
+    create: {
+      title: string;
+      fromModel: string;
+      fromModelDescription: string;
+      blank: string;
+      blankDescription: string;
+      model: string;
+      modelPlaceholder: string;
+      modelRequired: string;
+      continue: string;
+      cancel: string;
+      /** Sufixo do nome da cópia (o nome não pode repetir). */
+      copySuffix: string;
+    };
+    /** Ficha (`/cadastros-base/tipos-de-operacao/:uuid`) e criação (`/novo`, `?modelo=`). */
     detail: {
-      /** Etiqueta "Vale para" da ficha (§7.3 do Doc. 2): o tipo é da plataforma. */
-      platformDefault: string;
-      /** Hint da etiqueta (alta fidelidade: a regra não vira parágrafo na tela). */
-      platformDefaultHint: string;
       back: string;
       sections: {
         rule: string;
@@ -93,10 +119,76 @@ export interface ModuleFiscalOperations {
         /** Hint (ícone de ajuda) do título "Vínculos". */
         linksHint: string;
         operations: string;
+        /** 04/12/2026: identificação (nome e descrição) e modelo de origem. */
+        identification: string;
+        model: string;
       };
       noLinks: string;
       noOperations: string;
       inactive: string;
+      tabs: { data: string; history: string };
+      fields: { name: string; description: string; model: string; modelVersion: string; noModel: string };
+      /** Marcadores: {version}, {date}. */
+      modelVersion: string;
+      /** Marcador: {version}. Também no histórico. */
+      modelVersionShort: string;
+      hints: { purchaseUse: string; productTypes: string };
+      placeholders: { name: string; description: string; purchaseUse: string; productTypes: string };
+      actions: { edit: string; save: string; cancel: string; compare: string; delete: string; create: string };
+      /** Aviso do modelo atualizado. Marcadores: {version}, {model}, {date}. */
+      updateNotice: { reason: string; action: string };
+      created: string;
+    };
+    /** Gravação da edição (C-04). Marcador: {count}. */
+    save: {
+      title: string;
+      confirm: string;
+      cancel: string;
+      impactOne: string;
+      impactMany: string;
+      /** Aviso antes de gravar quando o tipo é "Padrão Cerne". */
+      leavesStandard: string;
+      done: string;
+    };
+    /** "Comparar com o modelo". Marcadores de `note`: {version}, {date}, {note}. */
+    compare: {
+      title: string;
+      note: string;
+      columns: { field: string; current: string; model: string };
+      differs: string;
+      none: string;
+      use: string;
+      close: string;
+    };
+    /** "Usar o modelo" (gravação C-04). Marcador: {version}. */
+    useModel: { title: string; confirm: string; cancel: string; warning: string; done: string };
+    /** Excluir (só o criado pela empresa e sem uso). Marcador: {name}. */
+    remove: { title: string; description: string; confirm: string; done: string };
+    /** Recusas (as mesmas do simulador; critério geral 11). */
+    errors: {
+      nameRequired: string;
+      nameTooLong: string;
+      nameDuplicate: string;
+      descriptionTooLong: string;
+      productTypesRequired: string;
+      modelMissing: string;
+      deleteInUse: string;
+      deleteBase: string;
+    };
+    /** Motivo da atualização do modelo no histórico. Marcador: {version}. */
+    history: { modelReason: string };
+    /** Rótulos dos campos no histórico (C-04). */
+    historyFields: {
+      name: string;
+      description: string;
+      direction: string;
+      item_kind: string;
+      purchase_use: string;
+      generates_financial: string;
+      moves_stock: string;
+      accepted_product_types: string;
+      origin: string;
+      model_version: string;
     };
   };
 

@@ -22,7 +22,7 @@ export const languageProductFiscal: ModuleProductFiscal = {
   },
   hints: {
     question: 'Answer "Yes" if the product appears on invoices you issue. With "Yes", type, NCM, origin and taxable unit become required.',
-    product_type: 'Defines in which Operations the product can be used, on invoices and purchases.',
+    product_type: 'Comes from the product group; change it only if this product is different. Defines in which Operations the product can be used, on invoices and purchases.',
     ncm: 'Official goods code. Search by code or description.',
     cest: 'Fill in when the product is under tax substitution.',
     origin: 'Whether the product is domestic or imported. Goes on every invoice the product leaves on.',
@@ -50,6 +50,7 @@ export const languageProductFiscal: ModuleProductFiscal = {
       applyTemplate: 'Apply template',
       copyFrom: 'Copy from another product',
       clear: 'Delete classification',
+      useGroupType: 'Use the group type',
     },
     operations: {
       chooseType: 'Choose the product type to see the Operations.',
@@ -140,6 +141,7 @@ export const languageProductFiscal: ModuleProductFiscal = {
   values: {
     yes: 'Yes',
     no: 'No',
+    fromGroup: '{type} (from the group)',
   },
   errors: {
     required: {

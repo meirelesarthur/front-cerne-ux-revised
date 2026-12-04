@@ -52,6 +52,9 @@ export interface ModuleOperationFiscal {
     noFinancial: string;
     stockOut: string;
     stockIn: string;
+    /** Estoque com terceiro (presunção 3, 04/12/2026): remessa e retorno de armazém geral ou parceria rural. */
+    stockToThirdParty: string;
+    stockFromThirdParty: string;
     noStock: string;
   };
   /** Frase da ordem da tributação, no lugar das duas chaves de sobreposição (ESP-08, regra 3 e aceite 3). */

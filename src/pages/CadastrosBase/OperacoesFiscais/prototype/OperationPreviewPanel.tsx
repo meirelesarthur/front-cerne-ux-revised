@@ -3,8 +3,8 @@
 // PROTÓTIPO FISCAL (onda F5, 03/12/2026; não portar enquanto a API não existir) — "Prévia de um item" da Operação
 // (T-06; ESP-08, aceite 13; ESP-01, regra 5): a pessoa escolhe o emissor, o produto e a UF do destinatário (ou
 // exterior) e vê, com o que está GRAVADO hoje (premissa PF5-17), o CFOP que o sistema escolhe pelo destino, a
-// tributação do item com a origem de cada valor (C-01: "Da exceção" com o nome, "Da Operação" com a UF, "Do
-// produto"), as mensagens montadas e o aviso de limite do item. Produto de tipo que a Operação não aceita: aviso
+// tributação do item com a origem de cada valor (C-01: "Da Operação" com a UF ou "Do produto"; sem "Da exceção" desde
+// 04/12/2026, decisão do dono, presunção 6), as mensagens montadas e o aviso de limite do item. Produto de tipo que a Operação não aceita: aviso
 // C-16 com o caminho para a ficha do tipo.
 // -----------------------------------------------------------------------------
 
@@ -27,7 +27,6 @@ import {
   operationFiscalQueryKey,
   previewOperationItem,
 } from '@/pages/Fiscal/prototype/operationFiscalService';
-import { TAX_RULES_ROUTE } from '@/pages/Fiscal/prototype/taxExceptionService';
 import { type FiscalCodeEntry, todayYmd } from '@/utils/fiscalCodeRules';
 import { NOTE_MESSAGE_ITEM_LIMIT } from '@/utils/noteMessages';
 
@@ -35,7 +34,7 @@ import type { Option } from '@/@types/option';
 import type { ModuleOperationFiscal } from '@/@types/language/module-operation-fiscal';
 import type { ModuleOperationFiscalDetail } from '@/@types/language/module-operation-fiscal-detail';
 
-import { codeText, RecordLink, taxValueText } from './OperationDetailView';
+import { codeText, taxValueText } from './OperationDetailView';
 
 /** UF do destinatário no exterior (mesma chave da regra `destinationScope`). */
 const EXTERIOR = 'EX';
@@ -90,8 +89,6 @@ export function OperationPreviewPanel({ detail, options, optionsLoading, entries
   });
   const preview = query.data;
 
-  const exceptionUuid = (name: string | null) => (name ? (detail.exceptions.find((e) => e.name === name)?.uuid ?? null) : null);
-
   let result: ReactNode =<Text color="fg.muted">{P.empty}</Text>;
   if (ready && query.isLoading) result = <Skeleton height="120px" borderRadius="md" />;
   else if (ready && query.isError) result = <QueryErrorState error={query.error} onRetry={() => query.refetch()} isRetrying={query.isFetching} />;
@@ -130,20 +127,16 @@ export function OperationPreviewPanel({ detail, options, optionsLoading, entries
           <SubTitle>{P.taxes}</SubTitle>
           <DetailGrid
             columns={{ base: 1, md: 2 }}
-            items={taxes.map((tax) => {
-              const linkUuid = tax.origin === 'exception' ? exceptionUuid(tax.exception_name) : null;
-              return {
-                itemKey: tax.field,
-                label: shared.taxFields[tax.field],
-                value: (
-                  <Flex align="center" gap={2} wrap="wrap">
-                    <Text as="span">{taxValueText(tax.field, tax.value, entries, text.empty.value)}</Text>
-                    {filled(tax.value) && <ValueOrigin origin={tax.origin} uf={tax.uf} name={tax.exception_name} />}
-                    {linkUuid && tax.exception_name && <RecordLink to={`${TAX_RULES_ROUTE}/${linkUuid}`} label={tax.exception_name} />}
-                  </Flex>
-                ),
-              };
-            })}
+            items={taxes.map((tax) => ({
+              itemKey: tax.field,
+              label: shared.taxFields[tax.field],
+              value: (
+                <Flex align="center" gap={2} wrap="wrap">
+                  <Text as="span">{taxValueText(tax.field, tax.value, entries, text.empty.value)}</Text>
+                  {filled(tax.value) && <ValueOrigin origin={tax.origin} uf={tax.uf} />}
+                </Flex>
+              ),
+            }))}
           />
         </Stack>
 

@@ -85,7 +85,6 @@ import {
 import { blockingIssues } from '@/utils/nfePreValidation';
 import { assembleItemMessages, type NoteMessageValues } from '@/utils/noteMessages';
 import { productFiscalCompleteness } from '@/utils/productFiscalCompleteness';
-import { exceptionFor } from '@/utils/taxExceptionScope';
 import {
   missingTaxFields,
   resolveTaxation,
@@ -123,7 +122,6 @@ import { demoNoteMessageRules } from './noteMessagesDemo';
 import { demoAddOperationDrafts, demoNfeOperation, demoNfeOperations } from './operationFiscalDemo';
 import { demoFiscalProducts, demoSetProductDraftInvoices } from './productFiscalDemo';
 import { DEMO_FARMS } from './purchaseParametersDemo';
-import { demoTaxExceptions } from './taxExceptionsDemo';
 
 const ENTRIES: FiscalCodeEntry[] = Object.values(DEMO_FISCAL_CATALOGS).flat();
 
@@ -256,8 +254,10 @@ export const DEMO_NFE_RECIPIENT = {
 
 const HARVESTS = ['Safra 2025/2026', 'Safra 2026/2027'];
 
-/** Categoria de receita do rateio que nasce (premissa PF6-5): grãos de produção própria = "Venda de grãos". */
-const GRAIN_INCOME_CATEGORY = 'demo-fc-011';
+/** As safras que a pessoa escolhe na NF-e (FE-40) e na nota de entrega futura (presunção 16, 04/12/2026). */
+export function demoHarvests(): string[] {
+  return [...HARVESTS];
+}
 
 const FARM_NAMES: Record<string, string> = {
   [DEMO_FARMS.SANTA_RITA.uuid]: DEMO_FARMS.SANTA_RITA.description,
@@ -409,12 +409,17 @@ function amountsOf(total: number, values: Partial<Record<TaxField, TaxValue>>) {
   };
 }
 
-function bornIncomeApportionment(
+/**
+ * Rateio da receita com a categoria que a PESSOA escolheu (C-18): o rateio padrão da categoria na fazenda do emissor
+ * ou, sem ele, o centro padrão da fazenda. Sem categoria (`null`), uma linha com o centro padrão e a categoria vazia.
+ * Usado pela semente (notas em que quem digitou já escolheu) e pelos testes.
+ */
+export function demoIncomeApportionment(
   farmUuid: string | null,
   total: number,
-  grains: boolean
+  categoryUuid: string | null
 ): NfeApportionmentRow[] {
-  const category = grains ? demoApportionmentCategory(GRAIN_INCOME_CATEGORY) : null;
+  const category = categoryUuid ? demoApportionmentCategory(categoryUuid) : null;
   const farmCenter = farmUuid ? demoManagementFarmDefaultCenter(farmUuid) : null;
   const shares =
     category && farmUuid
@@ -470,7 +475,6 @@ export function resolveNfeDraft(
   const operationCfop = op && scope ? cfopForDestination(op.cfop, direction, scope) : null;
   const regime = issuer?.regime ?? 'normal';
   const products = demoFiscalProducts();
-  const exceptions = demoTaxExceptions();
   const accepted = op?.operation_type?.accepted_product_types ?? [];
 
   const base = draft.items.flatMap((item, index) => {
@@ -479,19 +483,8 @@ export function resolveNfeDraft(
     const quantity = Number(item.quantity) || 0;
     const unitPrice = Number(item.unit_price) || 0;
     const total = round2(quantity * unitPrice);
-    const exception =
-      issuer && op
-        ? exceptionFor(
-            exceptions,
-            {
-              product_uuid: product.uuid,
-              product_type: product.product_type,
-              operation_uuid: op.uuid,
-              uf: issuer.uf,
-            },
-            on
-          )
-        : null;
+    // Decisão do dono, 04/12/2026 (presunção 6): a regra da Operação para a UF do emissor e, na falta, o produto. As
+    // exceções de Regras Fiscais não mudam a nota até o especialista fiscal dizer onde elas entram.
     const resolvedTaxes = resolveTaxation({
       regime,
       issuer_uf: issuer?.uf ?? null,
@@ -504,9 +497,6 @@ export function resolveNfeDraft(
         cofins_cst: product.fiscal.cofins_cst,
         ipi_cst: product.fiscal.ipi_cst,
       },
-      exception: exception
-        ? { uuid: exception.uuid, name: exception.name, values: exception.values }
-        : null,
     });
     const overrides: FiscalOverrides = item.overrides ?? {};
     const taxes: NfeResolvedValue[] = resolvedTaxes.map((tax) => {
@@ -518,7 +508,6 @@ export function resolveNfeDraft(
         origin: effective.changed ? 'changed' : tax.origin,
         resolved_origin: tax.origin,
         uf: tax.uf,
-        exception_name: tax.exception_name,
         changed_by: effective.override?.by ?? null,
         override: effective.override,
       };
@@ -531,7 +520,6 @@ export function resolveNfeDraft(
       origin: cfopEffective.changed ? 'changed' : 'operation',
       resolved_origin: 'operation',
       uf: null,
-      exception_name: null,
       changed_by: cfopEffective.override?.by ?? null,
       override: cfopEffective.override,
     };
@@ -627,13 +615,13 @@ export function resolveNfeDraft(
 
   const operationGenerates = op?.operation_type?.generates_financial ?? false;
   const effect = financialEffect(operationGenerates, draft.financial?.override ?? null);
-  const grains = items.length > 0 && items.every((i) => i.product_type === 'producao_propria');
   const installments = effect.generates
     ? (draft.financial?.installments ?? defaultInstallments(totals.total, addDaysYmd(on, 30)))
     : [];
+  // Decisão do dono, 04/12/2026 (presunção 12): na venda, a pessoa escolhe a categoria; o rateio que nasce vem sem ela
+  // (sai o automático "Venda de grãos" para itens de produção própria).
   const apportionment = effect.generates
-    ? (draft.financial?.apportionment ??
-      bornIncomeApportionment(issuer?.farm_uuid ?? null, totals.total, grains))
+    ? (draft.financial?.apportionment ?? demoIncomeApportionment(issuer?.farm_uuid ?? null, totals.total, null))
     : [];
 
   const series = issuer?.default_series ?? null;
@@ -666,6 +654,7 @@ export function resolveNfeDraft(
           unsupported: op.unsupported,
           generates_financial: operationGenerates,
           moves_stock: op.operation_type?.moves_stock ?? false,
+          stock_with_third_party: op.operation_type?.stock_with_third_party ?? false,
           cfop: { ...op.cfop },
         }
       : null,
@@ -1166,16 +1155,27 @@ const item = (
   overrides,
 });
 
+/** Categoria de receita que quem digitou as notas da semente escolheu (presunção 12: a pessoa escolhe na venda). */
+const SEED_INCOME_CATEGORY = 'demo-fc-011';
+
 function draftOf(
   input: Partial<NfeDraft> & Pick<NfeDraft, 'operation_uuid' | 'recipient_uuid' | 'items'>
 ): NfeDraft {
+  const issuer = demoNfeIssuer(input.issuer_uuid ?? demoDefaultNfeIssuerUuid());
+  const total = round2(
+    input.items.reduce((sum, i) => sum + (Number(i.quantity) || 0) * (Number(i.unit_price) || 0), 0)
+  );
   return {
     issuer_uuid: null,
     harvest: 'Safra 2025/2026',
     departure_date: null,
     freight: 'recipient',
     complement: '',
-    financial: { override: null, installments: null, apportionment: null },
+    financial: {
+      override: null,
+      installments: null,
+      apportionment: demoIncomeApportionment(issuer?.farm_uuid ?? null, total, SEED_INCOME_CATEGORY),
+    },
     ...input,
   };
 }

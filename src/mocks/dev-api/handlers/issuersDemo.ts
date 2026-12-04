@@ -145,6 +145,31 @@ function initial(): StoredIssuer[] {
       is_enabled: true,
       draft_invoices: 1,
     },
+    // 04/12/2026 (pedido do dono: "emissores que podem ser N na fazenda"): o segundo produtor da Santa Rita, com
+    // inscrição própria. Só recebe documentos (não emite nota); a DFe Recebidas filtra por ele.
+    {
+      uuid: issuerUuid(3),
+      name: 'Pedro Ferreira Lima',
+      trade_name: '',
+      document: '715.264.390-34',
+      uf: 'TO',
+      city: 'Porto Nacional',
+      issues_invoice: false,
+      regime: 'normal',
+      environment: 'producao',
+      certificate: { name: 'Certificado A1 — Pedro Ferreira Lima', valid_until: '2027-05-31' },
+      test_invoice: null,
+      series: [],
+      state_registrations: ['290000034'],
+      farm_uuids: [DEMO_FARMS.SANTA_RITA.uuid],
+      accountant_uuid: 'demo-accountant-001',
+      capture_time: '06:30',
+      icms_relief: false,
+      default_farm_uuids: [],
+      default_user_uuids: [],
+      is_enabled: true,
+      draft_invoices: 0,
+    },
   ];
 }
 
@@ -329,6 +354,41 @@ export interface DemoFiscalIssuer {
   uf: string;
   regime: IssuerRegime;
   draft_invoices: number;
+}
+
+/** O emissor que recebe documentos (o destinatário na DFe Recebidas): razão social, documento e a primeira IE. */
+export interface DemoReceivingIssuer {
+  uuid: string;
+  name: string;
+  document: string;
+  ie: string | null;
+}
+
+const receivingOf = (i: IssuerDetailView): DemoReceivingIssuer => ({
+  uuid: i.uuid,
+  name: i.name,
+  document: i.document,
+  ie: i.state_registrations[0] ?? null,
+});
+
+/** 04/12/2026: os emissores ativos do contratante de quem entra, em ordem de nome (filtro da DFe Recebidas). */
+export function demoReceivingIssuers(): DemoReceivingIssuer[] {
+  return visible()
+    .filter((i) => i.is_enabled)
+    .map(receivingOf)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** O emissor `n` da semente (1 Joaquim/Santa Rita, 2 Boa Vista Grãos, 3 Pedro/Santa Rita), para os documentos recebidos. */
+export function demoSeedReceivingIssuer(n: number): DemoReceivingIssuer | null {
+  const found = find(issuerUuid(n));
+  return found ? receivingOf(found) : null;
+}
+
+/** O emissor cujo CPF ou CNPJ é o do destinatário do XML enviado (só dígitos), entre os do contratante. */
+export function demoReceivingIssuerByDocument(digits: string): DemoReceivingIssuer | null {
+  const found = visible().find((i) => i.is_enabled && i.document.replace(/\D/g, '') === digits);
+  return found ? receivingOf(found) : null;
 }
 
 /** Onda F5: os emissores ativos que emitem nota (com UF e regime), em ordem de nome. */

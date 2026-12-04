@@ -4,7 +4,7 @@
 import type { ModuleReceivedDocuments } from '@/@types/language/module-received-documents';
 
 export const languageReceivedDocuments: ModuleReceivedDocuments = {
-  kinds: { nfe: 'NF-e', cte: 'CT-e', nfse: 'NFS-e' },
+  kinds: { nfe: 'NF-e', nfse: 'NFS-e' },
   numberSeries: '{kind} {number} · Serie {series}',
   numberOnly: '{kind} {number}',
   manifestStates: {
@@ -21,12 +21,11 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     awaitingApproval: 'Esperando aprobación',
     launched: 'Registrado',
     linked: 'Vinculado a la orden',
-    ignored: 'Ignorado',
   },
 
   list: {
     pageTitle: 'Documentos recibidos',
-    pageSubtitle: 'NF-e, CT-e y NFS-e emitidas para sus haciendas.',
+    pageSubtitle: 'NF-e y NFS-e emitidas para sus haciendas.',
     captureLast: 'Última captura el {date}',
     captureFailed: 'La captura falló el {date}. Próximo intento el {next}.',
     captureHint: 'Los documentos emitidos para el CNPJ y la inscripción de las haciendas llegan solos a esta lista.',
@@ -36,17 +35,20 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       divergent: 'Con diferencias',
       awaitingApproval: 'Esperando aprobación',
       launched: 'Registrados',
-      ignored: 'Ignorados',
       all: 'Todos',
     },
     kindLabel: 'Tipo de documento',
     kindAll: 'Todos',
+    issuerLabel: 'Emisor',
+    issuerAll: 'Todos los emisores',
+    issuerIe: 'IE {ie}',
     searchPlaceholder: 'Buscar por número, proveedor o clave',
     saveFilter: 'Guardar filtro',
     deleteFilter: 'Eliminar filtro',
     columns: {
       document: 'Documento',
       supplier: 'Proveedor',
+      issuer: 'Emisor',
       value: 'Valor',
       manifest: 'Manifestación',
       launch: 'Registro',
@@ -55,7 +57,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     orderSuggested: 'Sugerida',
     orderLinked: 'Vinculada',
     orderAwaiting: 'En la escala',
-    manifestNotApplicable: 'CT-e y NFS-e no reciben manifestación.',
+    manifestNotApplicable: 'NFS-e no recibe manifestación.',
     selectRow: 'Seleccionar {document}',
     selectPage: 'Seleccionar las NF-e de esta página',
     selectedOne: '1 seleccionado',
@@ -77,12 +79,9 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       launchAnimal: 'Registrar animal',
       manifest: 'Manifestar',
       downloadXml: 'Descargar XML',
-      ignore: 'Ignorar',
-      restore: 'Volver a la cola',
       returnDocument: 'Devolver',
     },
     toasts: {
-      restored: 'Documento de vuelta en la cola por registrar.',
       filterSaved: 'Filtro guardado.',
       filterDeleted: 'Filtro eliminado.',
     },
@@ -121,18 +120,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     },
   },
 
-  ignore: {
-    title: 'Ignorar documento',
-    reasonLabel: 'Motivo',
-    reasonPlaceholder: 'Ej.: factura emitida para la hacienda equivocada; el proveedor la va a cancelar',
-    confirm: 'Ignorar',
-    done: 'Documento ignorado. Sigue en el filtro Ignorados.',
-    errors: {
-      reason: 'Informe el motivo para ignorar el documento.',
-      launched: 'Un documento ya registrado no puede ignorarse.',
-    },
-  },
-
   saveFilter: {
     title: 'Guardar filtro',
     nameLabel: 'Nombre del filtro',
@@ -156,7 +143,8 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     errors: {
       file: 'Elija el archivo XML.',
       type: 'Envíe un archivo .xml.',
-      invalid: 'El archivo no es XML de NF-e, CT-e ni NFS-e.',
+      invalid: 'El archivo no es XML de NF-e ni NFS-e.',
+      cte: 'El CT-e recibido queda en Gestión Fiscal › Conocimiento de Transporte Electrónico (CT-e) › Manifestar CT-e.',
       duplicate: 'Este documento ya está en la lista: {document} de {supplier}.',
     },
   },
@@ -207,6 +195,8 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       futureDestination: 'A recibir con las remesas',
       futureHint: 'La factura de entrega futura genera la cuenta por pagar y abre el saldo a recibir. El stock entra con cada remesa.',
       shipmentHint: 'La remesa entra al stock y baja el saldo de la entrega futura. La cuenta por pagar ya nació en la entrega futura.',
+      harvest: 'Zafra',
+      harvestPlaceholder: 'Seleccione la zafra',
       option: '{document} · {date} · saldo {balance} {unit}',
       proposed: 'Propuesta',
       proposedHint: 'La entrega futura más antigua de este proveedor con saldo del producto.',
@@ -230,8 +220,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       asset: 'Entra en el patrimonio',
     },
     destinationHint: 'El destino viene del tipo del producto: inventario, patrimonio o gasto.',
-    suggestion: 'Parece {product}',
-    useSuggestion: 'Usar',
     createProduct: 'Registrar producto',
     completeProduct: 'Completar producto',
     correctionHint: 'Al confirmar, el cambio queda registrado y vale para las próximas facturas de este proveedor.',
@@ -286,7 +274,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       undecided: {
         reasonOne: 'Falta decidir la diferencia de 1 ítem.',
         reasonMany: 'Falta decidir la diferencia de {count} ítems.',
-        nextStep: 'En cada ítem destacado, elija: aceptar, rechazar el ítem o pedir ajuste.',
+        nextStep: 'En cada ítem destacado, elija: aceptar o pedir ajuste.',
       },
       adjust: {
         reasonOne: 'Usted pidió ajuste al proveedor en 1 ítem.',
@@ -295,7 +283,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       },
       empty: {
         reason: 'Ningún ítem entra en esta factura.',
-        nextStep: 'Acepte al menos un ítem o ignore el documento en la lista.',
+        nextStep: 'Acepte al menos un ítem para registrar la factura.',
       },
       warehouse: {
         reasonOne: 'Falta el almacén de 1 ítem de inventario.',
@@ -333,14 +321,12 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       assetOne: '1 ítem entra en el patrimonio ({value}).',
       assetMany: '{count} ítems entran en el patrimonio ({value}).',
       order: 'El saldo de la orden {code} baja con los ítems aceptados.',
-      approval: 'Hay precio por encima de la orden: la factura va a la aprobación de la escala, y el saldo solo baja después de la aprobación.',
       confirm: 'Confirmar entrada',
     },
     launchInfo: {
       launched: 'Registrada el {date} por {name}.',
       linked: 'Vinculada a la orden {code}.',
       awaitingApproval: 'Esperando la aprobación de la escala en la orden {code}.',
-      ignored: 'Ignorado el {date} por {name}. Motivo: {reason}',
       rejectedBand: 'La escala rechazó el precio el {date}. Decida de nuevo los ítems con diferencias.',
     },
     toasts: {
@@ -356,8 +342,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
         captured: 'Documento recibido',
         uploaded: 'XML enviado',
         manifested: 'Manifestación: {event}',
-        ignored: 'Ignorado. Motivo: {reason}',
-        restored: 'Volvió a la cola por registrar',
         draft: 'Borrador guardado',
         launched: 'Entrada confirmada',
         linked: 'Vinculada a la orden {code}',

@@ -2,7 +2,8 @@
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F7a, 03/12/2026; não portar enquanto a API não existir) — parcelas e rateio da nota de
 // entrada (T-13, ESP-19 regra 8; ESP-30 regras 5 e 6): as parcelas e o rateio vêm herdados da ordem (ou das
-// duplicatas do documento e dos padrões, sem ordem) e podem ser revistos; a parte de estoque fica fora do rateio
+// duplicatas do documento e dos padrões, sem ordem; sem duplicata, a parcela começa em branco — 04/12/2026,
+// presunção 18) e podem ser revistos; a parte de estoque fica fora do rateio
 // (entra no custo quando sair, ESP-34). O título a pagar que nasce daqui é a onda F7b: esta seção só prepara.
 // -----------------------------------------------------------------------------
 
@@ -42,14 +43,13 @@ export interface EntryPaymentSectionProps {
   check: EntryCheck;
   draft: EntryDraft;
   farmUuid: string | null;
-  issuedAt: string;
   editable: boolean;
   author: EntryAuthor;
   onChange: (patch: Partial<EntryDraft>) => void;
   text: ModuleReceivedDocuments;
 }
 
-export function EntryPaymentSection({ check, draft, farmUuid, issuedAt, editable, author, onChange, text }: EntryPaymentSectionProps) {
+export function EntryPaymentSection({ check, draft, farmUuid, editable, author, onChange, text }: EntryPaymentSectionProps) {
   const E = text.entry;
   const P = E.payment;
   const F = E.fields;
@@ -81,7 +81,8 @@ export function EntryPaymentSection({ check, draft, farmUuid, issuedAt, editable
   const balanced = sum === round2(value);
   const setInstallments = (list: EntryInstallment[]) =>
     onChange({ installments: list.map((item, index) => ({ ...item, seq: index + 1 })) });
-  const lastDue = installments[installments.length - 1]?.due_date || addDaysYmd(issuedAt, 30);
+  // Sem data na última parcela, a nova também começa sem data (04/12/2026, presunção 18: sem vencimento inventado).
+  const lastDue = installments[installments.length - 1]?.due_date ?? '';
 
   // ---- rateio (a classificação e a conta vêm da categoria da estrutura gerencial) ----
   const lines: ApportionmentLine[] = check.apportionment.map((line) => {
@@ -131,7 +132,7 @@ export function EntryPaymentSection({ check, draft, farmUuid, issuedAt, editable
                     name={`installments.${index}.value`}
                     label={F.installmentValue}
                     isRequired
-                    value={installment.value}
+                    value={installment.value > 0 ? installment.value : null}
                     onValueChange={(next) =>
                       setInstallments(installments.map((item, k) => (k === index ? { ...item, value: next } : item)))
                     }
@@ -157,7 +158,7 @@ export function EntryPaymentSection({ check, draft, farmUuid, issuedAt, editable
                 onClick={() =>
                   setInstallments([
                     ...installments,
-                    { seq: installments.length + 1, due_date: addDaysYmd(lastDue, 30), value: round2(Math.max(0, value - sum)) },
+                    { seq: installments.length + 1, due_date: lastDue ? addDaysYmd(lastDue, 30) : '', value: round2(Math.max(0, value - sum)) },
                   ])
                 }
               />

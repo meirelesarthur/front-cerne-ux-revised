@@ -72,5 +72,23 @@ export interface ModuleProductGroups {
         isEnabledRequired: string;
       };
     };
+    /**
+     * PROTÓTIPO FISCAL (04/12/2026; não portar até a API ter o campo): tipo de produto fiscal do grupo, que os
+     * produtos do grupo usam (decisão do dono), e a gravação da troca do tipo (C-03).
+     */
+    fiscal: {
+      productType: string;
+      productTypeHint: string;
+      placeholder: string;
+      save: {
+        title: string;
+        confirm: string;
+        cancel: string;
+        /** "1 produto segue o tipo do grupo". */
+        followingOne: string;
+        /** "{count} produtos seguem o tipo do grupo". */
+        followingMany: string;
+      };
+    };
   };
 }

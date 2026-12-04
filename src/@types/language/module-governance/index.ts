@@ -11,6 +11,7 @@
 
 export type GovernanceChangeArea =
   | 'operation'
+  | 'operation_type'
   | 'issuer'
   | 'note_message'
   | 'tax_rule'
@@ -74,7 +75,6 @@ export type GovernanceTemplateKey =
 
 export type GovernanceSimulationRoute = 'direct' | 'auto' | 'approval' | 'noRule' | 'noApprover';
 
-export type GovernanceCompanySize = 'small' | 'medium' | 'large';
 
 export interface ModuleGovernance {
   areas: Record<GovernanceChangeArea, string>;
@@ -307,13 +307,6 @@ export interface ModuleGovernance {
       readOnly: string;
       /** Dica de "Vale a partir de" nas faixas e alçadas (a do kit fala de notas). */
       dateHint: string;
-    };
-    templates: {
-      title: string;
-      description: string;
-      sizes: Record<GovernanceCompanySize, { name: string; description: string }>;
-      use: string;
-      appliedToast: string;
     };
   };
   notices: Record<GovernanceNoticeKind, { message: string; detail: string }>;

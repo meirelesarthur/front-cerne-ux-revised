@@ -14,6 +14,7 @@ export const languageFiscalKit: ModuleFiscalKit = {
     provider: 'Do fornecedor',
     category: 'Rateio padrão da categoria',
     adjusted: 'Ajustado',
+    group: 'Do grupo',
     withUf: '{origin} · {uf}',
     changedBy: '{name} em {date}',
   },
@@ -150,7 +151,7 @@ export const languageFiscalKit: ModuleFiscalKit = {
     decisions: { accept: 'Aceitar', reject: 'Recusar o item', adjust: 'Pedir ajuste' },
     decisionLabel: 'Decisão sobre {item}',
     decide: 'Decida a divergência',
-    acceptPriceHint: 'Aceitar o preço acima da ordem manda a nota para a aprovação da alçada.',
+    acceptPriceHint: 'Aceitar lança o item com o preço da nota. A diferença para a ordem fica registrada.',
   },
   itemBalance: {
     columns: { item: 'Item', original: 'Pedido', moved: 'Recebido', balance: 'Saldo' },
@@ -188,7 +189,7 @@ export const languageFiscalKit: ModuleFiscalKit = {
       {
         term: 'Tipo de produto (fiscal)',
         definition:
-          'Como o produto entra na nota: insumo, produção própria, mercadoria para revenda, uso e consumo, imobilizado ou serviço.',
+          'Como o produto entra na nota: insumo, produção própria, uso e consumo, imobilizado ou serviço. Quem diz que é revenda é a Operação.',
       },
       {
         term: 'Classificação gerencial',

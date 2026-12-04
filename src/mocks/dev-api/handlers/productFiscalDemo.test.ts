@@ -32,8 +32,9 @@ describe('produtos de exemplo', () => {
   it('um sem NCM, um combustível com ANP, um imobilizado e um serviço', () => {
     expect(fiscalOf(byCode('000102').uuid)).toMatchObject({ issues_invoice: true, ncm: null });
     expect(fiscalOf(byCode('000201').uuid).anp_code).toBeTruthy();
-    expect(fiscalOf(byCode('000301').uuid).product_type).toBe('imobilizado');
-    expect(fiscalOf(byCode('000401').uuid).product_type).toBe('servico');
+    // O tipo vem do grupo (decisão do dono de 04/12/2026): a lista mostra o tipo que vale.
+    expect(byCode('000301').product_type).toBe('imobilizado');
+    expect(byCode('000401').product_type).toBe('servico');
   });
 
   it('filtro "incompletos para nota" (aceite 3): o milho sem NCM e o lubrificante sem ANP', () => {

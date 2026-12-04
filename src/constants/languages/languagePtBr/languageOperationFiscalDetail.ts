@@ -36,7 +36,8 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usage: 'Notas dos últimos 90 dias, notas em digitação e Operações parecidas.',
   },
   fields: {
-    name: 'Nome de exibição',
+    // Era "Nome de exibição": decisão do dono, 04/12/2026 (presunção 7), até a D-01 ser decidida.
+    name: 'Nome',
     description: 'Descrição',
     template: 'Modelo de origem',
     origin: 'Origem',
@@ -63,7 +64,7 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     name: 'Único no cliente. É o nome que a pessoa escolhe na nota e na ordem de compra.',
     template: 'O modelo do Padrão Cerne de onde a Operação nasceu. Use "Comparar com o modelo" para ver o que mudou.',
     origin: 'Modelo: igual ao padrão. Cópia renomeada: nasceu do modelo com outro nome. Própria: sem modelo.',
-    operationType: 'Lista fixa da plataforma. Define a direção, os efeitos e os produtos aceitos.',
+    operationType: 'Define a direção, os efeitos e os produtos aceitos. Vem de um modelo do Padrão Cerne ou foi cadastrado pela empresa.',
     finality: 'Normal na maioria das notas; devolução quando a nota devolve mercadoria.',
     cfop: 'Só os códigos da direção da Operação e do destino do campo. Ao escolher um, os campos vazios recebem o par.',
     exportEnabled: 'Ligue quando esta Operação também for usada para vender ao exterior.',
@@ -102,8 +103,8 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usesProduct: 'Em {uf}, vale a tributação do produto.',
     useRuleHint: 'Desligado, os itens emitidos nesta UF usam a tributação de cada produto.',
     noUfs: 'Nenhum emissor ativo emite nota.',
-    exceptionsTitle: 'Exceções que valem para esta Operação',
-    exceptionsHint: 'Cadastradas em Regras Fiscais. Valem antes da regra da Operação, só nos produtos e UFs delas.',
+    exceptionsTitle: 'Exceções cadastradas para esta Operação',
+    exceptionsHint: 'Cadastradas em Regras Fiscais. Não mudam a tributação da nota.',
     exceptionStatus: { active: 'Ativa', scheduled: 'Agendada', ended: 'Encerrada', inactive: 'Desativada' },
   },
   preview: {

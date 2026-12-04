@@ -218,6 +218,8 @@ export interface ModuleNfeEmission {
     createsReceivable: string;
     noReceivable: string;
     stock: string;
+    /** Remessa para armazém geral ou parceria rural (presunção 3, 04/12/2026): não baixa o patrimônio. */
+    stockWithThirdParty: string;
     noStock: string;
     changeTitle: string;
     changeDescriptionOn: string;

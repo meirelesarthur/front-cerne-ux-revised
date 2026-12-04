@@ -381,12 +381,13 @@ describe('prévia de um item', () => {
     expect(p.product_not_accepted).toBe(false);
   });
 
-  it('exceção de soja em TO vence a regra da Operação; o CFOP segue o destino', () => {
+  it('a exceção de soja em TO não muda o item: vale a regra da Operação (presunção 6, 04/12/2026); o CFOP segue o destino', () => {
     const p = preview(op(17), TO_ISSUER, SOJA, 'GO');
     expect(p.scope).toBe('fora');
     expect(p.cfop).toBe('6101');
-    expect(taxOf(p, 'icms_cst')).toMatchObject({ origin: 'exception', value: '51' });
-    expect(taxOf(p, 'icms_cst')?.exception_name).toBeTruthy();
+    expect(taxOf(p, 'icms_cst')).toMatchObject({ origin: 'operation', uf: 'TO' });
+    expect(taxOf(p, 'icms_cst')?.value).not.toBe('51');
+    expect(p.taxes.every((tax) => tax.origin === 'operation' || tax.origin === 'product')).toBe(true);
     expect(taxOf(p, 'icms_rate')).toMatchObject({ origin: 'operation', uf: 'TO', value: 7 });
     expect(p.messages.length).toBeGreaterThan(0);
     expect(p.message_length).toBeGreaterThan(0);

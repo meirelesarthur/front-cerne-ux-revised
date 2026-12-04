@@ -1,6 +1,6 @@
 # Operações e Tipos de operação (cadastros fiscais)
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar)
+Atualizado em 04/12/2026 · Status: protótipo (não portar)
 
 Relacionados: [mensagens-da-nota.md](mensagens-da-nota.md) e [regras-fiscais.md](regras-fiscais.md) (onda F5: mensagens
 ligadas e exceções que valem para a Operação), [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano em ondas da reunião de
@@ -15,6 +15,83 @@ fiscais do kit, glossário, catálogos, registro de alterações e usuários por
 > início. Nada vai para a API e nada disso deve ser portado enquanto o backend não existir.
 
 ## Regras vigentes
+
+**Decisões do dono de 04/12/2026 sobre as presunções do protótipo.** Fecham presunções que o protótipo tinha adotado
+sem base.
+
+- **Sem o tipo de produto "Mercadoria para revenda"** (decisão do dono, 04/12/2026, presunção 5): os tipos de produto
+  fiscal são insumo, produção própria, uso e consumo, imobilizado e serviço. Quem diz que é revenda é a **Operação**:
+  "Compra para revenda" (tipo 8, uso da compra Revenda) e "Venda de mercadoria" (tipo 25) continuam e aceitam insumo e
+  uso e consumo. O uso da compra "Revenda" continua. As listas de tipos aceitos que tinham revenda ficam sem ela; a
+  "Devolução de venda" (tipo 9) e a "Bonificação, amostra ou brinde enviado" (tipo 24) passam a aceitar insumo e uso e
+  consumo no lugar (premissa PT-8). Vale com e sem a flag fiscal (a lista de tipos de produto é uma só).
+- **Armazém geral e parceria rural são estoque com terceiro** (decisão do dono, 04/12/2026, presunção 3, seguindo o
+  ERP, que separa estoque normal, de terceiro, com terceiro e simples remessa — ERP-02 e ERP-03 do Doc. 1): a remessa
+  (tipos 17 e 19) passa a produção para o estoque com terceiro sem tirá-la do patrimônio da fazenda; o retorno (tipos
+  18 e 20) a devolve ao estoque da fazenda. Esses tipos movimentam estoque e mostram "Estoque com terceiro" na coluna
+  Gera, "Sim, com terceiro" em "Movimenta estoque" e, na Operação e no resumo da NF-e, a frase de que não sai do
+  patrimônio. O que o protótipo não calcula fica na premissa PT-9. Só com `FISCAL_PROTOTYPE` (os tipos 17 a 25 só
+  existem com a flag).
+- **Na Operação, o campo é "Nome"** (decisão do dono, 04/12/2026, presunção 7), ~~"Nome de exibição"~~, até a D-01 ser
+  decidida.
+- **A lista de Tipos de operação não tem "Exportar"** (decisão do dono, 04/12/2026, presunção 22): o botão (CSV para o
+  contador, onda F1) saiu, e com ele a premissa PF1-1.
+- **Mantidos como estão** (decisão do dono, 04/12/2026, presunções 1, 2 e 4): o tipo 24 "Bonificação, amostra ou brinde
+  enviado", a lista de 25 tipos e os tipos de conserto 22 e 23. O código não mudou.
+
+**Tipos de operação com modelos do Padrão Cerne (decisão do dono de 04/12/2026; só com `FISCAL_PROTOTYPE`).** O dono
+pediu que a empresa possa editar os tipos que o Cerne envia e cadastrar os dela, com um fluxo de cópia a partir de
+modelos parecido com o das Operações, e que receba os modelos atualizados que o Cerne publicar (ex.: numa reforma
+fiscal). As regras abaixo são a proposta do Atlas a pedido dele ("decida aí o que é mais interessante"); as escolhas
+de detalhe estão nas premissas PT-1 a PT-7. Sem a flag, vale a lista fixa de 02/12 (abaixo).
+
+- **Três origens**, na etiqueta do cabeçalho da ficha e na coluna Origem da lista (cada uma com hint):
+  **Padrão Cerne** (igual ao modelo; segue as versões novas do modelo sozinho, com registro no histórico),
+  **Personalizado** (editado ou copiado de um modelo; guarda o modelo e a versão de origem) e **Próprio** (criado em
+  branco, sem modelo).
+- **Editar** (`natop_edit`): todos os campos do tipo — nome, descrição, direção, produto ou serviço, uso da compra,
+  tipos de produto aceitos, "Gera financeiro" e "Movimenta estoque". A primeira mudança num Padrão Cerne o torna
+  Personalizado; o diálogo de gravação avisa antes. A gravação usa o `ChangeSaveDialog`: impacto (quantas Operações
+  usam o tipo), vigência e motivo obrigatório; fica no histórico do tipo e no histórico geral, área "Tipo de operação".
+- **Novo tipo** (`natop_create`): "A partir de um modelo" (fluxo de cópia: a ficha abre com os valores do modelo e o
+  nome com " (cópia)"; o tipo fica Personalizado, ligado ao modelo) ou "Em branco" (Próprio). A criação grava direto,
+  sem motivo (PT-5), e abre a ficha do tipo criado.
+- **Conferência:** nome obrigatório, até 80 caracteres e sem repetir outro tipo (sem acento e sem caixa); descrição até
+  300; ao menos um tipo de produto aceito; tipo de saída não tem "Uso da compra" (a tela limpa o campo). As recusas do
+  servidor usam a mesma frase da tela.
+- **Modelo atualizado:** quando o Cerne publica uma versão nova de um modelo, o Padrão Cerne passa a valer a versão
+  nova sozinho (PT-1). O Personalizado não muda: ganha a etiqueta "Modelo atualizado", o aviso na ficha (versão, data e
+  nota da versão, com "Ver o que mudou") e entra no aviso da lista. "Comparar com o modelo" mostra campo a campo (neste
+  tipo × no modelo, com a nota da versão); **"Usar o modelo"** traz a regra do modelo na versão atual e mantém o nome e
+  a descrição da empresa (PT-2), com impacto, vigência e motivo. Se tudo ficar igual ao modelo, o tipo volta a ser
+  Padrão Cerne.
+- **Excluir** (`natop_delete`): só o tipo que a empresa criou (cópia ou em branco) e que nenhuma Operação usa (PT-3).
+  Os tipos que vieram do Padrão Cerne não se excluem, mesmo editados.
+- **Lista:** coluna Origem, filtro rápido (Todos, Padrão Cerne, Personalizados, Próprios), o aviso dos tipos com
+  modelo atualizado (um item por tipo, com a versão e a data) e o botão "Novo tipo".
+
+Premissas revisáveis (Atlas, 04/12/2026, a pedido do dono; nenhuma tem base no Doc. 1 ou no Doc. 2):
+
+- **PT-1:** o tipo Padrão Cerne segue a versão nova do modelo sem perguntar (o histórico registra "Padrão Cerne" como
+  autor, com o motivo "Versão N do modelo publicada pelo Padrão Cerne"). Alternativa: avisar também o Padrão Cerne.
+- **PT-2:** "Usar o modelo" troca só a regra (direção, produto ou serviço, uso da compra, tipos de produto e efeitos);
+  o nome e a descrição continuam os da empresa.
+- **PT-3:** excluir só o que a empresa criou e sem uso; o tipo do Padrão Cerne nunca sai (as Operações e as Alçadas
+  dependem dele).
+- **PT-4:** a segunda checagem da F10 não vale para os tipos (a gravação é direta, com motivo).
+- **PT-5:** criar um tipo não pede motivo nem vigência (não há documento afetado).
+- **PT-6:** os tipos não são separados por contratante de demonstração (as Operações são, desde a F9).
+- **PT-7:** o nome "Personalizado" para o tipo editado ou copiado e "Próprio" para o criado em branco (o dono sugeriu
+  "personalizado ou algo proprietário").
+- **PT-8 (presunção 5, 04/12/2026):** sem o tipo "Mercadoria para revenda", a "Devolução de venda" (tipo 9) e a
+  "Bonificação, amostra ou brinde enviado" (tipo 24) aceitam insumo e uso e consumo no lugar de revenda, para continuar
+  cobrindo a mercadoria vendida ou dada. Alternativa: aceitar só produção própria. Pede decisão: especialista fiscal.
+- **PT-9 (presunção 3, 04/12/2026):** o "estoque com terceiro" é uma marca do tipo (`stock_with_third_party`), só nos
+  tipos 17 a 20, que a ficha mostra mas não deixa editar (a cópia de um modelo leva a marca). O protótipo não tem
+  saldo de estoque do patrimônio nem separa estoque normal, de terceiro, com terceiro e simples remessa: a decisão
+  aparece só nos rótulos e nas frases (lista, ficha, Operação e resumo da NF-e de remessa). Falta decidir se a marca
+  vira campo editável do tipo, como o saldo por tipo de estoque aparece e se a simples remessa e o conserto (tipos 22
+  e 23) entram na mesma separação. Pede decisão: estoque e especialista fiscal.
 
 **Onda F10 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`; ESP-04, regra 7).** Com "Exigir segunda checagem"
 ligada no [Histórico de alterações](historico-de-alteracoes.md), salvar, ativar e desativar a Operação vão para
@@ -50,7 +127,7 @@ flag, valem as regras de 02/12 abaixo.**
   finalidade e tributação de partida; o nome vem sugerido e é ajustável; nome repetido é recusado (PF5-11). `?modelo=`
   já abre com o modelo. Depois de criar, abre o detalhe da Operação.
 - **Detalhe em leitura com "Editar"** (T-06; ESP-08, aceites 1, 2, 4 e 5): seções na ordem da T-06 — Identificação
-  (nome de exibição, modelo de origem, origem, tipo, grupo, direção, finalidade da NF-e, situação, descrição, quando
+  (nome — ~~nome de exibição~~ até 04/12/2026, presunção 7 —, modelo de origem, origem, tipo, grupo, direção, finalidade da NF-e, situação, descrição, quando
   usar e exemplo); CFOP do cenário (dentro do estado, para outro estado e, só na saída e quando ligada, exportação; o
   preenchimento automático nunca grava código de entrada em saída); O que esta Operação faz (efeitos em frases e
   vínculos); Produtos permitidos e compra; Tributação; Mensagens da nota; Onde é usada (notas em 90 dias, notas em
@@ -62,10 +139,10 @@ flag, valem as regras de 02/12 abaixo.**
   UF dos emissores, só as UFs de emissão; D-16, Q-04), cada valor com a origem (C-01). Uma só Operação serve a todas
   as UFs, sem cópia por estado.
 - **Exceções que valem para esta Operação:** a lista das exceções de Regras Fiscais cujo escopo inclui a Operação,
-  com a situação e o link (ESP-10; detalhe em [regras-fiscais.md](regras-fiscais.md)).
+  com a situação e o link (ESP-10; detalhe em [regras-fiscais.md](regras-fiscais.md)). Desde 04/12/2026 (presunção 6), a seção se chama "Exceções cadastradas para esta Operação" e diz que elas não mudam a tributação da nota.
 - **Prévia de um item** (ESP-08, aceite 6): escolhidos o emissor, o produto e a UF do destinatário (ou Exterior),
-  mostra o CFOP que o sistema escolhe pelo destino, a tributação do item com a origem de cada valor ("Da exceção" com
-  o nome da exceção, "Da Operação · UF" ou "Do produto") e as mensagens montadas, com o que está gravado (PF5-17).
+  mostra o CFOP que o sistema escolhe pelo destino, a tributação do item com a origem de cada valor (~~"Da exceção" com
+  o nome da exceção,~~ substituída em 04/12/2026, decisão do dono (presunção 6); "Da Operação · UF" ou "Do produto") e as mensagens montadas, com o que está gravado (PF5-17).
 - **Mensagens da nota:** as ligadas aparecem na leitura; na edição, a lista para ligar e desligar; "Nova mensagem" abre
   a criação com a Operação já ligada (ESP-09, aceite 6; [mensagens-da-nota.md](mensagens-da-nota.md)).
 - **Cenário não suportado** (ESP-08, regra 12; ESP-02, aceite 3): código que o Cerne não emite aparece com o selo
@@ -112,7 +189,7 @@ flag, valem as regras de 02/12 abaixo.**
 
 | Id | Premissa | Onde | Quem decide |
 |---|---|---|---|
-| PF5-1 | A tributação do item segue uma ordem única, campo a campo: exceção fiscal ativa que vale para o item → regra da Operação para a UF do emissor → tributação do produto. O CFOP vem sempre da Operação, pelo destino (D-02, Q-01) | `utils/taxPrecedence.ts`, prévia, [regras-fiscais.md](regras-fiscais.md) | especialista fiscal |
+| PF5-1 | ~~A tributação do item segue uma ordem única, campo a campo: exceção fiscal ativa que vale para o item → regra da Operação para a UF do emissor → tributação do produto.~~ Substituída em 04/12/2026, decisão do dono (presunção 6): regra da Operação para a UF do emissor → tributação do produto no emissor; a exceção não entra até o especialista fiscal dizer onde (pergunta em [regras-fiscais.md](regras-fiscais.md)). O CFOP vem sempre da Operação, pelo destino (D-02, Q-01) | `utils/taxPrecedence.ts`, prévia, [regras-fiscais.md](regras-fiscais.md) | Decidida em 04/12/2026 (onde a exceção entra: especialista fiscal) |
 | PF5-2 | Ligar a regra de uma UF sem valores faz a regra nascer do padrão do regime do modelo (só os campos do regime) | `utils/taxPrecedence.ts` (`ruleFromPackage`), `OperacaoDetail.tsx` | especialista fiscal |
 | PF5-4 | No simulador, a regra de cada UF nasce do padrão do regime do modelo; regime sem padrão deixa a UF sem regra, e vale a tributação do produto | `operationFiscalDemo.ts` (`packageRule`) | especialista fiscal |
 | PF5-13 | A prontidão por regime só aparece em modelo que o Cerne emite; "Incompleto" é explicado na dica; modelo sem validação mostra "Sem validação registrada" | `OperationPackageDialog.tsx` | especialista fiscal |
@@ -123,14 +200,17 @@ Premissas das outras telas da F5: PF5-20 a PF5-29 em [mensagens-da-nota.md](mens
 
 **Onda F1 da fila fiscal (02/12/2026; só com `FISCAL_PROTOTYPE`)**
 
-- **Tipos de operação → "Exportar"** (T-26; ESP-03, aceite 5): baixa a lista inteira para o contador, num arquivo CSV
+- ~~**Tipos de operação → "Exportar"** (T-26; ESP-03, aceite 5): baixa a lista inteira para o contador, num arquivo CSV
   gerado no navegador (`;` e acentos que o Excel abre direto): tipo, descrição, direção, produto ou serviço, uso da
-  compra, o que gera, tipos de produto aceitos, vínculos e as Operações do cliente (com "(inativa)").
+  compra, o que gera, tipos de produto aceitos, vínculos e as Operações do cliente (com "(inativa)").~~ Substituída em
+  04/12/2026 (decisão do dono, presunção 22): o botão saiu (regra no topo).
 - **"O que significa?"** (ESP-07, aceite 4) nas listas de Operações e de Tipos de operação: abre o glossário canônico
   (os 12 termos da seção 7.9 do Doc. 2, uma frase cada, com busca). Sem rota.
-- **A ficha do Tipo mostra a etiqueta "Padrão Cerne"** (o "Vale para" da seção 7.3 do Doc. 2), com a regra no hint
-  ("você consulta e usa, mas não cria, não altera nem exclui"). ~~Subtítulo "Tipo fixo da plataforma: não se cria, não
-  se edita e não se exclui."~~ Substituído em 02/12/2026 (alta fidelidade: regra não vira texto na tela).
+- ~~**A ficha do Tipo mostra a etiqueta "Padrão Cerne"** (o "Vale para" da seção 7.3 do Doc. 2), com a regra no hint
+  ("você consulta e usa, mas não cria, não altera nem exclui").~~ Substituída em 04/12/2026: a etiqueta mostra a origem
+  (Padrão Cerne, Personalizado ou Próprio), com um hint por origem (modelos do Padrão Cerne, acima). ~~Subtítulo "Tipo
+  fixo da plataforma: não se cria, não se edita e não se exclui."~~ Substituído em 02/12/2026 (alta fidelidade: regra
+  não vira texto na tela).
 - **Quem só consulta abre a Operação em modo leitura** (critério geral 5; ESP-05, regra 4): clicar na linha abre com
   `natop_view` (antes pedia `natop_edit`); o título é o nome da Operação, os campos ficam desabilitados e não há
   "Salvar". A lista não mostra menu de ações vazio. Para conferir: usuário de demonstração Contador (`kit-fiscal.md`).
@@ -149,7 +229,8 @@ Premissas das outras telas da F5: PF5-20 a PF5-29 em [mensagens-da-nota.md](mens
 4 e 5.1; Doc. 2: ESP-03, T-26, ESP-08. Na versão 1.6 dos documentos fiscais, a ESP-22, a UT-22 e a T-16 deixaram de
 existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para a ESP-03)**
 
-- **02/12 — Tipos de operação = lista fixa da plataforma, só consulta** (ESP-03, regra 1; T-26). O cliente não cria,
+- **02/12 — Tipos de operação = lista fixa da plataforma, só consulta** (ESP-03, regra 1; T-26), **só sem a flag
+  fiscal**: com ela, substituída em 04/12/2026 pelos modelos do Padrão Cerne (acima). O cliente não cria,
   não edita e não exclui tipos: saem Novo, Editar e Excluir; a lista e a ficha (`/:uuid`) são só leitura;
   `/cadastros-base/tipos-de-operacao/novo` redireciona para a lista. A lista é montada pela equipe Cerne e validada
   com o especialista. Os uuids `demo-ot-001…007` continuam os mesmos (as Alçadas os usam).
@@ -158,14 +239,16 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
   Outras entradas: Devolução de venda, Transferência recebida, Simples remessa recebida. Saída: Venda de produção,
   Devolução de compra, Transferência enviada, Venda para entrega futura, Simples remessa enviada.
 - **02/12 — Cada tipo mostra:** direção, produto ou serviço, uso da compra (só nos de entrada de compra), efeitos,
-  **tipos de produto aceitos** (vocabulário fiscal da ESP-03: insumo, produção própria, mercadoria para revenda, uso e
-  consumo, imobilizado, serviço — sem "Outros") e, quando houver, **vínculos**, só como texto informativo (Devolução
+  **tipos de produto aceitos** (vocabulário fiscal da ESP-03: insumo, produção própria, ~~mercadoria para revenda~~ —
+  saiu em 04/12/2026, presunção 5, regra no topo —, uso e consumo, imobilizado, serviço — sem "Outros") e, quando
+  houver, **vínculos**, só como texto informativo (Devolução
   de venda desfaz Venda de produção; Devolução de compra desfaz as compras de produto; Simples remessa recebida entrega
   a Compra para entrega futura; Simples remessa enviada entrega a Venda para entrega futura; Transferência enviada é
   contrapartida da recebida). A ficha também lista as Operações do cliente ligadas ao tipo (ESP-03, aceite 5).
 - **02/12 — Efeitos: só "Gera financeiro" e "Movimenta estoque".** ~~"Gera fiscal" e "Gera contábil"~~ saíram (campos
   sem efeito; Q-21 e D-04: nada gera lançamento contábil e não há escrituração). Entrega futura gera financeiro e não
-  movimenta estoque; simples remessa movimenta estoque e não gera financeiro (ESP-03, regra 6).
+  movimenta estoque; simples remessa movimenta estoque e não gera financeiro (ESP-03, regra 6). Desde 04/12/2026
+  (presunção 3), armazém geral e parceria rural movimentam o estoque **com terceiro** (regra no topo).
 - **02/12 — ~~"Finalidade"~~ vira "Uso da compra"** (colidia com a finalidade da NF-e): consumo, insumo, revenda,
   imobilizado, serviço, frete, bonificação; **sem "Outros"**, e só nos tipos de entrada de compra. "Tipo de compra" =
   entrada com uso da compra (`isPurchaseType`): é o que a Solicitação, a Cotação e a Ordem de compra oferecem
@@ -247,6 +330,36 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
 
 ## O que mudou
 
+**Decisões de 04/12/2026 sobre as presunções (protótipo, não portar; as regras puras são portáveis):**
+
+- **Sem "Mercadoria para revenda" (presunção 5):** saiu de `FiscalProductType` e `FISCAL_PRODUCT_TYPES`
+  (`OperacoesFiscais/operationRules.ts`), de `PRODUCT_FISCAL_TYPES` (`utils/productFiscalCompleteness.ts`), de
+  `fiscalOperations.options.productType` (3 idiomas e tipo) e do termo "Tipo de produto (fiscal)" do glossário
+  (`languageFiscalKit`, 3 idiomas: "Quem diz que é revenda é a Operação."). Simulador: "Compra para revenda" e "Venda
+  de mercadoria" aceitam insumo e uso e consumo; `GOODS`, `ALL_STOCKED` (também na versão 2 publicada das
+  transferências), devoluções, transferências e o tipo 24 sem revenda (`fiscalOperationsDemo.ts`,
+  `operationPackageData.ts`); o grupo "Revenda" é insumo (`productGroupsDemoStore.ts`) e a "Ração para cães 15 kg" é
+  insumo (`purchaseOrdersDemo.ts`). O uso da compra "Revenda" (`PurchaseUse`) ficou.
+- **Estoque com terceiro (presunção 3):** `OperationTypeRule` ganhou `stock_with_third_party` (opcional) e a regra
+  `movesStockWithThirdParty` (`operationRules.ts`); os tipos 17 a 20 trazem a marca (`operationPackageData.ts`), que o
+  simulador leva na opção de Operação, na cópia do modelo e na Operação da NF-e (`fiscalOperationsDemo.ts`,
+  `operationFiscalDemo.ts`, `nfeDemo.ts`). Na lista de tipos, a coluna Gera mostra "Estoque com terceiro" e a ficha,
+  "Movimenta estoque: Sim, com terceiro" (`OperationTypeFacts.tsx`; textos `options.effects.stockWithThirdParty` e
+  `options.yesWithThirdParty`). No detalhe da Operação, "O que esta Operação faz" diz "Ao emitir, passa para o estoque
+  com terceiro, sem sair do patrimônio da fazenda." ou "Ao lançar a nota, volta do estoque com terceiro para o estoque
+  da fazenda." (`effectSentences` em `operationFiscalRules.ts`; `operationFiscal.effects`, 3 idiomas e tipo). No resumo
+  da NF-e de remessa, "Passa para o estoque com terceiro ao autorizar, sem sair do patrimônio." no lugar de "Baixa o
+  estoque ao autorizar." (`NfeFinancialSection.tsx`, `nfeService.ts`, `nfeEmission.financial.stockWithThirdParty`).
+- **"Nome" na Operação (presunção 7):** `operationFiscalDetail.fields.name` passou a "Nome" / "Name" / "Nombre".
+- **Sem "Exportar" (presunção 22):** saiu o botão da lista (`TiposOperacaoList.tsx`) e os textos
+  `operationType.list.export` (3 idiomas e tipo). `operationTypesExport.ts` ficou só com o gerador de CSV (`buildCsv`,
+  `csvCell`), que a importação do Plano de contas usa; `operationTypesCsv`, `operationTypeExportRows` e os tipos de
+  formato saíram, com os testes deles.
+- **Testes:** `operationRules.test.ts` (lista sem revenda, estoque com terceiro), `operationFiscalRules.test.ts`
+  (frases do estoque com terceiro), `productGroupsDemo.test.ts` (grupo Insumos troca para uso e consumo; "Uso e consumo
+  (do grupo)"; revenda recusada; grupo "Revenda" é insumo), `productFilterText.test.ts`, `operationTypeModels.test.ts`,
+  `productFiscalCompleteness.test.ts`, `invoiceItemDestination.test.ts` e `operationTypesExport.test.ts` ajustados.
+
 **Onda F10 (03/12/2026; protótipo, não portar):** `prototype/OperacaoDetail.tsx` lê a opção da segunda checagem
 (`getChangeLogSettings`, `secondCheckApplies`) e junta o aviso dela ao aviso de parecidas no `ChangeSaveDialog`; o
 retorno pendente vem em `pending_change` (`operationFiscalService.ts`) e o aviso de sucesso troca para "Aguardando
@@ -269,7 +382,49 @@ redirecionam para `/cadastros-base/operacoes` (os ids da natureza não são de O
 outra frente os tira); depois do merge sobra só a rota fiscal. Até lá, o item agrícola do menu também abre as
 Operações fiscais.
 
-**Tipos de operação** (`/cadastros-base/tipos-de-operacao`) — **só consulta desde 02/12/2026**:
+**Tipos de operação com modelos do Padrão Cerne (04/12/2026, só com `FISCAL_PROTOTYPE`; não portar as telas e o
+simulador; a regra pura é portável):**
+
+| Tela | O que a pessoa vê |
+|---|---|
+| Lista (`/cadastros-base/tipos-de-operacao`) | Coluna Origem (`Badge` com hint), `SegmentedControl` Todos, Padrão Cerne, Personalizados e Próprios, `BlockNotice` dos tipos com modelo atualizado (um item por tipo, "Ver o que mudou"), botão "Novo tipo" (~~ao lado de "Exportar"~~, que saiu em 04/12/2026, presunção 22) |
+| Novo tipo (diálogo) | `CustomDialog` com `ChoiceCardGroup` ("A partir de um modelo" ou "Em branco") e `Select` do modelo (nome e direção); "Continuar" abre `/novo` ou `/novo?modelo=<uuid>` |
+| Ficha (`/:uuid`) | Cabeçalho com a etiqueta da origem (`Badge` + `HintIcon`) e, quando houver, "Modelo atualizado"; abas Dados e Histórico (`RecordHistory`); aviso da versão nova (`BlockNotice` com a nota da versão); seção "Modelo de origem" (modelo e versão); "O que o tipo faz", "Vínculos" e "Operações deste tipo"; rodapé Voltar, Excluir (só o criado pela empresa, sem uso), Comparar com o modelo e Editar |
+| Edição e criação | `FormContainer` com `FormSection` Identificação (nome, descrição) e "O que o tipo faz" (direção, produto ou serviço, uso da compra só na entrada, tipos de produto com `Select` múltiplo, `ToggleRow` de financeiro e estoque); salvar abre o `ChangeSaveDialog` (aviso de que o Padrão Cerne vira Personalizado, impacto, vigência, motivo); criar grava direto |
+| Comparar com o modelo | `CustomDialog` com a nota da versão e a `SimpleTable` Campo · Neste tipo · No modelo (diferenças em destaque); "Usar o modelo" só quando a regra difere e com permissão, pelo `ChangeSaveDialog` |
+| Excluir | `ProportionalConfirmDialog`; o servidor recusa o tipo em uso ou do Padrão Cerne com a frase da tela |
+
+- **Regra pura (portável):** `src/utils/operationTypeModels.ts` — origem (`operationTypeOrigin`), aviso
+  (`modelUpdatePending`), comparação (`compareWithModel`, `sameRuleAsModel`), vínculo depois de editar ou copiar
+  (`linkAfterEdit`, `linkForCopy`, `linkOf`), "Usar o modelo" (`adoptModel`), o Padrão Cerne seguindo a versão nova
+  (`followModel`), conferência (`operationTypeProblems`, `sanitizeTypeValues`) e exclusão (`canDeleteOperationType`);
+  teste em `operationTypeModels.test.ts`.
+- **Telas:** `TiposOperacaoList.tsx`, `TipoOperacaoFicha.tsx` (leitura, edição e criação na mesma ficha) e, em
+  `prototype/`, `OperationTypeFormFields.tsx`, `OperationTypeCompareDialog.tsx` e `OperationTypeCreateDialog.tsx`
+  (novos). Rota `/cadastros-base/tipos-de-operacao/novo` com `natop_create` (`router/index.tsx`); sem a flag continua
+  redirecionando para a lista.
+- **Serviço:** `operationService.ts` ganhou `listOperationTypesFiltered` (origem e modelos atualizados),
+  `listOperationTypeModels`, `createOperationType`, `updateOperationType`, `adoptOperationTypeModel` e
+  `deleteOperationType`; `OperationTypeItem` ganhou `origin`, `template`, `template_version`, `model_update_pending` e
+  `can_delete`.
+- **Histórico:** área nova `operation_type` em `utils/changeLogRules.ts` (parâmetro fiscal, edição com `natop_edit`),
+  rótulo "Tipo de operação" (`languageGovernance`, 3 idiomas), campos em `changeFieldLabels.ts` e caminho da ficha em
+  `Fiscal/prototype/changeLogService.ts`.
+- **Textos:** `fiscalOperations.list` (origem, filtros, "Novo tipo", aviso dos modelos atualizados) e
+  `fiscalOperations.operationType` (origem e hints, criação, gravação, comparação, "Usar o modelo", exclusão, erros,
+  campos do histórico, seções e ações da ficha), nos 3 idiomas e no tipo; saíram ~~`detail.platformDefault`~~ e
+  ~~`platformDefaultHint`~~. A descrição do menu (`cad-fis-tpo`) e o hint do tipo no detalhe da Operação
+  (`languageOperationFiscalDetail`, `hints.operationType`) deixaram de dizer "lista fixa".
+- **Simulador (não portar):** `fiscalOperationsDemo.ts` — os 16 tipos base viram modelos na versão 1 (`MODELS`,
+  `demo-otm-NNN`); a versão 2 de "Transferência recebida" e "Transferência enviada" (01/12/2026, acrescenta
+  imobilizado; `MODEL_RELEASES`); história de demonstração em `initialTypes()`: "Transferência recebida" personalizada
+  pela Helena Prado em 20/11 (fica com o aviso), "Transferência enviada" seguiu a versão 2, "Bonificação de sementes"
+  (cópia de "Bonificação recebida", só insumo) e "Amostra grátis recebida" (Próprio). Rotas novas: `GET /models`,
+  filtros `origin` e `updates=1`, `POST` (criar), `PUT` (editar, com histórico), `POST /:uuid/use-model` e `DELETE`
+  (409 para o tipo em uso ou do Padrão Cerne). Teste em `operationTypesDemo.test.ts`.
+
+**Tipos de operação** (`/cadastros-base/tipos-de-operacao`) — **só consulta desde 02/12/2026** (sem a flag fiscal
+desde 04/12/2026):
 
 - Lista com Nome (e descrição), Direção, Produto ou serviço, Uso da compra, Gera (texto: "Financeiro, Estoque",
   "Estoque", "Nenhum"), Tipos de produto aceitos e Operações (quantas usam). Sem "Novo", sem ações de editar/excluir;
@@ -281,12 +436,12 @@ Operações fiscais.
   Movimenta estoque, Tipos de produto aceitos), "Vínculos" (uma linha por tipo de vínculo: "Desfaz: …", "Desfeito por:
   …", "Entrega de: …", "Entregue por: …", "Contrapartida de: …") e "Operações deste tipo" (links para as Operações).
 - `/cadastros-base/tipos-de-operacao/novo` redireciona para a lista (`router/index.tsx`).
-- **Onda F1 (02/12/2026, `FISCAL_PROTOTYPE`):** no cabeçalho da lista, "O que significa?" (`GlossaryLink`, kit) e o
+- **Onda F1 (02/12/2026, `FISCAL_PROTOTYPE`):** no cabeçalho da lista, "O que significa?" (`GlossaryLink`, kit) ~~e o
   botão "Exportar" (com dica): lê a lista inteira (`listOperationTypes`, 100 por página) e baixa
   `tipos-de-operacao.csv` (`downloadBlob`), montado por `operationTypesExport.ts` (`operationTypesCsv`, puro, com
-  teste). O subtítulo da página passou a dizer só o que a tela mostra.
+  teste)~~ (o botão saiu em 04/12/2026, presunção 22). O subtítulo da página passou a dizer só o que a tela mostra.
 - Arquivos: `TiposOperacaoList.tsx`, `TipoOperacaoFicha.tsx` (novo); ~~`CreateOrUpdateTipoOperacao.tsx`~~ (removido);
-  `operationTypesExport.ts` (F1).
+  `operationTypesExport.ts` (F1; desde 04/12/2026 só o gerador de CSV).
 
 **Operações** (`/cadastros-base/operacoes`; ~~`/cadastros-base/operacoes-fiscais`~~ até 02/12):
 
@@ -379,18 +534,20 @@ entraria. O `operation_type_uuid` das alçadas não mudou.
 (`ViewField`), `InputReadOnly`, `ToggleRow`, `Select`, `Input`, `QueryErrorState` e o `ParameterNotice` das
 parametrizações. ~~`Badge`~~ saiu.
 
-**Menu:** a descrição de "Tipos de operação" (`cad-fis-tpo`) diz "Lista fixa da plataforma, só consulta: o que cada
-tipo faz e que produtos aceita." (3 idiomas, `languageSidebarDescriptions.ts`).
+**Menu:** a descrição de "Tipos de operação" (`cad-fis-tpo`) diz "O que cada tipo de operação faz e que produtos
+aceita." (3 idiomas, `languageSidebarDescriptions.ts`; ~~"Lista fixa da plataforma, só consulta: …"~~ até 04/12/2026).
 
 **Textos:** módulo `fiscalOperations` nos 3 idiomas (`languageFiscalOperations.ts`) e tipo em
 `src/@types/language/module-fiscal-operations/index.ts` (02/12: `options.purchaseUse`, `productType`, `linkKind`,
 `classification`; `facts`; `operationType.detail`; `operation.form` com modelo, duplicidade, padrões e dados fiscais;
 ~~`options.purpose`~~, ~~`operationType.form`~~ e ~~`inUseError`~~ saíram). Onda F1 (02/12/2026):
-`operationType.list.export`, `operationType.detail.platformDefault`/`platformDefaultHint` (~~`readOnlyNote`~~ saiu) e
+~~`operationType.list.export`~~ (saiu em 04/12/2026, presunção 22), ~~`operationType.detail.platformDefault`/`platformDefaultHint`~~ (saíram em 04/12/2026:
+a etiqueta é a origem do tipo; ~~`readOnlyNote`~~ saiu) e
 `productFilter` (busca de itens pelo tipo de produto), nos 3 idiomas e no tipo.
 
 **Dados de demonstração (não portar):** `src/mocks/dev-api/handlers/fiscalOperationsDemo.ts`, caminhos
-`/prototype/operation-types` (só leitura: lista, `/options`, detalhe; ~~criar, editar, excluir~~),
+`/prototype/operation-types` (sem a flag fiscal, só leitura: lista, `/options`, detalhe; com ela, desde 04/12/2026,
+também `/models`, criar, editar, `/:uuid/use-model` e excluir — ver "Tipos de operação com modelos", acima),
 `/prototype/fiscal-operations` (lista, `/options?direction=`, `/templates`, detalhe, criar, editar, excluir) e
 `/prototype/financial-categories/options`. São **16 tipos** (~~7~~; os 7 de 01/12 com os mesmos uuids), **27 modelos**
 (`demo-om-001…027`, por tipo), **10 categorias financeiras** (Custeio: Insumos agrícolas, Combustíveis e lubrificantes,
@@ -461,12 +618,12 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
    02/12/2026 (menu Fiscais: Emissores NFe, Sincronização DFe, NFSe Recebidas, Regras Fiscais, Contador, Operações,
    Tipos de operação, Informações Complementares, Plano de Contas; trilha "Cadastros Base / Operações").
 7a. (02/12, onda F1, com `FISCAL_PROTOTYPE`) Tipos de operação: "O que significa?" abre o glossário (buscar "centro"
-   deixa Centro de custo e Custo de Produção); "Exportar" baixa `tipos-de-operacao.csv` com 17 linhas (cabeçalho e 16
+   deixa Centro de custo e Custo de Produção); ~~"Exportar" baixa `tipos-de-operacao.csv` com 17 linhas (cabeçalho e 16
    tipos), ex.: "Compra de insumos;…;Desfeito por: Devolução de compra;Compra de defensivos, Compra de fertilizantes,
-   Compra de sementes". A ficha de "Compra de insumos" mostra "Padrão Cerne" com hint, sem subtítulo. Entrar como
+   Compra de sementes"~~ (saiu em 04/12/2026, passo 27). A ficha de "Compra de insumos" mostra "Padrão Cerne" com hint, sem subtítulo. Entrar como
    `contador@cerne-demo.test` (qualquer senha): Operações sem "Novo" e sem menu de ações; a linha abre "Compra de
    defensivos" com o nome no título, campos desabilitados e só "Cancelar". Conferido no navegador em 02/12/2026.
-   Com `VITE_FISCAL_PROTOTYPE=false`: sem "Exportar" e sem "O que significa?"; a linha de Operação volta a pedir
+   Com `VITE_FISCAL_PROTOTYPE=false`: sem "O que significa?"; a linha de Operação volta a pedir
    `natop_edit`.
 8. Testes: `npx vitest run src/pages/CadastrosBase/OperacoesFiscais` (inclui `operationTypesExport.test.ts` e
    `productFilterText.test.ts`, F1) e `npx tsc --noEmit -p .`.
@@ -503,6 +660,51 @@ Onda F5 (03/12/2026, com `FISCAL_PROTOTYPE`; usuário de dev, sem perfil de demo
     src/mocks/dev-api/handlers/operationFiscalDemo.test.ts`, e as pastas de Suprimentos que usam Operações
     (`src/pages/Administrativo/OrdensCompra`, `Cotacoes`, `Solicitacao`).
 
+Tipos de operação com modelos (04/12/2026, com `FISCAL_PROTOTYPE`; perfil de demonstração Responsável fiscal):
+
+17. Cadastros › Fiscais › Tipos de operação: coluna Origem ("Amostra grátis recebida" Próprio, "Bonificação de
+    sementes" Personalizado, os demais Padrão Cerne, exceto "Transferência recebida"); aviso "1 tipo personalizado tem
+    modelo atualizado no Padrão Cerne." com "Transferência recebida, versão 2 do modelo, de 01/12/2026" e "Ver o que
+    mudou"; filtro Próprios deixa só "Amostra grátis recebida". Conferido no navegador em 04/12/2026.
+18. "Ver o que mudou" abre a ficha de "Transferência recebida": Personalizado + "Modelo atualizado", o aviso com a nota
+    da versão 2 e "Modelo de origem" na versão 1. "Comparar com o modelo": só "Descrição" e "Tipos de produto aceitos"
+    diferem; "Usar o modelo" pede o motivo; depois de gravar, a etiqueta "Modelo atualizado" e o aviso somem, a
+    descrição da empresa continua e a aba Histórico mostra "Imobilizado" acrescentado e "Versão 1 → Versão 2".
+    Conferido no navegador em 04/12/2026.
+19. "Novo tipo" › "A partir de um modelo" › "Bonificação recebida" › "Continuar": a ficha de criação vem com
+    "Bonificação recebida (cópia)" e os valores do modelo; o nome "bonificacao recebida" é recusado no campo ("Já existe
+    um tipo com este nome."); com "Bonificação de defensivos", "Criar tipo" abre a ficha nova em leitura, Personalizado,
+    com o modelo de origem. Conferido no navegador em 04/12/2026. "Em branco" cria um Próprio (nos testes).
+20. Abrir "Compra de insumos" (Padrão Cerne) › Editar › mudar a descrição › Salvar: o diálogo avisa que o tipo passa a
+    ser Personalizado, mostra "4 Operações usam este tipo" e pede o motivo; depois de salvar, a etiqueta é
+    Personalizado. Conferido no navegador em 04/12/2026.
+21. Excluir: só aparece no tipo criado pela empresa e sem uso ("Amostra grátis recebida"); o servidor recusa o tipo do
+    Padrão Cerne (409). Nos testes; não conferido no navegador.
+22. Com `VITE_FISCAL_PROTOTYPE=false`: lista sem Origem, sem filtro e sem "Novo tipo"; ficha só leitura; `/novo`
+    redireciona para a lista. Conferido no código (`router/index.tsx`, `TipoOperacaoFicha.tsx`, `typeView` do
+    simulador), não no navegador.
+23. Testes: `npx vitest run src/utils/operationTypeModels.test.ts src/mocks/dev-api/handlers/operationTypesDemo.test.ts
+    src/pages/CadastrosBase/OperacoesFiscais` e `npx tsc --noEmit -p .`.
+
+Decisões de 04/12/2026 sobre as presunções (com `FISCAL_PROTOTYPE`, exceto o passo 24):
+
+24. Tipos de operação: nenhum tipo aceita "Mercadoria para revenda"; "Compra para revenda" (uso da compra Revenda) e
+    "Venda de mercadoria" aceitam "Insumo, Uso e consumo". Na ficha de um tipo em edição, o seletor de tipos de produto
+    não oferece revenda; Cadastros › Grupos de produto: o grupo "Revenda" é Insumo e o seletor também não oferece
+    revenda. "O que significa?" › "Tipo de produto (fiscal)" não cita revenda. Não conferido no navegador.
+25. "Remessa para armazém geral" e "Remessa para parceria rural": Gera "Estoque com terceiro"; a ficha mostra
+    "Movimenta estoque: Sim, com terceiro". A Operação de demonstração "Remessa de grãos para armazém geral"
+    (`demo-op-019`) diz, em "O que esta Operação faz", "Ao emitir, passa para o estoque com terceiro, sem sair do
+    patrimônio da fazenda."; uma NF-e com essa Operação mostra "Passa para o estoque com terceiro ao autorizar, sem sair
+    do patrimônio." Não conferido no navegador.
+26. Detalhe de uma Operação: o primeiro campo de Identificação é "Nome". Não conferido no navegador.
+27. Tipos de operação: sem o botão "Exportar"; ficam "O que significa?" e "Novo tipo". Não conferido no navegador.
+28. Testes: `npx vitest run src/pages/CadastrosBase/OperacoesFiscais src/utils/operationTypeModels.test.ts
+    src/utils/productFiscalCompleteness.test.ts src/utils/invoiceItemDestination.test.ts
+    src/mocks/dev-api/handlers/productGroupsDemo.test.ts src/mocks/dev-api/handlers/productFiscalDemo.test.ts
+    src/mocks/dev-api/handlers/operationTypesDemo.test.ts src/mocks/dev-api/handlers/operationFiscalDemo.test.ts
+    src/mocks/dev-api/handlers/nfeDemo.test.ts` e `npx tsc --noEmit -p .`.
+
 ## A fazer
 
 - [x] ~~**Produto:** decidir se "Operações" substitui a "Natureza de Operação" no menu (um cadastro só) ou se as duas
@@ -522,9 +724,29 @@ Onda F5 (03/12/2026, com `FISCAL_PROTOTYPE`; usuário de dev, sem perfil de demo
 - [ ] **Front:** Comparar e restaurar, a gravação de "Desativar cópias" e do pacote, a criação e o Excluir conferidos
   só nos testes; conferir no navegador.
 - [x] ~~**Produto:** tipos de operação fixos × editáveis.~~ Decidido em 02/12/2026: lista fixa da plataforma, só
-  consulta; feito no protótipo.
+  consulta; feito no protótipo. Revisto em 04/12/2026 (dono): editáveis a partir dos modelos do Padrão Cerne, com
+  versão e aviso de modelo atualizado; feito no protótipo com `FISCAL_PROTOTYPE`.
+- [ ] **Backend (proposta, 04/12/2026):** tabela de **modelos** de Tipo de operação da plataforma, com versão, data e
+  nota da versão; o tipo do contratante guarda `template_uuid`, `template_version`, `customized` e `created_by_tenant`;
+  publicar uma versão nova atualiza os tipos Padrão Cerne (com registro no histórico) e marca o aviso nos
+  Personalizados; rotas de criar, editar, usar o modelo e excluir, com as mesmas recusas da tela; histórico na área
+  `operation_type`. Hoje só no simulador.
+- [ ] **Produto:** decidir as premissas PT-1 a PT-7 (Padrão Cerne segue sozinho; "Usar o modelo" mantém nome e
+  descrição; o que se exclui; sem segunda checagem; criar sem motivo; nomes das origens).
+- [ ] **Produto:** decidir se o aviso de modelo atualizado vale também para as Operações (hoje elas têm modelo,
+  "Comparar com o modelo" e restaurar, mas não sabem que o modelo mudou) e para os outros catálogos do Padrão Cerne.
+- [x] ~~**Front:** "Exportar" dos Tipos sem a origem e o modelo; acrescentar as colunas quando a regra for confirmada.~~
+  Decidido em 04/12/2026 (presunção 22): o "Exportar" saiu.
+- [ ] **Validar com o especialista (PT-8):** a "Devolução de venda" e a "Bonificação, amostra ou brinde enviado"
+  aceitando insumo e uso e consumo no lugar de revenda.
+- [ ] **Estoque e especialista fiscal (PT-9):** como o saldo separa estoque normal, de terceiro, com terceiro e simples
+  remessa (ERP-02, ERP-03); se "estoque com terceiro" vira campo editável do tipo; se o conserto entra na separação.
+- [ ] **Backend (proposta, 04/12/2026):** o tipo de operação guarda se movimenta o estoque com terceiro; a remessa de
+  armazém geral e de parceria rural não baixa o patrimônio e o retorno devolve ao estoque da fazenda.
+- [ ] **Front:** conferir no navegador os passos 24 a 27.
+- [ ] **Front:** a exclusão do tipo conferida só nos testes; conferir no navegador.
 - [ ] **Backend (proposta, D-15):** a Operação é a **mesma tabela** da natureza de operação; entram `operation_type`
-  (lista fixa), `template` (modelo de origem; os modelos já são linhas globais da mesma tabela), `financial_category_uuid`
+  (~~lista fixa~~ o tipo do contratante, desde 04/12/2026), `template` (modelo de origem; os modelos já são linhas globais da mesma tabela), `financial_category_uuid`
   e `requires_purchase_order`. O Tipo de operação é tabela nova da plataforma, com tipos de produto aceitos e regras de
   vínculo (ESP-03). Hoje só no simulador.
 - [x] **Front (leva 2 da Ordem, 02/12/2026):** rateio da Ordem de compra partindo da categoria padrão da Operação
@@ -534,9 +756,10 @@ Onda F5 (03/12/2026, com `FISCAL_PROTOTYPE`; usuário de dev, sem perfil de demo
   gravado.
 - [ ] **Validar com o especialista:** a tabela de tipos de produto aceitos e de vínculos (montada pela equipe Cerne a
   partir do Doc. 2; a de efeitos segue a ESP-03, regra 6); se "Compra para entrega futura" fica com uso "Insumo".
-- [x] **Exportar para o contador** a lista de tipos (T-26, ação "exportar"): feito na onda F1 (02/12/2026), arquivo
-  gerado no navegador. ~~Fora deste protótipo.~~
-- [ ] **Backend:** exportação dos Tipos de operação pela API (hoje o arquivo nasce no navegador, da mesma lista).
+- [x] ~~**Exportar para o contador** a lista de tipos (T-26, ação "exportar"): feito na onda F1 (02/12/2026), arquivo
+  gerado no navegador.~~ Retirado em 04/12/2026 (decisão do dono, presunção 22).
+- [x] ~~**Backend:** exportação dos Tipos de operação pela API (hoje o arquivo nasce no navegador, da mesma lista).~~
+  Não se aplica desde 04/12/2026 (presunção 22).
 - [x] **Front:** usar a Operação na Ordem de compra, no lugar de Tipo e Categoria (Onda 2 do plano, 01/12).
 - [x] **Front:** usar a Operação na Cotação, quando ela virar tela própria (Onda 4 do plano). 02/12: também na
       Solicitação, no lugar de "Produto ou serviço" (decisão do dono), e como coluna e filtro das listas.
@@ -549,7 +772,8 @@ Onda F5 (03/12/2026, com `FISCAL_PROTOTYPE`; usuário de dev, sem perfil de demo
   finalidade da nota), conforme o levantamento fiscal. Feito na F5 (03/12/2026), no detalhe da Operação.
 - [ ] **Backend:** tabelas, permissões próprias e API dos dois cadastros.
 
-**Pendências de decisão:** ~~as duas primeiras caixas acima~~ decididas em 02/12/2026.
+**Pendências de decisão:** ~~as duas primeiras caixas acima~~ decididas em 02/12/2026. PT-8 (especialista fiscal) e
+PT-9 (estoque e especialista fiscal), de 04/12/2026; D-01 (o nome da Operação, que fica "Nome" até lá).
 
 ## Registro de edições
 
@@ -568,3 +792,6 @@ Onda F5 (03/12/2026, com `FISCAL_PROTOTYPE`; usuário de dev, sem perfil de demo
 | 03/12/2026 | (commit da onda F9 fiscal) | Onda F9: o pacote também é sugerido pelo assistente de implantação, a partir das atividades da fazenda (regra nova e nota no simulador: `ACTIVITY_PACKAGE`, vínculos das mensagens-modelo, `demoApplyPackageTemplates`, Operações por contratante de demonstração) |
 | 03/12/2026 | (commit da onda F10 fiscal) | Onda F10: segunda checagem na Operação (salvar, ativar e desativar esperam a aprovação de outra pessoa quando a opção está ligada; "Restaurar o padrão" grava direto, PF10-2); restaurar uma versão pelo histórico geral; passo 0 |
 | 03/12/2026 | (commit da rodada final fiscal) | Passo 13 conferido no navegador ("Desativar cópias", comparar e restaurar); a gravação com a segunda checagem ligada (espera a aprovação, a Operação não muda) e a recusa também; sem mudança de tela |
+| 04/12/2026 | (commit dos modelos dos tipos) | Decisão do dono: Tipos de operação com modelos do Padrão Cerne (`FISCAL_PROTOTYPE`) — origens Padrão Cerne, Personalizado e Próprio; editar, novo tipo por cópia de modelo ou em branco, excluir o criado pela empresa sem uso; versão nova do modelo com aviso, comparação e "Usar o modelo"; histórico na área `operation_type`; regra pura `operationTypeModels.ts`; premissas PT-1 a PT-7; a lista fixa de 02/12 passa a valer só sem a flag; descrição do menu e hint do tipo na Operação sem "lista fixa" |
+| 04/12/2026 | (commit das presunções) | Decisões do dono sobre as presunções: sem o tipo de produto "Mercadoria para revenda" (presunção 5; a Operação diz que é revenda, os tipos 8 e 25 aceitam insumo e uso e consumo; premissa PT-8); armazém geral e parceria rural como estoque com terceiro (presunção 3; `stock_with_third_party`, rótulos, frases da Operação e da NF-e de remessa; premissa PT-9); "Nome" na Operação (presunção 7); sem "Exportar" nos Tipos (presunção 22); tipo 24, 25 tipos e conserto mantidos (presunções 1, 2 e 4) |
+| 04/12/2026 | (commit das presunções) | Presunção 6 (frente fiscal): PF5-1 decidida — a tributação do item é a da Operação para a UF do emissor ou a do produto; a prévia perde "Da exceção" e a seção das exceções diz que elas não mudam a nota |

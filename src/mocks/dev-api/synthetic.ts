@@ -124,7 +124,7 @@ const CATALOG: Record<string, string[] | ((i: number) => string)> = {
   measurement: ['Quilograma', 'Grama', 'Tonelada', 'Litro', 'Mililitro', 'Metro cúbico', 'Saca 60 kg', 'Saca 50 kg', 'Arroba', 'Unidade', 'Caixa', 'Hectare', 'Metro', 'Dose', 'Fardo'],
   productGroup: ['Defensivos', 'Fertilizantes e corretivos', 'Sementes', 'Combustíveis e lubrificantes', 'Peças e manutenção', 'Nutrição animal', 'Medicamentos veterinários', 'Produção agrícola', 'Produção pecuária', 'Material de escritório', 'EPI', 'Ferramentas', 'Material de construção', 'Embalagens', 'Serviços'],
   productCategory: ['Herbicida', 'Fungicida', 'Inseticida', 'Adubo de base', 'Adubo de cobertura', 'Corretivo de solo', 'Semente de soja', 'Semente de milho', 'Diesel', 'Lubrificante', 'Ração', 'Sal mineral', 'Vacina', 'Filtro', 'Pneu'],
-  kind: ['Insumo agrícola', 'Insumo pecuário', 'Uso e consumo', 'Peça de reposição', 'Produção própria', 'Mercadoria para revenda', 'Imobilizado', 'Combustível', 'Material de escritório', 'EPI', 'Medicamento', 'Embalagem', 'Ferramenta', 'Semente', 'Serviço'],
+  kind: ['Insumo agrícola', 'Insumo pecuário', 'Uso e consumo', 'Peça de reposição', 'Produção própria', 'Imobilizado', 'Combustível', 'Material de escritório', 'EPI', 'Medicamento', 'Embalagem', 'Ferramenta', 'Semente', 'Serviço'],
   packaging: ['Galão 20 L', 'Galão 5 L', 'Bombona 50 L', 'Saco 50 kg', 'Saco 25 kg', 'Big bag 1.000 kg', 'Big bag 500 kg', 'Saca 60 kg', 'Caixa 12 un', 'Caixa 24 un', 'Frasco 1 L', 'Frasco 500 mL', 'Balde 20 kg', 'Granel', 'Tambor 200 L'],
   addressing: (i) => `Corredor ${'ABCDE'[i % 5]} — Prateleira ${(i % 4) + 1}`,
   harvest: harvestName,

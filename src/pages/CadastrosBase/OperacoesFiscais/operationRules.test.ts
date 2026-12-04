@@ -6,9 +6,11 @@ import {
   activeEffects,
   areSimilarOperationNames,
   findSimilarOperation,
+  FISCAL_PRODUCT_TYPES,
   hiddenProductsMatching,
   isPurchaseType,
   linkLines,
+  movesStockWithThirdParty,
   normalizeOperationName,
   OPERATION_EFFECT_KEYS,
   productsForOperationType,
@@ -18,7 +20,7 @@ import {
 
 describe('tipos de produto aceitos (ESP-03, regra 4; ESP-08, aceite 11)', () => {
   const insumos = { accepted_product_types: ['insumo' as const] };
-  const bonificacao = { accepted_product_types: ['insumo' as const, 'uso_consumo' as const, 'revenda' as const] };
+  const bonificacao = { accepted_product_types: ['insumo' as const, 'uso_consumo' as const] };
   const catalog = [
     { name: 'Ureia 45%', product_type: 'insumo' as const },
     { name: 'Diesel S10', product_type: 'uso_consumo' as const },
@@ -38,6 +40,10 @@ describe('tipos de produto aceitos (ESP-03, regra 4; ESP-08, aceite 11)', () => 
     expect(accepted.map((p) => p.name)).toEqual(['Ureia 45%']);
     expect(hidden.map((p) => p.name)).toEqual(['Diesel S10', 'Pulverizador de barras', 'Produto sem classificação']);
     expect(productsForOperationType(catalog, bonificacao).accepted.map((p) => p.name)).toEqual(['Ureia 45%', 'Diesel S10']);
+  });
+
+  it('"Mercadoria para revenda" não é tipo de produto fiscal (presunção 5, 04/12/2026)', () => {
+    expect(FISCAL_PRODUCT_TYPES).toEqual(['insumo', 'producao_propria', 'uso_consumo', 'imobilizado', 'servico']);
   });
 
   it('sem Operação escolhida, nada aparece', () => {
@@ -62,6 +68,12 @@ describe('efeitos (decisão do dono de 02/12/2026)', () => {
     expect(activeEffects({ moves_stock: true, generates_financial: true })).toEqual(['generates_financial', 'moves_stock']);
     expect(activeEffects({ moves_stock: true, generates_financial: false })).toEqual(['moves_stock']);
     expect(activeEffects({ moves_stock: false, generates_financial: false })).toEqual([]);
+  });
+
+  it('estoque com terceiro só vale com "Movimenta estoque" (presunção 3, 04/12/2026)', () => {
+    expect(movesStockWithThirdParty({ moves_stock: true, stock_with_third_party: true })).toBe(true);
+    expect(movesStockWithThirdParty({ moves_stock: true })).toBe(false);
+    expect(movesStockWithThirdParty({ moves_stock: false, stock_with_third_party: true })).toBe(false);
   });
 });
 

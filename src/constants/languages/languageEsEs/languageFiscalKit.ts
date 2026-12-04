@@ -14,6 +14,7 @@ export const languageFiscalKit: ModuleFiscalKit = {
     provider: 'Del proveedor',
     category: 'Prorrateo estándar de la categoría',
     adjusted: 'Ajustado',
+    group: 'Del grupo',
     withUf: '{origin} · {uf}',
     changedBy: '{name} el {date}',
   },
@@ -150,7 +151,7 @@ export const languageFiscalKit: ModuleFiscalKit = {
     decisions: { accept: 'Aceptar', reject: 'Rechazar el ítem', adjust: 'Pedir ajuste' },
     decisionLabel: 'Decisión sobre {item}',
     decide: 'Decida la divergencia',
-    acceptPriceHint: 'Aceptar el precio por encima de la orden envía la factura a la aprobación de la escala.',
+    acceptPriceHint: 'Aceptar registra el ítem con el precio de la factura. La diferencia con la orden queda registrada.',
   },
   itemBalance: {
     columns: { item: 'Ítem', original: 'Pedido', moved: 'Recibido', balance: 'Saldo' },
@@ -188,7 +189,7 @@ export const languageFiscalKit: ModuleFiscalKit = {
       {
         term: 'Tipo de producto (fiscal)',
         definition:
-          'Cómo entra el producto en la factura: insumo, producción propia, mercadería para reventa, uso y consumo, inmovilizado o servicio.',
+          'Cómo entra el producto en la factura: insumo, producción propia, uso y consumo, inmovilizado o servicio. La reventa la indica la Operación.',
       },
       {
         term: 'Clasificación gerencial',

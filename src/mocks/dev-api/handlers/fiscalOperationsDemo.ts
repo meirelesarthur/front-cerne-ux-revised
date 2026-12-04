@@ -3,8 +3,8 @@
 // revisto em 02/12/2026; não portar).
 //
 // Decisões do dono de 02/12/2026 (convergência Suprimentos × fiscal):
-//   - Tipos de operação = LISTA FIXA da plataforma, só consulta: aqui só há leitura (lista, /options,
-//     detalhe). Os uuids `demo-ot-001…007` continuam os mesmos (as Alçadas os usam); a lista foi completada
+//   - Tipos de operação = LISTA FIXA da plataforma, só consulta (sem `FISCAL_PROTOTYPE`: só leitura — lista,
+//     /options, detalhe). Os uuids `demo-ot-001…007` continuam os mesmos (as Alçadas os usam); a lista foi completada
 //     com os tipos fiscais (ESP-03), cada um com direção, produto ou serviço, "Uso da compra" (só compra),
 //     efeitos (financeiro e estoque), tipos de produto aceitos e vínculos (só informativos);
 //   - a Operação (a natureza de operação evoluída, D-15) nasce de um MODELO (`/templates`) e ganha
@@ -18,8 +18,15 @@
 // recusas da tela moram em `operationFiscalDemo.ts`, registrado ANTES destas rotas; os acessores abaixo de "Onda F5"
 // servem a ele.
 //
+// Tipos de operação com modelos do Padrão Cerne (decisão do dono de 04/12/2026; só com `FISCAL_PROTOTYPE`): cada tipo
+// base nasce de um modelo com versão (`MODELS`, `MODEL_RELEASES`); editar torna o tipo "Personalizado"; copiar um modelo
+// ou criar em branco ("Próprio"); o Padrão Cerne segue a versão nova sozinho e o Personalizado recebe o aviso e pode
+// "Usar o modelo"; excluir só o que a empresa criou e sem uso; tudo no histórico (área `operation_type`, com motivo).
+// História de demonstração em `initialTypes()`.
+//
 // Caminhos (próprios, não colidem com `/operations` nem com a natureza de operação de hoje):
-//   /prototype/operation-types              (lista, /options, detalhe) — só leitura
+//   /prototype/operation-types              (lista, /options, detalhe; com a flag fiscal: /models, criar, editar,
+//                                            /:uuid/use-model e excluir)
 //   /prototype/fiscal-operations            (lista, /options?direction=, /templates, detalhe, criar,
 //                                            editar, excluir)
 //   /prototype/financial-categories/options (categorias com classificação)
@@ -31,6 +38,7 @@ import type { MockRoute } from '../index';
 
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
+import { languageFiscalOperations } from '@/constants/languages/languagePtBr/languageFiscalOperations';
 import type {
   FinancialCategoryOption,
   FinancialClassification,
@@ -43,7 +51,27 @@ import {
   type OperationTypeRule,
   typeLinksOf,
 } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import type { ChangeValue } from '@/utils/changeLogRules';
+import {
+  adoptModel,
+  canDeleteOperationType,
+  followModel,
+  hasOperationTypeProblems,
+  linkAfterEdit,
+  linkForCopy,
+  modelUpdatePending,
+  operationTypeOrigin,
+  type OperationTypeModel,
+  type OperationTypeModelLink,
+  type OperationTypeOrigin,
+  type OperationTypeProblem,
+  operationTypeProblems,
+  type OperationTypeValues,
+  sanitizeTypeValues,
+  TYPE_COMPARE_FIELDS,
+} from '@/utils/operationTypeModels';
 
+import { demoChangeAuthor, recordDemoChange, seedDemoChanges } from './changeLogDemo';
 import { demoTenantTag, inCurrentDemoTenant } from './demoTenant';
 import { PACKAGE_EXTRA_OPERATIONS, PACKAGE_EXTRA_TEMPLATES, PACKAGE_EXTRA_TYPE_LINKS, PACKAGE_EXTRA_TYPES } from './operationPackageData';
 
@@ -109,12 +137,22 @@ export function demoFinancialCategory(uuid: string | null | undefined): DemoFina
   return registeredCategories.get(uuid) ?? DEMO_FINANCIAL_CATEGORIES.find((c) => c.uuid === uuid) ?? null;
 }
 
-// ---- Tipos de operação (lista fixa) -------------------------------------------
+// ---- Tipos de operação (modelos do Padrão Cerne e tipos da empresa) -----------
 
-export interface DemoOperationType extends OperationTypeRule {
+/** Linha da lista base (a versão 1 dos modelos do Padrão Cerne). */
+interface BaseOperationType extends OperationTypeRule {
   uuid: string;
   name: string;
   description: string | null;
+}
+
+/**
+ * Tipo da empresa (decisão do dono de 04/12/2026): veio de um modelo do Padrão Cerne (e pode ter sido mexido) ou
+ * foi criado pela empresa, em branco ou por cópia de um modelo.
+ */
+export interface DemoOperationType extends BaseOperationType, OperationTypeModelLink {
+  /** Criado pela empresa (em branco ou por cópia); os que vieram na carga do Cerne não se excluem. */
+  created_by_tenant: boolean;
 }
 
 export interface DemoOperation {
@@ -145,13 +183,16 @@ const templateUuid = (n: number) => `demo-om-${String(n).padStart(3, '0')}`;
 const FIN = { generates_financial: true, moves_stock: false };
 const STOCK = { generates_financial: false, moves_stock: true };
 const BOTH = { generates_financial: true, moves_stock: true };
-const GOODS: FiscalProductType[] = ['insumo', 'uso_consumo', 'revenda'];
+// Decisão do dono (04/12/2026, presunção 5): ~~"Mercadoria para revenda"~~ deixou de ser tipo de produto fiscal; quem
+// diz que é revenda é a Operação. As listas que aceitavam revenda passam a aceitar insumo e uso e consumo.
+const GOODS: FiscalProductType[] = ['insumo', 'uso_consumo'];
 
 /**
- * Lista FIXA da plataforma (ESP-03; montada pela equipe Cerne e validada com o especialista). Os 7 primeiros
- * uuids são os de 01/12 (as Alçadas de demonstração usam 001, 002, 003, 005 e 006).
+ * Lista base da plataforma (ESP-03; montada pela equipe Cerne e validada com o especialista): é a versão 1 dos
+ * modelos do Padrão Cerne e a carga que cada empresa recebe. Os 7 primeiros uuids são os de 01/12 (as Alçadas de
+ * demonstração usam 001, 002, 003, 005 e 006). Desde 04/12/2026 os tipos da empresa moram em `TYPES` (abaixo).
  */
-const TYPES: DemoOperationType[] = [
+const BASE_TYPES: BaseOperationType[] = [
   // Entrada — compra (com "Uso da compra")
   { uuid: typeUuid(1), name: 'Compra para consumo', description: 'Material de uso e consumo da fazenda e da sede.', direction: 'entrada', item_kind: 'produto', purchase_use: 'consumo', ...FIN, accepted_product_types: ['uso_consumo'] },
   { uuid: typeUuid(2), name: 'Compra de insumos', description: 'Defensivos, fertilizantes e sementes que entram no estoque.', direction: 'entrada', item_kind: 'produto', purchase_use: 'insumo', ...BOTH, accepted_product_types: ['insumo'] },
@@ -162,19 +203,146 @@ const TYPES: DemoOperationType[] = [
   // Saída
   { uuid: typeUuid(7), name: 'Venda de produção', description: 'Saída da produção própria vendida.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['producao_propria'] },
   // 02/12/2026: tipos fiscais que completam a lista
-  { uuid: typeUuid(8), name: 'Compra para revenda', description: 'Mercadoria comprada para vender sem transformar.', direction: 'entrada', item_kind: 'produto', purchase_use: 'revenda', ...BOTH, accepted_product_types: ['revenda'] },
-  { uuid: typeUuid(9), name: 'Devolução de venda', description: 'O cliente devolve o que foi vendido.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['producao_propria', 'revenda'] },
-  { uuid: typeUuid(10), name: 'Transferência recebida', description: 'Entrada vinda de outra fazenda ou filial do mesmo dono.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo', 'revenda'] },
+  { uuid: typeUuid(8), name: 'Compra para revenda', description: 'Mercadoria comprada para vender sem transformar.', direction: 'entrada', item_kind: 'produto', purchase_use: 'revenda', ...BOTH, accepted_product_types: ['insumo', 'uso_consumo'] },
+  { uuid: typeUuid(9), name: 'Devolução de venda', description: 'O cliente devolve o que foi vendido.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['producao_propria', 'insumo', 'uso_consumo'] },
+  { uuid: typeUuid(10), name: 'Transferência recebida', description: 'Entrada vinda de outra fazenda ou filial do mesmo dono.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo'] },
   { uuid: typeUuid(11), name: 'Compra para entrega futura', description: 'A nota de compra vem antes; a mercadoria chega depois, por simples remessa.', direction: 'entrada', item_kind: 'produto', purchase_use: 'insumo', ...FIN, accepted_product_types: GOODS },
   { uuid: typeUuid(12), name: 'Simples remessa recebida', description: 'Chegada da mercadoria de uma compra para entrega futura.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: GOODS },
-  { uuid: typeUuid(13), name: 'Devolução de compra', description: 'A fazenda devolve ao fornecedor o que comprou.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['insumo', 'uso_consumo', 'revenda', 'imobilizado'] },
-  { uuid: typeUuid(14), name: 'Transferência enviada', description: 'Saída para outra fazenda ou filial do mesmo dono.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo', 'revenda'] },
+  { uuid: typeUuid(13), name: 'Devolução de compra', description: 'A fazenda devolve ao fornecedor o que comprou.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['insumo', 'uso_consumo', 'imobilizado'] },
+  { uuid: typeUuid(14), name: 'Transferência enviada', description: 'Saída para outra fazenda ou filial do mesmo dono.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo'] },
   { uuid: typeUuid(15), name: 'Venda para entrega futura', description: 'A nota de venda sai antes; a produção é entregue depois, por simples remessa.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...FIN, accepted_product_types: ['producao_propria'] },
   { uuid: typeUuid(16), name: 'Simples remessa enviada', description: 'Entrega da produção de uma venda para entrega futura.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['producao_propria'] },
   // Onda F5 da fila fiscal (03/12/2026): armazém, parceria, ativo, conserto, brinde e venda de mercadoria (pacote
   // padrão, `operationPackageData.ts`). Só com `FISCAL_PROTOTYPE`.
   ...(FISCAL_PROTOTYPE ? PACKAGE_EXTRA_TYPES : []),
 ];
+
+// ---- Modelos do Padrão Cerne com versão (decisão do dono de 04/12/2026; só com `FISCAL_PROTOTYPE`) ------------
+
+/** O modelo de cada tipo base: `demo-ot-NNN` → `demo-otm-NNN`. */
+export const operationTypeModelUuid = (typeUuidValue: string) => typeUuidValue.replace(/^demo-ot-/, 'demo-otm-');
+
+/** Data da carga inicial (versão 1 de todos os modelos). */
+const MODEL_V1_DATE = '2026-11-03';
+
+const ALL_STOCKED: FiscalProductType[] = ['insumo', 'producao_propria', 'uso_consumo'];
+
+/**
+ * Publicações do Cerne depois da carga (versão 2 em diante). Ex.: a transferência entre fazendas do mesmo dono
+ * passou a aceitar máquinas e implementos.
+ */
+const MODEL_RELEASES: {
+  type_uuid: string;
+  version: number;
+  published_at: string;
+  change_note: string;
+  patch: Partial<BaseOperationType>;
+}[] = [
+  {
+    type_uuid: typeUuid(10),
+    version: 2,
+    published_at: '2026-12-01',
+    change_note: 'Passa a aceitar imobilizado: máquinas e implementos transferidos entre fazendas do mesmo dono.',
+    patch: { accepted_product_types: [...ALL_STOCKED, 'imobilizado'] },
+  },
+  {
+    type_uuid: typeUuid(14),
+    version: 2,
+    published_at: '2026-12-01',
+    change_note: 'Passa a aceitar imobilizado: máquinas e implementos transferidos entre fazendas do mesmo dono.',
+    patch: { accepted_product_types: [...ALL_STOCKED, 'imobilizado'] },
+  },
+];
+
+/** Os modelos na versão atual (base + publicações). */
+function buildModels(): OperationTypeModel[] {
+  return BASE_TYPES.map((base) => {
+    const releases = FISCAL_PROTOTYPE ? MODEL_RELEASES.filter((r) => r.type_uuid === base.uuid).sort((a, b) => a.version - b.version) : [];
+    const last = releases[releases.length - 1];
+    const patched = releases.reduce<BaseOperationType>((acc, release) => ({ ...acc, ...release.patch }), { ...base });
+    return {
+      ...patched,
+      uuid: operationTypeModelUuid(base.uuid),
+      accepted_product_types: [...patched.accepted_product_types],
+      version: last?.version ?? 1,
+      published_at: last?.published_at ?? MODEL_V1_DATE,
+      change_note: last?.change_note ?? null,
+    };
+  });
+}
+
+const MODELS: OperationTypeModel[] = buildModels();
+
+const modelByUuid = (uuid: string | null | undefined) => (uuid ? MODELS.find((m) => m.uuid === uuid) ?? null : null);
+
+/** Tipo da carga do Cerne: igual ao modelo na versão 1, "Padrão Cerne". */
+const fromBase = (base: BaseOperationType): DemoOperationType => ({
+  ...base,
+  accepted_product_types: [...base.accepted_product_types],
+  template_uuid: operationTypeModelUuid(base.uuid),
+  template_version: 1,
+  customized: false,
+  created_by_tenant: false,
+});
+
+/**
+ * Os tipos da Santa Rita (em memória). Com `FISCAL_PROTOTYPE`, a história de demonstração:
+ *   - "Transferência recebida" foi personalizada em 20/11 (descrição) e o modelo subiu para a versão 2 em 01/12:
+ *     fica com o aviso "Modelo atualizado";
+ *   - "Transferência enviada" é "Padrão Cerne": seguiu a versão 2 sozinha (está no histórico);
+ *   - "Bonificação de sementes": cópia do modelo "Bonificação recebida", só com insumo ("Personalizado");
+ *   - "Amostra grátis recebida": criada em branco ("Próprio").
+ */
+function initialTypes(): DemoOperationType[] {
+  const loaded = BASE_TYPES.map(fromBase);
+  if (!FISCAL_PROTOTYPE) return loaded;
+  const customized = loaded.map((type) =>
+    type.uuid === typeUuid(10)
+      ? { ...type, description: 'Entrada vinda da Fazenda Boa Vista ou do armazém da sede.', customized: true }
+      : type
+  );
+  const followed = customized.map((type) => {
+    const next = followModel(type, type, modelByUuid(type.template_uuid) as OperationTypeModel);
+    return next ? { ...type, ...next.values, ...next.link } : type;
+  });
+  const bonusModel = modelByUuid(operationTypeModelUuid(typeUuid(4))) as OperationTypeModel;
+  return [
+    ...followed,
+    {
+      uuid: typeUuid(26),
+      name: 'Bonificação de sementes',
+      description: 'Sementes que vêm sem custo junto da compra de sementes.',
+      direction: bonusModel.direction,
+      item_kind: bonusModel.item_kind,
+      purchase_use: bonusModel.purchase_use,
+      generates_financial: bonusModel.generates_financial,
+      moves_stock: bonusModel.moves_stock,
+      accepted_product_types: ['insumo'],
+      template_uuid: bonusModel.uuid,
+      template_version: bonusModel.version,
+      customized: true,
+      created_by_tenant: true,
+    },
+    {
+      uuid: typeUuid(27),
+      name: 'Amostra grátis recebida',
+      description: 'Amostra de insumo enviada pelo fornecedor para teste na lavoura.',
+      direction: 'entrada',
+      item_kind: 'produto',
+      purchase_use: null,
+      generates_financial: false,
+      moves_stock: true,
+      accepted_product_types: ['insumo', 'uso_consumo'],
+      template_uuid: null,
+      template_version: null,
+      customized: false,
+      created_by_tenant: true,
+    },
+  ];
+}
+
+/** Os tipos da empresa no estado atual (em memória). Recarregar a página volta ao início. */
+let TYPES: DemoOperationType[] = initialTypes();
 
 /** Vínculos da base fixa (um sentido; `typeLinksOf` lê os dois). Só informativos no protótipo. */
 const TYPE_LINKS: OperationTypeLinkRule[] = [
@@ -476,15 +644,30 @@ const typeOption = (t: DemoOperationType) => ({
   purchase_use: t.purchase_use,
   generates_financial: t.generates_financial,
   moves_stock: t.moves_stock,
+  ...(t.stock_with_third_party ? { stock_with_third_party: true } : {}),
   accepted_product_types: t.accepted_product_types,
 });
+
+/** O modelo como a tela o lê (valores, versão, data e o que mudou). */
+const modelView = (m: OperationTypeModel) => ({ ...m, accepted_product_types: [...m.accepted_product_types] });
 
 const typeView = (t: DemoOperationType) => {
   const linked = visibleOperations()
     .filter((o) => o.operation_type_uuid === t.uuid)
     .sort(byName);
+  const model = modelByUuid(t.template_uuid);
+  // Sem a flag fiscal, como em 02/12: lista fixa, sem origem nem modelo.
+  const fiscal = FISCAL_PROTOTYPE
+    ? {
+        origin: operationTypeOrigin(t),
+        template: model ? modelView(model) : null,
+        model_update_pending: modelUpdatePending(t, model),
+        can_delete: canDeleteOperationType({ created_by_tenant: t.created_by_tenant, operations_count: linked.length }),
+      }
+    : {};
   return {
     ...t,
+    ...fiscal,
     operations_count: linked.length,
     operations: linked.map((o) => ({ uuid: o.uuid, name: o.name, is_enabled: o.is_enabled })),
     links: typeLinksOf(t.uuid, TYPE_LINKS).flatMap((link) => {
@@ -613,9 +796,97 @@ export function removeDemoOperation(uuid: string): boolean {
 /** Volta as Operações ao começo (testes). Os uuids das Operações novas continuam sem repetir. */
 export function resetFiscalOperationsDemo(): void {
   operations = initialOperations();
+  TYPES = initialTypes();
+  typeCounter = 0;
 }
 
-// ---- Tipos de operação (só leitura) -------------------------------------------
+// ---- Tipos de operação: leitura e, com `FISCAL_PROTOTYPE`, criar, editar, usar o modelo e excluir (04/12/2026) --
+
+const TT = languageFiscalOperations.operationType;
+const TYPE_ERRORS = TT.errors;
+
+let typeCounter = 0;
+
+/** Os valores que a pessoa edita, lidos do corpo (o que não vier fica como no `base`). */
+function typeValuesFrom(input: Record<string, any>, base: OperationTypeValues): OperationTypeValues {
+  return sanitizeTypeValues({
+    name: input.name !== undefined ? String(input.name ?? '') : base.name,
+    description: input.description !== undefined ? (input.description as string | null) : base.description,
+    direction: input.direction === 'saida' || input.direction === 'entrada' ? input.direction : base.direction,
+    item_kind: ['produto', 'servico', 'ambos'].includes(input.item_kind) ? input.item_kind : base.item_kind,
+    purchase_use: input.purchase_use !== undefined ? (input.purchase_use as OperationTypeValues['purchase_use']) : base.purchase_use,
+    generates_financial: input.generates_financial !== undefined ? !!input.generates_financial : base.generates_financial,
+    moves_stock: input.moves_stock !== undefined ? !!input.moves_stock : base.moves_stock,
+    accepted_product_types: Array.isArray(input.accepted_product_types)
+      ? (input.accepted_product_types as FiscalProductType[])
+      : base.accepted_product_types,
+    // Estoque com terceiro (presunção 3) vem do modelo ou do tipo; a tela não edita.
+    ...(base.stock_with_third_party ? { stock_with_third_party: true } : {}),
+  });
+}
+
+/** A recusa por campo, com as frases da tela (critério geral 11). `null` = pode gravar. */
+function typeRefusal(values: OperationTypeValues, selfUuid: string | null) {
+  const problems = operationTypeProblems(values, TYPES, selfUuid);
+  if (!hasOperationTypeProblems(problems)) return null;
+  const errors: Record<string, string[]> = {};
+  for (const [field, problem] of Object.entries(problems) as [string, OperationTypeProblem | undefined][]) {
+    if (problem) errors[field] = [TYPE_ERRORS[problem]];
+  }
+  return { status: 422, body: null, asError: true, message: Object.values(errors)[0][0], errors };
+}
+
+const BLANK_TYPE: OperationTypeValues = {
+  name: '',
+  description: null,
+  direction: 'entrada',
+  item_kind: 'produto',
+  purchase_use: null,
+  generates_financial: false,
+  moves_stock: false,
+  accepted_product_types: [],
+};
+
+/** Valores legíveis para o histórico (C-04): nomes no idioma, não chaves. */
+function typeSnapshot(values: OperationTypeValues, link: OperationTypeModelLink): Record<string, ChangeValue> {
+  const options = languageFiscalOperations.options;
+  const model = modelByUuid(link.template_uuid);
+  return {
+    name: values.name,
+    description: values.description,
+    direction: options.direction[values.direction],
+    item_kind: options.itemKind[values.item_kind],
+    purchase_use: values.purchase_use ? options.purchaseUse[values.purchase_use] : null,
+    generates_financial: values.generates_financial ? options.yes : options.no,
+    moves_stock: values.moves_stock ? options.yes : options.no,
+    accepted_product_types: values.accepted_product_types.map((t) => options.productType[t]).join(', '),
+    origin: TT.origin[operationTypeOrigin(link) as OperationTypeOrigin],
+    model_version: model && link.template_version ? TT.detail.modelVersionShort.replace('{version}', String(link.template_version)) : null,
+  };
+}
+
+const HISTORY_FIELDS = [...TYPE_COMPARE_FIELDS, 'origin', 'model_version'];
+
+/** Grava no histórico (área `operation_type`); devolve a recusa (motivo, vigência, nada mudou) ou `null`. */
+function logType(before: DemoOperationType, after: DemoOperationType, input: Record<string, any>): string | null {
+  const result = recordDemoChange({
+    area: 'operation_type',
+    record_uuid: after.uuid,
+    record_label: after.name,
+    before: typeSnapshot(before, before),
+    after: typeSnapshot(after, after),
+    fields: HISTORY_FIELDS,
+    reason: typeof input.reason === 'string' ? input.reason : null,
+    effective_from: typeof input.effective_from === 'string' ? input.effective_from : null,
+    author: demoChangeAuthor(),
+  });
+  return 'error' in result ? result.error : null;
+}
+
+const refuseWith = (message: string) => ({ status: 422, body: null, asError: true, message, errors: null });
+
+const byDirectionThenNameModel = (a: OperationTypeModel, b: OperationTypeModel) =>
+  a.direction === b.direction ? byName(a, b) : a.direction === 'entrada' ? -1 : 1;
 
 const operationTypeRoutes: MockRoute[] = [
   {
@@ -623,12 +894,22 @@ const operationTypeRoutes: MockRoute[] = [
     pattern: /^\/prototype\/operation-types\/options$/,
     handler: () => ({ body: [...TYPES].sort(byDirectionThenName).map(typeOption) }),
   },
+  // Os modelos do Padrão Cerne, na versão atual ("Novo tipo" a partir de um modelo). Antes do detalhe.
+  {
+    method: 'get',
+    pattern: /^\/prototype\/operation-types\/models$/,
+    handler: () => ({ body: FISCAL_PROTOTYPE ? [...MODELS].sort(byDirectionThenNameModel).map(modelView) : [] }),
+  },
   {
     method: 'get',
     pattern: /^\/prototype\/operation-types$/,
     handler: ({ params }) => {
       const search = norm(params.search).trim();
+      const origin = params.origin ? String(params.origin) : null;
+      const onlyUpdates = String(params.updates ?? '') === '1';
       const rows = TYPES.filter((t) => !search || norm(`${t.name} ${t.description ?? ''}`).includes(search))
+        .filter((t) => !FISCAL_PROTOTYPE || !origin || operationTypeOrigin(t) === origin)
+        .filter((t) => !FISCAL_PROTOTYPE || !onlyUpdates || modelUpdatePending(t, modelByUuid(t.template_uuid)))
         .sort(byDirectionThenName)
         .map(typeView);
       return paginate(rows, params);
@@ -642,7 +923,129 @@ const operationTypeRoutes: MockRoute[] = [
       return found ? { body: typeView(found) } : MISSING;
     },
   },
+  // Novo tipo: em branco ("Próprio") ou a partir de um modelo (cópia, "Personalizado"). Sem histórico na criação.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/operation-types$/,
+    handler: ({ body }) => {
+      if (!FISCAL_PROTOTYPE) return MISSING;
+      const input = parseBody(body);
+      const model = modelByUuid(input.template_uuid);
+      if (input.template_uuid && !model) return refuseWith(TYPE_ERRORS.modelMissing);
+      const values = typeValuesFrom(input, model ?? BLANK_TYPE);
+      const refusal = typeRefusal(values, null);
+      if (refusal) return refusal;
+      typeCounter += 1;
+      const link: OperationTypeModelLink = model
+        ? linkForCopy(model, values)
+        : { template_uuid: null, template_version: null, customized: false };
+      const created: DemoOperationType = {
+        uuid: `demo-ot-new-${String(typeCounter).padStart(3, '0')}`,
+        ...values,
+        ...link,
+        created_by_tenant: true,
+      };
+      TYPES = [...TYPES, created];
+      return { status: 201, body: typeView(created) };
+    },
+  },
+  // Editar: a primeira mudança marca o tipo inteiro como "Personalizado" (guarda o modelo de origem).
+  {
+    method: 'put',
+    pattern: /^\/prototype\/operation-types\/([^/]+)$/,
+    handler: ({ match, body }) => {
+      if (!FISCAL_PROTOTYPE) return MISSING;
+      const current = TYPES.find((t) => t.uuid === match[1]);
+      if (!current) return MISSING;
+      const input = parseBody(body);
+      const values = typeValuesFrom(input, current);
+      const refusal = typeRefusal(values, current.uuid);
+      if (refusal) return refusal;
+      const updated: DemoOperationType = { ...current, ...values, ...linkAfterEdit(current, current, values) };
+      const logError = logType(current, updated, input);
+      if (logError) return refuseWith(logError);
+      TYPES = TYPES.map((t) => (t.uuid === current.uuid ? updated : t));
+      return { body: typeView(updated) };
+    },
+  },
+  // "Usar o modelo": a regra do modelo (versão atual) entra; nome e descrição ficam.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/operation-types\/([^/]+)\/use-model$/,
+    handler: ({ match, body }) => {
+      if (!FISCAL_PROTOTYPE) return MISSING;
+      const current = TYPES.find((t) => t.uuid === match[1]);
+      if (!current) return MISSING;
+      const model = modelByUuid(current.template_uuid);
+      if (!model) return refuseWith(TYPE_ERRORS.modelMissing);
+      const adopted = adoptModel(current, model);
+      const updated: DemoOperationType = { ...current, ...adopted.values, ...adopted.link };
+      const logError = logType(current, updated, parseBody(body));
+      if (logError) return refuseWith(logError);
+      TYPES = TYPES.map((t) => (t.uuid === current.uuid ? updated : t));
+      return { body: typeView(updated) };
+    },
+  },
+  // Excluir: só o que a empresa criou e nenhuma Operação usa (o resto: recusa com a frase da tela).
+  {
+    method: 'delete',
+    pattern: /^\/prototype\/operation-types\/([^/]+)$/,
+    handler: ({ match }) => {
+      if (!FISCAL_PROTOTYPE) return MISSING;
+      const current = TYPES.find((t) => t.uuid === match[1]);
+      if (!current) return MISSING;
+      const inUse = operations.some((o) => o.operation_type_uuid === current.uuid);
+      if (!canDeleteOperationType({ created_by_tenant: current.created_by_tenant, operations_count: inUse ? 1 : 0 })) {
+        return { status: 409, body: null, asError: true, message: inUse ? TYPE_ERRORS.deleteInUse : TYPE_ERRORS.deleteBase };
+      }
+      TYPES = TYPES.filter((t) => t.uuid !== current.uuid);
+      return { status: 204, body: null };
+    },
+  },
 ];
+
+/** Histórico inicial dos tipos (gravações passadas, com data e autor próprios). */
+if (FISCAL_PROTOTYPE) {
+  const received = TYPES.find((t) => t.uuid === typeUuid(10));
+  const sent = TYPES.find((t) => t.uuid === typeUuid(14));
+  const cerne = { uuid: null, name: TT.origin.standard };
+  const seeds: Parameters<typeof seedDemoChanges>[0] = [];
+  if (received) {
+    seeds.push({
+      area: 'operation_type' as const,
+      record_uuid: received.uuid,
+      record_label: received.name,
+      changes: [
+        { field: 'description', before: 'Entrada vinda de outra fazenda ou filial do mesmo dono.', after: received.description },
+        { field: 'origin', before: TT.origin.standard, after: TT.origin.customized },
+      ],
+      author: { uuid: 'demo-user-fiscal', name: 'Helena Prado' },
+      at: '2026-11-20T14:12:00.000Z',
+      effective_from: '2026-11-20',
+      reason: 'Deixar claro de onde vêm as transferências da Santa Rita.',
+    });
+  }
+  if (sent) {
+    seeds.push({
+      area: 'operation_type' as const,
+      record_uuid: sent.uuid,
+      record_label: sent.name,
+      changes: [
+        {
+          field: 'accepted_product_types',
+          before: ALL_STOCKED.map((t) => languageFiscalOperations.options.productType[t]).join(', '),
+          after: sent.accepted_product_types.map((t) => languageFiscalOperations.options.productType[t]).join(', '),
+        },
+        { field: 'model_version', before: TT.detail.modelVersionShort.replace('{version}', '1'), after: TT.detail.modelVersionShort.replace('{version}', '2') },
+      ],
+      author: cerne,
+      at: '2026-12-01T09:00:00.000Z',
+      effective_from: '2026-12-01',
+      reason: TT.history.modelReason.replace('{version}', '2'),
+    });
+  }
+  seedDemoChanges(seeds);
+}
 
 // ---- Categorias financeiras (só leitura) --------------------------------------
 

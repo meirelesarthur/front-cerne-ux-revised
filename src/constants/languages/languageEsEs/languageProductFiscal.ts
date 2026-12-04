@@ -22,7 +22,7 @@ export const languageProductFiscal: ModuleProductFiscal = {
   },
   hints: {
     question: 'Responda "Sí" si el producto aparece en facturas que usted emite. Con "Sí", tipo, NCM, origen y unidad tributable pasan a ser obligatorios.',
-    product_type: 'Define en qué Operaciones se puede usar el producto, en la factura y en la compra.',
+    product_type: 'Viene del grupo del producto; cámbielo solo si este producto es diferente. Define en qué Operaciones se puede usar el producto, en la factura y en la compra.',
     ncm: 'Código de la mercadería en la tabla oficial. Busque por código o descripción.',
     cest: 'Complete cuando el producto tiene sustitución tributaria.',
     origin: 'Si el producto es nacional o importado. Va en toda factura en que el producto salga.',
@@ -50,6 +50,7 @@ export const languageProductFiscal: ModuleProductFiscal = {
       applyTemplate: 'Aplicar modelo',
       copyFrom: 'Copiar de otro producto',
       clear: 'Borrar la clasificación',
+      useGroupType: 'Usar el del grupo',
     },
     operations: {
       chooseType: 'Elija el tipo de producto para ver las Operaciones.',
@@ -140,6 +141,7 @@ export const languageProductFiscal: ModuleProductFiscal = {
   values: {
     yes: 'Sí',
     no: 'No',
+    fromGroup: '{type} (del grupo)',
   },
   errors: {
     required: {

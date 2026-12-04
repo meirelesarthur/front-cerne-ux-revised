@@ -37,6 +37,7 @@ import { notificationsDemoRoutes } from './handlers/notificationsDemo';
 import { operationFiscalDemoRoutes } from './handlers/operationFiscalDemo';
 import { payablesDemoRoutes } from './handlers/payablesDemo';
 import { productFiscalDemoRoutes } from './handlers/productFiscalDemo';
+import { productGroupsDemoRoutes } from './handlers/productGroupsDemo';
 import { receivedDocumentsDemoRoutes } from './handlers/receivedDocumentsDemo';
 import { requisitionsDemoRoutes } from './handlers/requisitionsDemo';
 import { returnsDemoRoutes } from './handlers/returnsDemo';
@@ -115,6 +116,8 @@ const routes: MockRoute[] = [
   ...(FISCAL_PROTOTYPE ? changeLogDemoRoutes : []),
   // Protótipo fiscal (onda F4, 03/12/2026): produtos com a etapa Fiscal (T-09) e emissores de NF-e (T-04).
   ...(FISCAL_PROTOTYPE ? productFiscalDemoRoutes : []),
+  // Protótipo fiscal (04/12/2026): Grupos de produto com o tipo de produto fiscal (o produto herda do grupo).
+  ...(FISCAL_PROTOTYPE ? productGroupsDemoRoutes : []),
   ...(FISCAL_PROTOTYPE ? issuersDemoRoutes : []),
   // Protótipo fiscal (onda F5, 03/12/2026): Mensagens da nota (T-08) e Regras Fiscais como camada de exceção (T-07).
   ...(FISCAL_PROTOTYPE ? noteMessagesDemoRoutes : []),

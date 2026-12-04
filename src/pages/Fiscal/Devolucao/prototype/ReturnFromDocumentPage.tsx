@@ -553,7 +553,6 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
           name="reason"
           label={R.fields.reason}
           placeholder={R.placeholders.reason}
-          isRequired
           maxLength={RETURN_REASON_MAX}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
@@ -596,9 +595,11 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
                       ? fill(nfeText.list.numberSeries, { number: view.number, series: view.series ?? '—' })
                       : RT.numberPending}
                   </Text>
-                  <Text fontSize="sm" color="fg.muted" lineClamp="1">
-                    {view.reason}
-                  </Text>
+                  {view.reason && (
+                    <Text fontSize="sm" color="fg.muted" lineClamp="1">
+                      {view.reason}
+                    </Text>
+                  )}
                 </Stack>
               ),
               date: dateBr(view.authorization?.authorized_at ?? view.created_at),

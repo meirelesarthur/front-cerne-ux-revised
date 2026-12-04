@@ -79,6 +79,9 @@ describe('modelos (T-19; ESP-05, regra 1) e o resumo (regra 3)', () => {
   it('Faturista emite nota e não altera Operação; o login de demonstração tem o mesmo (aceite 1)', () => {
     const faturista = templatePermissions('faturista', catalog);
     expect(faturista).toContain('nfe_create');
+    // Presunção 14 (04/12/2026): cancelar e carta de correção pedem `nfe_edit`; a inutilização segue com `issue_edit`.
+    expect(faturista).toContain('nfe_edit');
+    expect(faturista).not.toContain('issue_edit');
     expect(faturista).not.toContain('natop_edit');
     const login = new Set(permissionsForProfile('faturista', catalog));
     expect(faturista.every((p) => login.has(p))).toBe(true);

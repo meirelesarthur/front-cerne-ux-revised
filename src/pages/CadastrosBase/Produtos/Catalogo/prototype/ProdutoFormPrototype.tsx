@@ -11,6 +11,8 @@
 //     impacto (notas em digitação) antes de gravar; o histórico guarda antes e depois;
 //   - edição sem mudança na classificação: só o cadastro, como hoje.
 // A tela recusa o mesmo que o simulador, com a mesma frase (`productFiscalProblems`).
+// Tipo de produto fiscal (decisão do dono, 04/12/2026): vem do grupo escolhido na Identificação; a etapa Fiscal
+// mostra o do grupo e o produto só guarda o próprio quando é diferente. A conferência olha o tipo que vale.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
@@ -36,7 +38,10 @@ import {
   type ProductFiscalClassification,
   productFiscalProblemMessages,
   productFiscalProblems,
+  withGroupType,
 } from '@/utils/productFiscalCompleteness';
+
+import { getProductGroup } from '@/services/v2/ProductGroups/product-group-service';
 
 import { countLabel, productFiscalProblemTexts } from '@/pages/Fiscal/prototype/fiscalTexts';
 import {
@@ -111,6 +116,7 @@ export default function ProdutoFormPrototype() {
           creation: true,
           code: product.code ?? undefined,
           description: product.description,
+          group_uuid: product.group?.uuid ?? null,
         });
       } catch (error) {
         toaster.error({ title: text.form.title.create, description: extractApiErrorMessage(error) });
@@ -127,6 +133,19 @@ export default function ProdutoFormPrototype() {
     ncmInFiscalStep: true,
     onPersisted: (product) => void handlePersisted(product),
   });
+
+  // O grupo escolhido na Identificação dá o tipo de produto fiscal (o produto só guarda o próprio quando é diferente).
+  const groupUuid = (controller.groupValue?.value as string | undefined) ?? null;
+  const groupQuery = useQuery({
+    queryKey: [productFiscalQueryKey.fiscal, 'group', groupUuid],
+    queryFn: () => getProductGroup(groupUuid as string),
+    enabled: !!groupUuid,
+    refetchOnWindowFocus: false,
+  });
+  const savedGroup = fiscalQuery.data?.group?.uuid === groupUuid ? fiscalQuery.data?.group : null;
+  const groupType = groupQuery.data?.data?.product_type ?? savedGroup?.product_type ?? null;
+  const groupName = groupQuery.data?.data?.description ?? savedGroup?.description ?? controller.groupValue?.label ?? null;
+  const effectiveFiscal = withGroupType(fiscal, groupType);
 
   /** O cadastro (produção) tem mudança? Mesma conta do controlador. */
   const identityChanged = () => Object.keys(controller.dirtyFields ?? {}).length > 0 || controller.packageUuidsTouched;
@@ -157,9 +176,11 @@ export default function ProdutoFormPrototype() {
   };
 
   const save = async () => {
-    const problems = productFiscalProblems(fiscal, entries);
+    const problems = productFiscalProblems(effectiveFiscal, entries);
     if (hasProductFiscalProblems(problems)) {
-      setFiscalErrors(productFiscalProblemMessages(fiscal, problems, productFiscalProblemTexts(fiscalText, languageGB.fiscalKit), entries));
+      setFiscalErrors(
+        productFiscalProblemMessages(effectiveFiscal, problems, productFiscalProblemTexts(fiscalText, languageGB.fiscalKit), entries)
+      );
       toaster.error({ title: isEditing ? text.form.title.edit : text.form.title.create, description: fiscalText.errors.fixBefore });
       return;
     }
@@ -171,7 +192,7 @@ export default function ProdutoFormPrototype() {
     if (!productId) return null;
     setSaving(true);
     try {
-      await saveProductFiscal(productId, { fiscal, reason: input.reason, effective_from: input.effective_from });
+      await saveProductFiscal(productId, { fiscal, reason: input.reason, effective_from: input.effective_from, group_uuid: groupUuid });
     } catch (error) {
       setSaving(false);
       return extractApiErrorMessage(error) ?? fiscalText.errors.fixBefore;
@@ -223,6 +244,8 @@ export default function ProdutoFormPrototype() {
         fiscalStep={
           <ProductFiscalStep
             value={fiscal}
+            groupType={groupType}
+            groupName={groupName}
             onChange={(next) => {
               setFiscal(next);
               if (Object.keys(fiscalErrors).length) setFiscalErrors({});

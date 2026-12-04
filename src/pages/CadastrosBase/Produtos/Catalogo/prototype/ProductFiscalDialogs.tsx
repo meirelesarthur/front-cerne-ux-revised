@@ -217,7 +217,8 @@ export function CopyClassificationDialog({
   const available = (sources.data ?? []).filter((s) => s.uuid !== excludeUuid);
   const options = available.map((s) => ({ value: s.uuid, label: `${s.code} · ${s.description}` }));
   const source = available.find((s) => s.uuid === sourceUuid) ?? null;
-  const next = source ? copyFiscalClassification(source.fiscal) : null;
+  // O tipo de produto não é copiado: cada produto segue o tipo do próprio grupo (decisão do dono de 04/12/2026).
+  const next = source ? copyFiscalClassification(source.fiscal, current) : null;
   const changes = next ? classificationChanges(current, next) : [];
 
   return (

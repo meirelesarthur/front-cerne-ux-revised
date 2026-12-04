@@ -27,19 +27,13 @@ import type {
 
 import { fill, money, quantityBr } from './nfeView';
 
-/** A etiqueta única do resumo: alterado vence; depois exceção; depois a Operação (com a UF); senão, o produto. */
+/**
+ * A etiqueta única do resumo: alterado vence; depois a Operação (com a UF); senão, o produto. Sem "Da exceção" desde
+ * 04/12/2026 (decisão do dono, presunção 6).
+ */
 function summaryOrigin(values: NfeResolvedValue[]) {
   const changed = values.find((v) => v.origin === 'changed');
   if (changed) return <ValueOrigin origin="changed" changedBy={changed.override?.by ?? null} />;
-  const exception = values.find((v) => v.origin === 'exception');
-  if (exception)
-    return (
-      <ValueOrigin
-        origin="exception"
-        name={exception.exception_name}
-        changedBy={exception.changed_by}
-      />
-    );
   const operation = values.find((v) => v.origin === 'operation');
   if (operation) return <ValueOrigin origin="operation" uf={operation.uf} />;
   return <ValueOrigin origin="product" />;
