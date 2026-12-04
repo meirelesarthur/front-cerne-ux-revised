@@ -49,7 +49,6 @@ const TEXTS: ReturnProblemTexts = {
   operation: block('{operation} não desfaz'),
   partnerPermission: block('sem permissão'),
   partnerReason: block('sem motivo da troca'),
-  reason: block('sem motivo'),
   reasonLength: block('até {max}'),
 };
 
@@ -127,8 +126,8 @@ describe('returnBalance — o que impede emitir', () => {
     expect(returnCheck(base({ partner: { changed: true, allowed: true, reason: 'Filial do fornecedor.' } })).blocked).toBe(false);
   });
 
-  it('motivo da devolução obrigatório, com tamanho máximo', () => {
-    expect(returnCheck(base({ reason: '  ' })).problems.map((p) => p.code)).toEqual(['reason']);
+  it('motivo da devolução opcional, com tamanho máximo (presunção 19, 04/12/2026)', () => {
+    expect(returnCheck(base({ reason: '  ' })).blocked).toBe(false);
     const long = returnCheck(base({ reason: 'x'.repeat(256) }));
     expect(returnProblemText(long.problems[0], TEXTS).reason).toBe('até 255');
   });

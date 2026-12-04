@@ -19,12 +19,12 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     productType: {
       insumo: 'Input',
       producao_propria: 'Own production',
-      revenda: 'Goods for resale',
       uso_consumo: 'Use and consumption',
       imobilizado: 'Fixed asset',
       servico: 'Service',
     },
-    effects: { generatesFinancial: 'Financial', movesStock: 'Stock' },
+    effects: { generatesFinancial: 'Financial', movesStock: 'Stock', stockWithThirdParty: 'Stock held by third party' },
+    yesWithThirdParty: 'Yes, held by third party',
     noEffects: 'None',
     linkKind: {
       desfaz: 'Reverses',
@@ -69,18 +69,6 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         productTypes: 'Accepted product types',
         operations: 'Operations',
         origin: 'Origin',
-      },
-      export: {
-        button: 'Export',
-        hint: 'Downloads the list for the accountant: what each type does, the accepted products, the links and your Operations.',
-        fileName: 'operation-types',
-        error: 'The file could not be generated. Try again.',
-        header: {
-          name: 'Operation type',
-          description: 'Description',
-          links: 'Links',
-          operations: 'Customer operations',
-        },
       },
       filterLabel: 'Type origin',
       filters: { all: 'All', standard: 'Cerne default', customized: 'Customized', own: 'Own' },

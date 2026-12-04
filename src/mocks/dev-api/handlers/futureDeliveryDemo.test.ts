@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { languageFutureDelivery as FD } from '@/constants/languages/languagePtBr/languageFutureDelivery';
 
 import type { PayableRow } from '@/pages/Financeiro/ContasAPagar/prototype/payablesService';
-import { initialEntryDraft } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
+import { findProduct, initialEntryDraft } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
 import type { FutureDeliveryDetail, FutureDeliveryList } from '@/pages/Fiscal/prototype/futureDeliveryService';
 import type { EntryDocumentDetail, EntryDraft, EntryOptions } from '@/pages/Fiscal/prototype/receivedDocumentsService';
 
@@ -39,7 +39,22 @@ const list = (params: Record<string, unknown> = {}) =>
   callOn(deliveries.futureDeliveryDemoRoutes, 'get', '/prototype/future-deliveries', null, params).body as FutureDeliveryList;
 const detail = (uuid: string) => callOn(docs.receivedDocumentsDemoRoutes, 'get', `${DOCS}/${uuid}`).body as EntryDocumentDetail;
 const options = () => callOn(docs.receivedDocumentsDemoRoutes, 'get', `${DOCS}/options`).body as EntryOptions;
-const draftOf = (uuid: string): EntryDraft => initialEntryDraft(detail(uuid), options());
+// O armazém começa vazio (04/12/2026, presunção 20): a pessoa escolhe o do tipo do produto na fazenda da nota.
+const draftOf = (uuid: string): EntryDraft => {
+  const d = detail(uuid);
+  const o = options();
+  const draft = initialEntryDraft(d, o);
+  return {
+    ...draft,
+    items: draft.items.map((item) => {
+      const product = findProduct(o.products, item.product);
+      const warehouse = product?.warehouse
+        ? o.warehouses.find((candidate) => candidate.farm_uuid === d.document.farm?.uuid && candidate.kind === product.warehouse_kind)
+        : undefined;
+      return warehouse ? { ...item, warehouse_uuid: warehouse.uuid, warehouse_origin: 'changed' as const } : item;
+    }),
+  };
+};
 const confirm = (uuid: string, draft: EntryDraft = draftOf(uuid)) =>
   callOn(docs.receivedDocumentsDemoRoutes, 'post', `${DOCS}/${uuid}/confirm`, { draft, author });
 const payablesOf = (uuid: string) =>

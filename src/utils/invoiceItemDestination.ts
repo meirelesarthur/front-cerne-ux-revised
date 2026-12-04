@@ -5,7 +5,8 @@
 //
 //   - O destino vem do TIPO DO PRODUTO (ESP-03), nunca de um "gera estoque?" item a item:
 //       imobilizado → patrimônio; serviço → despesa;
-//       insumo, uso e consumo, revenda e produção própria → estoque quando o produto fica em armazém, despesa
+//       insumo, uso e consumo e produção própria (~~revenda~~ saiu em 04/12/2026, presunção 5) → estoque quando o
+//       produto fica em armazém, despesa
 //       quando não fica (ex.: diesel consumido direto no tanque da máquina).
 //   - Sem produto cadastrado (linha de serviço da ordem só com descrição), vale o Tipo da Operação: serviço →
 //     despesa; produto → estoque se o tipo movimenta estoque (mesma premissa de `lineCostMode`, da Ordem).

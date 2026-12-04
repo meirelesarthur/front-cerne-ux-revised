@@ -201,7 +201,7 @@ export const languageGovernance: ModuleGovernance = {
     levels: { view: 'View', operate: 'Operate', configure: 'Configure', approve: 'Approve' },
     tasks: {
       'fiscal.view': 'Read invoices, Operations, tax rules and the history',
-      'fiscal.issue': 'Issue and fix invoices',
+      'fiscal.issue': 'Issue, fix and cancel invoices',
       'fiscal.receive': 'Post received invoices and respond to them',
       'fiscal.configure': 'Change Operations, tax rules, messages and issuers',
       'purchases.view': 'Read requests, quotations and purchase orders',
@@ -353,24 +353,6 @@ export const languageGovernance: ModuleGovernance = {
       readOnly: 'Only those who change the company parameters can change this screen.',
       dateHint:
         'The change applies to purchases sent from this date on. A purchase already sent keeps the rule in place when it was sent.',
-    },
-    templates: {
-      title: 'Start from a template',
-      description:
-        'Bands suggested by company size, for each purchase type. Then choose who approves each band.',
-      sizes: {
-        small: { name: 'Small', description: 'Up to R$ 5,000.00 with 1 approval; above, also 1.' },
-        medium: {
-          name: 'Medium',
-          description: 'Up to R$ 10,000.00 and up to R$ 50,000.00 with 1 approval; above, 2.',
-        },
-        large: {
-          name: 'Large',
-          description: 'Up to R$ 20,000.00 with 1 approval; up to R$ 100,000.00 and above, 2.',
-        },
-      },
-      use: 'Use this template',
-      appliedToast: 'Template applied. Choose who approves each band and save.',
     },
   },
   notices: {

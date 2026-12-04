@@ -5,7 +5,7 @@ import type { ModuleTaxExceptions } from '@/@types/language/module-tax-exception
 export const languageTaxExceptions: ModuleTaxExceptions = {
   pageTitle: 'Reglas Fiscales',
   list: {
-    pageSubtitle: 'Excepciones de tributación por producto, Operación y estado que valen en la factura.',
+    pageSubtitle: 'Excepciones de tributación por producto, Operación y estado.',
     newException: 'Nueva excepción',
     filterLabel: 'Situación de las excepciones',
     filters: { all: 'Todas', active: 'Activas', scheduled: 'Programadas', ended: 'Finalizadas', inactive: 'Desactivadas' },

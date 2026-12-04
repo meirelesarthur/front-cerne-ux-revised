@@ -23,17 +23,21 @@ export interface ModuleFiscalOperations {
       frete: string;
       bonificacao: string;
     };
-    /** Tipos de produto fiscal (ESP-03). */
+    /** Tipos de produto fiscal (ESP-03). ~~Mercadoria para revenda~~ saiu em 04/12/2026 (presunção 5). */
     productType: {
       insumo: string;
       producao_propria: string;
-      revenda: string;
       uso_consumo: string;
       imobilizado: string;
       servico: string;
     };
-    /** Rótulos curtos dos efeitos (coluna "Gera" da lista de tipos). */
-    effects: { generatesFinancial: string; movesStock: string };
+    /**
+     * Rótulos curtos dos efeitos (coluna "Gera" da lista de tipos). `stockWithThirdParty` no lugar de `movesStock`
+     * nos tipos de estoque com terceiro (armazém geral e parceria rural; presunção 3, 04/12/2026).
+     */
+    effects: { generatesFinancial: string; movesStock: string; stockWithThirdParty: string };
+    /** "Movimenta estoque" dos tipos de estoque com terceiro (quadro da regra). */
+    yesWithThirdParty: string;
     /** Nenhum efeito ligado. */
     noEffects: string;
     /** Como um tipo se liga a outro (linhas da ficha; só informativo). */
@@ -72,14 +76,6 @@ export interface ModuleFiscalOperations {
         operations: string;
         /** Coluna "Origem" (04/12/2026, com `FISCAL_PROTOTYPE`). */
         origin: string;
-      };
-      /** "Exportar" para o contador (onda F1 da fila fiscal; ESP-03, aceite 5): arquivo gerado no navegador. */
-      export: {
-        button: string;
-        hint: string;
-        fileName: string;
-        error: string;
-        header: { name: string; description: string; links: string; operations: string };
       };
       /** Filtro rápido pela origem (04/12/2026). */
       filterLabel: string;

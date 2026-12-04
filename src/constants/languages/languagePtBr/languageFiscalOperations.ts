@@ -19,12 +19,12 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     productType: {
       insumo: 'Insumo',
       producao_propria: 'Produção própria',
-      revenda: 'Mercadoria para revenda',
       uso_consumo: 'Uso e consumo',
       imobilizado: 'Imobilizado',
       servico: 'Serviço',
     },
-    effects: { generatesFinancial: 'Financeiro', movesStock: 'Estoque' },
+    effects: { generatesFinancial: 'Financeiro', movesStock: 'Estoque', stockWithThirdParty: 'Estoque com terceiro' },
+    yesWithThirdParty: 'Sim, com terceiro',
     noEffects: 'Nenhum',
     linkKind: {
       desfaz: 'Desfaz',
@@ -69,18 +69,6 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         productTypes: 'Tipos de produto aceitos',
         operations: 'Operações',
         origin: 'Origem',
-      },
-      export: {
-        button: 'Exportar',
-        hint: 'Baixa a lista para o contador: o que cada tipo faz, os produtos aceitos, os vínculos e as suas Operações.',
-        fileName: 'tipos-de-operacao',
-        error: 'Não foi possível gerar o arquivo. Tente de novo.',
-        header: {
-          name: 'Tipo de operação',
-          description: 'Descrição',
-          links: 'Vínculos',
-          operations: 'Operações do cliente',
-        },
       },
       filterLabel: 'Origem do tipo',
       filters: { all: 'Todos', standard: 'Padrão Cerne', customized: 'Personalizados', own: 'Próprios' },

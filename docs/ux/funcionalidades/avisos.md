@@ -1,6 +1,6 @@
 # Avisos do sino (notificações com registro e destino)
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar)
+Atualizado em 04/12/2026 · Status: protótipo (não portar)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10),
 [nfe-emissao.md](nfe-emissao.md) (nota rejeitada), [cotacao-de-compra.md](cotacao-de-compra.md) e
@@ -31,6 +31,8 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
 - **03/12/2026 — Embaixo da mensagem, o que fazer:** o sino mostra a linha `detail` quando o aviso traz (campo
   opcional; os avisos de compras que já existem não mudam).
 - **03/12/2026 — Lido some do sino de quem marcou;** "Marcar todas como lidas" esvazia o sino da pessoa.
+- **04/12/2026 — Os dois avisos ficam (decisão do dono, presunção 15):** "Remessa sem entrega futura" e "Falha na
+  captura de notas" continuam no sino, como na tabela acima. Decidida em 04/12/2026; sem mudança de tela nem de dados.
 
 ### Premissas (revisáveis; quem decide entre parênteses)
 
@@ -57,6 +59,7 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
   tentativa).
 - **Textos:** `languageGovernance.ts` (PT, EN, ES) + tipo `module-governance`, bloco `governance.notices`. Os avisos
   do simulador saem em PT-BR, como os outros dados de demonstração.
+- **04/12/2026 (presunção 15):** nenhuma mudança; só o registro da decisão de manter os dois avisos.
 
 ## Como validar
 
@@ -73,6 +76,8 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
    Na rodada final fiscal (03/12/2026): os passos 2 a 5 (a aprovação pendente da Cotação 0024 só para a Ana, que
    aprova e o aviso some; a segunda checagem avisa o usuário de dev e não a autora, e some depois da recusa; o
    Contador sem avisos; todos os avisos com o registro).
+8. 04/12/2026: `notificationsDemo.test.ts` passa depois das mudanças das presunções (sem "Ignorar" na DFe e a safra
+   escolhida na entrega futura não mudam os avisos).
 
 ## A fazer
 
@@ -93,3 +98,4 @@ Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10
 |---|---|---|
 | 03/12/2026 | (commit da onda F10 fiscal) | Doc criado: seis avisos do sino com registro e destino, para quem pode agir, o resolvido some sozinho; linha "o que fazer" no sino; premissas PF10-9 e PF10-11 |
 | 03/12/2026 | (commit da rodada final fiscal) | Passos 2 a 5 conferidos no navegador; sem mudança de tela |
+| 04/12/2026 | (commit das presunções) | Presunção 15: o dono manteve "Remessa sem entrega futura" e "Falha na captura de notas"; registrado como decidido, sem mudança de código |

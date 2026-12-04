@@ -24,7 +24,6 @@ export const LAUNCH_STATE_COLOR: Record<LaunchState, string> = {
   awaitingApproval: 'orange.500',
   launched: 'green.600',
   linked: 'green.600',
-  ignored: 'semanticNeutral.400',
 };
 
 const MANIFEST_VARIANT: Record<ManifestState, BadgeVariant> = {

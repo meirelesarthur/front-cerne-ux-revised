@@ -21,7 +21,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
     awaitingApproval: 'Aguardando aprovação',
     launched: 'Lançado',
     linked: 'Vinculado à ordem',
-    ignored: 'Ignorado',
   },
 
   list: {
@@ -36,7 +35,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       divergent: 'Com divergência',
       awaitingApproval: 'Aguardando aprovação',
       launched: 'Lançados',
-      ignored: 'Ignorados',
       all: 'Todos',
     },
     kindLabel: 'Tipo de documento',
@@ -81,12 +79,9 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       launchAnimal: 'Lançar animal',
       manifest: 'Manifestar',
       downloadXml: 'Baixar XML',
-      ignore: 'Ignorar',
-      restore: 'Voltar para a fila',
       returnDocument: 'Devolver',
     },
     toasts: {
-      restored: 'Documento de volta à fila a lançar.',
       filterSaved: 'Filtro salvo.',
       filterDeleted: 'Filtro excluído.',
     },
@@ -122,18 +117,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       onlyNfe: 'Só NF-e recebe manifestação.',
       limit: 'Manifeste até {max} documentos de cada vez.',
       empty: 'Selecione ao menos um documento.',
-    },
-  },
-
-  ignore: {
-    title: 'Ignorar documento',
-    reasonLabel: 'Motivo',
-    reasonPlaceholder: 'Ex.: nota emitida para a fazenda errada; o fornecedor vai cancelar',
-    confirm: 'Ignorar',
-    done: 'Documento ignorado. Ele continua no filtro Ignorados.',
-    errors: {
-      reason: 'Informe o motivo para ignorar o documento.',
-      launched: 'Documento já lançado não pode ser ignorado.',
     },
   },
 
@@ -212,6 +195,8 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       futureDestination: 'A receber pelas remessas',
       futureHint: 'A nota de entrega futura gera o título a pagar e abre o saldo a receber. O estoque entra com cada remessa.',
       shipmentHint: 'A remessa entra no estoque e baixa o saldo da entrega futura. O título a pagar já nasceu na entrega futura.',
+      harvest: 'Safra',
+      harvestPlaceholder: 'Selecione a safra',
       option: '{document} · {date} · saldo {balance} {unit}',
       proposed: 'Proposta',
       proposedHint: 'A entrega futura mais antiga deste fornecedor com saldo do produto.',
@@ -235,8 +220,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       asset: 'Entra no patrimônio',
     },
     destinationHint: 'O destino vem do tipo do produto: estoque, patrimônio ou despesa.',
-    suggestion: 'Parece {product}',
-    useSuggestion: 'Usar',
     createProduct: 'Cadastrar produto',
     completeProduct: 'Completar produto',
     correctionHint: 'Ao confirmar, a troca fica registrada e vale para as próximas notas deste fornecedor.',
@@ -291,7 +274,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       undecided: {
         reasonOne: 'Falta decidir a divergência de 1 item.',
         reasonMany: 'Falta decidir a divergência de {count} itens.',
-        nextStep: 'Em cada item destacado, escolha: aceitar, recusar o item ou pedir ajuste.',
+        nextStep: 'Em cada item destacado, escolha: aceitar ou pedir ajuste.',
       },
       adjust: {
         reasonOne: 'Você pediu ajuste ao fornecedor em 1 item.',
@@ -300,7 +283,7 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       },
       empty: {
         reason: 'Nenhum item entra nesta nota.',
-        nextStep: 'Aceite ao menos um item ou ignore o documento na lista.',
+        nextStep: 'Aceite ao menos um item para lançar a nota.',
       },
       warehouse: {
         reasonOne: 'Falta o armazém de 1 item de estoque.',
@@ -338,14 +321,12 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
       assetOne: '1 item entra no patrimônio ({value}).',
       assetMany: '{count} itens entram no patrimônio ({value}).',
       order: 'O saldo da ordem {code} baixa com os itens aceitos.',
-      approval: 'Há preço acima da ordem: a nota vai para a aprovação da alçada, e o saldo só baixa depois da aprovação.',
       confirm: 'Confirmar entrada',
     },
     launchInfo: {
       launched: 'Lançada em {date} por {name}.',
       linked: 'Vinculada à ordem {code}.',
       awaitingApproval: 'Aguardando a aprovação da alçada na ordem {code}.',
-      ignored: 'Ignorado em {date} por {name}. Motivo: {reason}',
       rejectedBand: 'A alçada recusou o preço em {date}. Decida de novo os itens com divergência.',
     },
     toasts: {
@@ -361,8 +342,6 @@ export const languageReceivedDocuments: ModuleReceivedDocuments = {
         captured: 'Documento recebido',
         uploaded: 'XML enviado',
         manifested: 'Manifestação: {event}',
-        ignored: 'Ignorado. Motivo: {reason}',
-        restored: 'Voltou para a fila a lançar',
         draft: 'Rascunho salvo',
         launched: 'Entrada confirmada',
         linked: 'Vinculada à ordem {code}',

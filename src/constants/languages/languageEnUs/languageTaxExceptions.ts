@@ -5,7 +5,7 @@ import type { ModuleTaxExceptions } from '@/@types/language/module-tax-exception
 export const languageTaxExceptions: ModuleTaxExceptions = {
   pageTitle: 'Tax Rules',
   list: {
-    pageSubtitle: 'Tax exceptions by product, Operation and state that apply on the invoice.',
+    pageSubtitle: 'Tax exceptions by product, Operation and state.',
     newException: 'New exception',
     filterLabel: 'Exception status',
     filters: { all: 'All', active: 'Active', scheduled: 'Scheduled', ended: 'Ended', inactive: 'Inactive' },

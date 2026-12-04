@@ -24,6 +24,7 @@ import { demoNfeIssuer, resetIssuersDemo } from './issuersDemo';
 import {
   DEMO_NFE_ISSUER,
   DEMO_NFE_RECIPIENT,
+  demoIncomeApportionment,
   finishNfeDemoTransmissions,
   nfeDemoRoutes,
   resetNfeDemo,
@@ -142,7 +143,7 @@ describe('cenário pelo destino e origem dos valores (ESP-15, aceites 1 e 2)', (
     expect(d1.resolved.items[0].cfop).toMatchObject({ value: '6101', origin: 'operation' });
   });
 
-  it('dentro do estado: 5101; a regra da Operação para a UF aparece com a UF e a exceção com o nome', () => {
+  it('dentro do estado: 5101; a regra da Operação para a UF aparece com a UF e a exceção não muda a nota (presunção 6)', () => {
     const resolved = resolve(
       draft({
         operation_uuid: 'demo-op-017',
@@ -157,9 +158,10 @@ describe('cenário pelo destino e origem dos valores (ESP-15, aceites 1 e 2)', (
       uf: 'TO',
     });
     expect(item.taxes.find((t) => t.field === 'icms_cst')).toMatchObject({
-      origin: 'exception',
-      value: '51',
+      origin: 'operation',
+      uf: 'TO',
     });
+    expect(item.taxes.find((t) => t.field === 'icms_cst')?.value).not.toBe('51');
   });
 });
 
@@ -282,12 +284,33 @@ describe('transmissão e financeiro (ESP-15, aceite 4; regras 11 e 13)', () => {
     expect(demoNfeIssuer(DEMO_NFE_ISSUER.GO)?.has_test_invoice).toBe(true);
   });
 
-  it('inscrição que a SEFAZ não encontra: rejeitada com a causa e o caminho para o campo', () => {
+  it('venda: o rateio da receita nasce sem categoria e a conferência pede a escolha (presunção 12, 04/12/2026)', () => {
     const note = create(
       draft({
         operation_uuid: 'demo-op-017',
         recipient_uuid: DEMO_NFE_RECIPIENT.planalto,
         items: [{ key: 'g', product_uuid: SOJA, quantity: 1000, unit_price: 2, overrides: {} }],
+      })
+    );
+    expect(note.resolved.financial.generates).toBe(true);
+    expect(note.resolved.financial.apportionment.every((row) => row.category === null)).toBe(true);
+    expect(note.resolved.financial.apportionment_problem).toBeTruthy();
+    transmit(note.uuid);
+    expect(detail(note.uuid).status).toBe('draft');
+  });
+
+  it('inscrição que a SEFAZ não encontra: rejeitada com a causa e o caminho para o campo', () => {
+    const farm = demoNfeIssuer(DEMO_NFE_ISSUER.TO)?.farm_uuid ?? null;
+    const note = create(
+      draft({
+        operation_uuid: 'demo-op-017',
+        recipient_uuid: DEMO_NFE_RECIPIENT.planalto,
+        items: [{ key: 'g', product_uuid: SOJA, quantity: 1000, unit_price: 2, overrides: {} }],
+        // A pessoa escolheu a categoria (presunção 12).
+        financial: {
+          ...EMPTY_NFE_DRAFT.financial,
+          apportionment: demoIncomeApportionment(farm, 2000, 'demo-fc-011'),
+        },
       })
     );
     transmit(note.uuid);
@@ -320,6 +343,16 @@ describe('eventos (ESP-17)', () => {
     expect(ok.status).toBe('cancelled');
     expect(ok.receivable?.cancelled).toBe(true);
     expect(ok.events.at(-1)).toMatchObject({ kind: 'cancellation', sefaz: { code: '135' } });
+  });
+
+  it('a Faturista cancela e o histórico guarda quem fez (presunção 14, 04/12/2026)', () => {
+    const a1 = byNumber(1247);
+    const done = call('post', `/prototype/nfe/${a1.uuid}/cancel`, {
+      reason: 'Venda desfeita a pedido do cliente.',
+      author: { name: 'Caio Nunes' },
+    }).body as NfeDetail;
+    expect(done.status).toBe('cancelled');
+    expect(done.history.at(-1)).toMatchObject({ kind: 'cancelled', author: 'Caio Nunes' });
   });
 
   it('carta de correção numera em sequência', () => {

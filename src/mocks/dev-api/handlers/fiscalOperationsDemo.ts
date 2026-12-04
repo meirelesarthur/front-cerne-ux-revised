@@ -183,7 +183,9 @@ const templateUuid = (n: number) => `demo-om-${String(n).padStart(3, '0')}`;
 const FIN = { generates_financial: true, moves_stock: false };
 const STOCK = { generates_financial: false, moves_stock: true };
 const BOTH = { generates_financial: true, moves_stock: true };
-const GOODS: FiscalProductType[] = ['insumo', 'uso_consumo', 'revenda'];
+// Decisão do dono (04/12/2026, presunção 5): ~~"Mercadoria para revenda"~~ deixou de ser tipo de produto fiscal; quem
+// diz que é revenda é a Operação. As listas que aceitavam revenda passam a aceitar insumo e uso e consumo.
+const GOODS: FiscalProductType[] = ['insumo', 'uso_consumo'];
 
 /**
  * Lista base da plataforma (ESP-03; montada pela equipe Cerne e validada com o especialista): é a versão 1 dos
@@ -201,13 +203,13 @@ const BASE_TYPES: BaseOperationType[] = [
   // Saída
   { uuid: typeUuid(7), name: 'Venda de produção', description: 'Saída da produção própria vendida.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['producao_propria'] },
   // 02/12/2026: tipos fiscais que completam a lista
-  { uuid: typeUuid(8), name: 'Compra para revenda', description: 'Mercadoria comprada para vender sem transformar.', direction: 'entrada', item_kind: 'produto', purchase_use: 'revenda', ...BOTH, accepted_product_types: ['revenda'] },
-  { uuid: typeUuid(9), name: 'Devolução de venda', description: 'O cliente devolve o que foi vendido.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['producao_propria', 'revenda'] },
-  { uuid: typeUuid(10), name: 'Transferência recebida', description: 'Entrada vinda de outra fazenda ou filial do mesmo dono.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo', 'revenda'] },
+  { uuid: typeUuid(8), name: 'Compra para revenda', description: 'Mercadoria comprada para vender sem transformar.', direction: 'entrada', item_kind: 'produto', purchase_use: 'revenda', ...BOTH, accepted_product_types: ['insumo', 'uso_consumo'] },
+  { uuid: typeUuid(9), name: 'Devolução de venda', description: 'O cliente devolve o que foi vendido.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['producao_propria', 'insumo', 'uso_consumo'] },
+  { uuid: typeUuid(10), name: 'Transferência recebida', description: 'Entrada vinda de outra fazenda ou filial do mesmo dono.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo'] },
   { uuid: typeUuid(11), name: 'Compra para entrega futura', description: 'A nota de compra vem antes; a mercadoria chega depois, por simples remessa.', direction: 'entrada', item_kind: 'produto', purchase_use: 'insumo', ...FIN, accepted_product_types: GOODS },
   { uuid: typeUuid(12), name: 'Simples remessa recebida', description: 'Chegada da mercadoria de uma compra para entrega futura.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: GOODS },
-  { uuid: typeUuid(13), name: 'Devolução de compra', description: 'A fazenda devolve ao fornecedor o que comprou.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['insumo', 'uso_consumo', 'revenda', 'imobilizado'] },
-  { uuid: typeUuid(14), name: 'Transferência enviada', description: 'Saída para outra fazenda ou filial do mesmo dono.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo', 'revenda'] },
+  { uuid: typeUuid(13), name: 'Devolução de compra', description: 'A fazenda devolve ao fornecedor o que comprou.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['insumo', 'uso_consumo', 'imobilizado'] },
+  { uuid: typeUuid(14), name: 'Transferência enviada', description: 'Saída para outra fazenda ou filial do mesmo dono.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo'] },
   { uuid: typeUuid(15), name: 'Venda para entrega futura', description: 'A nota de venda sai antes; a produção é entregue depois, por simples remessa.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...FIN, accepted_product_types: ['producao_propria'] },
   { uuid: typeUuid(16), name: 'Simples remessa enviada', description: 'Entrega da produção de uma venda para entrega futura.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['producao_propria'] },
   // Onda F5 da fila fiscal (03/12/2026): armazém, parceria, ativo, conserto, brinde e venda de mercadoria (pacote
@@ -223,7 +225,7 @@ export const operationTypeModelUuid = (typeUuidValue: string) => typeUuidValue.r
 /** Data da carga inicial (versão 1 de todos os modelos). */
 const MODEL_V1_DATE = '2026-11-03';
 
-const ALL_STOCKED: FiscalProductType[] = ['insumo', 'producao_propria', 'uso_consumo', 'revenda'];
+const ALL_STOCKED: FiscalProductType[] = ['insumo', 'producao_propria', 'uso_consumo'];
 
 /**
  * Publicações do Cerne depois da carga (versão 2 em diante). Ex.: a transferência entre fazendas do mesmo dono
@@ -642,6 +644,7 @@ const typeOption = (t: DemoOperationType) => ({
   purchase_use: t.purchase_use,
   generates_financial: t.generates_financial,
   moves_stock: t.moves_stock,
+  ...(t.stock_with_third_party ? { stock_with_third_party: true } : {}),
   accepted_product_types: t.accepted_product_types,
 });
 
@@ -817,6 +820,8 @@ function typeValuesFrom(input: Record<string, any>, base: OperationTypeValues): 
     accepted_product_types: Array.isArray(input.accepted_product_types)
       ? (input.accepted_product_types as FiscalProductType[])
       : base.accepted_product_types,
+    // Estoque com terceiro (presunção 3) vem do modelo ou do tipo; a tela não edita.
+    ...(base.stock_with_third_party ? { stock_with_third_party: true } : {}),
   });
 }
 

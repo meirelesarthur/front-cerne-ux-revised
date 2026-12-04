@@ -23,11 +23,17 @@
 // para montar um PATCH parcial (mesmo padrão de CreateOrUpdateRaca.tsx/
 // CreateOrUpdateCentroCusto.tsx, que também nunca enviam PATCH
 // verdadeiramente parcial).
+//
+// PROTÓTIPO FISCAL (04/12/2026; não portar até a API ter o campo): com `FISCAL_PROTOTYPE`, o grupo tem o "Tipo de
+// produto fiscal", que os produtos do grupo usam (decisão do dono: o tipo vem do grupo; o produto só guarda o
+// próprio quando é diferente). Trocar o tipo de um grupo com produtos que o seguem é parâmetro fiscal (C-03): antes
+// de gravar, `ChangeSaveDialog` mostra quantos produtos mudam junto e pede vigência e motivo.
 // -----------------------------------------------------------------------------
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { SimpleGrid } from '@chakra-ui/react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -37,6 +43,9 @@ import { Form } from '@/components/Form';
 import { Input } from '@/components/Form/Input';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
+
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
 import { useCustomFormQueryByGuid } from '@/hooks/useCustomFormQueryByGuid';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -44,8 +53,14 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useRequest } from '@/hooks/useRequest';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
+import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import { isValidGuid } from '@/utils/guid';
 import { isEmpty } from '@/utils/isEmpty';
+import { PRODUCT_FISCAL_TYPES } from '@/utils/productFiscalCompleteness';
+
+import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
+import { getProductGroupUsage, productFiscalQueryKey } from '@/pages/Fiscal/prototype/productFiscalService';
 
 import { columnsForm } from '@/constants/coluns-form';
 import { queryKey } from '@/constants/query-key';
@@ -88,11 +103,29 @@ export default function CreateOrUpdateProductGroups() {
   }, [groupProductId, navigate]);
 
   const text = languageGB.productGroups.productGroup;
+  const queryClient = useQueryClient();
 
   const enabledOptions: Option<string>[] = [
     { value: 'true', label: text.form.isEnabledOptions.active },
     { value: 'false', label: text.form.isEnabledOptions.inactive },
   ];
+
+  // Protótipo fiscal: tipo de produto fiscal do grupo (lista fixa da plataforma, os mesmos nomes do produto).
+  const typeOptions: Option<string>[] = PRODUCT_FISCAL_TYPES.map((type) => ({
+    value: type,
+    label: languageGB.fiscalOperations.options.productType[type],
+  }));
+  const [savedType, setSavedType] = useState<FiscalProductType | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const pendingData = useRef<ProductGroupFormType | null>(null);
+  const changeInput = useRef<{ reason: string | null; effective_from: string } | null>(null);
+  const usageQuery = useQuery({
+    queryKey: [productFiscalQueryKey.groupUsage, groupProductId],
+    queryFn: () => getProductGroupUsage(groupProductId as string),
+    enabled: FISCAL_PROTOTYPE && isEditing,
+    refetchOnWindowFocus: false,
+  });
+  const following = usageQuery.data?.following ?? 0;
 
   const {
     control,
@@ -108,14 +141,17 @@ export default function CreateOrUpdateProductGroups() {
     defaultValues: {
       description: '',
       is_enabled: 'true',
+      ...(FISCAL_PROTOTYPE ? { product_type: null } : {}),
     },
   });
 
   function fillForm(data: ProductGroupDetail, resetForce?: boolean) {
+    if (FISCAL_PROTOTYPE) setSavedType(data.product_type ?? null);
     if (!isEmpty(dirtyFields) || resetForce) {
       reset({
         description: data.description,
         is_enabled: data.is_enabled ? 'true' : 'false',
+        ...(FISCAL_PROTOTYPE ? { product_type: data.product_type ?? null } : {}),
       });
     }
   }
@@ -140,6 +176,13 @@ export default function CreateOrUpdateProductGroups() {
     queryKey2: queryKey.productGroups.detail,
     typesRequest: isEditing ? 'update' : 'create',
     actionSuccess: () => {
+      // Protótipo fiscal: o tipo do grupo muda o tipo dos produtos que o seguem (lista, ficha e histórico).
+      if (FISCAL_PROTOTYPE) {
+        void queryClient.invalidateQueries({ queryKey: [productFiscalQueryKey.list] });
+        void queryClient.invalidateQueries({ queryKey: [productFiscalQueryKey.fiscal] });
+        void queryClient.invalidateQueries({ queryKey: [productFiscalQueryKey.groupUsage] });
+        void queryClient.invalidateQueries({ queryKey: ['prototype-change-log'] });
+      }
       navigate(-1);
     },
   });
@@ -151,6 +194,13 @@ export default function CreateOrUpdateProductGroups() {
     const payload: ProductGroupPayload = {
       description: data.description.trim(),
       is_enabled: data.is_enabled === 'true',
+      ...(FISCAL_PROTOTYPE
+        ? {
+            product_type: data.product_type ?? null,
+            reason: changeInput.current?.reason ?? null,
+            effective_from: changeInput.current?.effective_from ?? null,
+          }
+        : {}),
     };
 
     if (isEditing && groupProductId) {
@@ -166,6 +216,13 @@ export default function CreateOrUpdateProductGroups() {
   // nenhum campo tocado (`dirtyFields` vazio → `isEmpty` retorna `false`),
   // evita um PUT desnecessário — apenas volta.
   async function onSubmit(data: ProductGroupFormType) {
+    // Protótipo fiscal: trocar o tipo com produtos que seguem o grupo pede vigência, motivo e mostra o impacto (C-03).
+    if (FISCAL_PROTOTYPE && isEditing && (data.product_type ?? null) !== savedType && following > 0) {
+      pendingData.current = data;
+      setConfirmOpen(true);
+      return;
+    }
+    changeInput.current = null;
     if (isEditing && isEmpty(dirtyFields)) {
       await productGroupMutation.mutateAsync(data);
       return;
@@ -241,8 +298,57 @@ export default function CreateOrUpdateProductGroups() {
               />
             )}
           />
+
+          {FISCAL_PROTOTYPE && (
+            <Controller
+              name="product_type"
+              control={control}
+              render={({ field: { name, value, onChange } }) => (
+                <Select
+                  label={text.fiscal.productType}
+                  name={name}
+                  placeholder={text.fiscal.placeholder}
+                  tooltip={text.fiscal.productTypeHint}
+                  value={typeOptions.find((o) => o.value === value) ?? null}
+                  onChange={(opt: Option<string> | null) => onChange((opt?.value as FiscalProductType | undefined) ?? null)}
+                  options={typeOptions}
+                  isDisabled={!canSave}
+                  loading={isLoading}
+                />
+              )}
+            />
+          )}
         </SimpleGrid>
       </Form>
+      {FISCAL_PROTOTYPE && (
+        <ChangeSaveDialog
+          isOpen={confirmOpen}
+          onClose={() => setConfirmOpen(false)}
+          area="product_fiscal"
+          title={text.fiscal.save.title}
+          confirmLabel={text.fiscal.save.confirm}
+          cancelLabel={text.fiscal.save.cancel}
+          impact={[
+            {
+              key: 'following',
+              label: countLabel(following, text.fiscal.save.followingOne, text.fiscal.save.followingMany),
+              count: following,
+            },
+          ]}
+          impactLoading={usageQuery.isLoading}
+          onConfirm={async (input) => {
+            if (!pendingData.current) return null;
+            changeInput.current = input;
+            try {
+              await productGroupMutation.mutateAsync(pendingData.current);
+            } catch (error) {
+              return extractApiErrorMessage(error) ?? text.fiscal.save.title;
+            }
+            setConfirmOpen(false);
+            return null;
+          }}
+        />
+      )}
     </FormContainer>
   );
 }

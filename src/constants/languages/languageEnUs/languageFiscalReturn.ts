@@ -117,10 +117,6 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
       reason: 'The reason for changing the partner is missing.',
       nextStep: 'Enter why the return goes to another partner.',
     },
-    reason: {
-      reason: 'The return reason is missing.',
-      nextStep: 'Enter the reason.',
-    },
     reasonLength: {
       reason: 'The reason exceeds {max} characters.',
       nextStep: 'Shorten the reason.',

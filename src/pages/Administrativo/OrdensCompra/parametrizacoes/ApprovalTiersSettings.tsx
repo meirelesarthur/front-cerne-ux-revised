@@ -20,9 +20,10 @@
 // Rota `/administrativo/ordens-de-compra/parametros/alcadas`.
 // Onda F10 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`; ESP-24): salvar pergunta "Vale a partir de" e o
 // motivo (C-15; as compras aguardando aprovação seguem com a alçada de quando foram enviadas), o aviso da alteração
-// agendada no topo e o histórico (C-04) embaixo (`ParameterVersioning.tsx`); no estado vazio, os modelos por porte
-// (`tierSizeTemplate`, sem aprovador); sem `tenant-parameters_edit`, só leitura. A tabela das alçadas NÃO muda
-// (regra do dono: "a UI de Alçadas é uma tabela com os campos acima dela; não mude esse desenho").
+// agendada no topo e o histórico (C-04) embaixo (`ParameterVersioning.tsx`); sem `tenant-parameters_edit`, só
+// leitura. A tabela das alçadas NÃO muda (regra do dono: "a UI de Alçadas é uma tabela com os campos acima dela; não
+// mude esse desenho"). ~~No estado vazio, os modelos por porte Pequena, Média e Grande~~: saíram por decisão do dono
+// de 04/12/2026 (presunção 21): a pessoa cria as alçadas como quiser.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
@@ -34,7 +35,6 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
-import { ChoiceCardGroup } from '@/components/ui/ChoiceCardGroup';
 import { GlossaryLink } from '@/components/ui/GlossaryLink';
 import { HintIcon } from '@/components/ui/HintIcon';
 
@@ -56,9 +56,6 @@ import {
   type ApprovalRule,
   type MissingSupervisor,
   normalizeBands,
-  TIER_SIZE_TEMPLATES,
-  type TierSizeTemplate,
-  tierSizeTemplate,
   tiersMissingSupervisor,
   validateApprovalRules,
 } from './purchaseParameters';
@@ -103,11 +100,9 @@ export default function ApprovalTiersSettings() {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [sizeChoice, setSizeChoice] = useState<TierSizeTemplate>('medium');
   const { can } = usePermissions();
   // Onda F10: só quem altera os parâmetros da empresa muda as alçadas (sem a flag, como antes).
   const canEdit = !FISCAL_PROTOTYPE || can('tenant-parameters_edit');
-  const TPL = languageGB.governance.purchase.templates;
 
   useEffect(() => {
     if (!saved) return;
@@ -198,14 +193,6 @@ export default function ApprovalTiersSettings() {
     }
   }
 
-  // Onda F10 (ESP-24): no estado vazio, as alçadas sugeridas pelo porte para cada tipo de compra, sem aprovador.
-  function applySizeTemplate() {
-    const next = tierSizeTemplate(sizeChoice, entryTypes.map((t) => t.uuid));
-    setRows(next.map((rule) => ({ key: `r${nextKey.current++}`, rule })));
-    setEntries({});
-    toaster.success({ title: TPL.appliedToast });
-  }
-
   return (
     <FormContainer
       title={text.pageTitle}
@@ -260,24 +247,6 @@ export default function ApprovalTiersSettings() {
         minW={0}
       >
         {rows.length === 0 && <RequestTabEmpty>{text.empty}</RequestTabEmpty>}
-        {FISCAL_PROTOTYPE && canEdit && rows.length === 0 && entryTypes.length > 0 && (
-          <Box borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="xl" px={4} py={4}>
-            <RequestTabHeader title={TPL.title} hint={TPL.description} />
-            <ChoiceCardGroup
-              ariaLabel={TPL.title}
-              options={TIER_SIZE_TEMPLATES.map((size) => ({
-                key: size,
-                title: TPL.sizes[size].name,
-                value: TPL.sizes[size].description,
-              }))}
-              value={sizeChoice}
-              onChange={(key) => setSizeChoice(key as TierSizeTemplate)}
-            />
-            <Flex justify="flex-end" mt={4}>
-              <Button title={TPL.use} type="button" onClick={applySizeTemplate} />
-            </Flex>
-          </Box>
-        )}
         {rows.map(({ key, rule }, ruleIndex) => {
           const typeOptions = entryTypes
             .filter((t) => t.uuid === rule.operation_type_uuid || !rules.some((r) => r.operation_type_uuid === t.uuid))

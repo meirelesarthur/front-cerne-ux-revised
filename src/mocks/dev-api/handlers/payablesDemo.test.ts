@@ -134,7 +134,7 @@ describe('título nascido da nota de entrada (ESP-19, aceite 6)', () => {
   const detail = (uuid: string) => callOn(docs.receivedDocumentsDemoRoutes, 'get', `${BASE}/${uuid}`).body as EntryDocumentDetail;
   const options = () => callOn(docs.receivedDocumentsDemoRoutes, 'get', `${BASE}/options`).body as EntryOptions;
 
-  it('a nota lançada gera o título e aponta para ele; a nota na alçada ainda não', () => {
+  it('a nota lançada gera o título e aponta para ele', () => {
     const d = detail('demo-rd-008');
     expect(d.payable ?? null).toBeNull();
     const result = callOn(docs.receivedDocumentsDemoRoutes, 'post', `${BASE}/demo-rd-008/confirm`, {
@@ -155,13 +155,13 @@ describe('título nascido da nota de entrada (ESP-19, aceite 6)', () => {
     );
   });
 
-  it('a nota que vai à alçada de preço não gera título antes da aprovação', () => {
+  it('a nota com preço acima da ordem aceito vincula e gera o título na hora, sem alçada (presunção 9)', () => {
     const d = detail('demo-rd-002');
     const draft = initialEntryDraft(d, options());
     const accepted = { ...draft, items: draft.items.map((item) => ({ ...item, decision: 'accept' as const })) };
     const result = callOn(docs.receivedDocumentsDemoRoutes, 'post', `${BASE}/demo-rd-002/confirm`, { draft: accepted, author });
-    expect(result.body).toMatchObject({ result: 'awaiting_approval' });
-    expect(detail('demo-rd-002').payable ?? null).toBeNull();
+    expect(result.body).toMatchObject({ result: 'linked', order_code: '0031' });
+    expect(detail('demo-rd-002').payable).toMatchObject({ origin: 'document' });
   });
 });
 

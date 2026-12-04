@@ -93,7 +93,7 @@ export interface ModuleFiscalReturn {
     operation: FiscalReturnBlockText;
     partnerPermission: FiscalReturnBlockText;
     partnerReason: FiscalReturnBlockText;
-    reason: FiscalReturnBlockText;
+    // Presunção 19 (04/12/2026): o motivo da devolução é opcional; só o tamanho é recusado.
     reasonLength: FiscalReturnBlockText;
   };
   actions: {

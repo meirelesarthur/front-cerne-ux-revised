@@ -183,8 +183,11 @@ export interface EntryProductRef {
 export interface EntryDraftItem {
   key: string;
   product: EntryProductRef | null;
-  /** Memória do fornecedor, ou escolhido por quem confere. */
-  product_origin: 'memory' | 'changed' | null;
+  /**
+   * Memória do fornecedor, descrição do documento com 90% ou mais de semelhança (04/12/2026, presunção 23), ou
+   * escolhido por quem confere.
+   */
+  product_origin: 'memory' | 'description' | 'changed' | null;
   operation_uuid: string | null;
   /**
    * Da linha da ordem (Q-06), da memória do fornecedor, do CFOP do documento (onda F8: entrega futura e simples
@@ -193,7 +196,8 @@ export interface EntryDraftItem {
   operation_origin: 'order' | 'memory' | 'cfop' | 'changed' | null;
   decision: EntryDecision | null;
   warehouse_uuid: string | null;
-  warehouse_origin: 'product' | 'changed' | null;
+  /** Escolhido por quem confere; começa vazio (04/12/2026, presunção 20: saiu o padrão do produto). */
+  warehouse_origin: 'changed' | null;
   /**
    * Onda F8 (ESP-20, regra 2): a entrega futura da simples remessa. `undefined` = a proposta (a mais antiga com saldo
    * do mesmo fornecedor e produto); com valor, a escolhida por quem confere.
@@ -218,6 +222,11 @@ export interface EntryDraft {
   /** `null` = herdado (da ordem ou dos padrões); com valor = ajustado por quem confere. */
   apportionment: EntryApportionmentRow[] | null;
   apportionment_adjusted_by: { name: string; at: string } | null;
+  /**
+   * Safra da entrega futura, escolhida por quem confere, como na NF-e (decisão do dono, 04/12/2026, presunção 16;
+   * substitui o cálculo pela data de emissão, PF8-7). Opcional; vai para a entrega futura aberta pela nota.
+   */
+  harvest?: string | null;
 }
 
 export interface EntryMemoryHit {
@@ -231,8 +240,6 @@ export interface EntryHistoryEntry {
     | 'captured'
     | 'uploaded'
     | 'manifested'
-    | 'ignored'
-    | 'restored'
     | 'draft'
     | 'launched'
     | 'linked'
@@ -262,7 +269,6 @@ export interface EntryDocumentDetail {
   document: EntryDocument;
   launch: LaunchState;
   launch_record: EntryLaunchRecord | null;
-  ignored: { at: string; by: string; reason: string } | null;
   band_rejected_at: string | null;
   memory: EntryMemoryHit[];
   /** Ordens em aberto do fornecedor (e a vinculada, quando já lançada). */
@@ -331,6 +337,8 @@ export interface EntryOptions {
   operations: EntryOperationOption[];
   products: EntryProductOption[];
   warehouses: EntryWarehouseOption[];
+  /** Safras para a nota de entrega futura (presunção 16, 04/12/2026); as mesmas da NF-e. */
+  harvests?: string[];
 }
 
 export interface EntryAuthor {
@@ -373,14 +381,6 @@ export async function manifestDocuments(
 ): Promise<{ count: number }> {
   const { data } = await api.V2.post<Response<{ count: number }>>(`${BASE}/manifest`, { uuids, event, reason, author });
   return data.data;
-}
-
-export async function ignoreDocument(uuid: string, reason: string, author: EntryAuthor): Promise<void> {
-  await api.V2.post(`${BASE}/${uuid}/ignore`, { reason, author });
-}
-
-export async function restoreDocument(uuid: string, author: EntryAuthor): Promise<void> {
-  await api.V2.post(`${BASE}/${uuid}/restore`, { author });
 }
 
 export async function uploadDocumentXml(fileName: string, xml: string, author: EntryAuthor): Promise<ReceivedDocumentRow> {

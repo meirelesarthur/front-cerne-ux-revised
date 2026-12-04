@@ -25,7 +25,7 @@ describe('mensagens da busca de itens pelo tipo de produto (ESP-03, aceite 3)', 
   });
 
   it('lista os tipos aceitos no idioma e preenche só os marcadores conhecidos', () => {
-    expect(acceptedTypesText(pt, ['insumo', 'uso_consumo', 'revenda'])).toBe('Insumo, Uso e consumo, Mercadoria para revenda');
+    expect(acceptedTypesText(pt, ['insumo', 'uso_consumo', 'producao_propria'])).toBe('Insumo, Uso e consumo, Produção própria');
     expect(fillTemplate('{a} e {b}', { a: 1 })).toBe('1 e {b}');
   });
 });

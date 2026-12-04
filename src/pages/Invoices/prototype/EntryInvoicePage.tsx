@@ -7,9 +7,10 @@
 //   - sem documento, a pessoa escolhe o documento recebido (ou envia o XML); com `?ordem=`, só os do fornecedor
 //     da ordem. Digitar a nota à mão sai da tela (premissa PF7-7 em `nota-de-entrada-por-conferencia.md`);
 //   - cabeçalho do documento só leitura; ordem sugerida e casada por linha (C-12 + C-17); ordem exigida quando a
-//     Operação pede (C-16 com atalho); divergência com decisão obrigatória, preço acima da tolerância vai à
-//     alçada; memória do produto por fornecedor; produto a partir do XML (cadastro + etapa fiscal da F4); destino
-//     pelo tipo do produto e quando entra no custo (ESP-34); armazém só para o item de estoque; Operação de entrada
+//     Operação pede (C-16 com atalho); divergência com decisão obrigatória ("Aceitar" ou "Pedir ajuste"; a nota
+//     nunca vai à alçada, decisões do dono de 04/12/2026); memória do produto por fornecedor e, sem ela, a descrição
+//     com 90% ou mais; produto a partir do XML (cadastro + etapa fiscal da F4); destino
+//     pelo tipo do produto e quando entra no custo (ESP-34); armazém (vazio) só para o item de estoque; Operação de entrada
 //     sugerida pela linha da ordem e editável (Q-06); impostos do documento só leitura; parcelas e rateio C-18
 //     herdados e revisáveis; rascunho; bonificação fora do valor (Q-27, PR-7, PR-8);
 //   - documento lançado (ou ignorado) e quem só consulta (Contador): a mesma tela em leitura, com o histórico;
@@ -118,8 +119,6 @@ const HISTORY_COLOR: Record<EntryHistoryEntry['kind'], string> = {
   captured: 'semanticNeutral.400',
   uploaded: 'semanticNeutral.400',
   manifested: 'blue.600',
-  ignored: 'semanticNeutral.500',
-  restored: 'blue.600',
   draft: 'semanticNeutral.500',
   launched: 'green.600',
   linked: 'green.600',
@@ -302,8 +301,8 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const noticeRef = useRef<HTMLDivElement>(null);
 
   const launched = detail ? isLaunched(detail.launch) : false;
-  const ignored = detail?.launch === 'ignored';
-  const editable = !!detail && canEdit && !launched && !ignored;
+  // Sem "Ignorar" desde 04/12/2026 (decisão do dono, presunção 13): todo documento fica na fila até ser lançado.
+  const editable = !!detail && canEdit && !launched;
   const record = detail?.launch_record ?? null;
 
   // O rascunho nasce do documento (ordem sugerida ou a da Ordem, memória, Operação e armazém) ou do salvo.
@@ -469,15 +468,6 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
       .reduce((sum, item) => sum + item.doc.quantity, 0);
 
   const launchNotice = (() => {
-    if (ignored && detail.ignored)
-      return {
-        tone: 'warn' as const,
-        reason: fill(E.launchInfo.ignored, {
-          date: dateTimeBr(detail.ignored.at),
-          name: detail.ignored.by,
-          reason: detail.ignored.reason,
-        }),
-      };
     if (!launched || !record) return null;
     const lines = [fill(E.launchInfo.launched, { date: dateTimeBr(record.at), name: record.by })];
     if (detail.launch === 'linked' && record.order) lines.push(fill(E.launchInfo.linked, { code: record.order.code }));
@@ -645,7 +635,8 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
         })
       )
     );
-    if (order && check.receive.length > 0) lines.push(check.needs_approval ? CD.approval : fill(CD.order, { code: order.code }));
+    // Decisão do dono (04/12/2026, presunções 9 e 11): a nota de entrada nunca vai à alçada; o saldo baixa agora.
+    if (order && check.receive.length > 0) lines.push(fill(CD.order, { code: order.code }));
     return lines;
   })();
 
@@ -668,10 +659,30 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   // ---- entrega futura (onda F8): o saldo que a nota abre ou baixa (C-17) ----
   const FDB = languageGB.futureDelivery.balance;
   const futurePreview = !ownDelivery && check.future_items.length > 0;
+  // Presunção 16 (04/12/2026): a safra da entrega futura é escolhida por quem confere, como na NF-e (FE-40).
+  const showHarvest = !!ownDelivery || check.future_items.length > 0;
+  const harvestOptions: Option<string>[] = (options.harvests ?? []).map((item) => ({ value: item, label: item }));
   const deliverySection =
     shownDeliveries.length > 0 || futurePreview ? (
       <FormSection title={D.field} hint={shipmentItems.length > 0 ? D.shipmentHint : D.futureHint} columns={1}>
         <Stack gap={4}>
+          {showHarvest &&
+            (editable ? (
+              <Box maxW="320px">
+                <Select
+                  name="harvest"
+                  label={D.harvest}
+                  placeholder={D.harvestPlaceholder}
+                  options={harvestOptions}
+                  value={harvestOptions.find((option) => option.value === (viewDraft.harvest ?? '')) ?? null}
+                  onChange={(selected) =>
+                    update((current) => ({ ...current, harvest: (selected as Option<string> | null)?.value || null }))
+                  }
+                />
+              </Box>
+            ) : (
+              <DetailGrid items={[{ itemKey: 'harvest', label: D.harvest, value: viewDraft.harvest ?? '—' }]} />
+            ))}
           {futurePreview && (
             <ItemBalance
               ariaLabel={fill(D.balanceAria, { document: title })}
@@ -929,7 +940,6 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
             check={check}
             draft={viewDraft}
             farmUuid={farmUuid}
-            issuedAt={doc.issued_at}
             editable={editable}
             author={author}
             onChange={(patch) => update((current) => ({ ...current, ...patch }))}

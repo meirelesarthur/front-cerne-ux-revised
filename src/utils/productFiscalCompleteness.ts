@@ -16,6 +16,9 @@
 //     código que saiu de vigência vira pendência (ESP-02, regra 6);
 //   - regra 7: aplicar modelo e copiar de outro produto mostram a prévia antes e depois (`classificationChanges`);
 //   - regra 9: código ANP obrigatório para combustível (`isFuelNcm`; critério de demonstração, premissa PF4-2).
+// Decisão do dono (04/12/2026): o tipo de produto fiscal vem do Grupo de produto; o produto só guarda o próprio
+// quando é diferente do grupo (`product_type` guardado = exceção, `null` = segue o grupo). As regras olham o tipo
+// que vale (`withGroupType`); `ownProductType` diz o que o produto guarda.
 // Premissas da onda (PF4-x) em `docs/ux/funcionalidades/produtos.md`.
 // -----------------------------------------------------------------------------
 
@@ -35,7 +38,6 @@ import {
 export const PRODUCT_FISCAL_TYPES: readonly FiscalProductType[] = [
   'insumo',
   'producao_propria',
-  'revenda',
   'uso_consumo',
   'imobilizado',
   'servico',
@@ -45,6 +47,10 @@ export const PRODUCT_FISCAL_TYPES: readonly FiscalProductType[] = [
 export interface ProductFiscalClassification {
   /** "Este produto sai com nota fiscal (venda, remessa, devolução)?" */
   issues_invoice: boolean;
+  /**
+   * Tipo de produto fiscal. No que o produto guarda, é a exceção ao tipo do grupo (`null` = segue o grupo; decisão
+   * do dono de 04/12/2026); nas regras e nas saídas para as outras telas, é o tipo que vale (`withGroupType`).
+   */
   product_type: FiscalProductType | null;
   ncm: string | null;
   cest: string | null;
@@ -162,6 +168,26 @@ export function fieldApplies(field: ProductFiscalField, fiscal: Pick<ProductFisc
   }
   if (field === 'anp_code') return isFuelNcm(fiscal.ncm);
   return true;
+}
+
+/**
+ * O tipo que vale para o produto: o próprio (exceção) ou, sem ele, o do grupo (decisão do dono de 04/12/2026).
+ * As regras de completude, de campos e de Operações recebem a classificação já com o tipo que vale.
+ */
+export function withGroupType(
+  fiscal: ProductFiscalClassification,
+  groupType: FiscalProductType | null | undefined
+): ProductFiscalClassification {
+  return fiscal.product_type ? fiscal : { ...fiscal, product_type: groupType ?? null };
+}
+
+/** O que o produto guarda: o tipo escolhido só quando é diferente do grupo; igual ao do grupo, volta a seguir o grupo. */
+export function ownProductType(
+  chosen: FiscalProductType | null | undefined,
+  groupType: FiscalProductType | null | undefined
+): FiscalProductType | null {
+  if (!chosen) return null;
+  return groupType && chosen === groupType ? null : chosen;
 }
 
 /** Obrigatórios (ESP-11, regras 1 e 9): só com "sai com nota" = Sim. */
@@ -312,9 +338,16 @@ export function applyFiscalTemplate(
   return next;
 }
 
-/** Copiar a classificação de outro produto (ESP-11, regra 7): tudo, inclusive "sai com nota". */
-export function copyFiscalClassification(source: ProductFiscalClassification): ProductFiscalClassification {
-  return { ...source };
+/**
+ * Copiar a classificação de outro produto (ESP-11, regra 7): tudo, inclusive "sai com nota". Com o produto de
+ * destino (`current`), o tipo de produto fica o dele: o tipo vem do grupo de cada produto (decisão do dono de
+ * 04/12/2026).
+ */
+export function copyFiscalClassification(
+  source: ProductFiscalClassification,
+  current?: ProductFiscalClassification
+): ProductFiscalClassification {
+  return current ? { ...source, product_type: current.product_type } : { ...source };
 }
 
 /** Os valores para o histórico e a prévia (chave do campo → valor). */

@@ -14,7 +14,8 @@
 //   - Só as Operações cujo tipo desfaz o tipo da origem (ESP-03, aceite 4); a lista já vem filtrada, e a recusa
 //     cobre a Operação que não desfaz.
 //   - Parceiro é o da origem; trocar exige a permissão própria e o motivo (ESP-16, regra 4).
-//   - O motivo da devolução é obrigatório (premissa PF8-4, em `devolucao-a-partir-do-documento.md`).
+//   - O motivo da devolução é opcional (decisão do dono, 04/12/2026, presunção 19; substitui PF8-4): até 255
+//     caracteres e vai para a nota quando preenchido.
 // -----------------------------------------------------------------------------
 
 export type ReturnTaxField = 'icms' | 'ipi' | 'pis' | 'cofins';
@@ -155,7 +156,6 @@ export type ReturnProblem =
   | { code: 'operation'; operation: string }
   | { code: 'partnerPermission' }
   | { code: 'partnerReason' }
-  | { code: 'reason' }
   | { code: 'reasonLength' };
 
 export interface ReturnCheckLine {
@@ -225,8 +225,8 @@ export function returnCheck(input: ReturnCheckInput): ReturnCheck {
   else if (!input.operation.undoes) problems.push({ code: 'operation', operation: input.operation.name });
   if (input.partner.changed && !input.partner.allowed) problems.push({ code: 'partnerPermission' });
   else if (input.partner.changed && !input.partner.reason.trim()) problems.push({ code: 'partnerReason' });
-  if (!input.reason.trim()) problems.push({ code: 'reason' });
-  else if (input.reason.trim().length > RETURN_REASON_MAX) problems.push({ code: 'reasonLength' });
+  // Presunção 19 (04/12/2026): o motivo é opcional; só o tamanho é conferido.
+  if (input.reason.trim().length > RETURN_REASON_MAX) problems.push({ code: 'reasonLength' });
 
   return { lines, totals, problems, blocked: problems.length > 0 };
 }
@@ -249,7 +249,6 @@ export interface ReturnProblemTexts {
   operation: ReturnBlockText;
   partnerPermission: ReturnBlockText;
   partnerReason: ReturnBlockText;
-  reason: ReturnBlockText;
   reasonLength: ReturnBlockText;
 }
 

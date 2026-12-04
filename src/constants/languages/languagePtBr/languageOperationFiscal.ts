@@ -39,11 +39,13 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     noFinancial: 'Não gera financeiro.',
     stockOut: 'Ao emitir, baixa o estoque.',
     stockIn: 'Ao lançar a nota, dá entrada no estoque.',
+    stockToThirdParty: 'Ao emitir, passa para o estoque com terceiro, sem sair do patrimônio da fazenda.',
+    stockFromThirdParty: 'Ao lançar a nota, volta do estoque com terceiro para o estoque da fazenda.',
     noStock: 'Não movimenta estoque.',
   },
   precedence:
     'Nesta Operação, o CFOP vem da Operação; a tributação vem da regra da Operação para a UF do emissor e, na falta dela, do produto.',
-  precedenceHint: 'Uma exceção ativa em Regras Fiscais vale antes da regra da Operação, só para os produtos e as UFs dela.',
+  precedenceHint: 'As exceções cadastradas em Regras Fiscais não mudam a tributação da nota.',
   unsupported: {
     title: 'O Cerne ainda não emite este cenário',
     reasons: {

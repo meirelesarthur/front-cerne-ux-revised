@@ -147,8 +147,10 @@ Base: `CORE_WORKSPACE/06-Propostas_Evolucao/convergencia-suprimentos-fiscal.md` 
   - **03/12/2026 — onda F7a fiscal (com `FISCAL_PROTOTYPE`):** "Vincular nota" abre a **nota de entrada por
     conferência** já com esta ordem (um motor só para a Ordem e para Doc. Fiscal / Entrada). Os bloqueios de
     fornecedor, nota repetida e ordem cancelada continuam; ~~item sem linha e quantidade acima do saldo bloqueiam~~ — lá
-    viram **divergência com decisão por item** (aceitar, recusar o item ou pedir ajuste; item sem linha ou linha sem
-    saldo só recusa ou pede ajuste). A alçada do preço continua a mesma (PR-6). Sem a flag fiscal, o diálogo desta
+    viram **divergência com decisão por item** (aceitar ~~, recusar o item~~ ou pedir ajuste; item sem linha ou linha sem
+    saldo só ~~recusa ou~~ pede ajuste). ~~A alçada do preço continua a mesma (PR-6).~~ Substituída em 04/12/2026
+    (decisão do dono, presunções 9 e 10): com a flag, a nota de entrada nunca vai à alçada, sem a tolerância de 2%; o
+    preço acima aceito só fica registrado, e "Recusar o item" saiu. Sem a flag fiscal, o diálogo desta
     leva. Detalhe em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
 - **02/12/2026 — "Conferência física"** (o antigo recebimento): registro da **chegada física sem mexer no saldo** — quem
   conferiu, quando, observação e as quantidades conferidas; **opcional**. Premissa PR-9: para **serviço sem nota**, é o
@@ -781,6 +783,10 @@ Decisões do dono de 02/12/2026 (regras em "Custo, rateio e saldo da Ordem", aci
   Simples): alçada do tipo de operação da Ordem, valor = total financeiro da Ordem com os preços da nota nas linhas que
   vieram nela. Sem alçada ou sem aprovador na fazenda, a nota não vincula. Recusada, a nota não é vinculada e a Ordem
   volta à situação de antes.
+- **PR-5 e PR-6 valem só para o diálogo "Vincular nota" sem `FISCAL_PROTOTYPE`.** Com a flag, a nota de entrada
+  nunca vai à alçada: preço acima da ordem, em qualquer percentual, é divergência; "Aceitar" vincula na hora e a
+  diferença fica registrada na movimentação da Ordem (decisão do dono, 04/12/2026 (presunção 9); ver
+  [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md)).
 - **PR-7 — Item da nota sem linha de mesmo produto e operação bloqueia** (inclusive bonificação numa Ordem sem linha de
   bonificação); a mesma nota (número + série) não vincula duas vezes.
 - **PR-8 — Valor da nota = soma dos itens que geram financeiro** (a bonificação não entra).
@@ -846,7 +852,8 @@ tipo; ~~`prototype.receipt`~~). Kit: `SimpleTable`, `RepeaterList`, `RemainingBa
 - **Motor:** `OrdensCompra/prototype/purchaseOrderReceiving.ts` ganhou `conferEntryInvoice` (C-12: casamento por
   produto + Operação, decisão por item, bloqueios); o `matchInvoice` do diálogo segue igual.
 - **Efeito na Ordem:** confirmada a nota, ela entra na aba Notas fiscais com os itens vinculados e o saldo baixa
-  ("Parcialmente recebida"); com preço acima, a Ordem vai para a alçada como no diálogo (PR-6). A Ordem continua a
+  ("Parcialmente recebida"); ~~com preço acima, a Ordem vai para a alçada como no diálogo (PR-6)~~ (substituída em
+  04/12/2026, presunção 9: com preço acima aceito, a nota vincula na hora e a diferença fica na movimentação). A Ordem continua a
   fonte única do saldo (`purchaseOrdersDemo.ts`: ordens em aberto do fornecedor, `demoLinkEntryInvoice`,
   `demoEntryLinkState`; a nota 77310 da 0012 ficou ligada ao documento lançado da lista).
 - Regras, premissas (PF7-1 a PF7-17) e roteiro em
@@ -1307,6 +1314,7 @@ recarregar entre os passos de um mesmo roteiro)**
 | 03/12/2026 | (commit da onda F7a fiscal) | Onda F7a (`FISCAL_PROTOTYPE`): "Vincular nota" abre a nota de entrada por conferência com a ordem (um motor só, `conferEntryInvoice`); bloqueio de item sem linha e acima do saldo riscado com a flag (vira decisão por item); PR-10 com a origem dos itens na flag; a Ordem como fonte única do saldo para a nota de entrada no simulador |
 | 03/12/2026 | (commit da onda F7b fiscal) | Onda F7b (`FISCAL_PROTOTYPE`): "Gerar financeiro" na Ordem recebida sem nota (diálogo com fornecedor, valor, parcelas e C-18 herdados e revisáveis; "Ver título"; títulos na aba Pagamento; título único com a mesma recusa na tela e no simulador); Operação por linha na Ordem da Cotação (item do "A fazer" marcado); botões da Ordem pelas permissões (Contador só consulta, Faturista vincula a nota); premissas PF7-26, PF7-27 e PF7-29 |
 | 03/12/2026 | (commit da rodada final fiscal) | Conferido no navegador: com `VITE_FISCAL_PROTOTYPE=false` a Ordem não mostra "Gerar financeiro"; a tabela de itens que transborda em 1366 px ficou aberta no "A fazer" |
+| 04/12/2026 | (commit das presunções) | Com `FISCAL_PROTOTYPE`, a nota de entrada nunca vai à alçada e "Recusar o item" sai (presunções 9 e 10, detalhe em `nota-de-entrada-por-conferencia.md`); PR-5 e PR-6 ficam só para o diálogo sem a flag |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

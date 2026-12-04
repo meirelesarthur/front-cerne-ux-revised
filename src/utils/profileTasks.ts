@@ -81,6 +81,9 @@ export const PROFILE_TASKS: readonly ProfileTask[] = [
     ],
     'read'
   ),
+  // Emitir, corrigir e cancelar notas: desde 04/12/2026 (decisão do dono, presunção 14) cancelar e carta de correção da
+  // NF-e autorizada são de quem emite (`nfe_edit`, que vem nesta tarefa), não só do responsável fiscal. O modelo
+  // Faturista tem a tarefa; a inutilização de numeração segue em "Alterar ... emissores" (`issue_edit`).
   task(
     'fiscal.issue',
     'operate',

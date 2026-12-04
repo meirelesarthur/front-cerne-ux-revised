@@ -233,7 +233,7 @@ export default function FutureDeliveryPage() {
           items={[
             { itemKey: 'issuedAt', label: C.issuedAt, value: dateBr(delivery.issued_at) },
             { itemKey: 'farm', label: C.farm, value: delivery.farm?.name ?? '—' },
-            { itemKey: 'harvest', label: C.harvest, value: delivery.harvest },
+            { itemKey: 'harvest', label: C.harvest, value: delivery.harvest ?? '—' },
             { itemKey: 'value', label: C.value, value: money(delivery.value) },
           ]}
         />

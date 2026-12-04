@@ -13,8 +13,15 @@ import { DetailGrid, type DetailItem } from '@/components/Form/DetailGrid';
 import { FormSection } from '@/components/FormSection';
 import { QueryErrorState } from '@/components/QueryErrorState';
 import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
+import { ValueOrigin } from '@/components/ui/ValueOrigin';
 
-import { fieldApplies, PRODUCT_FISCAL_FIELDS, productFiscalCompleteness } from '@/utils/productFiscalCompleteness';
+import {
+  fieldApplies,
+  ownProductType,
+  PRODUCT_FISCAL_FIELDS,
+  productFiscalCompleteness,
+  withGroupType,
+} from '@/utils/productFiscalCompleteness';
 
 import {
   getProductFiscal,
@@ -39,7 +46,11 @@ export function ProductFiscalSummary({ productUuid }: { productUuid: string }) {
     return <QueryErrorState error={query.error} onRetry={() => query.refetch()} isRetrying={query.isFetching} />;
   }
 
-  const fiscal = query.data?.fiscal;
+  // O tipo que vale: o do produto ou o do grupo (decisão do dono de 04/12/2026); a etiqueta diz de onde veio.
+  const group = query.data?.group ?? null;
+  const saved = query.data?.fiscal;
+  const fiscal = saved ? withGroupType(saved, group?.product_type) : undefined;
+  const ownType = saved ? ownProductType(saved.product_type, group?.product_type) : null;
   const loading = query.isLoading || entriesLoading;
   const completeness = fiscal ? productFiscalCompleteness(fiscal, entries) : null;
 
@@ -49,11 +60,20 @@ export function ProductFiscalSummary({ productUuid }: { productUuid: string }) {
     : fiscal.issues_invoice
       ? PRODUCT_FISCAL_FIELDS.filter((field) => fieldApplies(field, fiscal))
       : (['product_type'] as const);
-  const items: DetailItem[] = fields.map((field) => ({
-    itemKey: field,
-    label: fieldLabel(field),
-    value: valueLabel(field, fiscal?.[field], entries),
-  }));
+  const items: DetailItem[] = fields.map((field) => {
+    const value = valueLabel(field, fiscal?.[field], entries);
+    if (field !== 'product_type' || !group?.product_type) return { itemKey: field, label: fieldLabel(field), value };
+    return {
+      itemKey: field,
+      label: fieldLabel(field),
+      value: (
+        <Flex align="center" gap={2} wrap="wrap">
+          {value}
+          {ownType ? <ValueOrigin origin="product" /> : <ValueOrigin origin="group" name={group.description} />}
+        </Flex>
+      ),
+    };
+  });
 
   return (
     <Stack gap={6} data-testid="product-fiscal-summary">

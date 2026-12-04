@@ -29,8 +29,14 @@
 import { type LineCostMode } from './costApportionment';
 import { lineBalance, lineIsFinancial } from './purchaseOrderLines';
 
-/** Premissa (02/12/2026): tolerância de preço da nota sobre o preço da ordem, em %. */
+/** Premissa (02/12/2026): tolerância de preço da nota sobre o preço da ordem, em % ("Vincular nota" sem a flag fiscal). */
 export const PRICE_TOLERANCE_PERCENT = 2;
+
+/**
+ * Nota de entrada por conferência (decisão do dono, 04/12/2026, presunção 9): sem tolerância fixa e sem alçada.
+ * Qualquer preço acima da ordem é divergência que pede decisão; "Aceitar" lança, e a diferença fica registrada.
+ */
+export const ENTRY_PRICE_TOLERANCE_PERCENT = 0;
 
 /** Linha da Ordem como a conferência lê. */
 export interface ReceivingLine {
@@ -270,21 +276,24 @@ export function conferenceReceipt(
 // nota" antigo (`matchInvoice`, que segue valendo sem a flag fiscal), a divergência NÃO é bloqueio duro: é
 // destacada e pede DECISÃO por item (ESP-19, regra 5 e aceite 4):
 //   - "aceitar" — a quantidade acima do saldo entra (a linha fecha e o excedente entra sem baixar a ordem;
-//     premissa PF7-1); o preço acima da tolerância vai para a ALÇADA, como no "Vincular nota" (PR-6);
-//   - "recusar o item" — o item não entra no destino, no valor nem no saldo (premissa PF7-2);
+//     premissa PF7-1, mantida pelo dono em 04/12/2026, presunção 11); o preço acima da ordem entra com o preço da
+//     nota, sem alçada e sem tolerância fixa (decisão do dono, 04/12/2026, presunção 9): a diferença fica registrada
+//     na conferência e no vínculo com a ordem. A nota de entrada nunca vai à alçada;
 //   - "pedir ajuste" — a nota não é confirmada; o documento fica "Com divergência" (rascunho preservado).
-// Linha sem saldo (C-17) e item sem linha na ordem não podem ser aceitos: só recusar ou pedir ajuste (PR-7).
+// "Recusar o item" saiu até o especialista fiscal decidir (decisão do dono, 04/12/2026, presunção 10): quem não quer
+// o item lança a nota e faz a devolução depois.
+// Linha sem saldo (C-17) e item sem linha na ordem não podem ser aceitos: só pedir ajuste (PR-7; PF7-4).
 // Bloqueiam (C-16): documento já lançado, fornecedor diferente do da ordem, ordem cancelada, nota já vinculada à
 // ordem, Operação que exige ordem sem ordem vinculada (ESP-08, aceite 12), item sem produto, divergência sem
-// decisão, ajuste pedido e nota sem item que entre (ESP-19, regras 4, 5 e 10). Preço abaixo além da tolerância
-// só é destacado (premissa de 02/12). O valor da nota é só o que gera financeiro (PR-8: a bonificação fica fora).
+// decisão, ajuste pedido e nota sem item que entre (ESP-19, regras 4, 5 e 10). Preço abaixo da ordem só é
+// destacado. O valor da nota é só o que gera financeiro (PR-8: a bonificação fica fora).
 
-export type EntryDecision = 'accept' | 'reject' | 'adjust';
+export type EntryDecision = 'accept' | 'adjust';
 
-/** O que diverge no item: quantidade acima do saldo, preço acima da tolerância, sem linha, linha sem saldo. */
+/** O que diverge no item: quantidade acima do saldo, preço acima da ordem, sem linha, linha sem saldo. */
 export type EntryDivergence = 'quantity' | 'price' | 'unmatched' | 'noBalance';
 
-export type EntryRowStatus = 'ok' | 'priceBelow' | 'divergent' | 'noOrder' | 'noProduct' | 'rejected';
+export type EntryRowStatus = 'ok' | 'priceBelow' | 'divergent' | 'noOrder' | 'noProduct';
 
 /** Item da nota de entrada (os valores vêm do documento; produto e Operação, da memória ou da escolha). */
 export interface EntryItemInput {
@@ -333,7 +342,10 @@ export interface EntryConferenceRow {
   /** A decisão tomada, quando é uma das possíveis. */
   decision: EntryDecision | null;
   status: EntryRowStatus;
-  /** O item entra no destino e no valor (o recusado não entra). */
+  /**
+   * O item entra no destino e no valor. Sem "Recusar o item" (04/12/2026, presunção 10), todo item entra; o campo
+   * fica para quando o especialista fiscal decidir a recusa parcial (PF7-2).
+   */
   enters: boolean;
   /** Quanto baixa da linha da ordem (nunca passa do saldo). */
   receive: number;
@@ -355,8 +367,6 @@ export interface EntryConference {
   /** O primeiro motivo de bloqueio, na ordem do tipo `EntryBlockReason`. */
   block_reason: EntryBlockReason | null;
   blocked: boolean;
-  /** Preço acima da tolerância aceito em algum item (e nada bloqueia): a nota vai para a alçada. */
-  needs_approval: boolean;
   /** Quanto baixa de cada linha da ordem (por uuid da linha). */
   receive: Record<string, number>;
   /** Valor da nota: os itens que entram e geram financeiro (PR-8). */
@@ -367,8 +377,8 @@ export interface EntryConference {
   undecided: number;
 }
 
-const ACCEPTABLE: EntryDecision[] = ['accept', 'reject', 'adjust'];
-const REFUSABLE: EntryDecision[] = ['reject', 'adjust'];
+const ACCEPTABLE: EntryDecision[] = ['accept', 'adjust'];
+const ADJUST_ONLY: EntryDecision[] = ['adjust'];
 
 function entryRow(
   item: EntryItemInput,
@@ -401,18 +411,15 @@ function entryRow(
   const options: EntryDecision[] = !divergences.length
     ? []
     : divergences.includes('unmatched') || divergences.includes('noBalance')
-      ? REFUSABLE
+      ? ADJUST_ONLY
       : ACCEPTABLE;
   const decision = item.decision && options.includes(item.decision) ? item.decision : null;
-  const enters = decision !== 'reject';
-  const status: EntryRowStatus =
-    decision === 'reject'
-      ? 'rejected'
-      : divergences.length
-        ? 'divergent'
-        : diff !== null && diff < -tolerance
-          ? 'priceBelow'
-          : 'ok';
+  const enters = true;
+  const status: EntryRowStatus = divergences.length
+    ? 'divergent'
+    : diff !== null && diff < -tolerance
+      ? 'priceBelow'
+      : 'ok';
   return {
     key: item.key,
     line,
@@ -429,7 +436,7 @@ function entryRow(
 
 /** Conferência da nota de entrada com a ordem (C-12), item a item, com as decisões. */
 export function conferEntryInvoice(input: EntryConferenceInput): EntryConference {
-  const tolerance = input.tolerance ?? PRICE_TOLERANCE_PERCENT;
+  const tolerance = input.tolerance ?? ENTRY_PRICE_TOLERANCE_PERCENT;
   const order = input.order;
   const byKey = new Map<string, ReceivingLine>();
   (order?.lines ?? [])
@@ -477,7 +484,6 @@ export function conferEntryInvoice(input: EntryConferenceInput): EntryConference
     rows,
     block_reason,
     blocked,
-    needs_approval: !blocked && rows.some((row) => row.decision === 'accept' && row.divergences.includes('price')),
     receive,
     value: round2(value),
     divergent,

@@ -7,7 +7,8 @@
 //
 //   - Parcelas: as parcelas EM ABERTO da ordem, com as mesmas datas e a mesma proporção, ajustadas ao valor da
 //     nota (a última leva a sobra do arredondamento); sem ordem, as duplicatas do documento; sem elas, uma
-//     parcela no vencimento padrão. As parcelas somam o valor da nota.
+//     parcela EM BRANCO (data e valor vazios) para quem confere informar — decisão do dono, 04/12/2026, presunção
+//     18 (saiu a parcela única 30 dias depois da emissão). As parcelas somam o valor da nota.
 //   - Rateio: a soma, por categoria e centro, das partes de cada item que vira custo na compra (ESP-34, regra 3),
 //     com os percentuais da linha da ordem (origem "Do documento") ou dos padrões (sem ordem). O total é o valor
 //     desses itens; o rateio usa a peça única (C-18) e fecha 100% e o valor.
@@ -33,14 +34,24 @@ export interface OrderInstallmentRef extends EntryInstallment {
   status?: 'open' | 'paid';
 }
 
+/** Parcela em branco: data e valor vazios, para quem confere informar (a gravação recusa até preencher). */
+export const blankInstallment = (seq = 1): EntryInstallment => ({ seq, due_date: '', value: 0 });
+
 /**
  * Parcelas da nota a partir das parcelas da ordem: as em aberto, na mesma proporção entre si, fechando `total`.
- * Sem parcela em aberto (ou ordem sem parcelas), uma parcela em `fallbackDue`.
+ * Sem parcela em aberto (ou ordem sem parcelas), uma parcela em `fallbackDue`; com `fallbackDue` nulo (a nota de
+ * entrada, desde 04/12/2026), uma parcela em branco.
  */
-export function inheritInstallments(order: readonly OrderInstallmentRef[], total: number, fallbackDue: string): EntryInstallment[] {
+export function inheritInstallments(
+  order: readonly OrderInstallmentRef[],
+  total: number,
+  fallbackDue: string | null
+): EntryInstallment[] {
   const open = order.filter((item) => item.status !== 'paid' && Number(item.value) > 0);
   const amount = round2(total);
-  if (open.length === 0 || amount <= 0) return [{ seq: 1, due_date: fallbackDue, value: amount }];
+  if (open.length === 0 || amount <= 0) {
+    return fallbackDue === null ? [blankInstallment()] : [{ seq: 1, due_date: fallbackDue, value: amount }];
+  }
   const base = open.reduce((sum, item) => sum + Number(item.value), 0);
   const values = open.map((item) => round2((amount * Number(item.value)) / base));
   const others = round2(values.slice(0, -1).reduce((sum, value) => sum + value, 0));

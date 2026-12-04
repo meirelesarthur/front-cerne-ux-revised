@@ -11,6 +11,7 @@ import {
   filledClassificationFields,
   firstProductFiscalMessage,
   isFuelNcm,
+  ownProductType,
   type ProductFiscalClassification,
   productFiscalCompleteness,
   productFiscalProblemMessages,
@@ -18,6 +19,7 @@ import {
   type ProductFiscalProblemTexts,
   requiredFields,
   stopFiscalUse,
+  withGroupType,
 } from './productFiscalCompleteness';
 
 const SINCE = '2020-01-01';
@@ -187,5 +189,32 @@ describe('uso fiscal, modelo e cópia', () => {
     const source = soy({ ncm: '2710.19.21', anp_code: '820101034' });
     expect(copyFiscalClassification(source)).toEqual(source);
     expect(classificationChanges({ ...EMPTY_PRODUCT_FISCAL }, source).length).toBeGreaterThan(0);
+  });
+
+  it('copiar para um produto mantém o tipo dele (o tipo vem do grupo de cada produto; 04/12/2026)', () => {
+    const source = soy({ product_type: 'producao_propria' });
+    const target = { ...EMPTY_PRODUCT_FISCAL, product_type: 'insumo' as const };
+    expect(copyFiscalClassification(source, target)).toEqual({ ...source, product_type: 'insumo' });
+  });
+});
+
+describe('tipo de produto vindo do grupo (decisão do dono de 04/12/2026)', () => {
+  it('sem tipo próprio, vale o do grupo; com tipo próprio, vale o do produto', () => {
+    expect(withGroupType({ ...EMPTY_PRODUCT_FISCAL }, 'insumo').product_type).toBe('insumo');
+    expect(withGroupType({ ...EMPTY_PRODUCT_FISCAL, product_type: 'uso_consumo' }, 'insumo').product_type).toBe('uso_consumo');
+    expect(withGroupType({ ...EMPTY_PRODUCT_FISCAL }, null).product_type).toBeNull();
+  });
+
+  it('o produto só guarda o tipo quando é diferente do grupo', () => {
+    expect(ownProductType('insumo', 'insumo')).toBeNull();
+    expect(ownProductType('uso_consumo', 'insumo')).toBe('uso_consumo');
+    expect(ownProductType('uso_consumo', null)).toBe('uso_consumo');
+    expect(ownProductType(null, 'insumo')).toBeNull();
+  });
+
+  it('a completude olha o tipo que vale: com o do grupo, o tipo não falta', () => {
+    const issuing = soy({ product_type: null });
+    expect(productFiscalCompleteness(issuing, ENTRIES).missing).toContain('product_type');
+    expect(productFiscalCompleteness(withGroupType(issuing, 'producao_propria'), ENTRIES).missing).not.toContain('product_type');
   });
 });

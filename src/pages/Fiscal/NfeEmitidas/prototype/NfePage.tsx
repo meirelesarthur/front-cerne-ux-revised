@@ -248,7 +248,9 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   const canWrite = isNew ? can('nfe_create') : can('nfe_edit');
   const editable = statusEditable && canWrite;
   const canOverride = can('natop_edit');
-  const canEvents = can('issue_edit');
+  // Decisão do dono, 04/12/2026 (presunção 14): cancelar e carta de correção também para a Faturista — quem emite
+  // (`nfe_edit`, da tarefa "Emitir, corrigir e cancelar notas"). A inutilização segue com `issue_edit` (PF6-1).
+  const canEvents = can('nfe_edit');
   const canCompleteProduct = can('products_edit');
   const canDuplicate = can('nfe_create');
   // Devolução a partir do documento (onda F8, premissa PF8-1): quem emite NF-e devolve.

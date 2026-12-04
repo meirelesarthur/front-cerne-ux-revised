@@ -19,7 +19,13 @@ export type FiscalValueOrigin = 'package' | 'operation' | 'product' | 'exception
  */
 export type ApportionmentValueOrigin = 'service' | 'provider' | 'category' | 'adjusted';
 
-export type ValueOriginKind = FiscalValueOrigin | ApportionmentValueOrigin;
+/**
+ * C-01 nos cadastros (04/12/2026, premissa PG-1): o tipo de produto fiscal vem do Grupo de produto (decisão do dono);
+ * "Do grupo" diz que o produto segue o grupo. Fora da lista da ESP-01, regra 5, como as do rateio.
+ */
+export type RegistrationValueOrigin = 'group';
+
+export type ValueOriginKind = FiscalValueOrigin | ApportionmentValueOrigin | RegistrationValueOrigin;
 
 export const VALUE_ORIGINS: readonly FiscalValueOrigin[] = ['package', 'operation', 'product', 'exception', 'document', 'changed'];
 

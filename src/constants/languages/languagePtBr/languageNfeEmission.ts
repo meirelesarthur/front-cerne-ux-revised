@@ -193,6 +193,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
     createsReceivable: 'Ao autorizar, cria o título a receber.',
     noReceivable: 'Não cria título a receber.',
     stock: 'Baixa o estoque ao autorizar.',
+    stockWithThirdParty: 'Passa para o estoque com terceiro ao autorizar, sem sair do patrimônio.',
     noStock: 'Não movimenta estoque.',
     changeTitle: 'Alterar "Gerar financeiro"',
     changeDescriptionOn:
@@ -338,7 +339,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
     },
     protocol: 'Protocolo {protocol}',
     correctionNumber: 'Carta de correção {sequence}',
-    noPermission: 'Peça ao responsável fiscal: só ele cancela, corrige e inutiliza.',
+    noPermission: 'Cancelar e corrigir a nota são de quem emite notas.',
     cancel: {
       title: 'Cancelar a NF-e',
       description: 'Cancelar tira a validade fiscal da nota. O número não volta a ser usado.',

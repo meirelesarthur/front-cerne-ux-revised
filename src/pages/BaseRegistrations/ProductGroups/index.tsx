@@ -40,6 +40,8 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { TableProvider } from '@/contexts/TableContext';
 
 import { useCustomGridQuery } from '@/hooks/useCustomGridQuery';
@@ -190,6 +192,21 @@ export default function ProductGroupsList() {
         ),
         meta: { ...styleColumTable.sm, gridLabel: text.list.table.active },
       }),
+      // Protótipo fiscal (04/12/2026; não portar até a API ter o campo): tipo de produto fiscal do grupo.
+      ...(FISCAL_PROTOTYPE
+        ? [
+            columnHelper.display({
+              id: 'product_type',
+              header: text.fiscal.productType,
+              meta: { gridLabel: text.fiscal.productType },
+              cell: ({ row }) => (
+                <Text lineClamp="1">
+                  {row.original.product_type ? languageGB.fiscalOperations.options.productType[row.original.product_type] : '—'}
+                </Text>
+              ),
+            }),
+          ]
+        : []),
       columnHelper.display({
         id: 'acoes',
         header: '',
@@ -226,7 +243,7 @@ export default function ProductGroupsList() {
         },
       }),
     ],
-    [navigate, isDeleting, text, canEdit, canDelete, languageGB.defaltStrings.actions]
+    [navigate, isDeleting, text, canEdit, canDelete, languageGB.defaltStrings.actions, languageGB.fiscalOperations]
   );
 
   const gridSettings = useGridSettings<ProductGroupListItem>({

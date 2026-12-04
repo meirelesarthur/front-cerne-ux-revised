@@ -59,6 +59,8 @@ export interface ModuleProductFiscal {
       applyTemplate: string;
       copyFrom: string;
       clear: string;
+      /** Volta a seguir o tipo do grupo do produto (decisão do dono de 04/12/2026). */
+      useGroupType: string;
     };
     operations: {
       chooseType: string;
@@ -155,6 +157,8 @@ export interface ModuleProductFiscal {
   values: {
     yes: string;
     no: string;
+    /** Tipo que vem do grupo, no histórico: "{type} (do grupo)" (decisão do dono de 04/12/2026). */
+    fromGroup: string;
   };
   /** Recusas (a tela e o simulador usam as mesmas frases). */
   errors: {

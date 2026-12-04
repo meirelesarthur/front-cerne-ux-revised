@@ -195,6 +195,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
     createsReceivable: 'When authorized, it creates the receivable.',
     noReceivable: 'Does not create a receivable.',
     stock: 'Reduces stock when authorized.',
+    stockWithThirdParty: 'Moves to stock held by a third party when authorized, without leaving the farm assets.',
     noStock: 'Does not move stock.',
     changeTitle: 'Change "Create receivable"',
     changeDescriptionOn:
@@ -338,7 +339,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
     },
     protocol: 'Protocol {protocol}',
     correctionNumber: 'Correction letter {sequence}',
-    noPermission: 'Ask the tax manager: only they cancel, correct and void.',
+    noPermission: 'Canceling and correcting the invoice are for whoever issues invoices.',
     cancel: {
       title: 'Cancel the NF-e',
       description:

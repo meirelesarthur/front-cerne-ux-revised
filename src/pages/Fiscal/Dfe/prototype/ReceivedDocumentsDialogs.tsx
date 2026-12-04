@@ -2,7 +2,8 @@
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F7a, 03/12/2026; não portar enquanto a API não existir) — diálogos da lista de
 // documentos recebidos (T-12, ESP-18): manifestar (um ou em lote, até 20; justificativa no desconhecimento e na
-// operação não realizada, com os limites de hoje), ignorar com motivo, salvar o filtro da pessoa e enviar o XML.
+// operação não realizada, com os limites de hoje), salvar o filtro da pessoa e enviar o XML. "Ignorar" saiu em
+// 04/12/2026 (decisão do dono, presunção 13).
 // As recusas são as mesmas do simulador (mesma frase); a explicação de cada manifestação fica na dica.
 // -----------------------------------------------------------------------------
 
@@ -25,7 +26,6 @@ import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 
 import {
   type EntryAuthor,
-  ignoreDocument,
   MANIFEST_EVENTS,
   MANIFEST_NEEDS_REASON,
   MANIFEST_REASON_MAX,
@@ -163,81 +163,6 @@ export function ManifestDialog({
           </Text>
         )}
       </Stack>
-    </CustomDialog>
-  );
-}
-
-// ---- ignorar -----------------------------------------------------------------------------------------------------
-
-export function IgnoreDialog({
-  row,
-  onClose,
-  onDone,
-  author,
-}: {
-  row: ReceivedDocumentRow | null;
-  onClose: () => void;
-  onDone: () => void | Promise<void>;
-  author: EntryAuthor;
-}) {
-  const { languageGB } = useLanguage();
-  const text = languageGB.receivedDocuments;
-  const I = text.ignore;
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const [sending, setSending] = useState(false);
-
-  useEffect(() => {
-    setReason('');
-    setError(undefined);
-  }, [row?.uuid]);
-
-  const confirm = async () => {
-    if (!row) return;
-    if (!reason.trim()) {
-      setError(I.errors.reason);
-      return;
-    }
-    setSending(true);
-    try {
-      await ignoreDocument(row.uuid, reason.trim(), author);
-      toaster.success({ title: I.done });
-      await onDone();
-      onClose();
-    } catch (err) {
-      setError(extractApiErrorMessage(err) ?? undefined);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return (
-    <CustomDialog
-      isOpen={!!row}
-      onClose={onClose}
-      title={I.title}
-      subtitle={row ? `${documentLabel(row, text)} · ${row.supplier.name}` : undefined}
-      size="md"
-      footer={
-        <>
-          <Button title={text.manifest.cancel} variant="secondary" type="button" onClick={onClose} />
-          <Button title={I.confirm} variant="solid_danger" type="button" onClick={() => void confirm()} loading={sending} />
-        </>
-      }
-    >
-      <Textarea
-        name="ignore.reason"
-        label={I.reasonLabel}
-        placeholder={I.reasonPlaceholder}
-        isRequired
-        maxLength={255}
-        value={reason}
-        onChange={(e) => {
-          setReason(e.target.value);
-          setError(undefined);
-        }}
-        error={error}
-      />
     </CustomDialog>
   );
 }

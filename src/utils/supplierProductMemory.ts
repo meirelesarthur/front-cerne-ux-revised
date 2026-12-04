@@ -7,7 +7,8 @@
 //     vem preenchido na próxima nota; senão, o usuário escolhe (ou cadastra) uma vez e o sistema memoriza.
 //   - A memória guarda também a Operação escolhida para o item (premissa PF7-6), que vira a sugestão da próxima.
 //   - Corrigir uma associação errada é permitido e fica registrado (antes e depois, quem e quando).
-//   - A semelhança de descrição só SUGERE (nunca preenche sozinha): `suggestByDescription`.
+//   - Sem memória, a descrição com 90% ou mais de semelhança PREENCHE o produto, como o Cerne de hoje (API-13;
+//     decisão do dono, 04/12/2026, presunção 23); abaixo disso, o usuário escolhe: `suggestByDescription`.
 // -----------------------------------------------------------------------------
 
 export interface MemoryProductRef {
@@ -121,17 +122,20 @@ export function descriptionSimilarity(description: string, productName: string):
   return Math.round((common / target.size) * 100) / 100;
 }
 
-/** Limite da sugestão por descrição (premissa PF7-5). */
-export const DESCRIPTION_SUGGESTION_MIN = 0.6;
+/**
+ * Semelhança mínima para a descrição preencher o produto: 90%, como o Cerne de hoje (API-13; decisão do dono,
+ * 04/12/2026, presunção 23). Substitui a sugestão a partir de 60% (PF7-5).
+ */
+export const DESCRIPTION_MATCH_MIN = 0.9;
 
 /**
- * Sugestão pela descrição do XML: o produto mais parecido, a partir do limite. Só sugere; a tela mostra a
- * sugestão e o usuário confirma (ESP-19, regra 2: a semelhança não decide sozinha).
+ * Produto pela descrição do XML: o mais parecido, a partir do limite (90%). A tela preenche o produto com ele, com a
+ * etiqueta de origem; abaixo do limite, nenhum (o usuário escolhe). A memória do fornecedor vem antes.
  */
 export function suggestByDescription<T extends MemoryProductRef>(
   description: string,
   products: readonly T[],
-  min = DESCRIPTION_SUGGESTION_MIN
+  min = DESCRIPTION_MATCH_MIN
 ): { product: T; score: number } | null {
   let best: { product: T; score: number } | null = null;
   products.forEach((product) => {

@@ -28,6 +28,7 @@ import {
   type ProductFiscalClassification,
   productFiscalProblemMessages,
   productFiscalProblems,
+  withGroupType,
 } from '@/utils/productFiscalCompleteness';
 
 import {
@@ -103,13 +104,17 @@ export function NfeProductPanel({
       setFiscal(fiscalQuery.data.fiscal);
   }, [product, fiscalQuery.data]);
 
+  // O tipo de produto vem do grupo do produto (decisão do dono de 04/12/2026); a conferência olha o tipo que vale.
+  const group = fiscalQuery.data?.group ?? null;
+
   const save = () => {
     if (!fiscal) return;
-    const problems = productFiscalProblems(fiscal, entries);
+    const effective = withGroupType(fiscal, group?.product_type);
+    const problems = productFiscalProblems(effective, entries);
     if (hasProductFiscalProblems(problems)) {
       setErrors(
         productFiscalProblemMessages(
-          fiscal,
+          effective,
           problems,
           productFiscalProblemTexts(fiscalText, languageGB.fiscalKit),
           entries
@@ -194,6 +199,8 @@ export function NfeProductPanel({
             <fieldset disabled={!canEdit} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
               <ProductFiscalStep
                 value={fiscal}
+                groupType={group?.product_type ?? null}
+                groupName={group?.description ?? null}
                 onChange={(next) => {
                   setFiscal(next);
                   if (Object.keys(errors).length) setErrors({});

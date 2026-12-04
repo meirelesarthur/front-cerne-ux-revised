@@ -20,8 +20,12 @@ export type OperationItemKind = 'produto' | 'servico' | 'ambos';
 /** "Uso da compra" (02/12/2026; era "Finalidade"). Só nos tipos de entrada de compra; sem "Outros". */
 export type PurchaseUse = 'consumo' | 'insumo' | 'revenda' | 'imobilizado' | 'servico' | 'frete' | 'bonificacao';
 
-/** Tipos de produto fiscal (ESP-03, lista fixa, sem "Outros"). */
-export type FiscalProductType = 'insumo' | 'producao_propria' | 'revenda' | 'uso_consumo' | 'imobilizado' | 'servico';
+/**
+ * Tipos de produto fiscal (ESP-03, lista fixa, sem "Outros"). ~~"Mercadoria para revenda"~~ saiu (decisão do dono,
+ * 04/12/2026, presunção 5): quem diz que é revenda é a Operação ("Compra para revenda", "Venda de mercadoria"), que
+ * aceita insumo e uso e consumo; o "Uso da compra" Revenda continua.
+ */
+export type FiscalProductType = 'insumo' | 'producao_propria' | 'uso_consumo' | 'imobilizado' | 'servico';
 
 export const OPERATION_DIRECTIONS: OperationDirection[] = ['entrada', 'saida'];
 export const OPERATION_ITEM_KINDS: OperationItemKind[] = ['produto', 'servico', 'ambos'];
@@ -29,7 +33,6 @@ export const PURCHASE_USES: PurchaseUse[] = ['consumo', 'insumo', 'revenda', 'im
 export const FISCAL_PRODUCT_TYPES: FiscalProductType[] = [
   'insumo',
   'producao_propria',
-  'revenda',
   'uso_consumo',
   'imobilizado',
   'servico',
@@ -52,11 +55,24 @@ export interface OperationTypeRule extends OperationTypeEffects {
   purchase_use: PurchaseUse | null;
   /** Tipos de produto fiscal aceitos (ESP-03, regra 4). */
   accepted_product_types: FiscalProductType[];
+  /**
+   * Estoque com terceiro (decisão do dono, 04/12/2026, presunção 3, seguindo o ERP): a remessa (armazém geral,
+   * parceria rural) passa a produção para o estoque com terceiro sem tirá-la do patrimônio da fazenda; o retorno a
+   * devolve ao estoque da fazenda. Só vale com "Movimenta estoque". Ausente = estoque da fazenda.
+   */
+  stock_with_third_party?: boolean;
 }
 
 /** Efeitos ligados, na ordem fixa. */
 export function activeEffects(effects: OperationTypeEffects): OperationEffectKey[] {
   return OPERATION_EFFECT_KEYS.filter((key) => effects[key]);
+}
+
+/** O tipo movimenta o estoque com terceiro (remessa ou retorno; não baixa o patrimônio)? */
+export function movesStockWithThirdParty(
+  rule: Pick<OperationTypeRule, 'moves_stock' | 'stock_with_third_party'>
+): boolean {
+  return rule.moves_stock && !!rule.stock_with_third_party;
 }
 
 /** Chave do texto i18n (`options.effects.*`) de cada efeito. */

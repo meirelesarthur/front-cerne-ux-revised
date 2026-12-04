@@ -49,7 +49,7 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-ope': 'A antiga natureza de operação: o nome na ordem de compra e nas notas; a regra vem do tipo.',
   'cad-fis-tpo': 'O que cada tipo de operação faz e que produtos aceita.',
   'cad-fis-inf': 'Textos padrão que saem nas notas fiscais.',
-  'cad-fis-exc': 'Exceções de tributação por produto, Operação e UF, que valem na nota.',
+  'cad-fis-exc': 'Exceções de tributação por produto, Operação e UF.',
   'cad-fis-msg': 'Textos da nota por Operação, UF e produto.',
   'cad-fis-pla': 'Plano de contas contábil da empresa.',
   // Cadastros Base › Agrícolas

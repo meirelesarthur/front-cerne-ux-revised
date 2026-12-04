@@ -4,7 +4,8 @@
 // "Histórico" da NF-e (T-11, ESP-17 regras 1, 2 e 5; ESP-04 aceite 1):
 //   - eventos da nota (autorização, cancelamento, cartas de correção) com o protocolo, o texto e o comprovante a
 //     um clique; o código da SEFAZ fica no comprovante; DANFE e XML da nota autorizada;
-//   - cancelar e carta de correção só para o responsável fiscal (`issue_edit`, premissa PF6-1);
+//   - cancelar e carta de correção para quem emite (`nfe_edit`: Faturista e Responsável fiscal; decisão do dono,
+//     04/12/2026, presunção 14); quem só consulta vê a ajuda;
 //   - histórico: quem fez o quê e quando (criação, gravações, valores alterados com o motivo, transmissões,
 //     respostas da SEFAZ e eventos).
 // -----------------------------------------------------------------------------

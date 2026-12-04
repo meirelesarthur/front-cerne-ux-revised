@@ -26,7 +26,7 @@
 //   008 Transportes Rio Grande, NFS-e 1185: frete de insumos dentro do município, despesa direta (sem ordem);
 //   009 TratorMaq, NFS-e 418: os dois serviços da 0024 (a ordem só aparece depois de aprovada a Cotação);
 //   010 AgroNutri, NF-e 77501: adjuvante 10 + 2 de bonificação (CFOP 5910) → 0030 (Q-27, PR-7, PR-8);
-//   011 Sementes Brasil Central, NF-e 11873: ignorada com motivo.
+//   011 Sementes Brasil Central, NF-e 11873: a lançar (até 04/12/2026 era ignorada; presunção 13 tirou "Ignorar").
 // 04/12/2026 (decisões do dono): o CT-e recebido não entra nesta lista (fica em Gestão Fiscal › CT-e › Manifestar CTe);
 // cada documento traz o emissor da fazenda que o recebeu (destinatário), e a lista filtra por ele. A Santa Rita tem
 // dois emissores (Joaquim e Pedro Ferreira Lima): 005, 008 e 011 são do Pedro; as da Boa Vista, da Boa Vista Grãos.
@@ -54,7 +54,7 @@
 //   POST /manifest        manifestação em lote (até 20; só NF-e; justificativa em desconhecimento e não realizada)
 //   POST /upload          XML enviado na tela (NF-e ou NFS-e; CT-e é recusado com o caminho da Manifestar CTe)
 //   GET  /options         Operações de entrada, produtos e armazéns da nota de entrada
-//   GET  /:uuid · GET /:uuid/xml · POST /:uuid/ignore · POST /:uuid/restore
+//   GET  /:uuid · GET /:uuid/xml   (sem "ignorar" nem "voltar para a fila" desde 04/12/2026, presunção 13)
 //   POST /:uuid/shares    rateio dos padrões para os itens sem linha de ordem
 //   POST /:uuid/draft     rascunho · POST /:uuid/confirm   confirma a entrada (confere de novo; recusa com a frase)
 // -----------------------------------------------------------------------------
@@ -70,6 +70,7 @@ import {
   apportionmentLinesToRows,
   entryCheck,
   entryProblemText,
+  findProduct,
   initialEntryDraft,
   type EntryProblemTexts,
   memoryHit,
@@ -99,6 +100,7 @@ import type {
   EntryDocItem,
   EntryDocumentDetail,
   EntryDraft,
+  EntryDraftItem,
   EntryHistoryEntry,
   EntryLaunchRecord,
   EntryMemoryHit,
@@ -136,6 +138,7 @@ import {
   registerPendingShipments,
   resetFutureDeliveryDemo,
 } from './futureDeliveryDemo';
+import { demoHarvests } from './nfeDemo';
 import {
   type DemoReceivingIssuer,
   demoIssuerVisible,
@@ -270,6 +273,8 @@ function entryOptions(): EntryOptions {
     operations,
     products: [...catalog, ...created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
     warehouses: WAREHOUSES,
+    // Presunção 16 (04/12/2026): a safra da entrega futura é escolhida, entre as mesmas da NF-e.
+    harvests: demoHarvests(),
   };
 }
 
@@ -345,7 +350,6 @@ interface DemoReceivedDocument {
   manifest: ManifestState | null;
   items: EntryDocItem[];
   duplicates: EntryInstallment[];
-  ignored: { at: string; by: string; reason: string } | null;
   draft: EntryDraft | null;
   launch_record: EntryLaunchRecord | null;
   band_rejected_at: string | null;
@@ -436,7 +440,6 @@ function seedDocument(input: SeedInput): DemoReceivedDocument {
     manifest: input.manifest,
     items: input.items,
     duplicates: (input.duplicates ?? []).map((row, index) => ({ seq: index + 1, due_date: row.due_date, value: row.value })),
-    ignored: null,
     draft: null,
     launch_record: null,
     band_rejected_at: null,
@@ -761,14 +764,8 @@ function initialDocuments(): DemoReceivedDocument[] {
     { kind: 'linked', at: '2026-11-25T10:12:00', by: 'Helena Prado', params: { code: '0012' } },
     { kind: 'memory_learned', at: '2026-11-25T10:12:00', by: 'Helena Prado', params: { code: 'AN-NPK200520', product: 'NPK 20-05-20' } }
   );
-  // 011: ignorada com motivo.
-  const ignored = docs[10];
-  ignored.ignored = {
-    at: '2026-11-28T09:10:00',
-    by: 'Helena Prado',
-    reason: 'Nota emitida para a fazenda errada; o fornecedor vai cancelar e emitir de novo.',
-  };
-  ignored.history.push({ kind: 'ignored', at: '2026-11-28T09:10:00', by: 'Helena Prado', params: { reason: ignored.ignored.reason } });
+  // 011: até 04/12/2026 vinha ignorada; desde a decisão do dono (presunção 13) não há "Ignorar" e ela fica na fila a
+  // lançar, como todo documento.
   return docs;
 }
 
@@ -912,7 +909,6 @@ function baseDetail(doc: DemoReceivedDocument): Omit<EntryDocumentDetail, 'launc
       duplicates: doc.duplicates.map((row) => ({ ...row })),
     },
     launch_record: doc.launch_record,
-    ignored: doc.ignored,
     band_rejected_at: doc.band_rejected_at,
     memory: memoryHits,
     orders,
@@ -930,7 +926,6 @@ function baseDetail(doc: DemoReceivedDocument): Omit<EntryDocumentDetail, 'launc
 const HARD_DIVERGENCE = new Set(['supplier', 'orderCancelled', 'duplicate', 'orderRequired']);
 
 function launchStateOf(doc: DemoReceivedDocument, base: Omit<EntryDocumentDetail, 'launch'>, options: EntryOptions): LaunchState {
-  if (doc.ignored) return 'ignored';
   const link = demoEntryLinkState(doc.uuid);
   if (link?.state === 'linked') return 'linked';
   if (link?.state === 'awaiting_approval') return 'awaitingApproval';
@@ -973,8 +968,25 @@ function seedLaunchSnapshot(doc: DemoReceivedDocument, options: EntryOptions): v
   record.orders = [before];
   if (record.draft.items.length === 0) {
     const base = baseDetail(doc);
-    record.draft = initialEntryDraft({ ...base, orders: [before], launch: 'linked' }, options, before.uuid);
+    const draft = initialEntryDraft({ ...base, orders: [before], launch: 'linked' }, options, before.uuid);
+    // O armazém começa vazio na conferência (04/12/2026, presunção 20); na nota que já nasce lançada, fica o que
+    // quem lançou escolheu: o armazém do tipo do produto na fazenda da nota.
+    record.draft = { ...draft, items: draft.items.map((item) => ({ ...item, ...seedWarehouse(doc, item, options) })) };
   }
+}
+
+/** Armazém escolhido nas notas da semente que já nascem lançadas (o do tipo do produto na fazenda da nota). */
+function seedWarehouse(
+  doc: DemoReceivedDocument,
+  item: EntryDraftItem,
+  options: EntryOptions
+): Pick<EntryDraftItem, 'warehouse_uuid' | 'warehouse_origin'> {
+  const product = findProduct(options.products, item.product);
+  const warehouse =
+    product?.warehouse && product.warehouse_kind && doc.farm
+      ? options.warehouses.find((candidate) => candidate.farm_uuid === doc.farm?.uuid && candidate.kind === product.warehouse_kind)
+      : undefined;
+  return warehouse ? { warehouse_uuid: warehouse.uuid, warehouse_origin: 'changed' } : { warehouse_uuid: null, warehouse_origin: null };
 }
 
 function detailOf(doc: DemoReceivedDocument, options: EntryOptions = entryOptions()): EntryDocumentDetail {
@@ -990,7 +1002,7 @@ function rowOf(doc: DemoReceivedDocument, options: EntryOptions): ReceivedDocume
   let order: ReceivedDocumentRow['order'] = null;
   if (link) order = { uuid: link.order.uuid, code: link.order.code, relation: link.state === 'linked' ? 'linked' : 'awaiting' };
   else if (doc.launch_record?.order) order = { ...doc.launch_record.order, relation: 'linked' };
-  else if (!doc.ignored) {
+  else {
     const uuid = doc.draft ? doc.draft.order_uuid : detail.suggested_order_uuid;
     const found = uuid ? detail.orders.find((candidate) => candidate.uuid === uuid) : undefined;
     if (found) order = { uuid: found.uuid, code: found.code, relation: 'suggested' };
@@ -1026,7 +1038,6 @@ const UF_BY_IBGE: Record<string, string> = { '17': 'TO', '31': 'MG', '51': 'MT',
 
 /** Situação da nota para a devolução: lançada (ou vinculada) e não cancelada. */
 function entryReturnState(doc: DemoReceivedDocument): ReturnSourceState {
-  if (doc.ignored) return 'notLaunched';
   const link = demoEntryLinkState(doc.uuid);
   if (link?.state === 'linked') return 'active';
   return doc.launch_record && doc.launch_record.state !== 'awaiting_approval' ? 'active' : 'notLaunched';
@@ -1102,7 +1113,7 @@ export function demoEntryReturnPartners(): { uuid: string; name: string; documen
 function pendingShipments(): PendingShipment[] {
   const options = entryOptions();
   return documents.flatMap((doc) => {
-    if (doc.ignored || doc.launch_record) return [];
+    if (doc.launch_record) return [];
     const base = baseDetail(doc);
     const draft = doc.draft ?? initialEntryDraft({ ...base, launch: 'toLaunch' }, options);
     const check = entryCheck({
@@ -1296,7 +1307,7 @@ const numberOf = (value: string | null) => {
 };
 
 /** Leitura mínima do XML enviado (NF-e ou NFS-e); `null` quando não é nenhum deles. O CT-e é recusado antes, na rota de envio. */
-function parseXml(xml: string): Omit<DemoReceivedDocument, 'uuid' | 'history' | 'ignored' | 'draft' | 'launch_record' | 'band_rejected_at' | 'payable'> | null {
+function parseXml(xml: string): Omit<DemoReceivedDocument, 'uuid' | 'history' | 'draft' | 'launch_record' | 'band_rejected_at' | 'payable'> | null {
   const providerByDocument = (digits: string): ReceivedSupplier | null => {
     const found = demoEntryProviders().find((provider) => provider.document.replace(/\D/g, '') === digits);
     return found ? { uuid: found.uuid, name: found.name, document: found.document } : null;
@@ -1399,7 +1410,6 @@ function defaultShares(
 function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, at: string = nowIso()): MockResult {
   const options = entryOptions();
   const detail = detailOf(doc, options);
-  if (detail.launch === 'ignored') return refuse(PT.entry.errors.notEditable);
   const launched = detail.launch === 'launched' || detail.launch === 'linked' || detail.launch === 'awaitingApproval';
   const shares = defaultShares(
     doc,
@@ -1483,9 +1493,10 @@ function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, 
   doc.band_rejected_at = null;
   doc.payable = payableBase;
   doc.history.push({ kind: 'launched', at, by, params: {} });
-  if (orderRef) doc.history.push({ kind: state === 'linked' ? 'linked' : 'approval', at, by, params: { code: orderRef.code } });
-  // Onda F7b (ESP-19, aceite 6): lançada ou vinculada, o título nasce agora; na alçada, quando aprovada.
-  if (state !== 'awaiting_approval') createDocumentPayable(doc, orderRef, by, at);
+  if (orderRef) doc.history.push({ kind: 'linked', at, by, params: { code: orderRef.code } });
+  // Onda F7b (ESP-19, aceite 6): lançada ou vinculada, o título nasce agora. Desde 04/12/2026 (presunção 9), a nota
+  // de entrada nunca vai à alçada: o preço acima da ordem aceito fica registrado no vínculo com a Ordem.
+  createDocumentPayable(doc, orderRef, by, at);
 
   // Onda F8 (ESP-20, regra 1): a entrega futura abre o saldo a receber (o estoque entra com as remessas).
   if (check.future_items.length > 0) {
@@ -1495,6 +1506,8 @@ function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, 
       supplier: { ...doc.supplier },
       farm: doc.farm ? { ...doc.farm } : null,
       issued_at: doc.issued_at,
+      // Presunção 16 (04/12/2026): a safra escolhida na nota; não é mais calculada pela data de emissão.
+      harvest: draft.harvest ?? null,
       value: round2(check.future_items.reduce((sum, item) => sum + item.value, 0)),
       items: check.future_items.map((item) => ({
         key: item.key,
@@ -1645,7 +1658,6 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
       const doc: DemoReceivedDocument = {
         ...parsed,
         uuid: uuidOfDoc(uploadCounter),
-        ignored: null,
         draft: null,
         launch_record: null,
         band_rejected_at: null,
@@ -1669,36 +1681,6 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
       if (!doc) return notFound();
       const name = `${doc.kind.toUpperCase()}-${doc.access_key ?? `${doc.supplier.document.replace(/\D/g, '')}-${doc.number}`}.xml`;
       return { body: { file_name: name, xml: documentXml(doc) } };
-    },
-  },
-  {
-    method: 'post',
-    pattern: route('\\/([^/]+)\\/ignore'),
-    handler: ({ match, body }) => {
-      const doc = findDocument(match[1]);
-      if (!doc) return notFound();
-      const input = parseBody(body);
-      const reason = String(input.reason ?? '').trim();
-      if (!reason) return refuse(PT.ignore.errors.reason);
-      const detail = detailOf(doc);
-      if (!isPendingLaunch(detail.launch)) return refuse(PT.ignore.errors.launched);
-      const at = nowIso();
-      const by = authorOf(input);
-      doc.ignored = { at, by, reason };
-      doc.history.push({ kind: 'ignored', at, by, params: { reason } });
-      return { body: null };
-    },
-  },
-  {
-    method: 'post',
-    pattern: route('\\/([^/]+)\\/restore'),
-    handler: ({ match, body }) => {
-      const doc = findDocument(match[1]);
-      if (!doc) return notFound();
-      if (!doc.ignored) return { body: null };
-      doc.ignored = null;
-      doc.history.push({ kind: 'restored', at: nowIso(), by: authorOf(parseBody(body)), params: {} });
-      return { body: null };
     },
   },
   {
@@ -1762,20 +1744,27 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
 // ---- onda F8: as notas lançadas da semente passam pela confirmação da tela -------------------------------------
 
 /** Lança a nota da semente pela mesma confirmação da tela, sem ordem, na data e com a pessoa da semente. */
-function seedLaunch(uuid: string, at: string): void {
+function seedLaunch(uuid: string, at: string, harvest: string | null = null): void {
   const doc = findDocument(uuid);
   if (!doc) return;
   const options = entryOptions();
   const base = baseDetail(doc);
   const detail = { ...base, launch: 'toLaunch' as const };
-  const draft = withOrder(initialEntryDraft(detail, options), detail, options, null);
+  const initial = withOrder(initialEntryDraft(detail, options), detail, options, null);
+  // O armazém começa vazio (04/12/2026, presunção 20): a semente escolhe o do tipo do produto, como a pessoa faria.
+  // A safra da entrega futura também é escolhida (presunção 16).
+  const draft = {
+    ...initial,
+    harvest,
+    items: initial.items.map((item) => ({ ...item, ...seedWarehouse(doc, item, options) })),
+  };
   confirmEntry(doc, draft, 'Helena Prado', at);
 }
 
 function seedF8Launches(): void {
   // Ordem de lançamento: a entrega futura antes da remessa dela.
-  seedLaunch(uuidOfDoc(19), '2026-06-22T09:40:00');
-  seedLaunch(uuidOfDoc(13), '2026-10-06T10:15:00');
+  seedLaunch(uuidOfDoc(19), '2026-06-22T09:40:00', 'Safra 2025/2026');
+  seedLaunch(uuidOfDoc(13), '2026-10-06T10:15:00', 'Safra 2026/2027');
   seedLaunch(uuidOfDoc(14), '2026-11-11T08:50:00');
   seedLaunch(uuidOfDoc(12), '2026-11-19T14:20:00');
 }

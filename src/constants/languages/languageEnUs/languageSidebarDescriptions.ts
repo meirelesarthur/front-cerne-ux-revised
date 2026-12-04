@@ -48,7 +48,7 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-ope': 'Formerly the operation nature: the name on purchase orders and invoices; the rule comes from the type.',
   'cad-fis-tpo': 'What each operation type does and which products it accepts.',
   'cad-fis-inf': 'Standard texts printed on invoices.',
-  'cad-fis-exc': 'Tax exceptions by product, Operation and state that apply on the invoice.',
+  'cad-fis-exc': 'Tax exceptions by product, Operation and state.',
   'cad-fis-msg': 'Invoice texts by Operation, state and product.',
   'cad-fis-pla': 'Company chart of accounts.',
   // Base Registrations › Agricultural

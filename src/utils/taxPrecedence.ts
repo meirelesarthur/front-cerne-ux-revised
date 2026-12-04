@@ -3,10 +3,11 @@
 // Regras PURAS da ordem da tributação (ESP-08, regras 3 a 5 e aceites 4 e 5; ESP-10, regras 2 e 5; D-02
 // alternativa a, Q-01; D-03 alternativa A). Onda F5 da fila fiscal (03/12/2026). Portável.
 //
-// Ordem única, campo a campo (premissa PF5-1):
-//   1. a exceção fiscal ativa que vale para o item (Regras Fiscais), nos campos que ela define → "Da exceção";
-//   2. a regra da Operação para a UF do emissor → "Da Operação · UF";
-//   3. o produto → "Do produto".
+// Ordem única, campo a campo (decisão do dono, 04/12/2026, presunção 6: segue a D-02 e o ERP; substitui a PF5-1):
+//   1. a regra da Operação para a UF do emissor → "Da Operação · UF";
+//   2. na falta dela, o produto no emissor → "Do produto".
+// A exceção fiscal (Regras Fiscais) não entra na ordem: onde ela entra é pergunta ao especialista fiscal e, até a
+// resposta, as exceções não mudam a nota.
 // O CFOP não entra aqui: vem sempre da Operação (`cfopScenario`). Uma Operação serve aos emissores de várias UFs
 // (uma regra por UF; aceite 4); a UF sem regra usa o produto (aceite 5).
 // -----------------------------------------------------------------------------
@@ -66,14 +67,7 @@ export interface OperationUfRule {
   values: TaxValues;
 }
 
-/** Exceção que vale para o item (só os campos que ela define entram). */
-export interface ApplicableException {
-  uuid: string;
-  name: string;
-  values: TaxValues;
-}
-
-export type TaxOrigin = 'exception' | 'operation' | 'product';
+export type TaxOrigin = 'operation' | 'product';
 
 export interface ResolvedTaxField {
   field: TaxField;
@@ -81,8 +75,6 @@ export interface ResolvedTaxField {
   origin: TaxOrigin;
   /** UF da regra da Operação (origem `operation`). */
   uf: string | null;
-  /** Nome da exceção (origem `exception`). */
-  exception_name: string | null;
 }
 
 export interface TaxResolutionInput {
@@ -91,7 +83,6 @@ export interface TaxResolutionInput {
   issuer_uf: string | null;
   rules: OperationUfRule[];
   product: TaxValues | null;
-  exception?: ApplicableException | null;
 }
 
 /** A regra da Operação para a UF do emissor (`null` quando a UF não tem regra). */
@@ -107,15 +98,11 @@ export function resolveTaxation(input: TaxResolutionInput): ResolvedTaxField[] {
   const rule = ruleForUf(input.rules, input.issuer_uf);
   const product = input.product ?? {};
   return taxFieldsFor(input.regime).map((field) => {
-    const fromException = input.exception?.values[field];
-    if (filled(fromException)) {
-      return { field, value: fromException as TaxValue, origin: 'exception', uf: null, exception_name: input.exception?.name ?? null };
-    }
     const fromRule = rule?.values[field];
     if (rule && filled(fromRule)) {
-      return { field, value: fromRule as TaxValue, origin: 'operation', uf: rule.uf, exception_name: null };
+      return { field, value: fromRule as TaxValue, origin: 'operation', uf: rule.uf };
     }
-    return { field, value: product[field] ?? null, origin: 'product', uf: null, exception_name: null };
+    return { field, value: product[field] ?? null, origin: 'product', uf: null };
   });
 }
 

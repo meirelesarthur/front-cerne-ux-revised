@@ -10,7 +10,8 @@
 //     contarem a fila inteira (no Cerne de hoje a lista só abre depois de escolher o emissor);
 //   - visões prontas ("A lançar", "Com divergência", ...) e os filtros salvos da pessoa (regra 6);
 //   - manifestação de um ou em lote (até 20; só NF-e), lançar pela nota de entrada por conferência (T-13), lançar
-//     retorno e animal pelos fluxos de hoje, ignorar com motivo e voltar para a fila, baixar e enviar o XML;
+//     retorno e animal pelos fluxos de hoje, baixar e enviar o XML (desde 04/12/2026, decisão do dono, presunção 13:
+//     sem "Ignorar" nem "Ignorados"; todo documento fica na fila até ser lançado);
 //   - a ordem de compra sugerida (ou a vinculada) aparece na linha (regra 4);
 //   - onda F8: a nota lançada com saldo oferece "Devolver" (devolução a partir do documento, ESP-16).
 // Quem só consulta (Contador) vê tudo e abre o documento em leitura; as ações seguem as permissões de hoje.
@@ -20,7 +21,7 @@ import { useMemo, useState } from 'react';
 
 import { Box, Flex, Icon, Spinner, Stack, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FiCheckSquare, FiCornerUpLeft, FiDownload, FiEye, FiFileText, FiRotateCcw, FiSlash } from 'react-icons/fi';
+import { FiCheckSquare, FiCornerUpLeft, FiDownload, FiEye, FiFileText } from 'react-icons/fi';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Actions } from '@/components/Action';
@@ -60,14 +61,13 @@ import {
   type ReceivedDocumentRow,
   type ReceivedKind,
   type ReceivedView,
-  restoreDocument,
   type SavedReceivedFilter,
 } from '@/pages/Fiscal/prototype/receivedDocumentsService';
 import { returnPath } from '@/pages/Fiscal/prototype/returnRules';
 
 import { dateBr, dateTimeBr, fill, money, useNfeAuthor } from '../../NfeEmitidas/prototype/nfeView';
 
-import { IgnoreDialog, ManifestDialog, SaveFilterDialog, UploadXmlDialog } from './ReceivedDocumentsDialogs';
+import { ManifestDialog, SaveFilterDialog, UploadXmlDialog } from './ReceivedDocumentsDialogs';
 import { documentLabel, LaunchStateTag, ManifestCell } from './receivedDocumentsView';
 
 type KindFilter = 'all' | ReceivedKind;
@@ -191,7 +191,6 @@ export default function ReceivedDocumentsList() {
 
   // ---- ações da linha ----
   const [manifestRows, setManifestRows] = useState<ReceivedDocumentRow[]>([]);
-  const [ignoreRow, setIgnoreRow] = useState<ReceivedDocumentRow | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
 
@@ -201,16 +200,6 @@ export default function ReceivedDocumentsList() {
       downloadBlob(new Blob([file.xml], { type: 'application/xml' }), file.file_name);
     } catch (error) {
       toaster.error({ title: L.actions.downloadXml, description: extractApiErrorMessage(error) });
-    }
-  };
-
-  const restore = async (row: ReceivedDocumentRow) => {
-    try {
-      await restoreDocument(row.uuid, author);
-      toaster.success({ title: L.toasts.restored });
-      await refresh();
-    } catch (error) {
-      toaster.error({ title: L.actions.restore, description: extractApiErrorMessage(error) });
     }
   };
 
@@ -246,7 +235,7 @@ export default function ReceivedDocumentsList() {
               {L.actions.returnDocument}
             </Actions.Item>
           )}
-          {canManifest && isNfe && row.launch !== 'ignored' && (
+          {canManifest && isNfe && (
             <Actions.Item icon={<Icon as={FiFileText} />} onClick={() => setManifestRows([row])}>
               {L.actions.manifest}
             </Actions.Item>
@@ -254,16 +243,6 @@ export default function ReceivedDocumentsList() {
           {canXml && (
             <Actions.Item icon={<Icon as={FiDownload} />} onClick={() => void download(row)}>
               {L.actions.downloadXml}
-            </Actions.Item>
-          )}
-          {pending && canLaunch && (
-            <Actions.Item icon={<Icon as={FiSlash} />} onClick={() => setIgnoreRow(row)}>
-              {L.actions.ignore}
-            </Actions.Item>
-          )}
-          {row.launch === 'ignored' && canLaunch && (
-            <Actions.Item icon={<Icon as={FiRotateCcw} />} onClick={() => void restore(row)}>
-              {L.actions.restore}
             </Actions.Item>
           )}
         </Actions>
@@ -497,7 +476,6 @@ export default function ReceivedDocumentsList() {
         }}
         author={author}
       />
-      <IgnoreDialog row={ignoreRow} onClose={() => setIgnoreRow(null)} onDone={refresh} author={author} />
       <SaveFilterDialog
         isOpen={saveOpen}
         filter={{ view, kind: kind === 'all' ? undefined : kind, issuer: issuer ?? undefined, search: search || undefined }}

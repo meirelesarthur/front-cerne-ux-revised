@@ -14,6 +14,10 @@
 //   - Ureia e NPK: insumos (prontos);
 //   - Ração para cães: revenda que deixou de sair com nota, com a classificação guardada (ESP-11, regra 2);
 //   - Filtro de óleo: uso e consumo, não sai com nota.
+// Tipo de produto fiscal (decisão do dono, 04/12/2026): vem do Grupo de produto (`productGroupsDemoStore.ts`); o
+// produto só guarda o próprio quando é diferente do grupo. Todos os produtos acima seguem o grupo. O que sai para as
+// outras telas e simuladores (lista, Operações, NF-e, nota de entrada) é sempre o tipo que vale (`effectiveFiscal`);
+// só o detalhe da classificação devolve o que o produto guarda, com o grupo e o tipo dele.
 //
 // Rotas (antes do mock sintético):
 //   GET  /prototype/products                       (search, incomplete=true, page, per_page)
@@ -55,6 +59,8 @@ import {
   productFiscalProblemMessages,
   productFiscalProblems,
   PRODUCT_FISCAL_TYPES,
+  ownProductType,
+  withGroupType,
 } from '@/utils/productFiscalCompleteness';
 
 import type { ProductData } from '@/@types/v2/Products';
@@ -62,6 +68,7 @@ import type { ProductData } from '@/@types/v2/Products';
 import { recordDemoChange, seedDemoChanges } from './changeLogDemo';
 import { DEMO_FISCAL_CATALOGS } from './fiscalCatalogsDemo';
 import { demoOperationsAcceptingProductType } from './fiscalOperationsDemo';
+import { DEMO_GROUP_UUIDS, demoGroupProductType, demoProductGroup } from './productGroupsDemoStore';
 
 const PROBLEM_TEXTS = productFiscalProblemTexts(languageProductFiscal, languageFiscalKit);
 
@@ -85,9 +92,17 @@ function readableValue(field: string, value: ChangeValue): ChangeValue {
   return described ? fiscalCodeLabel(described.entry) : String(value);
 }
 
-function readableValues(fiscal: ProductFiscalClassification): Record<string, ChangeValue> {
-  const raw = classificationValues(fiscal);
-  return Object.fromEntries(Object.entries(raw).map(([field, value]) => [field, readableValue(field, value)]));
+/**
+ * Valores legíveis do histórico. O tipo de produto é o que vale; quando vem do grupo, diz "(do grupo)" — assim
+ * passar a seguir o grupo, ou deixar de seguir, aparece no histórico mesmo com o mesmo tipo.
+ */
+function readableValues(fiscal: ProductFiscalClassification, groupType: FiscalProductType | null): Record<string, ChangeValue> {
+  const raw = classificationValues(withGroupType(fiscal, groupType));
+  const values = Object.fromEntries(Object.entries(raw).map(([field, value]) => [field, readableValue(field, value)]));
+  if (!fiscal.product_type && groupType) {
+    values.product_type = languageProductFiscal.values.fromGroup.replace('{type}', String(values.product_type));
+  }
+  return values;
 }
 
 interface Ref {
@@ -97,15 +112,12 @@ interface Ref {
 
 const ref = (key: string, description: string): Ref => ({ uuid: `0f4d00${key}-0000-4000-8000-000000000000`, description });
 
-const GROUPS = {
-  producao: ref('01', 'Produção'),
-  insumos: ref('02', 'Insumos'),
-  combustiveis: ref('03', 'Combustíveis e lubrificantes'),
-  maquinas: ref('04', 'Máquinas e implementos'),
-  servicos: ref('05', 'Serviços'),
-  revenda: ref('06', 'Revenda'),
-  pecas: ref('07', 'Peças e manutenção'),
-};
+/** O grupo como o cadastro de produção mostra (descrição atual do simulador dos grupos). */
+const groupRef = (uuid: string): Ref => ({ uuid, description: demoProductGroup(uuid)?.description ?? '—' });
+
+const GROUPS = Object.fromEntries(
+  Object.entries(DEMO_GROUP_UUIDS).map(([key, uuid]) => [key, groupRef(uuid)])
+) as Record<keyof typeof DEMO_GROUP_UUIDS, Ref>;
 
 const CATEGORIES = {
   graos: ref('11', 'Grãos'),
@@ -172,7 +184,6 @@ const INITIAL: DemoProduct[] = [
     draft_invoices: 2,
     fiscal: fiscal({
       issues_invoice: true,
-      product_type: 'producao_propria',
       ncm: '1201.90.00',
       origin: '0',
       tax_unit: 'KG',
@@ -193,7 +204,7 @@ const INITIAL: DemoProduct[] = [
     is_enabled: true,
     control_stock: true,
     draft_invoices: 0,
-    fiscal: fiscal({ issues_invoice: true, product_type: 'producao_propria', origin: '0', tax_unit: 'KG' }),
+    fiscal: fiscal({ issues_invoice: true, origin: '0', tax_unit: 'KG' }),
   },
   {
     uuid: productUuid(3),
@@ -208,7 +219,6 @@ const INITIAL: DemoProduct[] = [
     draft_invoices: 0,
     fiscal: fiscal({
       issues_invoice: true,
-      product_type: 'uso_consumo',
       ncm: '2710.19.21',
       cest: '06.006.00',
       origin: '0',
@@ -233,7 +243,6 @@ const INITIAL: DemoProduct[] = [
     draft_invoices: 0,
     fiscal: fiscal({
       issues_invoice: true,
-      product_type: 'uso_consumo',
       ncm: '2710.19.32',
       cest: '06.007.00',
       origin: '0',
@@ -253,7 +262,6 @@ const INITIAL: DemoProduct[] = [
     draft_invoices: 0,
     fiscal: fiscal({
       issues_invoice: true,
-      product_type: 'imobilizado',
       ncm: '8424.49.00',
       origin: '0',
       tax_unit: 'UN',
@@ -272,7 +280,7 @@ const INITIAL: DemoProduct[] = [
     is_enabled: true,
     control_stock: false,
     draft_invoices: 0,
-    fiscal: fiscal({ issues_invoice: false, product_type: 'servico' }),
+    fiscal: fiscal({ issues_invoice: false }),
   },
   {
     uuid: productUuid(7),
@@ -285,7 +293,7 @@ const INITIAL: DemoProduct[] = [
     is_enabled: true,
     control_stock: true,
     draft_invoices: 0,
-    fiscal: fiscal({ issues_invoice: true, product_type: 'insumo', ncm: '3102.10.10', origin: '0', tax_unit: 'KG', benefit_code: 'TO800001' }),
+    fiscal: fiscal({ issues_invoice: true, ncm: '3102.10.10', origin: '0', tax_unit: 'KG', benefit_code: 'TO800001' }),
   },
   {
     uuid: productUuid(8),
@@ -298,7 +306,7 @@ const INITIAL: DemoProduct[] = [
     is_enabled: true,
     control_stock: true,
     draft_invoices: 0,
-    fiscal: fiscal({ issues_invoice: true, product_type: 'insumo', ncm: '3105.20.00', origin: '0', tax_unit: 'KG' }),
+    fiscal: fiscal({ issues_invoice: true, ncm: '3105.20.00', origin: '0', tax_unit: 'KG' }),
   },
   {
     uuid: productUuid(9),
@@ -311,7 +319,7 @@ const INITIAL: DemoProduct[] = [
     is_enabled: true,
     control_stock: true,
     draft_invoices: 0,
-    fiscal: fiscal({ issues_invoice: false, product_type: 'revenda', ncm: '2309.10.00', origin: '0', tax_unit: 'UN' }),
+    fiscal: fiscal({ issues_invoice: false, ncm: '2309.10.00', origin: '0', tax_unit: 'UN' }),
   },
   {
     uuid: productUuid(10),
@@ -324,7 +332,7 @@ const INITIAL: DemoProduct[] = [
     is_enabled: true,
     control_stock: true,
     draft_invoices: 0,
-    fiscal: fiscal({ issues_invoice: false, product_type: 'uso_consumo', ncm: '8421.23.00' }),
+    fiscal: fiscal({ issues_invoice: false, ncm: '8421.23.00' }),
   },
 ];
 
@@ -440,14 +448,21 @@ const refuse = (message: string, errors: Record<string, string[]> | null = null)
 const find = (uuid: string) => products.find((p) => p.uuid === uuid);
 const label = (p: DemoProduct) => `${p.code} · ${p.description}`;
 
+/** O grupo do produto com a descrição atual (o grupo pode ter sido renomeado no cadastro dos grupos). */
+const currentGroup = (p: DemoProduct): Ref => ({ uuid: p.group.uuid, description: demoProductGroup(p.group.uuid)?.description ?? p.group.description });
+
+/** A classificação com o tipo que vale: o do produto ou, sem ele, o do grupo (decisão do dono de 04/12/2026). */
+const effectiveFiscal = (p: DemoProduct): ProductFiscalClassification => withGroupType({ ...p.fiscal }, demoGroupProductType(p.group.uuid));
+
 function toRow(p: DemoProduct): ProductRow {
-  const completeness = productFiscalCompleteness(p.fiscal, ENTRIES);
+  const effective = effectiveFiscal(p);
+  const completeness = productFiscalCompleteness(effective, ENTRIES);
   return {
     uuid: p.uuid,
     code: p.code,
     description: p.description,
-    group: p.group.description,
-    product_type: p.fiscal.product_type,
+    group: currentGroup(p).description,
+    product_type: effective.product_type,
     issues_invoice: p.fiscal.issues_invoice,
     status: completeness.status,
     missing: completeness.missing,
@@ -455,10 +470,13 @@ function toRow(p: DemoProduct): ProductRow {
   };
 }
 
+/** O detalhe devolve o que o produto guarda (`product_type` = exceção) e o grupo com o tipo dele. */
 function toDetail(p: DemoProduct): ProductFiscalDetail {
+  const group = currentGroup(p);
   return {
     product: { uuid: p.uuid, code: p.code, description: p.description },
     fiscal: { ...p.fiscal },
+    group: { uuid: group.uuid, description: group.description, product_type: demoGroupProductType(group.uuid) },
     draft_invoices: p.draft_invoices,
   };
 }
@@ -470,7 +488,7 @@ function toProductData(p: DemoProduct): ProductData {
     uuid: p.uuid,
     code: p.code,
     description: p.description,
-    group: p.group,
+    group: currentGroup(p),
     category: p.category,
     kind: KIND_BY_GROUP[p.group.uuid] ?? null,
     min_stock: null,
@@ -587,7 +605,8 @@ function readIdentity(body: Record<string, any>, current?: DemoProduct): Partial
     Object.values(options).find((o) => o.uuid === uuid) ?? fallback ?? (typeof uuid === 'string' ? { uuid, description: '—' } : undefined);
   return {
     description: typeof body.description === 'string' && body.description.trim() ? body.description.trim() : current?.description,
-    group: pick(body.group_uuid, GROUPS, current?.group),
+    // Os grupos vêm do simulador dos grupos (o cadastro pode ter grupos novos).
+    group: typeof body.group_uuid === 'string' && body.group_uuid ? groupRef(body.group_uuid) : current?.group,
     category: pick(body.category_uuid, CATEGORIES, current?.category),
     measurement: pick(body.measurement_uuid, UNITS, current?.measurement),
     cultivation: body.cultivation_uuid ? (pick(body.cultivation_uuid, CULTIVATIONS) ?? null) : (current?.cultivation ?? null),
@@ -596,9 +615,46 @@ function readIdentity(body: Record<string, any>, current?: DemoProduct): Partial
   };
 }
 
-/** O tipo de produto fiscal de um produto de demonstração (`null` quando não existe ou não tem tipo). */
+/** O tipo de produto fiscal que vale para um produto de demonstração (`null` quando não existe ou não tem tipo). */
 export function demoProductFiscalType(uuid: string): FiscalProductType | null {
-  return find(uuid)?.fiscal.product_type ?? null;
+  const product = find(uuid);
+  return product ? effectiveFiscal(product).product_type : null;
+}
+
+/** Os produtos de um grupo: quantos seguem o tipo do grupo e quantos têm o próprio (impacto da troca no grupo). */
+export function demoGroupProductUsage(groupUuid: string): { following: number; own: number; total: number } {
+  const inGroup = products.filter((p) => p.group.uuid === groupUuid);
+  const following = inGroup.filter((p) => !p.fiscal.product_type).length;
+  return { following, own: inGroup.length - following, total: inGroup.length };
+}
+
+/**
+ * Troca do tipo do grupo: cada produto que segue o grupo muda de tipo, e isso entra no histórico da classificação
+ * dele (antes e depois, com o motivo e a vigência da gravação do grupo). Devolve a recusa (motivo ou vigência) ou
+ * `null`. Nada é gravado quando a primeira gravação é recusada.
+ */
+export function demoRecordGroupTypeChange(
+  groupUuid: string,
+  before: FiscalProductType | null,
+  after: FiscalProductType | null,
+  input: { reason: string | null; effective_from: string | null }
+): string | null {
+  if (before === after) return null;
+  const following = products.filter((p) => p.group.uuid === groupUuid && !p.fiscal.product_type);
+  for (const product of following) {
+    const recorded = recordDemoChange({
+      area: 'product_fiscal',
+      record_uuid: product.uuid,
+      record_label: label(product),
+      before: readableValues(product.fiscal, before),
+      after: readableValues(product.fiscal, after),
+      fields: [...CLASSIFICATION_CHANGE_FIELDS],
+      reason: input.reason,
+      effective_from: input.effective_from ?? todayYmd(),
+    });
+    if ('error' in recorded) return recorded.error;
+  }
+  return null;
 }
 
 /** Onda F5 (03/12/2026): produto ativo com a classificação fiscal, para a Operação, as mensagens e as exceções. */
@@ -615,14 +671,17 @@ export interface DemoFiscalProduct {
 export function demoFiscalProducts(): DemoFiscalProduct[] {
   return products
     .filter((p) => p.is_enabled)
-    .map((p) => ({
-      uuid: p.uuid,
-      code: p.code,
-      name: p.description,
-      product_type: p.fiscal.product_type,
-      issues_invoice: p.fiscal.issues_invoice,
-      fiscal: { ...p.fiscal },
-    }))
+    .map((p) => {
+      const effective = effectiveFiscal(p);
+      return {
+        uuid: p.uuid,
+        code: p.code,
+        name: p.description,
+        product_type: effective.product_type,
+        issues_invoice: p.fiscal.issues_invoice,
+        fiscal: effective,
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
@@ -634,7 +693,7 @@ export function demoCreatedProducts(): { uuid: string; name: string; product_typ
   const initial = new Set(INITIAL.map((p) => p.uuid));
   return products
     .filter((p) => p.is_enabled && !initial.has(p.uuid))
-    .map((p) => ({ uuid: p.uuid, name: p.description, product_type: p.fiscal.product_type, control_stock: p.control_stock }));
+    .map((p) => ({ uuid: p.uuid, name: p.description, product_type: effectiveFiscal(p).product_type, control_stock: p.control_stock }));
 }
 
 /** Produtos com tributação própria de ICMS (para o impacto da troca de regime do emissor). */
@@ -644,7 +703,7 @@ export function demoProductsWithIcmsTaxation(): number {
 
 /** Onda F9 (03/12/2026): produtos ativos que saem em nota sem os dados fiscais completos (C-10), para o checklist. */
 export function demoIncompleteFiscalProductsCount(): number {
-  return products.filter((p) => p.is_enabled && productFiscalCompleteness(p.fiscal, ENTRIES).status === 'incomplete').length;
+  return products.filter((p) => p.is_enabled && productFiscalCompleteness(effectiveFiscal(p), ENTRIES).status === 'incomplete').length;
 }
 
 /**
@@ -695,9 +754,15 @@ export const productFiscalDemoRoutes: MockRoute[] = [
       const input = parseBody(body);
       const next = readClassification(input.fiscal);
       if (next.product_type && !PRODUCT_FISCAL_TYPES.includes(next.product_type)) return refuse(PROBLEM_TEXTS.type, { product_type: [PROBLEM_TEXTS.type] });
-      const message = firstProductFiscalMessage(next, ENTRIES, PROBLEM_TEXTS);
+      // O tipo vem do grupo escolhido no formulário (o cadastro grava o grupo depois) ou do grupo atual; o produto
+      // só guarda o próprio quando é diferente do grupo. A conferência olha o tipo que vale.
+      const groupUuid = typeof input.group_uuid === 'string' && input.group_uuid ? input.group_uuid : product.group.uuid;
+      const groupType = demoGroupProductType(groupUuid);
+      next.product_type = ownProductType(next.product_type, groupType);
+      const effective = withGroupType(next, groupType);
+      const message = firstProductFiscalMessage(effective, ENTRIES, PROBLEM_TEXTS);
       if (message) {
-        const messages = productFiscalProblemMessages(next, productFiscalProblems(next, ENTRIES), PROBLEM_TEXTS, ENTRIES);
+        const messages = productFiscalProblemMessages(effective, productFiscalProblems(effective, ENTRIES), PROBLEM_TEXTS, ENTRIES);
         return refuse(message, Object.fromEntries(Object.entries(messages).map(([field, text]) => [field, [text as string]])));
       }
       if (typeof input.code === 'string' && input.code.trim()) product.code = input.code.trim();
@@ -707,8 +772,8 @@ export const productFiscalDemoRoutes: MockRoute[] = [
           area: 'product_fiscal',
           record_uuid: product.uuid,
           record_label: label(product),
-          before: readableValues(product.fiscal),
-          after: readableValues(next),
+          before: readableValues(product.fiscal, demoGroupProductType(product.group.uuid)),
+          after: readableValues(next, groupType),
           fields: [...CLASSIFICATION_CHANGE_FIELDS],
           reason: input.reason ?? null,
           effective_from: input.effective_from ?? todayYmd(),
@@ -735,7 +800,7 @@ export const productFiscalDemoRoutes: MockRoute[] = [
     handler: () => {
       const sources: ProductFiscalSource[] = products
         .filter((p) => p.fiscal.issues_invoice)
-        .map((p) => ({ uuid: p.uuid, code: p.code, description: p.description, fiscal: { ...p.fiscal } }))
+        .map((p) => ({ uuid: p.uuid, code: p.code, description: p.description, fiscal: effectiveFiscal(p) }))
         .sort((a, b) => a.code.localeCompare(b.code));
       return { body: sources };
     },

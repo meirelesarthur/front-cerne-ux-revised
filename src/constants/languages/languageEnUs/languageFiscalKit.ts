@@ -14,6 +14,7 @@ export const languageFiscalKit: ModuleFiscalKit = {
     provider: 'From the supplier',
     category: 'Category default split',
     adjusted: 'Adjusted',
+    group: 'From the group',
     withUf: '{origin} · {uf}',
     changedBy: '{name} on {date}',
   },
@@ -150,7 +151,7 @@ export const languageFiscalKit: ModuleFiscalKit = {
     decisions: { accept: 'Accept', reject: 'Refuse the item', adjust: 'Ask for a fix' },
     decisionLabel: 'Decision on {item}',
     decide: 'Decide on the difference',
-    acceptPriceHint: 'Accepting the price above the order sends the invoice to the approval band.',
+    acceptPriceHint: 'Accepting posts the item at the invoice price. The difference from the order is recorded.',
   },
   itemBalance: {
     columns: { item: 'Item', original: 'Ordered', moved: 'Received', balance: 'Balance' },
@@ -188,7 +189,7 @@ export const languageFiscalKit: ModuleFiscalKit = {
       {
         term: 'Product type (fiscal)',
         definition:
-          'How the product goes into the invoice: input, own production, goods for resale, use and consumption, fixed asset or service.',
+          'How the product goes into the invoice: input, own production, use and consumption, fixed asset or service. Resale is set by the Operation.',
       },
       {
         term: 'Management classification',

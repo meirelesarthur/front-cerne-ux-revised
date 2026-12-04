@@ -3,7 +3,10 @@
 // PROTÓTIPO FISCAL (onda F4, 03/12/2026; não portar enquanto a API não existir) — etapa Fiscal do produto
 // (T-09, ESP-11). Substitui a etapa Fiscal de produção (`ProdutoFiscalTab`) só com `FISCAL_PROTOTYPE`:
 //   - "Este produto sai com nota fiscal?" (regra 1); "Sim" → "Não" com dados pede o que fazer (regra 2);
-//   - tipo de produto fiscal da lista fixa (regra 3), sempre visível: ele decide as Operações, inclusive na compra;
+//   - tipo de produto fiscal da lista fixa (regra 3), sempre visível: ele decide as Operações, inclusive na compra.
+//     Decisão do dono (04/12/2026): o tipo vem do Grupo de produto ("Do grupo"); escolher outro tipo vira exceção
+//     do produto ("Do produto", com "Usar o do grupo" para voltar). Escolher o mesmo do grupo volta a seguir
+//     o grupo. As regras (obrigatórios, completude, Operações) olham o tipo que vale (`withGroupType`);
 //   - NCM, CEST, origem, unidade tributável, benefício e código ANP pelo seletor C-02 (regras 4 e 9);
 //   - "Tributação do produto" em seção avançada (D-02, alternativa a: vale quando a Operação não tem regra para a UF);
 //   - "Reforma tributária" recolhida, com o selo "Ainda não obrigatório para você" (Q-07);
@@ -26,12 +29,14 @@ import { FiscalCodeSelect } from '@/components/ui/FiscalCodeSelect';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { StepHeader } from '@/components/ui/StepHeader';
+import { ValueOrigin } from '@/components/ui/ValueOrigin';
 
 import type { FiscalCodeEntry } from '@/utils/fiscalCodeRules';
 import {
   clearClassification,
   fieldApplies,
   filledClassificationFields,
+  ownProductType,
   PRODUCT_FISCAL_CODE_CONTEXT,
   PRODUCT_FISCAL_CODE_KINDS,
   PRODUCT_FISCAL_TYPES,
@@ -42,7 +47,10 @@ import {
   requiredFields,
   stopFiscalUse,
   TAXATION_FIELDS,
+  withGroupType,
 } from '@/utils/productFiscalCompleteness';
+
+import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 
 import {
   ApplyTemplateDialog,
@@ -55,8 +63,13 @@ import { ProductOperations, useProductFiscalLabels } from './productFiscalView';
 export type ProductFiscalErrors = Partial<Record<ProductFiscalField, string>>;
 
 export interface ProductFiscalStepProps {
+  /** O que o produto guarda: `product_type` é a exceção ao tipo do grupo (`null` = segue o grupo). */
   value: ProductFiscalClassification;
   onChange: (next: ProductFiscalClassification) => void;
+  /** Tipo de produto fiscal do grupo do produto (`null` = o grupo não define ou ainda não foi escolhido). */
+  groupType: FiscalProductType | null;
+  /** Nome do grupo (vai na dica da etiqueta "Do grupo"). */
+  groupName?: string | null;
   /** Frase de cada campo recusado (as mesmas do simulador). */
   errors: ProductFiscalErrors;
   entries: FiscalCodeEntry[];
@@ -69,18 +82,31 @@ const CLASSIFICATION_CODE_FIELDS: ProductFiscalField[] = ['ncm', 'cest', 'origin
 
 type Dialog = 'stop' | 'clear' | 'template' | 'copy' | null;
 
-export function ProductFiscalStep({ value, onChange, errors, entries, entriesLoading, productUuid }: ProductFiscalStepProps) {
+export function ProductFiscalStep({
+  value,
+  onChange,
+  groupType,
+  groupName,
+  errors,
+  entries,
+  entriesLoading,
+  productUuid,
+}: ProductFiscalStepProps) {
   const { text, types, fieldLabel } = useProductFiscalLabels();
   const hints = text.hints as unknown as Record<string, string | undefined>;
   const [dialog, setDialog] = useState<Dialog>(null);
 
+  // O tipo que vale: o do produto (exceção) ou o do grupo. As regras olham este; o produto guarda `value`.
+  const effective = withGroupType(value, groupType);
   const issuing = value.issues_invoice;
-  const required = requiredFields(value);
+  const required = requiredFields(effective);
   // O que a classificação tem além do tipo (o tipo fica ao desativar ou apagar; premissa PF4-5).
   const filledCount = filledClassificationFields(value).filter((field) => field !== 'product_type').length;
-  const { status, missing } = productFiscalCompleteness(value, entries);
+  const { status, missing } = productFiscalCompleteness(effective, entries);
 
   const set = (field: ProductFiscalField, next: string | number | null) => onChange({ ...value, [field]: next });
+  /** Modelo e cópia devolvem o tipo que vale: o produto só guarda o tipo quando é diferente do grupo. */
+  const keepOwnType = (next: ProductFiscalClassification) => onChange({ ...next, product_type: ownProductType(next.product_type, groupType) });
 
   const answer = (key: 'yes' | 'no') => {
     if (key === 'yes') {
@@ -95,7 +121,7 @@ export function ProductFiscalStep({ value, onChange, errors, entries, entriesLoa
 
   const codeField = (field: ProductFiscalField) => {
     const kind = PRODUCT_FISCAL_CODE_KINDS[field];
-    if (!kind || !fieldApplies(field, value)) return null;
+    if (!kind || !fieldApplies(field, effective)) return null;
     return (
       <FiscalCodeSelect
         key={field}
@@ -163,17 +189,39 @@ export function ProductFiscalStep({ value, onChange, errors, entries, entriesLoa
               )}
             </Flex>
             <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
-              <Select
-                name="fiscal.product_type"
-                label={fieldLabel('product_type')}
-                placeholder={text.step.selectPlaceholder}
-                tooltip={text.hints.product_type}
-                options={typeOptions}
-                value={typeOptions.find((option) => option.value === value.product_type) ?? null}
-                onChange={(option) => set('product_type', (option?.value as string | undefined) ?? null)}
-                isRequired={required.includes('product_type')}
-                error={errors.product_type}
-              />
+              <Stack gap={2} data-testid="product-fiscal-type">
+                <Select
+                  name="fiscal.product_type"
+                  label={fieldLabel('product_type')}
+                  placeholder={text.step.selectPlaceholder}
+                  tooltip={text.hints.product_type}
+                  options={typeOptions}
+                  value={typeOptions.find((option) => option.value === effective.product_type) ?? null}
+                  onChange={(option) =>
+                    set('product_type', ownProductType((option?.value as FiscalProductType | undefined) ?? null, groupType))
+                  }
+                  isRequired={required.includes('product_type')}
+                  error={errors.product_type}
+                />
+                {groupType && (
+                  <Flex align="center" gap={3} wrap="wrap">
+                    {ownProductType(value.product_type, groupType) ? (
+                      <>
+                        <ValueOrigin origin="product" />
+                        <Button
+                          title={text.step.actions.useGroupType}
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          onClick={() => set('product_type', null)}
+                        />
+                      </>
+                    ) : (
+                      <ValueOrigin origin="group" name={groupName} />
+                    )}
+                  </Flex>
+                )}
+              </Stack>
               {issuing && CLASSIFICATION_CODE_FIELDS.map(codeField)}
             </SimpleGrid>
           </Stack>
@@ -223,7 +271,7 @@ export function ProductFiscalStep({ value, onChange, errors, entries, entriesLoa
         )}
 
         <FormSection title={text.step.sections.operations} hint={text.hints.operations}>
-          <ProductOperations productType={value.product_type} />
+          <ProductOperations productType={effective.product_type} />
         </FormSection>
       </Stack>
 
@@ -250,21 +298,21 @@ export function ProductFiscalStep({ value, onChange, errors, entries, entriesLoa
       <ApplyTemplateDialog
         isOpen={dialog === 'template'}
         onClose={() => setDialog(null)}
-        current={value}
+        current={effective}
         entries={entries}
         onApply={(next) => {
-          onChange(next);
+          keepOwnType(next);
           setDialog(null);
         }}
       />
       <CopyClassificationDialog
         isOpen={dialog === 'copy'}
         onClose={() => setDialog(null)}
-        current={value}
+        current={effective}
         entries={entries}
         excludeUuid={productUuid}
         onCopy={(next) => {
-          onChange(next);
+          keepOwnType(next);
           setDialog(null);
         }}
       />

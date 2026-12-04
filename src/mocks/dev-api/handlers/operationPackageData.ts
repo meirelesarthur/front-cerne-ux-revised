@@ -40,19 +40,23 @@ const NONE = { generates_financial: false, moves_stock: false };
 const STOCK = { generates_financial: false, moves_stock: true };
 const FIN = { generates_financial: true, moves_stock: false };
 const BOTH = { generates_financial: true, moves_stock: true };
+// Estoque com terceiro (decisão do dono, 04/12/2026, presunção 3, seguindo o ERP: estoque normal, de terceiro, com
+// terceiro e simples remessa): a remessa não tira a produção do patrimônio; o retorno a devolve ao estoque da fazenda.
+const WITH_THIRD_PARTY = { ...STOCK, stock_with_third_party: true };
 const STORED: FiscalProductType[] = ['producao_propria', 'insumo'];
 
 /** Tipos que a F5 acrescenta à lista fixa (17 a 25). */
 export const PACKAGE_EXTRA_TYPES: PackageOperationType[] = [
-  { uuid: packageTypeUuid(17), name: 'Remessa para armazém geral', description: 'A produção vai para um armazém de terceiros e continua sua.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: STORED },
-  { uuid: packageTypeUuid(18), name: 'Retorno de armazém geral', description: 'A produção guardada no armazém volta para a fazenda.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: STORED },
-  { uuid: packageTypeUuid(19), name: 'Remessa para parceria rural', description: 'Insumos ou animais enviados ao parceiro rural.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: STORED },
-  { uuid: packageTypeUuid(20), name: 'Retorno de parceria rural', description: 'A parte da produção que volta do parceiro rural.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: STORED },
+  { uuid: packageTypeUuid(17), name: 'Remessa para armazém geral', description: 'A produção vai para um armazém de terceiros e continua sua.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...WITH_THIRD_PARTY, accepted_product_types: STORED },
+  { uuid: packageTypeUuid(18), name: 'Retorno de armazém geral', description: 'A produção guardada no armazém volta para a fazenda.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...WITH_THIRD_PARTY, accepted_product_types: STORED },
+  { uuid: packageTypeUuid(19), name: 'Remessa para parceria rural', description: 'Insumos ou animais enviados ao parceiro rural.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...WITH_THIRD_PARTY, accepted_product_types: STORED },
+  { uuid: packageTypeUuid(20), name: 'Retorno de parceria rural', description: 'A parte da produção que volta do parceiro rural.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...WITH_THIRD_PARTY, accepted_product_types: STORED },
   { uuid: packageTypeUuid(21), name: 'Venda de imobilizado', description: 'Venda de máquina, implemento ou outro bem do patrimônio.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...FIN, accepted_product_types: ['imobilizado'] },
   { uuid: packageTypeUuid(22), name: 'Remessa para conserto', description: 'Máquina ou peça enviada para conserto fora da fazenda.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...NONE, accepted_product_types: ['imobilizado', 'uso_consumo'] },
   { uuid: packageTypeUuid(23), name: 'Retorno de conserto', description: 'A máquina ou a peça volta do conserto.', direction: 'entrada', item_kind: 'produto', purchase_use: null, ...NONE, accepted_product_types: ['imobilizado', 'uso_consumo'] },
-  { uuid: packageTypeUuid(24), name: 'Bonificação, amostra ou brinde enviado', description: 'Saída sem cobrança: bonificação, amostra ou brinde.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['producao_propria', 'revenda'] },
-  { uuid: packageTypeUuid(25), name: 'Venda de mercadoria', description: 'Venda do que foi comprado para revender.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['revenda'] },
+  { uuid: packageTypeUuid(24), name: 'Bonificação, amostra ou brinde enviado', description: 'Saída sem cobrança: bonificação, amostra ou brinde.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['producao_propria', 'insumo', 'uso_consumo'] },
+  // Presunção 5 (04/12/2026): quem diz que é revenda é a Operação; a mercadoria é insumo ou uso e consumo.
+  { uuid: packageTypeUuid(25), name: 'Venda de mercadoria', description: 'Venda do que foi comprado para revender.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['insumo', 'uso_consumo'] },
 ];
 
 /** Vínculos dos tipos novos (só informativos). */

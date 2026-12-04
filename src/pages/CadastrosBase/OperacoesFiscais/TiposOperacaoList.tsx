@@ -8,9 +8,8 @@
 // nem Excluir. Clicar na linha abre a ficha só leitura. Colunas: Nome (e descrição), Direção, Produto ou
 // serviço, Uso da compra, Gera (financeiro, estoque), Tipos de produto aceitos e Operações (quantas usam).
 // Tudo em texto (sem etiquetas).
-// Onda F1 da fila fiscal (02/12/2026, com `FISCAL_PROTOTYPE`): "Exportar" para o contador (T-26; ESP-03, aceite
-// 5), arquivo CSV gerado no navegador com a lista inteira (`operationTypesExport.ts`), e o glossário "O que
-// significa?" (ESP-07, aceite 4).
+// Onda F1 da fila fiscal (02/12/2026, com `FISCAL_PROTOTYPE`): o glossário "O que significa?" (ESP-07, aceite 4).
+// ~~"Exportar" (CSV para o contador)~~ saiu: decisão do dono, 04/12/2026 (presunção 22, PF1-1).
 // Decisão do dono de 04/12/2026 (com `FISCAL_PROTOTYPE`; substitui a "lista fixa" de 02/12): coluna "Origem" com a
 // etiqueta "Padrão Cerne", "Personalizado" ou "Próprio" (e "Modelo atualizado" quando o Padrão Cerne publicou versão
 // nova de um modelo personalizado), filtro rápido pela origem, aviso dos modelos atualizados (C-16, uma linha por
@@ -35,7 +34,6 @@ import { HintIcon } from '@/components/ui/HintIcon';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { toaster } from '@/components/ui/toaster';
 
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
@@ -48,7 +46,6 @@ import { userPaginatedQuery } from '@/hooks/usePaginatedQueryStorage';
 import { usePermissions } from '@/hooks/usePermissions';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
-import { downloadBlob } from '@/utils/downloadBlob';
 import type { OperationTypeOrigin } from '@/utils/operationTypeModels';
 import { styleColumTable } from '@/utils/style-colum-table';
 
@@ -62,7 +59,6 @@ import {
   operationTypeQueryKey,
   type OperationTypeItem,
 } from './operationService';
-import { operationTypesCsv } from './operationTypesExport';
 import { ymdToBr } from './prototype/OperationDetailView';
 import { OperationTypeCreateDialog } from './prototype/OperationTypeCreateDialog';
 
@@ -76,9 +72,6 @@ const ORIGIN_VARIANT: Record<OperationTypeOrigin, 'neutral' | 'purple' | 'info'>
 
 /** Os tipos com modelo atualizado cabem numa página do aviso. */
 const UPDATES_PAGE_SIZE = 100;
-
-/** A lista fixa inteira cabe numa página (16 tipos). */
-const EXPORT_PAGE_SIZE = 100;
 
 export default function TiposOperacaoList() {
   const { languageGB } = useLanguage();
@@ -194,41 +187,6 @@ export default function TiposOperacaoList() {
   const items = typesList.data?.data?.items;
   const isEmpty = !isLoading && (items?.length ?? 0) === 0;
 
-  // Exportar (F1): a lista inteira, sem a busca da tela (o contador recebe todos os tipos).
-  const [exporting, setExporting] = useState(false);
-  async function exportTypes() {
-    const exportText = text.list.export;
-    setExporting(true);
-    try {
-      const all = (await listOperationTypes({ page: 1, per_page: EXPORT_PAGE_SIZE })).data?.items ?? [];
-      const csv = operationTypesCsv(all, {
-        header: {
-          name: exportText.header.name,
-          description: exportText.header.description,
-          direction: text.list.table.direction,
-          itemKind: text.list.table.itemKind,
-          purchaseUse: text.list.table.purchaseUse,
-          effects: text.list.table.effects,
-          productTypes: text.list.table.productTypes,
-          links: exportText.header.links,
-          operations: exportText.header.operations,
-        },
-        direction: (t) => options.direction[t.direction],
-        itemKind: (t) => options.itemKind[t.item_kind],
-        purchaseUse: (t) => purchaseUseText(t, options),
-        effects: (t) => effectsText(t, options),
-        productTypes: (t) => productTypesText(t, options),
-        linkKind: (kind) => options.linkKind[kind],
-        inactive: languageGB.fiscalOperations.operationType.detail.inactive,
-      });
-      downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${exportText.fileName}.csv`);
-    } catch {
-      toaster.error({ title: exportText.error });
-    } finally {
-      setExporting(false);
-    }
-  }
-
   return (
     <ContainerGrid>
       <TableProvider
@@ -245,15 +203,6 @@ export default function TiposOperacaoList() {
               {FISCAL_PROTOTYPE && (
                 <>
                   <GlossaryLink />
-                  <Button
-                    title={text.list.export.button}
-                    tooltip={text.list.export.hint}
-                    variant="secondary"
-                    type="button"
-                    onClick={exportTypes}
-                    loading={exporting}
-                    disabled={exporting || isLoading}
-                  />
                   {can('natop_create') && <Button title={text.list.create} type="button" onClick={() => setCreateOpen(true)} />}
                 </>
               )}

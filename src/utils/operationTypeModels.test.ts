@@ -26,7 +26,7 @@ const values = (over: Partial<OperationTypeValues> = {}): OperationTypeValues =>
   purchase_use: null,
   generates_financial: false,
   moves_stock: true,
-  accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo', 'revenda'],
+  accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo'],
   ...over,
 });
 
@@ -56,7 +56,7 @@ describe('origem do tipo', () => {
     expect(linkAfterEdit(standard, before, values({ accepted_product_types: ['insumo'] })).customized).toBe(true);
     expect(linkAfterEdit(standard, before, values({ name: '  Transferência recebida  ' }))).toEqual(standard);
     // A ordem dos tipos de produto não conta como mudança.
-    expect(linkAfterEdit(standard, before, values({ accepted_product_types: ['revenda', 'uso_consumo', 'producao_propria', 'insumo'] }))).toEqual(standard);
+    expect(linkAfterEdit(standard, before, values({ accepted_product_types: ['uso_consumo', 'producao_propria', 'insumo'] }))).toEqual(standard);
   });
 
   it('o Próprio continua Próprio depois de editado', () => {
@@ -78,7 +78,7 @@ describe('modelo atualizado', () => {
   });
 
   it('o Padrão Cerne segue a versão nova sozinho; o Personalizado não muda', () => {
-    const v2 = model({ version: 2, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo', 'revenda', 'imobilizado'] });
+    const v2 = model({ version: 2, accepted_product_types: ['insumo', 'producao_propria', 'uso_consumo', 'imobilizado'] });
     const followed = followModel(values(), standard, v2);
     expect(followed?.link.template_version).toBe(2);
     expect(followed?.values.accepted_product_types).toContain('imobilizado');

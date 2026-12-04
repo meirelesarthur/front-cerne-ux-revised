@@ -197,7 +197,7 @@ export const languageGovernance: ModuleGovernance = {
     levels: { view: 'Ver', operate: 'Operar', configure: 'Configurar', approve: 'Aprobar' },
     tasks: {
       'fiscal.view': 'Consultar facturas, Operaciones, reglas fiscales y el historial',
-      'fiscal.issue': 'Emitir y corregir facturas',
+      'fiscal.issue': 'Emitir, corregir y cancelar facturas',
       'fiscal.receive': 'Registrar facturas recibidas y manifestarse',
       'fiscal.configure': 'Cambiar Operaciones, reglas fiscales, mensajes y emisores',
       'purchases.view': 'Consultar solicitudes, cotizaciones y órdenes de compra',
@@ -350,27 +350,6 @@ export const languageGovernance: ModuleGovernance = {
       readOnly: 'Solo quien cambia los parámetros de la empresa puede cambiar esta pantalla.',
       dateHint:
         'El cambio vale para las compras enviadas a partir de esta fecha. La compra ya enviada sigue con la regla de cuando fue enviada.',
-    },
-    templates: {
-      title: 'Empiece por un modelo',
-      description:
-        'Rangos sugeridos por el tamaño de la empresa, para cada tipo de compra. Después elija quién aprueba cada rango.',
-      sizes: {
-        small: {
-          name: 'Pequeña',
-          description: 'Hasta R$ 5.000,00 con 1 aprobación; arriba, también 1.',
-        },
-        medium: {
-          name: 'Mediana',
-          description: 'Hasta R$ 10.000,00 y hasta R$ 50.000,00 con 1 aprobación; arriba, 2.',
-        },
-        large: {
-          name: 'Grande',
-          description: 'Hasta R$ 20.000,00 con 1 aprobación; hasta R$ 100.000,00 y arriba, 2.',
-        },
-      },
-      use: 'Usar este modelo',
-      appliedToast: 'Modelo aplicado. Elija quién aprueba cada rango y guarde.',
     },
   },
   notices: {

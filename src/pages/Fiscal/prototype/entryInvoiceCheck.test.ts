@@ -10,7 +10,7 @@ import {
   type EntryProblemTexts,
   initialEntryDraft,
   isBonusCfop,
-  productSuggestion,
+  productByDescription,
   suggestItemOperation,
   suggestOrder,
   withOrder,
@@ -19,6 +19,7 @@ import {
 import type {
   EntryDocItem,
   EntryDocumentDetail,
+  EntryDraft,
   EntryFutureDelivery,
   EntryOptions,
   EntryOrderLine,
@@ -159,7 +160,6 @@ const detailOf = (items: EntryDocItem[], overrides: Partial<EntryDocumentDetail>
   },
   launch: 'toLaunch',
   launch_record: null,
-  ignored: null,
   band_rejected_at: null,
   memory: [
     { supplier_code: 'ADJ-5', product: { uuid: 'p-adj', name: 'Adjuvante Fixa+ 5 L' }, operation_uuid: 'op-compra' },
@@ -171,7 +171,13 @@ const detailOf = (items: EntryDocItem[], overrides: Partial<EntryDocumentDetail>
   ...overrides,
 });
 
-const check = (detail: EntryDocumentDetail, draft = initialEntryDraft(detail, OPTIONS)) =>
+/** O armazém começa vazio (04/12/2026, presunção 20): quem confere escolhe o depósito de insumos. */
+const withWarehouse = (draft: EntryDraft): EntryDraft => ({
+  ...draft,
+  items: draft.items.map((row) => ({ ...row, warehouse_uuid: 'wh-1', warehouse_origin: 'changed' })),
+});
+
+const check = (detail: EntryDocumentDetail, draft = withWarehouse(initialEntryDraft(detail, OPTIONS))) =>
   entryCheck({ document: detail.document, launched: false, draft, orders: detail.orders, options: OPTIONS, shares: {} });
 
 describe('entryInvoiceCheck — sugestões', () => {
@@ -197,14 +203,16 @@ describe('entryInvoiceCheck — sugestões', () => {
     expect(suggestOrder([{ ...ORDER, cancelled: true }], detail.document.items, detail.memory)).toBeNull();
   });
 
-  it('sem memória, a descrição só sugere o produto', () => {
-    const suggestion = productSuggestion({ description: 'UREIA 46% GRANULADA' }, [{ uuid: 'p-ureia', name: 'Ureia 46%' }]);
-    expect(suggestion?.uuid).toBe('p-ureia');
+  it('sem memória, a descrição com 90% ou mais acha o produto; abaixo, nenhum (presunção 23)', () => {
+    const found = productByDescription({ description: 'UREIA 46% GRANULADA' }, [{ uuid: 'p-ureia', name: 'Ureia 46%' }]);
+    expect(found?.uuid).toBe('p-ureia');
+    // "Oleo Motor Diesel 15W40" tem 4 palavras; a descrição casa 3 (75%): antes sugeria (60%), agora não.
+    expect(productByDescription({ description: 'OLEO MOTOR DIESEL BALDE' }, [{ uuid: 'p-oleo', name: 'Oleo Motor Diesel 15W40' }])).toBeNull();
   });
 });
 
 describe('entryInvoiceCheck — rascunho', () => {
-  it('nasce com o produto da memória, a Operação da linha e o armazém padrão', () => {
+  it('nasce com o produto da memória e a Operação da linha; o armazém começa vazio (presunção 20)', () => {
     const draft = initialEntryDraft(detailOf([item({})]), OPTIONS);
     expect(draft.order_uuid).toBe('o-1');
     expect(draft.order_origin).toBe('suggested');
@@ -213,10 +221,20 @@ describe('entryInvoiceCheck — rascunho', () => {
       product_origin: 'memory',
       operation_uuid: 'op-compra',
       operation_origin: 'order',
-      warehouse_uuid: 'wh-1',
-      warehouse_origin: 'product',
+      warehouse_uuid: null,
+      warehouse_origin: null,
       decision: null,
     });
+  });
+
+  it('sem memória, a descrição com 90% ou mais preenche o produto com a origem; a memória vem antes', () => {
+    const detail = detailOf([item({ supplier_code: 'UR-46', description: 'UREIA 46% GRANULADA' })], { memory: [] });
+    const draft = initialEntryDraft(detail, OPTIONS);
+    expect(draft.items[0]).toMatchObject({ product: { uuid: 'p-ureia' }, product_origin: 'description' });
+    const remembered = detailOf([item({ supplier_code: 'UR-46', description: 'UREIA 46% GRANULADA' })], {
+      memory: [{ supplier_code: 'UR-46', product: { uuid: 'p-adj', name: 'Adjuvante Fixa+ 5 L' }, operation_uuid: 'op-compra' }],
+    });
+    expect(initialEntryDraft(remembered, OPTIONS).items[0]).toMatchObject({ product: { uuid: 'p-adj' }, product_origin: 'memory' });
   });
 
   it('trocar o produto marca a troca (correção da memória); trocar a ordem refaz as Operações sugeridas', () => {
@@ -252,16 +270,21 @@ describe('entryInvoiceCheck — conferência', () => {
     expect(result.receive).toHaveLength(2);
   });
 
-  it('preço acima da tolerância pede decisão; aceito, vai à alçada', () => {
+  it('preço acima da ordem pede decisão; aceito, lança sem alçada e a diferença fica registrada (presunção 9)', () => {
     const detail = detailOf([item({ unit_price: 84, total: 840 })]);
-    const draft = initialEntryDraft(detail, OPTIONS);
+    const draft = withWarehouse(initialEntryDraft(detail, OPTIONS));
     const undecided = check(detail, draft);
     expect(undecided.problems[0]).toEqual({ code: 'undecided', count: 1 });
-    expect(entryProblemText(undecided.problems[0], TEXTS).reason).toBe('Falta decidir a divergência de 1 item.');
+    expect(entryProblemText(undecided.problems[0], TEXTS)).toEqual({
+      reason: 'Falta decidir a divergência de 1 item.',
+      nextStep: 'Em cada item destacado, escolha: aceitar ou pedir ajuste.',
+    });
+    expect(undecided.items[0].row.options).toEqual(['accept', 'adjust']);
     const accepted = check(detail, { ...draft, items: draft.items.map((row) => ({ ...row, decision: 'accept' })) });
     expect(accepted.blocked).toBe(false);
-    expect(accepted.needs_approval).toBe(true);
-    expect(accepted.price_divergences[0]).toMatchObject({ line_uuid: 'l-1', invoice_price: 84 });
+    expect(accepted).not.toHaveProperty('needs_approval');
+    expect(accepted.receive).toEqual([{ line_uuid: 'l-1', quantity: 10, unit_price: 84 }]);
+    expect(accepted.price_divergences[0]).toMatchObject({ line_uuid: 'l-1', invoice_price: 84, diff_percent: 5 });
   });
 
   it('Operação que exige ordem, sem ordem: bloqueia com a frase da Operação (C-16)', () => {
@@ -281,18 +304,30 @@ describe('entryInvoiceCheck — conferência', () => {
     expect(entryProblemText(result.problems[0], TEXTS).reason).toBe('A Operação Compra com ordem exige ordem de compra na entrada.');
   });
 
-  it('item recusado não entra no destino nem no valor; nada entra bloqueia', () => {
+  it('sem "Recusar o item" (presunção 10): acima do saldo, aceitar entra tudo, sem alçada (presunção 11)', () => {
     const detail = detailOf([item({ quantity: 12, total: 960 })]);
-    const draft = initialEntryDraft(detail, OPTIONS);
-    const rejected = check(detail, { ...draft, items: draft.items.map((row) => ({ ...row, decision: 'reject' })) });
-    expect(rejected.value).toBe(0);
-    expect(rejected.problems.map((problem) => problem.code)).toContain('empty');
+    const draft = withWarehouse(initialEntryDraft(detail, OPTIONS));
+    expect(check(detail, draft).items[0].row.options).toEqual(['accept', 'adjust']);
+    const accepted = check(detail, { ...draft, items: draft.items.map((row) => ({ ...row, decision: 'accept' })) });
+    expect(accepted).toMatchObject({ blocked: false, value: 960 });
+    expect(accepted.receive).toEqual([{ line_uuid: 'l-1', quantity: 10, unit_price: 80 }]);
+  });
+
+  it('sem ordem e sem duplicata no XML, a parcela começa em branco e a gravação pede o vencimento (presunção 18)', () => {
+    const detail = detailOf([item({})], { orders: [], suggested_order_uuid: null });
+    const result = check(detail);
+    expect(result.installments).toEqual([{ seq: 1, due_date: '', value: 0 }]);
+    expect(result.problems).toContainEqual({ code: 'installments', problem: 'date', sum: 0, total: 800 });
+    const withDuplicates = detailOf([item({})], { orders: [], suggested_order_uuid: null });
+    withDuplicates.document.duplicates = [{ seq: 1, due_date: '2027-01-15', value: 800 }];
+    expect(check(withDuplicates).installments).toEqual([{ seq: 1, due_date: '2027-01-15', value: 800 }]);
   });
 
   it('falta produto e Operação: os impedimentos aparecem na ordem da regra (despesa sem rateio por último)', () => {
     const detail = detailOf([item({ supplier_code: 'SEM-MEMORIA', description: 'PRODUTO DESCONHECIDO' })], { orders: [], memory: [] });
     const result = check(detail);
-    expect(result.problems.map((problem) => problem.code)).toEqual(['noProduct', 'noOperation', 'apportionment']);
+    // Sem ordem e sem duplicata, a parcela começa em branco (presunção 18) e também pede preenchimento.
+    expect(result.problems.map((problem) => problem.code)).toEqual(['noProduct', 'noOperation', 'installments', 'apportionment']);
   });
 
   it('armazém faltando no item de estoque bloqueia', () => {

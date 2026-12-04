@@ -1,6 +1,6 @@
 # Parametrizações de compra (Fluxo de compra, Faixas de cotação e Alçadas de aprovação)
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar) + proposta para a API
+Atualizado em 04/12/2026 · Status: protótipo (não portar) + proposta para a API
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano; esta é a Onda 6),
 [cotacao-de-compra.md](cotacao-de-compra.md) (onde as regras são aplicadas),
@@ -26,9 +26,12 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
     o que vale hoje e avisa "Há uma alteração agendada para <data>"; a Cotação e a Ordem usam o que está em vigor. Nas
     alçadas, o diálogo mostra as compras aguardando aprovação, que **seguem com a alçada de quando foram enviadas**
     (aceite 5). Cada gravação entra no histórico (embaixo da tela e no histórico geral) e pode ser restaurada.
-  - **Modelos por porte no estado vazio das Alçadas** (regra 9): sem nenhuma alçada, "Comece por um modelo" com
+  - ~~**Modelos por porte no estado vazio das Alçadas** (regra 9): sem nenhuma alçada, "Comece por um modelo" com
     Pequena, Média e Grande; "Usar este modelo" cria uma alçada por tipo de compra com as faixas do porte, sem
-    aprovador (a pessoa escolhe quem aprova antes de salvar).
+    aprovador (a pessoa escolhe quem aprova antes de salvar).~~ Substituída em 04/12/2026 (decisão do dono, presunção
+    21): sem modelos. Sem nenhuma alçada, a tela mostra "Nenhuma alçada cadastrada." e "Adicionar alçada"; a pessoa
+    cria cada alçada pelo tipo de operação, com os níveis na linha de cadastro acima da tabela (Até · Aprovadores ·
+    Necessários · Adicionar), como no desenho de 02/12.
   - **Modo leitura:** sem `tenant-parameters_edit`, Faixas e Alçadas abrem em leitura, sem "Salvar" (critério geral
     5), com a explicação na dica do cabeçalho.
   - **A UI de Alçadas continua a tabela com os campos acima dela** (regra do dono; o desenho não mudou).
@@ -133,9 +136,9 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - **PF10-4 (produto):** gravar com "vale a partir de" igual ou anterior a uma alteração agendada **substitui** a
   agendada (o diálogo avisa antes: "Há uma alteração agendada para <data>. Gravar com data até lá substitui o
   agendado."). Só existe uma alteração agendada por parametrização.
-- **PF10-5 (produto, com a equipe de operação):** os valores dos modelos por porte — Pequena: até R$ 5.000 com 1
+- ~~**PF10-5 (produto, com a equipe de operação):** os valores dos modelos por porte — Pequena: até R$ 5.000 com 1
   aprovação, acima também 1; Média: até R$ 10.000 e até R$ 50.000 com 1, acima 2; Grande: até R$ 20.000 com 1, até
-  R$ 100.000 e acima 2 (`tierSizeTemplate`).
+  R$ 100.000 e acima 2 (`tierSizeTemplate`).~~ Decidida em 04/12/2026: os modelos saíram (presunção 21).
 - **PF10-12 (produto):** mudar as faixas ou as alçadas não mexe nas compras já enviadas: a Cotação e a Ordem avulsa
   aguardando aprovação seguem com a alçada de quando foram enviadas (o diálogo de salvar as alçadas mostra quantas
   são).
@@ -173,10 +176,12 @@ Proposta (a tela de produção **não foi apagada**):
   topo (`ScheduledNotice`, `BlockNotice`); o histórico embaixo (`ParameterHistory`, peça C-04). Depois de gravar com
   data futura, o formulário volta ao que vale hoje. Sem `tenant-parameters_edit`: campos, "Adicionar faixa",
   lixeiras e a linha de cadastro dos níveis desabilitados (`fieldset`), sem "Salvar", e o `HintIcon` no cabeçalho.
-- **Alçadas — estado vazio:** "Comece por um modelo" (`RequestTabHeader` com hint + `ChoiceCardGroup` com os três
-  portes + "Usar este modelo"), só com a flag, para quem pode editar.
-- **Regras puras:** `tierSizeTemplate` e `TIER_SIZE_TEMPLATES` em `purchaseParameters.ts` (com teste);
-  `src/utils/approvalSimulator.ts` (novo, com teste: a soma da aprovação automática no prazo que termina na data, a
+- ~~**Alçadas — estado vazio:** "Comece por um modelo" (`RequestTabHeader` com hint + `ChoiceCardGroup` com os três
+  portes + "Usar este modelo"), só com a flag, para quem pode editar.~~ Retirado em 04/12/2026 (presunção 21), com
+  `tierSizeTemplate`, `TIER_SIZE_TEMPLATES`, o teste deles e os textos `governance.purchase.templates` (3 idiomas e
+  tipo).
+- **Regras puras:** ~~`tierSizeTemplate` e `TIER_SIZE_TEMPLATES` em `purchaseParameters.ts` (com teste)~~ (retirados
+  em 04/12/2026); `src/utils/approvalSimulator.ts` (novo, com teste: a soma da aprovação automática no prazo que termina na data, a
   versão em vigor e a mesma `finishDecision`); `versionInForce`/`addVersion` em `changeLogRules.ts`.
 - **Serviço** (`purchaseParametersService.ts`): `VersionMeta` (motivo e vigência) no PUT das faixas e das alçadas;
   `fetchParametersSchedule` e `simulateApprovalRoute`.
@@ -338,8 +343,8 @@ Proposta (a tela de produção **não foi apagada**):
   3. **Alçadas:** "Salvar" mostra "1 compra aguardando aprovação segue com a alçada de quando foi enviada" (aceite 5)
      e a dica de vigência fala de compras. Com data de amanhã, o simulador com a data de amanhã já usa a alçada nova
      ("Alçadas em vigor desde" amanhã).
-  4. **Estado vazio:** remover todas as alçadas → "Comece por um modelo"; "Média" → "Usar este modelo" cria uma alçada
-     por tipo de compra com as faixas do porte, sem aprovador.
+  4. **Estado vazio:** remover todas as alçadas → "Nenhuma alçada cadastrada." e "Adicionar alçada", sem modelos
+     (presunção 21, 04/12/2026).
   5. **Leitura:** entrar como `contador@cerne-demo.test` e abrir Faixas e Alçadas: tudo desabilitado, sem "Salvar".
   6. **SLA:** abrir `/administrativo/sla` → Fluxo de compra; o menu de Suprimentos não tem "Parâmetros SLA"; Relatórios
      › Suprimentos › Relatório SLA e Dashboards › Suprimentos abrem.
@@ -407,7 +412,8 @@ Proposta (a tela de produção **não foi apagada**):
 - [ ] **Front:** ao portar, ler os aprovadores de `GET /request-authorizers` (só ativos, da fazenda) no lugar dos dados
       de demonstração.
 - [x] **Front (protótipo, onda F10, 03/12/2026):** simulador de aprovação no Fluxo de compra; vigência, aviso da
-      alteração agendada e histórico em Faixas e Alçadas; modelos por porte no estado vazio das Alçadas; modo leitura
+      alteração agendada e histórico em Faixas e Alçadas; ~~modelos por porte no estado vazio das Alçadas~~ (saíram em
+      04/12/2026); modo leitura
       sem `tenant-parameters_edit`; `/administrativo/sla` redireciona ao Fluxo de compra.
 - [ ] **Backend:** versões com vigência das faixas e das alçadas (motivo, autor, data), a compra enviada guardando a
       versão de quando foi enviada (PF10-12) e o simulador lendo as mesmas regras da Cotação.
@@ -438,7 +444,7 @@ Proposta (a tela de produção **não foi apagada**):
    previsão de entrega) e a ação de linha "Relatório SLA" continuam na lista (`Solicitacao/index.tsx`). A ação abre o
    relatório de Relatórios, que não foi tocado (regra do dono). Recomendação: manter a etiqueta "Atrasada" (vem da
    previsão de entrega, não do parâmetro de SLA) e decidir junto com o dono de Relatórios se a ação de linha fica.
-8. **Produto:** PF10-4, PF10-5 e PF10-12 (premissas da onda F10, acima).
+8. **Produto:** PF10-4 e PF10-12 (premissas da onda F10, acima). ~~PF10-5~~ decidida em 04/12/2026.
 
 ## Registro de edições
 
@@ -452,3 +458,4 @@ Proposta (a tela de produção **não foi apagada**):
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): "O que significa?" nas quatro telas; `ParameterNotice` sobre o `BlockNotice` do kit |
 | 03/12/2026 | (commit da onda F10 fiscal) | Onda F10 da fila fiscal: simulador de aprovação (`SummaryPanel`, "ciência" não conta), vigência e histórico de Faixas e Alçadas (C-15, C-04), modelos por porte no estado vazio das Alçadas, modo leitura, SLA redirecionado; premissas PF10-4, PF10-5 e PF10-12; pendências 7 e 8 |
+| 04/12/2026 | (commit das presunções) | Decisão do dono (presunção 21): saem os modelos por porte do estado vazio das Alçadas (PF10-5 decidida); a pessoa cria as alçadas como no desenho de 02/12 |

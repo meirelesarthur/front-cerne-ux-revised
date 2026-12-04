@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DESCRIPTION_MATCH_MIN,
   descriptionSimilarity,
   recallProduct,
   rememberProduct,
@@ -46,9 +47,13 @@ describe('memória do produto por fornecedor (ESP-19, regra 2)', () => {
     expect(same.entry).toMatchObject({ operation_uuid: 'op', corrections: fixed.entry.corrections });
   });
 
-  it('a semelhança de descrição só sugere, a partir do limite', () => {
+  it('a descrição acha o produto a partir de 90% de semelhança (API-13; presunção 23)', () => {
+    expect(DESCRIPTION_MATCH_MIN).toBe(0.9);
     expect(descriptionSimilarity('UREIA AGRICOLA 45% N GRANULADA', 'Ureia 45%')).toBe(1);
     expect(suggestByDescription('UREIA AGRICOLA 45% N GRANULADA BIG BAG', [NPK, UREIA])).toEqual({ product: UREIA, score: 1 });
     expect(suggestByDescription('CALCARIO DOLOMITICO', [NPK, UREIA])).toBeNull();
+    // "NPK 20-05-20" tem 3 palavras distintas; "NPK 10-05" casa 2 (67%): antes sugeria (60%), agora não.
+    expect(descriptionSimilarity('FERTILIZANTE NPK 10-05 GRANULADO', 'NPK 20-05-20')).toBe(0.67);
+    expect(suggestByDescription('FERTILIZANTE NPK 10-05 GRANULADO', [NPK, UREIA])).toBeNull();
   });
 });

@@ -89,7 +89,6 @@ import {
   todayYmd,
 } from '@/utils/fiscalCodeRules';
 import { assembleItemMessages, type NoteMessageValues } from '@/utils/noteMessages';
-import { exceptionFor } from '@/utils/taxExceptionScope';
 import {
   type OperationUfRule,
   pickRegimeFields,
@@ -133,7 +132,7 @@ import { demoFiscalIssuers, demoIssuerUfs } from './issuersDemo';
 import { demoMessagesOfOperation, demoNoteMessageChoices, demoNoteMessageRules, setDemoOperationMessages } from './noteMessagesDemo';
 import { OPERATION_FISCAL_SEED, TEMPLATE_FISCAL, type TemplateFiscalContent } from './operationPackageData';
 import { demoFiscalProducts } from './productFiscalDemo';
-import { demoExceptionsCoveringOperation, demoTaxExceptions } from './taxExceptionsDemo';
+import { demoExceptionsCoveringOperation } from './taxExceptionsDemo';
 
 const PT = languageOperationFiscal;
 const KIT = languageFiscalKit;
@@ -912,11 +911,8 @@ function previewOf(op: DemoOperation, input: Record<string, any>): OperationItem
   const destinationUf = String(input.destination_uf ?? '').trim().toUpperCase() || issuer.uf;
   const on = typeof input.on === 'string' && input.on ? input.on : todayYmd();
   const scope = destinationScope(issuer.uf, destinationUf);
-  const exception = exceptionFor(
-    demoTaxExceptions(),
-    { product_uuid: product.uuid, product_type: product.product_type, operation_uuid: op.uuid, uf: issuer.uf },
-    on
-  );
+  // Decisão do dono, 04/12/2026 (presunção 6): a prévia segue a regra da Operação para a UF do emissor e, na falta, o
+  // produto; as exceções de Regras Fiscais não mudam o item.
   const fiscal = product.fiscal;
   const taxes = resolveTaxation({
     regime: issuer.regime,
@@ -930,7 +926,6 @@ function previewOf(op: DemoOperation, input: Record<string, any>): OperationItem
       cofins_cst: fiscal.cofins_cst,
       ipi_cst: fiscal.ipi_cst,
     },
-    exception: exception ? { uuid: exception.uuid, name: exception.name, values: exception.values } : null,
   });
   const noteValues: NoteMessageValues = {
     emissor: issuer.name,
@@ -988,6 +983,8 @@ export interface DemoNfeOperation {
     name: string;
     generates_financial: boolean;
     moves_stock: boolean;
+    /** Estoque com terceiro (armazém geral, parceria rural; presunção 3, 04/12/2026). */
+    stock_with_third_party: boolean;
     accepted_product_types: string[];
   } | null;
   financial_category_uuid: string | null;
@@ -1015,6 +1012,7 @@ function nfeOperationOf(op: DemoOperation): DemoNfeOperation {
           name: type.name,
           generates_financial: type.generates_financial,
           moves_stock: type.moves_stock,
+          stock_with_third_party: type.moves_stock && !!type.stock_with_third_party,
           accepted_product_types: [...(type.accepted_product_types ?? [])],
         }
       : null,

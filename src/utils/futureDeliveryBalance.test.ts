@@ -7,7 +7,6 @@ import {
   deliveryItemBalance,
   type FutureDeliveryFacts,
   type FutureDeliveryProblemTexts,
-  harvestOf,
   proposeFutureDelivery,
   shipmentCheck,
   shipmentProblemText,
@@ -105,11 +104,5 @@ describe('futureDeliveryBalance — aplicar, concluir e encerrar', () => {
     expect(closeDeliveryProblem({ status: 'open', allowed: true, reason: ' ' })).toBe('reason');
     expect(closeDeliveryProblemText('reasonLength', TEXTS)).toBe('Até 255.');
     expect(closeDeliveryProblem({ status: 'open', allowed: true, reason: 'O fornecedor não tem mais o produto.' })).toBeNull();
-  });
-
-  it('safra pela data de emissão, de julho a junho', () => {
-    expect(harvestOf('2026-10-05')).toBe('Safra 2026/2027');
-    expect(harvestOf('2026-06-20')).toBe('Safra 2025/2026');
-    expect(harvestOf('2026-07-01')).toBe('Safra 2026/2027');
   });
 });

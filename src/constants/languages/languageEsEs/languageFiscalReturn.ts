@@ -117,10 +117,6 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
       reason: 'Falta el motivo del cambio de socio.',
       nextStep: 'Informe por qué la devolución va a otro socio.',
     },
-    reason: {
-      reason: 'Falta el motivo de la devolución.',
-      nextStep: 'Informe el motivo.',
-    },
     reasonLength: {
       reason: 'El motivo supera {max} caracteres.',
       nextStep: 'Resuma el motivo.',

@@ -5,7 +5,8 @@
 // (`../index.tsx`). Filtros por situação (Todas, Em digitação, Autorizadas, Rejeitadas, Canceladas); a linha
 // abre a nota (em digitação e rejeitada, para editar; as demais, em leitura). Ações: abrir, duplicar (ESP-15,
 // regra 11), DANFE e XML a um clique (ESP-17, regra 5). "Inutilizar numeração" (ESP-17, regra 4) fica no
-// cabeçalho e no emissor; só o responsável fiscal (`issue_edit`, premissa PF6-1) faz eventos.
+// cabeçalho e no emissor; só o responsável fiscal (`issue_edit`, premissa PF6-1) inutiliza. Cancelar e carta de
+// correção ficam na nota, para quem emite (`nfe_edit`; decisão do dono, 04/12/2026, presunção 14).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';

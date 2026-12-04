@@ -36,7 +36,7 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usage: 'Facturas de los últimos 90 días, facturas en edición y Operaciones parecidas.',
   },
   fields: {
-    name: 'Nombre visible',
+    name: 'Nombre',
     description: 'Descripción',
     template: 'Modelo de origen',
     origin: 'Origen',
@@ -102,8 +102,8 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usesProduct: 'En {uf}, vale la tributación del producto.',
     useRuleHint: 'Desactivado, los ítems emitidos en este estado usan la tributación de cada producto.',
     noUfs: 'Ningún emisor activo emite facturas.',
-    exceptionsTitle: 'Excepciones que valen para esta Operación',
-    exceptionsHint: 'Registradas en Reglas Fiscales. Valen antes que la regla de la Operación, solo en sus productos y estados.',
+    exceptionsTitle: 'Excepciones registradas para esta Operación',
+    exceptionsHint: 'Registradas en Reglas Fiscales. No cambian la tributación de la nota.',
     exceptionStatus: { active: 'Activa', scheduled: 'Programada', ended: 'Finalizada', inactive: 'Desactivada' },
   },
   preview: {

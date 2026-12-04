@@ -1,7 +1,7 @@
 # Produtos (catálogo)
 
-Atualizado em 03/12/2026 · Status: feito (formulário em etapas) + protótipo (não portar: etapa Fiscal, lista com a
-completude e bloco fiscal do detalhe, atrás de `FISCAL_PROTOTYPE`)
+Atualizado em 04/12/2026 · Status: feito (formulário em etapas) + protótipo (não portar: etapa Fiscal, lista com a
+completude, bloco fiscal do detalhe e o tipo de produto fiscal no Grupo de produto, atrás de `FISCAL_PROTOTYPE`)
 
 Relacionados: [emissores.md](emissores.md) (onda F4, mesma entrega), [kit-fiscal.md](kit-fiscal.md) (peças C-02, C-03,
 C-04, C-05, C-10, C-14, C-15), [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (tipos de produto
@@ -26,8 +26,19 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4)
   origem e unidade tributável passam a ser obrigatórios; com "Não", a etapa não é exigida (regra 1).
 - "Sim" → "Não" com dados preenchidos nunca apaga sozinho: o diálogo mostra quantas informações deixam de ser usadas e
   oferece "Desativar o uso fiscal e manter os dados" (padrão) ou "Apagar a classificação" (regra 2).
-- O tipo de produto fiscal vem da lista fixa da plataforma, sem "Outros", e fica sempre à vista: ele decide em quais
-  Operações o produto entra, na nota e na compra (regra 3; ESP-03).
+- ~~O tipo de produto fiscal vem da lista fixa da plataforma, sem "Outros", e fica sempre à vista: ele decide em quais
+  Operações o produto entra, na nota e na compra (regra 3; ESP-03).~~ Substituída em 04/12/2026 pela regra abaixo.
+- **Tipo de produto fiscal pelo grupo (decisão do dono, 04/12/2026).** O tipo (lista fixa da plataforma, sem "Outros";
+  regra 3, ESP-03) é marcado no Grupo de produto (Estrutura › Grupos de produto) e todo produto do grupo o segue. No
+  produto ele fica sempre à vista, com a etiqueta "Do grupo" e o nome do grupo; o produto só guarda tipo próprio quando
+  é diferente do grupo (exceção, etiqueta "Do produto" e o botão "Usar o do grupo"). O tipo que vale (o próprio ou o do
+  grupo) decide as Operações, na nota e na compra, e a completude.
+- Trocar o tipo no grupo que tem produtos que o seguem é gravar parâmetro fiscal: diálogo com o impacto ("N produtos
+  seguem o tipo do grupo", C-03), a vigência (C-15) e o motivo obrigatório; o histórico de cada um desses produtos
+  registra a troca ("Insumo (do grupo)" → "Uso e consumo (do grupo)"). Produto com tipo próprio não muda.
+- Sem o tipo "Mercadoria para revenda" (decisão do dono, 04/12/2026, presunção 5): a lista é insumo, produção própria,
+  uso e consumo, imobilizado e serviço. Quem diz que a compra ou a venda é revenda é a Operação ("Compra para revenda"
+  e "Venda de mercadoria" aceitam insumo e uso e consumo), não o produto.
 - NCM, CEST, origem, unidade tributável, benefício fiscal e código ANP vêm do seletor de códigos (C-02): código sempre
   com descrição, só o que está em vigência, nunca texto livre, "0" ou vazio não valem como provisório (regra 4;
   ESP-02, aceite 2). Código gravado que saiu de vigência continua legível e vira pendência.
@@ -42,7 +53,8 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4)
 - "Operações em que pode ser usado": as Operações ativas cujo tipo aceita o tipo do produto; mudar o tipo muda a lista
   (aceite 4).
 - "Aplicar modelo" e "Copiar de outro produto" mostram a prévia "antes e depois" e só aplicam ao confirmar (regra 7).
-  O modelo substitui só os campos que define; copiar traz tudo, inclusive "sai com nota" (PF4-19).
+  O modelo substitui só os campos que define; copiar traz tudo, inclusive "sai com nota", menos o tipo de produto,
+  que continua o do destino (PF4-19; o tipo vem do grupo desde 04/12/2026).
 - "Apagar a classificação" pede a confirmação reforçada (C-05, `clear_product_classification`); o tipo de produto fica
   (PF4-5) e o histórico guarda os valores antigos.
 - Gravar a classificação mudada é gravar parâmetro fiscal: diálogo com o impacto (C-03: notas em digitação que usam o
@@ -64,10 +76,20 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4)
 | PF4-5 | Desativar o uso fiscal ou apagar a classificação mantém o tipo de produto, que decide as Operações também na compra | `ProductFiscalStep.tsx` |
 | PF4-6 | Editar a classificação usa a permissão de editar produto (`products_edit`); o papel de responsável fiscal é da F10 | `ProdutoFormPrototype.tsx` |
 | PF4-18 | A lista com a completude não traz a exclusão que a lista de produção tem (sem regra de exclusão de produto com histórico fiscal ainda) | `prototype/ProdutosList.tsx` |
-| PF4-19 | Aplicar modelo substitui só os campos que o modelo define e marca "Sim"; copiar traz a classificação inteira do outro produto | `productFiscalCompleteness.ts` (`applyFiscalTemplate`, `copyFiscalClassification`) |
+| PF4-19 | Aplicar modelo substitui só os campos que o modelo define e marca "Sim"; copiar traz a classificação do outro produto, menos o tipo de produto (desde 04/12/2026) | `productFiscalCompleteness.ts` (`applyFiscalTemplate`, `copyFiscalClassification`) |
 | PF4-20 | O impacto (C-03) de mudar a classificação são as notas em digitação que usam o produto; notas emitidas não mudam | `productFiscalDemo.ts` (`draft_invoices`), `ProdutoFormPrototype.tsx` |
 
 As premissas PF4-7 a PF4-17 são dos Emissores ([emissores.md](emissores.md)).
+
+### Premissas revisáveis do tipo pelo grupo (04/12/2026)
+
+| Código | Premissa | Onde mexe se mudar |
+|---|---|---|
+| PG-1 | O produto mostra a origem do tipo com a etiqueta "Do grupo", que não está entre as seis etiquetas da ESP-01 (regra 5) | `fiscalKit.ts` (`RegistrationValueOrigin`), `ProductFiscalStep.tsx`, `ProductFiscalSummary.tsx` |
+| PG-2 | O grupo pode ficar sem tipo; aí o produto que sai com nota fica incompleto até ter o tipo (no grupo ou no próprio produto) | `productGroupsDemo.ts`, `productFiscalCompleteness.ts` (`withGroupType`) |
+| PG-3 | Escolher no produto o mesmo tipo do grupo volta a seguir o grupo (não guarda cópia) | `productFiscalCompleteness.ts` (`ownProductType`) |
+| PG-4 | Trocar o grupo do produto na Identificação muda o tipo que vale sem pedir motivo; o motivo é pedido ao gravar a etapa Fiscal, como qualquer mudança da classificação | `ProdutoFormPrototype.tsx` |
+| PG-5 | Os grupos de demonstração nascem com o tipo: Produção → produção própria; Insumos → insumo; Combustíveis e lubrificantes e Peças e manutenção → uso e consumo; Máquinas e implementos → imobilizado; Serviços → serviço; Revenda → insumo (era "mercadoria para revenda" até o tipo sair, em 04/12/2026) | `productGroupsDemoStore.ts` |
 
 ## O que mudou
 
@@ -136,6 +158,33 @@ Tudo atrás de `FISCAL_PROTOTYPE`; sem a flag, as rotas abrem as telas de produ�
   registrado nos 3 índices e em `@types/language/index.d.ts`), com singular e plural ("1 informação", "N
   informações"; "1 nota em digitação", "N notas").
 
+**Tipo de produto fiscal pelo grupo — 04/12/2026 (protótipo, não portar)**
+
+| Tela | O que a pessoa vê |
+|---|---|
+| Grupos de produto (`/cadastros-base/produtos/grupos`) | Coluna "Tipo de produto fiscal" na lista; na ficha, o campo "Tipo de produto fiscal" (com dica). Salvar um tipo novo com produtos que seguem o grupo abre o `ChangeSaveDialog` ("N produtos seguem o tipo do grupo", vigência e motivo) |
+| Produto › etapa Fiscal | O tipo mostra o que vale; abaixo, "Do grupo" com o nome do grupo, ou "Do produto" com o botão "Usar o do grupo" quando é exceção |
+| Produto › detalhe | "Tipo de produto" com a etiqueta "Do grupo" ou "Do produto" |
+
+- **Telas de produção, aditivo e só com a flag:** `BaseRegistrations/ProductGroups/CreateOrUpdateProductGroups.tsx`
+  (campo, diálogo de alteração, recarga das consultas do protótipo) e `BaseRegistrations/ProductGroups/index.tsx`
+  (coluna). Sem a flag, nada muda.
+- **Protótipo:** `ProductFiscalStep.tsx` (props `groupType` e `groupName`; etiqueta e "Usar o do grupo"),
+  `ProdutoFormPrototype.tsx` (busca o grupo escolhido na Identificação e grava `group_uuid`), `ProductFiscalSummary.tsx`,
+  `ProductFiscalDialogs.tsx` (copiar mantém o tipo), `NfeProductPanel.tsx` (classificar o produto pela NF-e também
+  segue o grupo) e `productFiscalService.ts` (`group` no detalhe, `getProductGroupUsage`).
+- **Kit:** `ValueOrigin` ganhou a origem `group` ("Do grupo"; `RegistrationValueOrigin` em `fiscalKit.ts`), detalhe em
+  [kit-fiscal.md](kit-fiscal.md).
+- **Regras puras (portáveis):** `productFiscalCompleteness.ts` ganhou `withGroupType` (tipo que vale) e `ownProductType`
+  (o que o produto guarda); `copyFiscalClassification` mantém o tipo do destino.
+- **Simulador (não portar):** `productGroupsDemoStore.ts` (sete grupos de demonstração com o tipo, PG-5) e
+  `productGroupsDemo.ts` (lista, opções, ficha, criar, alterar com motivo e histórico de cada produto que segue o grupo,
+  excluir só grupo sem produto, impacto em `/prototype/product-groups/:uuid/usage`); `productFiscalDemo.ts` guarda só a
+  exceção e entrega o tipo que vale à lista, às Operações, à NF-e e à nota de entrada. Tipos em
+  `@types/v2/ProductGroups/product-group.d.ts` (campos opcionais).
+- **Textos:** `languageGruposProduto` (seção `fiscal`), `languageProductFiscal` (`useGroupType`, `fromGroup` e a dica nova
+  do tipo) e `languageFiscalKit` (`valueOrigin.group`), nos 3 idiomas e nos tipos.
+
 ## Como validar
 
 1. Abrir `/cadastros-base/produtos/novo`: conferir título, seções e rodapé.
@@ -162,6 +211,17 @@ Passos 1 a 4 sem a flag. Com a flag (`yarn dev` com `VITE_DEV_MOCKS=true`; login
     classificação, as Operações e o histórico, sem editar.
 13. Com `VITE_FISCAL_PROTOTYPE=false`: lista, formulário e detalhe de produção, com o NCM na Identificação.
 
+Tipo pelo grupo (com a flag; navegar pelo menu, porque recarregar a página reinicia o simulador):
+
+14. Estrutura › Grupos de produto: a coluna "Tipo de produto fiscal" mostra Insumos = Insumo, Produção = Produção
+    própria.
+15. Editar a Ureia (000501) › etapa Fiscal: "Insumo" com "Do grupo · Insumos". Trocar para "Uso e consumo": aparece "Do
+    produto" e "Usar o do grupo"; o botão volta a "Insumo · Do grupo". O detalhe mostra a mesma etiqueta.
+16. Abrir o grupo Insumos, trocar o tipo para "Uso e consumo" e salvar: o diálogo diz "2 produtos seguem o tipo do
+    grupo" e recusa sem motivo; com motivo, grava. Em Produtos (aba "Todos"), Ureia e NPK passam a "Uso e consumo"; o
+    histórico da Ureia mostra "Insumo (do grupo)" → "Uso e consumo (do grupo)". (Conferido em 04/12/2026 com
+    "Mercadoria para revenda", antes de o tipo sair.)
+
 Testes automáticos: os 9 testes de Produtos e `npx tsc --noEmit -p .` sem erros — verificados em 27/10/2026. Onda F4:
 `npx vitest run src/utils/productFiscalCompleteness.test.ts src/mocks/dev-api/handlers/productFiscalDemo.test.ts
 src/components/ui/fiscalKitPieces.test.tsx` (44 testes) e `npx tsc --noEmit -p .`, verificados em 03/12/2026.
@@ -169,6 +229,12 @@ src/components/ui/fiscalKitPieces.test.tsx` (44 testes) e `npx tsc --noEmit -p .
 Conferido no navegador em 03/12/2026 (flag ligada): passos 5, 6, 7, 8, 11 e 12 e o bloco do detalhe. Não conferidos
 no navegador: o passo 9 (Sim → Não), a criação de um produto novo pelo protótipo e o passo 13 (flag desligada, só pelo
 código).
+
+Tipo pelo grupo (04/12/2026): `npx vitest run src/mocks/dev-api/handlers/productGroupsDemo.test.ts
+src/mocks/dev-api/handlers/productFiscalDemo.test.ts src/utils/productFiscalCompleteness.test.ts` e os simuladores
+fiscais (21 arquivos, 225 testes), mais `npx tsc --noEmit -p .`, sem erros. Passos 14, 15 e 16 conferidos no navegador
+(o histórico da Ureia, só pelo teste). Não conferidos: trocar o grupo na Identificação (PG-4) e a NF-e classificando o
+produto.
 
 ## A fazer
 
@@ -182,9 +248,14 @@ código).
   do produto, reforma), recusa com as mesmas regras, histórico com motivo e vigência, filtro "incompletos para nota" e
   Operações que aceitam o tipo.
 - [ ] **Especialista fiscal:** conferir os códigos ANP, de benefício e da reforma (PF4-4) e os modelos de tributação.
+- [ ] **Backend:** campo do tipo de produto fiscal no Grupo de produto; no produto, o tipo vira exceção (vazio = segue o
+  grupo); as consultas de Operações, NF-e e nota de entrada usam o tipo que vale; trocar o tipo do grupo com produtos
+  que o seguem pede motivo e grava o histórico de cada produto.
+- [ ] **Front (protótipo):** conferir no navegador a troca do grupo na Identificação (PG-4) e a classificação pela NF-e.
 
-**Pendências de decisão:** PF4-2 e PF4-3 (especialista); PF4-1, PF4-5, PF4-6, PF4-18 a PF4-20 (produto, revisáveis);
-Q-16 (unidade fiscal por UF) segue fora.
+**Pendências de decisão:** PF4-2 e PF4-3 (especialista); PF4-1, PF4-5, PF4-6, PF4-18 a PF4-20 e PG-1 a PG-5 (produto,
+revisáveis); Q-16 (unidade fiscal por UF) segue fora. Grupo que mistura usos (ex.: combustível que é insumo numa fazenda
+e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos.
 
 ## Registro de edições
 
@@ -194,3 +265,4 @@ Q-16 (unidade fiscal por UF) segue fora.
 | 27/10/2026 | 0f48ea1 | UX-produtos-002 · Seções `FormSection` nas etapas Estoque/Financeiro e Fiscal. |
 | 26/11/2026 | — | Doc reorganizado na estrutura da lei 6 (sem mudança de conteúdo). |
 | 03/12/2026 | (commit da onda F4 fiscal) | Protótipo fiscal da onda F4: etapa Fiscal nova (ESP-11), lista com a completude e o filtro "Incompletos para nota", bloco fiscal no detalhe, simulador de produtos e premissas PF4-1 a PF4-6 e PF4-18 a PF4-20 |
+| 04/12/2026 | (este commit) | Decisão do dono: o tipo de produto fiscal vem do Grupo de produto e o produto guarda só a exceção; regra 3 substituída, PF4-19 ajustada, premissas PG-1 a PG-5, simulador e ficha dos grupos |

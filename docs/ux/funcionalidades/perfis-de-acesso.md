@@ -1,6 +1,6 @@
 # Perfis de acesso por função (Perfil de Usuário)
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar)
+Atualizado em 04/12/2026 · Status: protótipo (não portar)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10),
 [historico-de-alteracoes.md](historico-de-alteracoes.md), [kit-fiscal.md](kit-fiscal.md) (`ChangeSaveDialog` sem
@@ -33,6 +33,10 @@ leitura)
   com o estado de cada tarefa; restaurar uma versão pelo histórico grava uma versão nova.
 - **03/12/2026 — Quem só consulta:** abre a lista e o detalhe em leitura, sem "Novo perfil", "Criar cópia",
   "Salvar" nem "Trocar perfil" (a coluna de ações some).
+- **04/12/2026 — Faturista cancela e corrige a NF-e (decisão do dono, presunção 14):** a tarefa Fiscal de operar se
+  chama "Emitir, corrigir e cancelar notas" e traz `nfe_edit`, que agora libera cancelar e carta de correção na NF-e
+  autorizada (antes pediam `issue_edit`, só do Responsável fiscal; ver [nfe-emissao.md](nfe-emissao.md), PF6-1). O
+  modelo Faturista já tinha `nfe_edit`: não ganhou permissão nova; a inutilização segue com `issue_edit`.
 
 ### Premissas (revisáveis; quem decide entre parênteses)
 
@@ -86,14 +90,18 @@ leitura)
 ### Textos
 
 - `languageGovernance.ts` (PT, EN, ES) + tipo `module-governance`, bloco `governance.profiles`.
+- 04/12/2026 (presunção 14): a tarefa `fiscal.issue` passa a "Emitir, corrigir e cancelar notas" ("Issue, fix and
+  cancel invoices"; "Emitir, corregir y cancelar facturas"); comentário em `src/utils/profileTasks.ts`; o teste
+  `profileTasks.test.ts` confere que o Faturista tem `nfe_edit` e não tem `issue_edit`.
 
 ## Como validar
 
 1. Usuário de dev, Cadastros Base › Pessoas › **Perfil de Usuário**: os 9 modelos Padrão Cerne e os 2 perfis da
    empresa, com o resumo em até duas linhas.
-2. Abrir **Faturista**: em leitura, "Pode" inclui "Emitir e corrigir notas" e "Não pode" inclui "Alterar Operações,
-   regras fiscais, mensagens e emissores" (aceite 1); "Criar cópia" abre o novo perfil com as tarefas do modelo.
-3. No novo perfil, marcar "Emitir e corrigir notas" e ligar o "Modo avançado": as permissões de NF-e aparecem
+2. Abrir **Faturista**: em leitura, "Pode" inclui "Emitir, corrigir e cancelar notas" e "Não pode" inclui "Alterar
+   Operações, regras fiscais, mensagens e emissores" (aceite 1); "Criar cópia" abre o novo perfil com as tarefas do
+   modelo. Com `faturista@cerne-demo.test`, a NF-e autorizada tem "Cancelar nota" e "Carta de correção".
+3. No novo perfil, marcar "Emitir, corrigir e cancelar notas" e ligar o "Modo avançado": as permissões de NF-e aparecem
    marcadas (aceite 5); desmarcar uma delas deixa a tarefa "Em parte".
 4. "Comparar perfis": Faturista × Responsável fiscal, "Só as diferenças" mostra "Alterar Operações…" Não × Sim.
 5. **Último administrador (aceite 4):** em Gerente › Pessoas, trocar Ana e João para Comprador; em Administrador ›
@@ -105,7 +113,9 @@ leitura)
    "Criar cópia" nem a coluna de ações em Pessoas.
 8. Testes: `npx vitest run src/utils/profileTasks.test.ts src/mocks/dev-api/handlers/rolesDemo.test.ts src/services/v2/Auth/dev-demo-profiles.test.ts`.
 9. Conferido no navegador em 03/12/2026: passos 1, 2, 5 e 7. Na rodada final fiscal (03/12/2026): os passos 3 (modo
-   avançado e "Em parte"), 4 (comparar) e 6 (recusa para a Gerente, com as tarefas que ela não tem).
+   avançado e "Em parte"), 4 (comparar) e 6 (recusa para a Gerente, com as tarefas que ela não tem). Em 04/12/2026
+   (presunção 14), `profileTasks.test.ts`, `rolesDemo.test.ts` e `dev-demo-profiles.test.ts` passam; o novo rótulo do
+   passo 2 não foi conferido no navegador.
 
 ## A fazer
 
@@ -134,3 +144,4 @@ leitura)
 |---|---|---|
 | 03/12/2026 | (commit da onda F10 fiscal) | Doc criado: perfis de acesso por função (T-19, ESP-05) com os 9 modelos, tarefas por área com nível, resumo, comparar, modo avançado, último administrador e conceder só o que tem; logins com as permissões do modelo e a Gerente nova; premissas PF10-6 a PF10-8 e PF10-10 |
 | 03/12/2026 | (commit da rodada final fiscal) | "Comparar perfis" com larguras mínimas que cabem na gaveta de 640 px (`ProfileCompareDialog.tsx`; antes a coluna do segundo perfil ficava cortada atrás da rolagem); passos 3, 4 e 6 conferidos no navegador; dois itens novos em "A fazer" |
+| 04/12/2026 | (commit das presunções) | Presunção 14: a tarefa "Emitir, corrigir e cancelar notas" (antes "Emitir e corrigir notas") com `nfe_edit` libera cancelar e carta de correção para o Faturista; inutilização segue com `issue_edit`; passo 2 |

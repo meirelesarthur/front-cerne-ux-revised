@@ -29,11 +29,13 @@ export const MANIFEST_REASON_MIN = 15;
 export const MANIFEST_REASON_MAX = 255;
 export const MANIFEST_BATCH_MAX = 20;
 
-export type LaunchState = 'toLaunch' | 'draft' | 'divergent' | 'awaitingApproval' | 'launched' | 'linked' | 'ignored';
-export type ReceivedView = 'pending' | 'divergent' | 'awaitingApproval' | 'launched' | 'ignored' | 'all';
-export const RECEIVED_VIEWS: readonly ReceivedView[] = ['pending', 'divergent', 'awaitingApproval', 'launched', 'ignored', 'all'];
+// 04/12/2026 (decisão do dono, presunção 13): sai "Ignorar" (e a visão "Ignorados"); todo documento fica na fila até
+// ser lançado.
+export type LaunchState = 'toLaunch' | 'draft' | 'divergent' | 'awaitingApproval' | 'launched' | 'linked';
+export type ReceivedView = 'pending' | 'divergent' | 'awaitingApproval' | 'launched' | 'all';
+export const RECEIVED_VIEWS: readonly ReceivedView[] = ['pending', 'divergent', 'awaitingApproval', 'launched', 'all'];
 
-/** O documento está na fila "a lançar" (o ignorado sai dela; o lançado e o da alçada também). */
+/** O documento está na fila "a lançar" (sai dela quando é lançado ou vai para a alçada). */
 export const isPendingLaunch = (state: LaunchState) => state === 'toLaunch' || state === 'draft' || state === 'divergent';
 
 /** O documento já virou entrada (sozinho ou vinculado à ordem) ou espera a alçada da ordem. */
@@ -50,8 +52,6 @@ export function viewIncludes(view: ReceivedView, state: LaunchState): boolean {
       return state === 'awaitingApproval';
     case 'launched':
       return state === 'launched' || state === 'linked';
-    case 'ignored':
-      return state === 'ignored';
     default:
       return true;
   }

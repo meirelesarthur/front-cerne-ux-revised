@@ -1,15 +1,17 @@
 // Simulador dos documentos recebidos e da nota de entrada (onda F7a da fila fiscal, 03/12/2026; não portar):
 // ESP-18 (lista, manifestação, ignorar, filtros, XML) e ESP-19 (conferência pela Ordem, memória do fornecedor,
-// alçada de preço, ordem exigida), com a Ordem como fonte única do saldo (D-26) e a mesma frase da tela.
+// preço acima sem alçada desde 04/12/2026, ordem exigida), com a Ordem como fonte única do saldo (D-26) e a mesma
+// frase da tela.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { languageReceivedDocuments as PT } from '@/constants/languages/languagePtBr/languageReceivedDocuments';
 
 import {
   entryCheck,
+  findProduct,
   initialEntryDraft,
+  productByDescription,
   productCandidates,
-  productSuggestion,
   withProduct,
 } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
 import type {
@@ -72,9 +74,21 @@ function draftOf(uuid: string): { detail: EntryDocumentDetail; options: EntryOpt
   return { detail: d, options: o, draft: initialEntryDraft(d, o) };
 }
 
-const decideAll = (draft: EntryDraft, decision: 'accept' | 'reject' | 'adjust'): EntryDraft => ({
+const decideAll = (draft: EntryDraft, decision: 'accept' | 'adjust'): EntryDraft => ({
   ...draft,
   items: draft.items.map((item) => ({ ...item, decision })),
+});
+
+/** O armazém começa vazio (04/12/2026, presunção 20): quem confere escolhe o do tipo do produto na fazenda. */
+const withWarehouses = (d: EntryDocumentDetail, o: EntryOptions, draft: EntryDraft): EntryDraft => ({
+  ...draft,
+  items: draft.items.map((item) => {
+    const product = findProduct(o.products, item.product);
+    const warehouse = product?.warehouse
+      ? o.warehouses.find((candidate) => candidate.farm_uuid === d.document.farm?.uuid && candidate.kind === product.warehouse_kind)
+      : undefined;
+    return warehouse ? { ...item, warehouse_uuid: warehouse.uuid, warehouse_origin: 'changed' } : item;
+  }),
 });
 
 describe('lista (ESP-18)', () => {
@@ -82,9 +96,11 @@ describe('lista (ESP-18)', () => {
     const result = list();
     const uuids = result.rows.map((row) => row.uuid);
     expect(uuids).not.toContain('demo-rd-007');
-    expect(uuids).not.toContain('demo-rd-011');
+    // 04/12/2026 (decisão do dono, presunção 13): sem "Ignorar", a 011 fica na fila até ser lançada.
+    expect(uuids).toContain('demo-rd-011');
     // Onda F8: mais 8 notas (012 a 019), 4 delas lançadas pela própria confirmação na carga da semente.
-    expect(result.counts).toMatchObject({ pending: 13, divergent: 3, launched: 5, ignored: 1, awaitingApproval: 0, all: 19 });
+    expect(result.counts).toMatchObject({ pending: 14, divergent: 3, launched: 5, awaitingApproval: 0, all: 19 });
+    expect(result.counts).not.toHaveProperty('ignored');
     expect(list({ view: 'divergent' }).rows.map((row) => row.uuid).sort()).toEqual(['demo-rd-002', 'demo-rd-004', 'demo-rd-006']);
     // 04/12/2026 (decisão do dono): sem CT-e; o frete municipal (008) é NFS-e.
     expect(list({ view: 'all', kind: 'nfse' }).rows.map((row) => row.uuid).sort()).toEqual(['demo-rd-008', 'demo-rd-009']);
@@ -139,14 +155,11 @@ describe('lista (ESP-18)', () => {
     expect(detail('demo-rd-005').history.at(-1)).toMatchObject({ kind: 'manifested', by: 'Helena Prado', params: { event: 'confirmed' } });
   });
 
-  it('ignora com motivo (nunca o já lançado) e volta para a fila', () => {
-    expect(call('post', `${BASE}/demo-rd-005/ignore`, { reason: ' ', author }).message).toBe(PT.ignore.errors.reason);
-    expect(call('post', `${BASE}/demo-rd-007/ignore`, { reason: 'Teste', author }).message).toBe(PT.ignore.errors.launched);
-    call('post', `${BASE}/demo-rd-005/ignore`, { reason: 'Nota duplicada pelo fornecedor', author });
-    expect(list().counts.ignored).toBe(2);
-    expect(rowOf('demo-rd-005').launch).toBe('ignored');
-    call('post', `${BASE}/demo-rd-005/restore`, { author });
+  it('não existe "Ignorar": o documento fica na fila até ser lançado (presunção 13, 04/12/2026)', () => {
+    expect(() => call('post', `${BASE}/demo-rd-005/ignore`, { reason: 'Nota duplicada pelo fornecedor', author })).toThrow('sem rota');
+    expect(() => call('post', `${BASE}/demo-rd-005/restore`, { author })).toThrow('sem rota');
     expect(rowOf('demo-rd-005').launch).toBe('toLaunch');
+    expect(detail('demo-rd-011').history.map((entry) => entry.kind)).not.toContain('ignored');
   });
 
   it('filtros salvos são de cada pessoa e não repetem o nome', () => {
@@ -190,14 +203,17 @@ describe('lista (ESP-18)', () => {
 });
 
 describe('nota de entrada (ESP-19)', () => {
-  it('001 casa com a 0031 pela memória e baixa o saldo pela nota vinculada (D-26)', () => {
-    const { detail: d, draft } = draftOf('demo-rd-001');
+  it('001 casa com a 0031 pela memória e baixa o saldo pela nota vinculada (D-26); o armazém começa vazio', () => {
+    const { detail: d, options: o, draft: initial } = draftOf('demo-rd-001');
     const order = d.orders.find((candidate) => candidate.code === '0031');
-    expect(draft.order_uuid).toBe(order?.uuid);
-    expect(draft.items.map((item) => [item.product?.name, item.product_origin, item.operation_origin])).toEqual([
+    expect(initial.order_uuid).toBe(order?.uuid);
+    expect(initial.items.map((item) => [item.product?.name, item.product_origin, item.operation_origin])).toEqual([
       ['Diesel S10', 'memory', 'order'],
       ['Óleo 15W-40', 'memory', 'order'],
     ]);
+    expect(initial.items.map((item) => item.warehouse_uuid)).toEqual([null, null]);
+    expect(confirm('demo-rd-001', initial).message).toBe(PT.entry.blocks.warehouse.reasonOne);
+    const draft = withWarehouses(d, o, initial);
     expect(draft.items[1].warehouse_uuid).toBe('demo-wh-002');
     const result = confirm('demo-rd-001', draft);
     expect(result.body).toMatchObject({ result: 'linked', order_code: '0031' });
@@ -207,18 +223,26 @@ describe('nota de entrada (ESP-19)', () => {
     expect(confirm('demo-rd-001', draft).message).toBe(PT.entry.blocks.launched.reason);
   });
 
-  it('002 com preço 3,51% acima pede decisão e, aceito, vai à alçada sem baixar o saldo', () => {
-    const { detail: d, draft } = draftOf('demo-rd-002');
+  it('002 com preço 3,51% acima pede decisão e, aceito, vincula e baixa o saldo sem alçada (presunção 9)', () => {
+    const { detail: d, options: o, draft: initial } = draftOf('demo-rd-002');
+    const draft = withWarehouses(d, o, initial);
     expect(confirm('demo-rd-002', draft).message).toBe(PT.entry.blocks.undecided.reasonOne);
     const result = confirm('demo-rd-002', decideAll(draft, 'accept'));
-    expect(result.body).toMatchObject({ result: 'awaiting_approval', order_code: '0031' });
+    expect(result.body).toMatchObject({ result: 'linked', order_code: '0031' });
     const order = orders.demoEntryOrder(d.orders[0].uuid);
-    expect(order?.lines[0].received_quantity).toBe(0);
-    expect(rowOf('demo-rd-002')).toMatchObject({ launch: 'awaitingApproval', order: { relation: 'awaiting' } });
+    expect(order?.lines[0].received_quantity).toBe(2000);
+    expect(rowOf('demo-rd-002')).toMatchObject({ launch: 'linked', order: { relation: 'linked' } });
+    // A diferença fica registrada: na conferência gravada (decisão "Aceitar") e no histórico, que vincula sem alçada.
+    const after = detail('demo-rd-002');
+    expect(after.launch_record?.draft.items[0].decision).toBe('accept');
+    expect(after.history.map((entry) => entry.kind)).toEqual(expect.arrayContaining(['launched', 'linked']));
+    expect(after.history.map((entry) => entry.kind)).not.toContain('approval');
+    expect(after.payable).not.toBeNull();
   });
 
-  it('004 acima do saldo: aceito, a linha fecha e o excesso não baixa', () => {
-    const { detail: d, draft } = draftOf('demo-rd-004');
+  it('004 acima do saldo: aceito, a linha fecha e o excesso não baixa, sem alçada (presunção 11)', () => {
+    const { detail: d, options: o, draft: initial } = draftOf('demo-rd-004');
+    const draft = withWarehouses(d, o, initial);
     expect(d.orders.find((candidate) => candidate.uuid === draft.order_uuid)?.code).toBe('0012');
     expect(confirm('demo-rd-004', draft).message).toBe(PT.entry.blocks.undecided.reasonOne);
     expect(confirm('demo-rd-004', decideAll(draft, 'adjust')).message).toBe(PT.entry.blocks.adjust.reasonOne);
@@ -238,24 +262,32 @@ describe('nota de entrada (ESP-19)', () => {
     expect(rowOf('demo-rd-006').launch).toBe('divergent');
   });
 
-  it('003 sem memória: a descrição sugere; confirmada, a 005 já vem com o produto', () => {
-    const { detail: d, options: o, draft } = draftOf('demo-rd-003');
-    expect(draft.items[0].product).toBeNull();
-    const order = d.orders.find((candidate) => candidate.uuid === draft.order_uuid) ?? null;
-    const suggestion = productSuggestion(d.document.items[0], productCandidates(o.products, order));
-    expect(suggestion?.name).toBe('Ureia 45%');
-    expect(confirm('demo-rd-003', draft).message).toBe(PT.entry.blocks.noProduct.reasonOne);
-    const chosen = withProduct(draft, d, o, 'i1', suggestion);
-    expect(chosen.items[0]).toMatchObject({ product_origin: 'changed', operation_origin: 'order' });
-    expect(confirm('demo-rd-003', chosen).body).toMatchObject({ result: 'linked', order_code: '0012-2' });
+  it('003 sem memória: a descrição com 90% ou mais preenche o produto (presunção 23); confirmada, a 005 vem da memória', () => {
+    const { detail: d, options: o, draft: initial } = draftOf('demo-rd-003');
+    const order = d.orders.find((candidate) => candidate.uuid === initial.order_uuid) ?? null;
+    expect(productByDescription(d.document.items[0], productCandidates(o.products, order))?.name).toBe('Ureia 45%');
+    expect(initial.items[0]).toMatchObject({ product: { name: 'Ureia 45%' }, product_origin: 'description', operation_origin: 'order' });
+    const draft = withWarehouses(d, o, initial);
+    expect(confirm('demo-rd-003', draft).body).toMatchObject({ result: 'linked', order_code: '0012-2' });
     expect(detail('demo-rd-003').history.map((entry) => entry.kind)).toContain('memory_learned');
-    const second = draftOf('demo-rd-005').draft;
-    expect(second.items[0]).toMatchObject({ product: { name: 'Ureia 45%' }, product_origin: 'memory' });
-    expect(confirm('demo-rd-005', second).body).toMatchObject({ result: 'linked', order_code: '0012-2' });
+    const next = draftOf('demo-rd-005');
+    expect(next.draft.items[0]).toMatchObject({ product: { name: 'Ureia 45%' }, product_origin: 'memory' });
+    expect(confirm('demo-rd-005', withWarehouses(next.detail, next.options, next.draft)).body).toMatchObject({
+      result: 'linked',
+      order_code: '0012-2',
+    });
+  });
+
+  it('trocar o produto preenchido pela descrição fica "Alterado por você"', () => {
+    const { detail: d, options: o, draft } = draftOf('demo-rd-003');
+    const other = o.products.find((product) => product.name !== 'Ureia 45%') ?? null;
+    const chosen = withProduct(draft, d, o, 'i1', other ? { uuid: other.uuid, name: other.name } : null);
+    expect(chosen.items[0].product_origin).toBe('changed');
   });
 
   it('010 bonificação casa pela Operação e fica fora do valor (Q-27, PR-8)', () => {
-    const { detail: d, options: o, draft } = draftOf('demo-rd-010');
+    const { detail: d, options: o, draft: initial } = draftOf('demo-rd-010');
+    const draft = withWarehouses(d, o, initial);
     const operations = draft.items.map((item) => o.operations.find((candidate) => candidate.uuid === item.operation_uuid)?.generates_financial);
     expect(operations).toEqual([true, false]);
     const check = entryCheck({ document: d.document, launched: false, draft, orders: d.orders, options: o, shares: {} });

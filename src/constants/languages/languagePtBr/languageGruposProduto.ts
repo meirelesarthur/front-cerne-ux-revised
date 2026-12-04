@@ -74,5 +74,18 @@ export const languageGruposProduto: ModuleProductGroups = {
         isEnabledRequired: 'Selecione o status',
       },
     },
+    fiscal: {
+      productType: 'Tipo de produto fiscal',
+      productTypeHint:
+        'Os produtos do grupo usam este tipo, a não ser que o produto tenha um tipo próprio. Ele decide em quais Operações o produto pode ser usado.',
+      placeholder: 'Selecione',
+      save: {
+        title: 'Salvar o tipo de produto do grupo',
+        confirm: 'Salvar',
+        cancel: 'Cancelar',
+        followingOne: '1 produto segue o tipo do grupo',
+        followingMany: '{count} produtos seguem o tipo do grupo',
+      },
+    },
   },
 };

@@ -1,6 +1,6 @@
 # Kit fiscal, catálogos, registro de alterações, glossário e usuários por perfil (onda F1)
 
-Atualizado em 03/12/2026 · Status: feito (peças do kit, portáveis) + protótipo (não portar: flag, mocks, serviços e
+Atualizado em 04/12/2026 · Status: feito (peças do kit, portáveis) + protótipo (não portar: flag, mocks, serviços e
 usuários de demonstração)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
@@ -39,7 +39,10 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
 - **C-01 `ValueOrigin`:** nos valores fiscais, só as etiquetas "Padrão do pacote", "Da Operação", "Do produto", "Da
   exceção", "Do documento" e "Alterado por você" (no rateio, também as da F2, abaixo); com UF quando o valor vem de regra por UF; quem e quando na dica (regra 5).
   Desde a F5, aceita o nome do registro que deu o valor (`name`; ex.: a exceção na etiqueta "Da exceção"), na dica,
-  antes de quem e quando; a etiqueta continua curta.
+  antes de quem e quando; a etiqueta continua curta. Desde 04/12/2026 há também "Do grupo" (o tipo de produto fiscal
+  que o produto segue do Grupo de produto, com o nome do grupo; premissa PG-1 em [produtos.md](produtos.md)). A peça
+  continua com "Da exceção", mas desde 04/12/2026 a NF-e e a prévia da Operação não a usam: a exceção fiscal não muda a
+  nota até o especialista dizer onde ela entra (presunção 6, em [regras-fiscais.md](regras-fiscais.md)).
 - **C-02 `FiscalCodeSelect`:** busca por código ou descrição; mostra só o que vale para o contexto (direção e destino no
   CFOP, regime na situação tributária) e está em vigência; código sempre com descrição; nunca texto livre; código já
   gravado fora de vigência continua legível e o campo diz por que trocar (ESP-02, regras 2 a 4). Desde a F5, aceita os
@@ -99,8 +102,10 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   casa), recebido e saldo (a mesma leitura da C-17) e o estado: "Confere", "Preço abaixo da ordem" (só destaque), "Sem
   ordem", "Escolha o produto" ou "Recusado" (esmaecido). Divergência ("Acima do saldo", "Preço X% acima", "Sem linha na
   ordem", "Linha sem saldo") fica destacada, com borda de alerta e "Decida a divergência" até a decisão: "Aceitar",
-  "Recusar o item" ou "Pedir ajuste" (a tela diz quais valem para o item; a dica do "Aceitar" no preço acima fala da
-  alçada). Embaixo de cada item, o espaço da tela (`detail`: produto, destino, armazém). Quem só consulta vê a mesma
+  "Recusar o item" ou "Pedir ajuste" (a tela diz quais valem para o item). A peça continua com as três ações, mas desde
+  04/12/2026 a nota de entrada não oferece "Recusar o item" e a dica do "Aceitar" não fala mais de alçada (presunções 9
+  e 10, em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md)). Embaixo de cada item, o espaço
+  da tela (`detail`: produto, destino, armazém; o destino vai embaixo do campo pela `FieldNote`). Quem só consulta vê a mesma
   peça sem os botões (`readOnly`). Em tela estreita, os números passam para duas colunas. A regra que decide estado,
   divergência e decisões possíveis é da tela (na F7a, `conferEntryInvoice`); a peça só mostra. Usada na nota de entrada
   (F7a), inclusive na entrega futura e na remessa (F8). A devolução (F8) não precisou dela: o que se devolve é
@@ -157,7 +162,8 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
 - Todo produto do catálogo de compra tem um tipo de produto fiscal; um produto só entra em Operação cujo tipo aceita o
   tipo dele (`acceptsProductType`). Produto sem tipo fiscal não entra.
 - Na F1: a busca de itens da Ordem avulsa e da Cotação direta só traz os aceitos, com C-16 e atalho para a ficha do tipo
-  (detalhe no doc da Ordem). Os Tipos de operação seguem sem criar nem editar (aceite 1), com "Exportar" e as Operações
+  (detalhe no doc da Ordem). Os Tipos de operação seguem sem criar nem editar (aceite 1), ~~com "Exportar"~~ (saiu em
+  04/12/2026, presunção 22) e as Operações
   do cliente na ficha (aceite 5), e com "Compra para consumo" e "Compra de insumos" separados, cada um com a sua alçada
   (aceite 6, já existia).
 
@@ -207,7 +213,7 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
 
 | Código | Premissa | Onde mexe se mudar |
 |---|---|---|
-| PF1-1 | A exportação dos Tipos de operação é um CSV com `;` e BOM (abre direto no Excel em português), gerado no navegador a partir da lista inteira | `operationTypesExport.ts` |
+| ~~PF1-1~~ | ~~A exportação dos Tipos de operação é um CSV com `;` e BOM (abre direto no Excel em português), gerado no navegador a partir da lista inteira~~ Decidida em 04/12/2026: o "Exportar" saiu (presunção 22); `buildCsv` e `csvCell` ficam para a importação do Plano de contas | `operationTypesExport.ts` |
 | PF1-2 | Perfis de demonstração pelo catálogo de permissões: Contador = sufixos de leitura (`_view`, `_report`, `_danfe`, `_xml`, `_export`, `_get`); Faturista = leitura + documentos fiscais (`nfe_`, `nfse_`, `cte_`, `mdfe_`, `dfe_`, `invoices_`, `invoicedocument_`); Responsável fiscal = tudo. O mapa tarefa → permissões de verdade é da UT-05 (F10) | `dev-demo-profiles.ts` |
 | PF1-3 | Produto sem tipo de produto fiscal não entra em Operação nenhuma; item com nome fora do catálogo (texto livre de antes) passa no simulador | `acceptsProductType`, `purchaseOrdersDemo.ts` |
 | PF1-4 | Tipo de produto dos itens de demonstração: defensivos, fertilizantes e sementes = insumo; combustível, lubrificantes, peças e material de escritório = uso e consumo | `purchaseOrdersDemo.ts` (`DEMO_PRODUCTS`) |
@@ -329,7 +335,7 @@ diálogos "Vincular nota fiscal" e "Conferência física" (hint).
 ## Como validar
 
 1. `yarn dev` com `VITE_DEV_MOCKS=true` (as duas flags ligam juntas). Cadastros Base › Fiscais › Tipos de operação:
-   "O que significa?" e "Exportar" no cabeçalho; roteiro em
+   "O que significa?" no cabeçalho (~~"Exportar"~~, fora desde 04/12/2026); roteiro em
    [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (passo 7a).
 2. Nova ordem avulsa e Nova cotação: roteiro em
    [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) e
@@ -349,7 +355,8 @@ diálogos "Vincular nota fiscal" e "Conferência física" (hint).
    pendências que impedem, agrupadas, cada uma com o caminho; "Completar produto" abre o `SidePanel`. Roteiro completo
    em [nfe-emissao.md](nfe-emissao.md).
 5c. (F7a) DFe Recebidas › 5640 › Lançar: a C-17 mostra o saldo da 0031 e a C-12 destaca o diesel "Preço 3,51% acima"
-   com "Aceitar", "Recusar o item" e "Pedir ajuste"; com `contador@cerne-demo.test`, a mesma peça sem os botões. Roteiro
+   com "Aceitar" e "Pedir ajuste" (~~"Recusar o item"~~, fora desde 04/12/2026); com `contador@cerne-demo.test`, a
+   mesma peça sem os botões. Roteiro
    completo em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
 5d. (F8) DFe Recebidas › 30144 › Devolver: a C-17 mostra Comprado 50, Já devolvido e Saldo, com a coluna "Devolver" à
    direita; 55 é recusado no campo e no C-16. Na nota de entrada da remessa 8875, a C-17 da entrega futura traz "Esta
@@ -427,3 +434,6 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); PF6-11 (rótulos que s
 | 03/12/2026 | (commit da onda F9 fiscal) | `StepIndicator` com `isStepDone` e `labelPlacement` (aditivos), com o teste novo; `FileUpload` com o erro uma vez só; login de demonstração `implantacao@cerne-demo.test`; passo 5e; caixa da F9 marcada em "A fazer" |
 | 03/12/2026 | (commit da onda F10 fiscal) | `ChangeSaveDialog` com `effectiveDate`, `effectiveHint` e `impactFootnote`, C-03 com `footnote` e C-15 com `hint` (aditivos), com os estados no teste; C-13 fora (D-01); login de demonstração `ana.ribeiro@cerne-demo.test` (Gerente) e `currentDemoActor`; passo 5f; caixa da F10 marcada em "A fazer" |
 | 03/12/2026 | (commit da rodada final fiscal) | Peça nova `fitColumns` (`src/components/ui/fitColumns.ts`: até N colunas, cada uma com largura mínima; com espaço, igual a antes), usada no `DetailGrid` (`src/components/Form/DetailGrid.tsx`), nos filtros da Entrega futura e nas grades da Devolução; `FormContainer` com o cabeçalho que quebra linha (as ações descem em tela estreita); C-18 numa linha que quebra (`CostApportionment.tsx`); `StepIndicator` com `labelPlacement="below"` sem sobrepor rótulos (a linha de etapas rola na horizontal); recipe `tabs` sem espremer abas em 768 px |
+| 04/12/2026 | (commit do tipo pelo grupo) | `ValueOrigin` (C-01) com a origem nova `group` ("Do grupo"; `RegistrationValueOrigin` em `fiscalKit.ts`) e `fiscalKit.valueOrigin.group` nos 3 idiomas e no tipo; premissa PG-1 em [produtos.md](produtos.md) |
+| 04/12/2026 | (commit das presunções) | Presunção 22: o "Exportar" dos Tipos de operação saiu e a premissa PF1-1 foi decidida; o glossário diz que quem define a revenda é a Operação (o tipo de produto "Mercadoria para revenda" saiu, presunção 5) |
+| 04/12/2026 | (commit das presunções) | Peça nova `FieldNote` (`src/components/ui/FieldNote.tsx`, portável): o texto discreto de um campo vai embaixo dele, com a explicação na dica, e pode ocupar o lugar de um campo sem controle; usada no destino do item da nota de entrada (presunção 20, alinhamento pedido pelo dono). C-12 (`ItemConference`) mantém as três ações, mas a nota de entrada não oferece mais "Recusar o item" (presunções 9 e 10) |

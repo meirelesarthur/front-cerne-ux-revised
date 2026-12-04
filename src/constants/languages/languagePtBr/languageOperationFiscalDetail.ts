@@ -36,7 +36,8 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usage: 'Notas dos últimos 90 dias, notas em digitação e Operações parecidas.',
   },
   fields: {
-    name: 'Nome de exibição',
+    // Era "Nome de exibição": decisão do dono, 04/12/2026 (presunção 7), até a D-01 ser decidida.
+    name: 'Nome',
     description: 'Descrição',
     template: 'Modelo de origem',
     origin: 'Origem',
@@ -102,8 +103,8 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usesProduct: 'Em {uf}, vale a tributação do produto.',
     useRuleHint: 'Desligado, os itens emitidos nesta UF usam a tributação de cada produto.',
     noUfs: 'Nenhum emissor ativo emite nota.',
-    exceptionsTitle: 'Exceções que valem para esta Operação',
-    exceptionsHint: 'Cadastradas em Regras Fiscais. Valem antes da regra da Operação, só nos produtos e UFs delas.',
+    exceptionsTitle: 'Exceções cadastradas para esta Operação',
+    exceptionsHint: 'Cadastradas em Regras Fiscais. Não mudam a tributação da nota.',
     exceptionStatus: { active: 'Ativa', scheduled: 'Agendada', ended: 'Encerrada', inactive: 'Desativada' },
   },
   preview: {

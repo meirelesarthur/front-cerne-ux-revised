@@ -30,34 +30,11 @@ import {
   SCIENCE_COUNTS_AS_APPROVAL,
   scienceCountsAsApproval,
   setBandLimit,
-  tierSizeTemplate,
   tiersMissingSupervisor,
   validateApprovalRules,
   validateBands,
   validateQuoteBands,
 } from './purchaseParameters';
-
-describe('modelos de alçada por porte (F10, ESP-24)', () => {
-  it('cria as faixas do porte para cada tipo de compra, sem aprovador', () => {
-    const rules = tierSizeTemplate('medium', ['t1', 't2']);
-    expect(rules.map((r) => r.operation_type_uuid)).toEqual(['t1', 't2']);
-    expect(rules[0].tiers.map((t) => [t.up_to, t.required])).toEqual([
-      [10000, 1],
-      [50000, 1],
-      [null, 2],
-    ]);
-    expect(rules[0].tiers.every((t) => t.approver_uuids.length === 0)).toBe(true);
-    // Sem aprovador a gravação é recusada como sempre: a pessoa escolhe quem aprova antes de salvar.
-    expect(validateApprovalRules(rules)).not.toBeNull();
-  });
-
-  it('a última faixa de todo porte é aberta', () => {
-    for (const size of ['small', 'medium', 'large'] as const) {
-      const [rule] = tierSizeTemplate(size, ['t']);
-      expect(rule.tiers[rule.tiers.length - 1].up_to).toBeNull();
-    }
-  });
-});
 
 const quoteBands: QuoteBand[] = [
   { up_to: 10000, min_quotes: 1 },
