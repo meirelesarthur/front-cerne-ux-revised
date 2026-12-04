@@ -13,7 +13,7 @@
 //     aquele arquivo daqui, para não fechar o ciclo).
 //
 // Caminhos (todos sob /prototype/future-deliveries):
-//   GET  /                lista (view, supplier, product, harvest) com o resumo por revenda e as remessas pendentes
+//   GET  /                lista (view, supplier, product, harvest) com o resumo por fornecedor e as remessas pendentes
 //   POST /:uuid/close     encerra o saldo com motivo (permissão no corpo só no protótipo; a API lê da sessão)
 // -----------------------------------------------------------------------------
 
@@ -254,7 +254,7 @@ function listDeliveries(params: Record<string, unknown>): FutureDeliveryList {
     VIEWS.map((key) => [key, key === 'all' ? scoped.length : scoped.filter((delivery) => delivery.status === key).length])
   ) as Record<FutureDeliveryFilterView, number>;
 
-  // Resumo por revenda: o que falta receber das notas em aberto (dentro dos filtros).
+  // Resumo por fornecedor: o que falta receber das notas em aberto (dentro dos filtros).
   const suppliers = new Map<string, FutureDeliverySupplierSummary>();
   scoped
     .filter((delivery) => delivery.status === 'open')

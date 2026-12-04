@@ -1,6 +1,6 @@
 # Fiscal — fila de produção do protótipo (ondas F1 a F10)
 
-Atualizado em 03/12/2026 · Status: proposta
+Atualizado em 04/12/2026 · Status: proposta
 
 Relacionados: [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md),
@@ -401,7 +401,7 @@ número; `*` = só o que falta.
   da devolução obrigatório; emissão pelo diálogo da F6 (pré-validação, estados do envio, C-09 em homologação) com a
   nota de origem no resumo; cancelamento (C-05 reforçada) que devolve o saldo; a devolução na lista de NF-e.
   **Entrega futura** — item "Entrega futura" em Administrativo › Estoque, depois de "DFe Recebidas" (só com a flag);
-  visões Abertas, Concluídas, Encerradas e Todas; filtros por revenda, produto e safra; saldo por revenda; por nota, a
+  visões Abertas, Concluídas, Encerradas e Todas; filtros por fornecedor, produto e safra; saldo por fornecedor; por nota, a
   C-17 e as remessas; encerrar com motivo (C-05); remessa sem entrega futura em destaque, com "Vincular". **Nota de
   entrada (F7)** — sem linha de ordem, o CFOP sugere a Operação (entrega futura ou simples remessa); a entrega futura
   gera o título e não mexe no estoque; a remessa vinculada (proposta a mais antiga do mesmo fornecedor e produto) entra
@@ -423,8 +423,8 @@ número; `*` = só o que falta.
 | | |
 |---|---|
 | Itens | UT-16/ESP-16 (T-14; E2; C-17 no kit), só a devolução; UT-20/ESP-20 (T-27; E3); F-06, F-12; P5, P8; premissa Q-06 |
-| Telas | **Devolução a partir do documento** (`/administrativo/doc-fiscal/:invoiceId/devolver` e `/fiscal/nfe-emitidas/:nfeId/devolver`; sem item de menu, pela ação "Devolver" na nota de entrada, no documento recebido e na NF-e emitida): comprado, já devolvido e saldo por item (C-17), só Operações que desfazem a origem, impostos proporcionais em leitura, troca de parceiro com permissão e motivo, cancelar devolve o saldo, emissão pela tela da F6. **Saldo de entrega futura** (`/administrativo/entrega-futura`, item novo em Administrativo › Estoque, depois de "DFe Recebidas"): por revenda e por nota, comprado, recebido e saldo, remessas, encerrar com motivo, filtros (revenda, produto, safra), remessa sem entrega futura em destaque. **Nota de entrada (F7):** entrega futura (título sem estoque) e simples remessa vinculada (estoque sem título) |
-| Mock | Compra de 50 unidades para a devolução de 10; uma nota cancelada; entrega futura de 100 sacos de uma revenda com remessa de 40; uma remessa sem entrega futura; segunda revenda com saldo aberto |
+| Telas | **Devolução a partir do documento** (`/administrativo/doc-fiscal/:invoiceId/devolver` e `/fiscal/nfe-emitidas/:nfeId/devolver`; sem item de menu, pela ação "Devolver" na nota de entrada, no documento recebido e na NF-e emitida): comprado, já devolvido e saldo por item (C-17), só Operações que desfazem a origem, impostos proporcionais em leitura, troca de parceiro com permissão e motivo, cancelar devolve o saldo, emissão pela tela da F6. **Saldo de entrega futura** (`/administrativo/entrega-futura`, item novo em Administrativo › Estoque, depois de "DFe Recebidas"): por fornecedor e por nota, comprado, recebido e saldo, remessas, encerrar com motivo, filtros (fornecedor, produto, safra), remessa sem entrega futura em destaque. **Nota de entrada (F7):** entrega futura (título sem estoque) e simples remessa vinculada (estoque sem título) |
+| Mock | Compra de 50 unidades para a devolução de 10; uma nota cancelada; entrega futura de 100 sacos de um fornecedor com remessa de 40; uma remessa sem entrega futura; segundo fornecedor com saldo aberto |
 | Aceite | ESP-16 aceites 1 a 7; ESP-20 aceites 1 a 6; ESP-03 aceite 4; ESP-01 aceite 3; H-09, H-14 |
 | Fica de fora | Crédito com o fornecedor no financeiro; nota complementar (Q-14); entrega futura na venda; barter (D-17); estoque de terceiro (Fu2); SEFAZ |
 | Regras puras | `returnBalance` (saldo; impostos proporcionais); `futureDeliveryBalance` (saldo nunca negativo; conclusão; encerramento com motivo) |
@@ -547,3 +547,4 @@ número; `*` = só o que falta.
 | 03/12/2026 | (commit da onda F9 fiscal) | Onda F9 feita: caixa marcada com o que entrou (assistente de implantação fiscal com os sete passos, progresso por emissor, "não vou emitir", certificado vencido recusado, Operações sugeridas pelas atividades, contador, nota de teste rejeitada e autorizada, ativação da produção; checklist da configuração com "Resolver" e "não se aplica"; entradas por Emissores, checklist e Primeiros passos), os aceites atendidos (ESP-14 1 a 6, ESP-13 2, T-02, T-03), os parciais (H-03 e os 15 minutos da T-02 sem medida; ESP-14 regras 1 e 11 pela D-14 e pela PF9-5) e o que ficou de fora (cartão do Início, certificado e SEFAZ reais, Q-12); premissas novas PF9-1 a PF9-16 em [implantacao-fiscal.md](implantacao-fiscal.md) (doc novo) |
 | 03/12/2026 | (commit da onda F10 fiscal) | Onda F10 feita: caixa marcada com o que entrou (histórico de alterações com restaurar, exportar e segunda checagem; perfis por função com modelos, tarefas, resumo, comparar e modo avançado; simulador, vigência, histórico e modelos por porte nas parametrizações de compra; SLA redirecionado; seis avisos no sino), os aceites atendidos (ESP-04 5 e 6, ESP-05 1 a 5, ESP-24 2 e 5, ESP-26 1 e 3, ESP-27 1 a 4), os parciais (ESP-26 2, H-07) e o que ficou de fora (nome de exibição e glossário cortados pela D-01 aberta; pendência 7 atualizada); premissas novas PF10-1 a PF10-12; docs novos [historico-de-alteracoes.md](historico-de-alteracoes.md), [perfis-de-acesso.md](perfis-de-acesso.md) e [avisos.md](avisos.md) |
 | 03/12/2026 | (commit da rodada final fiscal) | Rodada final no navegador: os itens que as ondas não conferiram na tela (flag desligada, F2, F5 a F10) e as telas fiscais em 768 px e no celular; correções pequenas no kit (abas, `fitColumns`, `DetailGrid`, `FormContainer`, C-18, `StepIndicator`), no tutorial, no envio de XML, no aviso do emissor, no responsável da saída gravada pelo simulador, na fila de aprovação do histórico e na comparação de perfis; o que ficou aberto está no "A fazer" de cada doc |
+| 04/12/2026 | (commit do termo fornecedor) | Onda F8: "revenda" vira "fornecedor" no resumo da entrega futura e no mock (decisão do dono; ver `entrega-futura.md`) |

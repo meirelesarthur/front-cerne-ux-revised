@@ -276,7 +276,7 @@ const initialOperations = (): DemoOperation[] => [
   // venda de imobilizado sem uso. Só com `FISCAL_PROTOTYPE`.
   ...(FISCAL_PROTOTYPE ? PACKAGE_EXTRA_OPERATIONS.map((o) => fromTemplate(o.n, o.template, o.name ? { name: o.name } : {})) : []),
   // Onda F8 (03/12/2026): entrega futura e simples remessa na compra (ESP-20), devolução de venda (ESP-16) e a compra
-  // de defensivos no balcão (sem ordem) da nota que a devolução de compra usa. A entrega futura da revenda nasce sem
+  // de defensivos no balcão (sem ordem) da nota que a devolução de compra usa. A entrega futura do fornecedor nasce sem
   // ordem de compra (premissa PF8-6, em `entrega-futura.md`). Só com `FISCAL_PROTOTYPE`.
   ...(FISCAL_PROTOTYPE
     ? [

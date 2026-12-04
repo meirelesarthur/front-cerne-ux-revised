@@ -1,6 +1,6 @@
 # Documentos recebidos (DFe Recebidas)
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`)
+Atualizado em 04/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`)
 
 Relacionados: [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) ("Lançar" abre a conferência),
 [kit-fiscal.md](kit-fiscal.md) (C-05, C-16, usuários de demonstração),
@@ -117,7 +117,7 @@ falha fica até recarregar a página.
   `receivedDocumentsDemo.ts` calcula `returnable` (`entryReturnable`: NF-e lançada, Operação com devolução e saldo
   a devolver), expõe a nota como origem da devolução (`demoEntryReturnSource`, lida por `returnsDemo.ts`) e traz as
   sementes 012 a 019 (Campo Forte e AgroVale, CNPJ inventados): a compra de 50 herbicidas para a devolução de 10, a
-  entrega futura de 100 SC com a remessa de 40, a remessa sem entrega futura e a segunda revenda com saldo aberto.
+  entrega futura de 100 SC com a remessa de 40, a remessa sem entrega futura e o segundo fornecedor com saldo aberto.
 - **Textos:** `actions.returnDocument` ("Devolver", "Return", "Devolver") no módulo `receivedDocuments`, nos 3 idiomas e
   no tipo `module-received-documents`.
 
@@ -178,3 +178,4 @@ são revisáveis.
 | 03/12/2026 | (commit da onda F8 fiscal) | "Devolver" no menu da linha do documento lançado com saldo (`nfe_create`, PF8-1); sementes 012 a 019 (devolução de 10 dos 50 herbicidas, entrega futura e remessas da AgroVale, saldo aberto da Campo Forte); passo 10 e caixa da F8 em "A fazer" |
 | 03/12/2026 | (commit da onda F10 fiscal) | Falha da última captura do emissor Boa Vista Grãos na semente (a lista mostra a falha e a próxima tentativa; o sino avisa quem manifesta e quem cuida do emissor) |
 | 03/12/2026 | (commit da rodada final fiscal) | Envio de XML: o campo do arquivo mostra "Trocar arquivo" e "Remover arquivo" no idioma da pessoa (`ReceivedDocumentsDialogs.tsx`, textos `upload.changeFile` e `upload.removeFile` nos três idiomas e no tipo); envio conferido no navegador |
+| 04/12/2026 | (commit do termo fornecedor) | Texto: "a segunda revenda" vira "o segundo fornecedor" nas sementes da entrega futura (decisão do dono; ver `entrega-futura.md`) |

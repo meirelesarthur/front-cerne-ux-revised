@@ -276,7 +276,7 @@ const PROV = {
   sementes: 'demo-prov-sementes',
   riogrande: 'demo-prov-riogrande',
   tratormaq: 'demo-prov-tratormaq',
-  /** Onda F8: a revenda da entrega futura (de `purchaseOrdersDemo.ts`, sem ordem em aberto). */
+  /** Onda F8: o fornecedor da entrega futura (de `purchaseOrdersDemo.ts`, sem ordem em aberto). */
   agrovale: 'demo-prov-agrovale',
 } as const;
 
@@ -298,7 +298,7 @@ function initialMemory(): SupplierProductMemoryEntry[] {
     learned(PROV.agronutri, 'AN-ADJ-FIXA5', 'Adjuvante Fixa+ 5 L', DEMO_OPERATION.defensivos, '2026-09-02T15:40:00'),
     learned(PROV.cerrado, 'CA-INS-LAG-1L', 'Inseticida lagarta', DEMO_OPERATION.defensivos, '2026-08-21T11:05:00'),
     learned(PROV.riogrande, 'FRT-TON', 'Frete de insumos (t)', DEMO_OPERATION.freteInsumos, '2026-10-20T08:30:00'),
-    // Onda F8: a revenda e a Campo Forte já conhecidas (a Operação da entrega futura e da remessa vem do CFOP).
+    // Onda F8: o fornecedor da entrega futura e a Campo Forte já conhecidas (a Operação da entrega futura e da remessa vem do CFOP).
     learned(PROV.agrovale, 'AV-SOJA-TMG7063', 'Soja TMG 7063', DEMO_F8_OPERATION.entregaFutura, '2025-09-12T10:00:00'),
     learned(PROV.agrovale, 'AV-MILHO-AG8480', 'Milho híbrido', DEMO_F8_OPERATION.entregaFutura, '2025-09-12T10:00:00'),
     learned(PROV.campoforte, 'CF-HERB-PRE20', 'Herbicida pré-emergente', DEMO_F8_OPERATION.defensivosBalcao, '2026-05-14T09:30:00'),

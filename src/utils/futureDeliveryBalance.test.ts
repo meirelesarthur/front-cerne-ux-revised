@@ -104,7 +104,7 @@ describe('futureDeliveryBalance — aplicar, concluir e encerrar', () => {
     expect(closeDeliveryProblem({ status: 'open', allowed: false, reason: 'x' })).toBe('permission');
     expect(closeDeliveryProblem({ status: 'open', allowed: true, reason: ' ' })).toBe('reason');
     expect(closeDeliveryProblemText('reasonLength', TEXTS)).toBe('Até 255.');
-    expect(closeDeliveryProblem({ status: 'open', allowed: true, reason: 'Revenda não tem mais o produto.' })).toBeNull();
+    expect(closeDeliveryProblem({ status: 'open', allowed: true, reason: 'O fornecedor não tem mais o produto.' })).toBeNull();
   });
 
   it('safra pela data de emissão, de julho a junho', () => {

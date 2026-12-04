@@ -123,9 +123,9 @@ describe('devolução de compra (ESP-16)', () => {
     const moved = entryReturn(5, {
       partner_uuid: 'demo-prov-agrovale',
       can_change_partner: true,
-      partner_reason: 'A devolução vai para a revenda que intermediou.',
+      partner_reason: 'A devolução vai para o fornecedor que intermediou.',
     }).body as ReturnView;
-    expect(moved).toMatchObject({ partner: { name: 'AgroVale Distribuidora' }, partner_reason: expect.stringContaining('revenda') });
+    expect(moved).toMatchObject({ partner: { name: 'AgroVale Distribuidora' }, partner_reason: expect.stringContaining('fornecedor') });
     expect(entryReturn(5, { operation_uuid: 'demo-op-003' }).message).toMatch(/não desfaz/);
     expect(entryReturn(5, { reason: '' }).message).toBe(PT.blocks.reason.reason);
   });
