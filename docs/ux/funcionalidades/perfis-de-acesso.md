@@ -97,7 +97,7 @@ leitura)
    marcadas (aceite 5); desmarcar uma delas deixa a tarefa "Em parte".
 4. "Comparar perfis": Faturista × Responsável fiscal, "Só as diferenças" mostra "Alterar Operações…" Não × Sim.
 5. **Último administrador (aceite 4):** em Gerente › Pessoas, trocar Ana e João para Comprador; em Administrador ›
-   Pessoas, trocar o "Usuário UX (dev)" para outro perfil: "É o último administrador ativo. Dê o perfil de
+   Pessoas, trocar o "Rodrigo Albuquerque" para outro perfil: "É o último administrador ativo. Dê o perfil de
    administrador a outra pessoa antes." e não troca.
 6. **Quem concede não dá o que não tem (aceite 4):** entrar como `ana.ribeiro@cerne-demo.test` (Gerente), criar um
    perfil a partir do Responsável fiscal e salvar: recusado, com as tarefas que ela não tem.

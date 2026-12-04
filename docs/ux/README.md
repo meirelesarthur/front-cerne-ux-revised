@@ -33,6 +33,15 @@ Com `VITE_DEV_MOCKS=true` (só `.env` local, só em modo dev), um adapter do axi
    serviços e grava o **formato** da resposta (campos, enums, aninhamento; ~1.400 rotas, ~220 KB). Rode de novo quando mudar tipos ou serviços.
 2. **Dados:** o gerador preenche cada campo por **nome e tipo** (e-mail `.test`, telefone, CPF/CNPJ fictícios, datas, valores, enums, rótulos coerentes
    `x` → `x_label`). Determinístico: a mesma rota devolve sempre as mesmas linhas. Nenhum dado real.
+   **Dados com cara de fazenda (04/12/2026, pedido do dono: "dados fictícios mais próximos à realidade", sem nomes em inglês
+   nem "Item 1"):** nomes e descrições saem de catálogos do agro por tipo de dado (fazendas, safras, produtos, armazéns,
+   centros de custo, categorias financeiras, plano de contas, tipos de título, condições de pagamento, bancos, NCM, CBO,
+   cargos, perfis, estados…). O tipo vem do prefixo do campo (`farm_name`), do objeto pai (`farm.description`) ou da
+   coleção (`/incomes` → receitas); pessoas e empresas variam por papel na mesma linha (proprietário ≠ responsável);
+   enums numéricos e em texto saem em PT (`type_label` de fornecedor = "Revenda de insumos", "Indústria"…); parcelas
+   "1/3, 2/3, 3/3"; chave de acesso com 44 dígitos. O usuário de dev passa a "Rodrigo Albuquerque" e a fazenda de dev a
+   "Fazenda Santa Rita" (antes "Usuário UX (dev)" e "Fazenda UX (dev)"). O que ainda cai no último recurso ("<Nome> N")
+   é quase só pecuária e painéis da plataforma.
 3. **Coleções:** `/recurso` (15 linhas, `per_page`/`page`/`search`/filtros simples), `/recurso/:id` (mesma linha, em formato de detalhe), `/recurso/options`
    (mesmos ids). `POST` cria no topo, `PUT/PATCH` altera, `DELETE` remove — tudo em memória.
 4. **Flags (`.env`):** `VITE_DEV_MOCKS=true` liga; `VITE_DEV_MOCKS_SYNTHETIC=false` desliga só o sintético; `VITE_DEV_MOCKS_API_FIRST=true` tenta antes a API
@@ -108,6 +117,7 @@ Status: `proposta` · `implementada` · `validada` · `entregue ao Dev`.
 | 2026-10-19 | `.claude/launch.json`: porta 5180 (5173 ocupada por outro projeto local). | `.claude/launch.json` |
 | 2026-10-19 | Bypass de login só-dev. **Não deve ir ao repositório oficial** (ou ir desligado). | `src/services/v2/Auth/dev-auth-bypass.ts`, `auth-service.ts`, `.env.example` |
 | 2026-10-19 | `.gitignore` tinha a regra `Docs`, que no Windows ignora `docs/`; adicionada exceção `!/docs/`. | `.gitignore` |
+| 2026-12-04 | Mock sintético com dados realistas do agro (catálogos por tipo de dado, rótulos em PT, parcelas, pessoas por papel) e usuário/fazenda de dev com nomes realistas. **Não portar** (infraestrutura de dev). | `src/mocks/dev-api/synthetic.ts`, `src/services/v2/Auth/dev-auth-bypass.ts`, handlers de demonstração |
 
 ## Alinhamento ao Design System
 

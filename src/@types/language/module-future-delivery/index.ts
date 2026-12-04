@@ -27,7 +27,7 @@ export interface ModuleFutureDelivery {
     toReceive: string;
     openCount: string;
     openCountMany: string;
-    /** Título do resumo por revenda e as colunas. */
+    /** Título do resumo por fornecedor e as colunas. */
     title: string;
     columns: { supplier: string; open: string; balance: string };
     /** Uma linha do saldo por produto: "{quantity} {unit} de {product}". */

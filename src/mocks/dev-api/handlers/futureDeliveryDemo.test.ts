@@ -49,7 +49,7 @@ const payablesOf = (uuid: string) =>
 const soy = (list_: FutureDeliveryList) => list_.deliveries.find((delivery) => delivery.label.includes('8801')) as FutureDeliveryDetail;
 
 describe('semente (ESP-20)', () => {
-  it('a revenda com 100 SC comprados e a remessa de 40; a segunda revenda com saldo aberto', () => {
+  it('o fornecedor com 100 SC comprados e a remessa de 40; o segundo fornecedor com saldo aberto', () => {
     const result = list();
     expect(result.deliveries.map((delivery) => delivery.supplier.name).sort()).toEqual(['AgroVale Distribuidora', 'Campo Forte Fertilizantes']);
     const fd = soy(result);
@@ -77,7 +77,7 @@ describe('semente (ESP-20)', () => {
     });
   });
 
-  it('filtra por revenda, produto e safra', () => {
+  it('filtra por fornecedor, produto e safra', () => {
     expect(list({ harvest: 'Safra 2025/2026' }).deliveries.map((delivery) => delivery.label)).toEqual(['NF-e 30090 · Série 1']);
     expect(list({ product: 'Soja TMG 7063' }).deliveries).toHaveLength(1);
     expect(list({ supplier: 'demo-prov-agrovale' }).pending).toHaveLength(1);
@@ -125,8 +125,8 @@ describe('encerrar o saldo (ESP-20, regra 6)', () => {
     const fd = soy(list());
     expect(close(fd.uuid, { reason: 'x', can_close: false }).message).toBe(FD.close.errors.permission);
     expect(close(fd.uuid, { reason: '  ', can_close: true }).message).toBe(FD.close.errors.reason);
-    const done = close(fd.uuid, { reason: 'A revenda não vai entregar o restante.', can_close: true }).body as FutureDeliveryDetail;
-    expect(done).toMatchObject({ status: 'closed', closed: { by: author.name, reason: 'A revenda não vai entregar o restante.' } });
+    const done = close(fd.uuid, { reason: 'O fornecedor não vai entregar o restante.', can_close: true }).body as FutureDeliveryDetail;
+    expect(done).toMatchObject({ status: 'closed', closed: { by: author.name, reason: 'O fornecedor não vai entregar o restante.' } });
     expect(list().deliveries.some((delivery) => delivery.uuid === fd.uuid)).toBe(false);
     expect(close(fd.uuid, { reason: 'de novo', can_close: true }).message).toBe(FD.close.errors.notOpen);
     // Sem entrega futura aberta, a remessa seguinte é recusada.

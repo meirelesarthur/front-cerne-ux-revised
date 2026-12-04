@@ -1,7 +1,7 @@
 // src/pages/Fiscal/prototype/futureDeliveryService.ts
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F8, 03/12/2026; não portar enquanto a API não existir) — saldo de entrega futura (T-27,
-// ESP-20): por revenda e por nota, comprado, recebido e saldo (C-17), as remessas vinculadas, o encerramento com
+// ESP-20): por fornecedor e por nota, comprado, recebido e saldo (C-17), as remessas vinculadas, o encerramento com
 // motivo e as remessas que não acharam entrega futura. Hoje responde o simulador
 // (`mocks/dev-api/handlers/futureDeliveryDemo.ts`); a regra é a de `utils/futureDeliveryBalance.ts`.
 // -----------------------------------------------------------------------------
@@ -69,7 +69,7 @@ export interface PendingShipment {
   unit: string;
 }
 
-/** O que falta receber de cada revenda (só as notas em aberto dos filtros). */
+/** O que falta receber de cada fornecedor (só as notas em aberto dos filtros). */
 export interface FutureDeliverySupplierSummary {
   uuid: string | null;
   name: string;

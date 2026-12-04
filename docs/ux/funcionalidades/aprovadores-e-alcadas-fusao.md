@@ -209,7 +209,7 @@ Protótipo (02/12/2026; só com `PURCHASE_ORDER_PROTOTYPE` e os dados de demonst
 ### Na Cotação
 
 - Bloco "Faixa de cotação e alçada" (antes de finalizar, **estimativa** pelo menor preço de cada item): ganha a linha
-  **Ciência** ("João Batista Lima (encarregado de Usuário UX (dev)) dá ciência antes da aprovação", "Pulada: …não tem
+  **Ciência** ("João Batista Lima (encarregado de Rodrigo Albuquerque) dá ciência antes da aprovação", "Pulada: …não tem
   encarregado" ou "Sem ciência no perfil Padrão") e "Não aprovam nesta fazenda: …".
 - "Finalizar e gerar ordens": tudo pelo **total escolhido** (faixa de cotação, alçada, aprovação automática), recalculado
   a cada troca; caminho: direto, "Aguardando ciência", "Aguardando aprovação" ou bloqueado (faltam cotações, sem alçada,
@@ -235,13 +235,13 @@ Protótipo (02/12/2026; só com `PURCHASE_ORDER_PROTOTYPE` e os dados de demonst
 
 | Aprovador | Fazendas | É encarregado de | Ordenador | Situação |
 |---|---|---|---|---|
-| João Batista Lima | Santa Rita, Boa Vista | Usuário UX (dev), Ana Paula Ribeiro | Não | Ativo |
+| João Batista Lima | Santa Rita, Boa Vista | Rodrigo Albuquerque, Ana Paula Ribeiro | Não | Ativo |
 | Ana Paula Ribeiro | Boa Vista | Carlos Menezes, Beatriz Lemos | Sim | Ativo |
 | Marina Duarte | Santa Rita, Boa Vista | João Batista Lima | Sim | Ativo |
 | Carlos Menezes | Santa Rita, Boa Vista | — | Não | Ativo |
 | Beatriz Lemos | Boa Vista | — | Não | Ativo |
 | Rafael Nogueira | Boa Vista | — | Não | Inativo |
-| Usuário UX (dev) | Santa Rita | — | Não | Ativo |
+| Rodrigo Albuquerque | Santa Rita | — | Não | Ativo |
 
 - Paulo Henrique Souza ainda não é aprovador (para o "Novo aprovador"). Marina não tem encarregado (as cotações dela
   no Completo pulam a ciência).
@@ -269,9 +269,9 @@ Recarregue a página antes (os dados de demonstração voltam ao inicial).
 
 1. **Menu antigo:** Cadastros Base › Pessoas não tem mais Autorizadores; abrir `/cadastros-base/autorizadores` leva a
    Suprimentos › Parametrizações › Aprovadores (o item fica antes de Alçadas de aprovação).
-2. **Lista:** 7 aprovadores; João com "2 pessoa(s) — Usuário UX (dev), Ana Paula Ribeiro" e "4 faixa(s)"; Rafael
+2. **Lista:** 7 aprovadores; João com "2 pessoa(s) — Rodrigo Albuquerque, Ana Paula Ribeiro" e "4 faixa(s)"; Rafael
    Inativo; busca "boa vista" filtra pela fazenda.
-3. **Ficha do João:** fazendas Santa Rita e Boa Vista; "É encarregado de" Usuário UX e Ana; "Encarregado(s) desta pessoa:
+3. **Ficha do João:** fazendas Santa Rita e Boa Vista; "É encarregado de" Rodrigo e Ana; "Encarregado(s) desta pessoa:
    Marina Duarte"; "Onde aprova" com as 4 faixas. Desmarcar a Ana mostra "Ao salvar, Ana Paula Ribeiro fica sem
    encarregado…" (não salvar).
 4. **Ficha da Marina:** desmarcar o João em "É encarregado de" avisa que o João fica sem encarregado numa faixa de dupla

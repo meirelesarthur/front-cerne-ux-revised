@@ -7,8 +7,8 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
   views: { open: 'Open', concluded: 'Concluded', closed: 'Closed', all: 'All' },
   viewsLabel: 'Status',
   filters: {
-    supplier: 'Reseller',
-    supplierAll: 'All resellers',
+    supplier: 'Supplier',
+    supplierAll: 'All suppliers',
     product: 'Product',
     productAll: 'All products',
     harvest: 'Harvest',
@@ -18,8 +18,8 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     toReceive: 'Still to receive {balance}',
     openCount: '1 open invoice',
     openCountMany: '{count} open invoices',
-    title: 'Balance by dealer',
-    columns: { supplier: 'Dealer', open: 'Open invoices', balance: 'Still to receive' },
+    title: 'Balance by supplier',
+    columns: { supplier: 'Supplier', open: 'Open invoices', balance: 'Still to receive' },
     balanceLine: '{quantity} {unit} of {product}',
   },
   card: {
@@ -42,7 +42,7 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     title: 'Shipments without future delivery',
     reasonOne: '1 shipment found no future delivery with balance.',
     reasonMany: '{count} shipments found no future delivery with balance.',
-    nextStep: 'Open the shipment to link it to a future delivery or check the invoice with the reseller.',
+    nextStep: 'Open the shipment to link it to a future delivery or check the invoice with the supplier.',
     item: '{document} · {supplier} · {quantity} {unit} of {product}',
     link: 'Link',
   },
@@ -57,7 +57,7 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     description: 'The balance still to be received from this invoice is no longer expected. Shipments already received stay.',
     summary: '{document} · {supplier} · balance of {balance}',
     reasonLabel: 'Closing reason',
-    reasonPlaceholder: 'E.g.: the reseller will not deliver the rest; settled in finance',
+    reasonPlaceholder: 'E.g.: the supplier will not deliver the rest; settled in finance',
     counter: '{count}/{max}',
     confirm: 'Close balance',
     done: 'Balance closed.',
@@ -69,7 +69,7 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     },
     overBalance: {
       reason: 'The shipment of {quantity} {unit} of {product} exceeds the balance of {balance} {unit} of {delivery}.',
-      nextStep: 'Check the quantity with the reseller; the balance cannot go negative.',
+      nextStep: 'Check the quantity with the supplier; the balance cannot go negative.',
     },
   },
   close: {

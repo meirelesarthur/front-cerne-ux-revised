@@ -1,6 +1,6 @@
 # Entrega futura e simples remessa
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + regra pura (portável)
+Atualizado em 04/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + regra pura (portável)
 
 Relacionados: [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) (a entrega futura e a remessa
 são lançadas na conferência da F7), [documentos-recebidos.md](documentos-recebidos.md) (de onde as notas são lançadas),
@@ -42,12 +42,16 @@ F7 sem entrega futura.
 
 - Item "Entrega futura" em Administrativo › Estoque, depois de "DFe Recebidas" (só com a flag; D-14 segue aberta para o
   lugar definitivo).
-- Visões Abertas (padrão), Concluídas, Encerradas e Todas, com as contagens; filtros por revenda, produto e safra (regra
+- Visões Abertas (padrão), Concluídas, Encerradas e Todas, com as contagens; filtros por fornecedor, produto e safra (regra
   8). A safra vem da data de emissão (PF8-7).
 - No topo, as remessas que não acharam entrega futura com saldo, em destaque (C-16), cada uma com "Vincular" (abre a
   remessa na conferência); quem só consulta vê "Abrir a nota" (regra 3; aceite 4).
-- "Saldo por revenda": revenda (com o CNPJ), notas em aberto e o que falta receber por produto — responde quanto falta
-  de uma revenda sem abrir as notas (aceite 6).
+- "Saldo por fornecedor": fornecedor (com o CNPJ), notas em aberto e o que falta receber por produto — responde quanto
+  falta de um fornecedor sem abrir as notas (aceite 6).
+- **Termo (decisão do dono, 04/12/2026):** quem vende e entrega é o **fornecedor**, como no resto do Cerne (cadastro de
+  Fornecedores, nota de entrada, Operações). ~~"Revenda" no filtro, no painel e nas mensagens~~ substituída em
+  04/12/2026. "Revenda de insumos" continua sendo um tipo de fornecedor no cadastro, e "revenda" segue só no sentido de
+  mercadoria comprada para revender (Compra para revenda, Mercadoria para revenda).
 - Por nota: situação (Aberta, Concluída, Encerrada), "Abrir a nota", emissão, fazenda, safra, valor, a C-17 (comprado,
   recebido, saldo) e as remessas vinculadas (nota, data e quantidade). Concluída diz "todo o saldo foi recebido";
   encerrada diz quando, por quem e o motivo.
@@ -64,7 +68,7 @@ sem decisão nova. As premissas PF8-1 a PF8-4, PF8-8, PF8-11, PF8-12 e PF8-14 (d
 
 | Código | Quem decide | Premissa | Onde mexe se mudar |
 |---|---|---|---|
-| PF8-6 | **Dono** | A entrega futura da revenda nasce sem ordem de compra (a Operação não exige ordem); com ordem, a nota casa com a linha como na F7 | `fiscalOperationsDemo.ts` (Operação 21) |
+| PF8-6 | **Dono** | A entrega futura do fornecedor nasce sem ordem de compra (a Operação não exige ordem); com ordem, a nota casa com a linha como na F7 | `fiscalOperationsDemo.ts` (Operação 21) |
 | PF8-7 | **Dono** | Safra pela data de emissão da nota de entrega futura, de julho a junho (05/10/2026 → Safra 2026/2027) | `utils/futureDeliveryBalance.ts` (`harvestOf`) |
 | PF8-9 | **Dono** | Encerrar o saldo pede `invoices_edit` (comprador ou gestor de suprimentos, na ESP-20); ver o painel pede `invoices_view` | `FutureDeliveryPage.tsx`, `navigationPermissions.ts`, `src/router/index.tsx` |
 | PF8-5 | **Especialista fiscal (Q-06)** | Sem linha de ordem, o CFOP do documento sugere a Operação: final 922 entrega futura; 116 e 117 simples remessa | `entryInvoiceCheck.ts` (`suggestItemOperation`, `isFutureDeliveryCfop`) |
@@ -78,7 +82,7 @@ flag). A entrega futura e a remessa são lançadas em Doc. Fiscal / Entrada (`/a
 
 | Tela | O que a pessoa vê |
 |---|---|
-| Saldo de entrega futura | `PageHeader` com a contagem; `ViewSelect` (Abertas, Concluídas, Encerradas, Todas) e três `Select` (revenda, produto, safra); C-16 das remessas sem entrega futura com "Vincular"; "Saldo por revenda" (`SimpleTable`); uma `FormSection` por nota com `StatusTag`, "Abrir a nota", "Encerrar saldo", `DetailGrid`, C-17 e as remessas |
+| Saldo de entrega futura | `PageHeader` com a contagem; `ViewSelect` (Abertas, Concluídas, Encerradas, Todas) e três `Select` (fornecedor, produto, safra); C-16 das remessas sem entrega futura com "Vincular"; "Saldo por fornecedor" (`SimpleTable`); uma `FormSection` por nota com `StatusTag`, "Abrir a nota", "Encerrar saldo", `DetailGrid`, C-17 e as remessas |
 | Encerrar saldo | C-05 simples com a nota, o saldo e o motivo (`Textarea`) |
 | Nota de entrada · entrega futura | Destino "A receber pelas remessas", sem armazém; confirmação com o título e "o estoque não muda"; depois, a seção "Entrega futura" com a C-17 e "Ver saldo de entrega futura" |
 | Nota de entrada · remessa | Campo "Entrega futura" no item, com "Proposta"; seção "Entrega futura" com a C-17 e a coluna "Esta remessa"; confirmação com a baixa do saldo e "Nenhum título novo"; C-16 acima do saldo ou sem entrega futura |
@@ -119,7 +123,7 @@ flag). A entrega futura e a remessa são lançadas em Doc. Fiscal / Entrada (`/a
 
 1. Administrativo › Estoque › Entrega futura (depois de "DFe Recebidas"): 2 abertas — NF-e 8801 da AgroVale (100 SC,
    recebido 40, saldo 60, com a remessa 8834) e NF-e 30090 da Campo Forte (40 t de NPK, Safra 2025/2026). "Saldo por
-   revenda": AgroVale 60 SC de Soja TMG 7063; Campo Forte 40 t de NPK 08-28-16. No topo, a remessa 8851 (20 SC de milho)
+   fornecedor": AgroVale 60 SC de Soja TMG 7063; Campo Forte 40 t de NPK 08-28-16. No topo, a remessa 8851 (20 SC de milho)
    em destaque, com "Vincular".
 2. "Encerrar saldo" na 30090 sem motivo: "Informe o motivo do encerramento."; com o motivo, a nota sai das abertas e
    aparece em "Encerradas" com quando, quem e o motivo.
@@ -138,7 +142,7 @@ src/pages/Fiscal/prototype/entryInvoiceCheck.test.ts src/mocks/dev-api/handlers/
 src/mocks/dev-api/handlers/operationFiscalDemo.test.ts` e `npx tsc --noEmit -p .`, verificados em 03/12/2026.
 
 Conferido no navegador em 03/12/2026 (flag ligada, 1366 px): passos 1 a 6. Na rodada final fiscal (03/12/2026): os
-filtros por revenda, produto e safra um a um, a visão "Todas", a Faturista e o Contador sem as ações, as telas em 768 px
+filtros por fornecedor, produto e safra um a um, a visão "Todas", a Faturista e o Contador sem as ações, as telas em 768 px
 e no celular, e o passo 7 (flag desligada: sem o item de menu).
 
 ## A fazer
@@ -150,7 +154,7 @@ e no celular, e o passo 7 (flag desligada: sem o item de menu).
   e o motivo) (regra 6); a marca "remessa" da DF-e como ponto de partida do vínculo (regra 10; hoje o vínculo parte do
   CFOP, PF8-5).
 - [ ] **Backend:** saldo a receber por item na API, vínculo remessa × entrega futura, baixa e conclusão, recusa acima do
-  saldo também ao gravar, encerramento com motivo e histórico, painel por revenda com filtros.
+  saldo também ao gravar, encerramento com motivo e histórico, painel por fornecedor com filtros.
 - [ ] **Especialista fiscal e financeiro:** PF8-5 e PF8-10 (Q-06); entrega futura na venda e barter ficam fora.
 
 **Pendências de decisão:** PF8-6, PF8-7 e PF8-9 (dono); PF8-5 (especialista fiscal, Q-06); PF8-10 (financeiro, Q-06);
@@ -162,3 +166,4 @@ D-14 (lugar do item no menu); PF8-13 é revisável.
 |---|---|---|
 | 03/12/2026 | (commit da onda F8 fiscal) | Doc novo: saldo de entrega futura no protótipo (item de menu, visões, filtros, resumo por revenda, nota com C-17 e remessas, remessa sem entrega futura em destaque, encerrar com motivo), entrega futura e remessa na nota de entrada (título sem estoque; estoque sem título; recusas acima do saldo e sem entrega futura), simulador e premissas PF8-5 a PF8-7, PF8-9, PF8-10 e PF8-13 |
 | 03/12/2026 | (commit da rodada final fiscal) | Telas estreitas: os filtros ficam em até 3 colunas com largura mínima (`fitColumns` do kit, `FutureDeliveryPage.tsx`), os dados da nota no painel em até N colunas (`DetailGrid`) e as ações do cabeçalho descem quando não cabem (`FormContainer`); filtros, visões, Faturista, Contador, 768 px, celular e flag desligada conferidos no navegador |
+| 04/12/2026 | (commit do termo fornecedor) | Decisão do dono: "revenda" vira "fornecedor" no filtro, no painel "Saldo por fornecedor" e nas mensagens (encerrar saldo, remessa sem entrega futura, remessa acima do saldo), nos 3 idiomas (`languageFutureDelivery.ts`), e nos comentários, mocks e testes; "Revenda de insumos" (tipo de fornecedor) e "revenda" no sentido de mercadoria para revender ficam |

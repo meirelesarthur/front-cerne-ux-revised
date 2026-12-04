@@ -164,7 +164,7 @@ describe('segunda checagem (ESP-04, regra 7; D-08 a)', () => {
     // Mais nova primeiro.
     const [recorded] = changeLog.demoChangesOf('operation', OPERATION);
     expect(recorded.author.name).toBe('Helena Prado');
-    expect(recorded.approved_by?.name).toBe('Usuário UX (dev)');
+    expect(recorded.approved_by?.name).toBe('Rodrigo Albuquerque');
     // Já decidida: não aprova de novo.
     expect(log('post', `/prototype/change-log/pending/${entry.uuid}/approve`)).toMatchObject({
       status: 404,

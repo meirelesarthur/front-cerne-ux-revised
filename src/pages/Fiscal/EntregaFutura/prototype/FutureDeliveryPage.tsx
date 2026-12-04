@@ -3,8 +3,8 @@
 // PROTÓTIPO FISCAL (onda F8, 03/12/2026; não portar enquanto a API não existir) — saldo de entrega futura (T-27,
 // ESP-20). Rota /administrativo/entrega-futura, item de menu "Entrega futura" em Administrativo › Estoque (logo
 // depois de "DFe Recebidas"), só com `FISCAL_PROTOTYPE`:
-//   - por revenda (o que falta receber de cada produto) e por nota (C-17: comprado, recebido e saldo), com as
-//     remessas vinculadas; filtros por situação, revenda, produto e safra;
+//   - por fornecedor (o que falta receber de cada produto) e por nota (C-17: comprado, recebido e saldo), com as
+//     remessas vinculadas; filtros por situação, fornecedor, produto e safra;
 //   - a remessa que não achou entrega futura com saldo aparece em destaque (C-16) com "Vincular" (abre a remessa
 //     na nota de entrada, onde a pessoa escolhe a entrega futura);
 //   - "Encerrar saldo" com motivo (ESP-20, regra 6; premissa PF8-9: `invoices_edit`). Quem só consulta lê tudo.

@@ -70,7 +70,7 @@ import { DEMO_OPERATION_TYPE } from './fiscalOperationsDemo';
 
 /** Pessoas de demonstração (as mesmas das Solicitações, Cotações e Ordens). */
 export const DEMO_PEOPLE = {
-  ME: { uuid: '00000000-0000-4000-8000-0000000000aa', name: 'Usuário UX (dev)' },
+  ME: { uuid: '00000000-0000-4000-8000-0000000000aa', name: 'Rodrigo Albuquerque' },
   ANA: { uuid: 'demo-user-ana', name: 'Ana Paula Ribeiro' },
   JOAO: { uuid: 'demo-user-joao', name: 'João Batista Lima' },
   CARLOS: { uuid: 'demo-user-carlos', name: 'Carlos Menezes' },
@@ -147,14 +147,14 @@ export const personName = (uuid: string) => PEOPLE.find((p) => p.uuid === uuid)?
 /**
  * Aprovadores de demonstração (02/12): os 5 aprovadores fixos da Onda 6 viram registros do cadastro,
  * coerentes com os solicitantes das Solicitações de demonstração, mais Beatriz e Rafael:
- *   - João (encarregado de campo): Santa Rita e Boa Vista; encarregado do Usuário UX e da Ana.
+ *   - João (encarregado de campo): Santa Rita e Boa Vista; encarregado do Rodrigo e da Ana.
  *   - Ana (gerente da Boa Vista): só Boa Vista; ordenadora; encarregada do Carlos e da Beatriz.
  *   - Marina (diretoria): as duas fazendas; ordenadora; encarregada do João. Ela não tem encarregado
  *     (as Cotações dela no Completo pulam a ciência).
  *   - Carlos (comprador): as duas fazendas; aprova na faixa de cima de insumos (encarregada: Ana).
  *   - Beatriz: só Boa Vista; na faixa de cima de insumos (encarregada: Ana) — fica de fora na Santa Rita.
  *   - Rafael: inativo (não aparece para escolha nas alçadas).
- *   - Usuário UX: Santa Rita.
+ *   - Rodrigo: Santa Rita.
  * Dupla aprovação (regra vigente de 02/12): a 2ª é do encarregado de quem aprovou primeiro — João →
  * Marina; Carlos → Ana (a Ana não controla a Santa Rita: a Cotação avisa e não bloqueia).
  * ~~Papel fixo ("Encarregado", "Gerente da fazenda"…) e o nível do Autorizador~~: a ficha não tem mais.

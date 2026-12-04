@@ -7,8 +7,8 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
   views: { open: 'Abertas', concluded: 'Concluídas', closed: 'Encerradas', all: 'Todas' },
   viewsLabel: 'Situação',
   filters: {
-    supplier: 'Revenda',
-    supplierAll: 'Todas as revendas',
+    supplier: 'Fornecedor',
+    supplierAll: 'Todos os fornecedores',
     product: 'Produto',
     productAll: 'Todos os produtos',
     harvest: 'Safra',
@@ -18,8 +18,8 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     toReceive: 'Falta receber {balance}',
     openCount: '1 nota em aberto',
     openCountMany: '{count} notas em aberto',
-    title: 'Saldo por revenda',
-    columns: { supplier: 'Revenda', open: 'Notas em aberto', balance: 'Falta receber' },
+    title: 'Saldo por fornecedor',
+    columns: { supplier: 'Fornecedor', open: 'Notas em aberto', balance: 'Falta receber' },
     balanceLine: '{quantity} {unit} de {product}',
   },
   card: {
@@ -42,7 +42,7 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     title: 'Remessas sem entrega futura',
     reasonOne: '1 remessa não encontrou entrega futura com saldo.',
     reasonMany: '{count} remessas não encontraram entrega futura com saldo.',
-    nextStep: 'Abra a remessa para vincular a uma entrega futura ou confira a nota com a revenda.',
+    nextStep: 'Abra a remessa para vincular a uma entrega futura ou confira a nota com o fornecedor.',
     item: '{document} · {supplier} · {quantity} {unit} de {product}',
     link: 'Vincular',
   },
@@ -57,7 +57,7 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     description: 'O saldo que falta receber desta nota deixa de ser esperado. As remessas já recebidas continuam.',
     summary: '{document} · {supplier} · saldo de {balance}',
     reasonLabel: 'Motivo do encerramento',
-    reasonPlaceholder: 'Ex.: a revenda não vai entregar o restante; acerto feito no financeiro',
+    reasonPlaceholder: 'Ex.: o fornecedor não vai entregar o restante; acerto feito no financeiro',
     counter: '{count}/{max}',
     confirm: 'Encerrar saldo',
     done: 'Saldo encerrado.',
@@ -69,7 +69,7 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     },
     overBalance: {
       reason: 'A remessa de {quantity} {unit} de {product} passa do saldo de {balance} {unit} da {delivery}.',
-      nextStep: 'Confira a quantidade com a revenda; o saldo não pode ficar negativo.',
+      nextStep: 'Confira a quantidade com o fornecedor; o saldo não pode ficar negativo.',
     },
   },
   close: {
