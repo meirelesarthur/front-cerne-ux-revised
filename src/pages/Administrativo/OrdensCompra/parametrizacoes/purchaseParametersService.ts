@@ -17,7 +17,7 @@ import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purch
 import { PURCHASE_ORDERS_PATH } from '../purchaseOrderViews';
 
 import type { Approver } from './approvers';
-import type { ApprovalRule, FinishRoute, QuoteBand } from './purchaseParameters';
+import { type ApprovalRule, bandStart, type FinishRoute, type QuoteBand } from './purchaseParameters';
 
 /** Telas do grupo "Parametrizações" (menu Suprimentos). */
 export const FLOW_SETTINGS_PATH = `${PURCHASE_ORDERS_PATH}/parametros`;
@@ -172,7 +172,11 @@ export async function deleteApprover(userUuid: string): Promise<void> {
   await api.V2.delete(`${BASE}/approvers/${userUuid}`);
 }
 
-/** Texto de uma faixa ("Até R$ X", "De R$ X a R$ Y", "Acima de R$ X"), com os modelos do i18n. */
+/**
+ * Texto de uma faixa ("Até R$ X", "De R$ X a R$ Y", "Acima de R$ X"), com os modelos do i18n. Desde 07/12/2026 o
+ * "De" mostra onde a faixa começa de fato, um centavo acima do fim da anterior (`bandStart`: "De R$ 10.000,01 a
+ * R$ 50.000,00"); "Acima de" segue com o fim da anterior ("Acima de R$ 50.000,00").
+ */
 export function bandLabel(
   range: { from: number | null; to: number | null },
   templates: { upTo: string; between: string; above: string; any: string },
@@ -181,5 +185,5 @@ export function bandLabel(
   if (range.from === null && range.to === null) return templates.any;
   if (range.from === null) return templates.upTo.replace('{value}', money(range.to ?? 0));
   if (range.to === null) return templates.above.replace('{value}', money(range.from));
-  return templates.between.replace('{from}', money(range.from)).replace('{to}', money(range.to));
+  return templates.between.replace('{from}', money(bandStart(range.from))).replace('{to}', money(range.to));
 }

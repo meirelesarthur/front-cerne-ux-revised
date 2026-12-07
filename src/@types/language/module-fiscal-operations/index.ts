@@ -76,6 +76,8 @@ export interface ModuleFiscalOperations {
         operations: string;
         /** Coluna "Origem" (04/12/2026, com `FISCAL_PROTOTYPE`). */
         origin: string;
+        /** Coluna "Última alteração" (07/12/2026): data e quem alterou por último. */
+        updated: string;
       };
       /** Filtro rápido pela origem (04/12/2026). */
       filterLabel: string;

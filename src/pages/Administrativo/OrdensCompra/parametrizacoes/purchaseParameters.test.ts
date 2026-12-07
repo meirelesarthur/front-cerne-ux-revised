@@ -4,6 +4,7 @@ import type { Approver } from './approvers';
 import {
   acknowledgeRound,
   addBand,
+  arrangeBands,
   type ApprovalDecision,
   approvalProgress,
   type ApprovalRule,
@@ -15,6 +16,8 @@ import {
   approverRuleTypes,
   bandIndexFor,
   bandRange,
+  bandsRearranged,
+  bandStart,
   canAcknowledge,
   canDecideApproval,
   canDecideApprovalNow,
@@ -35,6 +38,7 @@ import {
   validateBands,
   validateQuoteBands,
 } from './purchaseParameters';
+import { bandLabel } from './purchaseParametersService';
 
 const quoteBands: QuoteBand[] = [
   { up_to: 10000, min_quotes: 1 },
@@ -96,6 +100,64 @@ describe('faixas de valor', () => {
   it('só muda o limite de faixa fechada', () => {
     expect(setBandLimit(quoteBands, 0, 8000)[0].up_to).toBe(8000);
     expect(setBandLimit(quoteBands, 2, 8000)).toBe(quoteBands);
+  });
+});
+
+describe('faixas contíguas e reorganizadas pelo valor (decisão do dono, 07/12/2026)', () => {
+  it('cada faixa começa um centavo acima do fim da anterior; a primeira começa em zero', () => {
+    expect(bandStart(bandRange(quoteBands, 0).from)).toBe(0);
+    expect(bandStart(bandRange(quoteBands, 1).from)).toBe(10000.01);
+    expect(bandStart(bandRange(quoteBands, 2).from)).toBe(50000.01);
+    expect(bandStart(999.99)).toBe(1000);
+    expect(bandStart(0.1)).toBe(0.11);
+  });
+
+  it('o rótulo "De … a …" mostra o centavo seguinte; "Até" e "Acima de" seguem iguais', () => {
+    const templates = { upTo: 'Até {value}', between: 'De {from} a {to}', above: 'Acima de {value}', any: 'Qualquer' };
+    const money = (value: number) => value.toFixed(2);
+    expect(bandLabel(bandRange(quoteBands, 0), templates, money)).toBe('Até 10000.00');
+    expect(bandLabel(bandRange(quoteBands, 1), templates, money)).toBe('De 10000.01 a 50000.00');
+    expect(bandLabel(bandRange(quoteBands, 2), templates, money)).toBe('Acima de 50000.00');
+  });
+
+  it('limite abaixo da primeira faixa: a faixa vai para o começo e as outras se redistribuem', () => {
+    const typed = setBandLimit(quoteBands, 1, 5000); // a 2ª faixa passou a ir até 5.000, abaixo da 1ª
+    const arranged = arrangeBands(typed, 1);
+    expect(arranged.map((b) => [b.up_to, b.min_quotes])).toEqual([
+      [5000, 2],
+      [10000, 1],
+      [null, 3],
+    ]);
+    expect(bandStart(bandRange(arranged, 1).from)).toBe(5000.01);
+    expect(bandsRearranged(typed, arranged)).toBe(true);
+  });
+
+  it('limite no meio de outras faixas: muda de lugar pelo valor', () => {
+    const bands: QuoteBand[] = [
+      { up_to: 10000, min_quotes: 1 },
+      { up_to: 80000, min_quotes: 2 },
+      { up_to: 50000, min_quotes: 3 },
+      { up_to: null, min_quotes: 4 },
+    ];
+    expect(arrangeBands(bands).map((b) => b.up_to)).toEqual([10000, 50000, 80000, null]);
+  });
+
+  it('limite repetido vira uma faixa só, com os campos da faixa que a pessoa acabou de mudar', () => {
+    const typed = setBandLimit(quoteBands, 1, 10000);
+    expect(arrangeBands(typed, 1)).toEqual([
+      { up_to: 10000, min_quotes: 2 },
+      { up_to: null, min_quotes: 3 },
+    ]);
+    expect(arrangeBands(typed).map((b) => b.min_quotes)).toEqual([1, 3]);
+  });
+
+  it('em ordem, com limite vazio ou com poucas faixas, não mexe', () => {
+    expect(arrangeBands(quoteBands)).toEqual(quoteBands);
+    expect(bandsRearranged(quoteBands, arrangeBands(quoteBands))).toBe(false);
+    const empty = setBandLimit(quoteBands, 1, null);
+    expect(arrangeBands(empty)).toBe(empty);
+    const two: QuoteBand[] = [{ up_to: 10000, min_quotes: 1 }, { up_to: null, min_quotes: 2 }];
+    expect(arrangeBands(two)).toBe(two);
   });
 });
 

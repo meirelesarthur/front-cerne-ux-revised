@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `0129f21` · 1544 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `1225008` · 1547 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -12,10 +12,10 @@
 | `src/pages/Administrativo` | 93 | 97 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
 | `src/constants` | 63 | 60 | 0 |
-| `src/components/ui` | 76 | 3 | 0 |
+| `src/components/ui` | 78 | 3 | 0 |
 | `src/pages/Fiscal` | 42 | 34 | 0 |
 | `src/utils` | 64 | 2 | 0 |
-| `src/mocks` | 59 | 0 | 0 |
+| `src/mocks` | 60 | 0 | 0 |
 | `docs/ux` | 50 | 0 | 0 |
 | `src/@types` | 22 | 26 | 0 |
 | `src/pages/Financeiro` | 7 | 27 | 0 |
@@ -134,6 +134,8 @@
 - `src/components/ui/IntentSelect.tsx`
 - `src/components/ui/ItemBalance.tsx`
 - `src/components/ui/ItemConference.tsx`
+- `src/components/ui/LastChange.test.tsx`
+- `src/components/ui/LastChange.tsx`
 - `src/components/ui/ListToolbar.tsx`
 - `src/components/ui/MatchCandidateCard.tsx`
 - `src/components/ui/ModuleLinkCard.tsx`
@@ -254,6 +256,7 @@
 - `src/mocks/dev-api/data/reference/countries.json`
 - `src/mocks/dev-api/data/reference/states.json`
 - `src/mocks/dev-api/generated/schemas.json`
+- `src/mocks/dev-api/handlers/changeLogDemo.lastChange.test.ts`
 - `src/mocks/dev-api/handlers/changeLogDemo.test.ts`
 - `src/mocks/dev-api/handlers/changeLogDemo.ts`
 - `src/mocks/dev-api/handlers/chartOfAccountsCatalogData.ts`
@@ -712,9 +715,11 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `PageCard` | `src/components/ui/PageCard.tsx` | Casca visual compartilhada (bg/shadow/radius + overflow hidden), fonte única | 3 |
 | `SidePanel` | `src/components/ui/SidePanel.tsx` | Painel lateral (onda F6 da fila fiscal, 03/12/2026). Resolve algo sem sair da tela: completar o produto a partir | 3 |
 | `BulkActionBar` | `src/components/ui/BulkActionBar.tsx` | Barra de ações em lote (DS `BulkActionBar`): aparece quando há itens selecionados, mostra a | 2 |
+| `FieldNote` | `src/components/ui/FieldNote.tsx` | Nota de campo (nota de entrada, 04/12/2026; pedido do dono: o destino do item empurrava o campo "Armazém" uma linha | 2 |
 | `HubPage` | `src/components/ui/HubPage.tsx` | ----------------------------------------------------------------------------- | 2 |
 | `ImageEditorDialog` | `src/components/ui/ImageEditorDialog.tsx` | Modal "Editar imagem" (referência de UX do pedido): prévia quadrada do recorte, régua de escala, | 2 |
 | `IntentSelect` | `src/components/ui/IntentSelect.tsx` | C-11 — Seletor por intenção (onda F5 da fila fiscal, 03/12/2026). Escolhe uma Operação (ou o modelo de onde ela | 2 |
+| `LastChange` | `src/components/ui/LastChange.tsx` | Última alteração (07/12/2026): a data (dd/mm/aaaa) e, embaixo, quem alterou, para a coluna "Última alteração" das | 2 |
 | `ModuleLinkCard` | `src/components/ui/ModuleLinkCard.tsx` | Card que leva a um módulo: ícone, título, uma linha de apoio e, opcionalmente, uma tag de | 2 |
 | `PreValidationPanel` | `src/components/ui/PreValidationPanel.tsx` | C-06 — Pré-validação (ESP-15, regra 10; onda F6 da fila fiscal, 03/12/2026). Acha o erro antes da SEFAZ: lista | 2 |
 | `QueueTabs` | `src/components/ui/QueueTabs.tsx` | Abas de "fila de trabalho" com contador por aba (ex.: Para revisar 8 · Sugestões 3). | 2 |
@@ -727,7 +732,6 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `ConfidenceMeter` | `src/components/ui/ConfidenceMeter.tsx` | Medidor de confiança (0–100) por FAIXA: alta ≥90 (verde), média 60–89 (âmbar), baixa <60 | 1 |
 | `DashedActionButton` | `src/components/ui/DashedActionButton.tsx` | Ação secundária em contorno tracejado, com seta à direita (ex.: "Copiar resumo da proposta →"), | 1 |
 | `ErrorStatusPage` | `src/components/ui/ErrorStatusPage.tsx` | Tela cheia de ERRO por status HTTP (design "404" do Figma GB-CERNE, nó 54212:6543): barra com | 1 |
-| `FieldNote` | `src/components/ui/FieldNote.tsx` | Nota de campo (nota de entrada, 04/12/2026; pedido do dono: o destino do item empurrava o campo "Armazém" uma linha | 1 |
 | `GiaTierCard` | `src/components/ui/GiaTierCard.tsx` | Cartão de um nível da GIA (assistente de IA): nome do nível e plano onde vem, métricas (janela de | 1 |
 | `ItemConference` | `src/components/ui/ItemConference.tsx` | C-12 — Conferência item a item (ESP-01; onda F7a da fila fiscal, 03/12/2026). Casa o documento (a nota) com a | 1 |
 | `MatchCandidateCard` | `src/components/ui/MatchCandidateCard.tsx` | Cartão de candidato de conciliação: título + subtítulo, MOTIVOS do casamento (✓ atendido, | 1 |
@@ -1294,3 +1298,6 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 55e6182 docs(ux): regenera o mapa de mudancas com a FieldNote
 - eb6e09e feat(ui): agrupador Suprimentos passa a se chamar Compras
 - 0129f21 feat(fiscal): checklist da configuracao fiscal em leitura facil
+- 88c61af docs(ux): regenera o mapa de mudancas com o SetupChecklist
+- 5e267fe feat(compras): faixas contiguas a partir do centavo seguinte e reorganizadas pelo valor
+- 1225008 feat(fiscal): ultima alteracao nas listas de tipos de operacao e operacoes

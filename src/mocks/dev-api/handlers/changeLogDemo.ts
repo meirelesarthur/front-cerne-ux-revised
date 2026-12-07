@@ -191,6 +191,30 @@ export function demoChangesOf(area: ChangeArea, recordUuid: string): ChangeLogEn
   return filterChangeLog(entries, { area, record_uuid: recordUuid });
 }
 
+// ---- Última alteração (07/12/2026): coluna das listas de Operações e de Tipos de operação ------------------------
+
+/** Quando nasceram os registros de demonstração que nunca foram alterados nem criados na sessão. */
+export const DEMO_RECORDS_BORN_AT = '2026-11-20T12:00:00.000Z';
+
+/** Quem criou e quando (a criação não entra no histórico de alterações). Chave `area:uuid`. */
+const createdAt = new Map<string, { at: string; by: string }>();
+
+/** Guarda a criação de um registro novo (para a "Última alteração" de quem ainda não foi alterado). */
+export function markDemoCreated(area: ChangeArea, recordUuid: string): void {
+  createdAt.set(`${area}:${recordUuid}`, { at: new Date().toISOString(), by: demoChangeAuthor().name });
+}
+
+/**
+ * A última alteração de um registro: a gravação mais nova do histórico; sem ela, a criação na sessão; sem as duas, a
+ * data em que os dados de demonstração nasceram (sem autor).
+ */
+export function demoLastChange(area: ChangeArea, recordUuid: string): { updated_at: string; updated_by: string | null } {
+  const last = demoChangesOf(area, recordUuid)[0];
+  if (last) return { updated_at: last.at, updated_by: last.author.name };
+  const created = createdAt.get(`${area}:${recordUuid}`);
+  return created ? { updated_at: created.at, updated_by: created.by } : { updated_at: DEMO_RECORDS_BORN_AT, updated_by: null };
+}
+
 // ---- Onda F10 (03/12/2026): quem grava, segunda checagem, retratos e restaurar ----------------------------------
 
 /** Quem grava: o login de demonstração por perfil; o usuário de dev grava como a Responsável fiscal (como antes). */

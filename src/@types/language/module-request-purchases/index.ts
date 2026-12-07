@@ -804,6 +804,10 @@ export interface ModuleRequestPurchases {
           removeBand: string;
           limitLabel: string;
           lastBandHint: string;
+          /** 07/12/2026: onde a faixa começa (só leitura; um centavo acima do fim da anterior). */
+          fromLabel: string;
+          /** 07/12/2026: aviso quando as faixas mudam de ordem ou se juntam pelo valor. */
+          bandsArranged: string;
           bandErrors: { empty: string; limit: string; order: string; minQuotes: string };
           save: string;
           cancel: string;

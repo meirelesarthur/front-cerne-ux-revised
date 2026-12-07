@@ -31,6 +31,7 @@ import { Badge } from '@/components/ui/Badge';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { GlossaryLink } from '@/components/ui/GlossaryLink';
 import { HintIcon } from '@/components/ui/HintIcon';
+import { LastChange } from '@/components/ui/LastChange';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -178,6 +179,13 @@ export default function TiposOperacaoList() {
         header: text.list.table.operations,
         cell: ({ row }) => <Text>{row.original.operations_count ?? 0}</Text>,
         meta: styleColumTable.sm,
+      }),
+      // 07/12/2026 (pedido do dono): data e quem alterou por último.
+      columnHelper.display({
+        id: 'updated_at',
+        header: text.list.table.updated,
+        cell: ({ row }) => <LastChange at={row.original.updated_at} by={row.original.updated_by} />,
+        meta: { style: { width: 150, maxWidth: 150 } },
       }),
     ],
     [text, options]

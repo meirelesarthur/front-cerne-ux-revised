@@ -85,6 +85,9 @@ export interface OperationTypeItem extends OperationTypeRule {
   model_update_pending?: boolean;
   /** Criado pela empresa e sem uso: pode excluir. */
   can_delete?: boolean;
+  /** Última alteração (07/12/2026): quando e por quem (ISO; `null` = sem registro de autor). */
+  updated_at?: string | null;
+  updated_by?: string | null;
 }
 
 /** Filtros da lista de tipos (04/12/2026): busca, origem e "só com modelo atualizado". */

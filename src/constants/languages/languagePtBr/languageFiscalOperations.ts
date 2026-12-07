@@ -69,6 +69,7 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
         productTypes: 'Tipos de produto aceitos',
         operations: 'Operações',
         origin: 'Origem',
+        updated: 'Última alteração',
       },
       filterLabel: 'Origem do tipo',
       filters: { all: 'Todos', standard: 'Padrão Cerne', customized: 'Personalizados', own: 'Próprios' },

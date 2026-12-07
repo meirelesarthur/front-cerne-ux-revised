@@ -805,6 +805,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           removeBand: 'Quitar rango',
           limitLabel: 'Hasta (valor)',
           lastBandHint: 'Último rango: sin techo.',
+          fromLabel: 'Desde (valor)',
+          bandsArranged: 'Rangos reorganizados por valor.',
           bandErrors: {
             empty: 'Registre al menos un rango.',
             limit: 'Informe el límite del rango {n} (mayor que cero).',

@@ -1,6 +1,6 @@
 # Parametrizações de compra (Fluxo de compra, Faixas de cotação e Alçadas de aprovação)
 
-Atualizado em 04/12/2026 · Status: protótipo (não portar) + proposta para a API
+Atualizado em 07/12/2026 · Status: protótipo (não portar) + proposta para a API
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano; esta é a Onda 6),
 [cotacao-de-compra.md](cotacao-de-compra.md) (onde as regras são aplicadas),
@@ -15,6 +15,19 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ## Regras vigentes
 
+- **07/12/2026 — Faixas contíguas, começando no centavo seguinte (decisão do dono):** a primeira faixa vai até o
+  limite dela (ex.: "Até R$ 10.000,00"); a segunda **não começa nos R$ 10.000,00, começa em R$ 10.000,01**; e assim
+  em todas ("De R$ 10.000,01 a R$ 50.000,00", "Acima de R$ 50.000,00"). Vale para todo rótulo de faixa do sistema:
+  Faixas de cotação, Alçadas de aprovação, simulador, finalização da Cotação, aprovação e Ordem avulsa (uma regra só:
+  `bandStart` em `purchaseParameters.ts`, usada por `bandLabel`). Nas Faixas de cotação, cada faixa mostra o campo
+  **"De (valor)"**, só para leitura, com esse início.
+- **07/12/2026 — As faixas se reorganizam pelo valor (decisão do dono):** se a pessoa põe numa faixa um limite abaixo
+  do da primeira ou de qualquer outra, ao sair do campo (e ao salvar) as faixas mudam de lugar pela ordem do valor e
+  todas se recalculam, cada uma começando um centavo acima da anterior; a tela avisa "Faixas reorganizadas pelo
+  valor.". Limite repetido vira uma faixa só, com o mínimo de cotações da faixa que a pessoa acabou de mudar
+  (`arrangeBands`). O simulador faz o mesmo ao gravar. As Alçadas já se reorganizavam assim (`approvalTierLevels.ts`).
+  ~~"O limite da faixa N precisa ser maior que o da faixa anterior." ao salvar com limite fora de ordem~~ (substituída
+  em 07/12/2026: a tela reorganiza; a mensagem só aparece se a reorganização não puder rodar, com limite vazio).
 - **03/12/2026 — Onda F10 da fila fiscal (só com `FISCAL_PROTOTYPE`; ESP-24, T-17):**
   - **Simulador** no Fluxo de compra, depois de "Quem aprova": valor, data, tipo de operação e fazenda → se seria
     aprovada automaticamente e por quê, ou quem aprova (faixa, aprovações necessárias, aprovadores da faixa e quem
@@ -238,11 +251,15 @@ Proposta (a tela de produção **não foi apagada**):
 
 ### Faixas de cotação
 
-- Lista de faixas (`RepeaterList` do kit): "Faixa N · Até R$ X" com o limite ("Até (valor)") e o "Mínimo de cotações
-  respondidas"; a última diz "Última faixa: sem teto". "Adicionar faixa" entra antes da última com o dobro do último
-  limite; a lixeira remove e junta com a vizinha.
-- Ao salvar, valida: limite maior que zero e maior que o da faixa anterior; mínimo de 1 ou mais (a mensagem diz qual
-  faixa). Grava em `PUT /prototype/purchase-parameters/quote-bands`.
+- Lista de faixas (`RepeaterList` do kit): "Faixa N · Até R$ X" com o início ("De (valor)", só leitura, `FieldNote`
+  do kit; desde 07/12/2026), o limite ("Até (valor)") e o "Mínimo de cotações respondidas"; a última diz "Última
+  faixa: sem teto". "Adicionar faixa" entra antes da última com o dobro do último limite; a lixeira remove e junta com
+  a vizinha.
+- Desde 07/12/2026: ao sair do "Até" e ao salvar, as faixas se reorganizam pelo valor (`arrangeBands`, com o aviso
+  "Faixas reorganizadas pelo valor." por `toaster.info`); o rótulo "De … a …" começa no centavo seguinte (`bandStart`
+  em `bandLabel`, `purchaseParametersService.ts`, e no texto do histórico do simulador, `purchaseParametersDemo.ts`).
+- Ao salvar, valida: limite maior que zero; mínimo de 1 ou mais (a mensagem diz qual faixa). Grava em
+  `PUT /prototype/purchase-parameters/quote-bands`, que também reorganiza.
 
 ### Alçadas de aprovação
 
@@ -354,9 +371,12 @@ Proposta (a tela de produção **não foi apagada**):
 0. (02/12, onda F1, com `FISCAL_PROTOTYPE`) Fluxo de compra (`/administrativo/ordens-de-compra/parametros`): "O que
    significa?" no cabeçalho abre o glossário. Conferido no navegador em 02/12/2026.
 1. Menu Compras › **Parametrizações** com Fluxo de compra, Faixas de cotação e Alçadas de aprovação.
-2. **Faixas de cotação:** as 3 faixas; "Adicionar faixa" cria "De R$ 50.000 a R$ 100.000" e a última vira "Acima de R$
-   100.000"; remover a última volta a 3 (a 3ª fica "Acima de R$ 50.000"); limite da faixa 2 menor que o da 1 → "O
-   limite da faixa 2 precisa ser maior que o da faixa anterior."; corrigir e salvar → "Parâmetros salvos".
+2. **Faixas de cotação:** as 3 faixas, com "De (valor)" R$ 0,00, R$ 10.000,01 e R$ 50.000,01 e a faixa 2 como "De
+   R$ 10.000,01 a R$ 50.000,00"; "Adicionar faixa" cria "De R$ 50.000,01 a R$ 100.000,00" e a última vira "Acima de
+   R$ 100.000,00"; remover a última volta a 3 (a 3ª fica "Acima de R$ 50.000,00"). Pôr R$ 5.000,00 no "Até" da faixa
+   2 e sair do campo: aviso "Faixas reorganizadas pelo valor.", a faixa vai para o começo ("Até R$ 5.000,00", com o
+   mínimo dela) e a seguinte passa a "De R$ 5.000,01 a R$ 10.000,00". Pôr na faixa 2 o mesmo limite da 1: as duas
+   viram uma. "Salvar" → "Parâmetros salvos". Na Alçada, a tabela mostra "De R$ …,01 a …" também.
 3. **Alçadas:** as 3 alçadas, cada uma com a linha de cadastro e a tabela dos níveis (Compra de insumos: "Até R$
    10.000,00" João; "De R$ 10.000,00 a R$ 50.000,00" João e Marina; "Acima de R$ 50.000,00" João, Carlos e Beatriz, 2).
    "Adicionar alçada" (Compra de imobilizado) nasce sem nível ("Nenhum nível nesta alçada…") e salvar → "A alçada 4
@@ -459,3 +479,4 @@ Proposta (a tela de produção **não foi apagada**):
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): "O que significa?" nas quatro telas; `ParameterNotice` sobre o `BlockNotice` do kit |
 | 03/12/2026 | (commit da onda F10 fiscal) | Onda F10 da fila fiscal: simulador de aprovação (`SummaryPanel`, "ciência" não conta), vigência e histórico de Faixas e Alçadas (C-15, C-04), modelos por porte no estado vazio das Alçadas, modo leitura, SLA redirecionado; premissas PF10-4, PF10-5 e PF10-12; pendências 7 e 8 |
 | 04/12/2026 | (commit das presunções) | Decisão do dono (presunção 21): saem os modelos por porte do estado vazio das Alçadas (PF10-5 decidida); a pessoa cria as alçadas como no desenho de 02/12 |
+| 07/12/2026 | — | Decisões do dono: faixas contíguas começando no centavo seguinte em todo rótulo de faixa (`bandStart` em `bandLabel` e no histórico do simulador) e campo "De (valor)" nas Faixas de cotação; faixas que se reorganizam pelo valor ao sair do campo e ao salvar, juntando limite repetido (`arrangeBands`, também no simulador), com o aviso "Faixas reorganizadas pelo valor."; testes das regras |

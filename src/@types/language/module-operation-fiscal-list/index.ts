@@ -40,6 +40,8 @@ export interface ModuleOperationFiscalList {
     usageHint: string;
     status: string;
     completeness: string;
+    /** Coluna "Última alteração" (07/12/2026): data e quem alterou por último. */
+    updated: string;
   };
   /** "Modelo: {name}". */
   templateOf: string;

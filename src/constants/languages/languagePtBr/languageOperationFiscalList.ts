@@ -32,6 +32,7 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
     usageHint: 'Notas emitidas ou lançadas com esta Operação nos últimos 90 dias.',
     status: 'Situação',
     completeness: 'Completude',
+    updated: 'Última alteração',
   },
   templateOf: 'Modelo: {name}',
   originHints: {

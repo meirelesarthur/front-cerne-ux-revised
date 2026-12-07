@@ -1,6 +1,6 @@
 # Operações e Tipos de operação (cadastros fiscais)
 
-Atualizado em 04/12/2026 · Status: protótipo (não portar)
+Atualizado em 07/12/2026 · Status: protótipo (não portar)
 
 Relacionados: [mensagens-da-nota.md](mensagens-da-nota.md) e [regras-fiscais.md](regras-fiscais.md) (onda F5: mensagens
 ligadas e exceções que valem para a Operação), [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano em ondas da reunião de
@@ -15,6 +15,12 @@ fiscais do kit, glossário, catálogos, registro de alterações e usuários por
 > início. Nada vai para a API e nada disso deve ser portado enquanto o backend não existir.
 
 ## Regras vigentes
+
+- **07/12/2026 — "Última alteração" nas listas (pedido do dono):** as tabelas principais de **Tipos de operação** e de
+  **Operações** ganham a coluna "Última alteração", com a data (dd/mm/aaaa) e, embaixo, quem alterou. A data é a da
+  gravação mais nova do histórico de alterações; registro criado e ainda não alterado mostra a criação; sem nenhum
+  dos dois, a data em que o registro entrou (sem autor). Proposta para a API: `updated_at` e `updated_by` nas duas
+  listas.
 
 **Decisões do dono de 04/12/2026 sobre as presunções do protótipo.** Fecham presunções que o protótipo tinha adotado
 sem base.
@@ -330,6 +336,15 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
 
 ## O que mudou
 
+**Última alteração (07/12/2026):** coluna "Última alteração" no fim de `TiposOperacaoList.tsx` e de
+`OperacoesIntentList.tsx`, com a peça nova do kit `components/ui/LastChange.tsx` (data e autor; sem data, "—";
+portável). Os itens das duas listas têm `updated_at` e `updated_by` opcionais (`operationService.ts`,
+`operationFiscalService.ts`). Simulador (não portar): `demoLastChange` e `markDemoCreated` em `changeLogDemo.ts`, usados
+em `typeView` (`fiscalOperationsDemo.ts`) e em `intentRows` (`operationFiscalDemo.ts`); a criação de tipo e de
+Operação fica guardada para a coluna. Textos: `fiscalOperations.operationType.list.table.updated` e
+`operationFiscalList.table.updated` (3 idiomas e tipos). Testes: `LastChange.test.tsx` e
+`changeLogDemo.lastChange.test.ts`.
+
 **Decisões de 04/12/2026 sobre as presunções (protótipo, não portar; as regras puras são portáveis):**
 
 - **Sem "Mercadoria para revenda" (presunção 5):** saiu de `FiscalProductType` e `FISCAL_PRODUCT_TYPES`
@@ -577,6 +592,9 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
 
 ## Como validar
 
+- (07/12) Tipos de operação e Operações: a última coluna é "Última alteração"; "Venda de soja" (Operação com
+  histórico) mostra 01/12/2026 e "Helena Prado"; quem nunca foi alterado mostra 20/11/2026 sem autor. Editar e salvar
+  uma Operação (ou criar um tipo novo) passa a mostrar a data de hoje e quem salvou.
 0. (03/12, onda F10) Administrativo › Sistema › Histórico de alterações: ligar "Exigir segunda checagem". Como
    `responsavel.fiscal@cerne-demo.test`, editar uma Operação e salvar: o diálogo avisa que vai esperar a aprovação e a
    Operação não muda; no histórico, a alteração está em "Aguardando aprovação" e "Aprovar" é recusado para ela. Roteiro
@@ -795,3 +813,4 @@ PT-9 (estoque e especialista fiscal), de 04/12/2026; D-01 (o nome da Operação,
 | 04/12/2026 | (commit dos modelos dos tipos) | Decisão do dono: Tipos de operação com modelos do Padrão Cerne (`FISCAL_PROTOTYPE`) — origens Padrão Cerne, Personalizado e Próprio; editar, novo tipo por cópia de modelo ou em branco, excluir o criado pela empresa sem uso; versão nova do modelo com aviso, comparação e "Usar o modelo"; histórico na área `operation_type`; regra pura `operationTypeModels.ts`; premissas PT-1 a PT-7; a lista fixa de 02/12 passa a valer só sem a flag; descrição do menu e hint do tipo na Operação sem "lista fixa" |
 | 04/12/2026 | (commit das presunções) | Decisões do dono sobre as presunções: sem o tipo de produto "Mercadoria para revenda" (presunção 5; a Operação diz que é revenda, os tipos 8 e 25 aceitam insumo e uso e consumo; premissa PT-8); armazém geral e parceria rural como estoque com terceiro (presunção 3; `stock_with_third_party`, rótulos, frases da Operação e da NF-e de remessa; premissa PT-9); "Nome" na Operação (presunção 7); sem "Exportar" nos Tipos (presunção 22); tipo 24, 25 tipos e conserto mantidos (presunções 1, 2 e 4) |
 | 04/12/2026 | (commit das presunções) | Presunção 6 (frente fiscal): PF5-1 decidida — a tributação do item é a da Operação para a UF do emissor ou a do produto; a prévia perde "Da exceção" e a seção das exceções diz que elas não mudam a nota |
+| 07/12/2026 | — | Pedido do dono: coluna "Última alteração" (data e quem alterou) nas tabelas de Tipos de operação e de Operações, com a peça `LastChange` do kit e a última alteração vinda do histórico do simulador (`demoLastChange`, `markDemoCreated`) |
