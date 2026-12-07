@@ -1576,7 +1576,6 @@ const CreateOrUpdatePlanning = lazy(
 );
 // Visão geral da nova OS (porta "O que você precisa?" + jornada espelhando a
 // compra). Item de menu `ope-os-hub`; guarda = qualquer permissão de OS.
-const ServiceOrdersHub = lazy(() => import('@/pages/Operacional/ServiceOrdersHub'));
 const GroupHub = lazy(() => import('@/pages/GroupHub'));
 const ServiceOrdersList = lazy(() => import('@/pages/Operacional/ServiceOrders'));
 const CreateOrUpdateServiceOrder = lazy(
@@ -12847,17 +12846,9 @@ export function AppRoutes() {
             nesta Tarefa). Item de menu (`ope-os-lis`) e permissão
             (`service-orders_view`) já existiam em `navigationTree.ts`/
             `navigationPermissions.ts` — NENHUMA edição neles. */}
-        {/* Operacional — Central (Apontamento × Ordem de compra). A OS foi
-            desligada (`SERVICE_ORDERS_ENABLED`); declarada antes do catch-all
-            `/operacional/*`. */}
-        <Route
-          path="/operacional/central"
-          element={
-            <RequirePermission anyOf={['appropriations_view', 'request-purchases_view']}>
-              {lazyRoute(ServiceOrdersHub)}
-            </RequirePermission>
-          }
-        />
+        {/* Operacional — ~~Central (Apontamento × Ordem de compra)~~: deixou de existir em 07/12/2026 (dono);
+            o caminho antigo leva aos Apontamentos. Declarada antes do catch-all `/operacional/*`. */}
+        <Route path="/operacional/central" element={<Navigate to="/operacional/apontamentos" replace />} />
         {/* Central genérica de agrupador do menu: cards dos itens do grupo. A
             própria tela usa a árvore podada por permissão (sem guarda extra:
             grupo sem itens visíveis mostra "Grupo não encontrado"). */}

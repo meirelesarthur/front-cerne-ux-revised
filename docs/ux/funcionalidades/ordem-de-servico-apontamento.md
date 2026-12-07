@@ -8,6 +8,12 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 
 ## Regras vigentes
 
+**Menu (07/12/2026, dono)**
+
+- **07/12 — A Central "Trabalho e compras" deixou de existir.** Apontamentos fica solto no topo do Operacional, fora
+  de grupo, acima de Agricultura, Pecuária, Pluviometria e Vendas. O caminho antigo `/operacional/central` leva aos
+  Apontamentos. Substitui a Central e o grupo de 24/11 (seção "O que mudou").
+
 **Fim da OS e o que entra no lugar**
 
 - **24/11 — A Ordem de Serviço acabou.** As telas saíram do menu e das rotas (código mantido, chave
@@ -96,7 +102,15 @@ dono; protótipo, não portar até a API ter as situações e as rotas)**
 
 ## O que mudou
 
-### Central "Trabalho e compras" e fim da OS (feito, 24/11)
+### Menu sem a Central (07/12)
+
+- `config/v2/navigationTree.ts`: o Operacional ganha `flatItems` com Apontamentos (`ope-agr-apo`) e perde o grupo
+  `ope-apontamento` (Central e Apontamentos). `components/Layout/SecondaryNav.tsx` passa a mostrar itens soltos e,
+  abaixo, os grupos no mesmo módulo (antes era um ou outro). `router/index.tsx`: `/operacional/central` redireciona
+  para `/operacional/apontamentos`. A tela `pages/Operacional/ServiceOrdersHub/*` fica sem rota (código mantido).
+  Teste: `config/v2/groupHub.test.ts`.
+
+### ~~Central "Trabalho e compras"~~ e fim da OS (feito, 24/11; a Central saiu em 07/12)
 
 - **Central** em `/operacional/central` (guarda `appropriations_view` ou `request-purchases_view`): dois cards do kit
   (`components/ui/ModuleLinkCard.tsx`) — Apontamento e compra — e o botão **"Como funciona"**, que abre um modal com a
@@ -199,8 +213,9 @@ compra** desde 26/11.
 ## Como validar
 
 1. O menu não mostra Ordens de Serviço; `/operacional/lista-os` não abre.
-2. Operacional › Trabalho e compras › **Central**: dois cards (só os da sua permissão); "Como funciona" abre o modal
-   com a jornada e os atalhos.
+2. ~~Operacional › Trabalho e compras › **Central**~~ (saiu em 07/12): o Operacional mostra **Apontamentos** solto no
+   topo; abrir `/operacional/central` leva aos Apontamentos. ~~Dois cards; "Como funciona" abre o modal
+   com a jornada e os atalhos.~~
 3. Suprimentos mostra **"Solicitações de compra"**; Novo abre "Nova Solicitação de Compra".
 4. Apontamentos sem registros: o estado vazio explica Apontamento × compra.
 5. Testes: `npx vitest run src/pages/Operacional/ServiceOrdersHub src/config/v2/groupHub.test.ts
@@ -238,8 +253,8 @@ compra** desde 26/11.
 
 **Front (web)**
 
-- [ ] Central: ajustar o card "Ordem de compra" e a jornada do modal ao conceito de 26/11 (o card abre a
-  **Solicitação**; a Ordem nasce dela ou avulsa) — renomear ou separar em dois caminhos.
+- [x] ~~Central: ajustar o card "Ordem de compra" e a jornada do modal ao conceito de 26/11~~ — sem objeto: a Central
+  saiu em 07/12.
 - [ ] Apontamento com o campo único "Serviço" (Tipo de serviço · Serviço). ~~lendo os parâmetros do Tipo de
   serviço~~ — feito no protótipo em 07/12 (visualização e formulário).
 - [ ] Formulário do protótipo: campo Lote (pecuária), fotos e assinatura, e a trava de salvar/concluir quando faltar
@@ -251,7 +266,7 @@ compra** desde 26/11.
 - [ ] Recebimento da Ordem do tipo Serviço com os termos "Confirmar serviço" e "Serviço feito".
 - [ ] Apontamento pecuário: campo Uso e responsável no formulário, filtro pelo uso e campos agrícolas escondidos na
   Pecuária (depois da API).
-- [ ] Validação: atalho "Para validar (n)" na lista de Apontamentos e card na Central.
+- [ ] Validação: atalho "Para validar (n)" na lista de Apontamentos (~~card na Central~~, que saiu em 07/12).
 - [ ] Validação: filtro de origem (App/Web) na lista (hoje só a etiqueta).
 - [ ] Validação: mostrar o lançamento previsto que não foi realizado (hoje o previsto aparece só no lançamento que
   existe no realizado).
@@ -318,6 +333,7 @@ compra** desde 26/11.
 | 02/12/2026 | (commit de Tipos de serviço e Serviços) | Apontamento com `service_type_uuid`/`service_uuid` e rótulos "Tipo de serviço"/"Serviço" (como o oficial); "filtra pelo uso" sem objeto (Uso saiu) |
 | 07/12/2026 | `098e66d` | Visualização com inputs; Apontamento conforme o Tipo de serviço (protótipo) e um apontamento de exemplo por tipo no ambiente de revisão |
 | 07/12/2026 | (este commit) | Executado no app × validado no escritório (D1–D8): situações E/C/R, aba Execução, previsto × realizado, modal de validação, revisões no histórico, etiqueta "App" (protótipo) |
+| 07/12/2026 | (este commit) | Central "Trabalho e compras" sai; Apontamentos solto no topo do Operacional |
 
 ## Anexo: Web × App — catálogo de fluxos do GB CERNE APP (24/11)
 

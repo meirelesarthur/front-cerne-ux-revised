@@ -467,8 +467,12 @@ export function SecondaryNav({ module }: SecondaryNavProps) {
       >
         {collapsed ? (
           <CollapsedIconList module={module} activePath={activePath} onNavigate={navigate} />
-        ) : module.flatItems ? (
-          <Box>
+        ) : (
+          <>
+          {/* Itens soltos primeiro e, abaixo, os grupos (07/12/2026: o Operacional tem Apontamentos solto
+              acima de Agricultura, Pecuária…). Módulo só com um dos dois segue igual. */}
+          {module.flatItems && (
+          <Box mb={module.groups?.length ? 2 : 0}>
             {module.flatItems.map((item) => (
               <NavItemButton
                 key={item.id}
@@ -479,8 +483,8 @@ export function SecondaryNav({ module }: SecondaryNavProps) {
               />
             ))}
           </Box>
-        ) : (
-          module.groups?.map((group) => (
+          )}
+          {module.groups?.map((group) => (
             <NavGroupSection
               key={group.id}
               group={group}
@@ -491,7 +495,8 @@ export function SecondaryNav({ module }: SecondaryNavProps) {
               onOpenHub={() => openHub(group)}
               onNavigate={navigate}
             />
-          ))
+          ))}
+          </>
         )}
       </Box>
 

@@ -30,10 +30,12 @@ describe('central de agrupador', () => {
     expect(getGroupHubPath(group({ hubPath: '/x/central' }))).toBe('/x/central');
   });
 
-  it('Trabalho e compras abre a Central da ordem de compra', () => {
-    const operacional = menuModules.find((m) => m.groups?.some((g) => g.id === 'ope-apontamento'));
-    const trabalho = operacional!.groups!.find((g) => g.id === 'ope-apontamento')!;
-    expect(getGroupHubPath(trabalho)).toBe('/operacional/central');
+  it('Operacional: Apontamentos solto no topo e sem a Central "Trabalho e compras" (07/12/2026)', () => {
+    const operacional = menuModules.find((m) => m.id === 'operacional')!;
+    expect(operacional.flatItems?.map((i) => i.id)).toEqual(['ope-agr-apo']);
+    expect(operacional.groups?.some((g) => g.id === 'ope-apontamento')).toBe(false);
+    const allPaths = (operacional.groups ?? []).flatMap((g) => g.items.map((i) => i.path));
+    expect(allPaths).not.toContain('/operacional/central');
   });
 
   it('acha módulo e grupo pela rota da central genérica', () => {

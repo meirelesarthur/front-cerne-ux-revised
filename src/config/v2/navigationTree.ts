@@ -1369,33 +1369,18 @@ export const menuModules: NavModule[] = [
     label: 'Operacional',
     emoji: '⚙️',
     icon: 'gauge',
-    groups: [
-      // Trabalho e compras (fim da OS, branch feat/nova-ordem-servico-apontamento):
-      // Central que leva ao Apontamento (trabalho da EQUIPE) ou à Ordem de compra
-      // (produto ou serviço de fora), e o Apontamento, que saiu de "Agricultura"
-      // porque vale para agricultura e pecuária. O id `ope-agr-apo` é mantido
-      // (permissão `appropriations_view` e trilhas existentes dependem dele).
+    // 07/12/2026 (dono): a Central "Trabalho e compras" deixou de existir; Apontamentos fica solto no topo do
+    // Operacional, fora de grupo (vale para agricultura e pecuária). ~~Grupo "Trabalho e compras" com Central e
+    // Apontamentos (24/11)~~. O id `ope-agr-apo` é mantido (permissão `appropriations_view` e trilhas dependem dele).
+    flatItems: [
       {
-        id: 'ope-apontamento',
-        label: 'Trabalho e compras',
+        id: 'ope-agr-apo',
+        label: 'Apontamentos',
+        path: '/operacional/apontamentos',
         icon: 'edit-line',
-        // Central própria (Apontamento × Ordem de compra), no lugar da genérica.
-        hubPath: '/operacional/central',
-        items: [
-          {
-            id: 'ope-central',
-            label: 'Central',
-            path: '/operacional/central',
-            icon: 'route',
-          },
-          {
-            id: 'ope-agr-apo',
-            label: 'Apontamentos',
-            path: '/operacional/apontamentos',
-            icon: 'edit-line',
-          },
-        ],
       },
+    ],
+    groups: [
       {
         id: 'ope-agricultura',
         label: 'Agricultura',
