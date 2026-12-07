@@ -15,6 +15,12 @@
 //     (premissa PF9-11).
 // O papel de administrador vem de `hasRole('Administrador')`: ESP-14 ("Permissões") reserva o "não se aplica" ao
 // administrador, sem permissão própria no catálogo (premissa PF9-3).
+//
+// Leitura fácil (07/12/2026, pedido de redesenho "pensando no usuário mais de idade"): a tela deixa de listar as 6
+// áreas misturando feito e pendente. Em cima, o resumo com o que falta em letra grande e a barra de progresso; depois
+// o que falta, numerado na ordem sugerida (obrigatórios primeiro), com o próximo passo destacado e uma ação principal
+// por item; o que já foi feito e o que não se aplica ficam recolhidos embaixo. A área segue em cada item, como
+// rótulo. Peças do kit em `components/ui/SetupChecklist.tsx`.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
@@ -26,20 +32,22 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { Textarea } from '@/components/Form/Textarea';
-import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
-import { Badge } from '@/components/ui/Badge';
+import { AdvancedSection } from '@/components/ui/AdvancedSection';
 import { BlockNotice } from '@/components/ui/BlockNotice';
-import { ProgressRing } from '@/components/ui/ProgressRing';
-import { StatusTag } from '@/components/ui/StatusTag';
+import {
+  ChecklistDoneRow,
+  ChecklistGroup,
+  ChecklistProgress,
+  ChecklistTaskRow,
+} from '@/components/ui/SetupChecklist';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
 
 import {
-  CHECKLIST_AREAS,
   type ChecklistItem,
   type ChecklistStatus,
   type ChecklistTarget,
@@ -67,12 +75,6 @@ import { PRODUCTS_ROUTE } from '@/pages/Fiscal/prototype/productFiscalService';
 import { OPERATIONS_ROUTE } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
 import { apiRefusal, fill, isoToBr } from './setupShared';
-
-const STATUS_COLOR: Record<ChecklistStatus, string> = {
-  done: 'green.600',
-  pending: 'orange.500',
-  not_applicable: 'semanticNeutral.400',
-};
 
 const SCREEN_ROUTE: Record<Extract<ChecklistTarget, { kind: 'screen' }>['screen'], string> = {
   operations: OPERATIONS_ROUTE,
@@ -177,100 +179,65 @@ export function FiscalSetupChecklist() {
     return null;
   };
 
-  const row = (item: ChecklistItem) => {
-    const count = countText(item);
+  // O que falta, na ordem sugerida: obrigatórios primeiro, depois recomendados (cada grupo na ordem das áreas).
+  const items = result?.items ?? [];
+  const pending = items.filter((item) => item.status === 'pending');
+  const requiredItems = pending.filter((item) => item.required);
+  const recommendedItems = pending.filter((item) => !item.required);
+  const ordered = [...requiredItems, ...recommendedItems];
+  const doneItems = items.filter((item) => item.status === 'done');
+  const skippedItems = items.filter((item) => item.status === 'not_applicable');
+
+  const detailsOf = (item: ChecklistItem) =>
+    [
+      T.consequences[item.key],
+      item.pending_issuers.length > 0
+        ? fill(T.pendingIn, { names: item.pending_issuers.join(', ') })
+        : null,
+      countText(item),
+    ].filter((line): line is string => !!line);
+
+  const dataOf = (item: ChecklistItem) => ({
+    'data-checklist-item': item.key,
+    'data-status': item.status,
+    'data-checklist-area': item.area,
+  });
+
+  const taskRow = (item: ChecklistItem) => {
+    const position = ordered.indexOf(item) + 1;
     return (
-      <Flex
+      <ChecklistTaskRow
         key={item.key}
-        justify="space-between"
-        align={{ base: 'flex-start', md: 'center' }}
-        direction={{ base: 'column', md: 'row' }}
-        gap={3}
-        py={3}
-        borderBottomWidth="1px"
-        borderColor="semanticNeutral.200"
-        _last={{ borderBottomWidth: 0 }}
-        data-checklist-item={item.key}
-        data-status={item.status}
-      >
-        <Stack gap={1} minW={0}>
-          <Flex align="center" gap={2} wrap="wrap">
-            <Text fontSize="md" fontWeight="semibold" color="strongText">
-              {T.items[item.key]}
-            </Text>
-            <StatusTag
-              size="sm"
-              label={statusLabel(item.status)}
-              color={STATUS_COLOR[item.status]}
-            />
-            <Badge
-              label={item.required ? T.required : T.recommended}
-              variant={item.required ? 'info' : 'neutral'}
-            />
-          </Flex>
-          {item.status === 'pending' && (
-            <Text fontSize="sm" color="fg.muted">
-              {T.consequences[item.key]}
-            </Text>
-          )}
-          {item.pending_issuers.length > 0 && (
-            <Text fontSize="sm" color="fg.muted">
-              {fill(T.pendingIn, { names: item.pending_issuers.join(', ') })}
-            </Text>
-          )}
-          {count && (
-            <Text fontSize="sm" color="fg.muted">
-              {count}
-            </Text>
-          )}
-          {item.automatic_not_applicable && (
-            <Text fontSize="sm" color="fg.muted">
-              {T.automaticNotApplicable}
-            </Text>
-          )}
-          {item.manual && (
-            <Text fontSize="sm" color="fg.muted">
-              {fill(T.manualNotApplicable, {
-                reason: item.manual.reason,
-                name: item.manual.by,
-                date: isoToBr(item.manual.at),
-              })}
-            </Text>
-          )}
-        </Stack>
-        {canEdit && (
-          <Flex gap={2} flexShrink={0}>
-            {item.status === 'pending' && isAdmin && (
-              <Button
-                title={T.markNotApplicable}
-                variant="ghost"
-                size="sm"
-                type="button"
-                onClick={() => setDialogItem(item)}
-              />
-            )}
-            {item.manual && isAdmin && (
-              <Button
-                title={T.undoNotApplicable}
-                variant="ghost"
-                size="sm"
-                type="button"
-                onClick={() => void undo(item)}
-              />
-            )}
-            {item.status === 'pending' && (
-              <Button
-                title={T.resolve}
-                variant="secondary"
-                size="sm"
-                type="button"
-                onClick={() => navigate(checklistTargetRoute(item.target))}
-              />
-            )}
-          </Flex>
-        )}
-      </Flex>
+        number={position}
+        title={T.items[item.key]}
+        area={T.areas[item.area]}
+        details={detailsOf(item)}
+        highlight={position === 1}
+        highlightLabel={T.nextStep}
+        action={
+          canEdit
+            ? { label: T.resolve, onClick: () => navigate(checklistTargetRoute(item.target)) }
+            : undefined
+        }
+        secondaryAction={
+          canEdit && isAdmin
+            ? { label: T.markNotApplicable, onClick: () => setDialogItem(item) }
+            : undefined
+        }
+        dataAttributes={dataOf(item)}
+      />
     );
+  };
+
+  const skippedNote = (item: ChecklistItem) => {
+    if (item.manual) {
+      return fill(T.manualNotApplicable, {
+        reason: item.manual.reason,
+        name: item.manual.by,
+        date: isoToBr(item.manual.at),
+      });
+    }
+    return item.automatic_not_applicable ? T.automaticNotApplicable : undefined;
   };
 
   return (
@@ -279,7 +246,12 @@ export function FiscalSetupChecklist() {
       subtitle={T.pageSubtitle}
       headerActions={
         canEdit ? (
-          <Button title={T.openWizard} type="button" onClick={() => navigate(FISCAL_SETUP_ROUTE)} />
+          <Button
+            title={T.openWizard}
+            variant="secondary"
+            type="button"
+            onClick={() => navigate(FISCAL_SETUP_ROUTE)}
+          />
         ) : undefined
       }
     >
@@ -298,55 +270,77 @@ export function FiscalSetupChecklist() {
             <Spinner />
           </Flex>
         ) : (
-          <Stack gap={6} data-tour="fiscal-checklist">
-            <Flex
-              align="center"
-              gap={4}
-              bg="cardBG"
-              borderWidth="1px"
-              borderColor="border.muted"
-              borderRadius="2xl"
-              px={{ base: 4, md: 6 }}
-              py={4}
-            >
-              <ProgressRing
-                value={result.percent}
-                size={56}
-                label={fill(T.progress, { done: result.done, total: result.applicable })}
-              />
-              <Stack gap={0}>
-                <Text
-                  fontSize="xl"
-                  fontWeight="bold"
-                  color="strongText"
-                  data-testid="checklist-progress"
-                >
-                  {fill(T.progress, { done: result.done, total: result.applicable })}
-                </Text>
-                {result.complete && (
-                  <Text fontSize="sm" color="fg.muted">
-                    {T.completeDescription}
-                  </Text>
-                )}
-              </Stack>
-              {result.complete && (
-                <Box ml="auto">
-                  <StatusTag label={T.complete} color="green.600" />
-                </Box>
-              )}
-            </Flex>
+          <Stack gap={8} maxW="960px" data-tour="fiscal-checklist">
+            <ChecklistProgress
+              done={result.done}
+              total={result.applicable}
+              complete={result.complete}
+              title={
+                result.complete
+                  ? T.complete
+                  : countLabel(ordered.length, T.remainingOne, T.remainingMany)
+              }
+              progressLabel={fill(T.progress, { done: result.done, total: result.applicable })}
+              description={result.complete ? T.completeDescription : undefined}
+            />
 
-            {CHECKLIST_AREAS.map((area) => {
-              const items = result.items.filter((item) => item.area === area);
-              if (!items.length) return null;
-              return (
-                <FormSection key={area} title={T.areas[area]} columns={1}>
-                  <Stack gap={0} data-checklist-area={area}>
-                    {items.map(row)}
-                  </Stack>
-                </FormSection>
-              );
-            })}
+            {requiredItems.length > 0 && (
+              <ChecklistGroup title={T.groups.required} count={requiredItems.length}>
+                {requiredItems.map(taskRow)}
+              </ChecklistGroup>
+            )}
+
+            {recommendedItems.length > 0 && (
+              <ChecklistGroup title={T.groups.recommended} count={recommendedItems.length}>
+                {recommendedItems.map(taskRow)}
+              </ChecklistGroup>
+            )}
+
+            {doneItems.length > 0 && (
+              <AdvancedSection
+                title={fill(T.groups.done, { count: doneItems.length })}
+                storageKey="fiscal-checklist.done"
+              >
+                <Stack gap={0}>
+                  {doneItems.map((item) => (
+                    <ChecklistDoneRow
+                      key={item.key}
+                      title={T.items[item.key]}
+                      area={T.areas[item.area]}
+                      tone="done"
+                      toneLabel={statusLabel(item.status)}
+                      dataAttributes={dataOf(item)}
+                    />
+                  ))}
+                </Stack>
+              </AdvancedSection>
+            )}
+
+            {skippedItems.length > 0 && (
+              <AdvancedSection
+                title={fill(T.groups.notApplicable, { count: skippedItems.length })}
+                storageKey="fiscal-checklist.not-applicable"
+              >
+                <Stack gap={0}>
+                  {skippedItems.map((item) => (
+                    <ChecklistDoneRow
+                      key={item.key}
+                      title={T.items[item.key]}
+                      area={T.areas[item.area]}
+                      tone="skipped"
+                      toneLabel={statusLabel(item.status)}
+                      note={skippedNote(item)}
+                      action={
+                        item.manual && isAdmin && canEdit
+                          ? { label: T.undoNotApplicable, onClick: () => void undo(item) }
+                          : undefined
+                      }
+                      dataAttributes={dataOf(item)}
+                    />
+                  ))}
+                </Stack>
+              </AdvancedSection>
+            )}
           </Stack>
         )}
       </Box>
@@ -390,7 +384,7 @@ export function FiscalSetupChecklist() {
           />
         ) : (
           <Stack gap={4}>
-            <Text fontSize="sm" color="fg.muted">
+            <Text fontSize="xl" color="cardTextSecondary">
               {T.notApplicable.description}
             </Text>
             <Textarea
