@@ -14,6 +14,7 @@ import api from '@/services/api';
 import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import type { FiscalCodeEntry, FiscalCodeKind } from '@/utils/fiscalCodeRules';
 import type {
+  GroupTaxation,
   ProductFiscalClassification,
   ProductFiscalField,
   ProductFiscalStatus,
@@ -43,6 +44,8 @@ export interface ProductRow {
   description: string;
   group: string | null;
   product_type: FiscalProductType | null;
+  /** Unidade de estoque (código da lista de unidades; desde 07/12/2026). */
+  stock_unit?: string | null;
   issues_invoice: boolean;
   status: ProductFiscalStatus;
   missing: ProductFiscalField[];
@@ -67,6 +70,8 @@ export interface ProductFiscalGroup {
   uuid: string;
   description: string;
   product_type: FiscalProductType | null;
+  /** Tributação padrão do grupo (D-51, 07/12/2026): o produto herda e só guarda a exceção. */
+  taxation?: GroupTaxation | null;
 }
 
 export interface ProductFiscalDetail {
@@ -94,6 +99,8 @@ export interface ProductFiscalSavePayload {
 /** Produtos de um grupo: quantos seguem o tipo do grupo e quantos têm o próprio. */
 export interface ProductGroupUsage {
   following: number;
+  /** Produtos com algum campo da tributação vindo do grupo (D-51, 07/12/2026). */
+  following_taxation?: number;
   own: number;
   total: number;
 }

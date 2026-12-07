@@ -168,6 +168,7 @@ import { languageFiscalKit } from './languageFiscalKit';
 import { languageManagementStructure } from './languageManagementStructure';
 import { languageChartOfAccounts } from './languageChartOfAccounts';
 import { languageProductFiscal } from './languageProductFiscal';
+import { languageProductRecord } from './languageProductRecord';
 import { languageFiscalIssuers } from './languageFiscalIssuers';
 import { languageOperationFiscal } from './languageOperationFiscal';
 import { languageOperationFiscalDetail } from './languageOperationFiscalDetail';
@@ -416,6 +417,7 @@ export const languagePtBr: Pick<LanguagesDate, 'BR'> = {
     managementStructure: languageManagementStructure,
     chartOfAccounts: languageChartOfAccounts,
     productFiscal: languageProductFiscal,
+    productRecord: languageProductRecord,
     fiscalIssuers: languageFiscalIssuers,
     operationFiscal: languageOperationFiscal,
     operationFiscalList: languageOperationFiscalList,

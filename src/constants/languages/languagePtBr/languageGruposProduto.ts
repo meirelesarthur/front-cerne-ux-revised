@@ -85,7 +85,12 @@ export const languageGruposProduto: ModuleProductGroups = {
         cancel: 'Cancelar',
         followingOne: '1 produto segue o tipo do grupo',
         followingMany: '{count} produtos seguem o tipo do grupo',
+        followingTaxationOne: '1 produto segue a tributação do grupo',
+        followingTaxationMany: '{count} produtos seguem a tributação do grupo',
       },
+      taxationTitle: 'Tributação padrão',
+      taxationHint:
+        'Os produtos do grupo usam esta tributação, a não ser que o produto tenha um valor próprio. NCM, CEST, código ANP e GTIN são sempre do produto.',
     },
   },
 };

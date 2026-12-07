@@ -1,24 +1,69 @@
 # Produtos (catálogo)
 
-Atualizado em 04/12/2026 · Status: feito (formulário em etapas) + protótipo (não portar: etapa Fiscal, lista com a
-completude, bloco fiscal do detalhe e o tipo de produto fiscal no Grupo de produto, atrás de `FISCAL_PROTOTYPE`)
+Atualizado em 07/12/2026 · Status: feito (formulário em etapas, sem a flag) + protótipo (não portar: ficha com
+cabeçalho fixo e abas, lista com a completude, tipo e tributação padrão no Grupo de produto e os grupos-padrão, atrás
+de `FISCAL_PROTOTYPE`)
 
 Relacionados: [emissores.md](emissores.md) (onda F4, mesma entrega), [kit-fiscal.md](kit-fiscal.md) (peças C-02, C-03,
 C-04, C-05, C-10, C-14, C-15), [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (tipos de produto
-aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4)
+aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [../componentes-ds.md](../componentes-ds.md)
+(`RecordHeader` e `RecordTabList`, novos no kit)
 
 > Fontes (fora deste repositório): Doc. 2 v1.6, T-09 e ESP-11 (regras 1 a 9, aceites 1 a 5), ESP-02 (aceite 2),
 > premissas D-02, Q-07 e Q-16. O texto deles não é repetido aqui.
 
 ## Regras vigentes
 
+**Ficha do produto com abas (protótipo; decisões do dono de 07/12/2026)**
+
+- Uma ficha só para detalhe, edição e criação, com **cabeçalho fixo** (fica no topo ao rolar): código, descrição,
+  grupo, tipo de produto com a origem ("Do grupo" / "Do produto"), unidade de estoque, situação, completude para nota
+  ("Pronto para nota", "Faltam N informações", "Não sai com nota") e última alteração. Ações: no detalhe, Editar,
+  Duplicar e Desativar (ou Ativar); na edição e na criação, Cancelar e Salvar.
+- Abas: **Geral · Unidades e embalagens · Estoque e rastreio · Fornecedores · Fiscal · Agronômico · Operações ·
+  Histórico**. A aba Agronômico só aparece para produto de defensivo, semente ou fertilizante (pela categoria).
+- Na edição e na criação, depois da primeira tentativa de salvar, cada aba mostra quantos erros tem; Salvar confere a
+  ficha inteira e abre a primeira aba com erro. O simulador recusa o mesmo, com a mesma frase.
+- **Unidades e embalagens:** unidade de estoque obrigatória, da lista de unidades (uma lista, sem duplicatas como
+  "l"/"LT"); embalagens de compra e venda (ex.: Saco 20 kg, Saca 60 kg, Big bag 1.000 kg, Tonelada, Galão 20 L,
+  Caixa 4×5 kg), cada uma com unidade, uso, conversão (multiplicar ou dividir), fator maior que zero, peso bruto e
+  líquido (líquido até o bruto), GTIN conferido pelo dígito verificador ou "Sem GTIN" (nunca vazio nem texto livre) e
+  situação; a unidade tributável fica nesta aba, vinda do grupo quando o produto não define a própria.
+- **Estoque e rastreio:** controla estoque; o que a entrada exige (lote, validade, data de fabricação; germinação e
+  pureza só para semente); **por fazenda** (o produto é da empresa toda): estoque mínimo, armazém padrão e centro de
+  custo padrão, sempre da fazenda da linha, sem fazenda repetida; categoria financeira padrão da empresa.
+- **Fornecedores (D-50, 07/12/2026):** vínculos fornecedor → código do produto no fornecedor, embalagem do
+  fornecedor, conversão e fator; sem código repetido no mesmo fornecedor; com vínculos, exatamente um padrão.
+- **Agronômico:** princípios ativos (lista) com concentração e unidade (g/kg, g/L, %); registro MAPA; classe
+  toxicológica (lista); "Exige receituário agronômico" (dica: abre o grupo de receituário na NF-e); cultivar para
+  semente. Defensivo exige princípio ativo, registro MAPA e classe; semente exige a cultivar.
+- **Fiscal:** é a etapa Fiscal da onda F4 (abaixo), sem a unidade tributável (está em Unidades) e sem as Operações
+  (aba própria). **Operações:** as Operações em que o produto pode ser usado. **Histórico:** o histórico da
+  classificação (C-04).
+- **Tributação padrão no grupo (D-51, 07/12/2026):** o Grupo de produto tem, além do tipo, a tributação padrão:
+  origem, unidade tributável, situações do ICMS (regime normal e Simples), alíquota do ICMS, PIS, COFINS e IPI. O
+  produto herda e só guarda a exceção: cada campo mostra "Do grupo" ou "Do produto" com "Usar o do grupo"; escolher o
+  mesmo valor do grupo volta a seguir o grupo. NCM, CEST, código ANP, benefício e GTIN são sempre do produto. A
+  completude e o simulador usam o valor que vale (o próprio ou o do grupo).
+- Trocar a tributação padrão (ou o tipo) de um grupo com produtos que o seguem abre o `ChangeSaveDialog` ("N produtos
+  seguem a tributação do grupo", vigência, motivo) e grava o histórico de cada produto cujo valor muda, com "(do
+  grupo)" no valor; o produto com valor próprio não muda.
+- **Grupos-padrão (D-52, 07/12/2026)**, um tipo fiscal por grupo: Insumos agrícolas, Insumos pecuários e Insumos de
+  industrialização → insumo; Insumos gerais → uso e consumo; Máquinas, equipamentos e veículos → imobilizado; Peças e
+  manutenção → uso e consumo; Combustíveis e lubrificantes → uso e consumo; Produção → produção própria; Serviços →
+  serviço. Sem "Revenda" nem "Exportação".
+- Lista: colunas código, descrição, grupo, tipo, unidade, nota fiscal e situação; filtro "Incompletos para nota".
+
 **Formulário (produção, sem a flag; 27/10/2026)**
 
-- Formulário em 3 etapas: **Identificação · Estoque e Financeiro · Fiscal**. Diferença deliberada para o DS (que tem *Identificação · Estoque e unidades · Financeiro e operação*): o front mantém **Estoque e Financeiro** (já agrupa unidades, estoque e preços) e **Fiscal** (não existe no DS).
+- Sem a flag, o formulário de produção continua em 3 etapas: **Identificação · Estoque e Financeiro · Fiscal**.
+  Diferença deliberada para o DS (que tem *Identificação · Estoque e unidades · Financeiro e operação*): o front mantém **Estoque e Financeiro** (já agrupa unidades, estoque e preços) e **Fiscal** (não existe no DS).
 - Validação por etapa: "Próximo" com campos vazios fica na etapa e marca os erros.
 - Navegação livre clicando no stepper; as 3 etapas continuam montadas (só ocultas); mesma lógica de `useProductFormController`.
 - Rodapé: Cancelar na 1ª etapa, Anterior nas demais, Salvar na última, com "Etapa X de 3".
-- Sem a flag, na etapa Fiscal, as seções *Fiscal Clássico*, *Reforma Tributária — IBS/CBS/IS* e *Zona Franca de Manaus / Doação* só aparecem com "Produto Fiscal = Sim". Com a flag, a etapa Fiscal é a da onda F4 (abaixo).
+- Sem a flag, na etapa Fiscal, as seções *Fiscal Clássico*, *Reforma Tributária — IBS/CBS/IS* e *Zona Franca de Manaus / Doação* só aparecem com "Produto Fiscal = Sim".
+- ~~Com a flag, o formulário em 3 etapas com a etapa Fiscal da onda F4 e o detalhe longo com o bloco "Classificação
+  fiscal".~~ Substituída em 07/12/2026 pela ficha com abas (acima).
 
 **Etapa Fiscal do produto (protótipo, onda F4, 03/12/2026; ESP-11)**
 
@@ -45,7 +90,8 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4)
 - Combustível e lubrificante exigem o código ANP; serviço não tem NCM, CEST, origem, código ANP nem IPI (regra 9;
   premissas PF4-2 e PF4-3). Campo que não vale para o produto sai da tela e da completude.
 - "Tributação do produto" fica numa seção avançada (C-14): vale quando a Operação não tem regra para a UF do emissor;
-  a regra da Operação vem antes (D-02, alternativa a). Alíquota do ICMS vazia usa a da Operação.
+  a regra da Operação vem antes (D-02, alternativa a). Alíquota do ICMS vazia (no produto e no grupo) usa a da
+  Operação. Desde 07/12/2026 (D-51), o campo vazio no produto usa primeiro a tributação padrão do grupo.
 - "Reforma tributária" (situação do IBS e da CBS e classificação tributária) fica recolhida, com o selo "Ainda não
   obrigatório para você", e os códigos vêm do seletor (Q-07).
 - Completude (C-10) no topo da etapa e na lista: "Pronto para nota", "Falta 1 informação" / "Faltam N informações" com
@@ -62,8 +108,8 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4)
   com código e descrição. Produto novo grava a classificação junto, como criação.
 - O simulador recusa o mesmo que a tela, com a mesma frase (critério geral 11; `productFiscalProblems`).
 - Sem unidade fiscal por UF (Q-16).
-- O NCM sai da Identificação e fica só na etapa Fiscal (PF4-1). Quem só consulta (Contador, Faturista) vê a
-  classificação no detalhe e não edita (PF4-6).
+- O NCM sai da Identificação e fica só na etapa Fiscal (PF4-1) — na ficha com abas, na aba Fiscal. Quem só consulta
+  (Contador, Faturista) vê a classificação na aba Fiscal do detalhe e não edita (PF4-6).
 
 ### Premissas revisáveis (decisões abertas assumidas na F4)
 
@@ -89,7 +135,23 @@ As premissas PF4-7 a PF4-17 são dos Emissores ([emissores.md](emissores.md)).
 | PG-2 | O grupo pode ficar sem tipo; aí o produto que sai com nota fica incompleto até ter o tipo (no grupo ou no próprio produto) | `productGroupsDemo.ts`, `productFiscalCompleteness.ts` (`withGroupType`) |
 | PG-3 | Escolher no produto o mesmo tipo do grupo volta a seguir o grupo (não guarda cópia) | `productFiscalCompleteness.ts` (`ownProductType`) |
 | PG-4 | Trocar o grupo do produto na Identificação muda o tipo que vale sem pedir motivo; o motivo é pedido ao gravar a etapa Fiscal, como qualquer mudança da classificação | `ProdutoFormPrototype.tsx` |
-| PG-5 | Os grupos de demonstração nascem com o tipo: Produção → produção própria; Insumos → insumo; Combustíveis e lubrificantes e Peças e manutenção → uso e consumo; Máquinas e implementos → imobilizado; Serviços → serviço; Revenda → insumo (era "mercadoria para revenda" até o tipo sair, em 04/12/2026) | `productGroupsDemoStore.ts` |
+| PG-5 | ~~Os grupos de demonstração nascem com o tipo: Produção → produção própria; Insumos → insumo; Combustíveis e lubrificantes e Peças e manutenção → uso e consumo; Máquinas e implementos → imobilizado; Serviços → serviço; Revenda → insumo~~ Substituída em 07/12/2026 pelos grupos-padrão da D-52 (regras vigentes) | `productGroupsDemoStore.ts` |
+
+### Premissas revisáveis da ficha com abas (07/12/2026)
+
+| Código | Premissa | Onde mexe se mudar |
+|---|---|---|
+| PR-1 | O detalhe é a mesma ficha com os campos desabilitados; a aba Fiscal do detalhe mostra a classificação em leitura (código com descrição e a origem de cada valor) | `ProdutoFicha.tsx`, `ProductRecordSections.tsx`, `ProductFiscalSummary.tsx` |
+| PR-2 | O contador de erros das abas aparece depois da primeira tentativa de salvar (não enquanto a pessoa ainda preenche) | `ProdutoFicha.tsx` (`submitted`) |
+| PR-3 | O centro de custo padrão é por fazenda (o centro de custo pertence a uma fazenda), junto com o mínimo e o armazém; a categoria financeira padrão é da empresa | `productRecordRules.ts` (`ProductFarmStock`), `ProductRecordSections.tsx` |
+| PR-4 | Duplicar copia a ficha inteira menos o código, com "(cópia)" na descrição; as embalagens nascem com "Sem GTIN" (o GTIN é de um produto só) | `ProdutoFicha.tsx` (`duplicateOf`) |
+| PR-5 | A aba Agronômico aparece pela categoria (Defensivos → defensivo; Sementes → semente; Fertilizantes e corretivos → fertilizante). Defensivo exige princípio ativo, registro MAPA e classe toxicológica; semente exige cultivar; fertilizante usa os princípios ativos como garantias (N, P₂O₅, K₂O) | `productRecordRules.ts`, `productCatalogDemoData.ts` (`DEMO_CATEGORIES`) |
+| PR-6 | A unidade tributável é editada na aba Unidades (não na Fiscal), com a origem do grupo; o erro dela conta na aba Unidades | `ProductRecordSections.tsx` (`UnitsSection`), `productRecordRules.ts` (`problemTab`) |
+| PR-7 | Trocar o grupo na edição conta como mudança da classificação (muda o que vale): pede motivo e vigência | `ProdutoFicha.tsx` (`save`) |
+| PR-8 | Fornecedores: com vínculos, exatamente um padrão (marcar um desmarca os outros; remover o padrão passa o padrão ao primeiro que sobrou); o código não se repete no mesmo fornecedor (sem diferença de maiúsculas) | `productRecordRules.ts`, `ProductRecordSections.tsx` |
+| PR-9 | A tributação padrão do grupo cobre origem, unidade tributável, situações do ICMS, alíquota do ICMS, PIS, COFINS e IPI; benefício fiscal e reforma tributária ficam só no produto. O impacto da troca conta os produtos com algum campo vindo do grupo | `productFiscalCompleteness.ts` (`GROUP_TAXATION_FIELDS`), `productFiscalDemo.ts` (`demoGroupProductUsage`) |
+| PR-10 | **Pede decisão do especialista.** As situações e a origem padrão de cada grupo-padrão e os NCM novos dos produtos de exemplo são de demonstração | `productGroupsDemoStore.ts`, `fiscalCatalogsDemo.ts` |
+| PR-11 | Desativar pede confirmação simples (o produto some da compra, da nota e do estoque e pode voltar); ativar é direto | `ProdutoFicha.tsx` |
 
 ## O que mudou
 
@@ -185,7 +247,66 @@ Tudo atrás de `FISCAL_PROTOTYPE`; sem a flag, as rotas abrem as telas de produ�
 - **Textos:** `languageGruposProduto` (seção `fiscal`), `languageProductFiscal` (`useGroupType`, `fromGroup` e a dica nova
   do tipo) e `languageFiscalKit` (`valueOrigin.group`), nos 3 idiomas e nos tipos.
 
+**Ficha com abas, tributação padrão no grupo e grupos-padrão — 07/12/2026 (protótipo, não portar)**
+
+| Tela | O que a pessoa vê |
+|---|---|
+| Lista (`/cadastros-base/produtos`) | A coluna "Unidade de estoque" entre o tipo e a nota fiscal; 38 produtos de fazenda |
+| Ficha (`/novo`, `/:uuid`, `/:uuid/detalhe`) | Cabeçalho fixo com o resumo e as ações; abas com contador de erros; Salvar abre a primeira aba com erro; a classificação mudada abre o `ChangeSaveDialog`; Duplicar abre `/novo?de=<uuid>` |
+| Grupo de produto (`/cadastros-base/produtos/grupos/:uuid`) | Seção "Tributação padrão" (seletor C-02 e a alíquota); salvar com produtos no grupo pede vigência e motivo e mostra "N produtos seguem a tributação do grupo" |
+
+- **Kit (portável):** `components/ui/RecordHeader.tsx` (cabeçalho fixo de ficha) e `components/ui/RecordTabList.tsx`
+  (abas com contador de erros), com o teste `RecordHeader.test.tsx`; registrados em
+  [componentes-ds.md](../componentes-ds.md). Usados também: `CompletenessIndicator`, `ValueOrigin`, `LastChange`,
+  `StatusTag`, `RepeaterList`, `ToggleRow`, `FormSection`, `FiscalCodeSelect`, `ChangeSaveDialog`,
+  `DeleteConfirmDialog`.
+- **Regras puras (portáveis):** `src/utils/productRecordRules.ts` (tipos da ficha, GTIN com dígito verificador,
+  problemas por campo e a aba de cada um, primeira aba com erro, normalização, casamento por fornecedor e código) e o
+  teste; `productFiscalCompleteness.ts` ganhou `GROUP_TAXATION_FIELDS`, `withGroupDefaults`, `ownFiscalValues`,
+  `valueFromGroup` e `groupTaxationChanges` (com testes).
+- **Telas do protótipo:** `prototype/ProdutoFicha.tsx` (a ficha), `prototype/ProductRecordSections.tsx` (abas Geral,
+  Unidades, Estoque, Fornecedores e Agronômico), `prototype/productRecordService.ts` (ler, criar, gravar, ativar e as
+  listas); `ProductFiscalStep.tsx` (origem de cada campo da tributação, `omitFields`, `showOperations`);
+  `ProductFiscalSummary.tsx` (origem da tributação, `showOperations`, `showHistory`); `ProdutosList.tsx` (coluna
+  unidade). Rotas em `src/router/index.tsx`: com a flag, `/novo`, `/:uuid` e `/:uuid/detalhe` abrem a ficha.
+  `ProdutoFormPrototype.tsx` (formulário em 3 etapas do protótipo) deixou de ter rota.
+- **Grupo de produto (produção, aditivo e só com a flag):** `BaseRegistrations/ProductGroups/CreateOrUpdateProductGroups.tsx`
+  (seção "Tributação padrão" e o impacto) e `@types/v2/ProductGroups/product-group.d.ts` (`taxation`, opcional).
+- **Simulador (não portar):** `productCatalogDemoData.ts` (novo: unidades, categorias por grupo, fazendas,
+  armazéns, fornecedores, princípios ativos, classes toxicológicas, cultivares e os 38 produtos); `productFiscalDemo.ts`
+  reescrito sobre a ficha (rotas `/prototype/product-record-options`, `/prototype/products/:uuid/record`,
+  `/prototype/products/record`, `/prototype/products/:uuid/enabled`; `demoRecordGroupDefaultsChange`,
+  `demoProductBySupplierCode`); `productGroupsDemoStore.ts` (os 9 grupos-padrão com a tributação) e
+  `productGroupsDemo.ts` (lê e grava `taxation`); `fiscalCatalogsDemo.ts` (NCM dos produtos novos). Testes:
+  `productFiscalDemo.test.ts` e `productGroupsDemo.test.ts` ajustados e ampliados.
+- **Textos:** módulo novo `productRecord` (`languageProductRecord.ts` nos 3 idiomas, tipo `module-product-record`,
+  registrado nos 3 índices e em `@types/language/index.d.ts`); `languageGruposProduto` (`taxationTitle`,
+  `taxationHint`, `followingTaxationOne/Many`).
+
 ## Como validar
+
+Ficha com abas (07/12/2026; com a flag, login `responsavel.fiscal@cerne-demo.test`; navegar pelo menu, porque
+recarregar a página reinicia o simulador):
+
+A. Estrutura › Produtos: 38 produtos, coluna "Unidade de estoque"; "Incompletos para nota" deixa o milho (000102), o
+   lubrificante (000202) e o inseticida (000512).
+B. Abrir o herbicida glifosato (000510): cabeçalho com código, grupo "Insumos agrícolas", tipo "Insumo · Do grupo",
+   unidade KG, "Ativo", "Pronto para nota" e a última alteração; rolar a aba: o cabeçalho e as abas ficam no topo. Abas
+   Unidades (Saco 5 kg e Caixa 4×5 kg com GTIN), Estoque (Santa Rita 200 e Boa Vista 40), Fornecedores (2, um padrão),
+   Agronômico (glifosato 720 g/kg, MAPA, classe 5, receituário).
+C. Editar › Unidades: trocar o GTIN da primeira embalagem por `7891000315508` e Salvar: abre a aba Unidades com "1" no
+   contador e a frase "GTIN inválido: confira os dígitos."; com `7891000315507`, salva.
+D. Editar a Ureia (000501) › Fiscal: "Situação do ICMS (regime normal)" com "Do produto" e "Usar o do grupo"; o botão
+   volta a "Isenta · Do grupo". Salvar: pede o motivo (classificação mudada).
+E. Estrutura › Grupos de produto › Insumos agrícolas: "Tributação padrão"; trocar a situação do ICMS e salvar: o
+   diálogo mostra "N produtos seguem a tributação do grupo" e recusa sem motivo; com motivo, o histórico do NPK
+   (000502) mostra o valor "(do grupo)"; a Ureia não muda.
+F. Duplicar o herbicida: abre a criação com "(cópia)", embalagens com "Sem GTIN" e sem código; Salvar cria e abre o
+   detalhe do novo.
+G. Novo produto: Salvar vazio abre a aba Geral com os erros; escolher Insumos agrícolas › Sementes mostra a aba
+   Agronômico (cultivar) e, em Estoque, germinação e pureza.
+
+Formulário de produção (sem a flag):
 
 1. Abrir `/cadastros-base/produtos/novo`: conferir título, seções e rodapé.
 2. Clicar "Próximo" com tudo vazio: fica na 1ª etapa com 6 campos inválidos.
@@ -193,7 +314,9 @@ Tudo atrás de `FISCAL_PROTOTYPE`; sem a flag, as rotas abrem as telas de produ�
 4. Etapa 2 mostra as 5 seções; etapa 3, com Produto Fiscal = Sim, mostra as 4 seções.
 
 Passos 1 a 4 sem a flag. Com a flag (`yarn dev` com `VITE_DEV_MOCKS=true`; login
-`responsavel.fiscal@cerne-demo.test`, qualquer senha):
+`responsavel.fiscal@cerne-demo.test`, qualquer senha). Os passos 5 a 16 são da onda F4 e do tipo pelo grupo (03 e
+04/12/2026); desde 07/12/2026 o formulário e o detalhe são a ficha com abas (etapa Fiscal = aba Fiscal; bloco do
+detalhe = aba Fiscal, Operações e Histórico) e o grupo "Insumos" chama-se "Insumos agrícolas", com 11 produtos:
 
 5. Estrutura › Produtos: a coluna "Nota fiscal" mostra "Pronto para nota", "Falta 1 informação" (milho 000102, sem NCM;
    lubrificante 000202, sem ANP) e "Não sai com nota"; "Incompletos para nota" deixa só os dois.
@@ -236,7 +359,27 @@ fiscais (21 arquivos, 225 testes), mais `npx tsc --noEmit -p .`, sem erros. Pass
 (o histórico da Ureia, só pelo teste). Não conferidos: trocar o grupo na Identificação (PG-4) e a NF-e classificando o
 produto.
 
+Ficha com abas (07/12/2026): `npx tsc --noEmit -p .` sem erros; `npx vitest run src/mocks/dev-api/handlers
+src/utils/productRecordRules.test.ts src/utils/productFiscalCompleteness.test.ts` (23 arquivos, 271 testes) e
+`npx vitest run src/components/ui/RecordHeader.test.tsx src/components/ui/fiscalKitPieces.test.tsx
+src/pages/CadastrosBase/Produtos` (4 arquivos, 46 testes), todos passando. **Não conferido no navegador** (os passos A
+a G ficam para a conferência).
+
 ## A fazer
+
+- [ ] **Front (protótipo):** conferir no navegador os passos A a G da ficha com abas e o cabeçalho fixo em 768 px.
+- [ ] **Front (protótipo):** nota de entrada casar o item primeiro por fornecedor + código do fornecedor (D-50). O
+  simulador já entrega `demoProductBySupplierCode` (e as regras, `supplierLinkFor`), mas a nota de entrada usa o
+  catálogo de produtos da Ordem de compra (`purchaseOrdersDemo.ts`, outros uuids e nomes) e a memória por fornecedor;
+  ligar os dois catálogos é mudança maior e ficou de fora. Os vínculos de exemplo já usam os mesmos fornecedores e
+  alguns códigos da memória (`DS10-A`, `LUB-15W40-20`, `AN-NPK200520`, `CA-INS-LAG-1L`, `FRT-TON`).
+- [ ] **Front (protótipo):** remover `prototype/ProdutoFormPrototype.tsx` (sem rota desde 07/12/2026) e levar a ficha
+  ao modal "Criar produto" a partir do XML.
+- [ ] **Front (protótipo):** teste de tela da ficha (`ProdutoFicha`), hoje coberta pelas regras e pelo simulador.
+- [ ] **Backend:** ficha do produto na API (embalagens com GTIN, rastreio, mínimos por fazenda, vínculos por
+  fornecedor, dados agronômicos), tributação padrão no Grupo de produto com herança por campo e histórico de cada
+  produto que segue o grupo, e os grupos-padrão (D-52) na carga inicial.
+- [ ] **Especialista fiscal:** conferir a tributação padrão de cada grupo-padrão e os NCM novos (PR-10).
 
 - [ ] O modal "Criar produto" (`ProductFormModal`) herda o stepper, mas manteve o rodapé antigo.
 - [ ] Conferir o salvamento ponta a ponta.
@@ -253,8 +396,8 @@ produto.
   que o seguem pede motivo e grava o histórico de cada produto.
 - [ ] **Front (protótipo):** conferir no navegador a troca do grupo na Identificação (PG-4) e a classificação pela NF-e.
 
-**Pendências de decisão:** PF4-2 e PF4-3 (especialista); PF4-1, PF4-5, PF4-6, PF4-18 a PF4-20 e PG-1 a PG-5 (produto,
-revisáveis); Q-16 (unidade fiscal por UF) segue fora. Grupo que mistura usos (ex.: combustível que é insumo numa fazenda
+**Pendências de decisão:** PF4-2, PF4-3 e PR-10 (especialista); PF4-1, PF4-5, PF4-6, PF4-18 a PF4-20, PG-1 a PG-4 e
+PR-1 a PR-9 e PR-11 (produto, revisáveis); Q-16 (unidade fiscal por UF) segue fora. Grupo que mistura usos (ex.: combustível que é insumo numa fazenda
 e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos.
 
 ## Registro de edições
@@ -266,3 +409,4 @@ e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos
 | 26/11/2026 | — | Doc reorganizado na estrutura da lei 6 (sem mudança de conteúdo). |
 | 03/12/2026 | (commit da onda F4 fiscal) | Protótipo fiscal da onda F4: etapa Fiscal nova (ESP-11), lista com a completude e o filtro "Incompletos para nota", bloco fiscal no detalhe, simulador de produtos e premissas PF4-1 a PF4-6 e PF4-18 a PF4-20 |
 | 04/12/2026 | (este commit) | Decisão do dono: o tipo de produto fiscal vem do Grupo de produto e o produto guarda só a exceção; regra 3 substituída, PF4-19 ajustada, premissas PG-1 a PG-5, simulador e ficha dos grupos |
+| 07/12/2026 | (branch `produto-abas`) | Decisões do dono D-50, D-51 e D-52: ficha do produto com cabeçalho fixo e abas (substitui, com a flag, o formulário em 3 etapas e o detalhe longo), embalagens com GTIN, rastreio e mínimos por fazenda, fornecedores, dados agronômicos, tributação padrão no grupo, grupos-padrão e 38 produtos de fazenda; kit `RecordHeader` e `RecordTabList`; PG-5 substituída; premissas PR-1 a PR-11 |

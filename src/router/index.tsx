@@ -1309,10 +1309,11 @@ const PlanoContaPrototypeDetail = lazy(() => import('@/pages/CadastrosBase/PlanA
 const CatalogoPlanoContasPrototype = lazy(
   () => import('@/pages/Configuracoes/CatalogoPlanoContas/prototype/CatalogoPlanoContas')
 );
-// Protótipo fiscal (onda F4, 03/12/2026; não portar): lista de produtos com a completude para nota e o formulário
-// com a etapa Fiscal nova (T-09, ESP-11) atrás de `FISCAL_PROTOTYPE`.
+// Protótipo fiscal (onda F4, 03/12/2026; não portar): lista de produtos com a completude para nota atrás de
+// `FISCAL_PROTOTYPE`. Desde 07/12/2026 (decisão do dono) a ficha com cabeçalho fixo e abas serve ao detalhe, à edição
+// e à criação (substitui o formulário em 3 etapas e o detalhe longo).
 const ProdutosPrototypeList = lazy(() => import('@/pages/CadastrosBase/Produtos/Catalogo/prototype/ProdutosList'));
-const ProdutoFormPrototype = lazy(() => import('@/pages/CadastrosBase/Produtos/Catalogo/prototype/ProdutoFormPrototype'));
+const ProdutoFichaPrototype = lazy(() => import('@/pages/CadastrosBase/Produtos/Catalogo/prototype/ProdutoFicha'));
 // Protótipo fiscal (onda F4, 03/12/2026; não portar): lista e detalhe dos Emissores NFe (T-04, ESP-12) e
 // "Parametrizações do sistema" abrindo o ICMS desonerado no emissor padrão, atrás de `FISCAL_PROTOTYPE`.
 const EmissoresPrototypeList = lazy(() => import('@/pages/CadastrosBase/Emissores/prototype/EmissoresList'));
@@ -6488,7 +6489,7 @@ export function AppRoutes() {
           path="/cadastros-base/produtos/novo"
           element={
             <RequirePermission permission="products_create">
-              {lazyRoute(FISCAL_PROTOTYPE ? ProdutoFormPrototype : CreateOrUpdateProduto)}
+              {lazyRoute(FISCAL_PROTOTYPE ? ProdutoFichaPrototype : CreateOrUpdateProduto)}
             </RequirePermission>
           }
         />
@@ -6566,7 +6567,7 @@ export function AppRoutes() {
           path="/cadastros-base/produtos/:productId/detalhe"
           element={
             <RequirePermission permission="products_view">
-              {lazyRoute(ProdutoDetalhe)}
+              {lazyRoute(FISCAL_PROTOTYPE ? ProdutoFichaPrototype : ProdutoDetalhe)}
             </RequirePermission>
           }
         />
@@ -6574,7 +6575,7 @@ export function AppRoutes() {
           path="/cadastros-base/produtos/:productId"
           element={
             <RequirePermission permission="products_edit">
-              {lazyRoute(FISCAL_PROTOTYPE ? ProdutoFormPrototype : CreateOrUpdateProduto)}
+              {lazyRoute(FISCAL_PROTOTYPE ? ProdutoFichaPrototype : CreateOrUpdateProduto)}
             </RequirePermission>
           }
         />

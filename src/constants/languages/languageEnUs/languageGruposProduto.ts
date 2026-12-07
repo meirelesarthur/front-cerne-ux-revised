@@ -85,7 +85,12 @@ export const languageGruposProduto: ModuleProductGroups = {
         cancel: 'Cancel',
         followingOne: '1 product follows the group type',
         followingMany: '{count} products follow the group type',
+        followingTaxationOne: '1 product follows the group taxation',
+        followingTaxationMany: '{count} products follow the group taxation',
       },
+      taxationTitle: 'Default taxation',
+      taxationHint:
+        'Products in the group use this taxation unless the product has its own value. NCM, CEST, ANP code and GTIN always belong to the product.',
     },
   },
 };
