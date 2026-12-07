@@ -805,6 +805,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           removeBand: 'Remove range',
           limitLabel: 'Up to (value)',
           lastBandHint: 'Last range: no ceiling.',
+          fromLabel: 'From (amount)',
+          bandsArranged: 'Ranges reordered by amount.',
           bandErrors: {
             empty: 'Add at least one range.',
             limit: 'Enter the limit of range {n} (greater than zero).',

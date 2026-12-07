@@ -12,9 +12,11 @@
 // demonstração (`mocks/dev-api/handlers/purchaseOrdersDemo.ts`).
 //
 // Faixas sem buraco nem sobreposição por construção: cada faixa guarda só o
-// limite de cima ("até X", inclusive); a de baixo começa onde a anterior
-// termina e a última é sempre aberta ("acima de"). Adicionar parte a última
-// faixa fechada; remover junta com a vizinha.
+// limite de cima ("até X", inclusive); a de baixo começa um centavo acima de
+// onde a anterior termina (07/12/2026: "até 10.000,00", "de 10.000,01 a …",
+// `bandStart`) e a última é sempre aberta ("acima de"). Adicionar parte a
+// última faixa fechada; remover junta com a vizinha; limite fora de ordem
+// reorganiza pelo valor (`arrangeBands`).
 //
 // Fusão com Autorizadores (decisões do dono de 02/12/2026): os aprovadores vêm
 // do cadastro de Aprovadores (`approvers.ts`) e só valem nas FAZENDAS que
@@ -62,6 +64,42 @@ export function bandRange(bands: ValueBand[], index: number): { from: number | n
     from: index > 0 ? bands[index - 1]?.up_to ?? null : null,
     to: bands[index]?.up_to ?? null,
   };
+}
+
+/**
+ * Onde a faixa começa de fato (decisão do dono, 07/12/2026): um centavo acima do "até" da anterior (a primeira vai
+ * até R$ 10.000,00; a segunda começa em R$ 10.000,01). A primeira começa em zero.
+ */
+export function bandStart(from: number | null): number {
+  return from === null ? 0 : Math.round((from + 0.01) * 100) / 100;
+}
+
+/**
+ * Reorganiza as faixas pelo valor (decisão do dono, 07/12/2026): a faixa cujo "até" ficou abaixo de outra (inclusive
+ * abaixo da primeira) muda de lugar e todas se recalculam, cada uma começando um centavo acima da anterior. Valor
+ * repetido vira uma faixa só, com os campos da faixa `keepIndex` (a que a pessoa acabou de mudar) quando ela está
+ * entre as repetidas. A última segue aberta. Com limite vazio ou zero numa faixa fechada, não mexe: quem acusa é a
+ * validação.
+ */
+export function arrangeBands<T extends ValueBand>(bands: T[], keepIndex?: number): T[] {
+  if (bands.length < 3) return bands;
+  const closed = bands.slice(0, -1);
+  if (closed.some((band) => band.up_to === null || !(band.up_to > 0))) return bands;
+  const cents = (value: number | null) => Math.round((value ?? 0) * 100);
+  const preferred = keepIndex !== undefined && keepIndex >= 0 && keepIndex < closed.length ? closed[keepIndex] : null;
+  const candidates = preferred ? [preferred, ...closed.filter((_band, i) => i !== keepIndex)] : closed;
+  const byLimit = new Map<number, T>();
+  for (const band of candidates) {
+    const key = cents(band.up_to);
+    if (!byLimit.has(key)) byLimit.set(key, band);
+  }
+  const arranged = [...byLimit.entries()].sort((a, b) => a[0] - b[0]).map(([, band]) => band);
+  return [...arranged, bands[bands.length - 1]];
+}
+
+/** As faixas mudaram de ordem ou se juntaram (para avisar a pessoa). */
+export function bandsRearranged<T extends ValueBand>(before: T[], after: T[]): boolean {
+  return before.length !== after.length || after.some((band, index) => band !== before[index]);
 }
 
 /** Faixa de um valor: a primeira cujo "até" cobre o valor (o limite é inclusive); -1 sem faixas. */

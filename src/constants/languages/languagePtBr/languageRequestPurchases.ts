@@ -804,6 +804,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           removeBand: 'Remover faixa',
           limitLabel: 'Até (valor)',
           lastBandHint: 'Última faixa: sem teto.',
+          fromLabel: 'De (valor)',
+          bandsArranged: 'Faixas reorganizadas pelo valor.',
           bandErrors: {
             empty: 'Cadastre ao menos uma faixa.',
             limit: 'Informe o limite da faixa {n} (maior que zero).',

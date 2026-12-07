@@ -40,7 +40,9 @@ import { languageRequestPurchases } from '@/constants/languages/languagePtBr/lan
 import { type Approver, validateApprover } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/approvers';
 import {
   type ApprovalRule,
+  arrangeBands,
   bandRange,
+  bandStart,
   normalizeBands,
   type QuoteBand,
   tiersMissingSupervisor,
@@ -304,7 +306,8 @@ function bandText(range: { from: number | null; to: number | null }): string {
   if (range.from === null && range.to === null) return BAND_TEXT.anyValue;
   if (range.from === null) return BAND_TEXT.upTo.replace('{value}', formatCurrencyBRL(range.to ?? 0));
   if (range.to === null) return BAND_TEXT.above.replace('{value}', formatCurrencyBRL(range.from));
-  return BAND_TEXT.between.replace('{from}', formatCurrencyBRL(range.from)).replace('{to}', formatCurrencyBRL(range.to));
+  // 07/12/2026: o "De" é um centavo acima do fim da anterior (`bandStart`), como na tela.
+  return BAND_TEXT.between.replace('{from}', formatCurrencyBRL(bandStart(range.from))).replace('{to}', formatCurrencyBRL(range.to));
 }
 
 /** As faixas de cotação em uma linha legível (o valor do campo no histórico). */
@@ -657,11 +660,14 @@ export function purchaseParametersRoutes(
       pattern: /^\/prototype\/purchase-parameters\/quote-bands$/,
       handler: ({ body }) => {
         const input = parseBody(body);
-        const bands = normalizeBands(
-          (Array.isArray(input.bands) ? input.bands : []).map((band: Record<string, unknown>) => ({
-            up_to: num(band.up_to),
-            min_quotes: num(band.min_quotes),
-          }))
+        // 07/12/2026: o servidor também reorganiza pelo valor e junta limite repetido (`arrangeBands`), como a tela.
+        const bands = arrangeBands(
+          normalizeBands(
+            (Array.isArray(input.bands) ? input.bands : []).map((band: Record<string, unknown>) => ({
+              up_to: num(band.up_to),
+              min_quotes: num(band.min_quotes),
+            }))
+          )
         );
         if (validateQuoteBands(bands)) return invalid('Faixas de cotação inválidas.');
         // F10: motivo (opcional) e "vale a partir de" (padrão hoje); devolve as faixas em vigor hoje.

@@ -11,6 +11,10 @@
 // Onda F10 da fila fiscal (03/12/2026; só com `FISCAL_PROTOTYPE`; ESP-24, regra 8): salvar pergunta "Vale a partir
 // de" e o motivo (C-15), o aviso da alteração agendada fica no topo e o histórico (C-04) embaixo
 // (`ParameterVersioning.tsx`); sem `tenant-parameters_edit`, a tela fica só de leitura.
+// Decisão do dono (07/12/2026): cada faixa começa um centavo acima do fim da anterior ("até 10.000,00", "de
+// 10.000,01 a 50.000,00"), mostrado no campo "De" (só leitura). Limite fora de ordem (inclusive abaixo da primeira)
+// reorganiza as faixas pelo valor ao sair do campo e ao salvar, e limite repetido junta numa faixa só
+// (`arrangeBands`), com o aviso "Faixas reorganizadas pelo valor.".
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -25,6 +29,7 @@ import { FormContainer } from '@/components/Layout/FormContainer';
 import { GlossaryLink } from '@/components/ui/GlossaryLink';
 
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+import { FieldNote } from '@/components/ui/FieldNote';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { RepeaterList } from '@/components/ui/RepeaterList';
 import { toaster } from '@/components/ui/toaster';
@@ -38,7 +43,10 @@ import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 
 import {
   addBand,
+  arrangeBands,
   bandRange,
+  bandsRearranged,
+  bandStart,
   type QuoteBand,
   removeBand,
   setBandLimit,
@@ -84,6 +92,13 @@ export default function QuoteBandsSettings() {
   const error = validateQuoteBands(bands);
   const errorText = error ? shared.bandErrors[error.code].replace('{n}', String(error.index + 1)) : '';
 
+  /** Reorganiza pelo valor (07/12/2026) e avisa quando a ordem mudou ou faixas se juntaram. */
+  const arrange = (current: QuoteBand[], keepIndex?: number): QuoteBand[] => {
+    const arranged = arrangeBands(current, keepIndex);
+    if (bandsRearranged(current, arranged)) toaster.info({ title: shared.bandsArranged });
+    return arranged;
+  };
+
   const refreshBands = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: purchaseParametersQueryKey.quoteBands }),
@@ -92,7 +107,9 @@ export default function QuoteBandsSettings() {
 
   async function save() {
     setTried(true);
-    if (error) return;
+    const arranged = arrange(bands);
+    if (arranged !== bands) setBands(arranged);
+    if (validateQuoteBands(arranged)) return;
     // Onda F10: com a flag, salvar pergunta a vigência e o motivo (C-15) e entra no histórico (C-04).
     if (FISCAL_PROTOTYPE) {
       setSaving(true);
@@ -100,7 +117,7 @@ export default function QuoteBandsSettings() {
     }
     setBusy(true);
     try {
-      await saveQuoteBands(bands);
+      await saveQuoteBands(arranged);
       await refreshBands();
       toaster.success({ title: shared.saved });
     } finally {
@@ -164,7 +181,8 @@ export default function QuoteBandsSettings() {
                 <Text fontWeight="semibold" mb={3}>
                   {text.band.replace('{n}', String(index + 1))} · {labelOf(index)}
                 </Text>
-                <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
+                <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
+                  <FieldNote label={shared.fromLabel} text={money(bandStart(bandRange(bands, index).from))} />
                   {last ? (
                     <Box>
                       <Text fontSize="sm" fontWeight="medium" mb={2}>
@@ -181,6 +199,10 @@ export default function QuoteBandsSettings() {
                       label={shared.limitLabel}
                       value={bands[index].up_to}
                       onValueChange={(value) => setBands((current) => setBandLimit(current, index, value))}
+                      onBlur={() => {
+                        const next = arrange(bands, index);
+                        if (next !== bands) setBands(next);
+                      }}
                       min={0}
                     />
                   )}
