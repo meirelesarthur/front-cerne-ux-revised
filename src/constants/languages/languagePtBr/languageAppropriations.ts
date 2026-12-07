@@ -84,6 +84,7 @@ export const languageAppropriations: ModuleAppropriations = {
         cultivation: 'Cultura/Variedade',
         harvest: 'Safra',
         warehouseProduction: 'Armazém de Produção',
+        batch: 'Lote',
       },
       placeholders: {
         area: 'Buscar área',
@@ -100,6 +101,7 @@ export const languageAppropriations: ModuleAppropriations = {
         stock: 'Insumos',
         occurrences: 'Ocorrências',
         production: 'Produção',
+        fieldRecord: 'Registro de campo',
       },
       addItem: 'Adicionar Item',
       removeItem: 'Remover',
@@ -341,6 +343,21 @@ export const languageAppropriations: ModuleAppropriations = {
       },
       emptySection: 'Nenhum item nesta aba.',
       costCenterLabel: 'Centro de Custo',
+      byServiceType: {
+        asks: 'Este tipo de serviço pede: {items}.',
+        asksNothing: 'Este tipo de serviço não pede nenhum campo extra.',
+        required: 'Obrigatório para este tipo de serviço',
+      },
+      fieldRecord: {
+        photos: 'Fotos do serviço',
+        photosCount: '{count} de {min} fotos pedidas',
+        photosEmpty: 'Nenhuma foto enviada.',
+        signature: 'Assinatura do responsável',
+        signedBy: 'Assinado por',
+        signedAt: 'Assinado em',
+        notSigned: 'Ainda não assinado',
+      },
+      itemNumber: 'Item {n}',
       notFound: {
         title: 'Apontamento não encontrado.',
         description: 'Verifique se ele ainda existe.',

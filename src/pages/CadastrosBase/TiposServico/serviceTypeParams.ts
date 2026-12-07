@@ -120,6 +120,34 @@ export function appointmentPreview(p: ServiceTypeParams): AppointmentPreviewItem
   return items;
 }
 
+/** Textos da prévia (`serviceTypes.serviceType.form.preview`), no idioma da pessoa. */
+export interface AppointmentPreviewTexts {
+  items: Record<Exclude<AppointmentPreviewKey, 'photos' | 'text'>, string>;
+  photos: string;
+  textRange: string;
+  textMin: string;
+  textMax: string;
+}
+
+/**
+ * Rótulo de um item da prévia. Usado no cadastro do Tipo de serviço ("Como fica o Apontamento") e no próprio
+ * Apontamento (o que o tipo pede), para os dois dizerem a mesma coisa (07/12/2026).
+ */
+export function appointmentPreviewLabel(item: AppointmentPreviewItem, texts: AppointmentPreviewTexts): string {
+  switch (item.key) {
+    case 'photos':
+      return texts.photos.replace('{count}', String(item.count ?? 0));
+    case 'text': {
+      const min = item.min ?? 0;
+      const max = item.max ?? 0;
+      if (min > 0 && max > 0) return texts.textRange.replace('{min}', String(min)).replace('{max}', String(max));
+      return min > 0 ? texts.textMin.replace('{min}', String(min)) : texts.textMax.replace('{max}', String(max));
+    }
+    default:
+      return texts.items[item.key];
+  }
+}
+
 /**
  * Tipo de serviço com Serviço ligado não pode ser excluído (API oficial, `DeleteServiceTypeAction`:
  * serviço vinculado é vínculo ativo). Quem quer excluir muda o tipo desses serviços ou os exclui antes.

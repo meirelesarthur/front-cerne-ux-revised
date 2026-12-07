@@ -84,6 +84,7 @@ export const languageAppropriations: ModuleAppropriations = {
         cultivation: 'Cultivation/Variety',
         harvest: 'Harvest',
         warehouseProduction: 'Production Warehouse',
+        batch: 'Batch',
       },
       placeholders: {
         area: 'Search area',
@@ -100,6 +101,7 @@ export const languageAppropriations: ModuleAppropriations = {
         stock: 'Supplies',
         occurrences: 'Occurrences',
         production: 'Production',
+        fieldRecord: 'Field record',
       },
       addItem: 'Add Item',
       removeItem: 'Remove',
@@ -340,6 +342,21 @@ export const languageAppropriations: ModuleAppropriations = {
       },
       emptySection: 'No item in this tab.',
       costCenterLabel: 'Cost Center',
+      byServiceType: {
+        asks: 'This service type asks for: {items}.',
+        asksNothing: 'This service type asks for no extra field.',
+        required: 'Required for this service type',
+      },
+      fieldRecord: {
+        photos: 'Service photos',
+        photosCount: '{count} of {min} photos requested',
+        photosEmpty: 'No photo sent.',
+        signature: 'Responsible signature',
+        signedBy: 'Signed by',
+        signedAt: 'Signed at',
+        notSigned: 'Not signed yet',
+      },
+      itemNumber: 'Item {n}',
       notFound: {
         title: 'Appropriation not found.',
         description: 'Check whether it still exists.',

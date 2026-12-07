@@ -120,6 +120,7 @@ import { AppropriationLaborTab } from './tabs/AppropriationLaborTab';
 import { AppropriationOccurrencesTab } from './tabs/AppropriationOccurrencesTab';
 import { AppropriationProductionTab } from './tabs/AppropriationProductionTab';
 import { AppropriationStockTab } from './tabs/AppropriationStockTab';
+import { useAppropriationLayout } from './useAppropriationLayout';
 import { useAppropriationForm } from './useAppropriations';
 
 type AppropriationTabKey = '0' | '1' | '2' | '3' | '4' | '5';
@@ -361,7 +362,8 @@ export default function CreateOrUpdateAppropriation() {
 
       const match = stockAvailabilityQuery.data!.find(
         (candidate) =>
-          candidate.product.uuid === productOption.value &&
+          // `?.`: o saldo pode vir sem `product` (mock sintético do ambiente de revisão); sem ele, não casa.
+          candidate.product?.uuid === productOption.value &&
           candidate.warehouse_uuid === warehouseUuid
       );
       if (!match) return;
@@ -589,6 +591,19 @@ export default function CreateOrUpdateAppropriation() {
 
   const responsibleLabel = isEditing ? (existingEmployeeName ?? '—') : (authUser?.username ?? '—');
 
+  // PROTÓTIPO (07/12/2026; não portar): o formulário segue o Tipo de serviço escolhido — campos obrigatórios
+  // marcados, Área utilizada só quando o tipo pede, aba Produção só com "Gera produção" e "*" nas abas com
+  // lançamento obrigatório. Sem o protótipo, `layout` é o de sempre (tudo à vista).
+  const { layout, asksText } = useAppropriationLayout(
+    (watch('service_type_uuid') as { value?: string } | null)?.value
+  );
+  const tabMark = (label: string, required: boolean) => (required ? `${label} *` : label);
+  const showProductionTab = layout.tabs.production.show || (watch('production_items')?.length ?? 0) > 0;
+  useEffect(() => {
+    // Trocou para um tipo sem produção com a aba Produção aberta: volta para Identificação.
+    if (!showProductionTab && tabValue === '5') setTabValue('0');
+  }, [showProductionTab, tabValue]);
+
   const statusLegend = getAppropriationStatusLegend(languageGB);
   const currentStatusLabel = detailStatus
     ? statusLegend.find((item) => item.status === detailStatus.status)?.label
@@ -705,15 +720,17 @@ export default function CreateOrUpdateAppropriation() {
             {/* @ts-ignore */}
             <Tabs.Trigger value="0">{formText.tabs.header}</Tabs.Trigger>
             {/* @ts-ignore */}
-            <Tabs.Trigger value="1">{formText.tabs.labor}</Tabs.Trigger>
+            <Tabs.Trigger value="1">{tabMark(formText.tabs.labor, layout.tabs.labor.required)}</Tabs.Trigger>
             {/* @ts-ignore */}
-            <Tabs.Trigger value="2">{formText.tabs.equipment}</Tabs.Trigger>
+            <Tabs.Trigger value="2">{tabMark(formText.tabs.equipment, layout.tabs.equipment.required)}</Tabs.Trigger>
             {/* @ts-ignore */}
-            <Tabs.Trigger value="3">{formText.tabs.stock}</Tabs.Trigger>
+            <Tabs.Trigger value="3">{tabMark(formText.tabs.stock, layout.tabs.stock.required)}</Tabs.Trigger>
             {/* @ts-ignore */}
-            <Tabs.Trigger value="4">{formText.tabs.occurrences}</Tabs.Trigger>
-            {/* @ts-ignore */}
-            <Tabs.Trigger value="5">{formText.tabs.production}</Tabs.Trigger>
+            <Tabs.Trigger value="4">{tabMark(formText.tabs.occurrences, layout.tabs.occurrences.required)}</Tabs.Trigger>
+            {showProductionTab && (
+              // @ts-ignore
+              <Tabs.Trigger value="5">{formText.tabs.production}</Tabs.Trigger>
+            )}
           </Tabs.List>
 
           {/* ---- ABA 1: Identificação (TASK-FE-2707) ---- */}
@@ -735,6 +752,8 @@ export default function CreateOrUpdateAppropriation() {
               isEditing={isEditing}
               responsibleLabel={responsibleLabel}
               listAreasForActiveFarm={listAreasForActiveFarm}
+              layout={layout}
+              serviceTypeAsks={asksText}
             />
           </Tabs.Content>
 

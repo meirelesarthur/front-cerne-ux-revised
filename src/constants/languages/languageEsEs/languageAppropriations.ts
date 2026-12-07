@@ -84,6 +84,7 @@ export const languageAppropriations: ModuleAppropriations = {
         cultivation: 'Cultivo/Variedad',
         harvest: 'Cosecha',
         warehouseProduction: 'Almacén de Producción',
+        batch: 'Lote',
       },
       placeholders: {
         area: 'Buscar área',
@@ -100,6 +101,7 @@ export const languageAppropriations: ModuleAppropriations = {
         stock: 'Insumos',
         occurrences: 'Ocurrencias',
         production: 'Producción',
+        fieldRecord: 'Registro de campo',
       },
       addItem: 'Agregar Elemento',
       removeItem: 'Eliminar',
@@ -342,6 +344,21 @@ export const languageAppropriations: ModuleAppropriations = {
       },
       emptySection: 'Ningún ítem en esta pestaña.',
       costCenterLabel: 'Centro de Costo',
+      byServiceType: {
+        asks: 'Este tipo de servicio pide: {items}.',
+        asksNothing: 'Este tipo de servicio no pide ningún campo extra.',
+        required: 'Obligatorio para este tipo de servicio',
+      },
+      fieldRecord: {
+        photos: 'Fotos del servicio',
+        photosCount: '{count} de {min} fotos pedidas',
+        photosEmpty: 'Ninguna foto enviada.',
+        signature: 'Firma del responsable',
+        signedBy: 'Firmado por',
+        signedAt: 'Firmado en',
+        notSigned: 'Aún no firmado',
+      },
+      itemNumber: 'Ítem {n}',
       notFound: {
         title: 'Apunte no encontrado.',
         description: 'Verifique si todavía existe.',

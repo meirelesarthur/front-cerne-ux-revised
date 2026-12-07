@@ -43,6 +43,7 @@ import { listServices, serviceQueryKey } from '../ServicosAgricolas/serviceServi
 import {
   type AppointmentPreviewItem,
   appointmentPreview,
+  appointmentPreviewLabel,
   DEFAULT_SERVICE_TYPE_PARAMS,
   SERVICE_TYPE_LIMITS,
   type ServiceTypeParams,
@@ -223,21 +224,7 @@ export default function CreateOrUpdateTipoServico() {
 
   // ---- prévia -------------------------------------------------------------------
   const preview = appointmentPreview(values);
-  const previewLabel = (item: AppointmentPreviewItem): string => {
-    const p = form.preview;
-    switch (item.key) {
-      case 'photos':
-        return p.photos.replace('{count}', String(item.count ?? 0));
-      case 'text': {
-        const min = item.min ?? 0;
-        const max = item.max ?? 0;
-        if (min > 0 && max > 0) return p.textRange.replace('{min}', String(min)).replace('{max}', String(max));
-        return min > 0 ? p.textMin.replace('{min}', String(min)) : p.textMax.replace('{max}', String(max));
-      }
-      default:
-        return p.items[item.key];
-    }
-  };
+  const previewLabel = (item: AppointmentPreviewItem): string => appointmentPreviewLabel(item, form.preview);
 
   const textMaxError = paramsErrors.includes('textMaxLessThanMin')
     ? form.validation.textMaxLessThanMin

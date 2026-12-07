@@ -86,6 +86,7 @@ export interface ModuleAppropriations {
         cultivation: string;
         harvest: string;
         warehouseProduction: string;
+        batch: string;
       };
       placeholders: {
         area: string;
@@ -102,6 +103,7 @@ export interface ModuleAppropriations {
         stock: string;
         occurrences: string;
         production: string;
+        fieldRecord: string;
       };
       addItem: string;
       removeItem: string;
@@ -352,6 +354,22 @@ export interface ModuleAppropriations {
       };
       emptySection: string;
       costCenterLabel: string;
+      /** PROTÓTIPO (07/12/2026): o Apontamento conforme o Tipo de serviço. */
+      byServiceType: {
+        asks: string;
+        asksNothing: string;
+        required: string;
+      };
+      fieldRecord: {
+        photos: string;
+        photosCount: string;
+        photosEmpty: string;
+        signature: string;
+        signedBy: string;
+        signedAt: string;
+        notSigned: string;
+      };
+      itemNumber: string;
       notFound: {
         title: string;
         description: string;

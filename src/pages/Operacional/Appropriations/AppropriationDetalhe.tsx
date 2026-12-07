@@ -1,30 +1,29 @@
 // src/pages/Operacional/Appropriations/AppropriationDetalhe.tsx
 // -----------------------------------------------------------------------------
-// Tela de Visualização (somente leitura) de Apontamento (Appropriation) —
-// TASK-FE-2712. Mirror estrutural de `Invoices/InvoiceDetalhe.tsx` — bloco
-// read-only, sem `useForm`, seções sequenciais (Identificação + 5 seções de
-// item + Movimentações). Diferente da Listagem (sem "Editar" na linha), aqui
-// a ação de Editar existe como botão de topo — a Visualização é o hub de
-// navegação para Editar/Apropriar/Voltar Status/Excluir, mirror a estrutura
-// real do legado (especificação visual #12/#13).
+// Tela de Visualização (somente leitura) do Apontamento — TASK-FE-2712, refeita em 07/12/2026 a pedido do dono
+// ("está muito feia e não utiliza os inputs na versão de visualização que já desenhamos").
 //
-// "Operação"/"Atividade" NÃO se repetem por linha de item (contrato §13.1 —
-// o legado grava o MESMO valor do cabeçalho em toda linha; o Resource de
-// item nem expõe esses campos) — já aparecem 1x no cabeçalho. VL.UNIT/
-// VL.TOTAL = `amount`/`total_amount` do Resource; Centro de Custo =
-// `center_uuid` — resolvido só pelo uuid truncado (sem round-trip a
-// `listCostCenterOptions` por linha nesta fatia, decisão aceitável
-// registrada ao Tester).
+// Padrão canônico das visualizações (DEC-286; `DetalheEntradaInsumos.tsx`, `ProdutoDetalhe.tsx`): os MESMOS campos,
+// rótulos e abas do formulário (`CreateOrUpdateAppropriation.tsx`), em `InputReadOnly` na grade `columnsForm`,
+// sem `useForm`. As abas dos lançamentos ficam em `AppropriationViewSections.tsx`. Ações no rodapé, como no
+// formulário: Voltar (secundária), Excluir, Voltar status, Apropriar e Editar (primária), por situação e permissão.
+//
+// PROTÓTIPO (não portar enquanto a API não tiver os parâmetros): com `PURCHASE_ORDER_PROTOTYPE`, a tela segue o
+// Tipo de serviço (`useAppropriationLayout`): campos obrigatórios marcados, Lote e Área utilizada só quando o tipo
+// pede, aba Produção só com "Gera produção" e aba "Registro de campo" (fotos e assinatura). Uma aba que o tipo não
+// pede ainda aparece se o apontamento tiver lançamento nela. Sem o protótipo, a tela mostra tudo, como antes.
 // -----------------------------------------------------------------------------
 
-import { ElementType, ReactNode, useEffect, useState } from 'react';
+import { ElementType, useEffect, useState } from 'react';
 
-import { Badge, Box, Flex, Image, SimpleGrid, Skeleton, Table, Text } from '@chakra-ui/react';
-import { FiArrowLeft, FiEdit, FiRotateCcw, FiTrash2 } from 'react-icons/fi';
+import { Box, Flex, SimpleGrid, Tabs } from '@chakra-ui/react';
+import { FiArrowLeft } from 'react-icons/fi';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
+import { InputReadOnly } from '@/components/Form/InputReadOnly';
+import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
 import { Status } from '@/components/Status';
@@ -34,6 +33,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useRequest } from '@/hooks/useRequest';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
+import formatDate from '@/utils/formatDate';
 import { isValidGuid } from '@/utils/guid';
 
 import { columnsForm } from '@/constants/coluns-form';
@@ -48,51 +48,31 @@ import {
   getAppropriationStatusLegend,
   isAppropriationEditable,
 } from './appropriationStatus';
+import {
+  type AppropriationTabKey,
+  type PrototypeAppropriationExtras,
+  visibleAppropriationTabs,
+} from './appropriationServiceTypeLayout';
+import {
+  EquipmentView,
+  FieldRecordView,
+  LaborView,
+  MovementsView,
+  OccurrencesView,
+  ProductionView,
+  StockView,
+} from './AppropriationViewSections';
 import { RevertAppropriationStatusModal } from './RevertAppropriationStatusModal';
+import { useAppropriationLayout } from './useAppropriationLayout';
 import { useAppropriationForm } from './useAppropriations';
 
 const APPROPRIATIONS_LIST_ROUTE = '/operacional/apontamentos';
+const NO_DATA = '—';
 
-function InfoField({ label, value }: { label: string; value: string }) {
-  return (
-    <Box>
-      <Text
-        fontSize="xs"
-        fontWeight="semibold"
-        color="fg.muted"
-        textTransform="uppercase"
-        letterSpacing="wide"
-        mb={1}
-      >
-        {label}
-      </Text>
-      <Text fontSize="sm" color="fg.default">
-        {value}
-      </Text>
-    </Box>
-  );
-}
-
-function SectionTitle({ children }: { children: ReactNode }) {
-  return (
-    <Text
-      fontSize="sm"
-      fontWeight="semibold"
-      color="fg.default"
-      mb={4}
-      pb={2}
-      borderBottom="1px solid"
-      borderColor="border.subtle"
-    >
-      {children}
-    </Text>
-  );
-}
-
-function truncateUuid(uuid: string | null): string {
-  if (!uuid) return '—';
-  return `${uuid.slice(0, 8)}…`;
-}
+const areaNumber = (value: number | null | undefined) =>
+  value === null || value === undefined
+    ? NO_DATA
+    : `${Number(value).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha`;
 
 export default function AppropriationDetalhe() {
   const { appropriationId } = useParams<{ appropriationId: string }>();
@@ -101,8 +81,8 @@ export default function AppropriationDetalhe() {
   const { can } = usePermissions();
 
   const text = languageGB.appropriations.appropriation;
+  const formText = text.form;
   const detailText = text.detail;
-  const noData = '—';
 
   useEffect(() => {
     if (!isValidGuid(appropriationId)) {
@@ -110,6 +90,7 @@ export default function AppropriationDetalhe() {
     }
   }, [appropriationId, navigate]);
 
+  const [tab, setTab] = useState<string>('header');
   const [isRevertModalOpen, setIsRevertModalOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
@@ -119,8 +100,10 @@ export default function AppropriationDetalhe() {
   });
 
   const isLoading = checkLoadingStatus([detailQuery as any]);
-  const item = detailQuery.data as AppropriationDetail | undefined;
+  const item = detailQuery.data as (AppropriationDetail & PrototypeAppropriationExtras) | undefined;
   const notFound = !isLoading && (detailQuery as any).isError;
+
+  const { layout, asksText } = useAppropriationLayout(item?.service_type?.uuid);
 
   const canEdit = can('appropriations_edit');
   const canDelete = can('appropriations_delete');
@@ -166,360 +149,206 @@ export default function AppropriationDetalhe() {
   const showRevertStatus =
     canEdit && !!item && !!APPROPRIATION_STATUS_META[item.status].nextStatusOnRevert;
 
+  // ---- abas conforme o Tipo de serviço --------------------------------------------------------------------
+  const counts: Record<AppropriationTabKey, number> = {
+    labor: item?.labor_items?.length ?? 0,
+    equipment: item?.equipment_items?.length ?? 0,
+    stock: item?.stock_items?.length ?? 0,
+    occurrences: item?.occurrences?.length ?? 0,
+    production: item?.production_items?.length ?? 0,
+    fieldRecord: (item?.field_photos?.length ?? 0) + (item?.signature ? 1 : 0),
+  };
+  const tabs = visibleAppropriationTabs(layout, counts);
+  const tabLabel: Record<AppropriationTabKey, string> = {
+    labor: formText.tabs.labor,
+    equipment: formText.tabs.equipment,
+    stock: formText.tabs.stock,
+    occurrences: formText.tabs.occurrences,
+    production: formText.tabs.production,
+    fieldRecord: formText.tabs.fieldRecord,
+  };
+  const activeTab = tab === 'header' || tab === 'history' || tabs.includes(tab as AppropriationTabKey) ? tab : 'header';
+  const trigger = (key: AppropriationTabKey) => {
+    const required = layout.tabs[key].required && key !== 'production' && key !== 'fieldRecord';
+    const count = key === 'fieldRecord' ? item?.field_photos?.length ?? 0 : counts[key];
+    return `${tabLabel[key]}${required ? ' *' : ''}${count > 0 ? ` (${count})` : ''}`;
+  };
+
+  const showUsedArea = layout.fields.usedArea.show || (item?.used_area ?? null) !== null;
+  const showBatch = layout.fields.batch.show || !!item?.batch;
+
   return (
     <FormContainer
-      title={item?.code ?? text.singularLabel}
+      title={item?.code ? `${detailText.title} ${item.code}` : detailText.title}
+      subtitle={item ? [item.service_type?.name, item.service?.name].filter(Boolean).join(' · ') : undefined}
+      showDivider
       headerActions={
-        item && (
-          <Flex align="center" gap={3} flexShrink={0}>
-            {currentStatusLabel && (
-              <Status
-                text={currentStatusLabel}
-                backgroundColor={APPROPRIATION_STATUS_META[item.status].badgeColor}
-              />
-            )}
-            {showEdit && (
-              <Button
-                title={detailText.actions.edit}
-                icon={FiEdit as ElementType}
-                size="sm"
-                onClick={() => navigate(`${APPROPRIATIONS_LIST_ROUTE}/${appropriationId}`)}
-              />
-            )}
-            {showAppropriate && (
-              <Button
-                title={detailText.actions.appropriate}
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  navigate(`${APPROPRIATIONS_LIST_ROUTE}/${appropriationId}/apropriar`)
-                }
-              />
-            )}
-            {showRevertStatus && (
-              <Button
-                title={detailText.actions.revertStatus}
-                icon={FiRotateCcw as ElementType}
-                variant="outline"
-                size="sm"
-                onClick={() => setIsRevertModalOpen(true)}
-              />
-            )}
-            {canDelete && (
-              <Button
-                title={detailText.actions.delete}
-                icon={FiTrash2 as ElementType}
-                variant="ghost"
-                color="red.500"
-                size="sm"
-                onClick={() => setIsDeleteDialogOpen(true)}
-              />
-            )}
-          </Flex>
-        )
+        item && currentStatusLabel ? (
+          <Status
+            text={currentStatusLabel}
+            backgroundColor={APPROPRIATION_STATUS_META[item.status].badgeColor}
+          />
+        ) : undefined
+      }
+      footer={
+        <>
+          <Button
+            title={detailText.actions.back}
+            variant="secondary"
+            type="button"
+            onClick={() => navigate(APPROPRIATIONS_LIST_ROUTE)}
+          />
+          {item && canDelete && (
+            <Button
+              title={detailText.actions.delete}
+              variant="outline"
+              type="button"
+              onClick={() => setIsDeleteDialogOpen(true)}
+            />
+          )}
+          {showRevertStatus && (
+            <Button
+              title={detailText.actions.revertStatus}
+              variant="outline"
+              type="button"
+              onClick={() => setIsRevertModalOpen(true)}
+            />
+          )}
+          {showAppropriate && (
+            <Button
+              title={detailText.actions.appropriate}
+              variant="outline"
+              type="button"
+              onClick={() => navigate(`${APPROPRIATIONS_LIST_ROUTE}/${appropriationId}/apropriar`)}
+            />
+          )}
+          {showEdit && (
+            <Button
+              title={detailText.actions.edit}
+              type="button"
+              onClick={() => navigate(`${APPROPRIATIONS_LIST_ROUTE}/${appropriationId}`)}
+            />
+          )}
+        </>
       }
     >
-      <Box px={{ base: 4, md: 10 }} pb={8}>
-        <Skeleton loading={isLoading} width="fit-content">
-          <Text fontSize="sm" color="fg.muted">
-            {item?.description || text.singularLabel}
-          </Text>
-        </Skeleton>
+      {/* @ts-ignore - custom variant */}
+      <Tabs.Root value={activeTab} onValueChange={(details: { value: string }) => setTab(details.value)} variant="outline">
+        {/* @ts-ignore - abas fixas no topo do corpo, como no formulário */}
+        <Tabs.List position="sticky" top="0" zIndex={1} bg="formBG">
+          {/* @ts-ignore */}
+          <Tabs.Trigger value="header">{formText.tabs.header}</Tabs.Trigger>
+          {tabs.map((key) => (
+            // @ts-ignore
+            <Tabs.Trigger key={key} value={key}>
+              {trigger(key)}
+            </Tabs.Trigger>
+          ))}
+          {/* @ts-ignore */}
+          <Tabs.Trigger value="history">{detailText.sections.movements}</Tabs.Trigger>
+        </Tabs.List>
 
-        <Flex direction="column" gap={6} mt={6}>
-          {/* ---- Identificação ---- */}
-          <Box>
-            <SectionTitle>{detailText.sections.header}</SectionTitle>
-            <SimpleGrid columns={columnsForm.default} gap={6}>
-              <InfoField label={text.form.fields.code} value={item?.code ?? noData} />
-              <InfoField label={text.form.fields.date} value={item?.date ?? noData} />
-              <InfoField label={text.form.fields.area} value={item?.area?.description ?? noData} />
-              <InfoField label={text.form.fields.activity} value={item?.service?.name ?? noData} />
-              <InfoField
-                label={text.form.fields.operation}
-                value={item?.service_type?.name ?? noData}
+        {/* ---- Identificação: mesma grade e ordem do formulário ---- */}
+        {/* @ts-ignore */}
+        <Tabs.Content value="header">
+          <SimpleGrid columns={columnsForm.default} gap={6} pt={4}>
+            <InputReadOnly fontSize="md" label={formText.fields.code} value={item?.code ?? NO_DATA} loading={isLoading} />
+            <InputReadOnly fontSize="md"
+              label={formText.fields.date}
+              value={item?.date ? formatDate(item.date) : NO_DATA}
+              loading={isLoading}
+            />
+            <InputReadOnly fontSize="md" label={formText.fields.area} value={item?.area?.description ?? NO_DATA} loading={isLoading} />
+            <InputReadOnly fontSize="md"
+              label={formText.fields.operation}
+              value={item?.service_type?.name ?? NO_DATA}
+              tooltip={asksText || undefined}
+              loading={isLoading}
+            />
+            <InputReadOnly fontSize="md" label={formText.fields.activity} value={item?.service?.name ?? NO_DATA} loading={isLoading} />
+            <InputReadOnly fontSize="md"
+              label={formText.fields.cultivation}
+              value={item?.cultivation?.name ?? NO_DATA}
+              isRequired={layout.fields.cultivation.required}
+              loading={isLoading}
+            />
+            <InputReadOnly fontSize="md"
+              label={formText.fields.harvest}
+              value={item?.harvest?.description ?? NO_DATA}
+              isRequired={layout.fields.harvest.required}
+              loading={isLoading}
+            />
+            {showBatch && (
+              <InputReadOnly fontSize="md"
+                label={formText.fields.batch}
+                value={item?.batch?.description ?? NO_DATA}
+                isRequired={layout.fields.batch.required}
+                loading={isLoading}
               />
-              <InfoField
-                label={text.form.fields.cultivation}
-                value={item?.cultivation?.name ?? noData}
+            )}
+            {showUsedArea && (
+              <InputReadOnly fontSize="md"
+                label={formText.fields.usedArea}
+                value={areaNumber(item?.used_area)}
+                isRequired={layout.fields.usedArea.required}
+                loading={isLoading}
               />
-              <InfoField
-                label={text.form.fields.harvest}
-                value={item?.harvest?.description ?? noData}
-              />
-              <InfoField
-                label={text.form.fields.warehouseProduction}
-                value={item?.warehouse_production?.description ?? noData}
-              />
-              <InfoField
-                label={text.form.fields.usedArea}
-                value={
-                  item?.used_area !== null && item?.used_area !== undefined
-                    ? String(item.used_area)
-                    : noData
-                }
-              />
-              <InfoField
-                label={text.form.fields.responsible}
-                value={item?.employee?.name ?? item?.user?.name ?? noData}
-              />
-              <InfoField label={text.form.fields.description} value={item?.description ?? noData} />
-            </SimpleGrid>
-          </Box>
-
-          {/* ---- MO/Serviços ---- */}
-          <Box>
-            <SectionTitle>{detailText.sections.labor}</SectionTitle>
-            {(item?.labor_items ?? []).length === 0 ? (
-              <Text fontSize="sm" color="fg.muted">
-                {detailText.emptySection}
-              </Text>
-            ) : (
-              <Box overflowX="auto">
-                <Table.Root size="sm">
-                  <Table.Header>
-                    <Table.Row>
-                      <Table.ColumnHeader>{text.form.labor.fields.executor}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{text.form.labor.fields.quantity}</Table.ColumnHeader>
-                      <Table.ColumnHeader>
-                        {text.form.labor.fields.totalQuantity}
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader>{text.form.labor.fields.typePayment}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{detailText.costCenterLabel}</Table.ColumnHeader>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {(item?.labor_items ?? []).map((row: any, index: number) => (
-                      <Table.Row key={`${row.person.uuid}-${index}`}>
-                        <Table.Cell>{row.person?.name ?? noData}</Table.Cell>
-                        <Table.Cell>{row.quantity}</Table.Cell>
-                        <Table.Cell>{row.total_quantity}</Table.Cell>
-                        <Table.Cell>{row.type_payment_label ?? noData}</Table.Cell>
-                        <Table.Cell>{truncateUuid(row.center_uuid)}</Table.Cell>
-                      </Table.Row>
-                    ))}
-                  </Table.Body>
-                </Table.Root>
-              </Box>
             )}
+            <InputReadOnly fontSize="md"
+              label={formText.fields.responsible}
+              value={item?.employee?.name ?? item?.user?.name ?? NO_DATA}
+              loading={isLoading}
+            />
+          </SimpleGrid>
+          <Box pt={6}>
+            <Textarea
+              name="description"
+              label={formText.fields.description}
+              value={item?.description ?? ''}
+              rows={3}
+              disabled
+              readOnly
+              loading={isLoading}
+            />
           </Box>
+        </Tabs.Content>
 
-          {/* ---- Máq/Implementos ---- */}
-          <Box>
-            <SectionTitle>{detailText.sections.equipment}</SectionTitle>
-            {(item?.equipment_items ?? []).length === 0 ? (
-              <Text fontSize="sm" color="fg.muted">
-                {detailText.emptySection}
-              </Text>
-            ) : (
-              <Box overflowX="auto">
-                <Table.Root size="sm">
-                  <Table.Header>
-                    <Table.Row>
-                      <Table.ColumnHeader>
-                        {text.form.equipment.fields.equipment}
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader>
-                        {text.form.equipment.fields.startHourMeter}
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader>
-                        {text.form.equipment.fields.endHourMeter}
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader>{text.form.equipment.fields.amount}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{detailText.costCenterLabel}</Table.ColumnHeader>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {(item?.equipment_items ?? []).map((row: any, index: number) => (
-                      <Table.Row key={`${row.equipment.uuid}-${index}`}>
-                        <Table.Cell>{row.equipment?.description ?? noData}</Table.Cell>
-                        <Table.Cell>{row.start_hour_meter}</Table.Cell>
-                        <Table.Cell>{row.end_hour_meter}</Table.Cell>
-                        <Table.Cell>{row.amount}</Table.Cell>
-                        <Table.Cell>{truncateUuid(row.center_uuid)}</Table.Cell>
-                      </Table.Row>
-                    ))}
-                  </Table.Body>
-                </Table.Root>
-              </Box>
-            )}
-          </Box>
-
-          {/* ---- Insumos ---- */}
-          <Box>
-            <SectionTitle>{detailText.sections.stock}</SectionTitle>
-            {(item?.stock_items ?? []).length === 0 ? (
-              <Text fontSize="sm" color="fg.muted">
-                {detailText.emptySection}
-              </Text>
-            ) : (
-              <Box overflowX="auto">
-                <Table.Root size="sm">
-                  <Table.Header>
-                    <Table.Row>
-                      <Table.ColumnHeader>{text.form.stock.fields.product}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{text.form.stock.fields.quantity}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{text.form.stock.fields.measurement}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{detailText.costCenterLabel}</Table.ColumnHeader>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {(item?.stock_items ?? []).map((row: any, index: number) => (
-                      <Table.Row key={`${row.product.uuid}-${index}`}>
-                        <Table.Cell>{row.product?.description ?? noData}</Table.Cell>
-                        <Table.Cell>{row.quantity}</Table.Cell>
-                        {/* TASK-FE-751 (destravada por ERRO-BE-018) —
-                            `description` (texto completo) no lugar de
-                            `name` (abreviação); fallback por segurança. */}
-                        <Table.Cell>
-                          {row.measurement?.description || row.measurement?.name || noData}
-                        </Table.Cell>
-                        <Table.Cell>{truncateUuid(row.center_uuid)}</Table.Cell>
-                      </Table.Row>
-                    ))}
-                  </Table.Body>
-                </Table.Root>
-              </Box>
-            )}
-          </Box>
-
-          {/* ---- Produção ---- */}
-          <Box>
-            <SectionTitle>{detailText.sections.production}</SectionTitle>
-            {(item?.production_items ?? []).length === 0 ? (
-              <Text fontSize="sm" color="fg.muted">
-                {detailText.emptySection}
-              </Text>
-            ) : (
-              <Box overflowX="auto">
-                <Table.Root size="sm">
-                  <Table.Header>
-                    <Table.Row>
-                      <Table.ColumnHeader>{text.form.production.fields.product}</Table.ColumnHeader>
-                      <Table.ColumnHeader>
-                        {text.form.production.fields.quantity}
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader>{text.form.production.fields.amount}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{text.form.production.fields.total}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{detailText.costCenterLabel}</Table.ColumnHeader>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {(item?.production_items ?? []).map((row: any, index: number) => (
-                      <Table.Row key={`${row.product.uuid}-${index}`}>
-                        <Table.Cell>{row.product?.description ?? noData}</Table.Cell>
-                        <Table.Cell>{row.quantity}</Table.Cell>
-                        <Table.Cell>{row.amount}</Table.Cell>
-                        <Table.Cell>{row.total}</Table.Cell>
-                        <Table.Cell>{truncateUuid(row.center_uuid)}</Table.Cell>
-                      </Table.Row>
-                    ))}
-                  </Table.Body>
-                </Table.Root>
-              </Box>
-            )}
-          </Box>
-
-          {/* ---- Ocorrências ---- */}
-          <Box>
-            <SectionTitle>{detailText.sections.occurrences}</SectionTitle>
-            {(item?.occurrences ?? []).length === 0 ? (
-              <Text fontSize="sm" color="fg.muted">
-                {detailText.emptySection}
-              </Text>
-            ) : (
-              <Flex direction="column" gap={4}>
-                {(item?.occurrences ?? []).map((occurrence: any, index: number) => (
-                  <Box
-                    key={index}
-                    p={4}
-                    border="1px solid"
-                    borderColor="border.subtle"
-                    borderRadius="lg"
-                  >
-                    <Flex justify="space-between" align="flex-start" mb={2}>
-                      <Text fontSize="sm" fontWeight="medium">
-                        {occurrence.diagnosis ?? noData}
-                      </Text>
-                      <Badge
-                        colorPalette={
-                          occurrence.priority === '2'
-                            ? 'red'
-                            : occurrence.priority === '1'
-                              ? 'orange'
-                              : 'gray'
-                        }
-                      >
-                        {occurrence.priority_label}
-                      </Badge>
-                    </Flex>
-                    <Text fontSize="sm" color="fg.muted" mb={3}>
-                      {occurrence.recommendation ?? noData}
-                    </Text>
-                    {occurrence.images?.length > 0 && (
-                      <Flex gap={2} wrap="wrap">
-                        {occurrence.images.map((image: any, imageIndex: number) => (
-                          <Image
-                            key={imageIndex}
-                            src={image.url}
-                            alt={detailText.sections.occurrences}
-                            boxSize="96px"
-                            objectFit="cover"
-                            borderRadius="md"
-                          />
-                        ))}
-                      </Flex>
-                    )}
-                  </Box>
-                ))}
-              </Flex>
-            )}
-          </Box>
-
-          {/* ---- Movimentações ---- */}
-          <Box>
-            <SectionTitle>{detailText.sections.movements}</SectionTitle>
-            {(item?.movements ?? []).length === 0 ? (
-              <Text fontSize="sm" color="fg.muted">
-                {detailText.movementsTable.empty}
-              </Text>
-            ) : (
-              <Box overflowX="auto">
-                <Table.Root size="sm">
-                  <Table.Header>
-                    <Table.Row>
-                      <Table.ColumnHeader>{detailText.movementsTable.date}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{detailText.movementsTable.user}</Table.ColumnHeader>
-                      <Table.ColumnHeader>
-                        {detailText.movementsTable.previousStatus}
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader>
-                        {detailText.movementsTable.currentStatus}
-                      </Table.ColumnHeader>
-                      <Table.ColumnHeader>
-                        {detailText.movementsTable.observation}
-                      </Table.ColumnHeader>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {(item?.movements ?? []).map((movement: any, index: number) => (
-                      <Table.Row key={index}>
-                        <Table.Cell>
-                          {new Date(movement.created_at).toLocaleString('pt-BR')}
-                        </Table.Cell>
-                        <Table.Cell>{movement.user?.name ?? noData}</Table.Cell>
-                        <Table.Cell>{movement.previous_status_label ?? noData}</Table.Cell>
-                        <Table.Cell>{movement.current_status_label}</Table.Cell>
-                        <Table.Cell>{movement.observation ?? noData}</Table.Cell>
-                      </Table.Row>
-                    ))}
-                  </Table.Body>
-                </Table.Root>
-              </Box>
-            )}
-          </Box>
-        </Flex>
-      </Box>
+        {/* @ts-ignore */}
+        <Tabs.Content value="labor">
+          <LaborView items={item?.labor_items ?? []} />
+        </Tabs.Content>
+        {/* @ts-ignore */}
+        <Tabs.Content value="equipment">
+          <EquipmentView items={item?.equipment_items ?? []} />
+        </Tabs.Content>
+        {/* @ts-ignore */}
+        <Tabs.Content value="stock">
+          <StockView items={item?.stock_items ?? []} />
+        </Tabs.Content>
+        {/* @ts-ignore */}
+        <Tabs.Content value="occurrences">
+          <OccurrencesView items={item?.occurrences ?? []} />
+        </Tabs.Content>
+        {/* @ts-ignore */}
+        <Tabs.Content value="production">
+          <ProductionView
+            items={item?.production_items ?? []}
+            warehouse={item?.warehouse_production?.description}
+          />
+        </Tabs.Content>
+        {/* @ts-ignore */}
+        <Tabs.Content value="fieldRecord">
+          <FieldRecordView
+            extras={item ?? {}}
+            minPhotos={layout.minPhotos}
+            requiresSignature={layout.requiresSignature}
+          />
+        </Tabs.Content>
+        {/* @ts-ignore */}
+        <Tabs.Content value="history">
+          <MovementsView movements={item?.movements ?? []} />
+        </Tabs.Content>
+      </Tabs.Root>
 
       <RevertAppropriationStatusModal
         isOpen={isRevertModalOpen}

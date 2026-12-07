@@ -192,6 +192,17 @@ let services = buildServices();
 let typeCounter = 100;
 let serviceCounter = 100;
 
+/**
+ * Apontamentos de demonstração (07/12/2026): o Serviço pelo nome e o Tipo dele, com os parâmetros do Apontamento
+ * (`appropriationsDemo.ts`). Lê o estado atual: trocar um parâmetro no cadastro muda o Apontamento na hora.
+ */
+export function demoServiceWithType(serviceName: string) {
+  const service = services.find((s) => s.name === serviceName);
+  const type = service ? types.find((t) => t.uuid === service.service_type_uuid) : undefined;
+  if (!service || !type) return null;
+  return { service: { uuid: service.uuid, name: service.name }, service_type: { uuid: type.uuid, name: type.name } };
+}
+
 /** Onda F2 da fila fiscal (02/12/2026): Serviços com a categoria como padrão ("Onde é usada", ESP-31). */
 export function demoServicesUsingCategory(categoryUuid: string): { uuid: string; name: string }[] {
   return services

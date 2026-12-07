@@ -1,6 +1,6 @@
 # Fim da Ordem de Serviço: Apontamento, Solicitação e Ordem de compra
 
-Atualizado em 02/12/2026 · Status: feito + proposta
+Atualizado em 07/12/2026 · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md)
 (Solicitação × Ordem de compra, Tipos de serviço, Serviços e Operações),
@@ -47,6 +47,26 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 - ~~**24/11 — O "Serviço" do Apontamento filtra pelo uso** (Agricultura ou Pecuária), como a operação faz hoje.~~
   Sem objeto desde 02/12/2026: o Uso saiu do Tipo de serviço (como no oficial); o Serviço filtra pelo Tipo escolhido.
 
+**Visualização do Apontamento e variação pelo Tipo de serviço (07/12/2026, pedido do dono)**
+
+- **07/12 — A visualização usa os inputs**, como as demais visualizações desenhadas (padrão de
+  `DetalheEntradaInsumos`/`ProdutoDetalhe`): mesmos campos, rótulos e abas do formulário, em campo somente leitura,
+  um cartão por lançamento; ações no rodapé (Voltar, Excluir, Voltar status, Apropriar, Editar). ~~Seções em sequência
+  com tabelas e centro de custo pelo uuid truncado~~ — substituído em 07/12. Portar.
+- **07/12 — O Apontamento muda conforme o Tipo de serviço** (aplica a decisão de 02/12 de que os parâmetros ficam no
+  Tipo de serviço; protótipo, não portar até a API ter os parâmetros):
+  - safra e cultura: o campo existe sempre; o parâmetro o torna obrigatório (marcado com *);
+  - área utilizada: obrigatória com o parâmetro; sem ele, o campo some;
+  - lote: só aparece com "Exige lote" (pecuária);
+  - mão de obra, máquinas, insumos e ocorrência: as abas existem sempre; com o parâmetro, a aba ganha * (pede ao
+    menos um lançamento);
+  - produção: a aba só aparece com "Gera produção";
+  - fotos e assinatura: aba "Registro de campo" só quando o tipo pede foto ou assinatura;
+  - a ajuda do campo "Tipo de serviço" diz o que o tipo pede, com as mesmas frases da prévia do cadastro do Tipo;
+  - na visualização, uma aba que o tipo não pede ainda aparece se o apontamento tiver lançamento nela.
+- **07/12 — Ambiente de revisão com um apontamento de exemplo por Tipo de serviço** (14 apontamentos, coerentes com
+  o que cada tipo pede), para o time ver a variação. Dados fictícios.
+
 **Operação na compra**
 
 - **24/11 — Nasce o cadastro novo "Operações"** (não é o antigo, que virou "Tipos de serviço"): obrigatório, só
@@ -74,6 +94,29 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   "Solicitações de compra" e, com o protótipo ligado, "Ordens de compra" (a entidade nova).
 - Ainda **sem ajuste** ao conceito de 26/11: o card e a jornada da Central falam em "Ordem de compra" e abrem o
   formulário de Solicitação (ver "A fazer").
+
+### Visualização do Apontamento com inputs e variação pelo Tipo de serviço (07/12)
+
+- **Visualização** (`/operacional/apontamentos/:id/detalhe`): título "Apontamento AP-…", subtítulo "Tipo de serviço ·
+  Serviço", situação no topo; abas Identificação, lançamentos (com a quantidade e * quando obrigatória), Registro de
+  campo (quando o tipo pede) e Movimentações em linha do tempo (`EventTimeline` + `StatusTag` do kit). Campos em
+  `InputReadOnly` (com reticências e dica no valor longo) e `Textarea` desabilitado; cartão por lançamento com o
+  contorno do kit. Arquivos: `pages/Operacional/Appropriations/AppropriationDetalhe.tsx` e
+  `AppropriationViewSections.tsx` (novo).
+- **Regra pura** (protótipo): `appropriationServiceTypeLayout.ts` (`appropriationLayout`,
+  `visibleAppropriationTabs`), com teste; `useAppropriationLayout.ts` lê os parâmetros do Tipo
+  (`/prototype/service-types/:uuid`) só com `PURCHASE_ORDER_PROTOTYPE`; sem a chave, tudo como antes.
+- **Formulário**: `AppropriationHeaderFields.tsx` (prop opcional `layout`: obrigatórios marcados, área utilizada só
+  quando pedida, ajuda no Tipo de serviço) e `CreateOrUpdateAppropriation.tsx` (aba Produção só com "Gera produção",
+  * nas abas obrigatórias). A busca do saldo de estoque passou a tolerar item sem produto.
+- **Prévia do Tipo**: o rótulo de cada item da prévia virou função pura (`appointmentPreviewLabel` em
+  `serviceTypeParams.ts`), usada pelo cadastro do Tipo e pelo Apontamento.
+- **Textos novos** nos 3 idiomas e no tipo (`languageAppropriations.ts`, `module-appropriations`): Lote, Registro de
+  campo, fotos e assinatura, "Este tipo de serviço pede: …".
+- **Simulador** (não portar): `mocks/dev-api/handlers/appropriationsDemo.ts`, um apontamento por Tipo de serviço
+  (lista, detalhe, excluir, finalizar, apropriar e voltar situação, em memória), com lote, fotos de campo e assinatura
+  de exemplo; `demoServiceWithType` em `serviceTypesDemo.ts` liga o apontamento ao tipo atual (mudar um parâmetro no
+  cadastro do Tipo muda o Apontamento na hora).
 
 ### Proposta anterior (histórico, 23 e 24/11)
 
@@ -110,6 +153,18 @@ compra** desde 26/11.
 4. Apontamentos sem registros: o estado vazio explica Apontamento × compra.
 5. Testes: `npx vitest run src/pages/Operacional/ServiceOrdersHub src/config/v2/groupHub.test.ts
    src/components/Suprimentos/StepBackDialog.test.tsx`.
+6. **Apontamento por Tipo de serviço** (modo demonstração): Operacional › Apontamentos lista 14 apontamentos
+   (AP-0141 a AP-0154). Abrir a visualização e conferir:
+   - AP-0141 (Pulverização): Safra, Cultura e Área utilizada com *; abas "Máq/Implementos *", "Insumos *" e
+     "Ocorrências *"; sem Produção; a ajuda do Tipo de serviço lista o que ele pede;
+   - AP-0142 (Colheita Mecanizada): abas Produção (Matriz de Qualidade em campos) e Registro de campo (assinatura);
+   - AP-0143 (Identificação Animal): campo Lote com *, sem Área utilizada, "MO/Serviços *";
+   - AP-0153 (Construção Instalações): Registro de campo com 2 de 2 fotos; AP-0154 (Manutenção Instalações): nada
+     obrigatório e sem Área utilizada;
+   - Editar o AP-0143: sem a aba Produção, "MO/Serviços *" e sem Área utilizada.
+   - Ligar "Gera produção" no Tipo "Identificação Animal" (Cadastros › Tipos de serviço) e reabrir o AP-0143: a aba
+     Produção aparece.
+7. Testes: `npx vitest run src/pages/Operacional/Appropriations src/pages/CadastrosBase/TiposServico`.
 
 ## A fazer
 
@@ -117,7 +172,14 @@ compra** desde 26/11.
 
 - [ ] Central: ajustar o card "Ordem de compra" e a jornada do modal ao conceito de 26/11 (o card abre a
   **Solicitação**; a Ordem nasce dela ou avulsa) — renomear ou separar em dois caminhos.
-- [ ] Apontamento com o campo único "Serviço" (Tipo de serviço · Serviço), lendo os parâmetros do Tipo de serviço.
+- [ ] Apontamento com o campo único "Serviço" (Tipo de serviço · Serviço). ~~lendo os parâmetros do Tipo de
+  serviço~~ — feito no protótipo em 07/12 (visualização e formulário).
+- [ ] Formulário do protótipo: campo Lote (pecuária), fotos e assinatura, e a trava de salvar/concluir quando faltar
+  o que o tipo pede (hoje só marca com *).
+- [ ] Criar e editar no ambiente de revisão ainda caem no mock sintético (o apontamento salvo não volta para a lista
+  de demonstração).
+- [ ] Cartão de lançamento das abas do formulário com o mesmo contorno da visualização (`border.subtle` não aparece
+  no tema).
 - [ ] Recebimento da Ordem do tipo Serviço com os termos "Confirmar serviço" e "Serviço feito".
 - [ ] Apontamento pecuário: campo Uso e responsável no formulário, filtro pelo uso e campos agrícolas escondidos na
   Pecuária (depois da API).
@@ -127,6 +189,8 @@ compra** desde 26/11.
 - [ ] "Gera execução" no Tipo de serviço e geração da execução (Apontamento) ao receber o serviço — sem gerar em dobro
   com o que a despesa já cria hoje.
 - [ ] Apontamento com `batch_uuid` e categoria, responsável diferente de quem criou e lista "atribuídos a mim".
+- [ ] Parâmetros do Apontamento no Tipo de serviço (proposta de 02/12) e validação por eles; fotos de campo e
+  assinatura do responsável no Apontamento.
 - [ ] Sincronização: baixar apontamentos Abertos atribuídos e aceitar atualização (hoje `POST /sync/appropriations` só
   cria).
 - [ ] Desligar a criação de OS na API só depois que web e app estiverem sem OS.
@@ -164,6 +228,7 @@ compra** desde 26/11.
 | 26/11/2026 | `91bd88c` | Doc reescrito pela lei 6; regras de 26/11 (Solicitação × Ordem, "Gera execução", Serviço só descrição); proposta do ERP atualizada com o que o protótipo já cobre |
 | 26/11/2026 | (este commit) | Operação é da Ordem de compra (decisão do dono) |
 | 02/12/2026 | (commit de Tipos de serviço e Serviços) | Apontamento com `service_type_uuid`/`service_uuid` e rótulos "Tipo de serviço"/"Serviço" (como o oficial); "filtra pelo uso" sem objeto (Uso saiu) |
+| 07/12/2026 | (este commit) | Visualização com inputs; Apontamento conforme o Tipo de serviço (protótipo) e um apontamento de exemplo por tipo no ambiente de revisão |
 
 ## Anexo: Web × App — catálogo de fluxos do GB CERNE APP (24/11)
 

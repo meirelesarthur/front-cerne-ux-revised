@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  DEFAULT_SERVICE_TYPE_PARAMS,
+  type ServiceTypeParams,
+} from '@/pages/CadastrosBase/TiposServico/serviceTypeParams';
+
+import {
+  appropriationLayout,
+  DEFAULT_APPROPRIATION_LAYOUT,
+  visibleAppropriationTabs,
+} from './appropriationServiceTypeLayout';
+
+const params = (over: Partial<ServiceTypeParams>): ServiceTypeParams => ({ ...DEFAULT_SERVICE_TYPE_PARAMS, ...over });
+
+describe('appropriationLayout (Apontamento conforme o Tipo de serviço)', () => {
+  it('sem parâmetros fica como sempre foi', () => {
+    expect(appropriationLayout(null)).toBe(DEFAULT_APPROPRIATION_LAYOUT);
+    expect(visibleAppropriationTabs(DEFAULT_APPROPRIATION_LAYOUT)).toEqual([
+      'labor',
+      'equipment',
+      'stock',
+      'occurrences',
+      'production',
+    ]);
+  });
+
+  it('tipo sem parâmetros: área utilizada some, sem produção, sem lote e nada obrigatório', () => {
+    const layout = appropriationLayout(params({}));
+    expect(layout.fields.usedArea.show).toBe(false);
+    expect(layout.fields.batch.show).toBe(false);
+    expect(layout.fields.harvest.required).toBe(false);
+    expect(visibleAppropriationTabs(layout)).toEqual(['labor', 'equipment', 'stock', 'occurrences']);
+  });
+
+  it('Pulverização: safra, cultura e área obrigatórias; insumos, máquinas e ocorrência obrigatórios', () => {
+    const layout = appropriationLayout(
+      params({
+        requires_harvest: true,
+        requires_cultivation: true,
+        requires_used_area: true,
+        required_inputs: true,
+        required_machines: true,
+        requires_occurrence: true,
+      })
+    );
+    expect(layout.fields.harvest.required && layout.fields.cultivation.required).toBe(true);
+    expect(layout.fields.usedArea).toEqual({ show: true, required: true });
+    expect(layout.tabs.stock.required && layout.tabs.equipment.required && layout.tabs.occurrences.required).toBe(true);
+    expect(layout.tabs.labor.required).toBe(false);
+  });
+
+  it('pecuária: lote aparece e é obrigatório', () => {
+    const layout = appropriationLayout(params({ requires_batch: true, required_labor: true }));
+    expect(layout.fields.batch).toEqual({ show: true, required: true });
+    expect(layout.tabs.labor.required).toBe(true);
+  });
+
+  it('Gera produção e foto/assinatura abrem as abas Produção e Registro de campo', () => {
+    const layout = appropriationLayout(params({ generates_production: true, requires_signature: true, min_photos: 2 }));
+    expect(visibleAppropriationTabs(layout)).toContain('production');
+    expect(visibleAppropriationTabs(layout)).toContain('fieldRecord');
+    expect(layout.minPhotos).toBe(2);
+    expect(layout.requiresSignature).toBe(true);
+  });
+
+  it('na visualização, aba que o tipo não pede aparece se tiver lançamento (nada gravado fica escondido)', () => {
+    const layout = appropriationLayout(params({}));
+    expect(visibleAppropriationTabs(layout, { production: 1 })).toContain('production');
+    expect(visibleAppropriationTabs(layout, { production: 0 })).not.toContain('production');
+  });
+});
