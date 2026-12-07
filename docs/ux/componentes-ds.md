@@ -39,6 +39,8 @@ Convenções do porte:
 | FormPageHeader (subtítulo) | `Layout/FormContainer.tsx` | parcial | wizards passam `subtitle` | |
 | Input | `styles/recipes/input.ts` | parcial | todo o app | raio 8, glow de foco |
 | PageCard | `ui/PageCard.tsx` | parcial | 17 telas | sombra `cardShadow` |
+| RecordHeader | `ui/RecordHeader.tsx` (novo, 07/12/2026) | novo (portável) | Ficha do produto (protótipo) | cabeçalho fixo de ficha (`position: sticky`, fundo `cardBG`, linha `semanticNeutral.200`): linha pequena (código), título com a situação ao lado, resumo em pares rótulo/valor, `aside` à direita (completude, última alteração), ações e as abas embaixo (`children`). Mesmo cabeçalho no detalhe, na edição e na criação. Ver [produtos.md](funcionalidades/produtos.md) |
+| RecordTabList | `ui/RecordTabList.tsx` (novo, 07/12/2026) | novo (portável) | Ficha do produto (protótipo) | `Tabs.List` (variante outline, a do detalhe do Emissor) com contador de erros por aba (pílula `feedBack.error`/`feedBack.errorMain`, leitura pelo `errorLabel`); usar dentro de `Tabs.Root` |
 
 ## Próximos (ordem sugerida)
 Tag · IconButton · DropdownMenu · Tabs · Tooltip · Avatar · FilterDrawer · DataTable/ListToolbar/PageHeader · EmptyState/Skeleton · TypedConfirmDialog · TreeView · migração em massa dos `<Badge colorPalette>`.
