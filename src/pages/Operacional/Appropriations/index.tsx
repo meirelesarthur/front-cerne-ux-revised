@@ -48,8 +48,10 @@ import { ContainerGrid } from '@/components/ContainerGrid';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
+import { Badge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusTag } from '@/components/ui/StatusTag';
+import { Tooltip } from '@/components/ui/tooltip';
 
 import { TableProvider } from '@/contexts/TableContext';
 
@@ -69,6 +71,7 @@ import { deleteAppropriation } from '@/services/v2/Appropriations/appropriation-
 
 import type { AppropriationFilterForm, AppropriationListItem } from '@/@types/v2/Appropriations';
 
+import type { PrototypeAppropriationExtras } from './appropriationServiceTypeLayout';
 import { APPROPRIATION_STATUS_META } from './appropriationStatus';
 import { FilterSideAppropriations } from './FilterSideAppropriations';
 import { HeaderTable } from './HeaderTable';
@@ -185,10 +188,20 @@ export default function AppropriationsList() {
       }),
       columnHelper.accessor('code', {
         header: text.list.table.code,
+        // Protótipo (07/12/2026, D7): etiqueta "App" no que veio do aplicativo (`origin`, proposta para a API).
         cell: ({ row }) => (
-          <Text fontFamily="mono" fontSize="sm" fontWeight="medium">
-            {row.original.code}
-          </Text>
+          <Flex align="center" gap={2}>
+            <Text fontFamily="mono" fontSize="sm" fontWeight="medium">
+              {row.original.code}
+            </Text>
+            {(row.original as AppropriationListItem & Pick<PrototypeAppropriationExtras, 'origin'>).origin === 'app' && (
+              <Tooltip label={text.list.origin.appHint}>
+                <Box as="span" display="inline-flex">
+                  <Badge label={text.list.origin.app} variant="info" />
+                </Box>
+              </Tooltip>
+            )}
+          </Flex>
         ),
         meta: { ...styleColumTable.sm, gridLabel: text.list.table.code },
       }),
@@ -281,7 +294,8 @@ export default function AppropriationsList() {
                     {text.list.actions.revertStatus}
                   </Actions.Item>
                 )}
-                {canDelete && (
+                {/* Protótipo (07/12/2026): Executado e Correção pedida não saem pela lista (validação/app). */}
+                {canDelete && row.original.status !== 'E' && row.original.status !== 'C' && (
                   <>
                     <Actions.Separator />
                     <Actions.Item

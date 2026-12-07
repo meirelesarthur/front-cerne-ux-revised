@@ -72,10 +72,14 @@ export function FilterSideAppropriations({
     return listAreas({ ...params, farm_uuid: activeFarmUuid ?? '' });
   }
 
+  // E, C e R: situações do protótipo da validação (07/12/2026; não portar enquanto a API não as tiver).
   const statusOptions: Option<AppropriationStatusValue>[] = [
     { value: 'O', label: legend.opened },
+    { value: 'E', label: legend.executed },
+    { value: 'C', label: legend.correctionRequested },
     { value: 'F', label: legend.finished },
     { value: 'A', label: legend.appropriated },
+    { value: 'R', label: legend.rejected },
   ];
 
   const { control, handleSubmit, reset } = useForm<FilterFormValues>({

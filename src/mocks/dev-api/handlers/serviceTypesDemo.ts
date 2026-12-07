@@ -12,7 +12,9 @@
 //   - Serviço: Nome até 50 e único, Descrição até 50, Valor/Hectare >= 0.
 // MAIS os campos do protótipo, que a API ainda não tem (proposta, decisão do dono de 02/12/2026): os
 // parâmetros do Apontamento e o "Gera execução" no Tipo de serviço, e `services_count` na lista de tipos.
-// O "Uso" saiu (02/12/2026).
+// O "Uso" saiu (02/12/2026). 07/12/2026 (D5): "Exige validação" (`requires_validation`) ligado em Pulverização,
+// Tratos Culturais, Colheita Mecanizada e Identificação Animal; entra no `typeView` e no POST/PUT pelas chaves de
+// `DEFAULT_SERVICE_TYPE_PARAMS`, como os outros parâmetros.
 // Decisão do dono de 02/12/2026 (D-21): ~~Tipo de custo obrigatório~~ — o Serviço tem "Categoria financeira
 // padrão" (`financial_category_uuid`, obrigatória, proposta) e o `type`/`type_label` do recurso passam a ser
 // DERIVADOS da classificação dela (Custeio → custeio/1, Investimento → investimento/2; sem categoria, só em
@@ -109,14 +111,14 @@ const TYPE_SEEDS: TypeSeed[] = [
   { n: 4, name: 'Conservação do Solo', order: 2, grouper: 'coe', requires_used_area: true, required_machines: true },
   { n: 5, name: 'Construção Instalações', order: 17, grouper: 'inv', min_photos: 2, generates_execution: false, is_enabled: false },
   { n: 6, name: 'Gradagem', order: 20, grouper: 'rb', requires_used_area: true, required_machines: true },
-  { n: 7, name: 'Identificação Animal', order: 13, grouper: 'coe', requires_batch: true, required_labor: true },
+  { n: 7, name: 'Identificação Animal', order: 13, grouper: 'coe', requires_batch: true, required_labor: true, requires_validation: true },
   { n: 8, name: 'Manutenção Culturas Perenes', order: 15, grouper: 'coe', requires_cultivation: true, requires_used_area: true, required_labor: true },
   { n: 9, name: 'Manutenção Instalações', order: 14, grouper: 'coe', generates_execution: false },
   { n: 10, name: 'Plantio', order: 21, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_inputs: true },
   { n: 11, name: 'Preparo do Solo', order: 4, grouper: 'coe', requires_harvest: true, requires_used_area: true, required_machines: true },
-  { n: 12, name: 'Pulverização', order: 7, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_inputs: true, required_machines: true, requires_occurrence: true, notify_on_finish: true, text_min: 20 },
-  { n: 13, name: 'Tratos Culturais', order: 5, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, min_photos: 1, text_max: 300 },
-  { n: 14, name: 'Colheita Mecanizada', order: 9, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, required_machines: true, generates_production: true, requires_signature: true },
+  { n: 12, name: 'Pulverização', order: 7, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_inputs: true, required_machines: true, requires_occurrence: true, notify_on_finish: true, text_min: 20, requires_validation: true },
+  { n: 13, name: 'Tratos Culturais', order: 5, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, min_photos: 1, text_max: 300, requires_validation: true },
+  { n: 14, name: 'Colheita Mecanizada', order: 9, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, required_machines: true, generates_production: true, requires_signature: true, requires_validation: true },
   // Sem serviço ligado: pode ser excluído (mostra a diferença para os demais).
   { n: 15, name: 'Irrigação', order: 22, grouper: 'coe', requires_used_area: true, required_machines: true, description: 'Tipo novo, ainda sem serviços.' },
 ];
@@ -191,6 +193,21 @@ let types = buildTypes();
 let services = buildServices();
 let typeCounter = 100;
 let serviceCounter = 100;
+
+/**
+ * Apontamentos de demonstração (07/12/2026): o Serviço pelo nome e o Tipo dele, com os parâmetros do Apontamento
+ * (`appropriationsDemo.ts`). Lê o estado atual: trocar um parâmetro no cadastro muda o Apontamento na hora.
+ */
+export function demoServiceWithType(serviceName: string) {
+  const service = services.find((s) => s.name === serviceName);
+  const type = service ? types.find((t) => t.uuid === service.service_type_uuid) : undefined;
+  if (!service || !type) return null;
+  return {
+    service: { uuid: service.uuid, name: service.name },
+    service_type: { uuid: type.uuid, name: type.name },
+    requires_validation: type.requires_validation,
+  };
+}
 
 /** Onda F2 da fila fiscal (02/12/2026): Serviços com a categoria como padrão ("Onde é usada", ESP-31). */
 export function demoServicesUsingCategory(categoryUuid: string): { uuid: string; name: string }[] {

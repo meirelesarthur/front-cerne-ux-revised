@@ -45,8 +45,13 @@ import type { Option } from '@/@types/option';
 // ENUMS / VALORES FIXOS (backed nos Enums PHP reais)
 // ============================================
 
-/** `AppropriationStatus` — `O`=Aberto, `F`=Finalizado, `A`=Apropriado. */
-export type AppropriationStatusValue = 'O' | 'F' | 'A';
+/**
+ * `AppropriationStatus` — `O`=Aberto, `F`=Finalizado, `A`=Apropriado.
+ * PROTÓTIPO (07/12/2026, decisões do dono D1–D8; não portar enquanto a API não tiver as situações): `E`=Executado
+ * no app, aguardando validação; `C`=Correção pedida (volta ao app); `R`=Recusado (encerra sem efeito no estoque).
+ * Só o apontamento que vem do app com "Exige validação" no Tipo de serviço passa por E/C/R.
+ */
+export type AppropriationStatusValue = 'O' | 'F' | 'A' | 'E' | 'C' | 'R';
 
 /** `LaborType` — 1=Funcionário, 2=Função, 3=Prestador de Serviço. */
 export type LaborTypeValue = 1 | 2 | 3;

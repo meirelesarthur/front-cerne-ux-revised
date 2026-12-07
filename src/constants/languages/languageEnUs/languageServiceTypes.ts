@@ -94,6 +94,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
         requiresSignature: 'Requires signature of the person in charge',
         notifyOnFinish: 'Notify when finished',
         generatesExecution: 'Generates execution',
+        requiresValidation: 'Requires validation',
       },
       hints: {
         requiresHarvest: 'The harvest season becomes mandatory in the Appointment (crop services).',
@@ -109,6 +110,8 @@ export const languageServiceTypes: ModuleServiceTypes = {
         notifyOnFinish: 'Sends a notice to someone when the Appointment is finished.',
         generatesExecution:
           'On, a service of this type bought through a Purchase order generates the execution (Appointment) when received. Off, the order only records the purchase and the cost.',
+        requiresValidation:
+          'The Appointment made in the app arrives as "Executed" and only counts after someone at the office validates it. During validation you can request a correction or reject it. What is entered on the web stays as today.',
       },
       preview: {
         intro: 'With these parameters, the Appointment of this type asks for:',
@@ -125,6 +128,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
           occurrence: 'Occurrence with diagnosis',
           signature: 'Signature of the person in charge (in the app)',
           notify: 'Notice when finished',
+          validation: 'Office validation of what comes from the app',
         },
         photos: 'Photos: at least {count}',
         textRange: 'Description with {min} to {max} characters',
