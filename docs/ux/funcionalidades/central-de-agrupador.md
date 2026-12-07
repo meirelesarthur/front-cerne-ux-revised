@@ -1,6 +1,6 @@
 # Central de agrupador
 
-Atualizado em 26/11/2026 · Status: feito
+Atualizado em 07/12/2026 · Status: feito
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (Central "Trabalho e compras"),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (itens de Suprimentos)
@@ -12,8 +12,12 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 - **24/11 — Os cards trazem uma descrição curta** de cada funcionalidade, nos 3 idiomas, para todas as telas dos
   módulos com agrupador. Tela nova nesses módulos entra com descrição (o teste de guarda falha sem ela).
 - **24/11 — "Trabalho e compras" tem central própria** (`/operacional/central`), em vez da central genérica.
-- **26/11 — Suprimentos:** "Solicitações de compra" (tela única com o combo de status) e, com o protótipo ligado,
+- **26/11 — Suprimentos (Compras desde 07/12):** "Solicitações de compra" (tela única com o combo de status) e, com o protótipo ligado,
   **"Ordens de compra"** (entidade nova, uma por fornecedor) e "Fluxo da ordem de compra", cada um com sua descrição.
+- **07/12 — O agrupador "Suprimentos" do Administrativo passa a se chamar "Compras"** (PT e ES "Compras", EN
+  "Purchasing"), porque é o nome que faz mais sentido hoje. Muda só o nome visto no menu, na central e na trilha: o id
+  `adm-suprimentos`, a rota `/central/adm-suprimentos`, os itens e as permissões ficam. O Dashboard e o Relatório de
+  "Suprimentos" ficam como estão (fora do escopo deste repositório).
 - **26/11 — A trilha do topo usa o item de menu mais específico** quando a rota não é exata (ex.: o detalhe de uma
   Ordem mostra "Ordens de compra", não "Solicitações de compra").
 
@@ -36,11 +40,13 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 - **Cobertura:** as 193 telas de Cadastros Base, Administrativo, Operacional, Financeiro, Gestão Fiscal e Integrações.
   Dashboards, Relatórios, Frota e Configurações não têm agrupador nem central.
 
-### Suprimentos e trilha do topo (feito, 26/11)
+### Suprimentos (hoje "Compras") e trilha do topo (feito, 26/11)
 
 - Itens `adm-sup-sol` ("Solicitações de compra"), `adm-sup-oc` ("Ordens de compra", só com `PURCHASE_ORDER_PROTOTYPE`)
   e `adm-sup-flx` ("Fluxo da ordem de compra", idem), com descrição nos 3 idiomas e permissão em
   `navigationPermissions.ts`.
+- **Nome do agrupador (07/12):** `adm-suprimentos` mostra "Compras" (`languageSidebar.ts` nos 3 idiomas; rótulo reserva
+  em `navigationTree.ts`).
 - `findItemByPath` (`config/v2/navigationTree.ts`): sem caminho exato, vale o **prefixo mais longo**; antes valia o
   primeiro da lista.
 
@@ -49,7 +55,7 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 1. Operacional › clicar em "Agricultura": abre `/central/ope-agricultura` com os cards; Carregamento e Rastreabilidade
    aparecem como seções; a seta de "Pecuária" só abre a lista.
 2. "Trabalho e compras" abre `/operacional/central`.
-3. Administrativo › "Estoque" mostra 12 funcionalidades; Administrativo › "Suprimentos" mostra "Solicitações de compra"
+3. Administrativo › "Estoque" mostra 12 funcionalidades; Administrativo › "Compras" (antes "Suprimentos") mostra "Solicitações de compra"
    (e, no protótipo, "Ordens de compra" e "Fluxo da ordem de compra"), cada uma com descrição.
 4. Abrir uma Ordem de compra (protótipo): a trilha diz Início › Administrativo › Ordens de compra.
 5. Usuário sem permissão não vê o card.
@@ -74,3 +80,4 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 | 26/11/2026 | `2920f89`, `c77ee03` | "Solicitações de compra" e o item novo "Ordens de compra" em Suprimentos |
 | 26/11/2026 | `446d425` | Trilha do topo pelo caminho mais específico |
 | 26/11/2026 | `91bd88c` | Doc reescrito pela lei 6 |
+| 07/12/2026 | — | Agrupador "Suprimentos" passa a "Compras" (EN "Purchasing") |

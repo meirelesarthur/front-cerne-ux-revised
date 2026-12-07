@@ -68,7 +68,7 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   valor, **quem aprova** cada faixa e **quantos aprovadores são necessários** (~~2 = dupla ciência~~). Junta com o
   cadastro de Autorizadores (ver "Junção com Autorizadores").
 - **02/12 — Fusão com Autorizadores** (detalhe em [aprovadores-e-alcadas-fusao.md](aprovadores-e-alcadas-fusao.md)):
-  os aprovadores vêm da tela nova **Aprovadores** (Suprimentos › Parametrizações; o menu Cadastros Base › Pessoas ›
+  os aprovadores vêm da tela nova **Aprovadores** (Compras › Parametrizações; o menu Cadastros Base › Pessoas ›
   Autorizadores morre) e só valem nas **fazendas que controlam**; a **Ciência** do encarregado do solicitante é etapa
   própria do perfil Completo, depois da cotação, e **não conta como aprovação**.
 - **02/12 — Dupla aprovação = o aprovador da faixa + o encarregado dele:** a 1ª aprovação é de um aprovador liberado
@@ -209,7 +209,7 @@ Proposta (a tela de produção **não foi apagada**):
 
 ### Menu e rotas (protótipo)
 
-- Suprimentos › **Parametrizações** (`adm-sup-par`, ícone de ajustes): **Fluxo de compra** (`adm-sup-flx`,
+- Compras › **Parametrizações** (`adm-sup-par`, ícone de ajustes): **Fluxo de compra** (`adm-sup-flx`,
   `/administrativo/ordens-de-compra/parametros`; ~~"Fluxo da ordem de compra"~~), **Faixas de cotação** (`adm-sup-fxc`,
   `/parametros/faixas-de-cotacao`) e **Alçadas de aprovação** (`adm-sup-alc`, `/parametros/alcadas`). Textos do menu e
   das centrais nos 3 idiomas (`languageSidebar.ts`, `languageSidebarDescriptions.ts`).
@@ -347,13 +347,13 @@ Proposta (a tela de produção **não foi apagada**):
      (presunção 21, 04/12/2026).
   5. **Leitura:** entrar como `contador@cerne-demo.test` e abrir Faixas e Alçadas: tudo desabilitado, sem "Salvar".
   6. **SLA:** abrir `/administrativo/sla` → Fluxo de compra; o menu de Suprimentos não tem "Parâmetros SLA"; Relatórios
-     › Suprimentos › Relatório SLA e Dashboards › Suprimentos abrem.
+     › Compras › Relatório SLA e Dashboards › Suprimentos abrem.
   7. Testes: `npx vitest run src/utils/approvalSimulator.test.ts src/mocks/dev-api/handlers/purchaseParametersDemo.test.ts src/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters.test.ts`.
   8. Conferido no navegador em 03/12/2026: passos 1 a 6.
 
 0. (02/12, onda F1, com `FISCAL_PROTOTYPE`) Fluxo de compra (`/administrativo/ordens-de-compra/parametros`): "O que
    significa?" no cabeçalho abre o glossário. Conferido no navegador em 02/12/2026.
-1. Menu Suprimentos › **Parametrizações** com Fluxo de compra, Faixas de cotação e Alçadas de aprovação.
+1. Menu Compras › **Parametrizações** com Fluxo de compra, Faixas de cotação e Alçadas de aprovação.
 2. **Faixas de cotação:** as 3 faixas; "Adicionar faixa" cria "De R$ 50.000 a R$ 100.000" e a última vira "Acima de R$
    100.000"; remover a última volta a 3 (a 3ª fica "Acima de R$ 50.000"); limite da faixa 2 menor que o da 1 → "O
    limite da faixa 2 precisa ser maior que o da faixa anterior."; corrigir e salvar → "Parâmetros salvos".

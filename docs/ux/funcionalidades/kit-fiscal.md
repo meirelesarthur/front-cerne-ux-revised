@@ -365,7 +365,7 @@ diálogos "Vincular nota fiscal" e "Conferência física" (hint).
 5e. (F9) Emissores NFe › Novo: o `StepIndicator` mostra as sete etapas com o rótulo abaixo; as concluídas ficam com o
    ícone de "feito". No passo 2, enviar um arquivo que não é certificado: o erro aparece uma vez só. Roteiro completo em
    [implantacao-fiscal.md](implantacao-fiscal.md).
-5f. (F10) Administrativo › Suprimentos › Alçadas de aprovação › Salvar: o diálogo mostra a compra aguardando aprovação
+5f. (F10) Administrativo › Compras › Alçadas de aprovação › Salvar: o diálogo mostra a compra aguardando aprovação
    e a dica de "Vale a partir de" fala de compras, sem a linha "Notas já emitidas não mudam."; Perfil de Usuário ›
    uma cópia › Salvar: o diálogo não tem "Vale a partir de". Roteiros em
    [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) e [perfis-de-acesso.md](perfis-de-acesso.md).

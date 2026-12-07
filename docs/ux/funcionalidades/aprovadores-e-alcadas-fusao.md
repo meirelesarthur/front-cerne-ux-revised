@@ -14,7 +14,7 @@ Relacionados: [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alç
 
 ### Decisões do dono (02/12/2026)
 
-- **02/12 — O menu Cadastros Base › Pessoas › Autorizadores morre.** O lugar novo é Suprimentos › Parametrizações ›
+- **02/12 — O menu Cadastros Base › Pessoas › Autorizadores morre.** O lugar novo é Compras › Parametrizações ›
   Aprovadores (sem atalho no menu antigo).
 - **02/12 — Ficha do Aprovador enxuta:** pessoa, ativo, fazendas que controla, ordenador de despesas e **"É encarregado
   de"** (o vínculo de encarregado é editado na ficha do Aprovador).
@@ -123,7 +123,7 @@ Como funciona hoje (fonte: API oficial; caminhos relativos a `GB.Cerne.Api/`).
 
 ### Fusão (decidida em 02/12; ver "Decisões do dono" acima)
 
-1. **Um lugar só: Suprimentos › Parametrizações › Aprovadores** (ficha) e **Alçadas de aprovação** (regra).
+1. **Um lugar só: Compras › Parametrizações › Aprovadores** (ficha) e **Alçadas de aprovação** (regra).
    ~~O item Cadastros Base › Pessoas › Autorizadores passa a abrir esta tela (o menu antigo vira atalho durante a
    transição).~~ Substituída em 02/12: o menu antigo morre.
 2. **Aprovador = o Autorizador de hoje, mais enxuto.** Fica: pessoa, ativo, fazendas onde atua, ordenador de despesas.
@@ -173,7 +173,7 @@ Protótipo (02/12/2026; só com `PURCHASE_ORDER_PROTOTYPE` e os dados de demonst
 - **Cadastros Base › Pessoas › Autorizadores (`cad-pes-aut`) sai do menu** com o protótipo ligado, e qualquer rota
   `/cadastros-base/autorizadores*` redireciona para a tela nova. O código de produção do cadastro antigo ficou (só
   escondido pela flag, como nas outras ondas).
-- Item novo **Suprimentos › Parametrizações › Aprovadores** (`adm-sup-apr`, antes de Alçadas de aprovação),
+- Item novo **Compras › Parametrizações › Aprovadores** (`adm-sup-apr`, antes de Alçadas de aprovação),
   `/administrativo/ordens-de-compra/parametros/aprovadores` (lista), `/novo` e `/:userUuid` (ficha). Permissões do
   cadastro antigo: ver `request-authorizers_view`; criar `_create`; salvar `_edit`; excluir `_delete`. Nenhuma
   permissão nova. Textos do menu e da central nos 3 idiomas.
@@ -268,7 +268,7 @@ Protótipo (02/12/2026; só com `PURCHASE_ORDER_PROTOTYPE` e os dados de demonst
 Recarregue a página antes (os dados de demonstração voltam ao inicial).
 
 1. **Menu antigo:** Cadastros Base › Pessoas não tem mais Autorizadores; abrir `/cadastros-base/autorizadores` leva a
-   Suprimentos › Parametrizações › Aprovadores (o item fica antes de Alçadas de aprovação).
+   Compras › Parametrizações › Aprovadores (o item fica antes de Alçadas de aprovação).
 2. **Lista:** 7 aprovadores; João com "2 pessoa(s) — Rodrigo Albuquerque, Ana Paula Ribeiro" e "4 faixa(s)"; Rafael
    Inativo; busca "boa vista" filtra pela fazenda.
 3. **Ficha do João:** fazendas Santa Rita e Boa Vista; "É encarregado de" Rodrigo e Ana; "Encarregado(s) desta pessoa:

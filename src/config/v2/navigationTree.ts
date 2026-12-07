@@ -823,7 +823,7 @@ export const menuModules: NavModule[] = [
     groups: [
       {
         id: 'adm-suprimentos',
-        label: 'Suprimentos',
+        label: 'Compras',
         icon: 'cart',
         // Tela única de Ordens de compra (`UNIFIED_PURCHASE_ORDERS_ENABLED`, decisão
         // do dono 24/11/2026): as 6 listas antigas viram abas dela e saem do menu.

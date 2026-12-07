@@ -606,7 +606,7 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
 6a. (02/12, objeto único) Solicitações de compra › Novo: o campo é **Operação** (as mesmas opções); escolher "Compra de
    fertilizantes" grava o tipo P por baixo. Com `?tipo=S`, só aparecem as operações de serviço. Conferido no navegador
    em 02/12/2026 (nova solicitação 0032 com "Compra de fertilizantes"; coluna e filtro Operação na lista).
-6b. (02/12) Suprimentos › Alçadas de aprovação: o seletor de tipo oferece só os de compra que geram financeiro
+6b. (02/12) Compras › Alçadas de aprovação: o seletor de tipo oferece só os de compra que geram financeiro
    (Compra para consumo, de insumos, para revenda, de imobilizado, para entrega futura, Serviço tomado, Frete sobre
    compra); Devolução de venda não aparece. As alçadas de demonstração abrem como antes.
 6c. (02/12, leva 2 da Ordem) Ordem **0031**, aba Itens → "Rateio do custo": o diesel nasce com a categoria padrão da
