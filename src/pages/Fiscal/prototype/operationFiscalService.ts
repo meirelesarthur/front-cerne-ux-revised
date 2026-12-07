@@ -68,6 +68,9 @@ export interface OperationIntentRow {
   /** Chave do grupo de Operações parecidas (tipo + direção + CFOP); `null` = nenhuma parecida ativa. */
   similar_key: string | null;
   unsupported: UnsupportedReason | null;
+  /** Última alteração (07/12/2026): quando e por quem (ISO; `null` = sem registro de autor). */
+  updated_at?: string | null;
+  updated_by?: string | null;
 }
 
 export interface OperationIntentFilter {

@@ -71,7 +71,7 @@ import {
   TYPE_COMPARE_FIELDS,
 } from '@/utils/operationTypeModels';
 
-import { demoChangeAuthor, recordDemoChange, seedDemoChanges } from './changeLogDemo';
+import { demoChangeAuthor, demoLastChange, markDemoCreated, recordDemoChange, seedDemoChanges } from './changeLogDemo';
 import { demoTenantTag, inCurrentDemoTenant } from './demoTenant';
 import { PACKAGE_EXTRA_OPERATIONS, PACKAGE_EXTRA_TEMPLATES, PACKAGE_EXTRA_TYPE_LINKS, PACKAGE_EXTRA_TYPES } from './operationPackageData';
 
@@ -669,6 +669,8 @@ const typeView = (t: DemoOperationType) => {
     ...t,
     ...fiscal,
     operations_count: linked.length,
+    // 07/12/2026: "Última alteração" na lista (a gravação mais nova do histórico, ou a criação).
+    ...demoLastChange('operation_type', t.uuid),
     operations: linked.map((o) => ({ uuid: o.uuid, name: o.name, is_enabled: o.is_enabled })),
     links: typeLinksOf(t.uuid, TYPE_LINKS).flatMap((link) => {
       const other = TYPES.find((x) => x.uuid === link.type_uuid);
@@ -783,6 +785,7 @@ export function addDemoOperationFromTemplate(templateUuid: string, input: { name
     ...demoTenantTag(),
   };
   operations = [...operations, created];
+  markDemoCreated('operation', created.uuid);
   return created;
 }
 
@@ -946,6 +949,7 @@ const operationTypeRoutes: MockRoute[] = [
         created_by_tenant: true,
       };
       TYPES = [...TYPES, created];
+      markDemoCreated('operation_type', created.uuid);
       return { status: 201, body: typeView(created) };
     },
   },
@@ -1138,6 +1142,7 @@ const operationRoutes: MockRoute[] = [
         ...demoTenantTag(),
       };
       operations = [...operations, created];
+      markDemoCreated('operation', created.uuid);
       return { status: 201, body: operationView(created) };
     },
   },

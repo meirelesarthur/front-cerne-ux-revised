@@ -106,6 +106,7 @@ import {
   demoChangeAuthor,
   type DemoChangeInput,
   demoChangeLogSettings,
+  demoLastChange,
   demoSnapshotOfVersion,
   queueDemoChange,
   recordDemoChange,
@@ -562,6 +563,8 @@ function intentRows(params: Record<string, any>): OperationIntentRow[] {
         missing: missingOf(op, state),
         similar_key: keyByUuid.get(op.uuid) ?? null,
         unsupported: unsupportedOf(op, state),
+        // 07/12/2026: "Última alteração" na lista (a gravação mais nova do histórico, ou a criação).
+        ...demoLastChange('operation', op.uuid),
       };
     })
     .filter((row) => !search || norm(`${row.name} ${row.description ?? ''} ${row.template_name ?? ''} ${row.operation_type?.name ?? ''} ${row.cfop ?? ''}`).includes(search))

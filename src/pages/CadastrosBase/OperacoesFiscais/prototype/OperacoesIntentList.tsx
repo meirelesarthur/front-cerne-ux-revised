@@ -34,6 +34,7 @@ import { BlockNotice } from '@/components/ui/BlockNotice';
 import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
 import { GuidedEmptyState } from '@/components/ui/GuidedEmptyState';
 import { HintIcon } from '@/components/ui/HintIcon';
+import { LastChange } from '@/components/ui/LastChange';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -204,6 +205,8 @@ export default function OperacoesIntentList() {
             />
           ),
           completeness: <CompletenessIndicator missing={missingLabels(row.missing, shared)} />,
+          // 07/12/2026 (pedido do dono): data e quem alterou por último.
+          updated: <LastChange at={row.updated_at} by={row.updated_by} />,
         },
       })),
     ]);
@@ -340,6 +343,7 @@ export default function OperacoesIntentList() {
               },
               { key: 'status', header: text.table.status },
               { key: 'completeness', header: text.table.completeness },
+              { key: 'updated', header: text.table.updated, minWidth: '130px' },
             ]}
             rows={tableRows}
             onRowClick={(uuid) => navigate(`${OPERATIONS_ROUTE}/${uuid}`)}

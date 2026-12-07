@@ -32,6 +32,7 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
     usageHint: 'Invoices issued or posted with this Operation in the last 90 days.',
     status: 'Status',
     completeness: 'Completeness',
+    updated: 'Last change',
   },
   templateOf: 'Template: {name}',
   originHints: {

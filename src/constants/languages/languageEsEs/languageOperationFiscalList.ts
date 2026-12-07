@@ -32,6 +32,7 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
     usageHint: 'Facturas emitidas o registradas con esta Operación en los últimos 90 días.',
     status: 'Situación',
     completeness: 'Completitud',
+    updated: 'Última modificación',
   },
   templateOf: 'Modelo: {name}',
   originHints: {
