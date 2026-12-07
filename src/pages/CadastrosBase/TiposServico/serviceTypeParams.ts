@@ -46,6 +46,12 @@ export interface ServiceTypeParams {
   text_max: number;
   /** Sim: o serviço comprado por Ordem de compra deste tipo gera a execução ao ser recebido. */
   generates_execution: boolean;
+  /**
+   * "Exige validação" (decisão do dono de 07/12/2026, D5; proposta para a API): o Apontamento que vem do app
+   * chega como Executado e só vale depois da validação no escritório. Não confundir com `generates_execution`
+   * (que fala da Ordem de compra). O que é criado no web não passa pela validação (D7).
+   */
+  requires_validation: boolean;
 }
 
 export const DEFAULT_SERVICE_TYPE_PARAMS: ServiceTypeParams = {
@@ -64,6 +70,7 @@ export const DEFAULT_SERVICE_TYPE_PARAMS: ServiceTypeParams = {
   text_min: 0,
   text_max: 0,
   generates_execution: true,
+  requires_validation: false,
 };
 
 export type ServiceTypeParamsError = 'textMaxLessThanMin' | 'minPhotosNegative' | 'textNegative';
@@ -90,7 +97,8 @@ export type AppointmentPreviewKey =
   | 'signature'
   | 'photos'
   | 'text'
-  | 'notify';
+  | 'notify'
+  | 'validation';
 
 export interface AppointmentPreviewItem {
   key: AppointmentPreviewKey;
@@ -117,7 +125,36 @@ export function appointmentPreview(p: ServiceTypeParams): AppointmentPreviewItem
   if (p.min_photos > 0) items.push({ key: 'photos', count: p.min_photos });
   if (p.text_min > 0 || p.text_max > 0) items.push({ key: 'text', min: p.text_min, max: p.text_max });
   if (p.notify_on_finish) items.push({ key: 'notify' });
+  if (p.requires_validation) items.push({ key: 'validation' });
   return items;
+}
+
+/** Textos da prévia (`serviceTypes.serviceType.form.preview`), no idioma da pessoa. */
+export interface AppointmentPreviewTexts {
+  items: Record<Exclude<AppointmentPreviewKey, 'photos' | 'text'>, string>;
+  photos: string;
+  textRange: string;
+  textMin: string;
+  textMax: string;
+}
+
+/**
+ * Rótulo de um item da prévia. Usado no cadastro do Tipo de serviço ("Como fica o Apontamento") e no próprio
+ * Apontamento (o que o tipo pede), para os dois dizerem a mesma coisa (07/12/2026).
+ */
+export function appointmentPreviewLabel(item: AppointmentPreviewItem, texts: AppointmentPreviewTexts): string {
+  switch (item.key) {
+    case 'photos':
+      return texts.photos.replace('{count}', String(item.count ?? 0));
+    case 'text': {
+      const min = item.min ?? 0;
+      const max = item.max ?? 0;
+      if (min > 0 && max > 0) return texts.textRange.replace('{min}', String(min)).replace('{max}', String(max));
+      return min > 0 ? texts.textMin.replace('{min}', String(min)) : texts.textMax.replace('{max}', String(max));
+    }
+    default:
+      return texts.items[item.key];
+  }
 }
 
 /**

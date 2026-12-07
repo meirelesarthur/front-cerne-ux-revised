@@ -49,6 +49,8 @@ import type {
   UseFormWatch,
 } from 'react-hook-form';
 
+import { type AppropriationLayout, DEFAULT_APPROPRIATION_LAYOUT } from './appropriationServiceTypeLayout';
+
 export interface AppropriationHeaderFieldsProps {
   control: Control<AppropriationFormType>;
   errors: FieldErrors<AppropriationFormType>;
@@ -78,6 +80,11 @@ export interface AppropriationHeaderFieldsProps {
    *  mostra esse campo. */
   showCode?: boolean;
   code?: string | null;
+  /** PROTÓTIPO (07/12/2026; não portar): como o Apontamento fica pelo Tipo de serviço escolhido
+   *  (`useAppropriationLayout`). Ausente = como sempre foi (tudo à vista, nada obrigatório por tipo). */
+  layout?: AppropriationLayout;
+  /** "Este tipo de serviço pede: …", na ajuda do campo Tipo de serviço. */
+  serviceTypeAsks?: string;
 }
 
 export function AppropriationHeaderFields({
@@ -93,6 +100,8 @@ export function AppropriationHeaderFields({
   listAreasForActiveFarm,
   showCode = false,
   code,
+  layout = DEFAULT_APPROPRIATION_LAYOUT,
+  serviceTypeAsks,
 }: AppropriationHeaderFieldsProps) {
   const { languageGB } = useLanguage();
   const formText = languageGB.appropriations.appropriation.form;
@@ -173,6 +182,7 @@ export function AppropriationHeaderFields({
               name={field.name}
               label={formText.fields.operation}
               placeholder={formText.placeholders.operation}
+              tooltip={serviceTypeAsks || undefined}
               service={listServiceTypes}
               // Tipo de serviço (ex-Operação, esteira 115 de 25-26/11/2026): a API
               // filtra os Serviços pelo `service_type_uuid` (uuid), sem o antigo
@@ -243,6 +253,7 @@ export function AppropriationHeaderFields({
               name={field.name}
               label={formText.fields.cultivation}
               placeholder={formText.placeholders.cultivation}
+              isRequired={layout.fields.cultivation.required}
               value={field.value ?? null}
               onChange={(option) => field.onChange(option ?? null)}
               isDisabled={!canSave || isLoading}
@@ -260,6 +271,7 @@ export function AppropriationHeaderFields({
               name={field.name}
               label={formText.fields.harvest}
               placeholder={formText.placeholders.harvest}
+              isRequired={layout.fields.harvest.required}
               service={listHarvests}
               mapOptions={(item: Harvest) => ({ label: item.description, value: item.uuid })}
               findParams={(search: string | { search: string }) => ({
@@ -274,6 +286,8 @@ export function AppropriationHeaderFields({
           )}
         />
 
+        {/* PROTÓTIPO: sem "Exige área utilizada" no Tipo de serviço, o campo some (02/12/2026). */}
+        {layout.fields.usedArea.show && (
         <Controller
           name="used_area"
           control={control}
@@ -281,6 +295,7 @@ export function AppropriationHeaderFields({
             <NumberInput
               name={field.name}
               label={formText.fields.usedArea}
+              isRequired={layout.fields.usedArea.required}
               allowDot
               decimalPlaces={2}
               value={field.value ?? null}
@@ -290,6 +305,7 @@ export function AppropriationHeaderFields({
             />
           )}
         />
+        )}
 
         <InputReadOnly
           label={formText.fields.responsible}

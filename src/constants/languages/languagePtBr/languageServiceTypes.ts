@@ -94,6 +94,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
         requiresSignature: 'Exige assinatura do responsável',
         notifyOnFinish: 'Avisar ao concluir',
         generatesExecution: 'Gera execução',
+        requiresValidation: 'Exige validação',
       },
       hints: {
         requiresHarvest: 'A safra passa a ser obrigatória no Apontamento (serviços de lavoura).',
@@ -110,6 +111,8 @@ export const languageServiceTypes: ModuleServiceTypes = {
         // 02/12/2026 (alta fidelidade): ~~"Veja o texto abaixo" + as frases "Sim: …" / "Não: …" na tela~~.
         generatesExecution:
           'Ligado, o serviço deste tipo comprado por Ordem de compra gera a execução (Apontamento) ao ser recebido. Desligado, a ordem só registra a compra e o custo.',
+        requiresValidation:
+          'O Apontamento feito no aplicativo chega como "Executado" e só vale depois que alguém do escritório valida. Na validação é possível pedir correção ou recusar. O que é lançado no web segue como hoje.',
       },
       preview: {
         intro: 'Com estes parâmetros, o Apontamento deste tipo pede:',
@@ -126,6 +129,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
           occurrence: 'Ocorrência com diagnóstico',
           signature: 'Assinatura do responsável (no aplicativo)',
           notify: 'Aviso ao concluir',
+          validation: 'Validação no escritório do que vem do aplicativo',
         },
         photos: 'Fotos: no mínimo {count}',
         textRange: 'Descrição com {min} a {max} caracteres',

@@ -1,6 +1,6 @@
 # Tipos de serviço e Serviços (cadastros)
 
-Atualizado em 02/12/2026 · Status: protótipo (não portar) + Apontamento real (portar)
+Atualizado em 07/12/2026 · Status: protótipo (não portar) + Apontamento real (portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (decisões
 de 24 e 26/11 e mapa de impacto), [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (Apontamento,
@@ -47,6 +47,15 @@ Web × App), [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-1
   fala em 16; no protótipo, sem o Uso, são 14 parâmetros do Apontamento mais o "Gera execução"). Isso
   **substitui o item 4 da DEC-003** ("os parâmetros ficam no Serviço", 24/11). Esses campos são **proposta para a
   API**: o oficial ainda não os tem.
+
+**Decisão de 07/12/2026 (D5, pela recomendação do Atlas, aceita pelo dono)**
+
+- **07/12 — Parâmetro novo "Exige validação"** (`requires_validation`, padrão desligado; proposta para a API), na
+  seção "Execução", ao lado do "Gera execução" (que fala da compra e **não** foi reaproveitado). Ligado, o Apontamento
+  feito no app chega como **Executado** e só vale depois que o escritório valida (pode pedir correção ou recusar); o
+  lançado no web segue como hoje. Entra na prévia como "Validação no escritório do que vem do aplicativo". Regras do
+  Apontamento em [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (D1–D8). No simulador, ligado em
+  Pulverização, Tratos Culturais, Colheita Mecanizada e Identificação Animal.
 
 **Alinhamento com o oficial (02/12)**
 
@@ -153,6 +162,15 @@ API grava. `serviceTypeParams.ts` perdeu `use`, `fieldAppliesToUse` e `normalize
   (`/cadastros-base/despesas-de-servico` com o protótipo; `/cadastros-base/servicos` sem). Ao portar, use só o
   caminho do oficial.
 
+### "Exige validação" (07/12, protótipo, não portar)
+
+- `serviceTypeParams.ts`: `requires_validation` em `ServiceTypeParams` e `DEFAULT_SERVICE_TYPE_PARAMS` (false); item
+  `validation` em `appointmentPreview` (por último). Teste em `serviceTypeParams.test.ts`.
+- `CreateOrUpdateTipoServico.tsx`: interruptor `ToggleRow` com dica na seção "Execução", ao lado do "Gera execução".
+- Textos nos 3 idiomas e no tipo (`languageServiceTypes.ts`, `module-service-types`): rótulo, dica e item da prévia.
+- Simulador (`serviceTypesDemo.ts`): o parâmetro entra no recurso e no POST/PUT pelas mesmas chaves dos demais;
+  `demoServiceWithType` devolve também `requires_validation`.
+
 ### Apontamento (código real, portar)
 
 - `AppropriationHeaderFields.tsx`, `CreateOrUpdateAppropriation.tsx`, `FinishAppropriation.tsx`,
@@ -187,6 +205,8 @@ Subir o front em modo demonstração (`VITE_DEMO_MODE=true` ou `VITE_DEV_MOCKS=t
 4. Editar "Pulverização": "Serviços deste tipo" mostra 3 serviços (aplicação de herbicida, fungicida e inseticida).
 5. Excluir "Pulverização": aparece "Não é possível excluir" com a contagem. Excluir "Irrigação": pede confirmação e
    exclui.
+6. Editar "Pulverização": na seção "Execução", "Exige validação" ligado (a dica explica o efeito); a prévia termina
+   com "Validação no escritório do que vem do aplicativo". Em "Irrigação" fica desligado.
 
 **Serviços**
 
@@ -214,6 +234,7 @@ src/pages/Operacional/Appropriations src/config`.
 
 ## A fazer
 
+- [ ] **Backend:** `requires_validation` ("Exige validação", D5 de 07/12) junto dos demais parâmetros.
 - [ ] **Backend:** parâmetros do Apontamento e "Gera execução" em `service_types` (ou `service_type_settings` 1:1),
   devolvidos nas opções e na sincronização do app (`AppropriationsPullResource`); `services_count` (ou lista) no
   recurso do Tipo, se a tela mantiver a coluna. Hoje só existem no simulador.
@@ -256,3 +277,4 @@ src/pages/Operacional/Appropriations src/config`.
 | 02/12/2026 | (este commit) | Decisões do dono de 02/12 (Operação agrícola fora do menu e da rota; 1:N; Uso fora; Valor/Hectare e Tipo de custo no Serviço; parâmetros no Tipo substituem o item 4 da DEC-003) e alinhamento com o oficial (caminhos, `service-types_*`/`services_*`, limites, exclusão bloqueada, contrato do simulador, "Despesas de Serviço"); Apontamento enviando e lendo `service_type_uuid`/`service_uuid` |
 | 02/12/2026 | (commit da leva fiscal) | Decisão do dono (D-21, uma fonte só): o Serviço perde o Tipo de custo e ganha "Categoria financeira padrão" (obrigatória) com a classificação herdada só leitura; filtro por classificação; `type` do payload derivado da categoria (Custeio → 1, Investimento → 2), proposta de `services.type` só leitura; "À Definir" vira "não classificado" (dado antigo) |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
+| 07/12/2026 | (este commit) | Parâmetro "Exige validação" (D5): interruptor com dica na seção Execução, item na prévia, 3 idiomas, simulador |

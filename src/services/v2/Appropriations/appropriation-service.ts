@@ -443,6 +443,35 @@ async function revertAppropriationStatus(uuid: string, observation: string) {
 }
 
 // -----------------------------------------------------------------------------
+// PROTÓTIPO / PROPOSTA PARA A API (07/12/2026, decisões do dono D1–D8; não portar enquanto a API não tiver as
+// rotas). Validação, no escritório, do apontamento executado no app (situação `E`). Hoje só o simulador atende
+// (`mocks/dev-api/handlers/appropriationsDemo.ts`). Permissão proposta: `appropriations_validate`. Situação
+// inválida responde 422.
+//   PATCH /appropriations/{uuid}/validate            → `grade` (1..5, opcional), `comment` (opcional) → F;
+//                                                      a baixa de estoque passa a acontecer aqui (D3)
+//   PATCH /appropriations/{uuid}/request-correction  → `reason` obrigatório, `items` (opcional) → C (volta ao app)
+//   PATCH /appropriations/{uuid}/reject              → `reason` obrigatório → R (sem efeito no estoque)
+// -----------------------------------------------------------------------------
+
+async function validateAppropriation(uuid: string, body: { grade: number | null; comment: string | null }) {
+  const { data } = await api.V2.patch<Response<AppropriationDetail>>(`/appropriations/${uuid}/validate`, body);
+  return data;
+}
+
+async function requestAppropriationCorrection(uuid: string, body: { reason: string; items: string[] }) {
+  const { data } = await api.V2.patch<Response<AppropriationDetail>>(
+    `/appropriations/${uuid}/request-correction`,
+    body
+  );
+  return data;
+}
+
+async function rejectAppropriation(uuid: string, body: { reason: string }) {
+  const { data } = await api.V2.patch<Response<AppropriationDetail>>(`/appropriations/${uuid}/reject`, body);
+  return data;
+}
+
+// -----------------------------------------------------------------------------
 // Consumidos pela Tarefa 46 (tela de relatório) — `GET
 // /appropriation-equipments-report` binário síncrono, `responseType: 'blob'`,
 // mirror EXATO `downloadEvolutionsReportPdf`/`Xlsx`
@@ -485,6 +514,9 @@ export {
   finishAppropriation,
   getAppropriation,
   listAppropriations,
+  rejectAppropriation,
+  requestAppropriationCorrection,
   revertAppropriationStatus,
   updateAppropriation,
+  validateAppropriation,
 };

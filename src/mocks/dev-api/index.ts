@@ -19,6 +19,7 @@ import { DEMO_MODE } from '@/config/demoMode';
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
+import { appropriationsDemoRoutes } from './handlers/appropriationsDemo';
 import { changeLogDemoRoutes } from './handlers/changeLogDemo';
 import { chartOfAccountsDemoRoutes } from './handlers/chartOfAccountsDemo';
 import { farmRoutes } from './handlers/farms';
@@ -104,6 +105,9 @@ const routes: MockRoute[] = [
   // `GET /service-types` e `GET /services` (caminhos oficiais desde 25-26/11) para o Apontamento, com os
   // mesmos dados de demonstração; o mock sintético ainda não conhece esses caminhos (02/12).
   ...serviceTypesApiReadRoutes,
+  // Apontamentos de demonstração, um por Tipo de serviço (07/12/2026; não portar): o Apontamento muda conforme os
+  // parâmetros do tipo. Antes do mock sintético, que segue atendendo criar e editar.
+  ...(PURCHASE_ORDER_PROTOTYPE ? appropriationsDemoRoutes : []),
   // Protótipo fiscal (onda F5, 03/12/2026): Operação completa (grupos de intenção, tributação por UF, CFOP por
   // destino, parecidas, pacote padrão). Antes das rotas de Operações: a primeira rota que casa vence, e a criação
   // passa a recusar o modelo indisponível e o nome repetido.

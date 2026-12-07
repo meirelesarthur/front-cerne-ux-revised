@@ -29,6 +29,8 @@ export interface ServiceTypeParamLabels {
   requiresSignature: string;
   notifyOnFinish: string;
   generatesExecution: string;
+  /** "Exige validação" (07/12/2026, D5): o apontamento que vem do app passa pela validação no escritório. */
+  requiresValidation: string;
 }
 
 /**
@@ -122,6 +124,7 @@ export interface ModuleServiceTypes {
           occurrence: string;
           signature: string;
           notify: string;
+          validation: string;
         };
         photos: string;
         textRange: string;

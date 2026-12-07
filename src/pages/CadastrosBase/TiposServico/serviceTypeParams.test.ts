@@ -85,6 +85,17 @@ describe('prévia "Como fica o Apontamento"', () => {
     expect(appointmentPreview(base({ generates_execution: false }))).toEqual([]);
   });
 
+  it('"Exige validação" é parâmetro próprio, desligado por padrão, e entra por último na prévia (07/12/2026)', () => {
+    expect(DEFAULT_SERVICE_TYPE_PARAMS.requires_validation).toBe(false);
+    expect(appointmentPreview(base({ requires_validation: true }))).toEqual([{ key: 'validation' }]);
+    expect(appointmentPreview(base({ notify_on_finish: true, requires_validation: true })).map((i) => i.key)).toEqual([
+      'notify',
+      'validation',
+    ]);
+    // Não é o "Gera execução": desligar este não liga a validação.
+    expect(appointmentPreview(base({ generates_execution: false, requires_validation: false }))).toEqual([]);
+  });
+
   it('texto só com máximo também aparece', () => {
     expect(appointmentPreview(base({ text_max: 100 }))).toEqual([{ key: 'text', min: 0, max: 100 }]);
   });
