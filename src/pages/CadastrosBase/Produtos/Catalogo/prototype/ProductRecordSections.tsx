@@ -57,7 +57,8 @@ export const newRowKey = (prefix: string) => {
   return `${prefix}-${Date.now().toString(36)}-${keySeq}`;
 };
 
-const pick = (options: Option<string>[], value: string | null | undefined) => options.find((o) => o.value === value) ?? null;
+const pick = (options: Option<string>[], value: string | null | undefined) =>
+  options.find((o) => o.value === value) ?? null;
 
 function useRecordText() {
   const { languageGB } = useLanguage();
@@ -69,9 +70,25 @@ const unitOptions = (options: ProductRecordOptions | undefined): Option<string>[
 
 // ---- Geral -------------------------------------------------------------------------------------------------------
 
-export function GeneralSection({ data, onChange, errors, options, readOnly }: RecordSectionProps) {
+export interface GeneralSectionProps extends RecordSectionProps {
+  /** Sem a aba Unidades e embalagens (serviço, PR-12): a unidade de medida fica aqui. */
+  unitInGeneral?: boolean;
+}
+
+export function GeneralSection({
+  data,
+  onChange,
+  errors,
+  options,
+  readOnly,
+  unitInGeneral = false,
+}: GeneralSectionProps) {
   const text = useRecordText();
-  const groups: Option<string>[] = (options?.groups ?? []).map((g) => ({ value: g.uuid, label: g.description }));
+  const units = unitOptions(options);
+  const groups: Option<string>[] = (options?.groups ?? []).map((g) => ({
+    value: g.uuid,
+    label: g.description,
+  }));
   const categories: Option<string>[] = (options?.categories ?? [])
     .filter((c) => c.group_uuid === data.group_uuid)
     .map((c) => ({ value: c.uuid, label: c.name }));
@@ -118,7 +135,9 @@ export function GeneralSection({ data, onChange, errors, options, readOnly }: Re
             options={groups}
             value={pick(groups, data.group_uuid)}
             // Trocar o grupo limpa a categoria (as categorias são de cada grupo).
-            onChange={(option: Option<string> | null) => onChange({ ...data, group_uuid: option?.value ?? null, category_uuid: null })}
+            onChange={(option: Option<string> | null) =>
+              onChange({ ...data, group_uuid: option?.value ?? null, category_uuid: null })
+            }
             error={errors.group_uuid}
             isRequired
             isDisabled={readOnly}
@@ -134,6 +153,19 @@ export function GeneralSection({ data, onChange, errors, options, readOnly }: Re
             error={errors.category_uuid}
             isDisabled={readOnly || !data.group_uuid}
           />
+          {unitInGeneral && (
+            <Select
+              name="stock_unit"
+              label={F.unit}
+              placeholder={text.selectPlaceholder}
+              options={units}
+              value={pick(units, data.stock_unit)}
+              onChange={(option: Option<string> | null) => onChange({ ...data, stock_unit: option?.value ?? null })}
+              error={errors.stock_unit}
+              isRequired
+              isDisabled={readOnly}
+            />
+          )}
         </SimpleGrid>
       </FormSection>
     </Stack>
@@ -164,23 +196,51 @@ const EMPTY_PACKAGING = (): ProductPackaging => ({
 
 const formatQty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 
-export function UnitsSection({ data, onChange, errors, options, readOnly, entries, entriesLoading, groupTaxation, groupName }: UnitsSectionProps) {
+export function UnitsSection({
+  data,
+  onChange,
+  errors,
+  options,
+  readOnly,
+  entries,
+  entriesLoading,
+  groupTaxation,
+  groupName,
+}: UnitsSectionProps) {
   const text = useRecordText();
   const F = text.units.fields;
   const units = unitOptions(options);
-  const uses: Option<string>[] = (['purchase', 'sale', 'both'] as PackagingUse[]).map((value) => ({ value, label: text.units.uses[value] }));
-  const conversions: Option<string>[] = (['multiply', 'divide'] as ConversionKind[]).map((value) => ({ value, label: text.units.conversions[value] }));
-  const gtinModes: Option<string>[] = (['gtin', 'none'] as GtinMode[]).map((value) => ({ value, label: text.units.gtinModes[value] }));
+  const uses: Option<string>[] = (['purchase', 'sale', 'both'] as PackagingUse[]).map((value) => ({
+    value,
+    label: text.units.uses[value],
+  }));
+  const conversions: Option<string>[] = (['multiply', 'divide'] as ConversionKind[]).map((value) => ({
+    value,
+    label: text.units.conversions[value],
+  }));
+  const gtinModes: Option<string>[] = (['gtin', 'none'] as GtinMode[]).map((value) => ({
+    value,
+    label: text.units.gtinModes[value],
+  }));
 
   // Unidade tributável: da tributação padrão do grupo quando o produto não define (D-51).
   const groupTaxUnit = groupTaxation?.tax_unit ?? null;
   const taxUnit = data.fiscal.tax_unit ?? groupTaxUnit;
-  const fromGroup = valueFromGroup('tax_unit', data.fiscal, { product_type: null, taxation: groupTaxation });
+  const fromGroup = valueFromGroup('tax_unit', data.fiscal, {
+    product_type: null,
+    taxation: groupTaxation,
+  });
   const setTaxUnit = (code: string | null) =>
-    onChange({ ...data, fiscal: { ...data.fiscal, tax_unit: code && code === groupTaxUnit ? null : code } });
+    onChange({
+      ...data,
+      fiscal: { ...data.fiscal, tax_unit: code && code === groupTaxUnit ? null : code },
+    });
 
   const setPackaging = (index: number, patch: Partial<ProductPackaging>) =>
-    onChange({ ...data, packagings: data.packagings.map((p, i) => (i === index ? { ...p, ...patch } : p)) });
+    onChange({
+      ...data,
+      packagings: data.packagings.map((p, i) => (i === index ? { ...p, ...patch } : p)),
+    });
 
   const stockName = options?.units.find((u) => u.code === data.stock_unit)?.code ?? '';
 
@@ -222,7 +282,13 @@ export function UnitsSection({ data, onChange, errors, options, readOnly, entrie
                   <>
                     <ValueOrigin origin="product" />
                     {!readOnly && (
-                      <Button title={text.actions.useGroup} variant="ghost" size="sm" type="button" onClick={() => setTaxUnit(null)} />
+                      <Button
+                        title={text.actions.useGroup}
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        onClick={() => setTaxUnit(null)}
+                      />
                     )}
                   </>
                 )}
@@ -247,7 +313,13 @@ export function UnitsSection({ data, onChange, errors, options, readOnly, entrie
             const at = `packagings.${index}`;
             const qty = packagingInStockUnit(packaging);
             return (
-              <Stack gap={3} pb={2} borderBottomWidth="1px" borderColor="semanticNeutral.200" data-testid={`packaging-${index}`}>
+              <Stack
+                gap={3}
+                pb={2}
+                borderBottomWidth="1px"
+                borderColor="semanticNeutral.200"
+                data-testid={`packaging-${index}`}
+              >
                 <SimpleGrid columns={{ base: 1, md: 4 }} gap={4}>
                   <Select
                     name={`${at}.unit`}
@@ -265,7 +337,9 @@ export function UnitsSection({ data, onChange, errors, options, readOnly, entrie
                     label={F.use}
                     options={uses}
                     value={pick(uses, packaging.use)}
-                    onChange={(option: Option<string> | null) => setPackaging(index, { use: (option?.value as PackagingUse) ?? 'purchase' })}
+                    onChange={(option: Option<string> | null) =>
+                      setPackaging(index, { use: (option?.value as PackagingUse) ?? 'purchase' })
+                    }
                     noClearable
                     isDisabled={readOnly}
                   />
@@ -275,7 +349,9 @@ export function UnitsSection({ data, onChange, errors, options, readOnly, entrie
                     options={conversions}
                     value={pick(conversions, packaging.conversion)}
                     onChange={(option: Option<string> | null) =>
-                      setPackaging(index, { conversion: (option?.value as ConversionKind) ?? 'multiply' })
+                      setPackaging(index, {
+                        conversion: (option?.value as ConversionKind) ?? 'multiply',
+                      })
                     }
                     noClearable
                     isDisabled={readOnly}
@@ -290,7 +366,10 @@ export function UnitsSection({ data, onChange, errors, options, readOnly, entrie
                     error={errors[`${at}.factor`]}
                     helperText={
                       qty && packaging.unit && !errors[`${at}.factor`]
-                        ? text.units.equivalence.replace('{unit}', packaging.unit).replace('{qty}', formatQty(qty)).replace('{stock}', stockName)
+                        ? text.units.equivalence
+                            .replace('{unit}', packaging.unit)
+                            .replace('{qty}', formatQty(qty))
+                            .replace('{stock}', stockName)
                         : undefined
                     }
                     isRequired
@@ -324,7 +403,10 @@ export function UnitsSection({ data, onChange, errors, options, readOnly, entrie
                     options={gtinModes}
                     value={pick(gtinModes, packaging.gtin_mode)}
                     onChange={(option: Option<string> | null) =>
-                      setPackaging(index, { gtin_mode: (option?.value as GtinMode) ?? null, gtin: option?.value === 'gtin' ? packaging.gtin : null })
+                      setPackaging(index, {
+                        gtin_mode: (option?.value as GtinMode) ?? null,
+                        gtin: option?.value === 'gtin' ? packaging.gtin : null,
+                      })
                     }
                     error={errors[`${at}.gtin_mode`]}
                     isRequired
@@ -363,19 +445,41 @@ export function UnitsSection({ data, onChange, errors, options, readOnly, entrie
 
 export interface StockSectionProps extends RecordSectionProps {
   agroKind: ProductAgroKind | null;
+  /** Imobilizado não rastreia lote, validade nem fabricação (PR-12): a aba fica só com o estoque por fazenda. */
+  tracking?: boolean;
 }
 
-const EMPTY_FARM = (): ProductFarmStock => ({ key: newRowKey('fm'), farm_uuid: null, min_stock: null, warehouse_uuid: null, cost_center_uuid: null });
+const EMPTY_FARM = (): ProductFarmStock => ({
+  key: newRowKey('fm'),
+  farm_uuid: null,
+  min_stock: null,
+  warehouse_uuid: null,
+  cost_center_uuid: null,
+});
 
-export function StockSection({ data, onChange, errors, options, readOnly, agroKind }: StockSectionProps) {
+export function StockSection({
+  data,
+  onChange,
+  errors,
+  options,
+  readOnly,
+  agroKind,
+  tracking = true,
+}: StockSectionProps) {
   const text = useRecordText();
   const F = text.stock.fields;
   const stock = data.stock;
   const setStock = (patch: Partial<ProductRecordData['stock']>) => onChange({ ...data, stock: { ...stock, ...patch } });
   const setFarm = (index: number, patch: Partial<ProductFarmStock>) =>
     setStock({ farms: stock.farms.map((f, i) => (i === index ? { ...f, ...patch } : f)) });
-  const farms: Option<string>[] = (options?.farms ?? []).map((f) => ({ value: f.uuid, label: f.name }));
-  const categories: Option<string>[] = (options?.financial_categories ?? []).map((c) => ({ value: c.uuid, label: c.name }));
+  const farms: Option<string>[] = (options?.farms ?? []).map((f) => ({
+    value: f.uuid,
+    label: f.name,
+  }));
+  const categories: Option<string>[] = (options?.financial_categories ?? []).map((c) => ({
+    value: c.uuid,
+    label: c.name,
+  }));
   const seed = agroKind === 'semente';
 
   return (
@@ -390,29 +494,46 @@ export function StockSection({ data, onChange, errors, options, readOnly, agroKi
         />
       </FormSection>
 
-      <FormSection title={text.stock.sections.tracking} hint={text.stock.hints.tracking}>
-        <SimpleGrid columns={{ base: 1, md: 2 }} gap={2}>
-          <ToggleRow label={F.lot} checked={stock.requires_lot} onChange={(v) => setStock({ requires_lot: v })} disabled={readOnly} />
-          <ToggleRow label={F.expiry} checked={stock.requires_expiry} onChange={(v) => setStock({ requires_expiry: v })} disabled={readOnly} />
-          <ToggleRow
-            label={F.manufacture}
-            checked={stock.requires_manufacture_date}
-            onChange={(v) => setStock({ requires_manufacture_date: v })}
-            disabled={readOnly}
-          />
-          {seed && (
-            <>
-              <ToggleRow
-                label={F.germination}
-                checked={stock.requires_germination}
-                onChange={(v) => setStock({ requires_germination: v })}
-                disabled={readOnly}
-              />
-              <ToggleRow label={F.purity} checked={stock.requires_purity} onChange={(v) => setStock({ requires_purity: v })} disabled={readOnly} />
-            </>
-          )}
-        </SimpleGrid>
-      </FormSection>
+      {tracking && (
+        <FormSection title={text.stock.sections.tracking} hint={text.stock.hints.tracking}>
+          <SimpleGrid columns={{ base: 1, md: 2 }} gap={2}>
+            <ToggleRow
+              label={F.lot}
+              checked={stock.requires_lot}
+              onChange={(v) => setStock({ requires_lot: v })}
+              disabled={readOnly}
+            />
+            <ToggleRow
+              label={F.expiry}
+              checked={stock.requires_expiry}
+              onChange={(v) => setStock({ requires_expiry: v })}
+              disabled={readOnly}
+            />
+            <ToggleRow
+              label={F.manufacture}
+              checked={stock.requires_manufacture_date}
+              onChange={(v) => setStock({ requires_manufacture_date: v })}
+              disabled={readOnly}
+            />
+            {seed && (
+              <>
+                <ToggleRow
+                  label={F.germination}
+                  checked={stock.requires_germination}
+                  onChange={(v) => setStock({ requires_germination: v })}
+                  disabled={readOnly}
+                />
+                <ToggleRow
+                  label={F.purity}
+                  checked={stock.requires_purity}
+                  onChange={(v) => setStock({ requires_purity: v })}
+                  disabled={readOnly}
+                />
+              </>
+            )}
+          </SimpleGrid>
+        </FormSection>
+      )}
 
       <FormSection title={text.stock.sections.farms} hint={text.stock.hints.farms}>
         {stock.controls_stock ? (
@@ -444,7 +565,11 @@ export function StockSection({ data, onChange, errors, options, readOnly, agroKi
                     value={pick(farms, row.farm_uuid)}
                     // Trocar a fazenda limpa o armazém e o centro de custo (são de cada fazenda).
                     onChange={(option: Option<string> | null) =>
-                      setFarm(index, { farm_uuid: option?.value ?? null, warehouse_uuid: null, cost_center_uuid: null })
+                      setFarm(index, {
+                        farm_uuid: option?.value ?? null,
+                        warehouse_uuid: null,
+                        cost_center_uuid: null,
+                      })
                     }
                     error={errors[`${at}.farm_uuid`]}
                     isRequired
@@ -466,7 +591,9 @@ export function StockSection({ data, onChange, errors, options, readOnly, agroKi
                     placeholder={text.selectPlaceholder}
                     options={warehouses}
                     value={pick(warehouses, row.warehouse_uuid)}
-                    onChange={(option: Option<string> | null) => setFarm(index, { warehouse_uuid: option?.value ?? null })}
+                    onChange={(option: Option<string> | null) =>
+                      setFarm(index, { warehouse_uuid: option?.value ?? null })
+                    }
                     error={errors[`${at}.warehouse_uuid`]}
                     isDisabled={readOnly || !row.farm_uuid}
                   />
@@ -476,7 +603,9 @@ export function StockSection({ data, onChange, errors, options, readOnly, agroKi
                     placeholder={text.selectPlaceholder}
                     options={centers}
                     value={pick(centers, row.cost_center_uuid)}
-                    onChange={(option: Option<string> | null) => setFarm(index, { cost_center_uuid: option?.value ?? null })}
+                    onChange={(option: Option<string> | null) =>
+                      setFarm(index, { cost_center_uuid: option?.value ?? null })
+                    }
                     error={errors[`${at}.cost_center_uuid`]}
                     isDisabled={readOnly || !row.farm_uuid}
                   />
@@ -524,14 +653,29 @@ const EMPTY_LINK = (isDefault: boolean): ProductSupplierLink => ({
 export function SuppliersSection({ data, onChange, errors, options, readOnly }: RecordSectionProps) {
   const text = useRecordText();
   const F = text.suppliers.fields;
-  const suppliers: Option<string>[] = (options?.suppliers ?? []).map((s) => ({ value: s.uuid, label: s.name }));
+  const suppliers: Option<string>[] = (options?.suppliers ?? []).map((s) => ({
+    value: s.uuid,
+    label: s.name,
+  }));
   const units = unitOptions(options);
-  const conversions: Option<string>[] = (['multiply', 'divide'] as ConversionKind[]).map((value) => ({ value, label: text.units.conversions[value] }));
+  const conversions: Option<string>[] = (['multiply', 'divide'] as ConversionKind[]).map((value) => ({
+    value,
+    label: text.units.conversions[value],
+  }));
   const setLink = (index: number, patch: Partial<ProductSupplierLink>) =>
-    onChange({ ...data, suppliers: data.suppliers.map((s, i) => (i === index ? { ...s, ...patch } : s)) });
+    onChange({
+      ...data,
+      suppliers: data.suppliers.map((s, i) => (i === index ? { ...s, ...patch } : s)),
+    });
   /** Um só fornecedor padrão: marcar um desmarca os outros. */
   const makeDefault = (index: number, checked: boolean) =>
-    onChange({ ...data, suppliers: data.suppliers.map((s, i) => ({ ...s, is_default: i === index ? checked : checked ? false : s.is_default })) });
+    onChange({
+      ...data,
+      suppliers: data.suppliers.map((s, i) => ({
+        ...s,
+        is_default: i === index ? checked : checked ? false : s.is_default,
+      })),
+    });
 
   return (
     <Stack gap={3}>
@@ -547,18 +691,30 @@ export function SuppliersSection({ data, onChange, errors, options, readOnly }: 
         addLabel={text.suppliers.addSupplier}
         emptyText={text.suppliers.emptySuppliers}
         disabled={readOnly}
-        onAdd={() => onChange({ ...data, suppliers: [...data.suppliers, EMPTY_LINK(data.suppliers.length === 0)] })}
+        onAdd={() =>
+          onChange({
+            ...data,
+            suppliers: [...data.suppliers, EMPTY_LINK(data.suppliers.length === 0)],
+          })
+        }
         onRemove={(index) => {
           const remaining = data.suppliers.filter((_, i) => i !== index);
           // Saiu o padrão: o primeiro que sobrou passa a ser o padrão.
-          if (data.suppliers[index].is_default && remaining.length > 0) remaining[0] = { ...remaining[0], is_default: true };
+          if (data.suppliers[index].is_default && remaining.length > 0)
+            remaining[0] = { ...remaining[0], is_default: true };
           onChange({ ...data, suppliers: remaining });
         }}
         renderRow={(index) => {
           const link = data.suppliers[index];
           const at = `suppliers.${index}`;
           return (
-            <Stack gap={3} pb={2} borderBottomWidth="1px" borderColor="semanticNeutral.200" data-testid={`supplier-${index}`}>
+            <Stack
+              gap={3}
+              pb={2}
+              borderBottomWidth="1px"
+              borderColor="semanticNeutral.200"
+              data-testid={`supplier-${index}`}
+            >
               <SimpleGrid columns={{ base: 1, md: 5 }} gap={4}>
                 <Select
                   name={`${at}.supplier_uuid`}
@@ -597,7 +753,9 @@ export function SuppliersSection({ data, onChange, errors, options, readOnly }: 
                   label={F.conversion}
                   options={conversions}
                   value={pick(conversions, link.conversion)}
-                  onChange={(option: Option<string> | null) => setLink(index, { conversion: (option?.value as ConversionKind) ?? 'multiply' })}
+                  onChange={(option: Option<string> | null) =>
+                    setLink(index, { conversion: (option?.value as ConversionKind) ?? 'multiply' })
+                  }
                   noClearable
                   isDisabled={readOnly}
                 />
@@ -634,19 +792,39 @@ export interface AgronomicSectionProps extends RecordSectionProps {
   agroKind: ProductAgroKind;
 }
 
-const EMPTY_INGREDIENT = (): ActiveIngredient => ({ key: newRowKey('ia'), ingredient_uuid: null, concentration: null, unit: null });
+const EMPTY_INGREDIENT = (): ActiveIngredient => ({
+  key: newRowKey('ia'),
+  ingredient_uuid: null,
+  concentration: null,
+  unit: null,
+});
 
 export function AgronomicSection({ data, onChange, errors, options, readOnly, agroKind }: AgronomicSectionProps) {
   const text = useRecordText();
   const F = text.agronomic.fields;
   const agro = data.agronomic;
-  const setAgro = (patch: Partial<ProductRecordData['agronomic']>) => onChange({ ...data, agronomic: { ...agro, ...patch } });
+  const setAgro = (patch: Partial<ProductRecordData['agronomic']>) =>
+    onChange({ ...data, agronomic: { ...agro, ...patch } });
   const setIngredient = (index: number, patch: Partial<ActiveIngredient>) =>
-    setAgro({ active_ingredients: agro.active_ingredients.map((i, n) => (n === index ? { ...i, ...patch } : i)) });
-  const ingredients: Option<string>[] = (options?.ingredients ?? []).map((i) => ({ value: i.uuid, label: i.name }));
-  const concentrationUnits: Option<string>[] = (options?.concentration_units ?? []).map((u) => ({ value: u.code, label: u.name }));
-  const classes: Option<string>[] = (options?.toxicological_classes ?? []).map((c) => ({ value: c.code, label: c.name }));
-  const cultivars: Option<string>[] = (options?.cultivars ?? []).map((c) => ({ value: c.uuid, label: `${c.name} · ${c.crop}` }));
+    setAgro({
+      active_ingredients: agro.active_ingredients.map((i, n) => (n === index ? { ...i, ...patch } : i)),
+    });
+  const ingredients: Option<string>[] = (options?.ingredients ?? []).map((i) => ({
+    value: i.uuid,
+    label: i.name,
+  }));
+  const concentrationUnits: Option<string>[] = (options?.concentration_units ?? []).map((u) => ({
+    value: u.code,
+    label: u.name,
+  }));
+  const classes: Option<string>[] = (options?.toxicological_classes ?? []).map((c) => ({
+    value: c.code,
+    label: c.name,
+  }));
+  const cultivars: Option<string>[] = (options?.cultivars ?? []).map((c) => ({
+    value: c.uuid,
+    label: `${c.name} · ${c.crop}`,
+  }));
   const defensivo = agroKind === 'defensivo';
 
   return (
@@ -669,7 +847,10 @@ export function AgronomicSection({ data, onChange, errors, options, readOnly, ag
         </FormSection>
       )}
 
-      <FormSection title={text.agronomic.sections.ingredients} hint={agroKind === 'fertilizante' ? text.agronomic.hints.ingredients : undefined}>
+      <FormSection
+        title={text.agronomic.sections.ingredients}
+        hint={agroKind === 'fertilizante' ? text.agronomic.hints.ingredients : undefined}
+      >
         <Stack gap={2}>
           {errors['agronomic.active_ingredients'] && (
             <Text fontSize="sm" color="feedBack.errorMain" role="alert">
@@ -696,7 +877,9 @@ export function AgronomicSection({ data, onChange, errors, options, readOnly, ag
                     placeholder={text.selectPlaceholder}
                     options={ingredients}
                     value={pick(ingredients, ingredient.ingredient_uuid)}
-                    onChange={(option: Option<string> | null) => setIngredient(index, { ingredient_uuid: option?.value ?? null })}
+                    onChange={(option: Option<string> | null) =>
+                      setIngredient(index, { ingredient_uuid: option?.value ?? null })
+                    }
                     error={errors[`${at}.ingredient_uuid`]}
                     isRequired
                     isDisabled={readOnly}

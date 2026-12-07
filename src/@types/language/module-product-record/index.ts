@@ -15,6 +15,8 @@ export interface ModuleProductRecord {
     agronomic: string;
     operations: string;
     history: string;
+    /** A aba de estoque sem rastreio (imobilizado, PR-12). */
+    stockOnly: string;
   };
   /** Leitura do contador de erros da aba ("1 erro", "{count} erros"). */
   tabErrorsOne: string;
@@ -46,7 +48,8 @@ export interface ModuleProductRecord {
   selectPlaceholder: string;
   general: {
     sections: { identification: string; classification: string };
-    fields: { description: string; group: string; category: string; brand: string; reference: string; isEnabled: string };
+    /** `unit`: a unidade de medida na Geral quando não há aba Unidades e embalagens (serviço, PR-12). */
+    fields: { description: string; group: string; category: string; brand: string; reference: string; isEnabled: string; unit: string };
     placeholders: { description: string };
     hints: { group: string; category: string };
   };
