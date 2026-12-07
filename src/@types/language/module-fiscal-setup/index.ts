@@ -267,10 +267,24 @@ export interface ModuleFiscalSetup {
     };
     required: string;
     recommended: string;
+    /** 07/12/2026 (tela para leitura fácil): frase grande do resumo. "Falta 1 item" / "Faltam {count} itens". */
+    remainingOne: string;
+    remainingMany: string;
+    /** Rótulo do primeiro item da lista ("Próximo passo"). */
+    nextStep: string;
+    /** Grupos da tela: o que falta (obrigatório e recomendado), o que já foi feito e o que não se aplica. */
+    groups: {
+      required: string;
+      recommended: string;
+      /** "Já feito ({count})" */
+      done: string;
+      /** "Não se aplica ({count})" */
+      notApplicable: string;
+    };
     /** "Falta em: {names}" */
     pendingIn: string;
     automaticNotApplicable: string;
-    /** "{reason} · {name} em {date}" */
+    /** "Motivo: {reason} · marcado por {name} em {date}" */
     manualNotApplicable: string;
     resolve: string;
     markNotApplicable: string;

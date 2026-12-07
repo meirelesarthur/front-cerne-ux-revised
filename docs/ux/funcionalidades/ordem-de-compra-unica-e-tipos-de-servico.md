@@ -520,7 +520,7 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
 
 ### Parametrizações de compra — Onda 6 da reunião de 01/12 (protótipo, não portar, 02/12)
 
-- Menu Suprimentos › **Parametrizações**: **Fluxo de compra** (`adm-sup-flx`, a antiga "Fluxo da ordem de compra"),
+- Menu Compras › **Parametrizações**: **Fluxo de compra** (`adm-sup-flx`, a antiga "Fluxo da ordem de compra"),
   **Faixas de cotação** (`adm-sup-fxc`) e **Alçadas de aprovação** (`adm-sup-alc`). Telas, regras, dados de
   demonstração e a junção com "Autorizadores" em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md); o que
   muda na Cotação em [cotacao-de-compra.md](cotacao-de-compra.md).
@@ -1436,7 +1436,7 @@ Isso também resolve o Apontamento pecuário sem um formulário separado.
 | Ordem de compra | `request_purchases.purchase_operation_id` **obrigatório** em ordens novas; validado na API (`RequestPurchaseRequest`). Ordens antigas ficam sem e só exigem ao editar |
 | Despesa gerada | A operação da ordem vai para a despesa no `GenerateRequestReceiptFinancialAction`, junto com o rateio. É uma classificação de **custo** (financeiro), separada da apropriação agronômica que a despesa já faz por Tipo de serviço + Serviço (cria Apontamento ou Pastagem) |
 | Permissões | Novas: `purchase-operations_view`, `_create`, `_edit`, `_delete` |
-| Menu | Administrativo › Suprimentos › **Operações** (ou Cadastros › Suprimentos) |
+| Menu | Administrativo › Compras › **Operações** (ou Cadastros › Suprimentos) |
 | Front | Cadastro novo (lista + formulário, como o de Tipos de serviço); campo no formulário da ordem; coluna e filtro na lista; exibição no detalhe |
 
 ### Decisão: a Operação classifica o custo (24/11)

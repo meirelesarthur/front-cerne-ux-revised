@@ -1,6 +1,6 @@
 # Implantação fiscal: assistente e checklist da configuração
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + regras puras e ajustes do kit
+Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + regras puras e ajustes do kit
 (portáveis)
 
 Relacionados: [emissores.md](emissores.md) ("Novo" e estado vazio abrindo o assistente; ativação da produção),
@@ -75,12 +75,23 @@ produção e o fluxo "Implantação fiscal" não aparece nos Primeiros passos.
 
 **Checklist da configuração fiscal** (`/cadastros-base/emissores/checklist`; T-03; regra 10)
 
-- Progresso no topo ("N de M itens feitos", com o anel); os itens que não se aplicam saem da conta. Com tudo feito:
-  "Configuração completa" (estado vazio da T-03). Falha ao ler: "Não foi possível carregar o checklist." com "Tentar
-  novamente".
+- **07/12/2026 — Leitura fácil (pedido de redesenho "pensando no usuário mais de idade"):** a tela mostra primeiro o
+  que falta, não as áreas. Em cima, o resumo com o que falta em letra grande ("Faltam 5 itens"), "N de M itens feitos"
+  e a barra de progresso com a porcentagem. Depois, "Obrigatórios para emitir nota" e "Recomendados", com os itens
+  numerados na ordem sugerida (obrigatórios primeiro, cada grupo na ordem das áreas). O primeiro é o **Próximo passo**:
+  borda e número em destaque e "Resolver" como botão principal. Cada item mostra a área como rótulo, o nome, a
+  consequência, onde falta e a quantidade, em letra de 16 px ou maior e texto escuro. "Não se aplica" fica ao lado,
+  com menos peso. "Já feito (N)" e "Não se aplica (N)" ficam recolhidos embaixo e a tela lembra se a pessoa abriu. O
+  motivo aparece como "Motivo: … · marcado por … em …". "Abrir o assistente" passa a botão secundário. Peças do kit
+  em `components/ui/SetupChecklist.tsx` (portáveis).
+- ~~Progresso no topo ("N de M itens feitos", com o anel)~~ (substituída em 07/12/2026 pela regra acima: barra de
+  progresso e o que falta em destaque). Os itens que não se aplicam saem da conta. Com tudo feito: "Configuração
+  completa" (estado vazio da T-03). Falha ao ler: "Não foi possível carregar o checklist." com "Tentar novamente".
 - Doze itens em seis áreas, cada um com a situação (Feito, Pendente, Não se aplica), "Obrigatório" ou "Recomendado" e,
   quando pendente, a consequência, os emissores em que falta ("Falta em: …") e a quantidade (Operações incompletas,
-  produtos sem dados fiscais, categorias sem linha do resultado):
+  produtos sem dados fiscais, categorias sem linha do resultado). ~~Na tela, uma seção por área, com etiqueta de
+  situação e de "Obrigatório" em cada item~~ (substituída em 07/12/2026: a situação é dita pelo grupo e o obrigatório
+  pelo título do grupo; a área vira rótulo do item):
 
   | Área | Itens | Obrigatório |
   |---|---|---|
@@ -135,7 +146,7 @@ implantação dos outros módulos e a conversão de dados vindos de outro sistem
 |---|---|
 | Assistente de implantação | `FormContainer` com o seletor do emissor (`Select`) e "Ver checklist"; `StepIndicator` (rótulo abaixo, etapas feitas); `StepHeader` em cada passo; `StepBody`/`StepFooter` ("Sair" no passo 1, "Voltar", "Continuar" e "Concluir"); aviso de retomada e recusas pela C-16 (`BlockNotice`); "Começada por" e "Última alteração por"; tela final pela C-08 (`GuidedEmptyState`); erro de leitura pelo `QueryErrorState` |
 | Passos 1 a 7 | `FormSection`, `Input`, `MaskedInput`, `Select`, `ToggleCard` (emite ou não, atividades, escolha do contador), `FileUpload`, `Checkbox` e `Badge` (pacote), `HintIcon`, `ViewField` (nota de teste), C-09 `EnvironmentBanner` (passos 6 e 7), painel de ativação do emissor com a C-05 reforçada e a C-16 (passo 7) |
-| Checklist | `FormContainer` com "Abrir o assistente"; `ProgressRing`; uma `FormSection` por área; `StatusTag` da situação; `Badge` Obrigatório/Recomendado; "Resolver" e "Não se aplica" (`Button`); diálogo (`CustomDialog`) com `Textarea` do motivo ou o bloqueio (C-16) com "Resolver"; `QueryErrorState` |
+| Checklist | Desde 07/12/2026 (leitura fácil): `FormContainer` com "Abrir o assistente" (secundário); `ChecklistProgress` (o que falta, "N de M itens feitos" e barra); `ChecklistGroup` "Obrigatórios para emitir nota" e "Recomendados" com `ChecklistTaskRow` (número, "Próximo passo" no primeiro, área, detalhes, "Resolver" e "Não se aplica"); `AdvancedSection` recolhida para "Já feito" e "Não se aplica", com `ChecklistDoneRow` (ícone com o nome da situação, área, motivo e "Voltar a valer"); diálogo (`CustomDialog`) com `Textarea` do motivo ou o bloqueio (C-16) com "Resolver"; `QueryErrorState`. ~~`ProgressRing`; uma `FormSection` por área; `StatusTag` da situação; `Badge` Obrigatório/Recomendado~~ (até 03/12/2026) |
 | Emissores NFe | "Ver checklist" no cabeçalho; "Novo" e estado vazio abrindo o assistente ([emissores.md](emissores.md)) |
 | Primeiros passos | Fluxo "Implantação fiscal" ([onboarding-tour.md](onboarding-tour.md)) |
 
@@ -195,9 +206,12 @@ começo quando a página é recarregada.
    `13145896201`, voltar ao passo 6 e "Emitir de novo": autorizada.
 8. Passo 7: "Concluir" antes de ativar recusa; "Ativar produção" pede o motivo e a caixa de leitura; depois,
    "Concluir" mostra "Emissor pronto para emitir".
-9. "Ver checklist": itens por área; tentar "Não se aplica" em "Certificado digital válido" mostra o bloqueio com
-   "Resolver"; num item recomendado pendente, "Não se aplica" sem motivo recusa no campo e com motivo marca; "Voltar a
-   valer" desfaz; o "Resolver" de "Produtos com dados fiscais" abre Produtos.
+9. "Ver checklist": em cima, "Faltam N itens" com a barra; os obrigatórios que faltam vêm antes dos recomendados,
+   numerados, e o primeiro diz "Próximo passo" com "Resolver" cheio; "Já feito" e "Não se aplica" abrem e fecham.
+   Num item recomendado pendente, "Não se aplica" sem motivo recusa no campo e com motivo leva o item para "Não se
+   aplica" com "Motivo: … · marcado por … em …"; "Voltar a valer" devolve o item à lista; o "Resolver" de "Produtos
+   com dados fiscais" abre Produtos. Item obrigatório: o diálogo mostra o bloqueio com "Resolver". Com os dois menus
+   abertos em 768 px, os botões descem para baixo do texto sem espremer o título.
 10. "Configurar outro emissor" › "Não vou emitir nota agora": "Implantação registrada"; o seletor mostra os dois.
 11. Entrar com `contador@cerne-demo.test` ou `faturista@cerne-demo.test`: checklist sem ações; o assistente mostra só o
     aviso e o atalho. Com `responsavel.fiscal@cerne-demo.test`: assistente liberado, sem "Não se aplica".
@@ -206,7 +220,8 @@ começo quando a página é recarregada.
 
 Testes: `npx vitest run src/utils/fiscalSetupChecklist.test.ts src/utils/activityToOperations.test.ts
 src/mocks/dev-api/handlers/fiscalSetupDemo.test.ts src/components/ui/StepIndicator.test.tsx
-src/services/v2/Auth/dev-demo-profiles.test.ts` (42 testes) e os dos simuladores tocados e do kit (`issuersDemo`,
+src/services/v2/Auth/dev-demo-profiles.test.ts` (42 testes), `src/components/ui/SetupChecklist.test.tsx` e
+`src/pages/CadastrosBase/Emissores/prototype/implantacao/FiscalSetupChecklist.test.tsx` (13, leitura fácil) e os dos simuladores tocados e do kit (`issuersDemo`,
 `nfeDemo`, `noteMessagesDemo`, `operationFiscalDemo`, `managementStructureDemo`, `productFiscalDemo`,
 `src/components/ui`, `src/components/Form`): 23 arquivos e 222 testes passando, e `npx tsc --noEmit -p .` vazio,
 verificados em 03/12/2026.
@@ -246,3 +261,4 @@ fiscal); PF9-7 e PF9-8 (financeiro); as demais (PF9-1, PF9-6, PF9-10, PF9-13 e P
 |---|---|---|
 | 03/12/2026 | (commit da onda F9 fiscal) | Doc novo: assistente de implantação fiscal (sete passos, progresso por emissor, "não vou emitir", certificado vencido recusado, atividades → Operações sugeridas, contador, nota de teste rejeitada e autorizada, ativação da produção) e checklist da configuração (áreas, situação, consequência, "Resolver", "não se aplica"), entradas por Emissores, checklist e Primeiros passos, simulador do contratante novo e premissas PF9-1 a PF9-16 |
 | 03/12/2026 | (commit da rodada final fiscal) | Assistente em tela estreita: a linha das sete etapas não sobrepõe os rótulos (rola na horizontal; `StepIndicator` do kit); com o diálogo "Ativar produção" aberto, o balão do tutorial some até o diálogo fechar (`guided-tour.css`); painel dos Primeiros passos com rolagem por dentro em 768 px (`TourHelper.tsx`); passo do tutorial com o texto "Cadastros Base" (`flows.ts`); Faturista, Responsável fiscal, checklist em 100% e "Ver a nota" conferidos no navegador |
+| 07/12/2026 | — | Checklist em leitura fácil: resumo com "Faltam N itens" e barra; o que falta primeiro, numerado (obrigatórios antes), com o próximo passo destacado e uma ação principal por item; "Já feito" e "Não se aplica" recolhidos; texto de 16 px ou maior e escuro; motivo com "marcado por"; peças novas do kit em `SetupChecklist.tsx` e testes da tela e do kit |

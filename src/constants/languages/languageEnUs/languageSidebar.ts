@@ -88,7 +88,7 @@ export const languageSidebar: Sidebar = {
     'cad-ger-svc': 'Service Expenses',
     'cad-ger-par': 'System Settings',
     administrativo: 'Administrative',
-    'adm-suprimentos': 'Procurement',
+    'adm-suprimentos': 'Purchasing',
     'adm-sup-sla': 'SLA Parameters',
     'adm-sup-oc': 'Purchase orders',
     'adm-sup-par': 'Settings',

@@ -143,7 +143,7 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   histórico de envios); senha no link público (4 primeiros dígitos do CNPJ/CPF, 5 tentativas); aviso da senha nas
   mensagens; fornecedores de demonstração com CNPJ/CPF e vendedores. "Copiar link" saiu. Detalhe em
   [cotacao-publica-fornecedor.md](cotacao-publica-fornecedor.md).
-- **Onda 4 (01–02/12, protótipo):** a **Cotação** virou entidade e tela própria (menu Suprimentos › Cotações: lista,
+- **Onda 4 (01–02/12, protótipo):** a **Cotação** virou entidade e tela própria (menu Compras › Cotações: lista,
   "Nova cotação" direta e detalhe com envio, mapa e "Finalizar e gerar ordens"); a Solicitação ganhou "Aceitar e
   cotar" e termina "Convertida em cotação"; "Gerar ordens de compra" saiu da Solicitação; a Ordem mostra a Cotação de
   origem; a tela única perdeu "Em compra" e "Recebimento"; etapas por perfil nas três telas. Sobras da Onda 2:
