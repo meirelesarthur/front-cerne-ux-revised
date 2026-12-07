@@ -13,6 +13,9 @@
 //   - completude C-10 no topo (regra 5); "Operações em que pode ser usado" (aceite 4);
 //   - aplicar modelo e copiar de outro produto com prévia (regra 7); apagar com confirmação reforçada (C-05).
 // A unidade fiscal por UF não aparece (Q-16). Nada é gravado aqui: o formulário grava ao salvar o produto.
+// 07/12/2026 (D-51): o grupo dá também a tributação padrão (`groupTaxation`). Cada campo dela mostra "Do grupo" ou
+// "Do produto" com "Usar o do grupo"; escolher o mesmo valor do grupo volta a seguir o grupo. Na ficha com abas a
+// unidade tributável fica na aba Unidades (`omitFields`) e as Operações têm aba própria (`showOperations`).
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -36,6 +39,9 @@ import {
   clearClassification,
   fieldApplies,
   filledClassificationFields,
+  type GroupTaxation,
+  isGroupTaxationField,
+  ownFiscalValues,
   ownProductType,
   PRODUCT_FISCAL_CODE_CONTEXT,
   PRODUCT_FISCAL_CODE_KINDS,
@@ -47,7 +53,8 @@ import {
   requiredFields,
   stopFiscalUse,
   TAXATION_FIELDS,
-  withGroupType,
+  valueFromGroup,
+  withGroupDefaults,
 } from '@/utils/productFiscalCompleteness';
 
 import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
@@ -76,6 +83,12 @@ export interface ProductFiscalStepProps {
   entriesLoading: boolean;
   /** Produto em edição (fica fora da lista de onde copiar). */
   productUuid?: string;
+  /** Tributação padrão do grupo (D-51, 07/12/2026). */
+  groupTaxation?: GroupTaxation | null;
+  /** Campos mostrados em outra aba (ex.: a unidade tributável na aba Unidades). */
+  omitFields?: readonly ProductFiscalField[];
+  /** "Operações em que pode ser usado" (a ficha com abas tem aba própria). */
+  showOperations?: boolean;
 }
 
 const CLASSIFICATION_CODE_FIELDS: ProductFiscalField[] = ['ncm', 'cest', 'origin', 'tax_unit', 'benefit_code', 'anp_code'];
@@ -91,22 +104,50 @@ export function ProductFiscalStep({
   entries,
   entriesLoading,
   productUuid,
+  groupTaxation = null,
+  omitFields = [],
+  showOperations = true,
 }: ProductFiscalStepProps) {
   const { text, types, fieldLabel } = useProductFiscalLabels();
   const hints = text.hints as unknown as Record<string, string | undefined>;
   const [dialog, setDialog] = useState<Dialog>(null);
 
-  // O tipo que vale: o do produto (exceção) ou o do grupo. As regras olham este; o produto guarda `value`.
-  const effective = withGroupType(value, groupType);
+  // O que vale: o do produto (exceção) ou o do grupo (tipo e tributação). As regras olham este; o produto guarda `value`.
+  const defaults = { product_type: groupType, taxation: groupTaxation };
+  const effective = withGroupDefaults(value, defaults);
   const issuing = value.issues_invoice;
   const required = requiredFields(effective);
   // O que a classificação tem além do tipo (o tipo fica ao desativar ou apagar; premissa PF4-5).
   const filledCount = filledClassificationFields(value).filter((field) => field !== 'product_type').length;
   const { status, missing } = productFiscalCompleteness(effective, entries);
 
-  const set = (field: ProductFiscalField, next: string | number | null) => onChange({ ...value, [field]: next });
-  /** Modelo e cópia devolvem o tipo que vale: o produto só guarda o tipo quando é diferente do grupo. */
-  const keepOwnType = (next: ProductFiscalClassification) => onChange({ ...next, product_type: ownProductType(next.product_type, groupType) });
+  const set = (field: ProductFiscalField, next: string | number | null) => {
+    // Campo da tributação padrão: o mesmo valor do grupo volta a seguir o grupo (D-51).
+    const groupValue = isGroupTaxationField(field) ? groupTaxation?.[field] : undefined;
+    const own = groupValue !== undefined && groupValue !== null && next !== null && String(next) === String(groupValue) ? null : next;
+    onChange({ ...value, [field]: own });
+  };
+  /** Modelo e cópia devolvem o que vale: o produto só guarda o que é diferente do grupo. */
+  const keepOwnType = (next: ProductFiscalClassification) => onChange(ownFiscalValues(next, defaults));
+
+  /** "Do grupo" ou "Do produto" com "Usar o do grupo", embaixo do campo da tributação padrão que o grupo define. */
+  const originOf = (field: ProductFiscalField) => {
+    if (!isGroupTaxationField(field)) return null;
+    const groupValue = groupTaxation?.[field];
+    if (groupValue === null || groupValue === undefined || groupValue === '') return null;
+    return (
+      <Flex align="center" gap={3} wrap="wrap" data-testid={`origin-${field}`}>
+        {valueFromGroup(field, value, defaults) ? (
+          <ValueOrigin origin="group" name={groupName} />
+        ) : (
+          <>
+            <ValueOrigin origin="product" />
+            <Button title={text.step.actions.useGroupType} variant="ghost" size="sm" type="button" onClick={() => onChange({ ...value, [field]: null })} />
+          </>
+        )}
+      </Flex>
+    );
+  };
 
   const answer = (key: 'yes' | 'no') => {
     if (key === 'yes') {
@@ -121,29 +162,31 @@ export function ProductFiscalStep({
 
   const codeField = (field: ProductFiscalField) => {
     const kind = PRODUCT_FISCAL_CODE_KINDS[field];
-    if (!kind || !fieldApplies(field, effective)) return null;
+    if (!kind || !fieldApplies(field, effective) || omitFields.includes(field)) return null;
     return (
-      <FiscalCodeSelect
-        key={field}
-        name={`fiscal.${field}`}
-        label={fieldLabel(field)}
-        kind={kind}
-        entries={entries}
-        context={PRODUCT_FISCAL_CODE_CONTEXT[field]}
-        value={(value[field] as string | null) ?? null}
-        onChange={(code) => set(field, code)}
-        error={errors[field]}
-        hint={hints[field]}
-        isRequired={required.includes(field)}
-        loading={entriesLoading}
-      />
+      <Stack key={field} gap={2}>
+        <FiscalCodeSelect
+          name={`fiscal.${field}`}
+          label={fieldLabel(field)}
+          kind={kind}
+          entries={entries}
+          context={PRODUCT_FISCAL_CODE_CONTEXT[field]}
+          value={(effective[field] as string | null) ?? null}
+          onChange={(code) => set(field, code)}
+          error={errors[field]}
+          hint={hints[field]}
+          isRequired={required.includes(field)}
+          loading={entriesLoading}
+        />
+        {originOf(field)}
+      </Stack>
     );
   };
 
   const typeOptions = PRODUCT_FISCAL_TYPES.map((type) => ({ value: type, label: types[type] }));
   const taxationErrors = TAXATION_FIELDS.some((field) => errors[field]);
   const reformErrors = REFORM_FIELDS.some((field) => errors[field]);
-  const hasTaxation = TAXATION_FIELDS.some((field) => value[field] !== null && value[field] !== '');
+  const hasTaxation = TAXATION_FIELDS.some((field) => effective[field] !== null && effective[field] !== '');
 
   return (
     <Box>
@@ -238,16 +281,19 @@ export function ProductFiscalStep({
             <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
               {codeField('icms_cst')}
               {codeField('icms_csosn')}
-              <PercentInput
-                name="fiscal.icms_rate"
-                label={fieldLabel('icms_rate')}
-                tooltip={text.hints.icms_rate}
-                maxValue={100}
-                value={value.icms_rate}
-                onValueChange={(rate) => set('icms_rate', rate)}
-                onClear={() => set('icms_rate', null)}
-                error={errors.icms_rate}
-              />
+              <Stack gap={2}>
+                <PercentInput
+                  name="fiscal.icms_rate"
+                  label={fieldLabel('icms_rate')}
+                  tooltip={text.hints.icms_rate}
+                  maxValue={100}
+                  value={effective.icms_rate}
+                  onValueChange={(rate) => set('icms_rate', rate)}
+                  onClear={() => set('icms_rate', null)}
+                  error={errors.icms_rate}
+                />
+                {originOf('icms_rate')}
+              </Stack>
               {codeField('pis_cst')}
               {codeField('cofins_cst')}
               {codeField('ipi_cst')}
@@ -270,9 +316,11 @@ export function ProductFiscalStep({
           </AdvancedSection>
         )}
 
-        <FormSection title={text.step.sections.operations} hint={text.hints.operations}>
-          <ProductOperations productType={effective.product_type} />
-        </FormSection>
+        {showOperations && (
+          <FormSection title={text.step.sections.operations} hint={text.hints.operations}>
+            <ProductOperations productType={effective.product_type} />
+          </FormSection>
+        )}
       </Stack>
 
       <StopFiscalUseDialog
