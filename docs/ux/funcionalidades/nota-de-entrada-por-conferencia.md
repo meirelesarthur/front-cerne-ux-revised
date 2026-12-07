@@ -1,6 +1,6 @@
 # Nota de entrada por conferência (Doc. Fiscal / Entrada)
 
-Atualizado em 04/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-12 e C-17 do kit e
+Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-12 e C-17 do kit e
 regras puras (portáveis)
 
 Relacionados: [documentos-recebidos.md](documentos-recebidos.md) (de onde a nota é lançada),
@@ -77,9 +77,13 @@ XML já lido) continua na nota de produção (PF7-8).
 - Sem memória, a descrição com 90% ou mais de semelhança preenche o produto, com a etiqueta "Do documento" (C-01);
   abaixo de 90%, a pessoa escolhe (sem "Parece / Usar"). A memória do fornecedor vem sempre antes (decisão do dono,
   04/12/2026 (presunção 23): seguir o Cerne, API-13).
-- "Cadastrar produto" (com `products_create`) abre o cadastro a partir do XML (`CreateProductFromXmlModal`); o produto
-  novo entra no item. "Completar produto" (com `products_edit`), no produto sem tipo fiscal, abre a etapa Fiscal no
-  painel lateral (F4) (PF7-15).
+- ~~"Cadastrar produto" (com `products_create`) abre o cadastro a partir do XML (`CreateProductFromXmlModal`); o
+  produto novo entra no item.~~ Substituída em 07/12/2026 (pedido do dono: cadastro sem etapas, ver `produtos.md`):
+  "Cadastrar produto" (com `products_create`) abre a ficha do produto com cabeçalho fixo e abas num modal
+  (`ProductRecordModal`), com a etapa Fiscal dentro, sugerindo do item a descrição, a unidade, o NCM e o vínculo com
+  o fornecedor e o código dele; salvo, o produto novo entra no item, sem abrir o painel de completar depois.
+  "Completar produto" (com `products_edit`), no produto que já existe sem tipo fiscal, abre a etapa Fiscal no painel
+  lateral (F4) (PF7-15).
 - A Operação vem da linha da ordem casada ("Do documento"), senão do CFOP da entrega futura ou da remessa ("Do
   documento", desde a F8, PF8-5), senão da memória ("Do fornecedor"), e pode ser trocada. O CFOP de bonificação (final
   910) escolhe a linha de bonificação quando o mesmo produto tem as duas (PF7-9; Q-06).
@@ -339,8 +343,9 @@ menu, sem recarregar, para ver o efeito na Ordem.
 5. 77452: NPK "Acima do saldo" (24 t para 20 t); "Aceitar" fecha a linha, sem alçada; as parcelas herdadas da 0012
    fecham o valor da nota.
 6. NFS-e 1185: frete como despesa, rateio nascido do rateio padrão da categoria; "Sem ordem de compra".
-7. Com `responsavel.fiscal`, na 30118: "Cadastrar produto" › cadastro a partir do XML › o item fica com o produto novo
-   ("Alterado por você") › "Completar produto" abre a etapa Fiscal no painel lateral; salvo o tipo, o botão some.
+7. Com `responsavel.fiscal`, na 30118: "Cadastrar produto" › a ficha com abas abre num modal com a descrição e a
+   unidade do item › escolher o grupo (as abas mudam conforme o tipo) › Salvar › o item fica com o produto novo
+   ("Alterado por você"), sem painel de completar.
 8. 77501: o adjuvante casa com a linha de compra e a bonificação (CFOP 5910) com a linha de bonificação da 0030
    ("Bonificação de fornecedor", "Do documento"); "Itens de estoque: R$ 890,00" (sem a bonificação); confirmar:
    vinculada à 0030.
@@ -442,3 +447,4 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
 | 04/12/2026 | (commit da DFe sem CT-e e com emissor) | A semente 1185 da Transportes Rio Grande passa de CT-e a NFS-e de frete municipal (decisão do dono: o CT-e recebido sai da DFe Recebidas; ver `documentos-recebidos.md`); passos 6 e 11 com o novo rótulo |
 | 04/12/2026 | (commit das presunções) | Decisões do dono sobre as presunções 9, 10, 11, 18, 20 e 23: a nota de entrada nunca vai à alçada (sem tolerância de 2%; "Aceitar" registra a diferença de preço); "Recusar o item" sai até o especialista fiscal decidir; quantidade acima do saldo fica como está; parcela sem ordem e sem duplicata em branco; armazém vazio e Produto, Operação e Armazém na mesma linha com o destino embaixo (`FieldNote`, nova no kit); descrição com 90% ou mais preenche o produto, sem "Parece / Usar"; PF7-1, PF7-2, PF7-5, PF7-11, PF7-16 e PF7-24 atualizadas; proposta da tabela de apelidos nas pendências |
 | 04/12/2026 | (commit das presunções) | Frente fiscal, presunções 13 e 16 (edição mínima): o histórico não tem mais "ignorado e de volta" (sem "Ignorar", ver `documentos-recebidos.md`); a nota de entrega futura ganhou o campo "Safra" na seção "Entrega futura" (ver `entrega-futura.md`) |
+| 07/12/2026 | (branch `produto-abas`) | "Cadastrar produto" abre a ficha do produto com abas num modal (`ProductRecordModal`, ver `produtos.md`), com a etapa Fiscal dentro e sugestões do item (descrição, unidade, NCM, fornecedor e código); sai o `CreateProductFromXmlModal` + painel de completar no produto novo; passo 7 de "Como validar" ajustado |

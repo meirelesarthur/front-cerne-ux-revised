@@ -36,12 +36,15 @@
 
 import { CustomDialog } from '@/components/CustomDialog';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
 
 import { isValidGuid } from '@/utils/guid';
 
 import { ProductFormFields, ProductFormFooter } from './ProductFormFields';
+import { ProductRecordModal } from './prototype/ProductRecordModal';
 import { useProductFormController } from './useProductFormController';
 
 export interface ProductFormModalSavedPayload {
@@ -67,6 +70,21 @@ export function ProductFormModal({ isOpen, onClose, productUuid, onSaved }: Prod
   // tem o controller para que o footer (que depende dele) vá para o SLOT
   // `footer` real do dialog — header/footer fixos, só o body rola, SEM
   // sticky/margem-negativa (que geravam faixa morta abaixo do footer).
+  // PROTÓTIPO (07/12/2026; não portar): com `FISCAL_PROTOTYPE`, criar produto aqui usa a ficha com cabeçalho fixo e
+  // abas conforme o tipo (`prototype/ProductRecordModal.tsx`), sem etapas. Editar segue o formulário de produção.
+  if (FISCAL_PROTOTYPE && !isValidGuid(productUuid)) {
+    return (
+      <ProductRecordModal
+        isOpen={isOpen}
+        onClose={onClose}
+        onCreated={(product) => {
+          onSaved({ uuid: product.uuid, label: product.description });
+          onClose();
+        }}
+      />
+    );
+  }
+
   return (
     <ProductFormModalDialog
       key={productUuid ?? 'new'}
@@ -85,12 +103,7 @@ interface ProductFormModalDialogProps {
   onSaved: (product: ProductFormModalSavedPayload) => void;
 }
 
-function ProductFormModalDialog({
-  isOpen,
-  productUuid,
-  onClose,
-  onSaved,
-}: ProductFormModalDialogProps) {
+function ProductFormModalDialog({ isOpen, productUuid, onClose, onSaved }: ProductFormModalDialogProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.products.product;
   const { can } = usePermissions();
@@ -129,13 +142,7 @@ function ProductFormModalDialog({
         />
       }
     >
-      <ProductFormFields
-        {...controller}
-        isEditing={isEditing}
-        onCancel={onClose}
-        disablePortal
-        renderFooter={false}
-      />
+      <ProductFormFields {...controller} isEditing={isEditing} onCancel={onClose} disablePortal renderFooter={false} />
     </CustomDialog>
   );
 }
