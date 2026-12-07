@@ -7,6 +7,10 @@
 // custo saiu daqui (o detalhe só traz o uuid; ele aparece na etapa Apropriar).
 //
 // A aba "Registro de campo" (fotos e assinatura) é PROTÓTIPO (não portar): a API ainda não tem esses campos.
+//
+// 07/12/2026 — validação do que vem do app (PROTÓTIPO, não portar): aba Execução (`ExecutionView`), o previsto ao
+// lado do realizado nos cartões de MO, máquinas e insumos (`PlannedValueField`, D4) e as rodadas de validação na
+// linha do tempo das Movimentações (`appropriationHistory`).
 // -----------------------------------------------------------------------------
 
 import type { ReactNode } from 'react';
@@ -16,6 +20,8 @@ import { Box, Flex, Image, SimpleGrid, Text } from '@chakra-ui/react';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { Textarea } from '@/components/Form/Textarea';
 import { EventTimeline, type EventTimelineItem } from '@/components/ui/EventTimeline';
+import { LocationField } from '@/components/ui/LocationField';
+import { PlannedValueField } from '@/components/ui/PlannedValueField';
 import { StatusTag } from '@/components/ui/StatusTag';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -36,7 +42,19 @@ import type {
 } from '@/@types/v2/Appropriations';
 
 import { APPROPRIATION_STATUS_META } from './appropriationStatus';
-import type { PrototypeAppropriationExtras } from './appropriationServiceTypeLayout';
+import type {
+  AppropriationReviewDecision,
+  PrototypeAppropriationExecution,
+  PrototypeAppropriationExtras,
+  PrototypeAppropriationReview,
+} from './appropriationServiceTypeLayout';
+import {
+  appropriationHistory,
+  executionDurationMinutes,
+  formatVariancePct,
+  plannedVsRealized,
+  type QuantityEntry,
+} from './appropriationValidation';
 
 const NO_DATA = '—';
 
@@ -54,6 +72,31 @@ function useTexts() {
   const { languageGB } = useLanguage();
   const text = languageGB.appropriations.appropriation;
   return { form: text.form, detail: text.detail };
+}
+
+/**
+ * Previsto de um lançamento (D4): o campo "Previsto" com a etiqueta da diferença. `null` quando o apontamento não
+ * tem previsto para esse uuid (criado no web, ou lançamento fora do planejado).
+ */
+function usePlanned(planned: QuantityEntry[] | undefined, realized: QuantityEntry[]) {
+  const { detail } = useTexts();
+  const t = detail.planned;
+  const rows = planned?.length ? plannedVsRealized(planned, realized) : [];
+  return (uuid: string | null | undefined, digits: number, unitName?: string | null) => {
+    const row = uuid ? rows.find((r) => r.uuid === uuid) : undefined;
+    if (!row || row.planned === null) return null;
+    const diffLabel =
+      row.diffPct === null ? undefined : row.diffPct === 0 ? t.sameAsPlanned : t.variance.replace('{pct}', formatVariancePct(row.diffPct));
+    return (
+      <PlannedValueField
+        label={t.label}
+        value={`${num(row.planned, digits)}${unitName ? ` ${unitName}` : ''}`}
+        diffPct={row.diffPct}
+        diffLabel={diffLabel}
+        hint={t.varianceHint}
+      />
+    );
+  };
 }
 
 /** Cartão de um lançamento — mesmo desenho das abas do formulário, com o contorno do kit (`semanticNeutral.200`,
@@ -99,10 +142,11 @@ function PhotoGrid({ photos }: { photos: { url: string; caption?: string }[] }) 
 
 // ---- MO/Serviços -----------------------------------------------------------------------------------------
 
-export function LaborView({ items }: { items: AppropriationLaborItemResponse[] }) {
+export function LaborView({ items, planned }: { items: AppropriationLaborItemResponse[]; planned?: QuantityEntry[] }) {
   const { form, detail } = useTexts();
   const f = form.labor.fields;
   const typeLabel = { employee: form.labor.typeOptions.employee, function: form.labor.typeOptions.function, provider: form.labor.typeOptions.provider };
+  const plannedField = usePlanned(planned, items.map((r) => ({ uuid: r.person?.uuid, quantity: r.quantity })));
   return (
     <TabBody empty={detail.emptySection} count={items.length}>
       {items.map((row, index) => (
@@ -113,6 +157,7 @@ export function LaborView({ items }: { items: AppropriationLaborItemResponse[] }
             <InputReadOnly fontSize="md" label={f.measurement} value={unit(row.measurement)} />
             <InputReadOnly fontSize="md" label={f.typePayment} value={row.type_payment_label ?? NO_DATA} />
             <InputReadOnly fontSize="md" label={f.quantity} value={num(row.quantity)} />
+            {plannedField(row.person?.uuid, 2)}
             <InputReadOnly fontSize="md" label={f.totalQuantity} value={num(row.total_quantity)} />
             <InputReadOnly fontSize="md" label={f.amount} value={money(row.amount)} />
             <InputReadOnly fontSize="md" label={f.totalAmount} value={money(row.total_amount)} />
@@ -125,9 +170,11 @@ export function LaborView({ items }: { items: AppropriationLaborItemResponse[] }
 
 // ---- Máq/Implementos -------------------------------------------------------------------------------------
 
-export function EquipmentView({ items }: { items: AppropriationEquipmentItemResponse[] }) {
+export function EquipmentView({ items, planned }: { items: AppropriationEquipmentItemResponse[]; planned?: QuantityEntry[] }) {
   const { form, detail } = useTexts();
   const f = form.equipment.fields;
+  // Realizado = horímetro final − inicial (`quantity`).
+  const plannedField = usePlanned(planned, items.map((r) => ({ uuid: r.equipment?.uuid, quantity: r.quantity })));
   return (
     <TabBody empty={detail.emptySection} count={items.length}>
       {items.map((row, index) => {
@@ -141,6 +188,7 @@ export function EquipmentView({ items }: { items: AppropriationEquipmentItemResp
               <InputReadOnly fontSize="md" label={f.equipment} value={row.equipment?.description ?? NO_DATA} />
               <InputReadOnly fontSize="md" label={f.startHourMeter} value={num(row.start_hour_meter, 1)} />
               <InputReadOnly fontSize="md" label={f.endHourMeter} value={num(row.end_hour_meter, 1)} />
+              {plannedField(row.equipment?.uuid, 1, row.measurement?.name)}
               <InputReadOnly fontSize="md" label={f.measurement} value={unit(row.measurement)} />
               <InputReadOnly fontSize="md" label={f.amount} value={money(row.total_amount)} />
             </SimpleGrid>
@@ -163,9 +211,10 @@ export function EquipmentView({ items }: { items: AppropriationEquipmentItemResp
 
 // ---- Insumos ---------------------------------------------------------------------------------------------
 
-export function StockView({ items }: { items: AppropriationStockItemResponse[] }) {
+export function StockView({ items, planned }: { items: AppropriationStockItemResponse[]; planned?: QuantityEntry[] }) {
   const { form, detail } = useTexts();
   const f = form.stock.fields;
+  const plannedField = usePlanned(planned, items.map((r) => ({ uuid: r.product?.uuid, quantity: r.quantity })));
   return (
     <TabBody empty={detail.emptySection} count={items.length}>
       {items.map((row, index) => (
@@ -175,6 +224,7 @@ export function StockView({ items }: { items: AppropriationStockItemResponse[] }
             <InputReadOnly fontSize="md" label={f.product} value={row.product?.description ?? NO_DATA} />
             <InputReadOnly fontSize="md" label={f.measurement} value={unit(row.measurement)} />
             <InputReadOnly fontSize="md" label={f.quantity} value={num(row.quantity, 3)} />
+            {plannedField(row.product?.uuid, 3)}
             <InputReadOnly fontSize="md" label={f.totalQuantity} value={num(row.total_quantity, 3)} />
           </SimpleGrid>
         </ItemCard>
@@ -322,33 +372,121 @@ export function FieldRecordView({
   );
 }
 
+// ---- Execução (protótipo, 07/12/2026) ---------------------------------------------------------------------
+
+export function ExecutionView({ execution }: { execution: PrototypeAppropriationExecution | null | undefined }) {
+  const { detail } = useTexts();
+  const t = detail.execution;
+  const minutes = executionDurationMinutes(execution?.started_at, execution?.ended_at);
+  const duration =
+    minutes === null
+      ? NO_DATA
+      : t.durationValue.replace('{h}', String(Math.floor(minutes / 60))).replace('{m}', String(minutes % 60));
+  const at = (value: string | null | undefined) => (value ? formatDate(value, 'dd/MM/yyyy HH:mm') : NO_DATA);
+  return (
+    <Flex direction="column" gap={6} pt={4}>
+      <SimpleGrid columns={columnsForm.default} gap={6}>
+        <InputReadOnly fontSize="md" label={t.executedBy} value={execution?.executed_by?.name ?? NO_DATA} />
+        <InputReadOnly fontSize="md" label={t.startedAt} value={at(execution?.started_at)} />
+        <InputReadOnly fontSize="md" label={t.endedAt} value={at(execution?.ended_at)} />
+        <InputReadOnly fontSize="md" label={t.duration} value={duration} />
+        <LocationField label={t.startLocation} point={execution?.start_location} mapLabel={t.viewOnMap} />
+        <LocationField label={t.endLocation} point={execution?.end_location} mapLabel={t.viewOnMap} />
+      </SimpleGrid>
+      <SimpleGrid columns={columnsForm.twoColumns} gap={6}>
+        <Textarea name="problems" label={t.problems} value={execution?.problems || NO_DATA} rows={3} disabled readOnly />
+        <Textarea
+          name="corrective_actions"
+          label={t.correctiveActions}
+          value={execution?.corrective_actions || NO_DATA}
+          rows={3}
+          disabled
+          readOnly
+        />
+      </SimpleGrid>
+    </Flex>
+  );
+}
+
 // ---- Histórico -------------------------------------------------------------------------------------------
 
 const STATUS_TOKEN: Record<AppropriationStatusValue, string> = {
   O: APPROPRIATION_STATUS_META.O.badgeColor,
   F: APPROPRIATION_STATUS_META.F.badgeColor,
   A: APPROPRIATION_STATUS_META.A.badgeColor,
+  E: APPROPRIATION_STATUS_META.E.badgeColor,
+  C: APPROPRIATION_STATUS_META.C.badgeColor,
+  R: APPROPRIATION_STATUS_META.R.badgeColor,
 };
 
-export function MovementsView({ movements }: { movements: AppropriationMovement[] }) {
+/** Cor da decisão = cor da situação que ela produz (validado → F, correção → C, recusado → R). */
+const DECISION_TOKEN: Record<AppropriationReviewDecision, string> = {
+  validated: STATUS_TOKEN.F,
+  correction: STATUS_TOKEN.C,
+  rejected: STATUS_TOKEN.R,
+};
+
+export function MovementsView({
+  movements,
+  reviews,
+  itemLabels,
+}: {
+  movements: AppropriationMovement[];
+  reviews?: PrototypeAppropriationReview[];
+  /** Rótulo de cada lançamento marcado na correção (chave de `reviewItemKey`). */
+  itemLabels?: Record<string, string>;
+}) {
   const { detail } = useTexts();
   const t = detail.movementsTable;
-  const ordered = [...movements].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-  const items: EventTimelineItem[] = ordered.map((m, index) => ({
-    key: `${m.created_at}-${index}`,
-    color: STATUS_TOKEN[m.current_status],
-    header: <StatusTag size="sm" label={m.current_status_label} color={STATUS_TOKEN[m.current_status]} />,
-    date: formatDate(m.created_at, 'dd/MM/yyyy HH:mm'),
-    meta: (
-      <>
-        <Text as="span" color="strongText" fontWeight="medium">
-          {m.user?.name ?? NO_DATA}
-        </Text>
-        {m.previous_status_label && ` · ${t.previousStatus}: ${m.previous_status_label}`}
-      </>
-    ),
-    description: m.observation || undefined,
-  }));
+  const r = detail.reviews;
+  const items: EventTimelineItem[] = appropriationHistory(movements, reviews).map((entry) => {
+    const m = entry.movement;
+    const review = entry.review;
+    const who = review?.user?.name ?? m?.user?.name ?? NO_DATA;
+    const color = review ? DECISION_TOKEN[review.decision] : m ? STATUS_TOKEN[m.current_status] : undefined;
+    const reviewLines = review
+      ? [
+          review.reason,
+          review.comment,
+          review.items?.length
+            ? r.items.replace('{items}', review.items.map((key) => itemLabels?.[key] ?? key).join(', '))
+            : null,
+        ].filter(Boolean)
+      : [];
+    return {
+      key: entry.key,
+      color,
+      header: review ? (
+        <StatusTag size="sm" label={r.decisions[review.decision]} color={color} />
+      ) : (
+        <StatusTag size="sm" label={m?.current_status_label ?? NO_DATA} color={color} />
+      ),
+      date: formatDate(entry.at, 'dd/MM/yyyy HH:mm'),
+      meta: (
+        <>
+          <Text as="span" color="strongText" fontWeight="medium">
+            {who}
+          </Text>
+          {review && ` · ${r.round.replace('{n}', String(review.round))}`}
+          {review?.grade ? ` · ${r.grade.replace('{grade}', String(review.grade))}` : ''}
+          {m?.previous_status_label && ` · ${t.previousStatus}: ${m.previous_status_label}`}
+        </>
+      ),
+      description: review ? (
+        reviewLines.length ? (
+          <>
+            {reviewLines.map((line, index) => (
+              <Text as="span" display="block" key={index} fontSize="inherit">
+                {line}
+              </Text>
+            ))}
+          </>
+        ) : undefined
+      ) : (
+        m?.observation || undefined
+      ),
+    };
+  });
   return (
     <Box pt={4}>
       {items.length === 0 ? (

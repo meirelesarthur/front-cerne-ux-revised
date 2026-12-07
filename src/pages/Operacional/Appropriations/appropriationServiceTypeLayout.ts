@@ -40,6 +40,8 @@ export interface AppropriationLayout {
   /** Tamanho da descrição (0 = sem limite). */
   textMin: number;
   textMax: number;
+  /** "Exige validação" (07/12/2026, D5): o que vem do app passa pela validação no escritório. */
+  requiresValidation: boolean;
 }
 
 const TAB_ORDER: AppropriationTabKey[] = ['labor', 'equipment', 'stock', 'occurrences', 'production', 'fieldRecord'];
@@ -65,6 +67,7 @@ export const DEFAULT_APPROPRIATION_LAYOUT: AppropriationLayout = {
   requiresSignature: false,
   textMin: 0,
   textMax: 0,
+  requiresValidation: false,
 };
 
 export function appropriationLayout(params: ServiceTypeParams | null | undefined): AppropriationLayout {
@@ -90,6 +93,7 @@ export function appropriationLayout(params: ServiceTypeParams | null | undefined
     requiresSignature: params.requires_signature,
     textMin: Math.max(0, params.text_min),
     textMax: Math.max(0, params.text_max),
+    requiresValidation: params.requires_validation,
   };
 }
 
@@ -106,9 +110,51 @@ export function visibleAppropriationTabs(
 
 // ---- dados só do protótipo -----------------------------------------------------------------------------
 
+export interface GeoPoint {
+  latitude: number;
+  longitude: number;
+}
+
+/** O que o app registra ao executar (07/12/2026, proposta). */
+export interface PrototypeAppropriationExecution {
+  executed_by: { uuid: string; name: string };
+  started_at: string;
+  ended_at: string;
+  start_location?: GeoPoint | null;
+  end_location?: GeoPoint | null;
+  problems?: string | null;
+  corrective_actions?: string | null;
+}
+
+/** Cópia dos lançamentos planejados ao despachar (D4, 07/12/2026); casa pelo uuid da pessoa, máquina ou produto. */
+export interface PrototypeAppropriationPlanned {
+  labor?: { person_uuid: string; quantity: number; total_quantity: number }[];
+  equipment?: { equipment_uuid: string; quantity: number }[];
+  stock?: { product_uuid: string; quantity: number; total_quantity: number }[];
+}
+
+export type AppropriationReviewDecision = 'validated' | 'correction' | 'rejected';
+
+/** Uma rodada de validação no escritório (07/12/2026, proposta). `items`: chaves de `reviewItemKey`. */
+export interface PrototypeAppropriationReview {
+  round: number;
+  decision: AppropriationReviewDecision;
+  reason?: string | null;
+  grade?: number | null;
+  comment?: string | null;
+  user: { uuid: string; name: string };
+  at: string;
+  items?: string[];
+}
+
 /** Campos que o Apontamento ganha com os parâmetros e que a API ainda não tem (proposta). */
 export interface PrototypeAppropriationExtras {
   batch?: { uuid: string; description: string } | null;
   field_photos?: { url: string; caption: string; taken_at: string }[];
   signature?: { name: string; signed_at: string } | null;
+  /** 07/12/2026 (D7): só o que vem do app (`app`) passa pela validação; o criado no web segue como hoje. */
+  origin?: 'app' | 'web';
+  execution?: PrototypeAppropriationExecution | null;
+  planned?: PrototypeAppropriationPlanned | null;
+  reviews?: PrototypeAppropriationReview[];
 }

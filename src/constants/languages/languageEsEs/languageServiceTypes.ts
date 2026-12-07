@@ -94,6 +94,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
         requiresSignature: 'Exige firma del responsable',
         notifyOnFinish: 'Avisar al concluir',
         generatesExecution: 'Genera ejecución',
+        requiresValidation: 'Exige validación',
       },
       hints: {
         requiresHarvest: 'La cosecha pasa a ser obligatoria en el Apunte (servicios de cultivo).',
@@ -109,6 +110,8 @@ export const languageServiceTypes: ModuleServiceTypes = {
         notifyOnFinish: 'Envía un aviso a alguien cuando se concluye el Apunte.',
         generatesExecution:
           'Activado, el servicio de este tipo comprado por Orden de compra genera la ejecución (Apunte) al recibirse. Desactivado, la orden solo registra la compra y el costo.',
+        requiresValidation:
+          'El Apunte hecho en la aplicación llega como "Ejecutado" y solo vale después de que alguien de la oficina lo valida. En la validación se puede pedir corrección o rechazar. Lo que se registra en la web sigue como hoy.',
       },
       preview: {
         intro: 'Con estos parámetros, el Apunte de este tipo pide:',
@@ -125,6 +128,7 @@ export const languageServiceTypes: ModuleServiceTypes = {
           occurrence: 'Ocurrencia con diagnóstico',
           signature: 'Firma del responsable (en la aplicación)',
           notify: 'Aviso al concluir',
+          validation: 'Validación en la oficina de lo que viene de la aplicación',
         },
         photos: 'Fotos: como mínimo {count}',
         textRange: 'Descripción con {min} a {max} caracteres',

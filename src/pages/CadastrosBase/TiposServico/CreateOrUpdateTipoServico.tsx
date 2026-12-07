@@ -92,7 +92,8 @@ type ParamToggle =
   | 'requires_occurrence'
   | 'requires_signature'
   | 'notify_on_finish'
-  | 'generates_execution';
+  | 'generates_execution'
+  | 'requires_validation';
 
 export default function CreateOrUpdateTipoServico() {
   const { uuid } = useParams<{ uuid: string }>();
@@ -382,10 +383,13 @@ export default function CreateOrUpdateTipoServico() {
 
         {/* O que muda com Sim e com Não fica no hint do interruptor. ~~Subtítulo da seção e as duas frases
             "Sim: …" / "Não: …" sob o interruptor~~ (02/12/2026, alta fidelidade). */}
+        {/* 07/12/2026 (D5): "Exige validação" é parâmetro próprio, ao lado do "Gera execução" (que fala da
+            Ordem de compra, não do app). O que muda fica no hint. */}
         <FormSection title={form.sections.execution}>
-          <Box maxW="420px">
+          <SimpleGrid columns={columnsForm.threeColumns} gap={3}>
             {paramToggle('generates_execution', form.params.generatesExecution, form.hints.generatesExecution)}
-          </Box>
+            {paramToggle('requires_validation', form.params.requiresValidation, form.hints.requiresValidation)}
+          </SimpleGrid>
         </FormSection>
 
         <FormSection title={form.sections.preview}>

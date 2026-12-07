@@ -39,6 +39,8 @@ Convenções do porte:
 | FormPageHeader (subtítulo) | `Layout/FormContainer.tsx` | parcial | wizards passam `subtitle` | |
 | Input | `styles/recipes/input.ts` | parcial | todo o app | raio 8, glow de foco |
 | PageCard | `ui/PageCard.tsx` | parcial | 17 telas | sombra `cardShadow` |
+| PlannedValueField | `ui/PlannedValueField.tsx` (novo, 07/12/2026) | novo | Visualização do Apontamento | previsto só leitura + etiqueta da diferença (`Badge`: acima danger, abaixo success, igual neutral); dica no rótulo |
+| LocationField | `ui/LocationField.tsx` (novo, 07/12/2026) | novo | Visualização do Apontamento (aba Execução) | coordenadas só leitura + link "Ver no mapa" (OpenStreetMap, outra aba) |
 
 ## Próximos (ordem sugerida)
 Tag · IconButton · DropdownMenu · Tabs · Tooltip · Avatar · FilterDrawer · DataTable/ListToolbar/PageHeader · EmptyState/Skeleton · TypedConfirmDialog · TreeView · migração em massa dos `<Badge colorPalette>`.

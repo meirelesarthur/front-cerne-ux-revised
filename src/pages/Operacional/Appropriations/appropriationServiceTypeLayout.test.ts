@@ -64,6 +64,12 @@ describe('appropriationLayout (Apontamento conforme o Tipo de serviço)', () => 
     expect(layout.requiresSignature).toBe(true);
   });
 
+  it('"Exige validação" passa para o layout (07/12/2026); sem parâmetros fica desligado', () => {
+    expect(appropriationLayout(params({ requires_validation: true })).requiresValidation).toBe(true);
+    expect(appropriationLayout(params({})).requiresValidation).toBe(false);
+    expect(DEFAULT_APPROPRIATION_LAYOUT.requiresValidation).toBe(false);
+  });
+
   it('na visualização, aba que o tipo não pede aparece se tiver lançamento (nada gravado fica escondido)', () => {
     const layout = appropriationLayout(params({}));
     expect(visibleAppropriationTabs(layout, { production: 1 })).toContain('production');

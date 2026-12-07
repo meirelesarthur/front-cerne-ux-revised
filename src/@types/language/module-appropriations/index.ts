@@ -20,6 +20,15 @@ export interface ModuleAppropriations {
         opened: string;
         finished: string;
         appropriated: string;
+        /** Protótipo da validação (07/12/2026): Executado no app, aguardando validação. */
+        executed: string;
+        correctionRequested: string;
+        rejected: string;
+      };
+      /** Protótipo (07/12/2026): etiqueta de origem do apontamento feito no aplicativo. */
+      origin: {
+        app: string;
+        appHint: string;
       };
       table: {
         status: string;
@@ -104,6 +113,8 @@ export interface ModuleAppropriations {
         occurrences: string;
         production: string;
         fieldRecord: string;
+        /** Protótipo (07/12/2026): aba Execução, só no que veio do app. */
+        execution: string;
       };
       addItem: string;
       removeItem: string;
@@ -290,6 +301,25 @@ export interface ModuleAppropriations {
       cancel: string;
       revertedToast: string;
     };
+    /** Protótipo (07/12/2026): modal único de validar, pedir correção ou recusar a execução do app. */
+    reviewModal: {
+      titles: { validate: string; correction: string; reject: string };
+      grade: string;
+      gradeHint: string;
+      gradeNone: string;
+      comment: string;
+      commentPlaceholder: string;
+      reason: string;
+      reasonPlaceholderCorrection: string;
+      reasonPlaceholderReject: string;
+      reasonRequired: string;
+      items: string;
+      itemsHint: string;
+      rejectHint: string;
+      confirm: { validate: string; correction: string; reject: string };
+      cancel: string;
+      toasts: { validated: string; correction: string; rejected: string };
+    };
     appropriateScreen: {
       title: string;
       subtitle: string;
@@ -334,6 +364,10 @@ export interface ModuleAppropriations {
         revertStatus: string;
         delete: string;
         back: string;
+        /** Protótipo (07/12/2026): ações da validação. */
+        validate: string;
+        requestCorrection: string;
+        reject: string;
       };
       sections: {
         header: string;
@@ -368,6 +402,45 @@ export interface ModuleAppropriations {
         signedBy: string;
         signedAt: string;
         notSigned: string;
+      };
+      /** Protótipo (07/12/2026): aba Execução (o que o app registrou). "{h}"/"{m}" são trocados na tela. */
+      execution: {
+        executedBy: string;
+        startedAt: string;
+        endedAt: string;
+        duration: string;
+        durationValue: string;
+        startLocation: string;
+        endLocation: string;
+        viewOnMap: string;
+        problems: string;
+        correctiveActions: string;
+      };
+      /** Protótipo (07/12/2026, D4): previsto no despacho × realizado. "{pct}" é trocado na tela. */
+      planned: {
+        label: string;
+        variance: string;
+        sameAsPlanned: string;
+        varianceHint: string;
+      };
+      /** Faixa do topo em E/C/R. "{name}", "{date}", "{time}" e "{reason}" são trocados na tela. */
+      notice: {
+        executed: string;
+        correction: string;
+        rejected: string;
+      };
+      /** Revisões na linha do tempo. "{n}", "{grade}" e "{items}" são trocados na tela. */
+      reviews: {
+        decisions: { validated: string; correction: string; rejected: string };
+        round: string;
+        grade: string;
+        items: string;
+      };
+      /** Rótulos dos lançamentos que podem ser marcados na correção, além de MO, máquinas e insumos. */
+      reviewItems: {
+        header: string;
+        execution: string;
+        fieldRecord: string;
       };
       itemNumber: string;
       notFound: {

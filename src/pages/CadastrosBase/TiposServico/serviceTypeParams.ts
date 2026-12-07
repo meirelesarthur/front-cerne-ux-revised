@@ -46,6 +46,12 @@ export interface ServiceTypeParams {
   text_max: number;
   /** Sim: o serviço comprado por Ordem de compra deste tipo gera a execução ao ser recebido. */
   generates_execution: boolean;
+  /**
+   * "Exige validação" (decisão do dono de 07/12/2026, D5; proposta para a API): o Apontamento que vem do app
+   * chega como Executado e só vale depois da validação no escritório. Não confundir com `generates_execution`
+   * (que fala da Ordem de compra). O que é criado no web não passa pela validação (D7).
+   */
+  requires_validation: boolean;
 }
 
 export const DEFAULT_SERVICE_TYPE_PARAMS: ServiceTypeParams = {
@@ -64,6 +70,7 @@ export const DEFAULT_SERVICE_TYPE_PARAMS: ServiceTypeParams = {
   text_min: 0,
   text_max: 0,
   generates_execution: true,
+  requires_validation: false,
 };
 
 export type ServiceTypeParamsError = 'textMaxLessThanMin' | 'minPhotosNegative' | 'textNegative';
@@ -90,7 +97,8 @@ export type AppointmentPreviewKey =
   | 'signature'
   | 'photos'
   | 'text'
-  | 'notify';
+  | 'notify'
+  | 'validation';
 
 export interface AppointmentPreviewItem {
   key: AppointmentPreviewKey;
@@ -117,6 +125,7 @@ export function appointmentPreview(p: ServiceTypeParams): AppointmentPreviewItem
   if (p.min_photos > 0) items.push({ key: 'photos', count: p.min_photos });
   if (p.text_min > 0 || p.text_max > 0) items.push({ key: 'text', min: p.text_min, max: p.text_max });
   if (p.notify_on_finish) items.push({ key: 'notify' });
+  if (p.requires_validation) items.push({ key: 'validation' });
   return items;
 }
 

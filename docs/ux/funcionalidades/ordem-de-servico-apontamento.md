@@ -1,6 +1,6 @@
 # Fim da Ordem de Serviço: Apontamento, Solicitação e Ordem de compra
 
-Atualizado em 07/12/2026 · Status: feito + protótipo (não portar) + proposta
+Atualizado em 07/12/2026 (validação do que vem do app) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md)
 (Solicitação × Ordem de compra, Tipos de serviço, Serviços e Operações),
@@ -67,6 +67,24 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 - **07/12 — Ambiente de revisão com um apontamento de exemplo por Tipo de serviço** (14 apontamentos, coerentes com
   o que cada tipo pede), para o time ver a variação. Dados fictícios.
 
+**Executado no app × validado no escritório (07/12/2026, decisões D1–D8 pela recomendação do Atlas, aceitas pelo
+dono; protótipo, não portar até a API ter as situações e as rotas)**
+
+- **Caminho:** só para o apontamento que veio do app **e** cujo Tipo de serviço tem **"Exige validação"**:
+  Aberto → **Executado** (aguardando validação) → **Validado** (= Finalizado de hoje) → Apropriado; ou Executado →
+  **Correção pedida** (volta ao app) → Executado de novo; ou Executado → **Recusado** (encerra sem efeito no estoque).
+- **D1 — Permissão própria `appropriations_validate`.** No protótipo, as ações aparecem também para quem tem
+  `appropriations_edit` (o usuário de demonstração ainda não tem a chave nova).
+- **D2 — Existe Recusar**, além de Pedir correção; as duas pedem motivo.
+- **D3 — O estoque baixa só na validação** (para o que passa pela validação); a recusa não mexe no estoque.
+- **D4 — O previsto é uma cópia dos lançamentos planejados ao despachar**; a tela mostra previsto × realizado.
+- **D5 — Parâmetro novo "Exige validação"** no Tipo de serviço (não é o "Gera execução", que fala da compra).
+- **D6 — Na validação, nota de 1 a 5 e comentário são opcionais.**
+- **D7 — Só o que vem do app (origem `app`) passa pela validação**; o criado no web segue como hoje (Finalizar).
+- **D8 — Prazo e aviso de atraso:** fora do escopo agora.
+- Executado, Correção pedida e Recusado **não são editáveis no web** e não têm "Voltar status"; em Correção pedida não
+  há ação no web (espera o reenvio pelo app).
+
 **Operação na compra**
 
 - **24/11 — Nasce o cadastro novo "Operações"** (não é o antigo, que virou "Tipos de serviço"): obrigatório, só
@@ -118,6 +136,40 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   de exemplo; `demoServiceWithType` em `serviceTypesDemo.ts` liga o apontamento ao tipo atual (mudar um parâmetro no
   cadastro do Tipo muda o Apontamento na hora).
 
+### Validação do que vem do app (07/12, protótipo, não portar)
+
+- **Situações novas** `E` (Executado), `C` (Correção pedida) e `R` (Recusado): tipo em
+  `@types/v2/Appropriations/index.d.ts`, cor e "sem Voltar status" em `appropriationStatus.ts`, legenda e filtro de
+  situação (`FilterSideAppropriations.tsx`), rótulos nos 3 idiomas.
+- **Regra pura** `appropriationValidation.ts` (com teste): `needsValidation`, ações por situação
+  (`availableAppropriationActions`), `plannedVsRealized`, validação do formulário de revisão, linha do tempo que junta
+  movimentos e revisões (`appropriationHistory`).
+- **Visualização** (`AppropriationDetalhe.tsx`, `AppropriationViewSections.tsx`):
+  - faixa no topo com o `BlockNotice` do kit — Executado: "Executado no app por {nome} em {data}, {hora}. Aguardando
+    validação."; Correção pedida: "Correção pedida em {data}: {motivo}. Aguardando o reenvio pelo app."; Recusado;
+  - aba **Execução** (só origem app): Executado por, Início, Fim, Duração, Local de início e de fim (com "Ver no mapa",
+    OpenStreetMap), Problemas encontrados e Ações corretivas;
+  - **Previsto × realizado** nos cartões de MO, Máquinas e Insumos: campo "Previsto" e a etiqueta da diferença
+    ("+20% do previsto"; acima em vermelho, abaixo em verde, igual em neutro);
+  - **rodapé em Executado:** Recusar e Pedir correção (contorno) e Validar (primário), que abrem o modal novo
+    `ReviewAppropriationExecutionModal.tsx` (nota 1–5 opcional em `SegmentedControl`, comentário; motivo obrigatório e
+    lançamentos com problema por `Checkbox` do kit; na recusa, a dica do motivo diz que nada sai do estoque). Ao salvar,
+    atualiza lista e detalhe (mesmas chaves do "Voltar status") e mostra o aviso;
+  - **Movimentações:** cada rodada de validação entra na linha do tempo (decisão em `StatusTag`, rodada, "★ 5/5",
+    motivo ou comentário e os lançamentos marcados).
+- **Lista** (`index.tsx`): etiqueta "App" (`Badge` do kit, dica "Feito no aplicativo de campo") ao lado do código;
+  Excluir some em Executado e Correção pedida.
+- **Kit (novos, portáveis):** `components/ui/PlannedValueField.tsx` (previsto com a etiqueta da diferença) e
+  `components/ui/LocationField.tsx` (coordenadas com "Ver no mapa").
+- **Serviço HTTP** (`services/v2/Appropriations/appropriation-service.ts`): `validateAppropriation`,
+  `requestAppropriationCorrection`, `rejectAppropriation` (proposta para a API); hook `useReviewAppropriation`.
+- **Layout pelo Tipo**: `requiresValidation` em `appropriationServiceTypeLayout.ts`; dados de protótipo novos em
+  `PrototypeAppropriationExtras` (`origin`, `execution`, `planned`, `reviews`).
+- **Simulador** (não portar): `appropriationsDemo.ts` com AP-0141 (Executado), AP-0145 (Correção pedida), AP-0142
+  (Apropriado depois de duas rodadas), origem em todos e as rotas `validate`, `request-correction` e `reject` (422 fora
+  de Executado ou sem motivo); `serviceTypesDemo.ts` com "Exige validação" em Pulverização, Tratos Culturais,
+  Colheita Mecanizada e Identificação Animal. Teste: `appropriationsDemo.test.ts`.
+
 ### Proposta anterior (histórico, 23 e 24/11)
 
 - **001 (23/11):** OS como contratação de serviço, com tela "Começar aqui" (`ChoiceCardGroup`, `StepIndicator`) e
@@ -164,7 +216,23 @@ compra** desde 26/11.
    - Editar o AP-0143: sem a aba Produção, "MO/Serviços *" e sem Área utilizada.
    - Ligar "Gera produção" no Tipo "Identificação Animal" (Cadastros › Tipos de serviço) e reabrir o AP-0143: a aba
      Produção aparece.
-7. Testes: `npx vitest run src/pages/Operacional/Appropriations src/pages/CadastrosBase/TiposServico`.
+7. **Validação do que vem do app** (modo demonstração):
+   - Lista: AP-0141, AP-0142 e AP-0145 com a etiqueta "App"; filtro de situação com Executado, Correção pedida e
+     Recusado;
+   - AP-0141 (Pulverização, Executado): faixa "Executado no app por José Carlos Pereira…"; aba Execução com início,
+     fim, duração 8 h 24 min, locais com "Ver no mapa" e problemas; Insumos: glifosato realizado 2,5 com "Previsto 2"
+     e "+25% do previsto"; Máquinas: pulverizador "Previsto 7 H" e "+20% do previsto"; rodapé Recusar · Pedir correção
+     · Validar. Validar com nota 5 → Finalizado, revisão na linha do tempo; recarregar a página volta ao início para
+     testar Pedir correção (motivo obrigatório, marcar um lançamento) e Recusar;
+   - AP-0145 (Capina, Correção pedida): faixa "Correção pedida em 06/12/2026: Falta a foto da quadra 4…", sem ações
+     no rodapé; Movimentações com a rodada 1 e "Lançamentos com problema: Registro de campo";
+   - AP-0142 (Colheita Mecanizada, Apropriado): Movimentações com a correção (rodada 1) e a validação (rodada 2,
+     "★ 5/5", comentário);
+   - AP-0143 (Brincagem, Aberto, criado no web): sem aba Execução e sem etiqueta "App";
+   - Cadastros › Tipos de serviço › Pulverização: "Exige validação" ligado (seção Execução, com dica) e o item
+     "Validação no escritório do que vem do aplicativo" na prévia.
+8. Testes: `npx vitest run src/pages/Operacional/Appropriations src/pages/CadastrosBase/TiposServico
+   src/mocks/dev-api/handlers/appropriationsDemo.test.ts`.
 
 ## A fazer
 
@@ -183,8 +251,26 @@ compra** desde 26/11.
 - [ ] Recebimento da Ordem do tipo Serviço com os termos "Confirmar serviço" e "Serviço feito".
 - [ ] Apontamento pecuário: campo Uso e responsável no formulário, filtro pelo uso e campos agrícolas escondidos na
   Pecuária (depois da API).
+- [ ] Validação: atalho "Para validar (n)" na lista de Apontamentos e card na Central.
+- [ ] Validação: filtro de origem (App/Web) na lista (hoje só a etiqueta).
+- [ ] Validação: mostrar o lançamento previsto que não foi realizado (hoje o previsto aparece só no lançamento que
+  existe no realizado).
+- [ ] Validação: tirar o atalho de protótipo `appropriations_edit` quando a permissão `appropriations_validate`
+  existir.
+- [ ] Aviso de atraso (D8, fora do escopo agora).
 
 **Backend**
+
+- [ ] Situações novas do Apontamento: Executado (E), Correção pedida (C), Recusado (R).
+- [ ] Rotas `PATCH /appropriations/{uuid}/validate` (nota e comentário opcionais), `/request-correction` (motivo
+  obrigatório, lançamentos marcados) e `/reject` (motivo obrigatório); 422 fora de Executado.
+- [ ] Baixa de estoque movida para a validação no que passa por ela (D3); recusa sem efeito no estoque.
+- [ ] Permissão `appropriations_validate` (D1).
+- [ ] Campos `origin`, execução (quem, início, fim, local, problemas, ações corretivas), previsto copiado no despacho
+  (D4) e revisões no detalhe; `origin` na lista.
+- [ ] Parâmetro `requires_validation` no Tipo de serviço (D5).
+- [ ] Pull "atribuídos a mim" no app, versão do contrato de sincronização e regra de conflito offline (apontamento
+  mudado no web enquanto o app estava sem internet).
 
 - [ ] "Gera execução" no Tipo de serviço e geração da execução (Apontamento) ao receber o serviço — sem gerar em dobro
   com o que a despesa já cria hoje.
@@ -204,6 +290,8 @@ compra** desde 26/11.
 - [ ] Marcar como obsoletos os 18 fluxos de OS (ADM: FLX-042..046, 057, 142, 143, 176, 177; OPER: FLX-122, 124,
   150..155) **quando o app mudar e o dono autorizar**; revisar FLX-141 e os de Início e Sincronização.
 - [ ] Fase 2: no OPER, "Pedir produto ou serviço" (Solicitação); no ADM, consultar e aprovar.
+- [ ] Validação: tela "Para fazer"; registrar início, fim, local e assinatura; enviar como Executado; receber a
+  correção (motivo e lançamentos marcados) e reenviar.
 
 **Menu Operacional (trabalho futuro)**
 
@@ -228,7 +316,8 @@ compra** desde 26/11.
 | 26/11/2026 | `91bd88c` | Doc reescrito pela lei 6; regras de 26/11 (Solicitação × Ordem, "Gera execução", Serviço só descrição); proposta do ERP atualizada com o que o protótipo já cobre |
 | 26/11/2026 | (este commit) | Operação é da Ordem de compra (decisão do dono) |
 | 02/12/2026 | (commit de Tipos de serviço e Serviços) | Apontamento com `service_type_uuid`/`service_uuid` e rótulos "Tipo de serviço"/"Serviço" (como o oficial); "filtra pelo uso" sem objeto (Uso saiu) |
-| 07/12/2026 | (este commit) | Visualização com inputs; Apontamento conforme o Tipo de serviço (protótipo) e um apontamento de exemplo por tipo no ambiente de revisão |
+| 07/12/2026 | `098e66d` | Visualização com inputs; Apontamento conforme o Tipo de serviço (protótipo) e um apontamento de exemplo por tipo no ambiente de revisão |
+| 07/12/2026 | (este commit) | Executado no app × validado no escritório (D1–D8): situações E/C/R, aba Execução, previsto × realizado, modal de validação, revisões no histórico, etiqueta "App" (protótipo) |
 
 ## Anexo: Web × App — catálogo de fluxos do GB CERNE APP (24/11)
 
@@ -258,7 +347,7 @@ e envia tudo pela Sincronização. Os dois usam o mesmo banco do web.
 | 2. Receber | Equipe | App Operação › Início | Aparece em "Para fazer" para o responsável |
 | 3. Executar | Equipe | App Operação | Confirma ou corrige o realizado (quantidades, horímetro, insumos, produção, ocorrências, fotos); sem internet |
 | 4. Enviar | Equipe | Sincronização | Volta ao escritório |
-| 5. Fechar | Escritório | Web | **Finalizar** (estoque e produção) e **Apropriar** (custo na área ou no lote) |
+| 5. Fechar | Escritório | Web | **Finalizar** (estoque e produção) e **Apropriar** (custo na área ou no lote). Desde 07/12/2026, com "Exige validação" no Tipo de serviço, o que vem do app chega **Executado** e o escritório **valida** (o estoque baixa aqui), pede correção ou recusa |
 
 **Uso Pecuária:** local = pasto, módulo ou curral; **lote** e **categoria**; sem cultura, safra e área utilizada;
 serviços filtrados pelo uso; armazém de produção opcional. **Aproveita-se** a seção do Início, os botões "Iniciar" e

@@ -15,6 +15,18 @@
 //   PATCH  /appropriations/:uuid/finish | /appropriate | /revert-status (troca a situação e grava o histórico)
 // Criar e editar seguem no mock sintético (a resposta não volta para esta lista). Tudo em memória; recarregar a
 // página volta ao início. Nomes, áreas e pessoas fictícios.
+//
+// 07/12/2026 — VALIDAÇÃO DO QUE VEM DO APP (decisões do dono D1–D8; regras em
+// `pages/Operacional/Appropriations/appropriationValidation.ts`). Campos novos (proposta): `origin` (app/web),
+// `execution` (quem, início, fim, local, problemas), `planned` (cópia do planejado no despacho, D4) e `reviews`
+// (rodadas de validação). Situações novas E (Executado), C (Correção pedida) e R (Recusado). Demonstração:
+//   AP-0141 Pulverização — E, do app, previsto ≠ realizado (glifosato 2,0 × 2,5 L/ha; pulverizador 7 × 8,4 h);
+//   AP-0145 Capina (Tratos Culturais) — C, do app, correção pedida (falta foto da quadra 4);
+//   AP-0142 Colheita Mecanizada — A, do app, correção na rodada 1 e validado na rodada 2 (nota 5);
+//   AP-0143 Brincagem — O, criado no web (despachado); os demais, origem web.
+// Rotas novas (só em E; outra situação → 422):
+//   PATCH /appropriations/:uuid/validate (grade?, comment?) → F · /request-correction (reason, items?) → C ·
+//   /reject (reason) → R. D3: na API, a baixa de estoque passa a acontecer na validação; aqui só troca a situação.
 // -----------------------------------------------------------------------------
 
 import type { MockResult, MockRoute } from '../index';
@@ -30,15 +42,39 @@ import type {
   AppropriationStockItemResponse,
 } from '@/@types/v2/Appropriations';
 
-import type { PrototypeAppropriationExtras } from '@/pages/Operacional/Appropriations/appropriationServiceTypeLayout';
+import type {
+  AppropriationReviewDecision,
+  PrototypeAppropriationExecution,
+  PrototypeAppropriationExtras,
+  PrototypeAppropriationPlanned,
+  PrototypeAppropriationReview,
+} from '@/pages/Operacional/Appropriations/appropriationServiceTypeLayout';
+import {
+  REVIEW_DECISION_STATUS,
+  validateReviewForm,
+} from '@/pages/Operacional/Appropriations/appropriationValidation';
 
 import { DEMO_PEOPLE } from './purchaseParametersDemo';
 import { demoServiceWithType } from './serviceTypesDemo';
 
 type DemoAppropriation = AppropriationDetail & PrototypeAppropriationExtras;
 
-const STATUS_LABEL: Record<AppropriationStatusValue, string> = { O: 'Aberto', F: 'Finalizado', A: 'Apropriado' };
-const STATUS_COLOR: Record<AppropriationStatusValue, string> = { O: 'red', F: 'green', A: 'blue' };
+const STATUS_LABEL: Record<AppropriationStatusValue, string> = {
+  O: 'Aberto',
+  F: 'Finalizado',
+  A: 'Apropriado',
+  E: 'Executado',
+  C: 'Correção pedida',
+  R: 'Recusado',
+};
+const STATUS_COLOR: Record<AppropriationStatusValue, string> = {
+  O: 'red',
+  F: 'green',
+  A: 'blue',
+  E: 'orange',
+  C: 'yellow',
+  R: 'gray',
+};
 
 // ---- cadastros fictícios ------------------------------------------------------------------------------
 
@@ -195,6 +231,27 @@ function history(status: AppropriationStatusValue, date: string, who: { uuid: st
   return rows;
 }
 
+/** Um passo do histórico (apontamentos do app, com o caminho da validação). */
+function step(
+  from: AppropriationStatusValue | null,
+  to: AppropriationStatusValue,
+  at: string,
+  who: { uuid: string; name: string },
+  observation: string | null
+): AppropriationMovement {
+  return {
+    previous_status: from,
+    previous_status_label: from ? STATUS_LABEL[from] : null,
+    current_status: to,
+    current_status_label: STATUS_LABEL[to],
+    observation,
+    user: who,
+    created_at: at,
+  };
+}
+
+const REVIEWER = DEMO_PEOPLE.ANA;
+
 // ---- um apontamento por Tipo de serviço -------------------------------------------------------------------
 
 interface Seed {
@@ -215,6 +272,12 @@ interface Seed {
   occurrences?: AppropriationOccurrenceItemResponse[];
   extras?: PrototypeAppropriationExtras;
   warehouse_production?: { uuid: string; description: string };
+  /** 07/12/2026: origem (padrão `web`), execução do app, previsto, revisões e histórico próprio do caminho. */
+  origin?: 'app' | 'web';
+  execution?: PrototypeAppropriationExecution;
+  planned?: PrototypeAppropriationPlanned;
+  reviews?: PrototypeAppropriationReview[];
+  movements?: AppropriationMovement[];
 }
 
 const P = {
@@ -230,13 +293,35 @@ const P = {
 
 const SEEDS: Seed[] = [
   {
-    code: 'AP-0141', service: 'Aplicação de herbicida', status: 'F', date: '2026-11-28', area: AREA.t01, used_area: 120,
+    code: 'AP-0141', service: 'Aplicação de herbicida', status: 'E', date: '2026-11-28', area: AREA.t01, used_area: 120,
     harvest: HARVEST.h2627, cultivation: CULTIVATION.soja, employee: PERSON.ze,
     description: 'Dessecação pré-plantio com glifosato; vento abaixo de 8 km/h durante toda a aplicação.',
     equipment: [machine(MACHINE.pulv, 2310.5, 2318.9, 185, 'Bicos leque 110.02 trocados antes da saída.')],
     stock: [input(P.glifosato, 2.5, 120, UNIT.l, 28.4), input(P.adjuvante, 0.5, 120, UNIT.l, 12.9)],
     labor: [labor(PERSON.ze, 0.07, 120, 32)],
     occurrences: [occurrence('Buva resistente em reboleiras na divisa norte.', 'Repassar com 2,4-D em 7 dias nas reboleiras marcadas.', '1')],
+    origin: 'app',
+    execution: {
+      executed_by: PERSON.ze,
+      started_at: '2026-11-28T07:12:00',
+      ended_at: '2026-11-28T15:36:00',
+      start_location: { latitude: -17.79312, longitude: -50.91874 },
+      end_location: { latitude: -17.80155, longitude: -50.9261 },
+      problems: 'Bico 7 da barra direita entupiu duas vezes; parada de 20 min para limpeza. Buva resistente na divisa norte.',
+      corrective_actions: 'Bico trocado e filtro de linha limpo. Faixa da barra direita repassada na divisa norte, o que aumentou a dose.',
+    },
+    planned: {
+      labor: [{ person_uuid: PERSON.ze.uuid, quantity: 0.07, total_quantity: 8.4 }],
+      equipment: [{ equipment_uuid: MACHINE.pulv.uuid, quantity: 7 }],
+      stock: [
+        { product_uuid: P.glifosato.uuid, quantity: 2, total_quantity: 240 },
+        { product_uuid: P.adjuvante.uuid, quantity: 0.5, total_quantity: 60 },
+      ],
+    },
+    movements: [
+      step(null, 'O', '2026-11-27T16:00:00', REVIEWER, 'Despachado para José Carlos Pereira.'),
+      step('O', 'E', '2026-11-28T15:40:00', PERSON.ze, 'Enviado pelo aplicativo.'),
+    ],
   },
   {
     code: 'AP-0142', service: 'Colheita mecanizada de grãos', status: 'A', date: '2026-03-14', area: AREA.t02, used_area: 85,
@@ -245,7 +330,45 @@ const SEEDS: Seed[] = [
     labor: [labor(PERSON.tiao, 0.12, 85, 32), labor(PERSON.nego, 0.12, 85, 28)],
     equipment: [machine(MACHINE.colh, 1840, 1851.2, 420), machine(MACHINE.trator, 5120.3, 5131.1, 165, 'Transbordo.')],
     production: [production(P.milho, 9350, 58.5, { moisture: 14.5, qb_moisture: 0.6, impurities: 1.2, qb_impurities: 0.2, broken: 2.1, damaged: 0.8 })],
-    extras: { signature: { name: PERSON.tiao.name, signed_at: '2026-03-14T17:42:00' } },
+    extras: { signature: { name: PERSON.tiao.name, signed_at: '2026-03-15T10:55:00' } },
+    origin: 'app',
+    execution: {
+      executed_by: PERSON.tiao,
+      started_at: '2026-03-14T06:30:00',
+      ended_at: '2026-03-14T17:20:00',
+      start_location: { latitude: -17.81204, longitude: -50.90233 },
+      end_location: { latitude: -17.81877, longitude: -50.89512 },
+      problems: null,
+      corrective_actions: null,
+    },
+    planned: {
+      labor: [
+        { person_uuid: PERSON.tiao.uuid, quantity: 0.12, total_quantity: 10.2 },
+        { person_uuid: PERSON.nego.uuid, quantity: 0.12, total_quantity: 10.2 },
+      ],
+      equipment: [
+        { equipment_uuid: MACHINE.colh.uuid, quantity: 11 },
+        { equipment_uuid: MACHINE.trator.uuid, quantity: 11 },
+      ],
+    },
+    reviews: [
+      {
+        round: 1, decision: 'correction', reason: 'Faltou a assinatura do responsável pela colheita.', items: ['fieldRecord'],
+        user: REVIEWER, at: '2026-03-15T08:30:00',
+      },
+      {
+        round: 2, decision: 'validated', grade: 5, comment: 'Colheita bem feita, perdas dentro do esperado.',
+        user: REVIEWER, at: '2026-03-15T14:00:00',
+      },
+    ],
+    movements: [
+      step(null, 'O', '2026-03-13T17:00:00', REVIEWER, 'Despachado para Sebastião Moura.'),
+      step('O', 'E', '2026-03-14T17:45:00', PERSON.tiao, 'Enviado pelo aplicativo.'),
+      step('E', 'C', '2026-03-15T08:30:00', REVIEWER, 'Correção pedida: Faltou a assinatura do responsável pela colheita.'),
+      step('C', 'E', '2026-03-15T11:00:00', PERSON.tiao, 'Reenviado pelo aplicativo.'),
+      step('E', 'F', '2026-03-15T14:00:00', REVIEWER, 'Validado com nota 5/5.'),
+      step('F', 'A', '2026-03-16T10:00:00', REVIEWER, 'Conferido pelo escritório.'),
+    ],
   },
   {
     code: 'AP-0143', service: 'Brincagem de animais', status: 'O', date: '2026-12-03', area: AREA.retiro,
@@ -262,11 +385,38 @@ const SEEDS: Seed[] = [
     stock: [input(P.semente, 55, 118.5, UNIT.kg, 9.8), input(P.npk, 0.32, 118.5, UNIT.t, 3480)],
   },
   {
-    code: 'AP-0145', service: 'Capina manual', status: 'O', date: '2026-12-05', area: AREA.t05, used_area: 12,
+    code: 'AP-0145', service: 'Capina manual', status: 'C', date: '2026-12-05', area: AREA.t05, used_area: 12,
     harvest: HARVEST.h2627, cultivation: CULTIVATION.cafe, employee: PERSON.lu,
-    description: 'Capina nas linhas do café, quadra 3; mato baixo, sem rebrota de braquiária.',
+    description: 'Capina nas linhas do café, quadras 3 e 4; mato baixo, sem rebrota de braquiária.',
     labor: [labor(PERSON.lu, 8, 12, 24), labor(PERSON.tiao, 8, 12, 24)],
     extras: { field_photos: [photo('Quadra 3 depois da capina', 'field', '2026-12-05T15:20:00')] },
+    origin: 'app',
+    execution: {
+      executed_by: PERSON.lu,
+      started_at: '2026-12-05T07:05:00',
+      ended_at: '2026-12-05T15:50:00',
+      start_location: { latitude: -17.77421, longitude: -50.93107 },
+      end_location: { latitude: -17.77689, longitude: -50.93354 },
+      problems: 'Chuva rápida às 11 h; parada de 40 min.',
+      corrective_actions: null,
+    },
+    planned: {
+      labor: [
+        { person_uuid: PERSON.lu.uuid, quantity: 8, total_quantity: 96 },
+        { person_uuid: PERSON.tiao.uuid, quantity: 7, total_quantity: 84 },
+      ],
+    },
+    reviews: [
+      {
+        round: 1, decision: 'correction', reason: 'Falta a foto da quadra 4.', items: ['fieldRecord'],
+        user: REVIEWER, at: '2026-12-06T09:15:00',
+      },
+    ],
+    movements: [
+      step(null, 'O', '2026-12-04T17:00:00', REVIEWER, 'Despachado para Luciana Freitas.'),
+      step('O', 'E', '2026-12-05T15:55:00', PERSON.lu, 'Enviado pelo aplicativo.'),
+      step('E', 'C', '2026-12-06T09:15:00', REVIEWER, 'Correção pedida: Falta a foto da quadra 4.'),
+    ],
   },
   {
     code: 'AP-0146', service: 'Poda', status: 'F', date: '2026-08-12', area: AREA.t05, used_area: 42,
@@ -358,10 +508,14 @@ function build(seed: Seed): DemoAppropriation | null {
     stock_items: seed.stock ?? [],
     production_items: seed.production ?? [],
     occurrences: seed.occurrences ?? [],
-    movements: history(seed.status, seed.date, seed.employee),
+    movements: seed.movements ?? history(seed.status, seed.date, seed.employee),
     batch: seed.extras?.batch ?? null,
     field_photos: seed.extras?.field_photos ?? [],
     signature: seed.extras?.signature ?? null,
+    origin: seed.origin ?? 'web',
+    execution: seed.execution ?? null,
+    planned: seed.planned ?? null,
+    reviews: seed.reviews ?? [],
   };
 }
 
@@ -378,7 +532,11 @@ function all(): DemoAppropriation[] {
 const MISSING: MockResult = { status: 404, body: null, asError: true, message: 'Apontamento não encontrado.' };
 
 function listItem(a: DemoAppropriation) {
-  const { labor_items, equipment_items, stock_items, production_items, occurrences, movements, batch, field_photos, signature, ...item } = a;
+  // `origin` fica no item da lista (etiqueta "App" na coluna de código).
+  const {
+    labor_items, equipment_items, stock_items, production_items, occurrences, movements, batch, field_photos, signature,
+    execution, planned, reviews, ...item
+  } = a;
   return item;
 }
 
@@ -392,14 +550,23 @@ function paginate<T>(rows: T[], params: Record<string, any>) {
   };
 }
 
-function move(uuid: string, to: AppropriationStatusValue, observation: string | null): MockResult {
+function move(
+  uuid: string,
+  to: AppropriationStatusValue,
+  observation: string | null,
+  newReview?: Omit<PrototypeAppropriationReview, 'round' | 'user' | 'at'>
+): MockResult {
   const found = all().find((a) => a.uuid === uuid);
   if (!found) return MISSING;
+  const at = new Date().toISOString().slice(0, 19);
+  const reviews = found.reviews ?? [];
+  const round = reviews.reduce((max, r) => Math.max(max, r.round), 0) + 1;
   const updated: DemoAppropriation = {
     ...found,
     status: to,
     status_label: STATUS_LABEL[to],
     status_color: STATUS_COLOR[to],
+    reviews: newReview ? [...reviews, { ...newReview, round, user: DEMO_PEOPLE.ME, at }] : reviews,
     movements: [
       ...found.movements,
       {
@@ -409,7 +576,7 @@ function move(uuid: string, to: AppropriationStatusValue, observation: string | 
         current_status_label: STATUS_LABEL[to],
         observation,
         user: DEMO_PEOPLE.ME,
-        created_at: new Date().toISOString().slice(0, 19),
+        created_at: at,
       },
     ],
   };
@@ -417,7 +584,59 @@ function move(uuid: string, to: AppropriationStatusValue, observation: string | 
   return { body: updated };
 }
 
-const REVERT_TO: Record<AppropriationStatusValue, AppropriationStatusValue | null> = { O: null, F: 'O', A: 'F' };
+const REVERT_TO: Record<AppropriationStatusValue, AppropriationStatusValue | null> = {
+  O: null,
+  F: 'O',
+  A: 'F',
+  E: null,
+  C: null,
+  R: null,
+};
+
+const NOT_EXECUTED: MockResult = {
+  status: 422,
+  body: null,
+  asError: true,
+  message: 'Só um apontamento executado no aplicativo, aguardando validação, pode ser validado, corrigido ou recusado.',
+};
+
+const REASON_REQUIRED: MockResult = {
+  status: 422,
+  body: null,
+  asError: true,
+  message: 'O motivo é obrigatório.',
+  errors: { reason: ['O motivo é obrigatório.'] },
+};
+
+/**
+ * Validar, pedir correção ou recusar (só em E). D3: na API, a baixa de estoque passa para a validação (aqui só a
+ * situação muda); a recusa não mexe no estoque.
+ */
+function review(uuid: string, decision: AppropriationReviewDecision, rawBody: unknown): MockResult {
+  const found = all().find((a) => a.uuid === uuid);
+  if (!found) return MISSING;
+  if (found.status !== 'E') return NOT_EXECUTED;
+  const input = parseBody(rawBody);
+  const reason = String(input.reason ?? '').trim();
+  const grade = input.grade === null || input.grade === undefined || input.grade === '' ? null : Number(input.grade);
+  const comment = String(input.comment ?? '').trim() || null;
+  const items: string[] = Array.isArray(input.items) ? input.items.map(String) : [];
+  const mode = decision === 'validated' ? 'validate' : decision === 'correction' ? 'correction' : 'reject';
+  const errors = validateReviewForm(mode, { grade, comment: comment ?? '', reason, items });
+  if (errors.includes('reasonRequired')) return REASON_REQUIRED;
+  if (errors.includes('gradeOutOfRange')) {
+    return { status: 422, body: null, asError: true, message: 'A nota vai de 1 a 5.', errors: { grade: ['A nota vai de 1 a 5.'] } };
+  }
+  const to = REVIEW_DECISION_STATUS[decision];
+  if (decision === 'validated') {
+    const observation = [grade ? `Validado com nota ${grade}/5.` : 'Validado.', comment].filter(Boolean).join(' ');
+    return move(uuid, to, observation, { decision, grade, comment });
+  }
+  if (decision === 'correction') {
+    return move(uuid, to, `Correção pedida: ${reason}`, { decision, reason, items });
+  }
+  return move(uuid, to, `Recusado: ${reason}`, { decision, reason });
+}
 
 const parseBody = (body: unknown): Record<string, any> => {
   if (typeof body !== 'string') return (body ?? {}) as Record<string, any>;
@@ -478,5 +697,20 @@ export const appropriationsDemoRoutes: MockRoute[] = [
       if (!found || !to) return MISSING;
       return move(found.uuid, to, parseBody(body).observation ?? null);
     },
+  },
+  {
+    method: 'patch',
+    pattern: demoPath('/validate'),
+    handler: ({ match, body }) => review(match[1], 'validated', body),
+  },
+  {
+    method: 'patch',
+    pattern: demoPath('/request-correction'),
+    handler: ({ match, body }) => review(match[1], 'correction', body),
+  },
+  {
+    method: 'patch',
+    pattern: demoPath('/reject'),
+    handler: ({ match, body }) => review(match[1], 'rejected', body),
   },
 ];

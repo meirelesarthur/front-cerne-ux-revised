@@ -25,7 +25,10 @@ import {
   finishAppropriation,
   getAppropriation,
   listAppropriations,
+  rejectAppropriation,
+  requestAppropriationCorrection,
   revertAppropriationStatus,
+  validateAppropriation,
 } from '@/services/v2/Appropriations/appropriation-service';
 
 import type { PaginatedQueryProps } from '@/@types/pagination';
@@ -35,6 +38,8 @@ import type {
   AppropriationListItem,
   FinishAppropriationPayload,
 } from '@/@types/v2/Appropriations';
+
+import { type ReviewFormValues, type ReviewMode, reviewPayload } from './appropriationValidation';
 
 interface UseAppropriationsListProps {
   paginatedQuery: PaginatedQueryProps;
@@ -88,6 +93,40 @@ export function useRevertAppropriationStatus({ actionSuccess }: UseRevertAppropr
     typesRequest: 'update',
     entityName: text.singularLabel,
     personalizedMessage: text.revertStatusModal.revertedToast,
+    actionSuccess,
+  });
+}
+
+interface UseReviewAppropriationProps {
+  mode: ReviewMode;
+  actionSuccess: (data: AppropriationDetail) => void;
+}
+
+/**
+ * PROTÓTIPO (07/12/2026; não portar enquanto a API não tiver as rotas): validar, pedir correção ou recusar a
+ * execução do app. Invalida as mesmas chaves do "Voltar status" (lista e detalhe).
+ */
+export function useReviewAppropriation({ mode, actionSuccess }: UseReviewAppropriationProps) {
+  const { languageGB } = useLanguage();
+  const text = languageGB.appropriations.appropriation;
+  const toast = {
+    validate: text.reviewModal.toasts.validated,
+    correction: text.reviewModal.toasts.correction,
+    reject: text.reviewModal.toasts.rejected,
+  }[mode];
+
+  return useRequest<AppropriationDetail>({
+    asyncFunction: async ({ uuid, values }: { uuid: string; values: ReviewFormValues }) => {
+      const body = reviewPayload(mode, values);
+      if (mode === 'validate') return validateAppropriation(uuid, body as { grade: number | null; comment: string | null });
+      if (mode === 'correction') return requestAppropriationCorrection(uuid, body as { reason: string; items: string[] });
+      return rejectAppropriation(uuid, body as { reason: string });
+    },
+    queryKey: queryKey.appropriations.appropriations,
+    queryKey2: queryKey.appropriations.appropriation,
+    typesRequest: 'update',
+    entityName: text.singularLabel,
+    personalizedMessage: toast,
     actionSuccess,
   });
 }
