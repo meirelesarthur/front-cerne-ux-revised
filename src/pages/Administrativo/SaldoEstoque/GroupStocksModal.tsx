@@ -172,7 +172,7 @@ export function GroupStocksModal({
             </Dialog.Body>
 
             <Dialog.Footer>
-              <Flex justify="space-between" width="full">
+              <Flex justify="flex-end" gap="8px" width="full">
                 <Button
                   title={text.cancelButton}
                   variant="secondary"

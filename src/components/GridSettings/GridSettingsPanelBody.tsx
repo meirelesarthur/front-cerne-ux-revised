@@ -353,10 +353,11 @@ export function GridSettingsPanelBody({
       </Box>
 
       <Separator flexShrink={0} />
+      {/* Padrão único de rodapé (08/12/2026): tudo junto à direita — terciária · Cancelar · principal. */}
       <Flex
-        justifyContent="space-between"
+        justifyContent="flex-end"
         alignItems="center"
-        gap={2}
+        gap="8px"
         px={4}
         py={3}
         flexShrink={0}
@@ -364,13 +365,12 @@ export function GridSettingsPanelBody({
       >
         <Button
           title="Restaurar padrão"
+          action="undo"
           variant="ghost"
           onClick={gridSettings.resetDraft}
         />
-        <HStack gap={2}>
-          <Button title="Cancelar" variant="outline" onClick={onCancel} />
-          <Button title="Aplicar" colorPalette="green" onClick={onApply} />
-        </HStack>
+        <Button title="Cancelar" action="cancel" variant="outline" onClick={onCancel} />
+        <Button title="Aplicar" action="confirm" colorPalette="green" onClick={onApply} />
       </Flex>
     </Flex>
   );

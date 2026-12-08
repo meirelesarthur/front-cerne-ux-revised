@@ -43,6 +43,27 @@ Convenções do porte:
 | RecordTabList | `ui/RecordTabList.tsx` (novo, 07/12/2026) | novo (portável) | As mesmas fichas do `RecordHeader` | `Tabs.List` (variante outline, a do detalhe do Emissor) com contador de erros por aba (pílula `feedBack.error`/`feedBack.errorMain`, leitura pelo `errorLabel`); usar dentro de `Tabs.Root` |
 | PlannedValueField | `ui/PlannedValueField.tsx` (novo, 07/12/2026) | novo | Visualização do Apontamento | previsto só leitura + etiqueta da diferença (`Badge`: acima danger, abaixo success, igual neutral); dica no rótulo |
 | LocationField | `ui/LocationField.tsx` (novo, 07/12/2026) | novo | Visualização do Apontamento (aba Execução) | coordenadas só leitura + link "Ver no mapa" (OpenStreetMap, outra aba) |
+| ActionFooter | `ui/ActionFooter.tsx` (novo, 08/12/2026) | novo (portável) | `StepFooter`; ficha do Aprovador; qualquer rodapé com informação à esquerda | rodapé e barra de ações padrão: `info` à esquerda (contador, resumo, aviso), botões **juntos à direita** com espaço fixo de 8px (`FOOTER_ACTIONS_GAP`). Ver "Padrão de rodapé e botões de ação" abaixo |
+| StepFooter | `ui/StepFooter.tsx` (08/12/2026: montado sobre `ActionFooter`) | fiel | Fazenda, Pessoa, Produto, Safra, Implantação fiscal, Equipamento, Curral de confinamento, Pesagem rodoviária | "Etapa X de N" à esquerda; Voltar e Próximo/Salvar juntos à direita, com ícone pelo mapa central (seta do "Próximo" à direita). Novos: `backAction`/`nextAction`, `nextFormId` (o principal envia um `<form>`) e `stepCounterLabel()` com o texto genérico `defaltStrings.stepCounter` |
+| Button (ícone por ação) | `components/Button.tsx` + `design/actionIcons.ts` (08/12/2026) | novo (portável) | todo o app | `action` (ícone e posição pelo mapa central), `iconName` (papel de `design/icons.ts`), `iconPosition`; rótulo genérico de `defaltStrings` resolve a ação sozinho; `action="none"` desliga. O `icon` legado (`react-icons`) passou para a **esquerda** do rótulo |
+
+## Padrão de rodapé e botões de ação (decisão do dono, 08/12/2026)
+
+Regra única para rodapé de formulário, barra de ações de ficha, painel lateral e diálogo. Detalhe e lista de telas em
+[rodape-e-botoes-de-acao.md](funcionalidades/rodape-e-botoes-de-acao.md).
+
+1. **Botões juntos à direita, nunca espalhados pela largura.** Ordem da esquerda para a direita: ação de perigo
+   (`outline_danger`: "Excluir", "Cancelar saldo") · terciárias ("Voltar", "Cancelar") · secundárias (contorno) · a ação
+   **principal** (verde) por último. Espaço fixo de 8px; nada esticado (`flex="1"`) nem `space-between` entre botões.
+2. **Com etapas:** "Etapa X de N" à esquerda e os botões à direita — sempre pelo `StepFooter`, nunca montado à mão.
+3. **Todo botão de ação tem ícone**, escolhido pelo mapa central `src/design/actionIcons.ts` (ação → ícone). A tela escreve
+   `<Button action="link-invoice" />`; não importa biblioteca de ícone. Ícone à esquerda; só "Próximo"/"Continuar" levam a
+   seta à direita.
+4. **Onde a regra mora:** slot `footer` do `FormContainer` (alinha à direita com 8px), `ActionFooter` (quando há algo à
+   esquerda), `StepFooter` (etapas), `CustomDialog` e `SidePanel` (rodapé já à direita), `BulkActionBar` (contagem à
+   esquerda, ações à direita).
+5. `space-between` continua certo para **título × ações** de um cabeçalho, **rótulo × valor** de uma linha e
+   **contador × botões** — o erro é só usá-lo para distribuir botões.
 
 ## Próximos (ordem sugerida)
 Tag · IconButton · DropdownMenu · Tabs · Tooltip · Avatar · FilterDrawer · DataTable/ListToolbar/PageHeader · EmptyState/Skeleton · TypedConfirmDialog · TreeView · migração em massa dos `<Badge colorPalette>`.

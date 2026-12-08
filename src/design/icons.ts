@@ -74,6 +74,7 @@ import {
   FileCodeIcon,
   FileInputIcon,
   FileKeyIcon,
+  FileLinkIcon,
   FilePlusIcon,
   FileSearchIcon,
   FileSpreadsheetIcon,
@@ -154,6 +155,7 @@ import {
   Search01Icon,
   SearchXIcon,
   SecurityCheckIcon,
+  SentIcon,
   Settings01Icon,
   Settings02Icon,
   Share08Icon,
@@ -170,11 +172,14 @@ import {
   TableIcon,
   Tag01Icon,
   Target01Icon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
   Tick02Icon,
   Timer01Icon,
   TrendingDownIcon,
   TrendingUpIcon,
   TruckIcon,
+  UnavailableIcon,
   Undo02Icon,
   Upload04Icon,
   UserCheck01Icon,
@@ -228,6 +233,27 @@ export const icons = {
   'power':            PowerIcon,
   'login':            Login01Icon,
   'logout':           Logout01Icon,
+
+  // ── Ações de rodapé e barras de ação (08/12/2026). Papéis usados pelo mapa central
+  //    `design/actionIcons.ts`: a tela pede a AÇÃO ao `Button`, nunca o desenho.
+  'back':             ArrowLeft02Icon,
+  'next':             ArrowRight02Icon,
+  'cancel':           Cancel01Icon,
+  'duplicate':        Copy01Icon,
+  'approve':          ThumbsUpIcon,
+  'reject':           ThumbsDownIcon,
+  'send':             SentIcon,
+  'finish':           CheckmarkCircle02Icon,
+  'issue':            FileCheckIcon,
+  'reopen':           RotateCcwIcon,
+  /** Cancelar o saldo que ainda falta receber de uma ordem (ação de perigo). */
+  'cancel-balance':   UnavailableIcon,
+  /** Vincular a nota fiscal a uma ordem ou recebimento. */
+  'link-invoice':     FileLinkIcon,
+  /** Conferência física (contagem do que chegou). */
+  'physical-check':   ClipboardCheckIcon,
+  /** Aceitar a proposta e seguir para a cotação. */
+  'accept-quote':     HandshakeIcon,
 
   // ── Navegação
   'arrow-left':        ArrowLeft02Icon,

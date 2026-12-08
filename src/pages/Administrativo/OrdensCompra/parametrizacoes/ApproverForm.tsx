@@ -27,6 +27,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { CheckboxListField } from '@/components/Form/CheckboxListField';
 import { Select } from '@/components/Form/Select';
@@ -237,18 +238,30 @@ export default function ApproverForm() {
       title={isEditing ? `${text.editTitle} — ${saved?.name ?? ''}` : text.newTitle}
       subtitle={text.formSubtitle}
       footer={
-        <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
-          {tried && error && (
-            <Text fontSize="sm" color="fg.error" mr="auto">
-              {text.errors[error]}
-            </Text>
-          )}
-          <Button title={text.cancel} variant="secondary" type="button" onClick={() => navigate(APPROVERS_PATH)} />
+        // Padrão único de rodapé (08/12/2026): `ActionFooter` — aviso à esquerda; botões juntos à
+        // direita, com a ação de perigo como a mais à esquerda do grupo.
+        <ActionFooter
+          info={
+            tried && error ? (
+              <Text fontSize="sm" color="fg.error">
+                {text.errors[error]}
+              </Text>
+            ) : undefined
+          }
+        >
           {canDelete && (
-            <Button title={text.delete} variant="outline" type="button" onClick={() => setDeleteOpen(true)} disabled={busy} />
+            <Button
+              title={text.delete}
+              action="delete"
+              variant="outline_danger"
+              type="button"
+              onClick={() => setDeleteOpen(true)}
+              disabled={busy}
+            />
           )}
-          {canSave && <Button title={text.save} type="button" onClick={save} loading={busy} disabled={busy} />}
-        </Flex>
+          <Button title={text.cancel} action="cancel" variant="secondary" type="button" onClick={() => navigate(APPROVERS_PATH)} />
+          {canSave && <Button title={text.save} action="save" type="button" onClick={save} loading={busy} disabled={busy} />}
+        </ActionFooter>
       }
     >
       {/* 02/12 (alta fidelidade): ~~faixa "Protótipo para apresentação" e o quadro "O que saiu desta ficha"~~

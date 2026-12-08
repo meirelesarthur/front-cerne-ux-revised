@@ -48,6 +48,7 @@ export const languageDefaltStrings: DefaltStrings = {
   pageNotFound: "Sorry, but the page was not found!",
   performNewSearch: "Perform a new search to find what you are looking for!",
   toGoBack: "To go back",
+  stepCounter: "Step {current} of {total}",
   redirected: "You will be redirected soon",
   loginBody: "Enter your credentials to log into the system",
   loginHeader: "Login",

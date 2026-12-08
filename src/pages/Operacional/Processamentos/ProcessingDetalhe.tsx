@@ -199,8 +199,19 @@ export default function ProcessingDetalhe() {
       title={item ? detailText.pageTitleTemplate.replace('{code}', item.code) : text.singularLabel}
       footer={
         <>
+          {/* Padrão de rodapé (08/12/2026): perigo · Voltar · principal, tudo junto à direita. */}
+          {canCancel && (
+            <Button
+              title={text.list.actions.cancel}
+              icon={FiXCircle as ElementType}
+              variant="outline_danger"
+              type="button"
+              onClick={onOpenCancel}
+            />
+          )}
           <Button
             title={detailText.backButton}
+            action="back"
             variant="outline"
             type="button"
             onClick={() => navigate(-1)}
@@ -211,15 +222,6 @@ export default function ProcessingDetalhe() {
               icon={FiCheckCircle as ElementType}
               type="button"
               onClick={() => navigate(`${PROCESSAMENTOS_LIST_ROUTE}/${uuid}/finalizar`)}
-            />
-          )}
-          {canCancel && (
-            <Button
-              title={text.list.actions.cancel}
-              icon={FiXCircle as ElementType}
-              variant="outline_danger"
-              type="button"
-              onClick={onOpenCancel}
             />
           )}
         </>

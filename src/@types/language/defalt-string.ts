@@ -43,6 +43,8 @@ export interface DefaltStrings {
   previous: string;
   finish: string;
   toGoBack: string;
+  /** Contador do rodapé de etapas (`StepFooter`): "Etapa {current} de {total}". */
+  stepCounter: string;
   noFavorites: string;
   noRecentAccess: string;
   addFavorite: string;

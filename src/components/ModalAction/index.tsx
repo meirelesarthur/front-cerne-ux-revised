@@ -106,9 +106,10 @@ export function ModalAction({
             </Text>
           </Dialog.Body>
 
-          <Dialog.Footer display="flex" gap={3} width="full">
+          {/* Padrão único de rodapé (08/12/2026): Cancelar à esquerda do principal, ambos juntos à
+              direita, sem esticar pela largura. */}
+          <Dialog.Footer display="flex" justifyContent="flex-end" gap="8px" width="full">
             <Button
-              flex="1"
               title={
                 timeoutModal > 0
                   ? `${timeoutModal}`
@@ -118,7 +119,6 @@ export function ModalAction({
               onClick={handleCloseModal}
             />
             <Button
-              flex="1"
               title={
                 timeoutModal > 0
                   ? `${timeoutModal}`

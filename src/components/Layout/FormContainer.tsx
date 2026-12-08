@@ -14,6 +14,7 @@ import { FiX } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { Tooltip } from '../TooLtip';
+import { FOOTER_ACTIONS_GAP } from '../ui/ActionFooter';
 import { PageCard } from '../ui/PageCard';
 
 interface FormContainerProps {
@@ -136,6 +137,11 @@ export const FormContainer: React.FC<FormContainerProps> = ({
               </ScrollArea.Root>
               )}
               {hasFooter && (
+              // Padrão único de rodapé (decisão do dono, 08/12/2026): os botões ficam JUNTOS À
+              // DIREITA, em ordem de importância (a principal é a última), com o espaçamento
+              // fixo do kit — nunca espalhados pela largura. Quem precisa de algo à esquerda
+              // (contador de etapa, resumo) usa `StepFooter` ou `ActionFooter`, que ocupam a
+              // largura toda e separam "informação × botões" por dentro.
               <Box
                 flexShrink={0}
                 borderTop="1px solid"
@@ -144,8 +150,9 @@ export const FormContainer: React.FC<FormContainerProps> = ({
                 py={2.5}
                 display="flex"
                 alignItems="center"
-                justifyContent="space-between"
-                gap={3}
+                justifyContent="flex-end"
+                flexWrap="wrap"
+                gap={FOOTER_ACTIONS_GAP}
               >
                 {footer}
               </Box>

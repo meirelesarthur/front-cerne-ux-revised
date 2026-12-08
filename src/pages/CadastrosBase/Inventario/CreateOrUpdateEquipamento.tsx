@@ -95,8 +95,8 @@ import { Controller, useForm, type FieldErrors } from 'react-hook-form';
 import { FiTool } from 'react-icons/fi';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { Button } from '@/components/Button';
 import { Form } from '@/components/Form';
+import { StepFooter, stepCounterLabel } from '@/components/ui/StepFooter';
 import { ImageUpload } from '@/components/Form/ImageUpload';
 import { Input } from '@/components/Form/Input';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
@@ -706,24 +706,20 @@ export default function CreateOrUpdateEquipamento() {
       title={isEditing ? formText.title.edit : formText.title.create}
       showDivider
       footer={
-        <>
-          <Button
-            title={formText.footer.back}
-            variant="outline"
-            onClick={handleWizardBack}
-            type="button"
-            disabled={isSubmitting}
-          />
-          {canSave && (
-            <Button
-              title={isLastTab ? languageGB.defaltStrings.save : formText.footer.next}
-              type="button"
-              onClick={isLastTab ? handleSubmit(onSubmit, onInvalid) : handleWizardNext}
-              loading={isSubmitting}
-              disabled={isSubmitting || isLoading}
-            />
-          )}
-        </>
+        // Padrão único de rodapé de etapas (decisão do dono, 08/12/2026): `StepFooter` do kit.
+        <StepFooter
+          stepLabel={stepCounterLabel(languageGB.defaltStrings.stepCounter, tabIdx + 1, TAB_ORDER.length)}
+          backLabel={formText.footer.back}
+          backAction="back"
+          nextLabel={isLastTab ? languageGB.defaltStrings.save : formText.footer.next}
+          nextAction={isLastTab ? 'save' : 'next'}
+          onBack={handleWizardBack}
+          onNext={isLastTab ? handleSubmit(onSubmit, onInvalid) : handleWizardNext}
+          backDisabled={isSubmitting}
+          nextLoading={isSubmitting}
+          nextDisabled={isSubmitting || isLoading}
+          hideNext={!canSave}
+        />
       }
     >
       <Form onSubmit={handleSubmit(onSubmit, onInvalid)} noPadding>

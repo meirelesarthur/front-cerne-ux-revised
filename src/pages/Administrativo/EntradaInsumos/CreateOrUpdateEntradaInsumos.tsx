@@ -385,6 +385,17 @@ export default function CreateOrUpdateEntradaInsumos() {
       showDivider
       footer={
         <>
+          {/* Padrão de rodapé (08/12/2026): a ação de perigo é a mais à esquerda do grupo. */}
+          {isEditing && canDelete && (
+            <Button
+              title={text.detail.deleteButton}
+              action="delete"
+              variant="outline_danger"
+              type="button"
+              onClick={() => setIsOpenDeleteDialog(true)}
+              disabled={!detail || isSubmitting}
+            />
+          )}
           <Button
             title={languageGB.defaltStrings.cancel}
             variant="secondary"
@@ -392,16 +403,6 @@ export default function CreateOrUpdateEntradaInsumos() {
             onClick={() => navigate(-1)}
             disabled={isSubmitting}
           />
-          {isEditing && canDelete && (
-            <Button
-              title={text.detail.deleteButton}
-              variant="outline"
-              colorPalette="red"
-              type="button"
-              onClick={() => setIsOpenDeleteDialog(true)}
-              disabled={!detail || isSubmitting}
-            />
-          )}
           {canSave && (
             <Button
               title={languageGB.defaltStrings.save}
