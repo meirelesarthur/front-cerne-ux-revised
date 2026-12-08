@@ -36,8 +36,6 @@ import {
   type FiscalDirection,
 } from '@/utils/fiscalCodeRules';
 
-import { demoPurchaseProducts } from './purchaseOrdersDemo';
-
 const SINCE = '2003-01-01';
 
 const cfop = (code: string, description: string, validUntil: string | null = null): FiscalCodeEntry => ({
@@ -341,9 +339,6 @@ export const fiscalCatalogsDemoRoutes: MockRoute[] = [
       return FISCAL_CODE_KINDS.includes(kind) ? { body: DEMO_FISCAL_CATALOGS[kind] } : { status: 404, body: null };
     },
   },
-  {
-    method: 'get',
-    pattern: /^\/prototype\/purchase-products$/,
-    handler: () => ({ body: demoPurchaseProducts() }),
-  },
+  // 08/12/2026: `GET /prototype/purchase-products` passou para `purchaseOrdersDemo.ts` (o catálogo da compra lê a
+  // ficha do produto; este arquivo deixou de depender do simulador de compras).
 ];

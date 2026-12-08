@@ -370,6 +370,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         reponsible: 'Responsible (Provider)',
         expirationDate: 'Quotation Expiration Date',
         deliveryDate: 'Delivery Forecast',
+        acceptsPartial: 'Accepts partial supply',
+        acceptsPartialHint: 'Check if you deliver only part of the quoted items, in case the buyer does not close all of them.',
         file: 'Attachment',
       },
       requiresFileAlert:

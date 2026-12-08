@@ -194,22 +194,24 @@ export default function TransferAbcBatchDetalhe() {
       title={detailText.title}
       footer={
         <>
-          <Button
-            title={detailText.backButton}
-            variant="outline"
-            type="button"
-            onClick={() => navigate(TRANSFER_ABC_BATCH_LIST_ROUTE)}
-          />
+          {/* Padrão de rodapé (08/12/2026): a ação de perigo é a mais à esquerda do grupo. */}
           {canDelete && (
             <Button
               title={detailText.deleteButton}
-              variant="outline"
-              colorPalette="red"
+              action="delete"
+              variant="outline_danger"
               type="button"
               onClick={() => setIsOpenDeleteDialog(true)}
               disabled={!item}
             />
           )}
+          <Button
+            title={detailText.backButton}
+            action="back"
+            variant="outline"
+            type="button"
+            onClick={() => navigate(TRANSFER_ABC_BATCH_LIST_ROUTE)}
+          />
         </>
       }
     >

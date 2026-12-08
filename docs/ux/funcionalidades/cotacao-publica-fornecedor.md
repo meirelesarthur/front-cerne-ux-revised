@@ -1,12 +1,20 @@
 # Cotação pública do fornecedor (link sem login)
 
-Atualizado em 01/12/2026 · Status: feito (tela) + protótipo (dados de demonstração, não portar)
+Atualizado em 08/12/2026 · Status: feito (tela) + protótipo (dados de demonstração, não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (aba
-Cotações, mapa de cotações e Solicitação × Ordem)
+Cotações, mapa de cotações e Solicitação × Ordem), [cotacao-de-compra.md](cotacao-de-compra.md) (aprovação por
+proposta e fornecimento parcial)
 
 ## Regras vigentes
 
+- **08/12/2026 (dono) — "Aceita fornecimento parcial":** o fornecedor diz, na resposta, se entrega só parte dos itens
+  cotados (interruptor depois da previsão de entrega; padrão **não**; o comprador também pode marcar na Cotação). É o
+  que permite tirar um item da proposta quando outra proposta aprovada também o cotou. Regra completa em
+  [cotacao-de-compra.md](cotacao-de-compra.md). Arquivos: `src/pages/Public/RequestQuotation/RequestQuotationPublicForm.tsx`
+  (`ToggleRow` do kit), `src/services/v2/RequestQuotations/request-quotation-public-service.ts` (`accepts_partial` no
+  envio) e `src/@types/v2/RequestQuotations/index.d.ts`. Validar: `/orcamento/demo-22-4` (senha de demonstração) mostra
+  o interruptor desligado. A fazer (backend): aceitar e devolver `accepts_partial` na cotação pública.
 - **Acesso:** a página `/orcamento/:hash` abre **sem login**; quem tem o link é quem pode responder (a posse do hash é
   a única autorização). A pasta `src/pages/Public/**` não importa sessão, contexto de autenticação, lojas de fazenda
   nem o cliente autenticado da API.
@@ -193,6 +201,7 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 
 ## A fazer
 
+- [ ] **Backend (08/12/2026):** campo `accepts_partial` na resposta pública da cotação (gravar e devolver).
 - [ ] **Produto:** o valor unitário usa 4 casas (regra do legado): digitar "880" vira "R$ 0,0880" (a máscara enche da
   direita). Decidir se a cotação pública passa a aceitar 2 casas ou se mantém as 4 com orientação na tela.
 
@@ -254,3 +263,4 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 | 01/12/2026 | `694ba87` | Botão "Copiar link público da cotação" por fornecedor na aba Cotações da Solicitação (`RequestQuotationTab.tsx`; textos nos 3 idiomas), para enviar o link sem depender do WhatsApp |
 | 01/12/2026 | (este commit) | Nota da reunião de 01/12: "copiar link" será trocado por envio por e-mail com senha (Onda 3); o botão fica até lá (premissa revisável) |
 | 01/12/2026 | (este commit) | Onda 3 (protótipo): "Enviar" por fornecedor (WhatsApp ou e-mail por contato, histórico), senha no link público (4 primeiros dígitos do CNPJ/CPF, 5 tentativas), aviso da senha nas mensagens, fornecedores de demonstração com documento e vendedores; "Copiar link" removido |
+| 08/12/2026 | (branch `cotacao-por-proposta`) | Decisão do dono: "Aceita fornecimento parcial" é campo da proposta — interruptor no formulário público (`ToggleRow`, padrão "não", hint), enviado como `accepts_partial`; textos nos 3 idiomas e no tipo; o simulador grava também a validade |

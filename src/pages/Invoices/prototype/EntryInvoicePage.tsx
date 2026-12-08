@@ -258,7 +258,7 @@ function EntryDocumentPicker({ orderUuid }: { orderUuid: string | null }) {
         canUpload ? (
           <Flex gap={2} wrap="wrap">
             {/* O XML é o caminho principal; a nota sem XML é o secundário, com motivo (07/12/2026). */}
-            <Button title={L.manual} variant="ghost" type="button" onClick={() => setManualOpen(true)} />
+            <Button title={L.manual} action="add" variant="ghost" type="button" onClick={() => setManualOpen(true)} />
             <Button title={E.actions.uploadXml} variant="secondary" type="button" onClick={() => setUploadOpen(true)} />
           </Flex>
         ) : undefined

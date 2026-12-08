@@ -72,9 +72,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import { Button } from '@/components/Button';
 import { Form } from '@/components/Form';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { StepFooter, stepCounterLabel } from '@/components/ui/StepFooter';
 import { toaster } from '@/components/ui/toaster';
 
 import { useCustomFormQueryByGuid } from '@/hooks/useCustomFormQueryByGuid';
@@ -531,30 +531,29 @@ export default function CreateOrUpdateFeedlotCorral() {
     <FormContainer
       title={isEditing ? text.form.title.edit : text.form.title.create}
       footer={
-        <>
-          <Button
-            title={
-              isFirstStep ? languageGB.defaltStrings.cancel : languageGB.defaltStrings.toGoBack
-            }
-            variant="secondary"
-            type="button"
-            onClick={handleBackClick}
-            disabled={isSubmittingWizard}
-          />
-          <Button
-            title={isLastStep ? languageGB.defaltStrings.save : languageGB.defaltStrings.continue}
-            type="button"
-            // Etapa final (Salvar): dispara o submit real — `handleSubmit`
-            // valida o schema INTEIRO antes de chamar `onSubmit` (T06).
-            // Aceito aqui (`get_pwa_form_query_pattern`, "Acionamento EXTERNO
-            // do submit", regra 4) porque a etapa anterior já validou via
-            // `trigger(stepFields)` em `attemptGoToTab` — não é o único
-            // gate. Etapas 1-2 (Continuar): só navegação, sem rede.
-            onClick={isLastStep ? handleSubmit(onSubmit) : handleContinueClick}
-            loading={isSubmittingWizard}
-            disabled={isLoadingForm || isSubmittingWizard}
-          />
-        </>
+        // Padrão único de rodapé de etapas (decisão do dono, 08/12/2026): `StepFooter` do kit.
+        <StepFooter
+          stepLabel={stepCounterLabel(
+            languageGB.defaltStrings.stepCounter,
+            tabIndex + 1,
+            FEEDLOT_CORRAL_WIZARD_STEPS.length,
+          )}
+          backLabel={isFirstStep ? languageGB.defaltStrings.cancel : languageGB.defaltStrings.toGoBack}
+          backAction={isFirstStep ? 'cancel' : 'back'}
+          nextLabel={isLastStep ? languageGB.defaltStrings.save : languageGB.defaltStrings.continue}
+          nextAction={isLastStep ? 'save' : 'continue'}
+          onBack={handleBackClick}
+          // Etapa final (Salvar): dispara o submit real — `handleSubmit`
+          // valida o schema INTEIRO antes de chamar `onSubmit` (T06).
+          // Aceito aqui (`get_pwa_form_query_pattern`, "Acionamento EXTERNO
+          // do submit", regra 4) porque a etapa anterior já validou via
+          // `trigger(stepFields)` em `attemptGoToTab` — não é o único
+          // gate. Etapas 1-2 (Continuar): só navegação, sem rede.
+          onNext={isLastStep ? handleSubmit(onSubmit) : handleContinueClick}
+          backDisabled={isSubmittingWizard}
+          nextLoading={isSubmittingWizard}
+          nextDisabled={isLoadingForm || isSubmittingWizard}
+        />
       }
     >
       <Form id="feedlot-corral-wizard-form" noPadding onSubmit={(event) => event.preventDefault()}>

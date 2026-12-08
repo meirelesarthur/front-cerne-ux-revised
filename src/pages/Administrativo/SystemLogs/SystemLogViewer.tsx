@@ -480,6 +480,7 @@ export default function SystemLogViewer() {
                   ) : (
                     <Button
                       title={text.viewer.actions.loadOlder}
+                      action="history"
                       size="xs"
                       variant="outline"
                       loading={content.isFetchingNextPage}

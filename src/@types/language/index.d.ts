@@ -150,6 +150,7 @@ import { ModuleManagementStructure } from './module-management-structure';
 import { ModuleChartOfAccounts } from './module-chart-of-accounts';
 import { ModuleProductFiscal } from './module-product-fiscal';
 import { ModuleProductRecord } from './module-product-record';
+import { ModuleSupplierRecord } from './module-supplier-record';
 import { ModuleFiscalIssuers } from './module-fiscal-issuers';
 import { ModuleOperationFiscal } from './module-operation-fiscal';
 import { ModuleOperationFiscalList } from './module-operation-fiscal-list';
@@ -411,6 +412,7 @@ export interface LanguageDate {
   /** Etapa Fiscal do produto (T-09, ESP-11); onda F4 da fila fiscal (03/12/2026). */
   productFiscal: ModuleProductFiscal;
   productRecord: ModuleProductRecord;
+  supplierRecord: ModuleSupplierRecord;
   /** Emissores NFe (T-04, ESP-12; T-24 absorvida); onda F4 da fila fiscal (03/12/2026). */
   fiscalIssuers: ModuleFiscalIssuers;
   /** Operação completa (T-05, T-06, ESP-08, ESP-13); onda F5 da fila fiscal (03/12/2026). */

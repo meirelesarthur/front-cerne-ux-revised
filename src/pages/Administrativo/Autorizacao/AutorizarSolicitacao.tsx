@@ -516,6 +516,7 @@ export default function AutorizarSolicitacao() {
       {showTransfer && (
         <Button
           title={detailText.actions.transfer}
+          action="transfer"
           variant="outline"
           size="sm"
           type="button"

@@ -10,6 +10,10 @@
 // Perfil Simples (premissa da pendência 1): a Cotação é automática — um
 // fornecedor só, sem link e sem mínimo, com o valor da Solicitação — e o pedido
 // já anda para a Ordem. Rota simulada `/request-purchases/{uuid}/prototype/accept-and-quote`.
+// Decisão do dono (08/12/2026): no Simples, o fornecedor vem do FORNECEDOR PADRÃO do
+// produto; com um fornecedor e poucos itens continua este diálogo pequeno, e a partir
+// de 8 itens ou de 2 grupos de fornecedor abre o painel `AcceptBySupplierPanel`
+// (a escolha fica em `PrototypeOrderActions`, pela regra `acceptLayout`).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -22,6 +26,7 @@ import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { Input } from '@/components/Form/Input';
 import { Select } from '@/components/Form/Select';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Checkbox } from '@/components/ui/checkbox';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { toaster } from '@/components/ui/toaster';
@@ -38,7 +43,7 @@ import { acceptAndQuote, quotationEntityQueryKey } from '../../Cotacoes/prototyp
 import { fetchStandaloneOrderOptions, purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
 import { stagePath } from '../../OrdensCompra/prototype/purchaseStage';
 
-import type { PrototypePurchaseOrder } from './prototypeFields';
+import { type PrototypePurchaseOrder, prototypeItemsOf } from './prototypeFields';
 import { useStageName } from './StageNotice';
 
 interface AcceptAndQuoteDialogProps {
@@ -81,7 +86,11 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
   useEffect(() => {
     if (!isOpen) return;
     const already = (existing ?? []).map((q) => q.provider?.uuid).filter(Boolean) as string[];
-    setProviders(simple ? already.slice(0, 1) : already);
+    // 08/12/2026 (perfil Simples): sem cotação anterior, vem o fornecedor padrão do produto (ficha, D-50).
+    const standard = prototypeItemsOf(data)
+      .map((item) => item.default_provider?.uuid)
+      .find(Boolean);
+    setProviders(simple ? (already.length ? already.slice(0, 1) : standard ? [standard] : []) : already);
     // 02/12/2026: a Cotação herda a Operação da Solicitação (pode trocar aqui e, depois, enquanto aberta).
     setOperation(data.operation?.uuid ?? null);
     setDeadline('');
@@ -129,15 +138,25 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
       title={text.acceptTitle}
       size="md"
       footer={
-        <Flex gap={3} align="center" w="full" justify="flex-end">
-          {tried && error && (
-            <Text fontSize="sm" color="fg.error" mr="auto">
-              {text.acceptErrors[error]}
-            </Text>
-          )}
-          <Button title={text.finishCancel} variant="secondary" type="button" onClick={onClose} />
-          <Button title={text.acceptConfirm} type="button" onClick={confirm} loading={busy} disabled={busy} />
-        </Flex>
+        <ActionFooter
+          info={
+            tried && error ? (
+              <Text fontSize="sm" color="fg.error">
+                {text.acceptErrors[error]}
+              </Text>
+            ) : null
+          }
+        >
+          <Button title={text.finishCancel} action="cancel" variant="secondary" type="button" onClick={onClose} />
+          <Button
+            title={text.acceptConfirm}
+            action="accept-quote"
+            type="button"
+            onClick={confirm}
+            loading={busy}
+            disabled={busy}
+          />
+        </ActionFooter>
       }
     >
       <Text fontSize="sm" color="fg.muted" mb={4}>

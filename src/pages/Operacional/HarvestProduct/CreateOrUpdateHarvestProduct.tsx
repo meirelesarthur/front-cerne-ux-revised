@@ -463,6 +463,7 @@ export default function CreateOrUpdateHarvestProduct() {
             {productLookupError && (
               <Button
                 title={formText.lookupErrorRetry}
+                action="retry"
                 variant="ghost"
                 size="xs"
                 type="button"
@@ -521,6 +522,7 @@ export default function CreateOrUpdateHarvestProduct() {
             {cityLookupError && (
               <Button
                 title={formText.lookupErrorRetry}
+                action="retry"
                 variant="ghost"
                 size="xs"
                 type="button"

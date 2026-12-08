@@ -17,12 +17,13 @@
 
 import { Suspense, lazy } from 'react';
 
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { PublicQuotationLayout } from '@/layouts/PublicQuotationLayout';
 
+import { ButtonIconModeProvider, ButtonLegacyIconProvider } from '@/components/ButtonIconMode';
 import { RoutePlaceholder } from '@/components/ModulePlaceholder';
 import { NotFound } from '@/components/NotFound';
 import { PrivateRoute } from '@/components/PrivateRoute';
@@ -2493,6 +2494,9 @@ const FornecedoresList = lazy(() => import('@/pages/CadastrosBase/Fornecedores')
 const CreateOrUpdateFornecedor = lazy(
   () => import('@/pages/CadastrosBase/Fornecedores/CreateOrUpdateFornecedor')
 );
+// PROTÓTIPO (08/12/2026; não portar): lista e ficha do fornecedor com abas, só com `FISCAL_PROTOTYPE`.
+const FornecedoresPrototypeList = lazy(() => import('@/pages/CadastrosBase/Fornecedores/prototype/FornecedoresList'));
+const FornecedorFichaPrototype = lazy(() => import('@/pages/CadastrosBase/Fornecedores/prototype/FornecedorFicha'));
 
 // ---- Privado: Cadastros Base — Pessoas Unificado (Person, execução 023) ----
 // Listagem real (TASK-FE-301) + wizard multi-etapa create/edit
@@ -3692,6 +3696,30 @@ function lazyRoute(Element: React.ComponentType) {
   );
 }
 
+// ---- Ícone dos botões em Relatórios e Dashboards (decisão do dono, 08/12/2026).
+// Esses módulos não são alterados: aqui, na rota, o conteúdo deles recebe o modo
+// `legacy` do `Button` (ícone legado à direita do rótulo, sem ícone automático),
+// e o visual fica como era antes do padrão de rodapé. `/home` entra porque a tela
+// é o Painel de Controle de `pages/Dashboards/OverviewPanel`. O menu e o cabeçalho
+// ficam fora (o provider envolve só o `<Outlet />`).
+// Ver docs/ux/funcionalidades/rodape-e-botoes-de-acao.md.
+const LEGACY_BUTTON_ICON_PATHS = ['/relatorios', '/dashboards', '/home'];
+
+function isLegacyButtonIconPath(pathname: string) {
+  return LEGACY_BUTTON_ICON_PATHS.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+function ButtonIconModeOutlet() {
+  const { pathname } = useLocation();
+  return (
+    <ButtonLegacyIconProvider legacy={isLegacyButtonIconPath(pathname)}>
+      <Outlet />
+    </ButtonLegacyIconProvider>
+  );
+}
+
 // ---- Redirects permanentes: URLs antigas de Produtos (GAP-FE-201, Opção B
 // aprovada pelo dev — sem prazo de remoção) ----
 // `catalogo` saiu do path (TASK-FE-1000); estes 2 componentes preservam o
@@ -3737,7 +3765,11 @@ export function AppRoutes() {
       <Route
         element={
           <PublicRoute>
-            <AuthLayout />
+            {/* Telas de login ficam como estão (decisão do dono, 08/12/2026):
+                o rótulo só resolve os ícones genéricos da primeira rodada. */}
+            <ButtonIconModeProvider mode="basic">
+              <AuthLayout />
+            </ButtonIconModeProvider>
           </PublicRoute>
         }
       >
@@ -3825,6 +3857,10 @@ export function AppRoutes() {
           </PrivateRoute>
         }
       >
+        {/* Rota sem caminho: só define o modo do ícone dos botões pela URL
+            (Relatórios e Dashboards ficam no modo legado). Fecha junto com o
+            bloco das rotas privadas; os filhos não foram reindentados. */}
+        <Route element={<ButtonIconModeOutlet />}>
         {/* Raiz -> Home */}
         <Route path="/" element={<Navigate to="/home" replace />} />
 
@@ -5495,7 +5531,7 @@ export function AppRoutes() {
           path="/cadastros-base/fornecedores"
           element={
             <RequirePermission permission="providers_view">
-              {lazyRoute(FornecedoresList)}
+              {lazyRoute(FISCAL_PROTOTYPE ? FornecedoresPrototypeList : FornecedoresList)}
             </RequirePermission>
           }
         />
@@ -5503,7 +5539,16 @@ export function AppRoutes() {
           path="/cadastros-base/fornecedores/novo"
           element={
             <RequirePermission permission="providers_create">
-              {lazyRoute(CreateOrUpdateFornecedor)}
+              {lazyRoute(FISCAL_PROTOTYPE ? FornecedorFichaPrototype : CreateOrUpdateFornecedor)}
+            </RequirePermission>
+          }
+        />
+        {/* PROTÓTIPO (08/12/2026; não portar): o detalhe da ficha do fornecedor. Sem a flag, vai para a edição. */}
+        <Route
+          path="/cadastros-base/fornecedores/:providerUuid/detalhe"
+          element={
+            <RequirePermission permission="providers_view">
+              {lazyRoute(FISCAL_PROTOTYPE ? FornecedorFichaPrototype : CreateOrUpdateFornecedor)}
             </RequirePermission>
           }
         />
@@ -5511,7 +5556,7 @@ export function AppRoutes() {
           path="/cadastros-base/fornecedores/:providerUuid"
           element={
             <RequirePermission permission="providers_edit">
-              {lazyRoute(CreateOrUpdateFornecedor)}
+              {lazyRoute(FISCAL_PROTOTYPE ? FornecedorFichaPrototype : CreateOrUpdateFornecedor)}
             </RequirePermission>
           }
         />
@@ -13685,6 +13730,7 @@ export function AppRoutes() {
 
         {/* 404 dentro do layout autenticado */}
         <Route path="*" element={<NotFound />} />
+        </Route>
       </Route>
 
       {/* Telas de erro por status HTTP (design 404): públicas e sem layout */}

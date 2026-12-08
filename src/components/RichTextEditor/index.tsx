@@ -605,6 +605,7 @@ function RichTextImageModal({ editor, isOpen, onClose }: RichTextImageModalProps
                 <HStack gap={2}>
                   <Button
                     title="Informar URL"
+                    action="link"
                     size="sm"
                     type="button"
                     variant={mode === 'url' ? 'solid' : 'outline'}

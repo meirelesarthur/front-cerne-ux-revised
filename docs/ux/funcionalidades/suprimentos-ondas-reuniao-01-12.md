@@ -489,7 +489,8 @@ falta na API, premissas PO-1 a PO-8, dados) em
 **Premissas da Onda 6 (revisáveis, a confirmar com o dono):** P6-1 a P6-10 em
 [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) — menu e permissão; "pendente" = Cotações abertas ou em
 análise, ao salvar, perfil único (não por fazenda); faixas com limite de cima inclusive e a última aberta; dupla ciência
-no Completo; valor da Cotação = melhor de cada item (a alçada usa o total escolhido); aprovação automática de R$ 15.000
+no Completo; valor da Cotação = ~~melhor de cada item~~ (substituída em 08/12/2026: a sugestão de menor custo por
+propostas inteiras, ver `cotacao-de-compra.md`; a alçada usa o total escolhido); aprovação automática de R$ 15.000
 na demonstração; recusa devolve a "Em análise"; sem alçada não finaliza; "Aprovar como" só no protótipo; aprovadores
 fixos do mock.
 

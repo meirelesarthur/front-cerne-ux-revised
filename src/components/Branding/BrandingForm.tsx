@@ -379,8 +379,9 @@ export function BrandingForm({
             </VStack>
 
             {/* Ações */}
-            <Flex justify="space-between" align="center" wrap="wrap" gap={3} pt={4} borderTopWidth="1px" borderColor="border">
-              {isEditing ? (
+            {/* Padrão único de rodapé (08/12/2026): tudo junto à direita — perigo · terciária · principal. */}
+            <Flex justify="flex-end" align="center" wrap="wrap" gap="8px" pt={4} borderTopWidth="1px" borderColor="border">
+              {isEditing && (
                 <Button
                   title={languageGB.common.branding.deleteBrand}
                   icon={FiTrash2 as ElementType}
@@ -388,13 +389,9 @@ export function BrandingForm({
                   onClick={() => setConfirmDelete(true)}
                   loading={deleteMutation.isPending}
                 />
-              ) : (
-                <Box />
               )}
-              <HStack gap={3}>
-                <Button title={languageGB.common.branding.reset} variant="ghost" onClick={handleReset} />
-                <Button title={languageGB.common.branding.save} colorPalette="primary" onClick={handleSave} loading={saveMutation.isPending} />
-              </HStack>
+              <Button title={languageGB.common.branding.reset} action="undo" variant="ghost" onClick={handleReset} />
+              <Button title={languageGB.common.branding.save} action="save" colorPalette="primary" onClick={handleSave} loading={saveMutation.isPending} />
             </Flex>
           </VStack>
         </Box>

@@ -19,21 +19,25 @@
 
 import { useEffect, useState } from 'react';
 
-import { Flex, Text } from '@chakra-ui/react';
+import { Text } from '@chakra-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { Textarea } from '@/components/Form/Textarea';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
 
+import { acceptLayout } from '@/utils/supplierGroups';
+
 import { queryKey } from '@/constants/query-key';
 import { requestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
 
 import { AcceptAndQuoteDialog } from './AcceptAndQuoteDialog';
+import { AcceptBySupplierPanel, groupableItemsOf } from './AcceptBySupplierPanel';
 import { reopenPrototypeOrder } from './prototypeActions';
 import type { PrototypePurchaseOrder } from './prototypeFields';
 
@@ -81,10 +85,17 @@ export function PrototypeJustifyDialog({ isOpen, onClose, title, description, on
       title={title}
       size="sm"
       footer={
-        <Flex gap={3}>
-          <Button title={text.cancel} variant="secondary" type="button" onClick={onClose} />
-          <Button title={text.confirm} type="button" onClick={confirm} loading={busy} disabled={!justify.trim() || busy} />
-        </Flex>
+        <ActionFooter>
+          <Button title={text.cancel} action="cancel" variant="secondary" type="button" onClick={onClose} />
+          <Button
+            title={text.confirm}
+            action="confirm"
+            type="button"
+            onClick={confirm}
+            loading={busy}
+            disabled={!justify.trim() || busy}
+          />
+        </ActionFooter>
       }
     >
       <Text fontSize="sm" color="fg.muted" mb={4}>
@@ -131,12 +142,31 @@ export function PrototypeOrderActions({ data }: { data: PrototypePurchaseOrder }
 
   return (
     <>
-      {canReopen && <Button title={proto.actions.reopen} variant="outline" type="button" onClick={() => setOpen('reopen')} />}
+      {canReopen && (
+        <Button
+          title={proto.actions.reopen}
+          action="reopen"
+          variant="outline"
+          type="button"
+          onClick={() => setOpen('reopen')}
+        />
+      )}
       {canAccept && (
-        <Button title={proto.quotationEntity.acceptButton} type="button" onClick={() => setOpen('accept')} />
+        <Button
+          title={proto.quotationEntity.acceptButton}
+          action="accept-quote"
+          type="button"
+          onClick={() => setOpen('accept')}
+        />
       )}
 
-      <AcceptAndQuoteDialog isOpen={open === 'accept'} onClose={() => setOpen(null)} data={data} />
+      {/* 08/12/2026 (perfil Simples): a partir de 8 itens ou de 2 grupos de fornecedor, o painel largo por
+          fornecedor; com um fornecedor e poucos itens, o diálogo pequeno de sempre. */}
+      {(data.flow_profile ?? 'padrao') === 'simples' && acceptLayout(groupableItemsOf(data)) === 'panel' ? (
+        <AcceptBySupplierPanel isOpen={open === 'accept'} onClose={() => setOpen(null)} data={data} />
+      ) : (
+        <AcceptAndQuoteDialog isOpen={open === 'accept'} onClose={() => setOpen(null)} data={data} />
+      )}
 
       <PrototypeJustifyDialog
         isOpen={open === 'reopen'}

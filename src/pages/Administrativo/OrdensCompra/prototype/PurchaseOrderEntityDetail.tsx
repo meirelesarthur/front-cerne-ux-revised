@@ -348,27 +348,47 @@ export default function PurchaseOrderEntityDetail() {
       subtitle={text.detailSubtitle}
       headerActions={<StatusTag label={data.status_label} color={purchaseOrderStatusColor(data.status)} />}
       footer={
+        // Padrão único de rodapé (decisão do dono, 08/12/2026): todos juntos à direita, em ordem de
+        // importância — Cancelar saldo (perigo) · Voltar · Conferência física · Vincular nota (principal).
         <>
-          <Button title={text.back} variant="secondary" type="button" onClick={() => navigate(PURCHASE_ORDER_ENTITY_PATH)} />
           {canReceive && canEdit && (
-            <Button title={proto.actions.cancelBalance} variant="outline" type="button" onClick={() => setDialog('cancelBalance')} />
+            <Button
+              title={proto.actions.cancelBalance}
+              action="cancel-balance"
+              variant="outline_danger"
+              type="button"
+              onClick={() => setDialog('cancelBalance')}
+            />
           )}
+          <Button title={text.back} action="back" variant="secondary" type="button" onClick={() => navigate(PURCHASE_ORDER_ENTITY_PATH)} />
           {/* Leva 2 (02/12/2026): ~~"Registrar recebimento"~~ — a conferência física (chegada, sem mexer no
               saldo) e "Vincular nota" (o único que baixa o saldo). */}
           {canReceive && canEdit && (
-            <Button title={proto.conference.button} variant="outline" type="button" onClick={() => setDialog('conference')} />
+            <Button
+              title={proto.conference.button}
+              action="physical-check"
+              variant="outline"
+              type="button"
+              onClick={() => setDialog('conference')}
+            />
           )}
           {/* Onda F7b (03/12/2026): "Gerar financeiro" na ordem recebida sem nota; gerado, "Ver título". */}
           {financialAction === 'view' && orderPayable && (
             <Button
               title={languageGB.payables.generate.viewAction}
+              action="view"
               variant="outline"
               type="button"
               onClick={() => navigate(payablePath(orderPayable.uuid))}
             />
           )}
           {financialAction === 'generate' && canFinancial && (
-            <Button title={languageGB.payables.generate.action} type="button" onClick={() => setDialog('financial')} />
+            <Button
+              title={languageGB.payables.generate.action}
+              action="generate-financial"
+              type="button"
+              onClick={() => setDialog('financial')}
+            />
           )}
           {/* Onda F7a (03/12/2026; protótipo fiscal): com `FISCAL_PROTOTYPE`, "Vincular nota" abre a nota de entrada
               por conferência já com esta ordem (um motor só; D-26: só a nota casada baixa o saldo). Sem a flag, o
@@ -376,6 +396,7 @@ export default function PurchaseOrderEntityDetail() {
           {canReceive && canLinkInvoice && (
             <Button
               title={proto.invoiceLink.button}
+              action="link-invoice"
               type="button"
               onClick={() => (FISCAL_PROTOTYPE ? navigate(entryInvoicePath({ order: data.uuid })) : setDialog('invoice'))}
             />
@@ -387,6 +408,41 @@ export default function PurchaseOrderEntityDetail() {
           não passou por pedido nem cotação: sem a faixa. 02/12/2026: o filho por fornecedor tem a do pai. */}
       {(data.quotation || data.parent) && (
         <ProcessStepsBar steps={orderSteps(data.status, data.flow_profile ?? 'padrao')} ariaLabel={statusBar.stepsAriaLabel} />
+      )}
+      {/* 08/12/2026: o mesmo pedido gerou mais de uma Ordem (uma por fornecedor) — aviso com o link de cada uma. */}
+      {data.sibling_orders && (
+        <Flex
+          mb={6}
+          px={5}
+          py={4}
+          gap={3}
+          align="baseline"
+          wrap="wrap"
+          borderWidth="1px"
+          borderColor="semanticNeutral.200"
+          borderRadius="xl"
+          bg="cardBG"
+          role="status"
+        >
+          <Text fontWeight="semibold" color="strongText">
+            {(data.sibling_orders.born === 'solicitacao'
+              ? proto.quotationEntity.generatedOrders.fromRequest
+              : proto.quotationEntity.generatedOrders.fromQuotation
+            ).replace('{count}', String(data.sibling_orders.orders.length))}
+          </Text>
+          {data.sibling_orders.orders.map((order) =>
+            order.uuid === data.uuid ? (
+              <Text key={order.uuid} color="fg.muted">
+                {`${order.code} · ${order.provider} (${proto.quotationEntity.generatedOrders.current})`}
+              </Text>
+            ) : (
+              <Flex key={order.uuid} gap={1} align="baseline">
+                <CodeLink to={purchaseOrderEntityPath(order.uuid)}>{order.code}</CodeLink>
+                <Text color="fg.muted">· {order.provider}</Text>
+              </Flex>
+            )
+          )}
+        </Flex>
       )}
 
       <RequestTabHeader title={text.generalTitle} />

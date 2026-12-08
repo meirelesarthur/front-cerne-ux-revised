@@ -256,6 +256,7 @@ export default function NfeList() {
         {canEvents && (
           <Button
             title={list.voidNumbering}
+            action="cancel-balance"
             variant="secondary"
             type="button"
             onClick={() => setVoidOpen(true)}

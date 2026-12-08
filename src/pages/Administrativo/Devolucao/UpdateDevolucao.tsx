@@ -228,22 +228,23 @@ export default function UpdateDevolucao() {
       title={text.form.title.edit}
       footer={
         <>
+          {/* Padrão de rodapé (08/12/2026): a ação de perigo é a mais à esquerda do grupo. */}
+          {canDelete && (
+            <Button
+              title={text.detail.deleteButton}
+              action="delete"
+              variant="outline_danger"
+              type="button"
+              onClick={() => setIsOpenDeleteDialog(true)}
+              disabled={!item || isSubmitting}
+            />
+          )}
           <Button
             title={languageGB.defaltStrings.cancel}
             variant="secondary"
             type="button"
             onClick={() => navigate(-1)}
           />
-          {canDelete && (
-            <Button
-              title={text.detail.deleteButton}
-              variant="outline"
-              colorPalette="red"
-              type="button"
-              onClick={() => setIsOpenDeleteDialog(true)}
-              disabled={!item || isSubmitting}
-            />
-          )}
           {canEdit && (
             <Button
               title={updateFields.saveButton}

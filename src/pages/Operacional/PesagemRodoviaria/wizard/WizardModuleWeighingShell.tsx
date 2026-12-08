@@ -25,8 +25,8 @@ import { Box, Skeleton } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { Button } from '@/components/Button';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { StepFooter } from '@/components/ui/StepFooter';
 import { Steps, StepsList, StepsRoot } from '@/components/ui/steps';
 import { toaster } from '@/components/ui/toaster';
 
@@ -272,24 +272,21 @@ export default function WizardModuleWeighingShell() {
         hydration ? `${text.list.table.code}: ${hydration.code} — ${stepCounterLabel}` : undefined
       }
       footer={
-        <>
-          <Button
-            title={text.wizard.footer.back}
-            variant="outline"
-            type="button"
-            onClick={() => navigate(-1)}
-            disabled={advanceMutation.isPending}
-          />
-          {currentStepKey && (
-            <Button
-              title={text.wizard.footer.next}
-              type="submit"
-              form={currentStepKey === 'classificacao' ? CLASSIFICATION_FORM_ID : WEIGHT_FORM_ID}
-              loading={advanceMutation.isPending}
-              disabled={advanceMutation.isPending || isLoading}
-            />
-          )}
-        </>
+        // Padrão único de rodapé de etapas (decisão do dono, 08/12/2026): `StepFooter` do kit. O botão
+        // principal continua enviando o `<form>` do passo (`nextFormId`), como antes.
+        <StepFooter
+          stepLabel={hydration ? stepCounterLabel : ''}
+          backLabel={text.wizard.footer.back}
+          backAction="back"
+          nextLabel={text.wizard.footer.next}
+          nextAction="next"
+          onBack={() => navigate(-1)}
+          nextFormId={currentStepKey === 'classificacao' ? CLASSIFICATION_FORM_ID : WEIGHT_FORM_ID}
+          backDisabled={advanceMutation.isPending}
+          nextLoading={advanceMutation.isPending}
+          nextDisabled={advanceMutation.isPending || isLoading}
+          hideNext={!currentStepKey}
+        />
       }
     >
       {isLoading ? (

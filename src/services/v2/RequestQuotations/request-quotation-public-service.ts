@@ -122,6 +122,8 @@ function buildPublicSubmissionFormData(payload: PublicRequestQuotationSubmission
   fd.append('reponsible', payload.reponsible);
   fd.append('expiration_date', payload.expiration_date);
   fd.append('delivery_date', payload.delivery_date); // 27/11: previsão de entrega da cotação
+  // 08/12/2026: "Aceita fornecimento parcial" (campo da proposta; API a fazer). Só vai quando a tela informa.
+  if (payload.accepts_partial !== undefined) fd.append('accepts_partial', payload.accepts_partial ? '1' : '0');
   fd.append('total_value', String(payload.total_value));
 
   payload.items.forEach((item, index) => {

@@ -43,6 +43,7 @@ import { receivedDocumentsDemoRoutes } from './handlers/receivedDocumentsDemo';
 import { requisitionsDemoRoutes } from './handlers/requisitionsDemo';
 import { returnsDemoRoutes } from './handlers/returnsDemo';
 import { rolesDemoRoutes } from './handlers/rolesDemo';
+import { suppliersDemoRoutes } from './handlers/suppliersDemo';
 import { taxExceptionsDemoRoutes } from './handlers/taxExceptionsDemo';
 import { loadSynthetic, syntheticHandle } from './synthetic';
 
@@ -120,6 +121,8 @@ const routes: MockRoute[] = [
   ...(FISCAL_PROTOTYPE ? changeLogDemoRoutes : []),
   // Protótipo fiscal (onda F4, 03/12/2026): produtos com a etapa Fiscal (T-09) e emissores de NF-e (T-04).
   ...(FISCAL_PROTOTYPE ? productFiscalDemoRoutes : []),
+  // Protótipo (08/12/2026; não portar): ficha do fornecedor com abas, sobre o cadastro único de fornecedores.
+  ...(FISCAL_PROTOTYPE ? suppliersDemoRoutes : []),
   // Protótipo fiscal (04/12/2026): Grupos de produto com o tipo de produto fiscal (o produto herda do grupo).
   ...(FISCAL_PROTOTYPE ? productGroupsDemoRoutes : []),
   ...(FISCAL_PROTOTYPE ? issuersDemoRoutes : []),

@@ -6,8 +6,11 @@
 //   - ordem: quem cotou TODOS os itens primeiro, do menor para o maior total;
 //     depois quem cotou parte; por último quem ainda não respondeu;
 //   - menor preço de cada item (entre as cotações recebidas);
-//   - "melhor de cada item": quanto custaria comprar cada item de quem cobra
-//     menos (vira uma Ordem por fornecedor) e a economia sobre o melhor total.
+//   - ~~"melhor de cada item": quanto custaria comprar cada item de quem cobra
+//     menos (vira uma Ordem por fornecedor) e a economia sobre o melhor total.~~
+//     Substituída em 08/12/2026 (decisão do dono): a aprovação é por PROPOSTA; o
+//     resumo do mapa mostra a combinação de propostas de menor custo
+//     (`@/utils/quotationProposals.ts`). `bestByItem` fica só como referência.
 // Sem estoque (27/11): o fornecedor pode marcar itens "sem estoque" ao responder.
 // Isso NÃO impede a cotação, mas fica EXPLÍCITO (`unavailable`), diferente de "não
 // cotou"; o fornecedor segue "parcial" e nunca entra como melhor total completo.
@@ -36,6 +39,10 @@ export interface QuotationMapSupplierInput {
   discount: number;
   delivery_days: number | null;
   payment_condition: string | null;
+  /** 08/12/2026 (aprovação por proposta): até quando a proposta vale. */
+  valid_until?: string | null;
+  /** 08/12/2026: "Aceita fornecimento parcial" (o fornecedor responde ou o comprador marca). Padrão: não. */
+  accepts_partial?: boolean;
 }
 
 export interface QuotationMapData {
