@@ -42,15 +42,27 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
   - As sugestões por atividade e o mapa de áreas são da tela (`moduleAreas.ts`); módulo novo da API cai em "Outros".
 - **08/12/2026 (dono): etapa Plano sem as duas faixas de cabeçalho.** No Criar conta, a faixa das sub-etapas
   ("Fazenda e plano" e "Módulos", 72px) e a faixa do título "Resumo da configuração" saíram: as etapas do cadastro já
-  estão no topo da página. As sub-etapas viraram um seletor compacto ("1. Fazenda e plano" e "2. Módulos") no
-  início do conteúdo, e o resumo começa direto no Plano. Na tela de planos logada, as faixas continuam.
+  estão no topo da página. ~~As sub-etapas viraram um seletor compacto no início do conteúdo~~ (substituída em
+  08/12/2026 pela regra seguinte), e o resumo começa direto no Plano. Na tela de planos logada, as faixas continuam.
+- **08/12/2026 (dono): um botão só, na direita, com os módulos obrigatórios antes da conta.** No Criar conta saem o
+  botão "Continuar" da coluna esquerda e o seletor de sub-etapas. O botão do resumo diz "Escolher módulos →" no plano
+  e "Continuar →" nos módulos: a pessoa sempre vê os módulos e as sugestões de troca antes de contratar. Nos módulos
+  fica só o "Voltar para plano e acessos". O painel escuro ocupa toda a altura do cartão.
 - **08/12/2026 (dono): o resumo mostra o que a pessoa escolheu, uma linha por escolha.** Um bloco só, "O que você
   escolheu", no lugar dos grupos "Plano" (6 linhas de incluído/contratado e um parágrafo) e "Acessos" (um cartão
   inteiro): Plano X com o valor base; "1.500 cabeças" com "1.000 no plano + 5 blocos de 100" e o valor do
   adicional; "12 acessos" com "10 no plano + 2 extras de R$ 25" e o valor (ou "incluído"); cada módulo avulso com o
-  preço; "N módulos inclusos no <plano>" com os 3 primeiros nomes. Vale para o resumo da etapa Plano e para o resumo
-  do pedido de Conta, Contratante e Pagamento, e também para a tela de planos logada (mesmo configurador). O total, o
-  anual e a comparação com o plano atual não mudam.
+  preço; ~~"N módulos inclusos no <plano>" com os 3 primeiros nomes~~ (substituída em 08/12/2026: o plano traz o
+  posicionamento e a GIA embaixo do nome, e um bloco "O que vem no <plano>" lista, como no cartão, "Inclui" ou "Tudo
+  do X, mais:" e os itens). Vale para o resumo da etapa Plano e para o resumo do pedido de Conta, Contratante e
+  Pagamento, e também para a tela de planos logada (mesmo configurador). O total, o anual e a comparação com o plano
+  atual não mudam.
+- **08/12/2026 (dono): Conta com uma senha só.** Sem "Confirmar senha" (o campo já tem mostrar/ocultar); as regras
+  ("Pelo menos 8 caracteres", "Uma letra", "Um número") ficam verdes enquanto se digita. A API continua recebendo
+  `passwordConfirmation`, igual à senha. O resumo do pedido também perdeu a faixa do título.
+- **08/12/2026 (dono): Contratante com menos digitação.** Pessoa física já vem com o nome da conta (sai sozinho se o
+  documento virar CNPJ e o nome não foi mexido); o responsável é uma linha "Responsável pela conta: <nome>" com
+  "Outra pessoa responde pela conta" para editar; Telefone, Nome fantasia, Complemento e Bairro dizem "(opcional)".
 - Demonstração sem backend (`src/mocks/dev-api/handlers/signupDemo.ts`, **não portar**): o catálogo cai no catálogo
   local, a lista de cidades é curta e a sessão de pagamento é fictícia.
 
@@ -98,6 +110,16 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
 - Textos novos em `subscription.summary` (`choices`, `planLine`, `qtyLine`, `qtyDetailAddon`, `withinPlan`,
   `accessesLine`, `accessesDetailExtra`, `includedModules` e outros) nos 3 idiomas e no tipo.
 
+**Leva 5 (um botão só, Conta e Contratante)**
+
+- `Configurator.tsx`: no Criar conta, sem o botão da coluna esquerda e sem o seletor de sub-etapas; o botão do resumo
+  usa `subscription.nav.toModules` no plano. `OrderChoicesSummary`: `planDetail` e `planIncludes` (bloco "O que vem
+  no <plano>", mesmos `planHighlights` dos cartões). `SummaryPanel`: ocupa a altura toda da coluna.
+- `steps/StepAccount.tsx`: sem "Confirmar senha", com `PasswordChecklist` (novo no kit, `components/ui/PasswordChecklist.tsx`).
+- `steps/StepContractor.tsx`: nome pré-preenchido (pessoa física), responsável em uma linha, rótulos "(opcional)".
+- Textos novos: `signup.account.passwordRules`, `passwordRulesLabel`, `passwordRuleMet`; `signup.contractor.optional`,
+  `contactLine`, `contactChange`; `summary.planIncludesTitle`; `nav.toModules` (3 idiomas e tipo).
+
 ## Como validar
 
 1. `preview_start gb-cerne-checkout` (porta 5185) e abrir `/criar-conta`.
@@ -110,7 +132,7 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
    incluídos.
 5. Percorrer Conta, Contratante (CPF `529.982.247-25`, CEP `01310-100`) e Pagamento. No Pagamento o painel do Stripe
    fica vazio sem chave e sessão reais.
-6. Testes: `npx vitest run src/pages/Onboarding src/pages/Planos src/components/ui` (515 passam, com os 8 de
+6. Testes: `npx vitest run src/pages/Onboarding src/pages/Planos src/components/ui` (todos passam, com os 8 de
    `Configurator.clarity.test.tsx`) e `npx tsc --noEmit -p .` (sem erros).
 
 ## A fazer
@@ -136,4 +158,5 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
 | 08/12/2026 | c2de06e | Checkout e Criar conta do oficial trazidos para o revisado, com demonstração sem backend |
 | 08/12/2026 | 99a5521 | Plano claro (cartões, comparar planos) e módulos como sugestão (áreas, atividade, aviso de troca) |
 | 08/12/2026 | 17dfc45 | Etapa Plano sem as faixas de 72px das sub-etapas e do resumo; sub-etapas em seletor compacto |
-| 08/12/2026 | (este commit) | Resumo "O que você escolheu": uma linha por escolha, no configurador e no resumo do pedido |
+| 08/12/2026 | a448e86 | Resumo "O que você escolheu": uma linha por escolha, no configurador e no resumo do pedido |
+| 08/12/2026 | (este commit) | Um botão só com módulos obrigatórios, painel na altura toda e "O que vem no plano"; Conta com uma senha e regras ao vivo; Contratante com menos digitação |

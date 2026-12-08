@@ -58,7 +58,6 @@ async function fillAndAccept() {
   fireEvent.change(fieldInput(/^Nome completo/), { target: { value: 'Maria' } });
   fireEvent.change(fieldInput(/^E-mail/), { target: { value: 'maria@exemplo.com.br' } });
   fireEvent.change(fieldInput(/^Senha/), { target: { value: 'Senha2026' } });
-  fireEvent.change(fieldInput(/^Confirmar senha/), { target: { value: 'Senha2026' } });
   const terms = screen.getAllByRole('checkbox')[0] as HTMLInputElement;
   fireEvent.click(terms);
   // O Checkbox (zag) propaga o estado de forma assíncrona: espera o aceite refletir.

@@ -4,10 +4,13 @@
 // e-mail de contato (D-S6-12). Complemento e bairro opcionais.
 // K-13: CEP desconhecido (ou ViaCEP fora do ar) libera UF + cidade manuais. K-14: o endereço que
 // veio do CEP anterior é limpo. K-15: o envio espera a busca do CEP terminar.
+// 08/12/2026 (menos digitação): pessoa física já vem com o nome da conta (some se o documento virar CNPJ e o nome
+// não foi mexido); o responsável é uma linha ("Responsável pela conta: <nome>") e só vira campo se outra pessoa
+// responder pela conta; os campos opcionais dizem "opcional" no rótulo.
 
 import { useEffect, useRef, useState } from 'react';
 
-import { Grid, Text } from '@chakra-ui/react';
+import { Box, Flex, Grid, Text } from '@chakra-ui/react';
 
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Form/Input';
@@ -52,10 +55,19 @@ export function StepContractor({
   const t = languageGB.subscription.onboarding.contractor;
   const s = languageGB.subscription.signup.contractor;
 
-  const [f, setF] = useState<ContractorData>({
+  const [f, setF] = useState<ContractorData>(() => ({
     ...initial,
     contactName: initial.contactName || defaultContactName,
-  });
+    // Pessoa física (ou documento ainda não digitado): o nome já vem da conta.
+    legalName:
+      initial.legalName ||
+      (personTypeFromDocument(initial.document) === 'pj' ? '' : defaultContactName),
+  }));
+  // O responsável só vira campo quando é outra pessoa (ou quando veio diferente do rascunho).
+  const [editContact, setEditContact] = useState(
+    !!initial.contactName && initial.contactName !== defaultContactName
+  );
+  const optional = (label: string) => `${label} (${s.optional})`;
   const [submitted, setSubmitted] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [focusTick, setFocusTick] = useState(0);
@@ -239,7 +251,21 @@ export function StepContractor({
           label={t.fields.document}
           isRequired
           value={f.document}
-          onChange={(ev) => set('document', ev.target.value)}
+          onChange={(ev) => {
+            const document = ev.target.value;
+            const nowPj = personTypeFromDocument(document) === 'pj';
+            setF((x) => ({
+              ...x,
+              document,
+              // CNPJ: o nome da conta não é a razão social (só limpa se não foi mexido); de volta ao CPF, volta.
+              legalName:
+                nowPj && x.legalName === defaultContactName
+                  ? ''
+                  : !nowPj && !x.legalName
+                    ? defaultContactName
+                    : x.legalName,
+            }));
+          }}
           error={e('document', 'contractor.document')}
         />
         <Input
@@ -253,7 +279,7 @@ export function StepContractor({
         {pj && (
           <Input
             maxLength={FIELD_LIMITS.SignupSubmitRequest['contractor.tradeName']}
-            label={t.fields.tradeName}
+            label={optional(t.fields.tradeName)}
             value={f.tradeName}
             onChange={(ev) => set('tradeName', ev.target.value)}
             error={serverErrors['contractor.tradeName']}
@@ -271,21 +297,52 @@ export function StepContractor({
         <MaskedInput
           name="phone"
           kind="phone"
-          label={t.fields.phone}
+          label={optional(t.fields.phone)}
           value={f.phone}
           onChange={(ev) => set('phone', ev.target.value)}
           error={serverErrors['contractor.phone']}
         />
       </Grid>
 
-      {title(t.sections.contact)}
-      <Input
-        maxLength={FIELD_LIMITS.SignupSubmitRequest['contractor.contactName']}
-        label={t.fields.contactName}
-        value={f.contactName}
-        onChange={(ev) => set('contactName', ev.target.value)}
-        error={serverErrors['contractor.contactName']}
-      />
+      {editContact || serverErrors['contractor.contactName'] ? (
+        <>
+          {title(t.sections.contact)}
+          <Input
+            maxLength={FIELD_LIMITS.SignupSubmitRequest['contractor.contactName']}
+            label={t.fields.contactName}
+            value={f.contactName}
+            onChange={(ev) => set('contactName', ev.target.value)}
+            error={serverErrors['contractor.contactName']}
+          />
+        </>
+      ) : (
+        <Flex
+          align="center"
+          justify="space-between"
+          wrap="wrap"
+          gap="6px 12px"
+          px={4}
+          py="10px"
+          borderRadius="lg"
+          bg="semanticNeutral.100"
+          data-testid="contractor-contact-line"
+        >
+          <Text fontSize="base" color="fg.default">
+            {s.contactLine.replace('{name}', f.contactName)}
+          </Text>
+          <Box
+            as="button"
+            {...({ type: 'button' } as Record<string, string>)}
+            fontSize="base"
+            fontWeight="semibold"
+            color="linkAccent"
+            onClick={() => setEditContact(true)}
+            _hover={{ textDecoration: 'underline' }}
+          >
+            {s.contactChange}
+          </Box>
+        </Flex>
+      )}
 
       {title(t.sections.address)}
       <Grid templateColumns={{ base: '1fr', md: '1fr 2fr 1fr' }} gap={4}>
@@ -317,14 +374,14 @@ export function StepContractor({
           error={e('number', 'contractor.address.number')}
         />
         <Input
-          label={t.fields.complement}
+          label={optional(t.fields.complement)}
           maxLength={FIELD_LIMITS.SignupSubmitRequest['contractor.address.complement']}
           value={f.complement}
           onChange={(ev) => set('complement', ev.target.value)}
           error={serverErrors['contractor.address.complement']}
         />
         <Input
-          label={s.district}
+          label={optional(s.district)}
           maxLength={FIELD_LIMITS.SignupSubmitRequest['contractor.address.district']}
           value={f.district}
           onChange={(ev) => set('district', ev.target.value)}

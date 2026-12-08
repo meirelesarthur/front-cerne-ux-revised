@@ -32,7 +32,7 @@ import { Alert, Box, Flex, Link, Text } from '@chakra-ui/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import ContratacaoPlano from '@/pages/Planos/Contratacao';
-import { QUANTITY_CATALOG } from '@/pages/Planos/Contratacao/catalog';
+import { PLAN_HIGHLIGHTS, QUANTITY_CATALOG } from '@/pages/Planos/Contratacao/catalog';
 import { summaryLines } from '@/pages/Planos/Contratacao/order';
 import { OrderChoicesSummary } from '@/pages/Planos/Contratacao/OrderChoicesSummary';
 import type { PlanTier } from '@/pages/Planos/Contratacao/catalog';
@@ -612,6 +612,27 @@ export default function Onboarding() {
   // todo do pedido, fechando com o total. No anual, a soma mensal e o equivalente a 10 meses.
   // Módulos que o plano já traz (mesma fonte do configurador; o emissor adicional não aparece na tela).
   const summaryCatalog = catalog.data?.catalog ?? QUANTITY_CATALOG;
+  // Detalhe do plano e o que ele traz (mesmos dados dos cartões da etapa Plano; 08/12/2026).
+  const subText = languageGB.subscription;
+  const planDetailFor = (plan: PlanTier) => {
+    const tagline = {
+      Pro: subText.plan.taglinePro,
+      Deluxe: subText.plan.taglineDeluxe,
+      Enterprise: subText.plan.taglineEnterprise,
+    }[plan];
+    const gia = fill(subText.summary.aiValue, { n: summaryCatalog.gia.tiers[plan].window });
+    return `${tagline} · ${subText.summary.ai} ${gia}`;
+  };
+  const planIncludesFor = (plan: PlanTier) => {
+    const highlights = catalog.data?.planHighlights ?? PLAN_HIGHLIGHTS;
+    const common = (item: string) =>
+      summaryCatalog.tiers.every((t) => highlights[t]?.items.includes(item));
+    const inherits = highlights[plan]?.inherits;
+    return {
+      label: inherits ? fill(subText.plan.listInherits, { plan: inherits }) : subText.plan.listBase,
+      items: (highlights[plan]?.items ?? []).filter((item) => !common(item)),
+    };
+  };
   const includedModuleNames = (plan: PlanTier) =>
     summaryCatalog.modules
       .filter(
@@ -620,7 +641,7 @@ export default function Onboarding() {
       .map((m) => m.name);
   const orderSummary = order ? summaryLines(order) : null;
   const summary = order && orderSummary && (
-    <SummaryPanel title={text.summary.title}>
+    <SummaryPanel title={text.summary.title} hideHeader>
       <OrderChoicesSummary
         choices={{
           plan: order.plan,
@@ -633,6 +654,8 @@ export default function Onboarding() {
           modules: order.modules,
           includedModules: includedModuleNames(order.plan),
           words: { cab: summaryCatalog.sizeUnits.cab.word, ha: summaryCatalog.sizeUnits.ha.word },
+          planDetail: planDetailFor(order.plan),
+          planIncludes: planIncludesFor(order.plan),
         }}
       />
       {order.billing === 'annual' && (

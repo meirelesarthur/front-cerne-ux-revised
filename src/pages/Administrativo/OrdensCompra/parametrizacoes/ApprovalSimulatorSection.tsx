@@ -14,14 +14,14 @@
 
 import { useState } from 'react';
 
-import { Box, SimpleGrid, Stack } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid, Stack, Text } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Form/Input';
 import { MaskedInput } from '@/components/Form/MaskedInput';
 import { Select } from '@/components/Form/Select';
-import { SummaryGroup, SummaryNote, SummaryPanel, SummaryRow } from '@/components/ui/SummaryPanel';
+import { SettingsPanel, SettingsPanelCard } from '@/components/ui/SettingsPanel';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -150,55 +150,93 @@ export function ApprovalSimulatorSection() {
           <Button title={S.run} type="button" onClick={run} loading={busy} disabled={busy} />
         </Box>
       </Stack>
-      <SummaryPanel title={S.resultTitle} icon="route">
+      {/* 08/12/2026 (dono): o resultado usa a caixa cinza com cartões brancos (o mesmo estilo do Fluxo e da Aprovação),
+          no lugar do painel verde-escuro de resumo. */}
+      <SettingsPanel title={S.resultTitle}>
         {!result ? (
-          <SummaryNote>{error ?? S.empty}</SummaryNote>
+          <SettingsPanelCard>
+            <Text fontSize="md" color="fg.muted">
+              {error ?? S.empty}
+            </Text>
+          </SettingsPanelCard>
         ) : (
-          <>
-            <SummaryGroup title={S.routes[result.route]}>
-              <SummaryNote>{reason(result)}</SummaryNote>
-            </SummaryGroup>
+          <Stack gap={3}>
+            <SettingsPanelCard>
+              <Stack gap={1}>
+                <Text fontSize="md" fontWeight="semibold" color="strongText">
+                  {S.routes[result.route]}
+                </Text>
+                <Text fontSize="base" color="fg.muted" lineHeight="1.45">
+                  {reason(result)}
+                </Text>
+              </Stack>
+            </SettingsPanelCard>
             {(result.route === 'approval' || result.route === 'noApprover') && (
-              <SummaryGroup title={S.rows.approvers}>
-                {result.band && (
-                  <SummaryRow
-                    label={S.rows.band}
-                    value={bandLabel(result.band, { ...shared, any: shared.anyValue }, money)}
+              <SettingsPanelCard>
+                <Stack gap={2}>
+                  <Text fontSize="md" fontWeight="semibold" color="strongText">
+                    {S.rows.approvers}
+                  </Text>
+                  {result.band && (
+                    <ResultRow
+                      label={S.rows.band}
+                      value={bandLabel(result.band, { ...shared, any: shared.anyValue }, money)}
+                    />
+                  )}
+                  <ResultRow
+                    label={S.rows.required}
+                    value={fill(S.requiredOf, {
+                      required: result.required,
+                      total: result.approvers.length,
+                    })}
                   />
-                )}
-                <SummaryRow
-                  label={S.rows.required}
-                  value={fill(S.requiredOf, {
-                    required: result.required,
-                    total: result.approvers.length,
-                  })}
-                />
-                {result.approvers.map((person) => (
-                  <SummaryNote key={person.uuid}>{person.name}</SummaryNote>
-                ))}
-                {result.excluded.length > 0 && (
-                  <SummaryRow
-                    label={S.rows.excluded}
-                    value={result.excluded.map((person) => person.name).join(', ')}
-                  />
-                )}
-              </SummaryGroup>
+                  {result.approvers.map((person) => (
+                    <Text key={person.uuid} fontSize="base" color="fg.muted">
+                      {person.name}
+                    </Text>
+                  ))}
+                  {result.excluded.length > 0 && (
+                    <ResultRow
+                      label={S.rows.excluded}
+                      value={result.excluded.map((person) => person.name).join(', ')}
+                    />
+                  )}
+                </Stack>
+              </SettingsPanelCard>
             )}
-            {/* A ciência do encarregado é etapa à parte e não entra em "Aprovações necessárias" (a regra fica no
-                hint da seção, alta fidelidade). */}
-            {result.science && <SummaryRow label={S.rows.science} value={S.scienceYes} />}
-            <SummaryRow
-              label={S.rows.quotes}
-              value={result.quotes_required > 0 ? String(result.quotes_required) : S.noQuotes}
-            />
-            <SummaryRow
-              label={S.rows.rulesFrom}
-              value={result.rules_from ? dateBr(result.rules_from) : S.none}
-            />
-          </>
+            <SettingsPanelCard>
+              <Stack gap={2}>
+                {/* A ciência do encarregado é etapa à parte e não entra em "Aprovações necessárias" (a regra fica no
+                    hint da seção, alta fidelidade). */}
+                {result.science && <ResultRow label={S.rows.science} value={S.scienceYes} />}
+                <ResultRow
+                  label={S.rows.quotes}
+                  value={result.quotes_required > 0 ? String(result.quotes_required) : S.noQuotes}
+                />
+                <ResultRow
+                  label={S.rows.rulesFrom}
+                  value={result.rules_from ? dateBr(result.rules_from) : S.none}
+                />
+              </Stack>
+            </SettingsPanelCard>
+          </Stack>
         )}
-      </SummaryPanel>
+      </SettingsPanel>
     </Stack>
+  );
+}
+
+/** Linha rótulo × valor do resultado, dentro do cartão branco. */
+function ResultRow({ label, value }: { label: string; value: string }) {
+  return (
+    <Flex justify="space-between" align="baseline" gap={3}>
+      <Text as="span" fontSize="base" color="fg.muted">
+        {label}
+      </Text>
+      <Text as="span" fontSize="base" fontWeight="semibold" color="strongText" textAlign="right">
+        {value}
+      </Text>
+    </Flex>
   );
 }
 

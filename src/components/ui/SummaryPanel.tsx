@@ -27,7 +27,12 @@ export interface SummaryPanelProps {
   children: ReactNode;
 }
 
-export function SummaryPanel({ title, icon = 'receipt', hideHeader = false, children }: SummaryPanelProps) {
+export function SummaryPanel({
+  title,
+  icon = 'receipt',
+  hideHeader = false,
+  children,
+}: SummaryPanelProps) {
   return (
     <Flex
       as="aside"
@@ -38,13 +43,32 @@ export function SummaryPanel({ title, icon = 'receipt', hideHeader = false, chil
       borderLeftWidth="3px"
       borderLeftColor="summaryAccent"
       minW={0}
+      // Ocupa toda a altura da coluna (08/12/2026): o fundo escuro vai até o fim do cartão, sem sobra branca.
+      minH="100%"
       position={{ lg: 'sticky' }}
       top={{ lg: 0 }}
       alignSelf="stretch"
     >
       {!hideHeader && (
-        <Flex align="center" gap="12px" h={CONFIGURATOR_HEADER_HEIGHT} px={5} flexShrink={0} borderBottomWidth="1px" borderBottomColor="summaryLine">
-          <Flex align="center" justify="center" boxSize="38px" borderRadius="lg" bg="summaryFillMid" borderWidth="1px" borderColor={BORDER} color="summaryIcon">
+        <Flex
+          align="center"
+          gap="12px"
+          h={CONFIGURATOR_HEADER_HEIGHT}
+          px={5}
+          flexShrink={0}
+          borderBottomWidth="1px"
+          borderBottomColor="summaryLine"
+        >
+          <Flex
+            align="center"
+            justify="center"
+            boxSize="38px"
+            borderRadius="lg"
+            bg="summaryFillMid"
+            borderWidth="1px"
+            borderColor={BORDER}
+            color="summaryIcon"
+          >
             <Icon name={icon} size={18} />
           </Flex>
           <Text fontSize="md" fontWeight="semibold" color="white">
@@ -68,7 +92,15 @@ export interface SummaryGroupProps {
 /** Grupo recolhível (`<details>` nativo: teclado e leitor de tela de graça). */
 export function SummaryGroup({ title, defaultOpen = true, children }: SummaryGroupProps) {
   return (
-    <Box as="details" {...({ open: defaultOpen } as Record<string, boolean>)} bg="summaryFill" borderWidth="1px" borderColor={BORDER} borderRadius="xl" overflow="hidden">
+    <Box
+      as="details"
+      {...({ open: defaultOpen } as Record<string, boolean>)}
+      bg="summaryFill"
+      borderWidth="1px"
+      borderColor={BORDER}
+      borderRadius="xl"
+      overflow="hidden"
+    >
       <Box
         as="summary"
         cursor="pointer"
@@ -90,11 +122,25 @@ export function SummaryGroup({ title, defaultOpen = true, children }: SummaryGro
 
 export type SummaryTone = 'default' | 'included' | 'added';
 
-const toneColor: Record<SummaryTone, string> = { default: 'white', included: 'summaryPositive', added: 'summaryAdded' };
+const toneColor: Record<SummaryTone, string> = {
+  default: 'white',
+  included: 'summaryPositive',
+  added: 'summaryAdded',
+};
 
 // Linha rótulo/valor. Aditivo (08/12/2026): `detail` = linha curta abaixo do rótulo (ex.: "1.000 no plano + 5 blocos
 // de 100"), para dizer de onde vem o valor sem precisar de um grupo inteiro; com ele, o rótulo fica em branco.
-export function SummaryRow({ label, value, tone = 'default', detail }: { label: string; value: string; tone?: SummaryTone; detail?: string }) {
+export function SummaryRow({
+  label,
+  value,
+  tone = 'default',
+  detail,
+}: {
+  label: string;
+  value: string;
+  tone?: SummaryTone;
+  detail?: string;
+}) {
   if (detail) {
     return (
       <Flex justify="space-between" align="flex-start" gap="12px">
@@ -106,7 +152,13 @@ export function SummaryRow({ label, value, tone = 'default', detail }: { label: 
             {detail}
           </Text>
         </Box>
-        <Text as="span" fontWeight="semibold" textAlign="right" whiteSpace="nowrap" color={toneColor[tone]}>
+        <Text
+          as="span"
+          fontWeight="semibold"
+          textAlign="right"
+          whiteSpace="nowrap"
+          color={toneColor[tone]}
+        >
           {value}
         </Text>
       </Flex>
@@ -132,13 +184,33 @@ export function SummaryNote({ children }: { children: ReactNode }) {
   );
 }
 
-export function SummaryTotal({ label, value, hint }: { label: string; value: string; hint?: string }) {
+export function SummaryTotal({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
-    <Flex direction="column" gap="3px" pt="14px" borderTopWidth="1px" borderTopColor="summaryLineStrong">
+    <Flex
+      direction="column"
+      gap="3px"
+      pt="14px"
+      borderTopWidth="1px"
+      borderTopColor="summaryLineStrong"
+    >
       <Text fontSize="sm" color="summaryFaint">
         {label}
       </Text>
-      <Text fontSize="stat" fontWeight="bold" lineHeight="1.05" letterSpacing="-0.02em" color="white">
+      <Text
+        fontSize="stat"
+        fontWeight="bold"
+        lineHeight="1.05"
+        letterSpacing="-0.02em"
+        color="white"
+      >
         {value}
       </Text>
       {hint && (

@@ -51,11 +51,10 @@ function renderStep(
   return onSubmit;
 }
 
-function fill(password = 'Senha2026', confirm = 'Senha2026') {
+function fill(password = 'Senha2026') {
   fireEvent.change(fieldInput(/^Nome completo/), { target: { value: 'Maria Produtora' } });
   fireEvent.change(fieldInput(/^E-mail/), { target: { value: 'maria@exemplo.com.br' } });
   fireEvent.change(fieldInput(/^Senha/), { target: { value: password } });
-  fireEvent.change(fieldInput(/^Confirmar senha/), { target: { value: confirm } });
 }
 
 afterEach(() => cleanup());
@@ -73,7 +72,6 @@ describe('StepAccount', () => {
     });
     const calls = onDraftChange.mock.calls.length;
     fireEvent.change(fieldInput(/^Senha/), { target: { value: 'Senha2026' } });
-    fireEvent.change(fieldInput(/^Confirmar senha/), { target: { value: 'Senha2026' } });
     expect(onDraftChange).toHaveBeenCalledTimes(calls);
     expect(JSON.stringify(onDraftChange.mock.calls)).not.toContain('Senha2026');
   });
@@ -119,9 +117,9 @@ describe('StepAccount', () => {
     );
   });
 
-  it('senhas diferentes ou fracas bloqueiam', () => {
+  it('senha fraca bloqueia', () => {
     const onSubmit = renderStep();
-    fill('Senha2026', 'Outra2026');
+    fill('senhafraca');
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
     fireEvent.click(screen.getByText(t.submit));
     expect(onSubmit).not.toHaveBeenCalled();
@@ -150,7 +148,6 @@ describe('StepAccount', () => {
       }
     );
     expect((fieldInput(/^Senha/) as HTMLInputElement).value).toBe('Senha2026');
-    expect((fieldInput(/^Confirmar senha/) as HTMLInputElement).value).toBe('Senha2026');
     const [terms] = screen.getAllByRole('checkbox') as HTMLInputElement[];
     await waitFor(() => expect(terms.checked).toBe(true));
 
@@ -203,20 +200,44 @@ describe('StepAccount', () => {
       await waitFor(() => expect(document.activeElement).toBe(terms));
     });
 
-    it('senha e confirmação vazias: a confirmação tem a própria mensagem de obrigatório', () => {
+    it('senha vazia: mensagem da senha e nenhum campo de confirmação (08/12/2026)', () => {
       renderStep();
       fireEvent.click(screen.getByText(t.submit));
       expect(screen.getByText(base.errors.passwordShort)).toBeTruthy();
-      expect(screen.getByText(base.errors.passwordConfirmRequired)).toBeTruthy();
-      expect(fieldInput(/^Confirmar senha/).getAttribute('aria-invalid')).toBe('true');
+      expect(screen.queryByLabelText(/^Confirmar senha/)).toBeNull();
+    });
+  });
+
+  describe('regras da senha', () => {
+    const met = () =>
+      [...screen.getByTestId('password-checklist').querySelectorAll('li')].map(
+        (li) => li.getAttribute('data-met') === 'true'
+      );
+
+    it('são conferidas enquanto se digita', () => {
+      renderStep();
+      expect(met()).toEqual([false, false, false]);
+      fireEvent.change(fieldInput(/^Senha/), { target: { value: 'abc' } });
+      expect(met()).toEqual([false, true, false]);
+      fireEvent.change(fieldInput(/^Senha/), { target: { value: 'abc12345' } });
+      expect(met()).toEqual([true, true, true]);
+      // leitor de tela ouve o estado de cada regra atendida
+      expect(screen.getAllByText(`, ${t.passwordRuleMet}`)).toHaveLength(3);
     });
 
-    it('confirmação preenchida diferente continua dizendo que as senhas não conferem', () => {
-      renderStep();
-      fill('Senha2026', 'Outra2026');
+    it('o envio leva a confirmação igual à senha (contrato da API sem mudança)', async () => {
+      const onSubmit = renderStep();
+      fill('Senha2026');
+      const [terms] = screen.getAllByRole('checkbox') as HTMLInputElement[];
+      fireEvent.click(terms);
+      await waitFor(() => expect(terms.checked).toBe(true));
       fireEvent.click(screen.getByText(t.submit));
-      expect(screen.getByText(base.errors.passwordMismatch)).toBeTruthy();
-      expect(screen.queryByText(base.errors.passwordConfirmRequired)).toBeNull();
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ password: 'Senha2026', passwordConfirmation: 'Senha2026' }),
+          expect.anything()
+        )
+      );
     });
   });
 });

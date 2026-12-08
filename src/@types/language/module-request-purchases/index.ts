@@ -991,6 +991,9 @@ export interface ModuleRequestPurchases {
             supervisesSearch: string;
             selectedCount: string;
             noneFound: string;
+            selectAll: string;
+            clearSelection: string;
+            selectedOfTotal: string;
             orphanWarning: string;
             /** 02/12/2026: dupla aprovação — quem é encarregado desta pessoa e os avisos. */
             supervisedBy: string;

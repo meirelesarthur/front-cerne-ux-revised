@@ -82,6 +82,7 @@ export const languageSubscription: ModuleSubscription = {
   nav: {
     next: 'Continue →',
     back: 'Back to plan and seats',
+    toModules: 'Choose modules →',
   },
   summary: {
     title: 'Configuration summary',
@@ -131,6 +132,7 @@ export const languageSubscription: ModuleSubscription = {
     accessesUnlimited: 'Unlimited seats in the plan',
     moduleAddon: 'Add-on module',
     includedModules: '{n} modules included in {plan}',
+    planIncludesTitle: 'What comes with {plan}',
   },
   messages: {
     moduleRequires:
@@ -245,6 +247,9 @@ export const languageSubscription: ModuleSubscription = {
       legalLoading: 'Loading the terms…',
       legalError: 'Could not load the terms of use.',
       legalRetry: 'Try again',
+      passwordRules: { length: 'At least 8 characters', letter: 'One letter', number: 'One number' },
+      passwordRulesLabel: 'Password rules',
+      passwordRuleMet: 'met',
       errors: {
         terms: 'You must accept the terms and the policy to continue.',
         consent: 'The terms were updated. Read and accept them again.',
@@ -297,6 +302,9 @@ export const languageSubscription: ModuleSubscription = {
       cityHint: 'Enter the ZIP code to identify the city.',
       cepNotFound: 'ZIP code not found. Check the number.',
       cepLookup: 'Looking up the ZIP code…',
+      optional: 'optional',
+      contactLine: 'Account owner: {name}',
+      contactChange: 'Someone else is responsible for the account',
       cepManual: "We couldn't find this ZIP code. Choose the state and city.",
       state: 'State',
       cityPlaceholder: 'Type the city name',
