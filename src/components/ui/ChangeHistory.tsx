@@ -17,7 +17,8 @@ import { todayYmd } from '@/utils/fiscalCodeRules';
 import { EventTimeline } from './EventTimeline';
 
 export interface ChangeHistoryProps {
-  entries: ChangeLogEntry[];
+  /** A área não é usada pela peça: cadastros fora do histórico geral (ex.: fornecedor) também servem. */
+  entries: (Omit<ChangeLogEntry, 'area'> & Partial<Pick<ChangeLogEntry, 'area'>>)[];
   /** Rótulo do campo na tela (ex.: `name` → "Nome"). */
   fieldLabel: (field: string) => string;
   /** Valor legível (ex.: `true` → "Sim", uuid → nome); padrão: o próprio valor. */

@@ -79,10 +79,11 @@ describe('o tipo de produto vem do grupo', () => {
 describe('troca do tipo no grupo (parâmetro fiscal, C-03)', () => {
   it('impacto: quantos produtos seguem o tipo do grupo', () => {
     expect(call('get', `/prototype/product-groups/${DEMO_GROUP_UUIDS.insumos}/usage`).body).toEqual({
-      following: 11,
-      following_taxation: 11,
+      // 08/12/2026 (catálogo único): 11 + os 5 insumos agrícolas que vieram do simulador de compras.
+      following: 16,
+      following_taxation: 16,
       own: 0,
-      total: 11,
+      total: 16,
     });
   });
 

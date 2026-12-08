@@ -378,7 +378,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           parametersTitle: 'Quotation range and approval level',
           valueLabel: 'Quotation value (estimate)',
           valueHint:
-            'By the best price of each item. On finishing, the chosen total counts: it defines the quotation range, the level and the automatic approval.',
+            'By the lowest-cost suggestion, with whole proposals: items + freight − discount. On finishing, the total of the approved proposals counts: it defines the quotation range, the level and the automatic approval.',
           quoteBandLabel: 'Quotation range',
           quoteRequired: '{band}: requires {required} — {answered} answered',
           quoteNoMinimum: 'Simple profile: no minimum of quotes',

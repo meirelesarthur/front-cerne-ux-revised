@@ -378,7 +378,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           parametersTitle: 'Rango de cotización y nivel',
           valueLabel: 'Valor de la cotización (estimación)',
           valueHint:
-            'Por el mejor precio de cada ítem. Al finalizar, vale el total elegido: define el rango de cotización, el nivel y la aprobación automática.',
+            'Por la sugerencia de menor costo, con propuestas enteras: ítems + flete − descuento. Al finalizar, vale el total de las propuestas aprobadas: define el rango de cotización, el nivel y la aprobación automática.',
           quoteBandLabel: 'Rango de cotización',
           quoteRequired: '{band}: exige {required} — {answered} respondida(s)',
           quoteNoMinimum: 'Perfil Simple: sin mínimo de cotizaciones',

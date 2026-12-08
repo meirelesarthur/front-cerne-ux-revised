@@ -44,8 +44,9 @@ describe('produtos de exemplo', () => {
     expect(rows({ incomplete: 'true' }).map((r) => r.code)).toEqual(['000102', '000202', '000512']);
   });
 
-  it('38 produtos de fazenda, com a unidade de estoque na lista (07/12/2026)', () => {
-    expect(rows()).toHaveLength(38);
+  // 08/12/2026 (catálogo único): 38 produtos de fazenda + os 15 que só existiam no simulador de compras.
+  it('53 produtos de fazenda, com a unidade de estoque na lista (07/12/2026; 08/12/2026)', () => {
+    expect(rows()).toHaveLength(53);
     expect(byCode('000510')).toMatchObject({ description: 'Herbicida glifosato WG 5 kg', stock_unit: 'KG', product_type: 'insumo' });
   });
 

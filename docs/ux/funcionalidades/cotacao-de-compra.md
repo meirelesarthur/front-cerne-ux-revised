@@ -1,6 +1,6 @@
 # Cotação de compra (tela própria)
 
-Atualizado em 08/12/2026 (aprovação por proposta, nova rodada de cotação e "Aceitar e cotar" por fornecedor no perfil Simples) · Status: protótipo (não portar) + proposta para a API
+Atualizado em 08/12/2026 (aprovação por proposta, nova rodada de cotação e "Aceitar e cotar" por fornecedor no perfil Simples; premissas confirmadas e fornecedor padrão lido da ficha do produto) · Status: protótipo (não portar) + proposta para a API
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano; esta é a Onda 4),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (Solicitação e Ordem),
@@ -44,25 +44,34 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   pede a Operação de cada Ordem. Com um fornecedor e poucos itens continua o diálogo pequeno; a partir de 8 itens ou
   de 2 grupos abre o painel lateral largo. Depois de aceitar, abre a Ordem principal com o aviso "Esta solicitação
   gerou N ordens de compra" e o link de cada uma.
-- **Premissas revisáveis de 08/12/2026** (assumidas na implementação):
-  - **PP-1** — O valor que vale para a faixa de cotação, a alçada e a aprovação automática é o total das propostas
-    aprovadas **com o frete e o desconto** (antes, só os itens).
-  - **PP-2** — A sugestão cobre o **máximo de itens possível** e, no empate, o menor custo; depois, menos Ordens.
-    Quando não dá para cobrir tudo, ela não deixa de sugerir.
-  - **PP-3** — Com uma única proposta que pode ficar com o item em conflito (a outra aceita parcial e ela não), a tela
-    já mostra a escolha feita, sem pedir nada.
-  - **PP-4** — A nova rodada nasce **quando as Ordens nascem** (direto, ou depois da ciência e da aprovação), com os
-    mesmos fornecedores convidados em "Aguardando", a mesma Operação, comprador e perfil, e recebe o número seguinte ao
-    das Ordens filhas. A rodada pode gerar outra rodada.
-  - **PP-5** — A Ordem leva da proposta a previsão de entrega (prazo cotado), a condição de pagamento com as parcelas
-    (os dias da condição, ex.: "30/60/90 dias") e o frete. Enquanto a Ordem não tem campo de desconto, o desconto da
-    proposta entra **negativo em "Outras despesas"**.
+- **08/12/2026 (dono, confirmadas) — as premissas PP-1 a PP-5 e PP-8 viraram regra:**
+  - **Valor que vale (era PP-1):** a faixa de cotação, a alçada e a aprovação automática usam o **valor total da
+    proposta** — itens + frete − desconto — somado nas propostas aprovadas (antes, só os itens).
+  - **Sugestão (era PP-2):** cobre o **máximo de itens possível** e, no empate, o **menor custo**; depois, menos
+    Ordens. Quando não dá para cobrir tudo, ela não deixa de sugerir.
+  - **Conflito com uma única saída (era PP-3):** quando só uma proposta pode ficar com o item (a outra aceita parcial e
+    ela não), a tela já mostra a escolha feita, sem pedir nada.
+  - **Nova rodada (era PP-4):** nasce **junto com as Ordens** (direto, ou depois da ciência e da aprovação), com os
+    **mesmos fornecedores convidados** em "Aguardando", a mesma Operação, comprador e perfil, e recebe o número
+    seguinte ao das Ordens filhas. A rodada pode gerar outra rodada.
+  - **Desconto (era PP-5):** a Ordem leva da proposta a previsão de entrega (prazo cotado), a condição de pagamento
+    com as parcelas (ex.: "30/60/90 dias") e o frete; o desconto da proposta entra **negativo em "Outras despesas"**.
+  - **Perfil Simples (era PP-8):** as Ordens saem **ao preço da Solicitação** (não há cotação de verdade) e nascem
+    direto, **sem alçada**.
+- **08/12/2026 (dono) — O fornecedor padrão vem do cadastro de verdade:** o agrupamento do perfil Simples, o diálogo
+  pequeno e qualquer sugestão de fornecedor leem o **vínculo produto ↔ fornecedor da ficha do produto** (D-50:
+  fornecedor padrão, código do produto no fornecedor, embalagem e fator), na hora. Editar o fornecedor padrão na ficha
+  do produto muda o agrupamento da próxima Solicitação. Produto sem fornecedor padrão, fornecedor padrão inativo ou
+  item sem produto do cadastro caem em "Sem fornecedor definido". ~~PP-7: espelho do vínculo guardado nos produtos de
+  demonstração da compra.~~ Substituída em 08/12/2026. Detalhe em [produtos.md](produtos.md) e
+  [fornecedores.md](fornecedores.md).
+- **08/12/2026 (dono) — Um cadastro só de fornecedores e um catálogo só de produtos** para Produtos, Solicitação,
+  Cotação, Ordem de compra, Nota de entrada e NF-e. Os fornecedores convidados, o "Adicionar fornecedor" e a Ordem
+  avulsa oferecem só os **ativos** do cadastro. O "Aceita fornecimento parcial" de um fornecedor convidado nasce do
+  padrão das Condições comerciais da ficha dele (o fornecedor ou o comprador ainda trocam na proposta).
+- **Premissas revisáveis de 08/12/2026** (ainda assumidas):
   - **PP-6** — Proposta que perde todos os itens num conflito não gera Ordem. O frete e o desconto da proposta não
     mudam quando um item sai dela.
-  - **PP-7** — O fornecedor padrão do produto, no protótipo, é um espelho do vínculo padrão da ficha do produto (D-50)
-    guardado nos produtos de demonstração da compra; produto fora desse catálogo cai em "Sem fornecedor definido".
-  - **PP-8** — No perfil Simples o preço de cada Ordem é o da Solicitação (não há cotação de verdade) e as Ordens
-    nascem direto, sem alçada, como já era com um fornecedor.
   - **PP-9** — O comprador pode marcar "Aceita fornecimento parcial" enquanto a Cotação está Aberta ou Em análise.
 - **02/12/2026 — Onda F1 da fila fiscal (só com `FISCAL_PROTOTYPE`):** na Nova cotação, o item é buscado no catálogo e
   só traz os produtos cujo tipo o Tipo da Operação da cotação aceita (ESP-08, aceite 11), com a mensagem de bloqueio
@@ -103,7 +112,7 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   finalizar** (regra vigente de 02/12; o diálogo "Finalizar e gerar ordens" bloqueia e diz quantas faltam). Perfil
   Simples: sem mínimo (cotação automática).
 - **02/12 — O valor que vale é o total escolhido ao finalizar:** o total das escolhas (~~o fornecedor de cada item~~
-  desde 08/12/2026, as propostas aprovadas, com frete e desconto — PP-1) define a faixa de cotação, a alçada e a
+  desde 08/12/2026, as propostas aprovadas, com frete e desconto — regra confirmada pelo dono) define a faixa de cotação, a alçada e a
   aprovação automática, recalculados a cada marcação no diálogo. ~~O melhor preço de cada item~~ A **sugestão de menor
   custo por propostas** (08/12/2026) fica só como **estimativa** no bloco do detalhe ("estimativa; vale o total
   escolhido ao finalizar").
@@ -141,6 +150,26 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   confirmada — a Ciência é do encarregado do solicitante e é a etapa de verdade entre Cotação e Aprovação.)
 
 ## O que mudou
+
+### Fornecedor padrão da ficha, cadastros únicos e texto da estimativa (protótipo, não portar, 08/12/2026)
+
+- **Fonte única no simulador** (`src/mocks/dev-api/handlers/purchaseOrdersDemo.ts`): `DEMO_PRODUCTS` virou só a
+  **tabela de correspondência** entre o nome usado nos exemplos de compra e o produto do cadastro (campo `ficha`), mais
+  o que ainda é próprio da compra (armazém, categoria e centro do rateio); ~~`default_provider` e `product_type` na
+  tabela~~ saíram. O tipo de produto e o fornecedor padrão são lidos da ficha na hora (`demoCatalogProduct`, em
+  `productFiscalDemo.ts`). `PROVIDERS` virou uma visão do cadastro único (`suppliersDemoStore.ts`), com os mesmos
+  uuids e nomes.
+- **Solicitação:** o produto de cada item é o do cadastro (uuid, código e descrição da ficha); o lápis "Editar
+  produto" abre a ficha dele (antes: "Produto não encontrado no cadastro de produtos."). A busca de produto do item
+  (`GET /products/options`) lê o mesmo cadastro. O detalhe traz em `default_provider` também `supplier_code`, `unit` e
+  `factor`. Item que não é produto do cadastro (a lona da 0026) fica sem produto, com "Cadastrar produto".
+- **Busca de itens da Ordem e da Cotação** (`GET /prototype/purchase-products`, agora servida por
+  `purchaseOrdersDemo.ts`): os produtos ativos do cadastro, com o uuid da ficha.
+- **Detalhe da Cotação** (`QuotationApprovalPanel.tsx`, texto `quotationEntity.valueHint` nos 3 idiomas): a dica do
+  "Valor da cotação (estimativa)" passou a dizer "Pela sugestão de menor custo, com propostas inteiras: itens + frete −
+  desconto…" (~~"Pelo melhor preço de cada item…"~~).
+- Telas sem mudança de marcação: `AcceptBySupplierPanel.tsx` e `AcceptAndQuoteDialog.tsx` já liam `default_provider`
+  do detalhe da Solicitação; a regra pura `src/utils/supplierGroups.ts` não mudou.
 
 ### Aprovação por proposta e "Aceitar e cotar" por fornecedor (protótipo, não portar, 08/12/2026)
 
@@ -474,6 +503,20 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
     Passos 17 a 23 conferidos no navegador em 08/12/2026 (recarregar a página volta os dados ao inicial).
 24. Testes novos: `npx vitest run src/utils/quotationProposals.test.ts src/utils/supplierGroups.test.ts
     src/pages/Administrativo/Cotacoes`.
+25. **Fornecedor padrão da ficha (08/12/2026):** Solicitação **0026** → "Aceitar e cotar": 0026 · Posto Estrada Real ·
+    3 itens · R$ 23.364,00; 0026-2 · TratorMaq · 5 itens · R$ 6.820,00; "Sem fornecedor definido" · 1 item · R$ 780,00
+    (os mesmos números, agora lidos da ficha do produto). Fechar; Produtos → **000701 Filtro de óleo do motor** →
+    Editar → aba Fornecedores → adicionar o Posto Estrada Real com um código e marcar como padrão → Salvar → voltar à
+    0026 → "Aceitar e cotar": Posto 4 itens (R$ 23.880,00) e TratorMaq 4 itens (R$ 6.304,00).
+26. **Editar produto pela Solicitação (08/12/2026):** Solicitação 0026 em edição
+    (`/administrativo/solicitacao/0000d3e0-0000-4000-8000-000000000026`) → lápis do 1º item: abre a ficha "Código
+    000701 · Filtro de óleo do motor" com as abas, sem "Produto não encontrado". O 9º item (lona) mostra "Cadastrar
+    produto".
+27. **Texto da estimativa (08/12/2026):** Cotação **0013** → bloco "Faixa de cotação e alçada" → dica do "Valor da
+    cotação (estimativa)": "Pela sugestão de menor custo, com propostas inteiras…".
+    Passos 25 (primeira parte) e 26 conferidos no navegador em 08/12/2026; a troca do fornecedor padrão e o passo 27
+    estão cobertos por teste (`suppliersDemo.test.ts`) e pela leitura do texto, não conferidos no navegador.
+28. Testes: `npx vitest run src/mocks/dev-api/handlers/suppliersDemo.test.ts`.
 
 ## A fazer
 
@@ -487,8 +530,14 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - [ ] **Backend:** "aceitar e cotar" do perfil Simples por grupos (fornecedor, itens e Operação por Ordem) e o
       fornecedor padrão do produto no detalhe da Solicitação.
 - [ ] **Backend:** campo de desconto na Ordem (hoje o desconto da proposta entra negativo em "Outras despesas").
-- [ ] **Front:** ler o fornecedor padrão da ficha do produto (D-50) quando a Solicitação usar o catálogo de produtos
-      (no protótipo é um espelho nos produtos de demonstração da compra).
+- [x] **Front (protótipo, 08/12/2026):** ler o fornecedor padrão da ficha do produto (D-50) — feito, com o catálogo
+      único de produtos e o cadastro único de fornecedores. ~~No protótipo é um espelho nos produtos de demonstração
+      da compra.~~
+- [ ] **Backend:** o detalhe da Solicitação devolver, por item, o produto do cadastro e o vínculo padrão (fornecedor,
+      código no fornecedor, embalagem e fator), lidos do cadastro de produtos na hora.
+- [ ] **Front (protótipo):** os exemplos de compra ainda chamam 12 produtos por um nome curto próprio (ex.: "Diesel
+      S10" para "Óleo diesel S10"), pela tabela de correspondência; armazém, categoria e centro do rateio desses
+      produtos também seguem na tabela da compra. Passar a usar a descrição e os padrões da ficha.
 - [ ] **Front:** escolher os fornecedores da nova rodada (hoje, os mesmos convidados).
 
 - [ ] **Backend:** ~~entidade Cotação~~ — 02/12/2026 (objeto único): a etapa Cotação do mesmo registro (situação,
@@ -527,9 +576,10 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   existe na etapa Solicitação; voltar de etapa (Cotação → Solicitação) não existe no protótipo.
 - 02/12/2026 (objeto único): confirmar a premissa PO-1 (o pai fica com o fornecedor de maior valor; filhos do maior para
   o menor) e PO-5 (Operação trocável também "Em análise"). Ver o doc da Ordem.
-- 08/12/2026: confirmar as premissas PP-1 a PP-9 — em especial PP-1 (frete e desconto entram no valor da faixa e da
-  alçada), PP-4 (a nova rodada nasce com as Ordens e com os mesmos fornecedores) e PP-5 (desconto em "Outras
-  despesas" até a Ordem ter o campo).
+- ~~08/12/2026: confirmar as premissas PP-1 a PP-9.~~ Decidida em 08/12/2026: PP-1 a PP-5 e PP-8 confirmadas pelo
+  dono; PP-7 substituída (fornecedor padrão lido da ficha do produto). Seguem abertas a PP-6 (proposta que perde todos
+  os itens não gera Ordem; frete e desconto não mudam) e a PP-9 (até quando o comprador marca "Aceita fornecimento
+  parcial").
 
 ## Registro de edições
 
@@ -545,3 +595,4 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): busca do item da Nova cotação pelo tipo de produto aceito pela Operação, com mensagem de bloqueio e recusa igual no simulador |
 | 08/12/2026 | (branch `cotacao-por-proposta`) | Decisões do dono: aprovação por proposta (~~vencedor por item~~), barra de cobertura, conflito e "Aceita fornecimento parcial" (campo da proposta, também no link público), sugestão de menor custo por propostas inteiras, nova rodada de cotação para os itens sem cobertura, uma Ordem por proposta com frete, condição e prazo cotados; perfil Simples com "Aceitar e cotar" agrupado pelo fornecedor padrão (painel largo, mover e atribuir, Operação por Ordem) e aviso das Ordens geradas; regras puras em `src/utils/quotationProposals.ts` e `supplierGroups.ts`; exemplos 0025 e 0026; premissas PP-1 a PP-9 |
+| 08/12/2026 | (branch `cotacao-por-proposta`, 2ª leva) | Decisões do dono: PP-1 a PP-5 e PP-8 confirmadas (valor total da proposta na faixa e na alçada, sugestão, conflito com uma saída, nova rodada com as Ordens, desconto em "Outras despesas", Simples ao preço da Solicitação e sem alçada); fornecedor padrão lido da ficha do produto (~~PP-7~~), catálogo único de produtos e cadastro único de fornecedores no simulador (tabela de correspondência), produto do item da Solicitação = produto do cadastro; texto "Pelo melhor preço de cada item…" trocado nos 3 idiomas; roteiros 25 a 28 |

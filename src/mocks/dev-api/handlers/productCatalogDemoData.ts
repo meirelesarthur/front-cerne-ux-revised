@@ -21,6 +21,7 @@ import { type ConversionKind, type PackagingUse, type ProductAgroKind, withGtinC
 import { DEMO_FINANCIAL_CATEGORY } from './fiscalOperationsDemo';
 import { DEMO_COST_CENTERS, DEMO_FARMS } from './purchaseParametersDemo';
 import { DEMO_GROUP_UUIDS } from './productGroupsDemoStore';
+import { DEMO_SUPPLIER_UUID, type DemoSupplierKey } from './suppliersDemoStore';
 
 export type DemoGroupKey = keyof typeof DEMO_GROUP_UUIDS;
 
@@ -44,6 +45,8 @@ export const DEMO_UNITS: { code: string; name: string }[] = [
   { code: 'DS', name: 'Dose' },
   { code: 'HA', name: 'Hectare' },
   { code: 'AM', name: 'Amostra' },
+  { code: 'H', name: 'Hora' },
+  { code: 'DIA', name: 'Diária' },
 ];
 
 export const DEMO_CONCENTRATION_UNITS = [
@@ -88,6 +91,10 @@ export const DEMO_CATEGORIES = {
   bovinos: { uuid: ref('55'), name: 'Bovinos', group: 'producao', agro: null },
   fretes: { uuid: ref('56'), name: 'Fretes', group: 'servicos', agro: null },
   analises: { uuid: ref('57'), name: 'Análises laboratoriais', group: 'servicos', agro: null },
+  // 08/12/2026 (catálogo único com a compra): categorias dos produtos que só existiam no simulador de compras.
+  escritorio: { uuid: ref('58'), name: 'Material de escritório', group: 'gerais', agro: null },
+  manutencao: { uuid: ref('59'), name: 'Manutenção e revisão', group: 'servicos', agro: null },
+  maoDeObra: { uuid: ref('5a'), name: 'Mão de obra', group: 'servicos', agro: null },
 } satisfies Record<string, { uuid: string; name: string; group: DemoGroupKey; agro: ProductAgroKind | null }>;
 
 export type DemoCategoryKey = keyof typeof DEMO_CATEGORIES;
@@ -103,6 +110,8 @@ export const DEMO_MEASUREMENTS: Record<string, { uuid: string; description: stri
   PR: { uuid: ref('28'), description: 'Par' },
   DS: { uuid: ref('29'), description: 'Dose' },
   AM: { uuid: ref('2a'), description: 'Amostra' },
+  H: { uuid: ref('2b'), description: 'Hora' },
+  DIA: { uuid: ref('2c'), description: 'Diária' },
 };
 
 export const DEMO_FARM_LIST = [
@@ -131,19 +140,16 @@ export type DemoWarehouseKey = keyof typeof DEMO_WAREHOUSES;
 export const DEMO_COST_CENTER_LIST = DEMO_COST_CENTERS.map((c) => ({ uuid: c.uuid, name: c.name, farm_uuid: c.farm_uuid }));
 const cc = (n: number) => `demo-cc-${String(n).padStart(3, '0')}`;
 
-/** Fornecedores: os mesmos da Ordem de compra (uuid, nome e documento fictícios). */
-export const DEMO_SUPPLIERS = {
-  agronutri: { uuid: 'demo-prov-agronutri', name: 'AgroNutri Insumos Ltda', document: '41.827.365/0001-71' },
-  campoforte: { uuid: 'demo-prov-campoforte', name: 'Campo Forte Fertilizantes', document: '27.391.486/0001-92' },
-  cerrado: { uuid: 'demo-prov-cerrado', name: 'Cerrado Agro Comércio', document: '846.239.170-96' },
-  sementes: { uuid: 'demo-prov-sementes', name: 'Sementes Brasil Central', document: '63.510.829/0001-54' },
-  posto: { uuid: 'demo-prov-posto', name: 'Posto Estrada Real', document: '58.204.713/0001-57' },
-  tratormaq: { uuid: 'demo-prov-tratormaq', name: 'TratorMaq Peças Agrícolas', document: '39.061.572/0001-16' },
-  agrovale: { uuid: 'demo-prov-agrovale', name: 'AgroVale Distribuidora', document: '71.439.026/0001-89' },
-  riogrande: { uuid: 'demo-prov-riogrande', name: 'Transportes Rio Grande', document: '52.618.437/0001-97' },
-} as const;
+/**
+ * Fornecedores: desde 08/12/2026 (decisão do dono) há UM cadastro só, `suppliersDemoStore.ts` — a ficha do produto
+ * guarda apenas o uuid do fornecedor no vínculo (D-50); nome, documento e contatos são lidos de lá.
+ */
+export const DEMO_SUPPLIERS = DEMO_SUPPLIER_UUID;
 
-export type DemoSupplierKey = keyof typeof DEMO_SUPPLIERS;
+export type { DemoSupplierKey };
+
+/** O uuid do produto de demonstração pelo número da semente (o mesmo em todos os simuladores). */
+export const demoProductUuid = (n: number) => `0f4d0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 export const DEMO_INGREDIENTS = {
   glifosato: { uuid: 'demo-ia-001', name: 'Glifosato (sal de amônio)' },
@@ -155,6 +161,8 @@ export const DEMO_INGREDIENTS = {
   potassio: { uuid: 'demo-ia-007', name: 'Potássio (K₂O)' },
   calcio: { uuid: 'demo-ia-008', name: 'Cálcio (CaO)' },
   magnesio: { uuid: 'demo-ia-009', name: 'Magnésio (MgO)' },
+  smetolacloro: { uuid: 'demo-ia-010', name: 'S-metolacloro' },
+  oleoMineral: { uuid: 'demo-ia-011', name: 'Óleo mineral' },
 } as const;
 
 export type DemoIngredientKey = keyof typeof DEMO_INGREDIENTS;
@@ -563,6 +571,7 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     suppliers: [
       ['agrovale', 'AV-SALMIN80', 'SC', 30, true],
       ['cerrado', 'CA-SAL80P-30', 'SC', 30],
+      ['vetcampo', 'VC-SAL80-30', 'SC', 30],
     ],
   },
   {
@@ -575,7 +584,10 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     fiscal: { issues_invoice: true, ncm: '3002.42.29', tax_unit: 'UN' },
     packagings: [['FR', 50, 'multiply', 0.12, 0.1, gtin('150006031'), 'purchase']],
     stock: { controls: true, lot: true, expiry: true, manufacture: true, financial: 'insumos', farms: [['BV', 300, 'bvCurral', 6]] },
-    suppliers: [['agrovale', 'AV-VAC-CLOS50', 'FR', 50, true]],
+    suppliers: [
+      ['agrovale', 'AV-VAC-CLOS50', 'FR', 50, true],
+      ['vetcampo', 'VC-CLOSTRI-50', 'FR', 50],
+    ],
   },
 
   // ---- Insumos de industrialização (2) ----
@@ -624,7 +636,10 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
         ['BV', 24, 'bvAlmox', 9],
       ],
     },
-    suppliers: [['tratormaq', 'TM-EPI-LUVA-NIT', 'CX', 12, true]],
+    suppliers: [
+      ['tratormaq', 'TM-EPI-LUVA-NIT', 'CX', 12, true],
+      ['casafazendeiro', 'CF-LUVA-NIT-P', 'PR', 1],
+    ],
   },
   {
     n: 25,
@@ -637,7 +652,10 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     fiscal: { issues_invoice: false },
     packagings: [['GL', 5, 'multiply', 5.3, 5, null, 'purchase', false]],
     stock: { controls: true, financial: 'materialConsumo', farms: [['SR', 10, 'srAlmox', 5]] },
-    suppliers: [['tratormaq', 'TM-DESENG-5L', 'GL', 5, true]],
+    suppliers: [
+      ['tratormaq', 'TM-DESENG-5L', 'GL', 5, true],
+      ['casafazendeiro', 'CF-DESENG-5', 'GL', 5],
+    ],
   },
 
   // ---- Combustíveis e lubrificantes (4) ----
@@ -827,7 +845,10 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     unit: 'HA',
     fiscal: { issues_invoice: false },
     stock: { controls: false, financial: 'servicosTerceiros' },
-    suppliers: [['cerrado', 'CA-PULV-AEREA-HA', 'HA', 1, true]],
+    suppliers: [
+      ['cerrado', 'CA-PULV-AEREA-HA', 'HA', 1, true],
+      ['aeroagro', 'AA-PULV-HA', 'HA', 1],
+    ],
   },
   {
     n: 37,
@@ -849,6 +870,226 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     unit: 'AM',
     fiscal: { issues_invoice: false },
     stock: { controls: false, financial: 'servicosTerceiros' },
-    suppliers: [['agronutri', 'AN-ANALISE-SOLO', 'AM', 1, true]],
+    suppliers: [
+      ['agronutri', 'AN-ANALISE-SOLO', 'AM', 1, true],
+      ['labsolo', 'LS-SOLO-COMPLETA', 'AM', 1],
+      ['agroconsult', 'AC-AMOSTRA-SOLO', 'AM', 1],
+    ],
+  },
+
+  // ---- 08/12/2026 (decisão do dono): CATÁLOGO ÚNICO com a compra ----
+  // Os produtos que só existiam no simulador de compras (Solicitação, Cotação e Ordem) entraram no cadastro, com
+  // ficha completa (nenhuma aba vazia). A correspondência nome da compra → produto fica em `purchaseOrdersDemo.ts`
+  // (`DEMO_PRODUCTS`, campo `ficha`). Não saem com nota, para não mexer na contagem de "Incompletos para nota".
+  {
+    n: 39,
+    code: '000530',
+    description: 'Inoculante Azospirillum',
+    group: 'insumos',
+    category: 'fertilizantes',
+    unit: 'DS',
+    fiscal: { issues_invoice: false },
+    packagings: [['CX', 50, 'multiply', 6.2, 5, null, 'purchase']],
+    stock: { controls: true, lot: true, expiry: true, financial: 'insumos', farms: [['SR', 100, 'srAlmox', 3]] },
+    suppliers: [['sementes', 'SBC-INOC-AZO', 'DS', 1, true]],
+    agronomic: { mapa: 'PR-93710-10.000041' },
+  },
+  {
+    n: 40,
+    code: '000513',
+    description: 'Tratamento de sementes',
+    group: 'insumos',
+    category: 'defensivos',
+    unit: 'L',
+    fiscal: { issues_invoice: false },
+    packagings: [['GL', 5, 'multiply', 5.4, 5, null, 'purchase']],
+    stock: { controls: true, lot: true, expiry: true, financial: 'insumos', farms: [['SR', 20, 'srDefensivos', 2]] },
+    suppliers: [['sementes', 'SBC-TS-5L', 'GL', 5, true]],
+    agronomic: { ingredients: [['clorantraniliprole', 625, 'g/L']], mapa: '14817', toxClass: '4', prescription: true },
+  },
+  {
+    n: 41,
+    code: '000507',
+    description: 'Adubo NPK 08-28-16',
+    group: 'insumos',
+    category: 'fertilizantes',
+    unit: 'KG',
+    fiscal: { issues_invoice: false },
+    packagings: [['BAG', 1000, 'multiply', 1002, 1000, null, 'purchase']],
+    stock: { controls: true, lot: true, financial: 'insumos', farms: [['SR', 6000, 'srAlmox', 3]] },
+    suppliers: [
+      ['campoforte', 'CF-NPK082816', 'BAG', 1000, true],
+      ['agronutri', 'AN-NPK082816', 'BAG', 1000],
+    ],
+    agronomic: {
+      ingredients: [
+        ['nitrogenio', 8, '%'],
+        ['fosforo', 28, '%'],
+        ['potassio', 16, '%'],
+      ],
+    },
+  },
+  {
+    n: 42,
+    code: '000514',
+    description: 'Herbicida pré-emergente',
+    group: 'insumos',
+    category: 'defensivos',
+    unit: 'L',
+    fiscal: { issues_invoice: false },
+    packagings: [['GL', 20, 'multiply', 21.5, 20, null, 'purchase']],
+    stock: { controls: true, lot: true, expiry: true, financial: 'insumos', farms: [['SR', 60, 'srDefensivos', 3]] },
+    suppliers: [['cerrado', 'CA-HERB-PRE-20L', 'GL', 20, true]],
+    agronomic: { ingredients: [['smetolacloro', 960, 'g/L']], mapa: '03518', toxClass: '4', prescription: true },
+  },
+  {
+    n: 43,
+    code: '000515',
+    description: 'Adjuvante Fixa+ 5 L',
+    group: 'insumos',
+    category: 'defensivos',
+    unit: 'L',
+    fiscal: { issues_invoice: false },
+    packagings: [['GL', 5, 'multiply', 5.3, 5, null, 'purchase']],
+    stock: { controls: true, lot: true, financial: 'insumos', farms: [['SR', 50, 'srDefensivos', 2]] },
+    suppliers: [['agronutri', 'AN-ADJ-FIXA-5L', 'GL', 5, true]],
+    agronomic: { ingredients: [['oleoMineral', 428, 'g/L']], mapa: '09122', toxClass: '5' },
+  },
+  {
+    n: 44,
+    code: '000205',
+    description: 'Óleo hidráulico ISO 68',
+    group: 'combustiveis',
+    category: 'lubrificantes',
+    unit: 'L',
+    fiscal: { issues_invoice: false },
+    packagings: [['BD', 20, 'multiply', 18.6, 17.6, null, 'purchase']],
+    stock: {
+      controls: true,
+      financial: 'combustiveis',
+      farms: [
+        ['SR', 60, 'srOficina', 4],
+        ['BV', 20, 'bvAlmox', 8],
+      ],
+    },
+    suppliers: [
+      ['posto', 'LUB-HID68-20', 'BD', 20, true],
+      ['tratormaq', 'TM-HID68-20', 'BD', 20],
+    ],
+  },
+  {
+    n: 45,
+    code: '000704',
+    description: 'Rolamento 32212',
+    group: 'pecas',
+    category: 'transmissao',
+    unit: 'UN',
+    fiscal: { issues_invoice: false },
+    packagings: [['UN', 1, 'multiply', 1.9, 1.8, null, 'purchase']],
+    stock: { controls: true, financial: 'manutencaoMaquinas', farms: [['SR', 2, 'srOficina', 4]] },
+    suppliers: [['tratormaq', 'TM-ROL-32212', 'UN', 1, true]],
+  },
+  {
+    n: 46,
+    code: '000705',
+    description: 'Retentor do cubo',
+    group: 'pecas',
+    category: 'transmissao',
+    unit: 'UN',
+    reference: 'AL38211',
+    fiscal: { issues_invoice: false },
+    packagings: [['UN', 1, 'multiply', 0.2, 0.2, null, 'purchase']],
+    stock: { controls: true, financial: 'manutencaoMaquinas', farms: [['SR', 2, 'srOficina', 4]] },
+    suppliers: [['tratormaq', 'TM-RET-AL38211', 'UN', 1, true]],
+  },
+  {
+    n: 47,
+    code: '000706',
+    description: 'Filtro de combustível',
+    group: 'pecas',
+    category: 'filtros',
+    unit: 'UN',
+    reference: 'RE533026',
+    fiscal: { issues_invoice: false },
+    packagings: [['CX', 6, 'multiply', 3.4, 3.2, null, 'purchase']],
+    stock: {
+      controls: true,
+      financial: 'manutencaoMaquinas',
+      farms: [
+        ['SR', 4, 'srOficina', 4],
+        ['BV', 2, 'bvAlmox', 8],
+      ],
+    },
+    suppliers: [['tratormaq', 'TM-FC-RE533026', 'UN', 1, true]],
+  },
+  {
+    n: 48,
+    code: '000707',
+    description: 'Motorredutor de pivô 1,5 cv',
+    group: 'pecas',
+    category: 'transmissao',
+    unit: 'UN',
+    fiscal: { issues_invoice: false },
+    packagings: [['UN', 1, 'multiply', 38, 36, null, 'purchase']],
+    stock: { controls: true, financial: 'manutencaoMaquinas', farms: [['SR', 1, 'srOficina', 4]] },
+    suppliers: [['tratormaq', 'TM-MOTRED-15', 'UN', 1, true]],
+  },
+  {
+    n: 49,
+    code: '000903',
+    description: 'Papel A4 (resma)',
+    group: 'gerais',
+    category: 'escritorio',
+    unit: 'UN',
+    fiscal: { issues_invoice: false },
+    packagings: [['CX', 10, 'multiply', 24, 23.5, null, 'purchase']],
+    stock: { controls: true, financial: 'materialConsumo', farms: [['SR', 10, 'srAlmox', 5]] },
+    suppliers: [['agrovale', 'AV-PAPEL-A4', 'CX', 10, true]],
+  },
+  {
+    n: 50,
+    code: '000306',
+    description: 'Plantadeira 9 linhas',
+    group: 'maquinas',
+    category: 'pulverizadores',
+    unit: 'UN',
+    fiscal: { issues_invoice: false },
+    packagings: [['UN', 1, 'multiply', 4300, 4300, null, 'purchase']],
+    stock: { controls: true, financial: 'maquinasImplementos', farms: [['BV', null, 'bvAlmox', 8]] },
+    suppliers: [['tratormaq', 'TM-PLANT-9L', 'UN', 1, true]],
+  },
+  {
+    n: 51,
+    code: '000604',
+    description: 'Ração para cães 15 kg',
+    group: 'pecuarios',
+    category: 'nutricao',
+    unit: 'KG',
+    fiscal: { issues_invoice: false },
+    packagings: [['SC', 15, 'multiply', 15.2, 15, null, 'purchase']],
+    stock: { controls: true, lot: true, expiry: true, farms: [['BV', 60, 'bvCurral', 6]] },
+    suppliers: [['agrovale', 'AV-RACAO-CAES15', 'SC', 15, true]],
+  },
+  {
+    n: 52,
+    code: '000404',
+    description: 'Revisão de máquinas (hora técnica)',
+    group: 'servicos',
+    category: 'manutencao',
+    unit: 'H',
+    fiscal: { issues_invoice: false },
+    stock: { controls: false, financial: 'manutencaoMaquinas' },
+    suppliers: [['tratormaq', 'TM-REV-HORA', 'H', 1, true]],
+  },
+  {
+    n: 53,
+    code: '000405',
+    description: 'Diária de colheita manual',
+    group: 'servicos',
+    category: 'maoDeObra',
+    unit: 'DIA',
+    fiscal: { issues_invoice: false },
+    stock: { controls: false, financial: 'maoDeObra' },
+    suppliers: [['empreiteiro', 'DIARIA-COLHEITA', 'DIA', 1, true]],
   },
 ];
