@@ -6,6 +6,10 @@
 - **Dados reais:** artifact "Cerne Planos e Precificação" (planos Pro/Deluxe/Enterprise, acessos, 16 módulos avulsos, anual = 10/12) → `catalog.ts`.
 - **Status:** implementada e validada no navegador · **Última atualização:** 2026-10-26 (UX-contratacao-002: modelo por faixa de tamanho)
 
+> **08/12/2026:** na branch `checkout` a Contratação passou a ser a do front oficial (preço **por quantidade**), e os
+> cartões de plano, a etapa de módulos e a matriz módulo a módulo seguem as regras de
+> [onboarding-criar-conta.md](onboarding-criar-conta.md). Onde este documento disser outra coisa, vale aquele.
+
 ## Regras de preço (porte fiel do documento "Precificação do GB Cerne", testadas)
 | Regra | Valor |
 |---|---|
@@ -25,9 +29,9 @@
 ## Fluxo da tela
 Duas visões (controle no topo): **Simulador** e **Resumo dos planos**.
 1. **Simulador · Fazenda e plano:** tamanho (cabeças/hectares + número + régua com as 5 faixas), plano (3 cartões com o preço da faixa), acessos e cobrança Mensal/Anual.
-2. **Simulador · Módulos e serviços:** módulos agrupados (Do Deluxe · Do Enterprise · Qualquer plano; os incluídos aparecem travados) e **GB Consult** opcional (4 cartões).
+2. **Simulador · Módulos e serviços:** ~~módulos agrupados (Do Deluxe · Do Enterprise · Qualquer plano; os incluídos aparecem travados)~~ Substituída em 08/12/2026: módulos por área e pela atividade da fazenda, ver [onboarding-criar-conta.md](onboarding-criar-conta.md). **GB Consult** opcional (4 cartões).
 3. **Resumo (direita):** Plano (tamanho, faixa, valor base, IA), Acessos, Módulos, GB Consult, **total** (mensal ou equivalente anual, com e sem serviço), diferença para o plano atual, aviso/sugestão, comparação dos 3 planos e ações.
-4. **Resumo dos planos:** porta de entrada gratuita (Cerne Fiscal), escada de 3 planos (faixa de preço, atividades/acessos, o que inclui, avulsos disponíveis), preço de referência por faixa, limites de IA e matriz de módulos por plano.
+4. **Resumo dos planos:** porta de entrada gratuita (Cerne Fiscal), escada de 3 planos (faixa de preço, atividades/acessos, o que inclui, avulsos disponíveis), preço de referência por faixa, limites de IA e matriz de módulos por plano (desde 08/12/2026 agrupada por área, ver [onboarding-criar-conta.md](onboarding-criar-conta.md)).
 
 ## Componentes do kit criados
 `StepIndicator`, `QuantityStepper`, `PlanOptionCard`, `CheckOptionRow`, `SummaryPanel` (+`SummaryGroup/Row/Note/Total`), `PlanCompareStrip`, e na UX-contratacao-002: `BandSlider` (régua por faixas), `ChoiceCardGroup` (escolha única em cartões), `PlanTierCard` (escada de planos), `SimpleTable` (tabela de referência); reuso de `SegmentedControl`, `Button`, `DeleteConfirmDialog`, `FormContainer(fullBleed)`.

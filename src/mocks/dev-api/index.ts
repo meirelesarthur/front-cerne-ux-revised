@@ -28,6 +28,7 @@ import { managementStructureDemoRoutes } from './handlers/managementStructureDem
 import { purchaseOrderDemoRoutes } from './handlers/purchaseOrdersDemo';
 import { referenceRoutes } from './handlers/reference';
 import { serviceTypesApiReadRoutes, serviceTypesDemoRoutes } from './handlers/serviceTypesDemo';
+import { signupDemoRoutes } from './handlers/signupDemo';
 import { fiscalOperationsDemoRoutes } from './handlers/fiscalOperationsDemo';
 import { fiscalSetupDemoRoutes } from './handlers/fiscalSetupDemo';
 import { futureDeliveryDemoRoutes } from './handlers/futureDeliveryDemo';
@@ -149,6 +150,8 @@ const routes: MockRoute[] = [
   // sino (ESP-27), calculados dos dados das ondas F4 a F8. Com a flag, `/notifications` sai do mock sintético.
   ...(FISCAL_PROTOTYPE ? rolesDemoRoutes : []),
   ...(FISCAL_PROTOTYPE ? notificationsDemoRoutes : []),
+  // Criar conta (cadastro público + checkout vindos do oficial, 08/12/2026; não portar): rotas `/public/*`.
+  ...signupDemoRoutes,
   ...farmRoutes,
   ...referenceRoutes,
 ];

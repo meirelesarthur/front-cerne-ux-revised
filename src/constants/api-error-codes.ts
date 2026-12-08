@@ -26,6 +26,22 @@ export const API_ERROR_CODES = {
   CNPJ_LOOKUP_UNAVAILABLE: 'CNPJ_LOOKUP_UNAVAILABLE',
   RECORD_HAS_ACTIVE_LINKS: 'RECORD_HAS_ACTIVE_LINKS',
   PURCHASE_CANCEL_HAS_WEIGHINGS: 'PURCHASE_CANCEL_HAS_WEIGHINGS',
+  // UT-000869 — 409 de Protocolos/Estação já utilizado em acasalamento
+  // (`ProtocolSeasonInUseException::CODE`/`CODE_UPDATE`).
+  PROTOCOL_SEASON_IN_USE: 'PROTOCOL_SEASON_IN_USE',
+  PROTOCOL_SEASON_IN_USE_UPDATE: 'PROTOCOL_SEASON_IN_USE_UPDATE',
+  // UT-000889 — 403 de limite do plano (`code` na RAIZ do envelope, `meta = {limit, used,
+  // requested}`): hectares de cultura (Área) e cabeças (Animais). O limite de animais
+  // MUDOU de 422 para 403.
+  PLAN_HECTARE_LIMIT: 'PLAN_HECTARE_LIMIT',
+  PLAN_ANIMALS_LIMIT: 'PLAN_ANIMALS_LIMIT',
+  // UT-000953 (DEC-468) — 422 do perfil automático por plano. ATENÇÃO: a API devolve o `code`
+  // DENTRO de `errors.code` (`["PERMISSION_OUTSIDE_PLAN"]`), não na raiz — o leitor único é
+  // `getApiErrorCode` (utils/extractApiErrorMessage.ts), que aceita os dois lugares.
+  PERMISSION_OUTSIDE_PLAN: 'PERMISSION_OUTSIDE_PLAN',
+  ROLE_MANAGED_BY_SYSTEM: 'ROLE_MANAGED_BY_SYSTEM',
+  ROLE_NOT_ASSIGNABLE: 'ROLE_NOT_ASSIGNABLE',
+  USERS_LIMIT_REACHED: 'USERS_LIMIT_REACHED',
 } as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES];
@@ -34,4 +50,5 @@ export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES
 // massa de animais devolve `errors.blocked_uuids` (lista de uuids) e
 // `errors.blocked_uuids_truncated` (boolean). `extractApiFieldErrorMessage` as
 // ignora para nunca exibir um uuid como texto de toast.
-export const NON_FIELD_ERROR_KEYS = ['blocked_uuids', 'blocked_uuids_truncated'] as const;
+// UT-000953: `code` (código estável dentro de `errors`) também não é mensagem por campo.
+export const NON_FIELD_ERROR_KEYS = ['blocked_uuids', 'blocked_uuids_truncated', 'code'] as const;

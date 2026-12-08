@@ -5,6 +5,8 @@
 // Extensões aditivas (onda F9 da fila fiscal, 03/12/2026; assistente de implantação fiscal, sete etapas): `isStepDone`
 // marca a etapa concluída com o ícone de "feito" no lugar do número; `labelPlacement="below"` põe o rótulo abaixo do
 // número, para caber muitas etapas numa linha. Sem as props, nada muda.
+// Vindas do front oficial (08/12/2026, Criar conta): `idPrefix` evita id repetido com dois indicadores na página e
+// `compactOnMobile` mostra, no celular, só o rótulo da etapa atual. Também aditivas.
 
 import { Box, Flex } from '@chakra-ui/react';
 
@@ -12,6 +14,23 @@ import { Icon } from './Icon';
 
 // `as="button"` não altera os tipos de props do Chakra; o `type` entra por spread.
 const BUTTON_ATTRS = { type: 'button' } as Record<string, string>;
+
+/** Espaçamento: compacto no celular (360 a 430 px), original a partir de `md`. */
+const GAP_COMPACT = { base: '6px', md: '14px' };
+
+/**
+ * Rótulo de etapa inativa no modo compacto: no celular sai da tela (o leitor de tela continua lendo); a partir de
+ * `md` volta ao fluxo normal.
+ */
+const LABEL_COMPACT = {
+  whiteSpace: 'nowrap',
+  position: { base: 'absolute', md: 'static' },
+  w: { base: '1px', md: 'auto' },
+  h: { base: '1px', md: 'auto' },
+  m: { base: '-1px', md: '0' },
+  overflow: { base: 'hidden', md: 'visible' },
+  clipPath: { base: 'inset(50%)', md: 'none' },
+} as const;
 
 export interface StepIndicatorItem<K extends string = string> {
   key: K;
@@ -21,6 +40,8 @@ export interface StepIndicatorItem<K extends string = string> {
 export interface StepIndicatorProps<K extends string = string> {
   steps: StepIndicatorItem<K>[];
   value: K;
+  /** Prefixo dos ids das etapas (`signup` gera `signup-step-plan`): evita id repetido com 2 indicadores na página. */
+  idPrefix?: string;
   onChange: (key: K) => void;
   ariaLabel?: string;
   /** Ocupa toda a largura: primeira etapa colada à esquerda, última à direita, linha esticada entre elas. */
@@ -31,20 +52,24 @@ export interface StepIndicatorProps<K extends string = string> {
   isStepDone?: (key: K) => boolean;
   /** Onde fica o rótulo: ao lado do número (padrão) ou abaixo dele (muitas etapas numa linha). */
   labelPlacement?: 'side' | 'below';
+  /** Celular (abaixo de `md`): mostra o rótulo só da etapa atual (as demais ficam só com o número). */
+  compactOnMobile?: boolean;
 }
 
 export function StepIndicator<K extends string = string>({
   steps,
   value,
+  idPrefix,
   onChange,
   ariaLabel,
   spread = false,
   isStepDisabled,
   isStepDone,
   labelPlacement = 'side',
+  compactOnMobile = false,
 }: StepIndicatorProps<K>) {
   const below = labelPlacement === 'below';
-  const gap = below ? '8px' : '14px';
+  const gap = below ? '8px' : compactOnMobile ? GAP_COMPACT : '14px';
   return (
     <Flex
       role="tablist"
@@ -86,12 +111,13 @@ export function StepIndicator<K extends string = string>({
               as="button"
               role="tab"
               {...BUTTON_ATTRS}
-              id={`step-${step.key}`}
+              id={idPrefix ? `${idPrefix}-step-${step.key}` : `step-${step.key}`}
               aria-selected={active}
               {...({ disabled } as Record<string, boolean>)}
               opacity={disabled ? 0.5 : 1}
               cursor={disabled ? 'not-allowed' : 'pointer'}
               onClick={() => !disabled && onChange(step.key)}
+              position="relative"
               direction={below ? 'column' : 'row'}
               align="center"
               gap={below ? '6px' : '10px'}
@@ -120,7 +146,13 @@ export function StepIndicator<K extends string = string>({
               >
                 {done ? <Icon name="check" size="sm" /> : index + 1}
               </Flex>
-              {step.label}
+              {compactOnMobile && !active ? (
+                <Box as="span" data-compact-hidden="true" {...LABEL_COMPACT}>
+                  {step.label}
+                </Box>
+              ) : (
+                step.label
+              )}
             </Flex>
           </Flex>
         );

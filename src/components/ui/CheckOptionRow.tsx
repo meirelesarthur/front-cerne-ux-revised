@@ -1,6 +1,8 @@
 // src/components/ui/CheckOptionRow.tsx
 // Linha de opção com caixa de marcar: ícone, nome + descrição e valor em selo à direita.
 // Estado `locked` = já incluído (marcado e travado, valor em verde). Controlado.
+// Aditivo (08/12/2026): `note` = linha curta abaixo da descrição (ex.: "Incluso no Deluxe"), para dizer onde o
+// módulo já vem sem precisar agrupar a lista por plano.
 
 import { Box, Flex, Text } from '@chakra-ui/react';
 
@@ -17,10 +19,12 @@ export interface CheckOptionRowProps {
   checked: boolean;
   /** Já incluído no plano: marcado e não editável. */
   locked?: boolean;
+  /** Linha curta abaixo da descrição (ex.: "Incluso no Deluxe"). */
+  note?: string;
   onChange: (checked: boolean) => void;
 }
 
-export function CheckOptionRow({ id, label, description, icon, trailing, checked, locked = false, onChange }: CheckOptionRowProps) {
+export function CheckOptionRow({ id, label, description, icon, trailing, checked, locked = false, note, onChange }: CheckOptionRowProps) {
   return (
     <Flex
       as="label"
@@ -59,6 +63,11 @@ export function CheckOptionRow({ id, label, description, icon, trailing, checked
         {description && (
           <Text fontSize="base" color="fg.muted" lineHeight="1.4" mt="2px">
             {description}
+          </Text>
+        )}
+        {note && (
+          <Text fontSize="sm" fontWeight="semibold" color="selectedText" mt="4px" data-testid="check-option-note">
+            {note}
           </Text>
         )}
       </Box>

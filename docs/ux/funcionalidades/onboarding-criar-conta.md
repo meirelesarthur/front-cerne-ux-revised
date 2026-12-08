@@ -1,37 +1,111 @@
 # Onboarding · Criar conta
 
-Rota pública `/criar-conta` (dentro do `AuthLayout`, guardada por `PublicRoute`). Entrada: link **Criar conta** abaixo do título do Login (antes era o placeholder "Solicitar acesso").
+Atualizado em 08/12/2026 · Status: em uso (tela do front oficial com ajustes de clareza; demonstração sem backend)
 
-> **Front de design.** Nenhuma conta é criada e nada é cobrado. O pagamento é uma simulação no estilo do Stripe; a integração real (Stripe Elements/Checkout + webhook) substitui só o passo 3.
+Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md](onboarding-tour.md),
+[login.md](login.md), [../sincronizacao-com-o-oficial.md](../sincronizacao-com-o-oficial.md)
 
-## Fluxo
+## Regras vigentes
 
-| # | Passo | O que acontece | Arquivo |
-|---|---|---|---|
-| 1 | Plano | Reusa o configurador de contratação (`ContratacaoPlano` com a prop `onboarding`): sem a aba Resumo/Simulador, botão final "Continuar para a conta →" entrega um `OnboardingOrder` | `pages/Planos/Contratacao/index.tsx`, `order.ts` |
-| 2 | Conta | Nome, e-mail, senha + confirmação (mín. 8, letra e número), aceite dos termos | `steps/StepAccount.tsx` |
-| 3 | Pagamento | Cartão / Pix / Boleto simulados, resumo do pedido à direita (`SummaryPanel`), processamento falso de 1,4 s | `steps/StepPayment.tsx` |
-| 4 | Contratante | PF/PJ, CPF/CNPJ, razão social, telefones, responsável (pré-preenchido com a conta), endereço | `steps/StepContractor.tsx` |
-| 5 | Pronto | Resumo do contrato e próximos passos; "Entrar no sistema" limpa o rascunho e vai ao `/login` | `steps/StepDone.tsx` |
+- **08/12/2026 (dono): o checkout do revisado parte do front oficial**, trazido como está para a branch `checkout`.
+- ~~Protótipo com pagamento simulado, sem validação e etapas livres (29/10/2026).~~ Substituída em 08/12/2026: as
+  etapas, a validação, a retomada do pedido e o pagamento (Stripe Embedded Checkout) são os do oficial.
+- Rota pública `/criar-conta` (dentro do `AuthLayout`, com `PublicRoute`) e `/criar-conta/confirmar?token=` (fora de
+  `PublicRoute`, em layout isolado).
+- Quatro etapas na URL (`?etapa=plano|conta|contratante|pagamento`): só dá para ir a etapas já alcançadas.
+- A chave publicável do Stripe vem da API (`GET /public/billing/config`); cartão nunca passa pelo nosso código.
+- A Contratação (etapa Plano e tela de planos logada) é a do oficial, **por quantidade** de cabeças e hectares. Isso
+  substitui as faixas M1 a M5 do revisado; ver pendência de decisão 1.
+- **08/12/2026 (dono): plano claro e módulos como sugestão** (caminhos A e B da análise de referências). Vale para o
+  Criar conta e para a tela de planos logada, que usam o mesmo configurador:
+  - **Cartão de plano diz o que o plano traz:** "Inclui" no Pro e "Tudo do Pro, mais:" e "Tudo do Deluxe, mais:"
+    nos outros, com até 4 itens e "+ N itens". Os itens vêm do catálogo (`planHighlights`, da API); o que é igual em
+    todos os planos (a GIA) não entra no cartão. Por quê: a HubSpot e as páginas de preço B2B listam no cartão só o
+    que o plano acrescenta ao anterior; antes, a diferença entre os planos só aparecia na etapa de módulos.
+  - **"Comparar planos, módulo a módulo"** abre um painel lateral com a matriz (incluído, avulso com o preço, não
+    disponível), agrupada por área, com o cabeçalho dos planos fixo ao rolar. Por quê: na pesquisa da Baymard, 44%
+    dos SaaS ficam "medianos ou piores" na tabela de planos e o cabeçalho fixo ajuda a comparar; a tabela fica fora
+    do caminho principal (quem já sabe o que quer não é obrigado a ler).
+  - **Módulos por área, não por plano** (Gestão, finanças e fiscal; Pecuária; Agricultura e fruta; Operação e
+    equipe). A pessoa procura por assunto; o plano em que o módulo já vem aparece na própria linha ("Incluso no
+    Deluxe"). Por quê: as tabelas B2B agrupam por tema; o Aegro mostra "incluso" e "adicional" por plano.
+  - **A atividade da etapa 1 decide a ordem:** primeiro até 3 "Mais usados em <atividade>", depois as áreas que
+    servem à atividade; os módulos de outras atividades ficam recolhidos em "Módulos de outras atividades (N)" e
+    nunca somem se estiverem marcados. Por quê: estudo acadêmico com uma empresa SaaS B2B (Springer, 2025) mostrou
+    que oferecer mais adicionais na entrada **reduz a retenção** por excesso de complexidade; poucos e com contexto.
+  - **Aviso de troca que vale a pena**, junto da lista: com avulsos pagos que o plano de cima inclui, a tela compara
+    na hora e oferece "Mudar para o <plano>" num clique. Dois tons: oferta ("Seus módulos avulsos somam R$ 199/mês.
+    Por mais R$ 2/mês, o Deluxe inclui estes e mais 9 módulos.") e economia ("O Deluxe sai R$ 97/mês mais barato…").
+    Um aviso só por vez; na etapa de módulos ele substitui a sugestão do resumo. Por quê: mostrar o total na hora e o
+    preço ao lado do plano é o padrão das calculadoras de preço (HubSpot, estudo da Orb com 167 páginas); a troca
+    num clique tira o atrito sem empurrar a compra.
+  - As sugestões por atividade e o mapa de áreas são da tela (`moduleAreas.ts`); módulo novo da API cai em "Outros".
+- Demonstração sem backend (`src/mocks/dev-api/handlers/signupDemo.ts`, **não portar**): o catálogo cai no catálogo
+  local, a lista de cidades é curta e a sessão de pagamento é fictícia.
 
-## Depois do pagamento
-- **Sem validação por enquanto:** nenhum passo valida nada e as etapas são livres (dá para clicar em qualquer etapa do indicador; o que faltar cai num padrão). Chave única: `ONBOARDING_VALIDATE` em `pages/Onboarding/types.ts` (`false`); com `true` os erros e bloqueios voltam.
-- **Celebração em tela cheia** (`components/ui/PaymentSuccessOverlay.tsx`): círculo verde enche a tela, ✓ desenhado, "Pagamento confirmado!", confete; depois "E-mail confirmado · Entrando no Cerne…" (simula o clique no link do e-mail). Só CSS; respeita `prefers-reduced-motion`.
-- **Entrada automática:** `useAuth().signIn(...)` (no front de design, o bypass de dev cria a sessão) e vai para `/home`. No produto, isto vira a verificação por token do e-mail, que já devolve a sessão.
-- **Tutorial:** ao entrar, o checkout marca `queueTourAutoStart('first-farm')` e o [tutorial guiado](onboarding-tour.md) começa sozinho. Ele só roda para quem veio deste fluxo.
+## O que mudou
 
-## Decisões
-- **Pagamento antes dos dados do contratante** (o pedido sugeriu "antes ou depois"): o cliente confirma o valor logo após criar o acesso; os dados fiscais vêm em seguida. Trocar a ordem é mudar `ONBOARDING_STEPS` em `types.ts`.
-- **Navegação linear**: `StepIndicator` ganhou `isStepDisabled`; só dá para voltar a passos já alcançados e, depois de concluído, nenhum passo é clicável.
-- **Rascunho em `sessionStorage`** (`cerne-onboarding-draft`): pedido, conta (sem senha), pagamento e contratante. Senha e dados de cartão nunca são persistidos.
-- Faixa 5 do plano é "sob proposta": o resumo avisa que a cobrança de hoje é o ponto de partida.
-- Textos em PT-BR/EN/ES em `languageSubscription.onboarding`; o rótulo do link vem de `common.login.createAccount`.
+**Leva 1 (checkout do oficial)**
 
-## Para a integração real
-- Passo 2 → `POST` de cadastro (e-mail único, política de senha do backend, confirmação por e-mail).
-- Passo 3 → Stripe (PaymentIntent/Checkout); Pix e boleto via métodos do Stripe Brasil. A conta só é liberada após o webhook de pagamento confirmado.
-- Passo 4 → `POST` do contratante (mesmo contrato de `BaseRegistrations/Contratantes`); CEP pode preencher endereço/cidade/UF.
+- Pastas trazidas do oficial sem alteração: `pages/Onboarding/**` e `pages/Planos/Contratacao/**`, com os serviços
+  `services/v2/Signup`, `Subscription` e `Billing`, `lib/stripe.ts`, hooks `useBrandLogo` e `useMySubscription`,
+  `components/ui/QuantityField.tsx`, `QuantityStepper.tsx` e `PaymentSuccessOverlay.tsx`, e os textos
+  `languageSubscription` nos 3 idiomas (o bloco `tour` do revisado foi mantido).
+- Kit, só props novas e opcionais: `StepIndicator` (`idPrefix`, `compactOnMobile`), `Select` e `SelectCombobox`
+  (`ariaLabel`; o combo também `serverFilter` e `onSearchChange`).
+- `AuthContext` e `useAuth`: `completeExternalLogin`, para a entrada automática depois do pagamento.
+- Rota `/criar-conta/confirmar` em `router/index.tsx`; pacotes `@stripe/stripe-js` 10.2.0 e `@stripe/react-stripe-js`
+  7.0.1 em `package.json` e `yarn.lock`.
+- Mocks: `handlers/signupDemo.ts` e `installDevMocks` nas instâncias públicas de cadastro e assinatura.
+
+**Leva 2 (plano claro e módulos como sugestão)**
+
+- Etapa Plano: cartões com a lista do que o plano traz e o botão "Comparar planos, módulo a módulo"
+  (`pages/Planos/Contratacao/Configurator.tsx`).
+- Painel de comparação: `SidePanel` do kit com `PlanModuleMatrix` (novo, `pages/Planos/Contratacao/PlanModuleMatrix.tsx`),
+  que também passou a ser a matriz do "Resumo dos planos" (`PlansOverview.tsx`, agora agrupada por área).
+- Etapa Módulos: "Mais usados", áreas e outras atividades recolhidas, com o mapa em
+  `pages/Planos/Contratacao/moduleAreas.ts`; aviso de troca com `UpgradeHint` (novo no kit).
+- Kit, props novas e opcionais: `PlanOptionCard` (`listLabel`, `items`, `maxItems`, `moreLabel`; nome acessível
+  passa a ser só nome e preço, a lista entra como descrição), `CheckOptionRow` (`note`), `SimpleTable`
+  (`stickyHeader`). Componente novo: `components/ui/UpgradeHint.tsx` (tons `offer` e `saving`, tokens
+  `addonSoftBG`, `addonText`, `selectedBG`, `selectedText`).
+- Textos novos em `subscription.plan` e `subscription.modules` nos 3 idiomas e no tipo.
+
+## Como validar
+
+1. `preview_start gb-cerne-checkout` (porta 5185) e abrir `/criar-conta`.
+2. Etapa Plano: cada cartão mostra "Inclui" ou "Tudo do X, mais:"; "Comparar planos" abre o painel com a matriz por
+   área e o cabeçalho dos planos fica fixo ao rolar.
+3. Etapa Módulos com Pecuária: "Mais usados em pecuária" (Confinamento, Reprodução, Conciliação bancária); Balança e
+   Carregamento só aparecem em "Módulos de outras atividades (2)".
+4. Marcar Confinamento: aviso de oferta (R$ 199 de avulsos, R$ 2 a mais pelo Deluxe). Marcar Reprodução: aviso de
+   economia (Deluxe R$ 97 mais barato). "Mudar para o Deluxe" troca o plano e trava os módulos que passam a vir
+   incluídos.
+5. Percorrer Conta, Contratante (CPF `529.982.247-25`, CEP `01310-100`) e Pagamento. No Pagamento o painel do Stripe
+   fica vazio sem chave e sessão reais.
+6. Testes: `npx vitest run src/pages/Onboarding src/pages/Planos src/components/ui` (500 passam, com os 7 de
+   `Configurator.clarity.test.tsx`) e `npx tsc --noEmit -p .` (sem erros).
+
+## A fazer
+
+- [ ] **Front:** caminho C da análise, recomendação guiada (perguntar o que a fazenda faz e sugerir o plano com o
+      motivo).
+- [ ] **Front:** conferir o visual da etapa Conta e do Contratante com o kit do revisado.
+- [ ] **Produto:** validar com 5 pessoas do perfil se entendem a diferença entre os planos sem ajuda e quantos
+      módulos marcam (sem clientes reais, não há teste A/B).
+
+**Pendências de decisão**
+
+1. Contratação do revisado (faixas M1 a M5) ou do oficial (por quantidade)? Hoje vale a do oficial.
+2. O pagamento da demonstração deve ter um painel simulado no lugar do Stripe?
+3. As 3 sugestões por atividade (`RECOMMENDED_BY_ACTIVITY`) foram escolhidas pela tela; confirmar com o comercial.
+4. Caminho D: vender pacotes por atividade (Pecuária de corte, Grãos, Fruta) no lugar de módulos soltos?
 
 ## Registro de edições
-### UX-onboarding-001 · Criação de conta com contratação — 2026-10-29
-- Rota `/criar-conta`, 5 passos, modo `onboarding` no configurador, `StepIndicator` com `spread` e `isStepDisabled`.
+
+| Data | Commit | O que mudou |
+|---|---|---|
+| 29/10/2026 | UX-onboarding-001 | Protótipo de Criar conta com pagamento simulado |
+| 08/12/2026 | c2de06e | Checkout e Criar conta do oficial trazidos para o revisado, com demonstração sem backend |
+| 08/12/2026 | (este commit) | Plano claro (cartões, comparar planos) e módulos como sugestão (áreas, atividade, aviso de troca) |

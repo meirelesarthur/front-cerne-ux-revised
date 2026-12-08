@@ -2,6 +2,8 @@
 // Tabela de leitura (sem paginação/ordenação): cabeçalho em caixa-alta no padrão do DS, linhas com
 // divisor, linhas de grupo e linha de total opcionais. Para quadros de referência (preços por
 // faixa, limites de IA, módulos por plano). A tabela de listagens continua sendo o `Table`.
+// Aditivo (08/12/2026): `stickyHeader` deixa o cabeçalho fixo ao rolar o contêiner de fora (ex.: painel lateral),
+// para os nomes das colunas não sumirem numa tabela longa. Sem rolagem horizontal nesse modo.
 
 import type { ReactNode } from 'react';
 
@@ -40,11 +42,13 @@ export interface SimpleTableProps {
    * da linha. Links dentro da célula devem parar a propagação. Sem ele, nada muda.
    */
   onRowClick?: (rowKey: string) => void;
+  /** Cabeçalho fixo ao rolar o contêiner de fora (a tabela não rola na horizontal nesse modo). */
+  stickyHeader?: boolean;
 }
 
-export function SimpleTable({ columns, rows, ariaLabel, onRowClick }: SimpleTableProps) {
+export function SimpleTable({ columns, rows, ariaLabel, onRowClick, stickyHeader = false }: SimpleTableProps) {
   return (
-    <Box overflowX="auto" borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="xl" bg="cardBG" boxShadow="cardShadow">
+    <Box overflowX={stickyHeader ? 'visible' : 'auto'} borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="xl" bg="cardBG" boxShadow="cardShadow">
       <ChakraTable.Root size="sm" aria-label={ariaLabel} css={{ '& th, & td': { paddingInline: '12px', paddingBlock: '9px' } }}>
         <ChakraTable.Header>
           <ChakraTable.Row bg="semanticNeutral.100">
@@ -59,6 +63,7 @@ export function SimpleTable({ columns, rows, ariaLabel, onRowClick }: SimpleTabl
                 color="fg.muted"
                 minW={col.minWidth}
                 {...(col.sticky ? stickyCell('semanticNeutral.100') : {})}
+                {...(stickyHeader ? { position: 'sticky' as const, top: 0, zIndex: 2, bg: 'semanticNeutral.100' } : {})}
               >
                 {col.header}
               </ChakraTable.ColumnHeader>

@@ -160,3 +160,16 @@ export interface ReactivateTeamResponse {
   billing_status: TeamBillingStatus;
   checkout_url?: string;
 }
+
+// ============================================
+// CONFIG PÚBLICA DE COBRANÇA (cadastro público)
+// GET /public/billing/config (sem autenticação)
+// ============================================
+
+export interface PublicBillingConfig {
+  /** Chave publicável do Stripe (`pk_*`); nunca há `sk_`/`whsec_` aqui. */
+  publishableKey: string;
+  currency: string;
+  trialEnabled: boolean;
+  graceDays: number;
+}

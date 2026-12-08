@@ -88,6 +88,12 @@ interface SelectComboboxProps<T extends string | number = string> {
    * itens diz por que um produto digitado não aparece (C-16). Ausente = comportamento anterior.
    */
   onInputValueChange?: (value: string) => void;
+  /** Aditivo (vindo do oficial, 08/12/2026): busca no servidor. Com `serverFilter`, o filtro local é desligado e o
+   *  consumidor recebe o texto digitado em `onSearchChange` para trocar `options`. */
+  serverFilter?: boolean;
+  onSearchChange?: (text: string) => void;
+  /** Aditivo: nome acessível do campo (o `label` do `Field` não fica associado ao input do Chakra). */
+  ariaLabel?: string;
 }
 
 export function SelectCombobox<T extends string | number = string>({
@@ -109,6 +115,9 @@ export function SelectCombobox<T extends string | number = string>({
   loading = false,
   emptyLabel = 'Nenhum registro encontrado',
   onInputValueChange,
+  serverFilter = false,
+  onSearchChange,
+  ariaLabel,
 }: SelectComboboxProps<T>) {
   const { contains } = useFilter({ sensitivity: 'base' });
 
@@ -140,6 +149,11 @@ export function SelectCombobox<T extends string | number = string>({
 
   function handleInputValueChange(details: { inputValue: string }) {
     setInputValue(details.inputValue);
+    if (serverFilter) {
+      onSearchChange?.(details.inputValue);
+      onInputValueChange?.(details.inputValue);
+      return;
+    }
     filter(details.inputValue);
     onInputValueChange?.(details.inputValue);
   }
@@ -161,7 +175,7 @@ export function SelectCombobox<T extends string | number = string>({
     if (details.open) {
       // Ao abrir, reseta o filtro para mostrar todas as opções — o valor
       // selecionado continua visível no input até o usuário digitar.
-      filter('');
+      if (!serverFilter) filter('');
     } else {
       setInputValue(value?.label ?? '');
       // Ao fechar, o texto volta ao valor escolhido: quem acompanha a busca fica sabendo.
@@ -209,7 +223,7 @@ export function SelectCombobox<T extends string | number = string>({
           >
             {/* @ts-ignore - Chakra UI v3 types issue */}
             <Combobox.Input
-              {...({ autoComplete: 'off', placeholder } as any)}
+              {...({ autoComplete: 'off', placeholder, 'aria-label': ariaLabel } as any)}
               display="flex"
               alignItems="center"
               width="full"

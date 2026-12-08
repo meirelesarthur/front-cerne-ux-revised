@@ -54,6 +54,7 @@ const TwoFactorVerify = lazy(() => import('@/pages/Login/TwoFactorVerify'));
 const ForgotPassword = lazy(() => import('@/pages/Login/ForgotPassword'));
 const ResetPassword = lazy(() => import('@/pages/Login/ResetPassword'));
 const Onboarding = lazy(() => import('@/pages/Onboarding'));
+const ConfirmSignup = lazy(() => import('@/pages/Onboarding/Confirm'));
 const ErrorRoute = lazy(() => import('@/pages/Errors'));
 const ErrorsIndex = lazy(() => import('@/pages/Errors').then((m) => ({ default: m.ErrorsIndex })));
 const Error404 = lazy(() => import('@/pages/Errors').then((m) => ({ default: () => <m.ErrorStatus code={404} /> })));
@@ -3779,6 +3780,10 @@ export function AppRoutes() {
         <Route path="/reset-password" element={lazyRoute(ResetPassword)} />
         <Route path="/criar-conta" element={lazyRoute(Onboarding)} />
       </Route>
+
+      {/* Confirmação do cadastro (igual ao oficial): FORA de `PublicRoute` (quem está logado em outra conta
+          também precisa confirmar), em layout público isolado (a própria página). */}
+      <Route path="/criar-conta/confirmar" element={lazyRoute(ConfirmSignup)} />
 
       {/* ========================================= */}
       {/* ROTA PÚBLICA ANÔNIMA (formulário do fornecedor via hash) */}

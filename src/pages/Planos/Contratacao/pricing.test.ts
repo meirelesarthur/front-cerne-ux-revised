@@ -1,27 +1,35 @@
+// src/pages/Planos/Contratacao/pricing.test.ts
+// Cotação por quantidade (modelo único): seleção de módulos, comparação de planos, anual, consultoria,
+// totais do pedido e limites contratados. A paridade com o servidor está em pricing-quantity.test.ts.
+
 import { describe, expect, it } from 'vitest';
 
-import { CATALOG } from './catalog';
+import { QUANTITY_CATALOG } from './catalog';
 import {
   annualMonthly,
   annualTotal,
-  bandIndex,
-  compareTiers,
+  compareTiersQuantity,
   consultPrice,
   formatBRL,
-  giaMinimumPass,
-  giaMonthlyCost,
-  giaTypicalCost,
-  giaWorstCost,
-  positionToSize,
+  modulesLost,
+  orderTotals,
   pruneUnavailable,
-  quote,
-  sizeToPosition,
+  quoteQuantity,
   toggleModule,
   type Selection,
 } from './pricing';
 
-// Fazenda de 1.200 cabeças = faixa 2 (até 1.500), como no simulador do documento.
-const sel = (plan: Selection['plan'], users: number, modules: string[] = [], size = 1200, unit: Selection['unit'] = 'cab'): Selection => ({
+const quote = (plan: Selection['plan'], sel: Selection) =>
+  quoteQuantity(plan, sel, QUANTITY_CATALOG);
+
+// Fazenda de 1.200 cabeças (500 incluídas no Pro: 7 blocos de 100 adicionais).
+const sel = (
+  plan: Selection['plan'],
+  users: number,
+  modules: string[] = [],
+  size = 1200,
+  unit: Selection['unit'] = 'cab'
+): Selection => ({
   plan,
   users,
   modules: new Set(modules),
@@ -30,71 +38,43 @@ const sel = (plan: Selection['plan'], users: number, modules: string[] = [], siz
   consult: 'none',
 });
 
-describe('faixas de tamanho', () => {
-  it('cabeças: limites 500 · 1.500 · 3.000 · 10.000', () => {
-    expect([100, 500, 501, 1500, 3000, 10000, 10001].map((n) => bandIndex('cab', n))).toEqual([0, 0, 1, 1, 2, 3, 4]);
-  });
-
-  it('hectares: limites 200 · 800 · 1.500 · 3.000', () => {
-    expect([200, 201, 800, 1500, 3000, 3001].map((n) => bandIndex('ha', n))).toEqual([0, 1, 1, 2, 3, 4]);
-  });
-
-  it('preço do plano acompanha a faixa', () => {
-    expect(quote('Pro', sel('Pro', 5, [], 300)).base).toBe(189);
-    expect(quote('Deluxe', sel('Deluxe', 5, [], 1200)).base).toBe(490);
-    expect(quote('Enterprise', sel('Enterprise', 5, [], 2000)).base).toBe(1290);
-  });
-
-  it('faixa 5 é ponto de partida para proposta', () => {
-    const q = quote('Enterprise', sel('Enterprise', 5, [], 12000));
-    expect(q.band).toBe(4);
-    expect(q.openRange).toBe(true);
-    expect(q.base).toBe(2790);
-  });
-
-  it('régua: tamanho ↔ posição é consistente (5 trechos iguais)', () => {
-    expect(sizeToPosition('cab', 500)).toBe(100);
-    expect(sizeToPosition('cab', 1500)).toBe(200);
-    expect(sizeToPosition('cab', 20000)).toBe(500);
-    expect(positionToSize('cab', 100)).toBe(500);
-    expect(bandIndex('cab', positionToSize('cab', 150))).toBe(1);
-  });
-});
-
-describe('quote', () => {
-  it('Pro com acessos incluídos e sem módulos = valor base da faixa', () => {
+describe('quote por quantidade', () => {
+  it('Pro 1.200 cab com acessos incluídos e sem módulos = R$ 329 (§2.3 do contrato)', () => {
     const q = quote('Pro', sel('Pro', 5));
-    expect(q.month).toBe(349);
+    expect(q.month).toBe(329);
     expect(q.extraSeats).toBe(0);
   });
 
-  it('cobra acesso extra: R$ 25 em todos os planos (Enterprise inclui 20)', () => {
-    expect(quote('Pro', sel('Pro', 7)).month).toBe(349 + 2 * 25);
-    expect(quote('Deluxe', sel('Deluxe', 13)).month).toBe(490 + 3 * 25);
-    const ent = quote('Enterprise', sel('Enterprise', 20));
-    expect(ent.extraSeats).toBe(0);
-    expect(ent.month).toBe(890);
-    expect(quote('Enterprise', sel('Enterprise', 24)).month).toBe(890 + 4 * 25);
+  it('abaixo do incluído paga só a base e a quantidade não tem teto', () => {
+    const small = quote('Pro', sel('Pro', 5, [], 300));
+    expect(small.month).toBe(small.base);
+    expect(small.addonsTotal).toBe(0);
+    expect(quote('Pro', sel('Pro', 5, [], 20001)).limits.animalsLimit).not.toBeNull();
   });
 
-  it('faixa mista: preço da tabela mista e faixa = a maior entre cabeças e hectares', () => {
-    const mix = (size: number, sizeHa: number): Selection => ({ ...sel('Pro', 5, [], size, 'mix'), sizeHa });
-    expect(bandIndex('mix', 500, undefined, 200)).toBe(0);
-    expect(bandIndex('mix', 500, undefined, 801)).toBe(2);
-    expect(bandIndex('mix', 3001, undefined, 100)).toBe(3);
-    expect(quote('Pro', mix(500, 200)).month).toBe(259);
-    expect(quote('Pro', mix(1200, 400)).month).toBe(469);
-    expect(quote('Deluxe', mix(1200, 400)).month).toBe(659);
-    expect(quote('Enterprise', mix(1200, 400)).month).toBe(1199);
-    expect(quote('Enterprise', mix(20000, 400)).openRange).toBe(true);
-    expect(quote('Enterprise', mix(20000, 400)).month).toBe(3769);
+  it('cobra acesso extra: R$ 25 em todos os planos (Enterprise inclui 20)', () => {
+    const extra = (p: Selection['plan'], n: number) => quote(p, sel(p, n)).month;
+    expect(extra('Pro', 7) - extra('Pro', 5)).toBe(2 * 25);
+    expect(extra('Deluxe', 13) - extra('Deluxe', 10)).toBe(3 * 25);
+    expect(quote('Enterprise', sel('Enterprise', 20)).extraSeats).toBe(0);
+    expect(extra('Enterprise', 24) - extra('Enterprise', 20)).toBe(4 * 25);
+  });
+
+  it('mista: base mista e uma linha de adicional por medida', () => {
+    const mix: Selection = { ...sel('Pro', 5, [], 1250, 'mix'), sizeHa: 900 };
+    const q = quote('Pro', mix);
+    expect(q.base).toBe(QUANTITY_CATALOG.mixedBasePrice.Pro);
+    expect(q.addons.map((a) => a.measure)).toEqual(['cab', 'ha']);
+    expect(q.limits.animalsLimit).not.toBeNull();
+    expect(q.limits.haLimit).not.toBeNull();
   });
 
   it('módulo avulso soma no Pro e vem incluído no Deluxe', () => {
     const mods = ['ofx'];
-    expect(quote('Pro', sel('Pro', 5, mods)).month).toBe(349 + 79);
+    const pro = quote('Pro', sel('Pro', 5, mods));
+    expect(pro.month).toBe(quote('Pro', sel('Pro', 5)).month + 79);
     const deluxe = quote('Deluxe', sel('Deluxe', 5, mods));
-    expect(deluxe.month).toBe(490);
+    expect(deluxe.month).toBe(quote('Deluxe', sel('Deluxe', 5)).month);
     expect(deluxe.includedModules.map((m) => m.key)).toEqual(['ofx']);
   });
 
@@ -124,16 +104,19 @@ describe('toggleModule / pruneUnavailable', () => {
   });
 });
 
-describe('compareTiers', () => {
+describe('compareTiersQuantity', () => {
   it('Enterprise pode sair mais barato que Pro + muitos avulsos', () => {
-    const { cheapest } = compareTiers(sel('Pro', 5, ['sup', 'ven', 'os', 'pes', 'ras']));
-    // Faixa 2 · Pro: 349 + 290+190+149+149+190 = 1317 · Deluxe: 490 + (mesmos) = 1458 · Enterprise: 890
+    const { quotes, cheapest } = compareTiersQuantity(
+      sel('Pro', 5, ['sup', 'ven', 'os', 'pes', 'ras']),
+      QUANTITY_CATALOG
+    );
+    expect(quotes).toHaveLength(3);
     expect(cheapest.tier).toBe('Enterprise');
-    expect(cheapest.month).toBe(890);
+    expect(cheapest.month).toBe(Math.min(...quotes.map((q) => q.month)));
   });
 
   it('ignora planos que não atendem', () => {
-    const { quotes, cheapest } = compareTiers(sel('Deluxe', 5, ['dre']));
+    const { quotes, cheapest } = compareTiersQuantity(sel('Deluxe', 5, ['dre']), QUANTITY_CATALOG);
     expect(quotes.find((q) => q.tier === 'Pro')?.valid).toBe(false);
     expect(cheapest.tier).toBe('Deluxe');
   });
@@ -152,24 +135,91 @@ describe('anual, consultoria e formatação', () => {
   it('formata BRL sem ,00 e o catálogo tem 17 módulos', () => {
     expect(formatBRL(349)).toBe('R$ 349');
     expect(formatBRL(408.33)).toBe('R$ 408,33');
-    expect(CATALOG.modules.length).toBe(17);
+    expect(QUANTITY_CATALOG.modules.length).toBe(17);
   });
 
-  it('GIA: custo por janela, no uso típico e no uso máximo (Pro com 5 pessoas)', () => {
-    // 20 msg/dia por pessoa: 20 × 0,00146 × 30 × 5
-    expect(giaTypicalCost('Pro', 5)).toBeCloseTo(4.38, 2);
-    // uso máximo = janela cheia (137/dia): ≈ R$ 6 por pessoa, R$ 30 para 5
-    expect(giaWorstCost('Pro', 1)).toBeCloseTo(6, 1);
-    expect(giaWorstCost('Pro', 5)).toBeCloseTo(30, 0);
-    // repasse mínimo = custo ÷ (1 − 35%)
-    expect(giaMinimumPass('Pro', 5)).toBeCloseTo(giaWorstCost('Pro', 5) / 0.65, 2);
-    // mesma janela em todos os planos
-    expect(giaWorstCost('Pro', 1)).toBe(giaWorstCost('Enterprise', 1));
-    expect(giaMonthlyCost('Pro', 0, 5)).toBe(0);
+  it('GIA: o catálogo do cliente não traz custo interno (D-FE-02)', () => {
+    expect('costPerMessage' in QUANTITY_CATALOG.gia).toBe(false);
+    expect('margin' in QUANTITY_CATALOG.gia).toBe(false);
   });
 
   it('janela da GIA: 137 mensagens/dia por pessoa em todos os planos', () => {
-    expect(['Pro', 'Deluxe', 'Enterprise'].map((t) => CATALOG.gia.tiers[t as 'Pro'].window)).toEqual([137, 137, 137]);
-    expect(CATALOG.gia.extraPackPrice).toBe(29);
+    expect(
+      ['Pro', 'Deluxe', 'Enterprise'].map((t) => QUANTITY_CATALOG.gia.tiers[t as 'Pro'].window)
+    ).toEqual([137, 137, 137]);
+    expect(QUANTITY_CATALOG.gia.extraPackPrice).toBe(29);
+  });
+});
+
+describe('totais do pedido e limites (como o servidor)', () => {
+  it('anual: 10/12 sobre o TOTAL com GB Consult (D13)', () => {
+    const q = { month: 490 };
+    const t = orderTotals(q, 'fis', 'annual');
+    expect(t.softwareMonth).toBe(490);
+    expect(t.totalMonth).toBe(979);
+    expect(t.annualMonthly).toBe(815.83);
+    expect(t.chargeNow).toBe(9790);
+  });
+
+  it('mensal: cobrado agora = total do mês', () => {
+    const t = orderTotals({ month: 189 }, 'fis', 'monthly');
+    expect(t.totalMonth).toBe(678);
+    expect(t.chargeNow).toBe(678);
+  });
+
+  it('anual arredonda meio-para-cima em centavos (1898 → 1581,67)', () => {
+    expect(annualMonthly(1898)).toBe(1581.67);
+  });
+
+  it('limites contratados: cab só cabeças, ha só hectares, mista as duas', () => {
+    const cab = quote('Pro', sel('Pro', 5, [], 1200)).limits;
+    expect(cab.animalsLimit).toBe(1200);
+    expect(cab.haLimit).toBeNull();
+    const ha = quote('Pro', sel('Pro', 5, [], 1000, 'ha')).limits;
+    expect(ha.animalsLimit).toBeNull();
+    expect(ha.haLimit).toBe(1000);
+    const mix = quote('Pro', { ...sel('Pro', 5, [], 1250, 'mix'), sizeHa: 900 }).limits;
+    expect(mix.animalsLimit).toBe(1300); // arredondado ao bloco de 100
+    expect(mix.haLimit).toBe(900);
+  });
+});
+
+describe('modulesLost (K-17)', () => {
+  const names = (from: Selection['plan'], to: Selection['plan'], modules: string[] = []) =>
+    modulesLost(from, to, { modules: new Set(modules) }, QUANTITY_CATALOG).map((m) => m.key);
+
+  it('Deluxe → Pro perde os módulos que o Deluxe inclui e o Pro não', () => {
+    const lost = names('Deluxe', 'Pro');
+    const deluxeOnly = QUANTITY_CATALOG.modules
+      .filter((m) => m.includedIn === 'Deluxe')
+      .map((m) => m.key);
+    expect(deluxeOnly.length).toBeGreaterThan(0);
+    expect(lost).toEqual(expect.arrayContaining(deluxeOnly));
+    // nada que o Pro já inclui entra na lista
+    QUANTITY_CATALOG.modules
+      .filter((m) => m.includedIn === 'Pro')
+      .forEach((m) => expect(lost).not.toContain(m.key));
+  });
+
+  it('Enterprise → Deluxe perde só o que é do Enterprise', () => {
+    const lost = names('Enterprise', 'Deluxe');
+    const entOnly = QUANTITY_CATALOG.modules
+      .filter((m) => m.includedIn === 'Enterprise')
+      .map((m) => m.key);
+    expect(lost.sort()).toEqual(entOnly.sort());
+  });
+
+  it('avulso marcado que o plano menor vende não se perde (é cobrado nele)', () => {
+    const sellable = QUANTITY_CATALOG.modules.find(
+      (m) => m.includedIn === 'Deluxe' && m.price !== null
+    )!;
+    expect(sellable).toBeTruthy();
+    expect(names('Deluxe', 'Pro', [sellable.key])).not.toContain(sellable.key);
+    expect(names('Deluxe', 'Pro')).toContain(sellable.key);
+  });
+
+  it('mesmo plano ou subida não perde nada', () => {
+    expect(names('Pro', 'Pro')).toEqual([]);
+    expect(names('Pro', 'Enterprise')).toEqual([]);
   });
 });

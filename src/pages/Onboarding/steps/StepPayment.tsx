@@ -1,93 +1,261 @@
 // src/pages/Onboarding/steps/StepPayment.tsx
-// Passo 3: pagamento. SIMULAÇÃO no estilo do Stripe (Payment Element): nada é enviado nem cobrado.
-// Na integração real, este bloco vira o Stripe Elements/Checkout e o resultado vem do webhook.
+// Passo 4 "Pagamento" (ARQUITETURA-stripe-fase-a §13).
+//  - Resposta 202 do servidor (envio por e-mail, `SIGNUP_CHECKOUT_ENABLED=false`): no mesmo passo, o
+//    conteúdo do `StepCheckEmail` (dica do e-mail, reenvio com espera).
+//  - Resposta 201: Stripe Embedded Checkout (`EmbeddedCheckoutProvider key={clientSecret}` +
+//    `EmbeddedCheckout`). A sessão nasce na tela (`useStartCheckout`); aqui só o estado da
+//    configuração pública, o carregamento da sessão, o erro com "Tentar de novo" e as telas
+//    posteriores ao pagamento (`PaymentConfirming`, `PaymentFallback`). `onComplete` avisa a tela,
+//    que repete `POST /public/signup/{uuid}/complete` e abre a sessão.
+// Nenhum dado de cartão passa pelo nosso código: o formulário é um iframe do Stripe (PCI SAQ A).
+// -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useMemo, useRef } from 'react';
 
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { Alert, Box, Flex, Spinner, Text } from '@chakra-ui/react';
+import { EmbeddedCheckout, EmbeddedCheckoutProvider } from '@stripe/react-stripe-js';
+
+import { getStripePromise } from '@/lib/stripe';
 
 import { Button } from '@/components/Button';
-import { Input } from '@/components/Form/Input';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
+
 import { useLanguage } from '@/hooks/useLanguage';
-import { formatBRL } from '@/pages/Planos/Contratacao/pricing';
 
-import { digits, ONBOARDING_VALIDATE, type PayMethod, type PaymentResult } from '../types';
+import { StepCheckEmail } from './StepCheckEmail';
 
-interface Props {
-  amount: number;
-  onPaid: (result: PaymentResult) => void;
+import { PaymentConfirming } from '../PaymentConfirming';
+import { PaymentFallback, type PaymentFallbackKind } from '../PaymentFallback';
+
+import type { SignupErrorKind } from '../signup-errors';
+import type { SessionLoss } from '../useCheckoutLiveness';
+
+export interface BillingConfigState {
+  isLoading: boolean;
+  isError: boolean;
+  refetch: () => void;
+  /** Chave publicável (`pk_*`) de `GET /public/billing/config`. */
+  publishableKey?: string | null;
 }
 
-const groupCard = (v: string) => digits(v).slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
-const formatExpiry = (v: string) => {
-  const d = digits(v).slice(0, 4);
-  return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
-};
+/** Sessão do Embedded Checkout, só em memória. */
+export interface CheckoutViewState {
+  clientSecret: string | null;
+  isStarting: boolean;
+  /** Falha ao criar a sessão (`null` = sem falha). `quote_changed` tem alerta próprio na tela. */
+  error: SignupErrorKind['kind'] | null;
+}
 
-const FORM_STYLE = { display: 'flex', flexDirection: 'column', gap: 16 } as const;
+/** Depois do `onComplete`: confirmando, ou fim sem login automático. */
+export type PaymentCompletion = 'confirming' | PaymentFallbackKind;
 
-export function StepPayment({ amount, onPaid }: Props) {
+/** Cadastro enviado por e-mail (resposta 202). */
+export interface EmailSubmitted {
+  emailHint: string;
+  email: string;
+  expiresInHours: number;
+}
+
+interface Props {
+  billingConfig: BillingConfigState;
+  supportUrl: string | null | undefined;
+  /** Cadastro já enviado (202) → "Confira seu e-mail". */
+  submitted: EmailSubmitted | null;
+  onResend: (email: string) => Promise<void>;
+  onEnter: () => void;
+  checkout: CheckoutViewState;
+  completion: PaymentCompletion | null;
+  /** `onComplete` do Embedded Checkout (pagamento confirmado pelo Stripe). */
+  onCheckoutComplete: () => void;
+  onCheckoutRetry: () => void;
+  /** K-12: a sessão desta janela foi substituída por outra janela ou expirou. */
+  sessionLoss?: SessionLoss | null;
+  /** Descarta a sessão perdida e cria uma nova com o pedido desta janela. */
+  onResume?: () => void;
+}
+
+export function StepPayment({
+  billingConfig,
+  supportUrl,
+  submitted,
+  onResend,
+  onEnter,
+  checkout,
+  completion,
+  onCheckoutComplete,
+  onCheckoutRetry,
+  sessionLoss = null,
+  onResume,
+}: Props) {
   const { languageGB } = useLanguage();
-  const t = languageGB.subscription.onboarding.payment;
-  const [method, setMethod] = useState<PayMethod>('card');
-  const [card, setCard] = useState({ number: '', name: '', expiry: '', cvc: '' });
-  const [submitted, setSubmitted] = useState(false);
-  const [processing, setProcessing] = useState(false);
-  const v = formatBRL(amount);
+  const t = languageGB.subscription.signup.payment;
 
-  const errors = {
-    number: digits(card.number).length === 16 ? '' : t.errors.cardNumber,
-    name: card.name.trim() ? '' : t.errors.cardName,
-    expiry: /^(0[1-9]|1[0-2])\/\d{2}$/.test(card.expiry) ? '' : t.errors.expiry,
-    cvc: /^\d{3,4}$/.test(card.cvc) ? '' : t.errors.cvc,
-  };
-  const valid = method !== 'card' || Object.values(errors).every((e) => !e);
-  const show = (k: keyof typeof errors) => (submitted && method === 'card' ? errors[k] : '');
+  const publishableKey = billingConfig.publishableKey ?? '';
+  const stripePromise = useMemo(
+    () => (publishableKey ? getStripePromise(publishableKey) : null),
+    [publishableKey]
+  );
+  // `options` do Embedded Checkout não pode mudar depois de montado: o `onComplete` fica estável e
+  // lê sempre a versão mais recente do callback.
+  const onCompleteRef = useRef(onCheckoutComplete);
+  onCompleteRef.current = onCheckoutComplete;
+  const options = useMemo(
+    () =>
+      checkout.clientSecret
+        ? { clientSecret: checkout.clientSecret, onComplete: () => onCompleteRef.current() }
+        : null,
+    [checkout.clientSecret]
+  );
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitted(ONBOARDING_VALIDATE);
-    if ((ONBOARDING_VALIDATE && !valid) || processing) return;
-    setProcessing(true);
-    window.setTimeout(() => onPaid({ method, paidAt: new Date().toISOString() }), 1400);
-  };
-  const cta = method === 'card' ? t.pay : method === 'pix' ? t.payPix : t.payBoleto;
+  if (submitted) {
+    return (
+      <StepCheckEmail
+        emailHint={submitted.emailHint}
+        email={submitted.email}
+        expiresInHours={submitted.expiresInHours}
+        supportUrl={supportUrl}
+        onResend={onResend}
+        onEnter={onEnter}
+      />
+    );
+  }
+
+  if (completion === 'confirming') return <PaymentConfirming />;
+  if (completion) {
+    return <PaymentFallback kind={completion} supportUrl={supportUrl} onLogin={onEnter} />;
+  }
+
+  if (sessionLoss) {
+    const superseded = sessionLoss === 'superseded';
+    return (
+      <Flex direction="column" gap={4} data-testid="signup-payment-checkout">
+        <Alert.Root
+          status="warning"
+          borderRadius="md"
+          role="alert"
+          data-testid="signup-session-lost"
+          data-kind={sessionLoss}
+        >
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{superseded ? t.sessionLostTitle : t.sessionExpiredTitle}</Alert.Title>
+            <Alert.Description>
+              {superseded ? t.sessionLostBody : t.sessionExpiredBody}
+            </Alert.Description>
+            <Flex gap={3} mt={3} wrap="wrap" align="center">
+              <Button
+                type="button"
+                title={t.sessionResume}
+                onClick={onResume}
+                data-testid="signup-session-resume"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                title={t.sessionGoLogin}
+                onClick={onEnter}
+                data-testid="signup-session-login"
+              />
+            </Flex>
+          </Alert.Content>
+        </Alert.Root>
+      </Flex>
+    );
+  }
+
+  // Polimento K-04: no 429 a tela já mostra a espera (alerta do topo, com o suporte); o painel do
+  // checkout não repete "Não foi possível preparar o pagamento".
+  const showCheckoutError =
+    !!checkout.error && checkout.error !== 'quote_changed' && checkout.error !== 'rate_limited';
+
+  const configReady = !billingConfig.isLoading && !billingConfig.isError && !!publishableKey;
+  const configBroken = !billingConfig.isLoading && (billingConfig.isError || !publishableKey);
 
   return (
-    <form noValidate onSubmit={submit} style={FORM_STYLE}>
-      <SegmentedControl<PayMethod>
-        ariaLabel={t.title}
-        value={method}
-        onChange={setMethod}
-        options={[
-          { key: 'card', label: t.method.card },
-          { key: 'pix', label: t.method.pix },
-          { key: 'boleto', label: t.method.boleto },
-        ]}
-      />
-      {method === 'card' ? (
-        <Flex direction="column" gap={4}>
-          <Input label={t.cardNumber} isRequired inputMode="numeric" placeholder="4242 4242 4242 4242" value={card.number} onChange={(e) => setCard({ ...card, number: groupCard(e.target.value) })} error={show('number')} autoComplete="off" />
-          <Input label={t.cardName} isRequired value={card.name} onChange={(e) => setCard({ ...card, name: e.target.value })} error={show('name')} autoComplete="off" />
-          <Flex gap={4}>
-            <Input label={t.expiry} isRequired placeholder="MM/AA" value={card.expiry} onChange={(e) => setCard({ ...card, expiry: formatExpiry(e.target.value) })} error={show('expiry')} autoComplete="off" />
-            <Input label={t.cvc} isRequired inputMode="numeric" maxLength={4} value={card.cvc} onChange={(e) => setCard({ ...card, cvc: digits(e.target.value) })} error={show('cvc')} autoComplete="off" />
-          </Flex>
-          <Text fontSize="sm" color="fg.muted">
-            {t.testCard}
-          </Text>
-        </Flex>
-      ) : (
-        <Text fontSize="sm" color="fg.muted" borderWidth="1px" borderColor="border.muted" borderRadius="lg" p={4}>
-          {method === 'pix' ? t.pixHelp : t.boletoHelp}
-        </Text>
-      )}
-      <Button type="submit" title={processing ? t.processing : cta.replace('{v}', v)} w="full" disabled={processing} />
-      <Text fontSize="sm" color="fg.muted" textAlign="center">
+    <Flex direction="column" gap={4} data-testid="signup-payment-checkout">
+      <Text fontSize="sm" color="fg.muted">
         {t.secure}
       </Text>
-    </form>
+      {billingConfig.isLoading && (
+        <Flex align="center" gap={3} role="status" data-testid="signup-payment-loading">
+          <Spinner size="sm" />
+          <Text color="fg.muted">{t.configLoading}</Text>
+        </Flex>
+      )}
+      {configBroken && (
+        <Alert.Root
+          status="error"
+          borderRadius="md"
+          role="alert"
+          data-testid="signup-payment-error"
+        >
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{t.configError}</Alert.Title>
+            <Flex gap={3} mt={3} wrap="wrap" align="center">
+              <Button
+                type="button"
+                variant="outline"
+                title={t.configRetry}
+                onClick={billingConfig.refetch}
+              />
+            </Flex>
+          </Alert.Content>
+        </Alert.Root>
+      )}
+      {configReady && showCheckoutError && (
+        <Alert.Root
+          status="error"
+          borderRadius="md"
+          role="alert"
+          data-testid="signup-checkout-error"
+        >
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>
+              {checkout.error === 'billing_unavailable' ? t.checkoutUnavailable : t.checkoutError}
+            </Alert.Title>
+            <Flex gap={3} mt={3} wrap="wrap" align="center">
+              <Button
+                type="button"
+                variant="outline"
+                title={t.checkoutRetry}
+                onClick={onCheckoutRetry}
+              />
+            </Flex>
+          </Alert.Content>
+        </Alert.Root>
+      )}
+      {configReady && !checkout.error && !options && (
+        <Flex align="center" gap={3} role="status" data-testid="signup-checkout-starting">
+          <Spinner size="sm" />
+          <Text color="fg.muted">{t.checkoutStarting}</Text>
+        </Flex>
+      )}
+      {configReady && !checkout.error && options && stripePromise && (
+        <Box
+          data-testid="signup-checkout"
+          // B4/B1: o contêiner acompanha a altura do iframe do Stripe (sem `height`/`maxHeight` fixos
+          // e SEM `overflow: hidden`, que cortariam o topo/base do formulário). O Embedded Checkout
+          // não aceita `appearance` pelo cliente (só pelo Dashboard/branding): no tema escuro o
+          // painel branco do Stripe ganha moldura (raio, borda, respiro) para se integrar ao cartão.
+          minW={0}
+          overflow="visible"
+          bg="white"
+          borderRadius="xl"
+          borderWidth="1px"
+          borderColor="transparent"
+          _dark={{ p: 3, borderColor: 'border.muted' }}
+        >
+          <EmbeddedCheckoutProvider
+            key={checkout.clientSecret ?? undefined}
+            stripe={stripePromise}
+            options={options}
+          >
+            <EmbeddedCheckout />
+          </EmbeddedCheckoutProvider>
+        </Box>
+      )}
+    </Flex>
   );
 }
 
