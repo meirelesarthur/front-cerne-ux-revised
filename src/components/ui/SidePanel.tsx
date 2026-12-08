@@ -24,6 +24,11 @@ export interface SidePanelProps {
    * seleção, como o "Aceitar e gerar ordens" por fornecedor).
    */
   size?: 'md' | 'lg' | 'xl';
+  /**
+   * Aditivo (08/12/2026, painel de colunas): o corpo vai sem margem e sem rolagem própria, para um conteúdo que já
+   * traz a sua rolagem e o seu rodapé fixo (ex.: `GridSettingsPanelBody`). Sem a prop, nada muda.
+   */
+  bodyFlush?: boolean;
   children: ReactNode;
 }
 
@@ -34,6 +39,7 @@ export function SidePanel({
   subtitle,
   footer,
   size = 'md',
+  bodyFlush = false,
   children,
 }: SidePanelProps) {
   const { languageGB } = useLanguage();
@@ -90,9 +96,22 @@ export function SidePanel({
                 onClick={onClose}
               />
             </Drawer.Header>
-            <Drawer.Body overflow="auto" flex="1" minHeight="0" py={4}>
-              {children}
-            </Drawer.Body>
+            {bodyFlush ? (
+              <Drawer.Body
+                p={0}
+                overflow="hidden"
+                flex="1"
+                minHeight="0"
+                display="flex"
+                flexDirection="column"
+              >
+                {children}
+              </Drawer.Body>
+            ) : (
+              <Drawer.Body overflow="auto" flex="1" minHeight="0" py={4}>
+                {children}
+              </Drawer.Body>
+            )}
             {footer && (
               <Drawer.Footer borderTop="1px solid" borderColor="border2">
                 <Flex gap={2} justify="flex-end" wrap="wrap" width="100%">
