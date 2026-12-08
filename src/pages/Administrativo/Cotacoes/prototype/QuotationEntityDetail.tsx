@@ -210,16 +210,30 @@ export default function QuotationEntityDetail() {
       headerActions={<StatusTag label={text.statuses[data.status]} color={quotationStatusColor(data.status)} />}
       footer={
         <>
-          <Button title={text.back} variant="secondary" type="button" onClick={() => navigate(QUOTATION_ENTITY_PATH)} />
+          {/* 08/12/2026 (padrão de rodapé): perigo à esquerda do grupo, principal na ponta direita. */}
           {canCancelQuotation(data) && (
-            <Button title={text.cancelButton} variant="outline" type="button" onClick={() => setCancelOpen(true)} />
+            <Button
+              title={text.cancelButton}
+              action="cancel"
+              variant="outline_danger"
+              type="button"
+              onClick={() => setCancelOpen(true)}
+            />
           )}
+          <Button
+            title={text.back}
+            action="back"
+            variant="secondary"
+            type="button"
+            onClick={() => navigate(QUOTATION_ENTITY_PATH)}
+          />
           {/* Regra vigente de 02/12: o mínimo de cotações é o da faixa do TOTAL ESCOLHIDO, então o
               diálogo é quem decide (e bloqueia); o bloco "Faixa de cotação e alçada" só estima.
               ~~Desabilitado pelo mínimo da faixa do melhor preço de cada item (Onda 6).~~ */}
           {awaitingFinish && (
             <Button
               title={text.finishButton}
+              action="finish"
               type="button"
               onClick={() => setFinishOpen(true)}
               disabled={!canFinishQuotation(data)}

@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `d42b73b` · 1603 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `6cdf7b5` · 1608 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -9,12 +9,12 @@
 |---|---:|---:|---:|
 | `src/pages/CadastrosBase` | 95 | 175 | 1 |
 | `src/pages/Operacional` | 12 | 209 | 1 |
-| `src/pages/Administrativo` | 94 | 99 | 1 |
+| `src/pages/Administrativo` | 95 | 99 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
 | `src/constants` | 66 | 60 | 0 |
 | `src/components/ui` | 85 | 3 | 0 |
 | `src/pages/Fiscal` | 45 | 34 | 0 |
-| `src/utils` | 68 | 2 | 0 |
+| `src/utils` | 72 | 2 | 0 |
 | `src/mocks` | 64 | 0 | 0 |
 | `docs/ux` | 52 | 0 | 0 |
 | `src/@types` | 23 | 27 | 0 |
@@ -391,6 +391,7 @@
 - `src/pages/Administrativo/Solicitacao/initialRequestType.test.ts`
 - `src/pages/Administrativo/Solicitacao/initialRequestType.ts`
 - `src/pages/Administrativo/Solicitacao/prototype/AcceptAndQuoteDialog.tsx`
+- `src/pages/Administrativo/Solicitacao/prototype/AcceptBySupplierPanel.tsx`
 - `src/pages/Administrativo/Solicitacao/prototype/AddQuotationProviderDialog.tsx`
 - `src/pages/Administrativo/Solicitacao/prototype/DuplicateOrderDialog.tsx`
 - `src/pages/Administrativo/Solicitacao/prototype/PrototypeApprovalsTable.tsx`
@@ -685,12 +686,16 @@
 - `src/utils/productRecordRules.ts`
 - `src/utils/profileTasks.test.ts`
 - `src/utils/profileTasks.ts`
+- `src/utils/quotationProposals.test.ts`
+- `src/utils/quotationProposals.ts`
 - `src/utils/requestQuotationPassword.test.ts`
 - `src/utils/requestQuotationPassword.ts`
 - `src/utils/requisitionCostCenter.test.ts`
 - `src/utils/requisitionCostCenter.ts`
 - `src/utils/returnBalance.test.ts`
 - `src/utils/returnBalance.ts`
+- `src/utils/supplierGroups.test.ts`
+- `src/utils/supplierGroups.ts`
 - `src/utils/supplierProductMemory.test.ts`
 - `src/utils/supplierProductMemory.ts`
 - `src/utils/taxExceptionPrecedence.test.ts`
@@ -739,6 +744,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `StepBody` | `src/components/ui/StepBody.tsx` | Corpo de uma etapa de wizard (DS): conteúdo centralizado, largura máxima 760px. | 7 |
 | `CostApportionment` | `src/components/ui/CostApportionment.tsx` | C-18 — Rateio (ESP-01 e ESP-30; onda F2 da fila fiscal, 02/12/2026). Classifica um valor por categoria | 6 |
 | `EventTimeline` | `src/components/ui/EventTimeline.tsx` | Linha do tempo de EVENTOS (histórico, trâmite, auditoria): um ponto colorido | 6 |
+| `ActionFooter` | `src/components/ui/ActionFooter.tsx` | Rodapé e barra de ações padrão (decisão do dono, 08/12/2026 — | 5 |
 | `EnvironmentBanner` | `src/components/ui/EnvironmentBanner.tsx` | C-09 — Faixa de ambiente (Doc. 2, §6.3; onda F4 da fila fiscal, 03/12/2026). Evita emitir no ambiente errado: | 5 |
 | `SidePanel` | `src/components/ui/SidePanel.tsx` | Painel lateral (onda F6 da fila fiscal, 03/12/2026). Resolve algo sem sair da tela: completar o produto a partir | 5 |
 | `ViewSelect` | `src/components/ui/ViewSelect.tsx` | Seletor de VISÃO de uma lista: um botão só, na linha da busca (mesma altura), | 5 |
@@ -764,7 +770,6 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `PreValidationPanel` | `src/components/ui/PreValidationPanel.tsx` | C-06 — Pré-validação (ESP-15, regra 10; onda F6 da fila fiscal, 03/12/2026). Acha o erro antes da SEFAZ: lista | 2 |
 | `StepTrack` | `src/components/ui/StepTrack.tsx` | Linha de ETAPAS de um processo (ex.: Pedido → Cotação → Aprovação → …): um | 2 |
 | `password-input` | `src/components/ui/password-input.tsx` |  | 2 |
-| `ActionFooter` | `src/components/ui/ActionFooter.tsx` | Rodapé e barra de ações padrão (decisão do dono, 08/12/2026 — | 1 |
 | `BandSlider` | `src/components/ui/BandSlider.tsx` | Régua deslizante dividida em faixas iguais (ex.: faixas de tamanho da fazenda): valores dos | 1 |
 | `BreadcrumbTrail` | `src/components/ui/BreadcrumbTrail.tsx` | Trilha de navegação — porte fiel de `Breadcrumb.tsx` do design system `cerne`: | 1 |
 | `ChangeHistory` | `src/components/ui/ChangeHistory.tsx` | C-04 — Histórico do registro (ESP-01 e ESP-04; onda F1 da fila fiscal, 02/12/2026). Linha do tempo das | 1 |
@@ -1382,3 +1387,5 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 01ef6ee Merge da main (PR 11) no apontamento-mocks: mapa de mudancas regenerado
 - 358fe12 Merge pull request #12 from meirelesarthur/apontamento-mocks
 - d42b73b feat(ui): rodapes com botoes a direita por importancia, icones por acao e etapas no StepFooter
+- 46eb080 feat(compras): cotacao aprovada por proposta e perfil simples agrupado por fornecedor
+- 6cdf7b5 Merge de cotacao-por-proposta no rodape-botoes: mapa de mudancas regenerado

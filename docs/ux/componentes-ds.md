@@ -45,7 +45,9 @@ Convenções do porte:
 | LocationField | `ui/LocationField.tsx` (novo, 07/12/2026) | novo | Visualização do Apontamento (aba Execução) | coordenadas só leitura + link "Ver no mapa" (OpenStreetMap, outra aba) |
 | ActionFooter | `ui/ActionFooter.tsx` (novo, 08/12/2026) | novo (portável) | `StepFooter`; ficha do Aprovador; qualquer rodapé com informação à esquerda | rodapé e barra de ações padrão: `info` à esquerda (contador, resumo, aviso), botões **juntos à direita** com espaço fixo de 8px (`FOOTER_ACTIONS_GAP`). Ver "Padrão de rodapé e botões de ação" abaixo |
 | StepFooter | `ui/StepFooter.tsx` (08/12/2026: montado sobre `ActionFooter`) | fiel | Fazenda, Pessoa, Produto, Safra, Implantação fiscal, Equipamento, Curral de confinamento, Pesagem rodoviária | "Etapa X de N" à esquerda; Voltar e Próximo/Salvar juntos à direita, com ícone pelo mapa central (seta do "Próximo" à direita). Novos: `backAction`/`nextAction`, `nextFormId` (o principal envia um `<form>`) e `stepCounterLabel()` com o texto genérico `defaltStrings.stepCounter` |
-| Button (ícone por ação) | `components/Button.tsx` + `design/actionIcons.ts` (08/12/2026) | novo (portável) | todo o app | `action` (ícone e posição pelo mapa central), `iconName` (papel de `design/icons.ts`), `iconPosition`; rótulo genérico de `defaltStrings` resolve a ação sozinho; `action="none"` desliga. O `icon` legado (`react-icons`) passou para a **esquerda** do rótulo |
+| Button (ícone por ação) | `components/Button.tsx` + `design/actionIcons.ts` (08/12/2026) | novo (portável) | todo o app | `action` (ícone e posição pelo mapa central), `iconName` (papel de `design/icons.ts`), `iconPosition`; o rótulo resolve a ação sozinho (genérico de `defaltStrings` ou palavra que abre o rótulo, `defaltStrings.actionWords`, PT/EN/ES — `design/actionLabels.ts`); `action="none"` desliga. O `icon` legado (`react-icons`) passou para a **esquerda** do rótulo |
+| ButtonIconMode | `components/ButtonIconMode.tsx` (novo, 08/12/2026) | novo (portável) | `src/router` (Relatórios, Dashboards e `/home`; login) | modo do ícone dos botões por região: `ButtonLegacyIconProvider` mantém o botão como era (ícone legado à direita, nada automático) em Relatórios e Dashboards sem editar esses módulos; `ButtonIconModeProvider mode="basic"` nas telas públicas de login |
+| Rodapé de diálogo (tema) | `styles/recipes/dialog.ts` (novo, 08/12/2026) | novo (portável) | todo `Dialog.Footer` | botões juntos à direita, 8px, com quebra de linha — o padrão vale para os diálogos sem conferir um a um |
 
 ## Padrão de rodapé e botões de ação (decisão do dono, 08/12/2026)
 
@@ -58,12 +60,16 @@ Regra única para rodapé de formulário, barra de ações de ficha, painel late
 2. **Com etapas:** "Etapa X de N" à esquerda e os botões à direita — sempre pelo `StepFooter`, nunca montado à mão.
 3. **Todo botão de ação tem ícone**, escolhido pelo mapa central `src/design/actionIcons.ts` (ação → ícone). A tela escreve
    `<Button action="link-invoice" />`; não importa biblioteca de ícone. Ícone à esquerda; só "Próximo"/"Continuar" levam a
-   seta à direita.
+   seta à direita. Na maioria das telas nem `action` é preciso: o rótulo que começa por uma ação conhecida ("Gerar…",
+   "Exportar…", "Voltar para…", "Back…", "Volver…") já resolve o ícone (80 ações no mapa; palavras por idioma em
+   `languageActionWords.ts`).
 4. **Onde a regra mora:** slot `footer` do `FormContainer` (alinha à direita com 8px), `ActionFooter` (quando há algo à
-   esquerda), `StepFooter` (etapas), `CustomDialog` e `SidePanel` (rodapé já à direita), `BulkActionBar` (contagem à
-   esquerda, ações à direita).
+   esquerda), `StepFooter` (etapas), `CustomDialog`, `SidePanel` e `Dialog.Footer` pelo tema (rodapé à direita, 8px),
+   `BulkActionBar` (contagem à esquerda, ações à direita).
 5. `space-between` continua certo para **título × ações** de um cabeçalho, **rótulo × valor** de uma linha e
    **contador × botões** — o erro é só usá-lo para distribuir botões.
+6. **Exceções decididas:** login e painel de notificações ficam como estão; Relatórios e Dashboards rodam no modo
+   legado do botão (ícone antigo à direita), aplicado na rota.
 
 ## Próximos (ordem sugerida)
 Tag · IconButton · DropdownMenu · Tabs · Tooltip · Avatar · FilterDrawer · DataTable/ListToolbar/PageHeader · EmptyState/Skeleton · TypedConfirmDialog · TreeView · migração em massa dos `<Badge colorPalette>`.

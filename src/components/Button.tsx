@@ -3,13 +3,17 @@
 // Botão do kit. Ícone (decisão do dono, 08/12/2026 — docs/ux/funcionalidades/rodape-e-botoes-de-acao.md):
 //  - `action="save" | "next" | "cancel" | …` → o ícone e a posição vêm do mapa central
 //    `design/actionIcons.ts`. É o caminho preferido: a tela diz a AÇÃO, não o desenho.
-//  - sem `action`, o rótulo genérico de `languageGB.defaltStrings` ("Salvar", "Cancelar",
-//    "Voltar", "Próximo", "Anterior", "Concluir", "Fechar", "Confirmar", "Continuar",
-//    "Deletar") já resolve a ação sozinho — os formulários herdam o ícone sem mudar.
+//  - sem `action`, o rótulo resolve a ação sozinho (`design/actionLabels.ts`): rótulo genérico
+//    de `languageGB.defaltStrings` ("Salvar", "Cancelar", "Aplicar filtro"…) ou palavra que
+//    abre o rótulo, de `defaltStrings.actionWords` ("Gerar parcelas", "Exportar dados",
+//    "Voltar para a listagem", "Back to list"…), nos 3 idiomas — as telas herdam o ícone sem mudar.
+//  - rótulo que não começa por uma ação conhecida ("Mapa de cotações") precisa de `action`.
 //  - `iconName` → papel de `design/icons.ts`, para a ação que ainda não está no mapa.
 //  - `icon` (legado, componente de `react-icons`) continua aceito.
 //  - `action="none"` desliga o ícone automático.
 // O ícone fica à ESQUERDA do rótulo; só "seguir adiante" (Próximo/Continuar) leva a seta à direita.
+// Região com outro modo (`ButtonIconMode.tsx`): `legacy` em Relatórios e Dashboards (só o `icon`
+// legado, à direita, como era antes) e `basic` nas telas públicas de login.
 
 import { ElementType, forwardRef } from "react";
 
@@ -22,15 +26,15 @@ import {
 
 import { Icon as KitIcon } from "@/components/ui/Icon";
 
-import { languages } from "@/constants/languages";
 import {
   type ActionIconPosition,
   type ActionName,
-  defaultLabelActions,
   getActionIcon,
 } from "@/design/actionIcons";
+import { actionFromLabel } from "@/design/actionLabels";
 import type { IconName } from "@/design/icons";
 
+import { useButtonIconMode } from "./ButtonIconMode";
 import { Tooltip } from "./TooLtip";
 
 /** Variantes do recipe do projeto (`styles/recipes/button.ts`) — o typegen do Chakra não as conhece. */
@@ -63,40 +67,27 @@ interface ButtonProps extends Omit<ChakraButtonProps, 'variant'> {
   tooltip?: string;
 }
 
-/** Rótulo genérico (nos 3 idiomas) → ação. Montado uma vez, na primeira consulta. */
-let labelActions: Map<string, ActionName> | null = null;
-
-export function actionFromLabel(title: string): ActionName | undefined {
-  if (!labelActions) {
-    labelActions = new Map();
-    try {
-      for (const language of Object.values(languages)) {
-        const defaults = (language as unknown as { defaltStrings?: Record<string, unknown> } | undefined)
-          ?.defaltStrings;
-        if (!defaults) continue;
-        for (const [key, action] of Object.entries(defaultLabelActions)) {
-          const label = defaults[key];
-          if (typeof label === 'string' && label && !labelActions.has(label)) {
-            labelActions.set(label, action);
-          }
-        }
-      }
-    } catch {
-      // Idiomas indisponíveis (ex.: teste com o módulo trocado): segue sem ícone automático.
-    }
-  }
-  return labelActions.get(title.trim());
-}
+export { actionFromLabel };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ title, action, iconName, iconPosition, icon, tooltip, ...rest }, ref) => {
-    const explicitIcon = !!iconName || !!icon;
+    const iconMode = useButtonIconMode();
+    // Relatórios e Dashboards (modo `legacy`): o botão como era antes do padrão —
+    // só o `icon` legado, à direita; `action`, `iconName` e o rótulo não geram ícone.
+    const legacy = iconMode === 'legacy';
+
+    const explicitIcon = !legacy && (!!iconName || !!icon);
     const resolvedAction =
-      action === 'none' ? undefined : action ?? (explicitIcon ? undefined : actionFromLabel(title));
+      legacy || action === 'none'
+        ? undefined
+        : action ??
+          (explicitIcon ? undefined : actionFromLabel(title, iconMode === 'basic' ? 'basic' : 'full'));
     const fromAction = !explicitIcon && resolvedAction ? getActionIcon(resolvedAction) : undefined;
 
-    const position: ActionIconPosition = iconPosition ?? fromAction?.position ?? 'start';
-    const kitIconName = iconName ?? fromAction?.icon;
+    const position: ActionIconPosition = legacy
+      ? 'end'
+      : iconPosition ?? fromAction?.position ?? 'start';
+    const kitIconName = legacy ? undefined : iconName ?? fromAction?.icon;
 
     const glyph = kitIconName ? (
       <KitIcon name={kitIconName} size="sm" />

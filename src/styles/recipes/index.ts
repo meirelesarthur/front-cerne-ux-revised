@@ -4,6 +4,7 @@
 export { alertRecipe } from "./alert";
 export { breadcrumbRecipe } from "./breadcrumb";
 export { checkboxRecipe } from "./checkbox";
+export { dialogSlotRecipe } from "./dialog";
 export { gradientTextSlotRecipe } from "./gradient-text";
 export { menuRecipe } from "./menu";
 export { modalSlotRecipe } from "./modal";

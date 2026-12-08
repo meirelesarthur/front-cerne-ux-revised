@@ -251,6 +251,7 @@ export function QuotationSendDialog({ isOpen, onClose, quotation, purchase }: Qu
           <Button title={text.close} variant="secondary" type="button" onClick={handleClose} />
           <Button
             title={sendLabel}
+            action="send"
             type="button"
             onClick={handleSendEmail}
             disabled={recipients.length === 0}

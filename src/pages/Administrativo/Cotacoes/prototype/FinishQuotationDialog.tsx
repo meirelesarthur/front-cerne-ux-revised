@@ -40,6 +40,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { Select } from '@/components/Form/Select';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Checkbox } from '@/components/ui/checkbox';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { ListToolbar } from '@/components/ui/ListToolbar';
@@ -346,6 +347,7 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
     line('items', text.itemsTitle, (uuid) => (
       <Button
         title={expanded === uuid ? labels.hideItems : labels.viewItems}
+        action={expanded === uuid ? 'hide' : 'view'}
         variant="outline"
         size="sm"
         type="button"
@@ -442,25 +444,29 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
       subtitle={quotation.code}
       size="form"
       footer={
-        <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
-          {tried && error && (
-            <Text fontSize="sm" color="fg.error" mr="auto">
-              {labels.errors[error]}
-            </Text>
-          )}
-          <Button title={text.finishCancel} variant="secondary" type="button" onClick={onClose} />
+        <ActionFooter
+          info={
+            tried && error ? (
+              <Text fontSize="sm" color="fg.error">
+                {labels.errors[error]}
+              </Text>
+            ) : null
+          }
+        >
+          <Button title={text.finishCancel} action="cancel" variant="secondary" type="button" onClick={onClose} />
           <Button
             title={
               decision?.route === 'approval' && plan.orders.length > 0
                 ? text.finishConfirmApproval
                 : text.finishConfirm.replace('{count}', String(plan.orders.length))
             }
+            action={decision?.route === 'approval' && plan.orders.length > 0 ? 'send' : 'finish'}
             type="button"
             onClick={confirm}
             loading={busy}
             disabled={busy || !map || blocked || plan.orders.length === 0}
           />
-        </Flex>
+        </ActionFooter>
       }
     >
       {isLoading || !map ? (
@@ -500,6 +506,7 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
             </Text>
             <Button
               title={labels.useSuggestion}
+              action="use-suggestion"
               variant="outline"
               type="button"
               onClick={applySuggestion}

@@ -193,7 +193,7 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
       title={requestCode ? `${text.title} · ${requestCode}` : text.title}
       subtitle={text.subtitle}
       size="form"
-      footer={<Button title={text.close} variant="secondary" type="button" onClick={onClose} />}
+      footer={<Button title={text.close} action="close" variant="secondary" type="button" onClick={onClose} />}
     >
       {isLoading || !map ? (
         <Flex justify="center" py={10}>

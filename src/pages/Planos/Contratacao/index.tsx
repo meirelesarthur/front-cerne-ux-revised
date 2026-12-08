@@ -413,7 +413,7 @@ export default function ContratacaoPlano({ onboarding }: ContratacaoPlanoProps =
       </FieldRow>
 
       <Box pt={5}>
-        <Button title={text.nav.next} onClick={() => setStep('modules')} w="full" />
+        <Button title={text.nav.next} action="none" onClick={() => setStep('modules')} w="full" />
       </Box>
     </>
   );

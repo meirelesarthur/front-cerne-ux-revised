@@ -19,13 +19,33 @@ Decisão do dono em 08/12/2026, válida para todo o app (menos Dashboards e Rela
 - **Todo botão de ação tem ícone.** O ícone vem do mapa central `src/design/actionIcons.ts` (ação → ícone); a tela informa
   a ação (`<Button action="save" />`) e nunca escolhe desenho nem importa biblioteca de ícone. Ícone à esquerda do
   rótulo; só "Próximo" e "Continuar" levam a seta à direita.
-- **Rótulo genérico já resolve:** "Salvar", "Cancelar", "Voltar", "Próximo", "Anterior", "Concluir", "Fechar",
-  "Confirmar", "Continuar" e "Deletar" (textos de `languageGB.defaltStrings`, nos 3 idiomas) ganham o ícone sozinhos.
-  Rótulo próprio da tela ("Vincular nota", "Conferência física") precisa de `action`.
+- ~~**Rótulo genérico já resolve:** só "Salvar", "Cancelar", "Voltar", "Próximo", "Anterior", "Concluir", "Fechar",
+  "Confirmar", "Continuar" e "Deletar"; rótulo próprio da tela ("Vincular nota") precisa de `action`~~ — Substituída em
+  08/12/2026 (segunda rodada) pela regra abaixo.
+- **O rótulo resolve o ícone sozinho (08/12/2026, segunda rodada).** Duas fontes, as duas nos arquivos de idioma, em
+  PT, EN e ES: (1) o rótulo genérico inteiro de `languageGB.defaltStrings` ("Salvar", "Cancelar", "Aplicar filtro",
+  "Limpar todos os filtros", "Atualizar", "Tente novamente"…); (2) a palavra que abre o rótulo, em
+  `defaltStrings.actionWords` ("Gerar parcelas", "Exportar dados", "Importar XML", "Imprimir", "Emitir", "Transmitir",
+  "Conferir e emitir", "Aprovar", "Recusar", "Enviar", "Reabrir", "Baixar DANFE", "Anexar", "Adicionar item", "Novo
+  lançamento", "Filtrar", "Simular", "Duplicar", "Editar", "Vincular nota", "Finalizar", "Aceitar e cotar", "Usar a
+  sugestão…", "Ver itens", "Voltar para a listagem", "Back to list", "Volver al listado"). A expressão mais longa
+  vence: "Cancelar saldo" é a ação de perigo, não o "Cancelar" comum.
+- **`action` explícito só quando o rótulo não começa pela ação** ("Mapa de cotações", "Faixas de cotação",
+  "Certificado digital", "DANFE", "Não encerrados") ou quando a ação certa não é a que a palavra sugere.
+- **Diálogos pelo componente central (08/12/2026).** Não se confere diálogo um a um: `Dialog.Footer` (recipe do tema),
+  `CustomDialog`, `ModalAction`, `ProportionalConfirmDialog`, `DeleteConfirmDialog` e o rodapé do `SidePanel` já
+  entregam os botões juntos à direita, com 8px, "Cancelar" à esquerda do principal e ícone pelo rótulo.
+- **Ficam como estão (decidido em 08/12/2026):** as telas públicas de login (dois botões na largura do cartão; o
+  rótulo só resolve os dez ícones genéricos da primeira rodada) e o painel de notificações ("Limpar notificações" e
+  "Marcar todas como lidas" seguem como links nas duas pontas, sem ícone).
+- **Relatórios e Dashboards não mudam de visual (08/12/2026).** Como esses módulos não são alterados, o conteúdo das
+  rotas `/relatorios`, `/dashboards` e `/home` (Painel de Controle) roda com o botão no modo legado: ícone antigo à
+  **direita** do rótulo e nenhum ícone automático. O modo é aplicado na rota, sem editar arquivo desses módulos.
 - `space-between` continua certo em: título × ações de um cabeçalho, rótulo × valor de uma linha e contador × botões.
 - ~~Rodapé do `FormContainer` com `space-between` ("Cancelar" no canto esquerdo e "Salvar" no canto direito)~~ —
   Substituída em 08/12/2026 pela regra acima.
-- ~~Ícone do botão à direita do rótulo (prop `icon` legada)~~ — Substituída em 08/12/2026: ícone à esquerda.
+- ~~Ícone do botão à direita do rótulo (prop `icon` legada)~~ — Substituída em 08/12/2026: ícone à esquerda (menos em
+  Relatórios e Dashboards, que seguem no modo legado — regra acima).
 
 ## O que mudou
 
@@ -94,6 +114,47 @@ Já usavam `StepFooter` e só ganharam os ícones: Fazenda, Pessoa, Produto, Saf
 | Marca (identidade visual) | `src/components/Branding/BrandingForm.tsx` |
 | Configurar colunas da listagem | `src/components/GridSettings/GridSettingsPanelBody.tsx` |
 
+### Segunda rodada (08/12/2026): ícone nos rótulos próprios, Cotação e Solicitação, diálogos, Relatórios
+
+**Kit**
+
+| Peça | Arquivo | O que mudou |
+|---|---|---|
+| Rótulo → ação (novo) | `src/design/actionLabels.ts` | detecção do ícone pelo rótulo: genérico inteiro ou palavra que abre o rótulo; modos `full` e `basic` |
+| Palavras de ação (novo) | `src/constants/languages/language{PtBr,EnUs,EsEs}/languageActionWords.ts`, tipo em `src/@types/language/action-words.ts`, chave `defaltStrings.actionWords` | 79 ações com palavras em cada idioma (cerca de 150 a 160 expressões por idioma) |
+| Mapa ação → ícone | `src/design/actionIcons.ts` | de 38 para 80 ações (42 novas: `generate`, `simulate`, `calculate`, `transmit`, `publish`, `manifest`, `check`, `apply`, `open`, `exit`, `home`, `remove`, `clear`, `clear-filters`, `filter`, `search`, `retry`, `discard`, `restore`, `change`, `move`, `transfer`, `activate`, `deactivate`, `select`, `select-all`, `deselect-all`, `hide`, `compare`, `help`, `group`, `report`, `attach`, `link`, `unlink`, `return`, `assign`, `use-suggestion`, `quote-map`, `justify`, `appropriate`, `write-off`); 17 rótulos genéricos novos em `defaultLabelActions` |
+| Papéis de ícone | `src/design/icons.ts` | 15 novos: `generate`, `simulate`, `clear`, `filter-clear`, `attach`, `unlink`, `transmit`, `move`, `activate`, `deactivate`, `publish`, `write-off`, `appropriate`, `manifest`, `deselect-all` |
+| `Button` | `src/components/Button.tsx` | usa `actionLabels`; lê o modo da região (`auto`, `basic`, `legacy`) |
+| Modo do ícone por região (novo) | `src/components/ButtonIconMode.tsx` | `ButtonLegacyIconProvider` (Relatórios e Dashboards) e `ButtonIconModeProvider` (login em `basic`) |
+| Rodapé de todo diálogo (novo) | `src/styles/recipes/dialog.ts`, registrado em `chakra.config.ts` | `Dialog.Footer`: botões à direita, 8px (antes 12px), quebra de linha quando não cabem |
+| Rotas | `src/router/index.tsx` | rota sem caminho `ButtonIconModeOutlet` (modo legado em `/relatorios`, `/dashboards` e `/home`); login em modo `basic` |
+
+**Telas que herdam sem edição:** cerca de 730 botões fora de Relatórios e Dashboards passaram a ter ícone só pelo
+rótulo (os dois botões do painel de filtros, "Importar", "Tentar novamente", "Editar", "Gerar parcelas", "Voltar para
+a listagem", os "Voltar" de detalhe em inglês e espanhol…); outros 660 já tinham pelo rótulo genérico.
+
+**Cotação e Solicitação (liberadas nesta rodada)**
+
+| Tela | Arquivo | O que mudou |
+|---|---|---|
+| Cotação (detalhe) | `src/pages/Administrativo/Cotacoes/prototype/QuotationEntityDetail.tsx` | antes "Voltar · Cancelar cotação · Finalizar"; agora **Cancelar cotação** (perigo, `outline_danger`) · **Voltar** · **Finalizar e gerar ordens** (principal), com ícone |
+| Nova cotação | `src/pages/Administrativo/Cotacoes/prototype/QuotationNewForm.tsx` | rodapé com `ActionFooter` (aviso de erro à esquerda); Cancelar · Criar cotação, com ícone |
+| Finalizar cotação (diálogo) | `src/pages/Administrativo/Cotacoes/prototype/FinishQuotationDialog.tsx` | rodapé com `ActionFooter`; ícone em "Ver itens"/"Ocultar itens", "Usar a sugestão de menor custo", Cancelar e no principal (finalizar ou enviar para aprovação) |
+| Parâmetros da cotação | `src/pages/Administrativo/Cotacoes/prototype/QuotationApprovalPanel.tsx` | "Faixas de cotação" e "Alçadas de aprovação" com ícone de abrir |
+| Solicitação | `src/pages/Administrativo/Solicitacao/CreateOrUpdateSolicitacao.tsx` | cada botão do rodapé com a sua ação (Cancelar, Duplicar, Receber, Transferir, Voltar etapa, Justificativa de cotação, Finalizar, Salvar); "Salvar" na ponta direita; diálogo de justificativa com 8px |
+| Ações da Solicitação | `src/pages/Administrativo/Solicitacao/prototype/PrototypeOrderActions.tsx` | "Reabrir" e "Aceitar e cotar" com ícone; diálogo de justificativa com `ActionFooter` |
+| Aceitar e cotar (diálogo) | `src/pages/Administrativo/Solicitacao/prototype/AcceptAndQuoteDialog.tsx` | rodapé com `ActionFooter`; Cancelar · Aceitar e cotar, com ícone |
+| Mapa de cotações e envio | `.../prototype/QuotationMapDialog.tsx`, `.../prototype/QuotationSendDialog.tsx` | "Fechar" e "Enviar e-mail…" com ícone |
+
+Nenhuma dessas telas é assistente de etapas (não havia rodapé de etapas montado à mão para trocar por `StepFooter`).
+
+**`action` explícito em outras telas** (rótulo que não começa pela ação): notas emitidas (`NfeEventsTab`,
+`IssuerNumberingVoids`, `NfeList`, `NfePage`), notas recebidas (`ReceivedDocumentsList`, `EntryInvoicePage`), MDF-e
+(`Mdfe/HeaderTable`), Emissor (`CreateOrUpdateEmissor`), Autorização (`AutorizarSolicitacao`), registros do sistema
+(`SystemLogViewer`), Romaneio (`CreateOrUpdateHarvestProduct`), Pesagem (`WeightCaptureStepForm`) e o editor de texto
+(`RichTextEditor`). Sem ícone por decisão: painel de notificações (`NotificationQueue`) e o "Continuar →" da
+contratação de planos (o rótulo já traz a seta).
+
 ## Como validar
 
 1. Suprimentos → Ordens de compra → abrir uma ordem em recebimento: rodapé com os quatro botões juntos à direita, na
@@ -106,29 +167,46 @@ Já usavam `StepFooter` e só ganharam os ícones: Fazenda, Pessoa, Produto, Saf
    agora com o contador.
 5. Excluir um registro em qualquer listagem: diálogo com "Cancelar" e "Excluir" (lixeira) juntos à direita.
 6. Trocar o idioma para inglês e espanhol: os ícones de Salvar/Cancelar/Próximo continuam.
-7. Testes: `npx vitest run src/components/ui/actionFooter.test.tsx` (mapa de ações, ícone pelo rótulo, ordem dos botões,
-   `StepFooter`); `npx tsc --noEmit -p .` sem saída.
+7. Testes: `npx vitest run src/components/ui/actionFooter.test.tsx` (mapa de ações, ícone pelo rótulo e pela palavra
+   inicial nos 3 idiomas, modo legado, modo do login, ordem dos botões, `StepFooter`); `npx tsc --noEmit -p .` sem saída.
+8. Qualquer listagem → Filtros: "Limpar todos os filtros" e "Aplicar filtro" com ícone, juntos à direita.
+9. Suprimentos → Cotações → abrir uma cotação aberta: rodapé "Cancelar cotação" (vermelho, à esquerda do grupo) ·
+   "Voltar" · "Finalizar e gerar ordens"; no diálogo de finalizar, "Ver itens" e "Usar a sugestão…" com ícone.
+10. Suprimentos → Solicitações → abrir uma solicitação: todos os botões do rodapé com ícone, "Salvar" na ponta direita.
+11. Um relatório (ex.: Relatórios → Financeiro → Contas a pagar) e um dashboard: os botões continuam como antes (ícone
+    à direita do rótulo, "Cancelar"/"Aplicar filtro" sem ícone). Ao sair para outra tela, os ícones voltam.
+12. Trocar o idioma para inglês e espanhol e abrir um detalhe (ex.: uma Requisição): "Back"/"Volver" com seta.
 
 ## A fazer
 
-- [ ] (front) Dar `action` aos botões de rodapé com rótulo próprio que ainda não têm ícone (ex.: "Gerar", "Exportar",
-      "Apropriar", "Finalizar pedido", botões de detalhe em inglês e espanhol cujo texto não é o genérico).
-- [ ] (front) Cotação e Solicitação (`QuotationEntityDetail`, `QuotationNewForm`, `CreateOrUpdateSolicitacao`): já herdam o
-      alinhamento à direita; falta a ordem perigo → principal e o `action` de cada botão. Ficaram fora desta rodada porque
-      outra frente está editando essas telas.
-- [ ] (front) Trocar o `icon` legado (`react-icons`, cerca de 500 usos) por `action`/`iconName`, tela a tela.
-- [ ] (front) Diálogos que usam `Dialog.Footer` direto (cerca de 100): conferir um a um a ordem Cancelar → principal e
-      o `action` dos botões de rótulo próprio.
+- [x] (front) Ícone nos botões de rótulo próprio — feito em 08/12/2026 pela detecção por rótulo e por `action`.
+- [x] (front) Cotação e Solicitação: ordem perigo → principal e `action` — feito em 08/12/2026.
+- [x] (front) Diálogos: padrão garantido pelo componente central (`Dialog.Footer` no tema) — feito em 08/12/2026.
+- [ ] (front) Trocar o `icon` legado (`react-icons`, cerca de 400 usos fora de Relatórios e Dashboards) por
+      `action`/`iconName`, tela a tela. Hoje ele aparece à esquerda, com desenho de outra biblioteca.
+- [ ] (front) Rótulo novo que não começa por uma palavra conhecida fica sem ícone: acrescentar a palavra em
+      `languageActionWords.ts` (3 idiomas) ou dar `action` na tela. Sem ícone hoje, de propósito ou por falta de ação
+      óbvia: "Entrar no sistema" e "Processando…" (cadastro inicial), "Em breve" (login).
+- [ ] (front) Cerca de 120 botões recebem o rótulo por propriedade ou montado em tempo de execução (ex.: confirmar de
+      diálogos genéricos): o ícone sai pelo rótulo quando ele começa por uma palavra conhecida; conferir visualmente
+      os que sobrarem sem ícone.
+- [ ] (front) Dois diálogos do Mapa do confinamento (`FeedlotCorralBatchesDialog`, `FeedlotStreetDialog`) ainda passam
+      `space-between` direto ao `Dialog.Footer`; levar para o padrão.
+- [ ] (front) Telas fora de `/relatorios` e `/dashboards` que reaproveitam peças desses módulos (ex.: relatório
+      consolidado da conciliação, relatório de DF-e, painel do orçamento) seguem o padrão novo (ícone à esquerda).
 
 **Pendências de decisão**
 
-- Telas públicas de login ("Esqueci a senha", "Nova senha", "Verificação em duas etapas") têm dois botões ocupando a
-  largura do cartão, em estilo próprio. Entram no padrão (juntos à direita) ou ficam como exceção?
-- Painel de notificações: "Limpar notificações" × "Marcar como lidas" são links nas duas pontas. Mantém?
+- ~~Telas públicas de login entram no padrão ou ficam como exceção?~~ — Decidido em 08/12/2026: ficam como estão.
+- ~~Painel de notificações: mantém os links nas duas pontas?~~ — Decidido em 08/12/2026: fica como está.
 - "Fechar" e "Cancelar" usam o mesmo ícone (X). Quer ícones diferentes?
+- Solicitação com "Aceitar e cotar" e "Salvar" ao mesmo tempo: os dois aparecem em verde, com "Salvar" na ponta
+  direita. Qual deles é o principal nessa situação?
+- `/home` (Painel de Controle) usa a tela de Dashboards e por isso ficou no modo legado. Confirma?
 
 ## Registro de edições
 
 | Data | Commit | O que mudou |
 |---|---|---|
 | 08/12/2026 | (este commit) | Criação: padrão único de rodapé e botões de ação; kit (`FormContainer`, `ActionFooter`, `StepFooter`, `Button`, mapa `actionIcons`), 3 assistentes migrados, 12 fichas com a ação de perigo reordenada, 4 rodapés manuais corrigidos |
+| 08/12/2026 | (este commit) | Segunda rodada: ícone pelo rótulo (palavra inicial, PT/EN/ES), 42 ações e 15 papéis novos, Cotação e Solicitação no padrão, rodapé de diálogo pelo tema, login e notificações mantidos, modo legado em Relatórios e Dashboards pela rota |

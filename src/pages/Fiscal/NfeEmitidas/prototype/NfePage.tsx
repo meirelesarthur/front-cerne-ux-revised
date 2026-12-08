@@ -991,6 +991,7 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
                 </Box>
                 <Button
                   title={A.keepIssuer}
+                  action="cancel"
                   variant="ghost"
                   size="sm"
                   type="button"
@@ -1502,6 +1503,7 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
             />
             <Button
               title={text.operationChange.keep}
+              action="cancel"
               type="button"
               onClick={() => applyPendingOperation(true)}
             />

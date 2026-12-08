@@ -47,6 +47,7 @@ export function IssuerNumberingVoids({
         {canEdit && (
           <Button
             title={text.actions.voidNumbering}
+            action="cancel-balance"
             variant="secondary"
             size="sm"
             type="button"
@@ -74,6 +75,7 @@ export function IssuerNumberingVoids({
               receipt: (
                 <Button
                   title={text.actions.receipt}
+                  action="download"
                   variant="ghost"
                   size="sm"
                   type="button"

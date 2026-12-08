@@ -42,6 +42,7 @@ export function HeaderTable({ onOpenFilter, filtersApplied, languageGB }: Header
       {can('mdfe_create') && (
         <Button
           title={languageGB.mdfes.mdfe.list.naoEncerradosButton}
+          action="filter"
           variant="outline"
           onClick={() => navigate('/fiscal/mdfe-lista/nao-encerrados')}
         />

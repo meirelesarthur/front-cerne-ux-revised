@@ -1,6 +1,9 @@
 import { DefaltStrings } from "@/@types/language/defalt-string";
 
+import { languageActionWords } from "./languageActionWords";
+
 export const languageDefaltStrings: DefaltStrings = {
+  actionWords: languageActionWords,
   user: "User",
   welcome: "Welcome!",
   loading: "Loading...",

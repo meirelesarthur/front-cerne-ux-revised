@@ -26,6 +26,7 @@ import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { Input } from '@/components/Form/Input';
 import { Select } from '@/components/Form/Select';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Checkbox } from '@/components/ui/checkbox';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { toaster } from '@/components/ui/toaster';
@@ -137,15 +138,25 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
       title={text.acceptTitle}
       size="md"
       footer={
-        <Flex gap={3} align="center" w="full" justify="flex-end">
-          {tried && error && (
-            <Text fontSize="sm" color="fg.error" mr="auto">
-              {text.acceptErrors[error]}
-            </Text>
-          )}
-          <Button title={text.finishCancel} variant="secondary" type="button" onClick={onClose} />
-          <Button title={text.acceptConfirm} type="button" onClick={confirm} loading={busy} disabled={busy} />
-        </Flex>
+        <ActionFooter
+          info={
+            tried && error ? (
+              <Text fontSize="sm" color="fg.error">
+                {text.acceptErrors[error]}
+              </Text>
+            ) : null
+          }
+        >
+          <Button title={text.finishCancel} action="cancel" variant="secondary" type="button" onClick={onClose} />
+          <Button
+            title={text.acceptConfirm}
+            action="accept-quote"
+            type="button"
+            onClick={confirm}
+            loading={busy}
+            disabled={busy}
+          />
+        </ActionFooter>
       }
     >
       <Text fontSize="sm" color="fg.muted" mb={4}>
