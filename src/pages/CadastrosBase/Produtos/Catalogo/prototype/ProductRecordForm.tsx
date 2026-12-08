@@ -214,7 +214,7 @@ export function ProductRecordPanels({
             compact
           />
         ) : (
-          <ProductFiscalSummary productUuid={productUuid} showOperations={false} showHistory={false} />
+          <ProductFiscalSummary productUuid={productUuid} showOperations={false} showHistory={false} compact />
         )}
       </Tabs.Content>
       {agroKind && shows('agronomic') && (

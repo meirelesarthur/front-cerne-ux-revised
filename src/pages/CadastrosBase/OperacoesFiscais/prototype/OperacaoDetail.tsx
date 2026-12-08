@@ -37,6 +37,7 @@ import { Textarea } from '@/components/Form/Textarea';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Badge } from '@/components/ui/Badge';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
@@ -884,33 +885,37 @@ export default function OperacaoDetail() {
           <RecordLastChange area="operation" recordUuid={detail.uuid} />
         </>
       }
-      actions={
-        editing ? (
-          <>
-            <Button title={D.actions.cancel} variant="secondary" type="button" onClick={cancel} />
-            <Button title={D.actions.save} type="button" onClick={startSave} />
-          </>
-        ) : (
-          <>
-            <Button title={D.actions.back} variant="secondary" type="button" onClick={() => navigate(OPERATIONS_ROUTE)} />
-            {detail.template && <Button title={D.actions.compare} variant="ghost" type="button" onClick={() => setCompareOpen(true)} />}
-            {canEdit && (
-              <Button title={detail.is_enabled ? D.actions.deactivate : D.actions.activate} variant="secondary" type="button" onClick={toggleEnabled} />
-            )}
-            {canDelete && <Button title={D.actions.delete} variant="outline_danger" type="button" onClick={startDelete} />}
-            {canEdit && <Button title={D.actions.edit} type="button" onClick={startEdit} />}
-          </>
-        )
-      }
     >
       <RecordTabList tabs={tabs} errorLabel={tabErrorLabel} />
     </RecordHeader>
   );
 
+  // Rodapé fixo (08/12/2026, dono): ações da ficha no rodapé, juntas à direita — Excluir (perigo) à esquerda do
+  // grupo, Editar/Salvar na ponta direita. "Voltar" é o X do `FormContainer`.
+  const footer = detail && (
+    <ActionFooter>
+      {editing ? (
+        <>
+          <Button title={D.actions.cancel} variant="secondary" type="button" onClick={cancel} />
+          <Button title={D.actions.save} type="button" onClick={startSave} />
+        </>
+      ) : (
+        <>
+          {canDelete && <Button title={D.actions.delete} variant="outline_danger" type="button" onClick={startDelete} />}
+          {detail.template && <Button title={D.actions.compare} variant="ghost" type="button" onClick={() => setCompareOpen(true)} />}
+          {canEdit && (
+            <Button title={detail.is_enabled ? D.actions.deactivate : D.actions.activate} variant="secondary" type="button" onClick={toggleEnabled} />
+          )}
+          {canEdit && <Button title={D.actions.edit} type="button" onClick={startEdit} />}
+        </>
+      )}
+    </ActionFooter>
+  );
+
   const notFound = detailQuery.isError && isNotFound(detailQuery.error);
 
   return (
-    <FormContainer title={shared.pageTitle} fullBleed>
+    <FormContainer title={shared.pageTitle} fullBleed footer={footer || undefined}>
       <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="operation-record">
         {detailQuery.isLoading && (
           <Flex justify="center" py={16}>

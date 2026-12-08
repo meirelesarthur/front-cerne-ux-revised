@@ -141,28 +141,34 @@ export default function PurchaseOrderEntityList() {
         {/* 26/11: Ordem avulsa, que começa sozinha (sem Solicitação). */}
         <Button title={text.newButton} type="button" onClick={() => navigate(PURCHASE_ORDER_NEW_PATH)} />
       </Flex>
-      <Flex gap={3} wrap="wrap" align="center" mb={3}>
-        <ViewSelect
-          options={(['abertas', 'aprovacao', 'recebidas', 'todas'] as PurchaseOrderEntityView[]).map((key) => ({
-            key,
-            label: text.views[key],
-            count: counts[key],
-          }))}
-          value={view}
-          onChange={setView}
-          ariaLabel={text.viewsAriaLabel}
-        />
-        <ViewSelect
-          options={(['todas', 'cotacao', 'avulsa'] as PurchaseOrderOrigin[]).map((key) => ({
-            key,
-            label: text.origins[key],
-          }))}
-          value={origin}
-          onChange={setOrigin}
-          ariaLabel={text.originAriaLabel}
-        />
-      </Flex>
-      <ListToolbar search={search} onSearch={setSearch} searchPlaceholder={text.searchPlaceholder} />
+      <ListToolbar
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder={text.searchPlaceholder}
+        quickFilters={
+          <>
+            <ViewSelect
+              options={(['abertas', 'aprovacao', 'recebidas', 'todas'] as PurchaseOrderEntityView[]).map((key) => ({
+                key,
+                label: text.views[key],
+                count: counts[key],
+              }))}
+              value={view}
+              onChange={setView}
+              ariaLabel={text.viewsAriaLabel}
+            />
+            <ViewSelect
+              options={(['todas', 'cotacao', 'avulsa'] as PurchaseOrderOrigin[]).map((key) => ({
+                key,
+                label: text.origins[key],
+              }))}
+              value={origin}
+              onChange={setOrigin}
+              ariaLabel={text.originAriaLabel}
+            />
+          </>
+        }
+      />
       <Box mt={3}>
         {isLoading ? (
           <Flex justify="center" py={10}>

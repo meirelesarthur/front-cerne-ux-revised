@@ -8,7 +8,7 @@
 //   - só as Operações que desfazem a da origem (ESP-03, aceite 4), com o CFOP do destino;
 //   - ficha com cabeçalho e abas (o cabeçalho rola com a página; 07/12/2026; `RecordHeader` + `RecordTabList`, o padrão do Produto): no
 //     cabeçalho a nota de origem, o parceiro, a Operação, o total da devolução, a situação da origem e a última
-//     devolução, com "Conferir e emitir" sempre visível; abas Itens · Dados da nota · Devoluções emitidas (só
+//     devolução ("Conferir e emitir" sempre visível, no rodapé fixo desde 08/12/2026, `ActionFooter`); abas Itens · Dados da nota · Devoluções emitidas (só
 //     quando há) · Nota de origem, com o contador de erros por aba;
 //   - parceiro da origem; trocar só com a permissão (`issue_edit`) e o motivo (ESP-16, regra 4); cancelar a
 //     devolução pede `nfe_edit`, como o cancelamento da NF-e (decisão do dono, 07/12/2026; substitui a PF8-2);
@@ -34,6 +34,7 @@ import { Textarea } from '@/components/Form/Textarea';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { EnvironmentBanner } from '@/components/ui/EnvironmentBanner';
 import { fitColumns } from '@/components/ui/fitColumns';
@@ -310,12 +311,13 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   const title = source ? fill(R.title, { document: source.label }) : R.pageTitle;
   const sourcePath = returnSourcePath(kind, sourceUuid);
 
-  const headerActions = (
-    <>
-      <Button title={R.actions.back} variant="secondary" type="button" onClick={() => navigate(sourcePath)} />
-      {editable && <Button title={R.actions.check} type="button" onClick={checkAndEmit} disabled={transmitting} />}
-    </>
-  );
+  // Ação no RODAPÉ fixo (08/12/2026, dono: nunca no cabeçalho da ficha): "Conferir e emitir" na ponta direita.
+  // "Voltar" é o X do `FormContainer`.
+  const footer = editable ? (
+    <ActionFooter>
+      <Button title={R.actions.check} type="button" onClick={checkAndEmit} disabled={transmitting} />
+    </ActionFooter>
+  ) : undefined;
 
   if (!data) {
     return (
@@ -690,7 +692,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   );
 
   return (
-    <FormContainer title={R.pageTitle} fullBleed>
+    <FormContainer title={R.pageTitle} fullBleed footer={footer}>
       <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="return-record">
         <Tabs.Root value={activeTab} onValueChange={(details: { value: string }) => setTab(details.value as ReturnTab)} variant="outline">
           <RecordHeader
@@ -723,7 +725,6 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
                 </Stack>
               )
             }
-            actions={headerActions}
           >
             <RecordTabList
               tabs={tabs}

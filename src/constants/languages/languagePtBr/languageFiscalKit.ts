@@ -61,6 +61,8 @@ export const languageFiscalKit: ModuleFiscalKit = {
     missingList: 'Falta: {items}',
     blocking: 'Falta para emitir · {count}',
     recommended: 'Recomendado · {count}',
+    recommendedOne: '1 item recomendado',
+    recommendedMany: '{count} itens recomendados',
     recommendedList: 'Recomendado preencher: {items}',
   },
   record: {

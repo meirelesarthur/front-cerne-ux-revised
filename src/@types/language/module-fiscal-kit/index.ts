@@ -90,6 +90,8 @@ export interface ModuleFiscalKit {
     blocking: string;
     /** Não barra: "Recomendado · {count}". */
     recommended: string;
+    recommendedOne: string;
+    recommendedMany: string;
     /** Dica do recomendado: "{items}". */
     recommendedList: string;
   };

@@ -33,7 +33,8 @@ os de produção.
   mudam (D-14).
 - **Ficha com cabeçalho e abas** (`RecordHeader` + `RecordTabList`, o padrão do Produto; o cabeçalho rola com a
   página): no cabeçalho o nome, a situação, a vigência, a quem se aplica, o alcance (produtos, Operações e UFs) e a
-  última alteração, com as ações (Voltar, Desativar ou Ativar, Editar; na edição, Cancelar e Salvar). Abas **Dados ·
+  última alteração; ~~com as ações (Voltar, Desativar ou Ativar, Editar; na edição, Cancelar e Salvar)~~ (substituída em
+  08/12/2026: as ações ficam no rodapé, Desativar em perigo; ver [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md)). Abas **Dados ·
   A quem se aplica · Tributação · Histórico**, com contador de erros por aba (o conflito conta em "A quem se
   aplica"); salvar com erro abre a primeira aba com erro. Histórico só existe depois de gravada.
 - **"Vale a partir de" só onde agenda.** Na criação, o diálogo de gravação mostra a data, porque ela é o início da
@@ -244,3 +245,4 @@ fiscal). ~~D-03, PF5-31, PF5-34 e PF5-37~~ decididas em 07/12/2026.
 | 03/12/2026 | (commit da onda F5 fiscal) | Doc novo: Regras Fiscais como camada de exceção (ESP-10 alternativa A, recomendação D-03), lista e detalhe com escopo, prévia dos itens afetados, conflito bloqueado, gravação com impacto, vigência e motivo, histórico, simulador e premissas PF5-30 a PF5-39; conferência no navegador da onda (passos 1, 2 e 6) |
 | 04/12/2026 | (commit das presunções) | Presunção 6: a exceção não vem mais primeiro na nota nem na prévia da Operação (regra riscada); onde ela entra vira pergunta ao especialista fiscal; caixa "Da exceção" da F6 suspensa; cadastro sem mudança |
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: a exceção vale na nota e vence a regra da Operação por UF, que vence o produto e o grupo (presunção 6 riscada); escopo por grupo de produto (PF5-37); conflito só quando os campos se sobrepõem (PF5-34); nome único "Exceções fiscais"; ficha com cabeçalho e abas e contador de erros; "Vale a partir de" só na criação; frase padrão do impacto; premissas PF5-43 a PF5-45; pendências do especialista listadas |
+| 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha da exceção no rodapé fixo (`ActionFooter`), não no cabeçalho: Desativar/Ativar · Editar; edição Cancelar · Salvar/Criar; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |

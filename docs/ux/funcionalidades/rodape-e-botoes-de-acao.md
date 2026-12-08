@@ -16,6 +16,11 @@ Decisão do dono em 08/12/2026, válida para todo o app (menos Dashboards e Rela
 - **Com etapas:** à esquerda "Etapa X de N"; à direita Voltar/Anterior e Próximo/Salvar. Todo assistente usa o
   `StepFooter` do kit; não se monta rodapé de etapas à mão.
 - **Diálogos:** Cancelar à esquerda do principal, os dois à direita.
+- **Ações da ficha ficam no rodapé, nunca no cabeçalho (08/12/2026, correção do dono).** Nas fichas com cabeçalho e
+  abas (`RecordHeader`), os botões (Editar, Duplicar, Desativar, Salvar, Cancelar, Conferir e emitir…) vão para o
+  rodapé fixo da página (`ActionFooter` no `footer` do `FormContainer`) ou para o rodapé do diálogo, na ordem acima. O
+  cabeçalho fica só com identidade, resumo e `aside` (completude, última alteração), em uma linha. "Voltar"/fechar é o
+  X do `FormContainer` (não se repete no rodapé). Ficha só de leitura, sem nenhuma ação permitida, fica sem rodapé.
 - **Todo botão de ação tem ícone.** O ícone vem do mapa central `src/design/actionIcons.ts` (ação → ícone); a tela informa
   a ação (`<Button action="save" />`) e nunca escolhe desenho nem importa biblioteca de ícone. Ícone à esquerda do
   rótulo; só "Próximo" e "Continuar" levam a seta à direita.
@@ -155,6 +160,27 @@ Nenhuma dessas telas é assistente de etapas (não havia rodapé de etapas monta
 (`RichTextEditor`). Sem ícone por decisão: painel de notificações (`NotificationQueue`) e o "Continuar →" da
 contratação de planos (o rótulo já traz a seta).
 
+### Terceira rodada (08/12/2026): ações das fichas do cabeçalho para o rodapé
+
+**Kit:** `src/components/ui/RecordHeader.tsx` perdeu a prop `actions` (o cabeçalho mostra só identidade, resumo e
+`aside`); teste em `src/components/ui/RecordHeader.test.tsx` (o cabeçalho não tem botões).
+
+**Fichas migradas** (botões no `ActionFooter`, da esquerda para a direita; "Voltar" saiu, fica o X):
+
+| Ficha | Arquivo | Rodapé |
+|---|---|---|
+| Produto | `src/pages/CadastrosBase/Produtos/Catalogo/prototype/ProdutoFicha.tsx` | leitura: **Desativar** (perigo, `outline_danger`) ou Ativar · Duplicar · **Editar**; edição e criação: Cancelar · **Salvar** |
+| Produto (diálogo) | `.../Produtos/Catalogo/prototype/ProductRecordModal.tsx` | rodapé do diálogo: Cancelar · **Salvar** |
+| Fornecedor | `src/pages/CadastrosBase/Fornecedores/prototype/FornecedorFicha.tsx` | leitura: **Desativar** (perigo) ou Ativar · **Editar**; edição: Cancelar · **Salvar** |
+| Operação | `src/pages/CadastrosBase/OperacoesFiscais/prototype/OperacaoDetail.tsx` | leitura: **Excluir** (perigo) · Comparar com o modelo · Desativar/Ativar · **Editar**; edição: Cancelar · **Salvar** |
+| Emissor | `src/pages/CadastrosBase/Emissores/prototype/EmissorDetail.tsx` | leitura: **Editar**; edição: Cancelar · **Salvar** |
+| Exceção fiscal | `src/pages/BaseRegistrations/TaxRules/prototype/TaxExceptionDetail.tsx` | leitura: Desativar/Ativar · **Editar**; edição: Cancelar · **Salvar**/**Criar** |
+| Mensagem da nota | `src/pages/BaseRegistrations/AdditionalInfo/prototype/NoteMessageDetail.tsx` | leitura: **Editar**; edição: Cancelar · **Salvar**/**Criar** |
+| NF-e | `src/pages/Fiscal/NfeEmitidas/prototype/NfePage.tsx` | Duplicar · Devolver · Salvar rascunho · **Conferir e emitir** (cada um quando se aplica) |
+| Nota de entrada | `src/pages/Invoices/prototype/EntryInvoicePage.tsx` | Devolver · Salvar rascunho · **Confirmar entrada** |
+| Devolução | `src/pages/Fiscal/Devolucao/prototype/ReturnFromDocumentPage.tsx` | **Conferir e emitir** |
+| Perfil de acesso | `src/pages/CadastrosBase/Perfil/prototype/ProfileDetailPage.tsx` | Cancelar · Comparar · Copiar · **Salvar**/**Criar** |
+
 ## Como validar
 
 1. Suprimentos → Ordens de compra → abrir uma ordem em recebimento: rodapé com os quatro botões juntos à direita, na
@@ -176,6 +202,9 @@ contratação de planos (o rótulo já traz a seta).
 11. Um relatório (ex.: Relatórios → Financeiro → Contas a pagar) e um dashboard: os botões continuam como antes (ícone
     à direita do rótulo, "Cancelar"/"Aplicar filtro" sem ícone). Ao sair para outra tela, os ícones voltam.
 12. Trocar o idioma para inglês e espanhol e abrir um detalhe (ex.: uma Requisição): "Back"/"Volver" com seta.
+13. Cadastros → Produtos → abrir "Milho em grão": cabeçalho sem botões; no rodapé, à direita, Desativar (vermelho) ·
+    Duplicar · Editar. Em Editar: Cancelar · Salvar no rodapé. Mesmo padrão na ficha de um Fornecedor e na NF-e
+    (Conferir e emitir na ponta direita). `npx vitest run src/components/ui/RecordHeader.test.tsx`.
 
 ## A fazer
 
@@ -210,3 +239,4 @@ contratação de planos (o rótulo já traz a seta).
 |---|---|---|
 | 08/12/2026 | (este commit) | Criação: padrão único de rodapé e botões de ação; kit (`FormContainer`, `ActionFooter`, `StepFooter`, `Button`, mapa `actionIcons`), 3 assistentes migrados, 12 fichas com a ação de perigo reordenada, 4 rodapés manuais corrigidos |
 | 08/12/2026 | (este commit) | Segunda rodada: ícone pelo rótulo (palavra inicial, PT/EN/ES), 42 ações e 15 papéis novos, Cotação e Solicitação no padrão, rodapé de diálogo pelo tema, login e notificações mantidos, modo legado em Relatórios e Dashboards pela rota |
+| 08/12/2026 | (a commitar) | Terceira rodada (correção do dono): ações das fichas saem do cabeçalho para o rodapé (`ActionFooter`); `RecordHeader` sem a prop `actions`; 11 fichas migradas, "Voltar" pelo X |

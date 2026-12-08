@@ -48,7 +48,15 @@ export function CompletenessIndicator({ missing, readyLabel, notApplicableLabel,
   if (ready) return <Badge label={readyLabel ?? text.ready} variant="success" />;
 
   const recommended = level === 'recommended';
-  const label = (missingLabel ?? (recommended ? text.recommended : text.blocking)).replace('{count}', String(count));
+  // 08/12/2026 (dono): rótulo em frase ("Falta 1 informação", "Faltam 3 informações"), não "Falta para emitir · 1".
+  const phrase = recommended
+    ? count === 1
+      ? text.recommendedOne
+      : text.recommendedMany
+    : count === 1
+      ? text.missingOne
+      : text.missingMany;
+  const label = (missingLabel ?? phrase).replace('{count}', String(count));
   const tip = (recommended ? text.recommendedList : text.missingList).replace('{items}', missing.filter((m) => m.trim()).join(', '));
   return (
     <Tooltip label={tip}>
