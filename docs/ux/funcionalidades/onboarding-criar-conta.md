@@ -40,6 +40,17 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
     preço ao lado do plano é o padrão das calculadoras de preço (HubSpot, estudo da Orb com 167 páginas); a troca
     num clique tira o atrito sem empurrar a compra.
   - As sugestões por atividade e o mapa de áreas são da tela (`moduleAreas.ts`); módulo novo da API cai em "Outros".
+- **08/12/2026 (dono): etapa Plano sem as duas faixas de cabeçalho.** No Criar conta, a faixa das sub-etapas
+  ("Fazenda e plano" e "Módulos", 72px) e a faixa do título "Resumo da configuração" saíram: as etapas do cadastro já
+  estão no topo da página. As sub-etapas viraram um seletor compacto ("1. Fazenda e plano" e "2. Módulos") no
+  início do conteúdo, e o resumo começa direto no Plano. Na tela de planos logada, as faixas continuam.
+- **08/12/2026 (dono): o resumo mostra o que a pessoa escolheu, uma linha por escolha.** Um bloco só, "O que você
+  escolheu", no lugar dos grupos "Plano" (6 linhas de incluído/contratado e um parágrafo) e "Acessos" (um cartão
+  inteiro): Plano X com o valor base; "1.500 cabeças" com "1.000 no plano + 5 blocos de 100" e o valor do
+  adicional; "12 acessos" com "10 no plano + 2 extras de R$ 25" e o valor (ou "incluído"); cada módulo avulso com o
+  preço; "N módulos inclusos no <plano>" com os 3 primeiros nomes. Vale para o resumo da etapa Plano e para o resumo
+  do pedido de Conta, Contratante e Pagamento, e também para a tela de planos logada (mesmo configurador). O total, o
+  anual e a comparação com o plano atual não mudam.
 - Demonstração sem backend (`src/mocks/dev-api/handlers/signupDemo.ts`, **não portar**): o catálogo cai no catálogo
   local, a lista de cidades é curta e a sessão de pagamento é fictícia.
 
@@ -72,6 +83,21 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
   `addonSoftBG`, `addonText`, `selectedBG`, `selectedText`).
 - Textos novos em `subscription.plan` e `subscription.modules` nos 3 idiomas e no tipo.
 
+**Leva 3 (mais espaço na etapa Plano)**
+
+- `Configurator.tsx`: no modo Criar conta, sem a faixa do `StepIndicator` das sub-etapas; no lugar, `SegmentedControl`
+  do kit dentro do conteúdo (`data-testid="config-substeps"`).
+- `SummaryPanel` (kit): prop opcional `hideHeader` (o título continua como nome acessível do painel), usada só no
+  Criar conta.
+
+**Leva 4 (resumo com as escolhas)**
+
+- Novo `pages/Planos/Contratacao/OrderChoicesSummary.tsx`, usado no resumo do `Configurator.tsx` e no resumo do
+  pedido de `pages/Onboarding/index.tsx` (os dois montam a mesma entrada).
+- `SummaryRow` (kit): prop opcional `detail` (linha curta abaixo do rótulo).
+- Textos novos em `subscription.summary` (`choices`, `planLine`, `qtyLine`, `qtyDetailAddon`, `withinPlan`,
+  `accessesLine`, `accessesDetailExtra`, `includedModules` e outros) nos 3 idiomas e no tipo.
+
 ## Como validar
 
 1. `preview_start gb-cerne-checkout` (porta 5185) e abrir `/criar-conta`.
@@ -84,7 +110,7 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
    incluídos.
 5. Percorrer Conta, Contratante (CPF `529.982.247-25`, CEP `01310-100`) e Pagamento. No Pagamento o painel do Stripe
    fica vazio sem chave e sessão reais.
-6. Testes: `npx vitest run src/pages/Onboarding src/pages/Planos src/components/ui` (500 passam, com os 7 de
+6. Testes: `npx vitest run src/pages/Onboarding src/pages/Planos src/components/ui` (515 passam, com os 8 de
    `Configurator.clarity.test.tsx`) e `npx tsc --noEmit -p .` (sem erros).
 
 ## A fazer
@@ -108,4 +134,6 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
 |---|---|---|
 | 29/10/2026 | UX-onboarding-001 | Protótipo de Criar conta com pagamento simulado |
 | 08/12/2026 | c2de06e | Checkout e Criar conta do oficial trazidos para o revisado, com demonstração sem backend |
-| 08/12/2026 | (este commit) | Plano claro (cartões, comparar planos) e módulos como sugestão (áreas, atividade, aviso de troca) |
+| 08/12/2026 | 99a5521 | Plano claro (cartões, comparar planos) e módulos como sugestão (áreas, atividade, aviso de troca) |
+| 08/12/2026 | 17dfc45 | Etapa Plano sem as faixas de 72px das sub-etapas e do resumo; sub-etapas em seletor compacto |
+| 08/12/2026 | (este commit) | Resumo "O que você escolheu": uma linha por escolha, no configurador e no resumo do pedido |

@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `297ec03` · 1719 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `6b11153` · 1721 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -12,7 +12,7 @@
 | `src/pages/Administrativo` | 95 | 101 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
 | `src/constants` | 74 | 61 | 0 |
-| `src/components/ui` | 88 | 3 | 0 |
+| `src/components/ui` | 90 | 3 | 0 |
 | `src/pages/Fiscal` | 45 | 35 | 0 |
 | `src/utils` | 75 | 2 | 0 |
 | `src/mocks` | 68 | 0 | 0 |
@@ -167,6 +167,7 @@
 - `src/components/ui/QuantityField.tsx`
 - `src/components/ui/QuantityStepper.tsx`
 - `src/components/ui/QueueTabs.tsx`
+- `src/components/ui/RadioCardGroup.tsx`
 - `src/components/ui/ReconciliationDetailPanel.tsx`
 - `src/components/ui/ReconciliationRow.tsx`
 - `src/components/ui/ReconciliationSummary.tsx`
@@ -177,6 +178,7 @@
 - `src/components/ui/RemainingBalance.tsx`
 - `src/components/ui/RepeaterList.tsx`
 - `src/components/ui/SegmentedControl.tsx`
+- `src/components/ui/SettingsPanel.tsx`
 - `src/components/ui/SetupChecklist.test.tsx`
 - `src/components/ui/SetupChecklist.tsx`
 - `src/components/ui/SidePanel.tsx`
@@ -851,12 +853,12 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `SidePanel` | `src/components/ui/SidePanel.tsx` | Painel lateral (onda F6 da fila fiscal, 03/12/2026). Resolve algo sem sair da tela: completar o produto a partir | 6 |
 | `ViewSelect` | `src/components/ui/ViewSelect.tsx` | Seletor de VISÃO de uma lista: um botão só, na linha da busca (mesma altura), | 6 |
 | `EnvironmentBanner` | `src/components/ui/EnvironmentBanner.tsx` | C-09 — Faixa de ambiente (Doc. 2, §6.3; onda F4 da fila fiscal, 03/12/2026). Evita emitir no ambiente errado: | 5 |
+| `SummaryPanel` | `src/components/ui/SummaryPanel.tsx` | Painel de RESUMO escuro, fixo à direita de um configurador (modelo "simulador"): título com | 5 |
 | `radio` | `src/components/ui/radio.tsx` | ----------------------------------------------------------------------------- | 5 |
 | `steps` | `src/components/ui/steps.tsx` | ----------------------------------------------------------------------------- | 5 |
 | `DashboardGrid` | `src/components/ui/DashboardGrid.tsx` | ----------------------------------------------------------------------------- | 4 |
 | `RemainingBalance` | `src/components/ui/RemainingBalance.tsx` | Indicador "ao vivo" de saldo de uma divisão (rateio): mostra quanto já foi distribuído do | 4 |
 | `StepIndicator` | `src/components/ui/StepIndicator.tsx` | Indicador de etapas de configurador (estilo "simulador"): quadradinho numerado + rótulo, | 4 |
-| `SummaryPanel` | `src/components/ui/SummaryPanel.tsx` | Painel de RESUMO escuro, fixo à direita de um configurador (modelo "simulador"): título com | 4 |
 | `ToggleCard` | `src/components/ui/ToggleCard.tsx` | Cartão de seleção (DS `ToggleSection variant="card"`): ícone + caixa de marcar no topo, título e | 4 |
 | `dialog` | `src/components/ui/dialog.tsx` |  | 4 |
 | `AdvancedSection` | `src/components/ui/AdvancedSection.tsx` | C-14 — Seção avançada recolhível (ESP-01; onda F1 da fila fiscal, 02/12/2026). Esconde o técnico (ex.: | 3 |
@@ -893,10 +895,12 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `QuantityField` | `src/components/ui/QuantityField.tsx` | Quantidade de uma medida do plano (cabeças ou hectares): o mesmo `QuantityStepper` dos acessos | 1 |
 | `QuantityStepper` | `src/components/ui/QuantityStepper.tsx` | Seletor de quantidade INTEIRA: régua (opcional) e − [número] + (campo editável) na mesma linha. | 1 |
 | `QueueTabs` | `src/components/ui/QueueTabs.tsx` | Abas de "fila de trabalho" com contador por aba (ex.: Para revisar 8 · Sugestões 3). | 1 |
+| `RadioCardGroup` | `src/components/ui/RadioCardGroup.tsx` | Cartões de escolha única com CONTEÚDO LIVRE (decisão do dono, 08/12/2026: "o próprio fluxo é | 1 |
 | `ReconciliationDetailPanel` | `src/components/ui/ReconciliationDetailPanel.tsx` | Painel de detalhe da transação selecionada (lado direito do workspace): cabeçalho com | 1 |
 | `ReconciliationRow` | `src/components/ui/ReconciliationRow.tsx` | Linha de transação bancária na fila de conciliação: ícone de direção (entrada/saída), | 1 |
 | `ReconciliationSummary` | `src/components/ui/ReconciliationSummary.tsx` | Faixa de resumo da conciliação: indicadores em R$ (com dica) + anel de progresso. | 1 |
 | `ReconciliationWorkspace` | `src/components/ui/ReconciliationWorkspace.tsx` | Casca mestre–detalhe da conciliação (evolução do `ReconciliationWorkspace` do DS, que | 1 |
+| `SettingsPanel` | `src/components/ui/SettingsPanel.tsx` | Caixa cinza de ÁREA numa tela de parametrização (decisão do dono, 08/12/2026): separa os blocos | 1 |
 | `SetupChecklist` | `src/components/ui/SetupChecklist.tsx` | Checklist de configuração (07/12/2026). Peças para telas do tipo "o que falta fazer", pensadas para quem lê com | 1 |
 | `UpgradeHint` | `src/components/ui/UpgradeHint.tsx` | Aviso de troca de plano que vale a pena (08/12/2026, contratação e Criar conta): compara, na hora, o que a pessoa | 1 |
 | `BandSlider` | `src/components/ui/BandSlider.tsx` | Régua deslizante dividida em faixas iguais (ex.: faixas de tamanho da fazenda): valores dos | 0 |
@@ -1516,3 +1520,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - a479b95 feat(ui): cabecalho de ficha em uma linha com resumo separado por divisorias
 - 34a6e7a feat(produtos): embalagens com campos acima e tabela, situacao na linha e aba fiscal compacta
 - 297ec03 feat(ui): acoes das fichas no rodape, completude em frase ao lado do titulo e tipo sem etiqueta repetida no cabecalho
+- 6b11153 feat(compras): fluxo de compra clicavel para escolher o perfil e caixas cinza no fluxo e na aprovacao
