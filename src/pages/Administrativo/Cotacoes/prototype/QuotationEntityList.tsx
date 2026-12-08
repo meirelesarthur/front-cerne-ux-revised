@@ -133,28 +133,34 @@ export default function QuotationEntityList() {
         {/* Fluxo 2 da reunião: Cotação direta, sem Solicitação. */}
         <Button title={text.newButton} type="button" onClick={() => navigate(QUOTATION_NEW_PATH)} />
       </Flex>
-      <Flex gap={3} wrap="wrap" align="center" mb={3}>
-        <ViewSelect
-          options={QUOTATION_LIST_VIEWS.map((key) => ({
-            key,
-            label: text.views[key],
-            count: counts[key],
-          }))}
-          value={view}
-          onChange={setView}
-          ariaLabel={text.viewsAriaLabel}
-        />
-        <ViewSelect
-          options={(['todas', 'solicitacao', 'direta'] as QuotationListOrigin[]).map((key) => ({
-            key,
-            label: text.origins[key],
-          }))}
-          value={origin}
-          onChange={setOrigin}
-          ariaLabel={text.originAriaLabel}
-        />
-      </Flex>
-      <ListToolbar search={search} onSearch={setSearch} searchPlaceholder={text.searchPlaceholder} />
+      <ListToolbar
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder={text.searchPlaceholder}
+        quickFilters={
+          <>
+            <ViewSelect
+              options={QUOTATION_LIST_VIEWS.map((key) => ({
+                key,
+                label: text.views[key],
+                count: counts[key],
+              }))}
+              value={view}
+              onChange={setView}
+              ariaLabel={text.viewsAriaLabel}
+            />
+            <ViewSelect
+              options={(['todas', 'solicitacao', 'direta'] as QuotationListOrigin[]).map((key) => ({
+                key,
+                label: text.origins[key],
+              }))}
+              value={origin}
+              onChange={setOrigin}
+              ariaLabel={text.originAriaLabel}
+            />
+          </>
+        }
+      />
       <Box mt={3}>
         {isLoading ? (
           <Flex justify="center" py={10}>
