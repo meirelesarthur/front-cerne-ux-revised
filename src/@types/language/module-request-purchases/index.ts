@@ -301,6 +301,11 @@ export interface ModuleRequestPurchases {
             coverage: string;
             useSuggestion: string;
             attribute: string;
+            overviewTitle: string;
+            overviewPriceTitle: string;
+            overviewLowest: string;
+            overviewEmpty: string;
+            overviewNotQuoted: string;
             approve: string;
             quotedItems: string;
             quotedOf: string;

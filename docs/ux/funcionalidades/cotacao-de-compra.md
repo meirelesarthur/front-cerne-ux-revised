@@ -68,6 +68,11 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
     item, quantidade, valor unitário e total, frete, desconto e total da proposta (pagamento, prazo e "aceita
     parcial" na linha do fornecedor) e, no fim, o **total a aprovar**. É o que vai virar Ordem. Nessa fase o quadro de
     itens não trava mais a aba (não há o que editar).
+  - **Cotando (Aberta ou Em análise)**, a Cotação mostra **"Propostas recebidas"**, só leitura: as propostas lado a
+    lado como no "Finalizar e gerar ordens" (itens cotados "7 de 30", total dos itens, frete, desconto, total, prazo,
+    pagamento, validade, aceita parcial) e o **preço por item** em cada proposta, com o **menor preço** do item
+    marcado e "não cotou" onde faltou. Sem "menor total": as propostas cobrem itens diferentes e o total engana. Mesma
+    fonte e cálculo do modal, para os números baterem com o que se escolhe ao finalizar.
 - **08/12/2026 (dono, confirmadas) — as premissas PP-1 a PP-5 e PP-8 viraram regra:**
   - **Valor que vale (era PP-1):** a faixa de cotação, a alçada e a aprovação automática usam o **valor total da
     proposta** — itens + frete − desconto — somado nas propostas aprovadas (antes, só os itens).
@@ -624,3 +629,4 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 08/12/2026 | (branch `checkout`) | Decisão do dono: "Aceitar e cotar" com ícone de duplo check (`TickDouble01Icon` em `design/icons.ts`) e a pergunta "Tem certeza que deseja…?" antes de aceitar, no diálogo (`AcceptAndQuoteDialog`) e no painel por fornecedor (`AcceptBySupplierPanel`); textos `acceptAsk*` nos 3 idiomas |
 | 08/12/2026 | (branch `checkout`) | Decisão do dono: "Faixa de cotação e alçada" sem os atalhos de parametrização e com os dados em campos (grupos Cotações e Aprovação, `QuotationApprovalPanel.tsx`); sai o aviso "Não aprovam nesta fazenda" (`ExcludedApprovers` removido; rodada de aprovação e Ordem avulsa); textos novos `quoteGroup`, `approvalGroup` e rótulos nos 3 idiomas |
 | 08/12/2026 | (branch `checkout`) | Decisão do dono: quadro de itens em tabela com edição na linha (`RequestQuotationItemsPanel.tsx`, textos `missingProduct` e `missingCount`); "O que está sendo aprovado" na ciência e na aprovação (`QuotationAwardedSection`, campo `awarded` da Cotação no simulador, não portar o simulador); a aba não trava pelos itens depois de finalizada (`RequestQuotationTab` com `itemsLocked`) |
+| 08/12/2026 | (branch `checkout`) | Decisão do dono: "Propostas recebidas" enquanto se cota (`QuotationProposalsOverview.tsx`, só leitura, mesmo cálculo do modal; preço por item com o menor marcado; sem "menor total"); textos `proposals.overview*` nos 3 idiomas |

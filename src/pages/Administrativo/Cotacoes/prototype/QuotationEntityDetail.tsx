@@ -83,6 +83,7 @@ import {
   QuotationParametersBlock,
   QuotationScienceStage,
 } from './QuotationApprovalPanel';
+import { QuotationProposalsOverview } from './QuotationProposalsOverview';
 import {
   cancelQuotation,
   changeQuotationOperation,
@@ -360,6 +361,8 @@ export default function QuotationEntityDetail() {
       {(data.status === 'aberta' || data.status === 'em_analise') && (
         <QuotationParametersBlock quotation={data} />
       )}
+      {/* 08/12/2026 (dono): cotando, as propostas lado a lado e o preço por item (só leitura). */}
+      <QuotationProposalsOverview quotation={data} />
       {/* 08/12/2026 (dono): na ciência e na aprovação, o que está sendo aprovado, com os valores. */}
       <QuotationAwardedSection quotation={data} />
       {/* 02/12: ciência do encarregado do solicitante (perfil Completo), antes da aprovação. */}

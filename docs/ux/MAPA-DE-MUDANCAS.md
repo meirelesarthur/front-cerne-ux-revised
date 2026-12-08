@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `87b61e1` · 1725 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `13bf94f` · 1727 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -9,7 +9,7 @@
 |---|---:|---:|---:|
 | `src/pages/CadastrosBase` | 99 | 175 | 1 |
 | `src/pages/Operacional` | 12 | 210 | 1 |
-| `src/pages/Administrativo` | 95 | 101 | 1 |
+| `src/pages/Administrativo` | 96 | 102 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
 | `src/constants` | 74 | 61 | 0 |
 | `src/components/ui` | 92 | 3 | 0 |
@@ -364,6 +364,7 @@
 - `src/pages/Administrativo/Adiantamento/prototype/AdvanceKitApportionment.tsx`
 - `src/pages/Administrativo/Cotacoes/prototype/FinishQuotationDialog.tsx`
 - `src/pages/Administrativo/Cotacoes/prototype/QuotationApprovalPanel.tsx`
+- `src/pages/Administrativo/Cotacoes/prototype/QuotationAwardedSection.test.tsx`
 - `src/pages/Administrativo/Cotacoes/prototype/QuotationEntityDetail.tsx`
 - `src/pages/Administrativo/Cotacoes/prototype/QuotationEntityList.tsx`
 - `src/pages/Administrativo/Cotacoes/prototype/QuotationNewForm.tsx`
@@ -1544,3 +1545,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 3019e7a feat(compras): Aceitar e cotar com icone de duplo check e pergunta antes de aceitar
 - 74d4923 feat(ui): painel de colunas abre na lateral igual aos Filtros (SidePanel com bodyFlush)
 - 87b61e1 feat(compras): faixa de cotacao e alcada sem atalhos e com os dados em campos; sai o aviso de quem nao aprova na fazenda
+- 13bf94f feat(compras): itens da cotacao em tabela com edicao na linha e o que esta sendo aprovado com os valores na ciencia e na aprovacao
