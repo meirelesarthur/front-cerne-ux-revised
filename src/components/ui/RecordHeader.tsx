@@ -38,7 +38,8 @@ export function RecordHeader({ eyebrow, title, status, items, aside, actions, ch
       zIndex={2}
       bg="cardBG"
       pt={4}
-      borderBottomWidth="1px"
+      // Com abas embaixo, a linha é a da própria lista de abas (senão ficam duas linhas).
+      borderBottomWidth={children ? 0 : '1px'}
       borderColor="semanticNeutral.200"
       data-testid="record-header"
     >
