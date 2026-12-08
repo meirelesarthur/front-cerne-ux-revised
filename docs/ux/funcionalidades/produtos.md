@@ -1,6 +1,6 @@
 # Produtos (catálogo)
 
-Atualizado em 07/12/2026 · Status: feito (formulário em etapas, sem a flag) + protótipo (não portar: ficha com
+Atualizado em 08/12/2026 · Status: feito (formulário em etapas, sem a flag) + protótipo (não portar: ficha com
 cabeçalho com abas, lista com a completude, tipo e tributação padrão no Grupo de produto e os grupos-padrão, atrás
 de `FISCAL_PROTOTYPE`)
 
@@ -46,8 +46,10 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
   Pastagem, Pesagem) abre a mesma ficha com cabeçalho e abas, carregada pelo serviço da ficha; nenhum fluxo de
   produto com a flag usa o formulário em etapas. Mudar a classificação fiscal ou o grupo pelo modal pede motivo e
   vigência, como na página. Produto que não está no cadastro da ficha mostra "Produto não encontrado no cadastro de
-  produtos." (ver "A fazer").
-- **Nenhuma aba vazia nos produtos de exemplo (decisão do dono, 07/12/2026):** nos 38 produtos de demonstração, toda
+  produtos." (desde 08/12/2026 os itens da Solicitação, da Cotação e da Ordem apontam para o cadastro; a frase só
+  aparece para um uuid que não existe).
+- **Nenhuma aba vazia nos produtos de exemplo (decisão do dono, 07/12/2026):** nos ~~38~~ 53 produtos de demonstração
+  (08/12/2026: 38 de fazenda + 15 que vieram dos exemplos de compra), toda
   aba que o tipo mostra tem conteúdo (embalagens, estoque por fazenda, fornecedores com código, classificação fiscal,
   agronômico quando aparece, Operações e ao menos uma alteração no histórico). O produto "incompleto para nota" mostra
   na aba Fiscal o que falta.
@@ -68,8 +70,17 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
 - **Fornecedores (D-50, 07/12/2026):** vínculos fornecedor → código do produto no fornecedor, embalagem do
   fornecedor, conversão e fator; sem código repetido no mesmo fornecedor; com vínculos, exatamente um padrão.
   **08/12/2026:** o fornecedor padrão é o que agrupa os itens no "Aceitar e cotar" do perfil Simples (uma Ordem por
-  fornecedor; ver [cotacao-de-compra.md](cotacao-de-compra.md)). No protótipo a compra ainda usa um espelho desse
-  vínculo nos produtos de demonstração dela (premissa PP-7 de lá); ler direto da ficha é "A fazer".
+  fornecedor; ver [cotacao-de-compra.md](cotacao-de-compra.md)). ~~No protótipo a compra ainda usa um espelho desse
+  vínculo nos produtos de demonstração dela (premissa PP-7 de lá).~~ **Substituída em 08/12/2026 (dono):** a compra lê
+  este vínculo direto da ficha, na hora — o fornecedor padrão, o código do produto no fornecedor, a embalagem e o
+  fator. Trocar o fornecedor padrão aqui muda o agrupamento da próxima Solicitação. A ficha do fornecedor mostra os
+  mesmos vínculos pelo outro lado ("Produtos fornecidos", [fornecedores.md](fornecedores.md)), sem cópia.
+- **Catálogo único (decisão do dono, 08/12/2026):** há um catálogo só de produtos e um cadastro só de fornecedores
+  para Produtos, Solicitação, Cotação, Ordem de compra, Nota de entrada e NF-e. Os produtos que só existiam nos
+  exemplos de compra entraram no cadastro (15 produtos, ex.: 000205 Óleo hidráulico ISO 68, 000704 Rolamento 32212,
+  000405 Diária de colheita manual), com ficha completa e sem sair com nota; os exemplos de compra
+  apontam para o cadastro por uma tabela de correspondência no simulador. A lista de fornecedores da aba Fornecedores
+  vem do cadastro de fornecedores.
 - **Agronômico:** princípios ativos (lista) com concentração e unidade (g/kg, g/L, %); registro MAPA; classe
   toxicológica (lista); "Exige receituário agronômico" (dica: abre o grupo de receituário na NF-e); cultivar para
   semente. Defensivo exige princípio ativo, registro MAPA e classe; semente exige a cultivar.
@@ -372,7 +383,7 @@ Tudo atrás de `FISCAL_PROTOTYPE`; sem a flag, as rotas abrem as telas de produ�
 Ficha com abas (07/12/2026; com a flag, login `responsavel.fiscal@cerne-demo.test`; navegar pelo menu, porque
 recarregar a página reinicia o simulador):
 
-A. Estrutura › Produtos: 38 produtos, coluna "Unidade de estoque"; "Incompletos para nota" deixa o milho (000102), o
+A. Estrutura › Produtos: ~~38~~ 53 produtos (08/12/2026), coluna "Unidade de estoque"; "Incompletos para nota" deixa o milho (000102), o
    lubrificante (000202) e o inseticida (000512).
 B. Abrir o herbicida glifosato (000510): cabeçalho com código, grupo "Insumos agrícolas", tipo "Insumo · Do grupo",
    unidade KG, "Ativo", "Pronto para nota" e a última alteração; rolar a aba: o cabeçalho e as abas ficam no topo. Abas
@@ -468,7 +479,13 @@ L. Numa tela que abre o produto na hora (ex.: Orçamento, Contrato de venda), o 
    Salvar pede motivo. Produto de outro catálogo de demonstração mostra "Produto não encontrado no cadastro de
    produtos.".
 M. Abrir a colheitadeira (000303): a aba se chama "Estoque" (sem lote); a nota de produção não pede lote para ela.
-N. Abrir qualquer um dos 38 produtos: nenhuma aba visível vazia; Histórico com ao menos uma alteração.
+N. Abrir qualquer um dos 53 produtos: nenhuma aba visível vazia; Histórico com ao menos uma alteração.
+O. (08/12/2026, catálogo único) Solicitação 0026 em edição → lápis do 1º item: abre a ficha "000701 · Filtro de óleo
+   do motor" (sem "Produto não encontrado"). Produtos → 000701 → Editar → Fornecedores: a lista traz os fornecedores
+   do cadastro (15, com o inativo); pôr o Posto Estrada Real como padrão e salvar muda o agrupamento da 0026 (roteiro
+   25 de [cotacao-de-compra.md](cotacao-de-compra.md)) e o produto aparece em "Produtos fornecidos" na ficha do Posto.
+   Testes: `npx vitest run src/mocks/dev-api/handlers/suppliersDemo.test.ts src/mocks/dev-api/handlers/productCatalogDemoTabs.test.ts`.
+   A abertura da ficha pela Solicitação foi conferida no navegador em 08/12/2026; a troca do padrão, por teste.
 
 Automáticos (07/12/2026): `npx tsc --noEmit -p .` sem erros; `npx vitest run --pool=forks
 --poolOptions.forks.maxForks=2 src/mocks/dev-api/handlers src/pages/CadastrosBase/Produtos
@@ -486,11 +503,16 @@ testes das abas por tipo.
 - [ ] **Front (protótipo):** conferir no navegador os passos A a G e I da ficha com abas e o cabeçalho em 768 px; lista vazia com o estado vazio guiado.
 - [x] **Front (protótipo):** editar produto pelo `ProductFormModal` com a flag usa a ficha em abas (feito em
   07/12/2026).
-- [ ] **Front (protótipo):** Solicitação, Cotação, Orçamento e Ordem de compra usam outro catálogo de produtos no
-  simulador (`purchaseOrdersDemo.ts`, outros uuids); editar ali um produto que não está no cadastro da ficha mostra
-  "Produto não encontrado no cadastro de produtos.". Ligar os catálogos (ou resolver pelo nome/código) é mudança
-  maior. Pelo mesmo motivo, o produto criado nessas telas pelo modal pode não aparecer nas listas delas até
-  recarregar.
+- [x] **Front (protótipo, 08/12/2026):** catálogo único — Solicitação, Cotação, Ordem de compra e nota de entrada
+  leem o cadastro da ficha (mesmos uuids); editar o produto por lá abre a ficha. ~~Usam outro catálogo de produtos no
+  simulador (`purchaseOrdersDemo.ts`, outros uuids) e mostram "Produto não encontrado no cadastro de produtos.".~~
+- [ ] **Front (protótipo):** o Orçamento (`BudgetItemsEditor`) e os itens da NF-e leem a busca `GET /products/options`
+  do cadastro, mas os documentos de exemplo já gravados nessas telas não foram conferidos no navegador depois da
+  unificação.
+- [ ] **Front (protótipo):** os exemplos de compra chamam 12 produtos por um nome curto (tabela de correspondência em
+  `purchaseOrdersDemo.ts`); armazém, categoria e centro do rateio desses produtos seguem na tabela da compra.
+- [ ] **Backend:** vínculo produto ↔ fornecedor (D-50) devolvido pelo cadastro de produtos e lido pela compra na
+  hora (fornecedor padrão, código no fornecedor, embalagem e fator), e a visão inversa por fornecedor.
 - [ ] **Front (protótipo):** dois formulários de produto de uma tela só (sem etapas e sem abas) seguem com a flag:
   `CreateProductFromXmlModal` na nota de produção (`/administrativo/doc-fiscal/:id`, `InvoiceItemsTab`) e
   `Operacional/Pedidos/dialogs/InlineProductModal.tsx` (Pedidos). Levar à ficha em abas pede devolver a unidade e o
@@ -547,3 +569,4 @@ e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos
 | 07/12/2026 | (branch `produto-abas`) | Pedido do dono "nem extenso nem em etapas": abas conforme o tipo de produto fiscal (`productRecordLayout`, premissa PR-12, PR-6 com a exceção do serviço), aba escondida não apaga nem bloqueia, aba Fiscal mais curta (tributação recolhida), miolo da ficha em `ProductRecordForm.tsx` e modal `ProductRecordModal` na nota de entrada e no `ProductFormModal` (criar, com a flag) |
 | 07/12/2026 | (branch `produto-abas`) | Decisões do dono: editar pelo `ProductFormModal` também é a ficha em abas (regra anterior riscada), `ProdutoFormPrototype.tsx` removido; imobilizado sem rastreio na entrada (PR-13, `effectiveTracking`); nenhuma aba vazia nos 38 produtos de exemplo (dados completados e teste) |
 | 07/12/2026 | (a commitar) | Decisão do dono: o cabeçalho da ficha não fica mais fixo ao rolar (regra riscada; `RecordHeader` com `sticky` desligado por padrão). Melhorias da análise do protótipo: lista vazia sem filtro com o estado vazio guiado (`GuidedEmptyState`, "Novo produto"; sem permissão, o motivo na dica); completude com o rótulo "Falta para emitir · N" (dois estados do kit); frase padrão do impacto e gravação sem "Vale a partir de" no diálogo (a classificação vale na hora) |
+| 08/12/2026 | (branch `cotacao-por-proposta`, 2ª leva) | Decisão do dono: catálogo único de produtos e cadastro único de fornecedores no simulador; a compra lê o vínculo D-50 da ficha na hora (~~espelho PP-7~~); 15 produtos dos exemplos de compra entraram no cadastro (53 no total) com 3 categorias e 2 unidades novas; `GET /products/options` servido pelo cadastro; os fornecedores da aba vêm de `suppliersDemoStore.ts`; `demoCatalogProduct`, `demoCatalogProducts` e `demoProductsOfSupplier` em `productFiscalDemo.ts`; roteiro O |

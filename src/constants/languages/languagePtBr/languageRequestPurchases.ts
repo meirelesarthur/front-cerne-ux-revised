@@ -378,7 +378,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           parametersTitle: 'Faixa de cotação e alçada',
           valueLabel: 'Valor da cotação (estimativa)',
           valueHint:
-            'Pelo melhor preço de cada item. Ao finalizar, vale o total escolhido: ele define a faixa de cotação, a alçada e a aprovação automática.',
+            'Pela sugestão de menor custo, com propostas inteiras: itens + frete − desconto. Ao finalizar, vale o total das propostas aprovadas: ele define a faixa de cotação, a alçada e a aprovação automática.',
           quoteBandLabel: 'Faixa de cotação',
           quoteRequired: '{band}: exige {required} — {answered} respondida(s)',
           quoteNoMinimum: 'Perfil Simples: sem mínimo de cotações',

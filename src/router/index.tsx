@@ -2493,6 +2493,9 @@ const FornecedoresList = lazy(() => import('@/pages/CadastrosBase/Fornecedores')
 const CreateOrUpdateFornecedor = lazy(
   () => import('@/pages/CadastrosBase/Fornecedores/CreateOrUpdateFornecedor')
 );
+// PROTÓTIPO (08/12/2026; não portar): lista e ficha do fornecedor com abas, só com `FISCAL_PROTOTYPE`.
+const FornecedoresPrototypeList = lazy(() => import('@/pages/CadastrosBase/Fornecedores/prototype/FornecedoresList'));
+const FornecedorFichaPrototype = lazy(() => import('@/pages/CadastrosBase/Fornecedores/prototype/FornecedorFicha'));
 
 // ---- Privado: Cadastros Base — Pessoas Unificado (Person, execução 023) ----
 // Listagem real (TASK-FE-301) + wizard multi-etapa create/edit
@@ -5495,7 +5498,7 @@ export function AppRoutes() {
           path="/cadastros-base/fornecedores"
           element={
             <RequirePermission permission="providers_view">
-              {lazyRoute(FornecedoresList)}
+              {lazyRoute(FISCAL_PROTOTYPE ? FornecedoresPrototypeList : FornecedoresList)}
             </RequirePermission>
           }
         />
@@ -5503,7 +5506,16 @@ export function AppRoutes() {
           path="/cadastros-base/fornecedores/novo"
           element={
             <RequirePermission permission="providers_create">
-              {lazyRoute(CreateOrUpdateFornecedor)}
+              {lazyRoute(FISCAL_PROTOTYPE ? FornecedorFichaPrototype : CreateOrUpdateFornecedor)}
+            </RequirePermission>
+          }
+        />
+        {/* PROTÓTIPO (08/12/2026; não portar): o detalhe da ficha do fornecedor. Sem a flag, vai para a edição. */}
+        <Route
+          path="/cadastros-base/fornecedores/:providerUuid/detalhe"
+          element={
+            <RequirePermission permission="providers_view">
+              {lazyRoute(FISCAL_PROTOTYPE ? FornecedorFichaPrototype : CreateOrUpdateFornecedor)}
             </RequirePermission>
           }
         />
@@ -5511,7 +5523,7 @@ export function AppRoutes() {
           path="/cadastros-base/fornecedores/:providerUuid"
           element={
             <RequirePermission permission="providers_edit">
-              {lazyRoute(CreateOrUpdateFornecedor)}
+              {lazyRoute(FISCAL_PROTOTYPE ? FornecedorFichaPrototype : CreateOrUpdateFornecedor)}
             </RequirePermission>
           }
         />

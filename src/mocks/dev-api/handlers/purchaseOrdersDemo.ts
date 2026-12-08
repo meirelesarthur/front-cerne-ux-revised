@@ -144,6 +144,10 @@ import {
   purchaseParameters,
   purchaseParametersRoutes,
 } from './purchaseParametersDemo';
+// 08/12/2026 (decisão do dono): catálogo único de produtos (a ficha do produto) e cadastro único de fornecedores.
+import { demoProductUuid } from './productCatalogDemoData';
+import { demoCatalogProduct, demoCatalogProducts } from './productFiscalDemo';
+import { DEMO_SUPPLIER_UUID, type DemoSupplierKey, demoSupplier, demoSupplierByKey } from './suppliersDemoStore';
 
 // Onda 6 (02/12): as pessoas de demonstração moram em `purchaseParametersDemo.ts` (também são os
 // aprovadores das Alçadas de aprovação). Desde a fusão com Autorizadores (02/12), as fazendas também
@@ -175,69 +179,64 @@ interface DemoProvider {
   sellers: DemoSeller[];
 }
 
+/**
+ * Decisão do dono (08/12/2026): UM cadastro de fornecedores (`suppliersDemoStore.ts`, o mesmo da ficha do
+ * fornecedor e dos vínculos da ficha do produto). Aqui fica só a VISÃO da compra — o fornecedor lido na hora, com os
+ * contatos como "vendedores" (o uuid do vendedor é a chave do contato). Editar a ficha do fornecedor muda o que a
+ * Solicitação, a Cotação e a Ordem mostram.
+ */
+const providerView = (key: DemoSupplierKey): DemoProvider => {
+  const data = () => demoSupplierByKey(key).data;
+  return {
+    get uuid() {
+      return DEMO_SUPPLIER_UUID[key];
+    },
+    get name() {
+      return data().name;
+    },
+    get email() {
+      return data().email;
+    },
+    get cellphone() {
+      return data().phone;
+    },
+    get document() {
+      return data().document ?? '';
+    },
+    get sellers() {
+      return data().contacts.map((c) => ({ uuid: c.key, name: c.name ?? '', email: c.email, phone: c.phone }));
+    },
+  };
+};
+
+// As chaves são as dos dados de demonstração da compra; a correspondência com o cadastro está à direita.
 const PROVIDERS = {
-  agronutri: {
-    uuid: 'demo-prov-agronutri', name: 'AgroNutri Insumos Ltda', email: 'vendas@agronutri.test', cellphone: '(34) 99812-4410',
-    document: '41.827.365/0001-71',
-    sellers: [
-      { uuid: 'demo-seller-agronutri-1', name: 'Fábio Antunes', email: 'fabio@agronutri.test', phone: '(34) 99812-5501' },
-      { uuid: 'demo-seller-agronutri-2', name: 'Priscila Nogueira', email: 'priscila@agronutri.test', phone: '(34) 99812-5502' },
-    ],
-  },
-  campoforte: {
-    uuid: 'demo-prov-campoforte', name: 'Campo Forte Fertilizantes', email: 'comercial@campoforte.test', cellphone: '(34) 99730-2215',
-    document: '27.391.486/0001-92',
-    sellers: [{ uuid: 'demo-seller-campoforte-1', name: 'Rogério Batista', email: 'rogerio@campoforte.test', phone: '(34) 99730-6610' }],
-  },
-  cerrado: {
-    // Pessoa física (CPF), para mostrar a senha pelo CPF.
-    uuid: 'demo-prov-cerrado', name: 'Cerrado Agro Comércio', email: 'pedidos@cerradoagro.test', cellphone: '(64) 99654-8832',
-    document: '846.239.170-96',
-    sellers: [
-      { uuid: 'demo-seller-cerrado-1', name: 'Juliana Freitas', email: 'juliana@cerradoagro.test', phone: '(64) 99654-7701' },
-      { uuid: 'demo-seller-cerrado-2', name: 'Marcos Tavares', email: null, phone: '(64) 99654-7702' },
-    ],
-  },
-  sementesbrasil: {
-    uuid: 'demo-prov-sementes', name: 'Sementes Brasil Central', email: 'vendas@sementesbc.test', cellphone: '(62) 99421-7790',
-    document: '63.510.829/0001-54',
-    sellers: [
-      { uuid: 'demo-seller-sementes-1', name: 'Helena Campos', email: 'helena@sementesbc.test', phone: '(62) 99421-8801' },
-      { uuid: 'demo-seller-sementes-2', name: 'Diego Martins', email: 'diego@sementesbc.test', phone: null },
-    ],
-  },
-  postoestrada: {
-    uuid: 'demo-prov-posto', name: 'Posto Estrada Real', email: 'faturamento@postoestrada.test', cellphone: '(34) 99118-3301',
-    document: '58.204.713/0001-57',
-    sellers: [{ uuid: 'demo-seller-posto-1', name: 'Sérgio Lopes', email: 'sergio@postoestrada.test', phone: '(34) 99118-4402' }],
-  },
-  tratormaq: {
-    uuid: 'demo-prov-tratormaq', name: 'TratorMaq Peças Agrícolas', email: 'pecas@tratormaq.test', cellphone: '(34) 99265-0042',
-    document: '39.061.572/0001-16',
-    sellers: [
-      { uuid: 'demo-seller-tratormaq-1', name: 'Vinícius Araújo', email: 'vinicius@tratormaq.test', phone: '(34) 99265-1101' },
-      { uuid: 'demo-seller-tratormaq-2', name: 'Camila Rocha', email: 'camila@tratormaq.test', phone: '(34) 99265-1102' },
-    ],
-  },
-  agrovale: {
-    // Exemplo do link público `demo-22-4`: 3 vendedores, um sem e-mail e um sem telefone.
-    uuid: 'demo-prov-agrovale', name: 'AgroVale Distribuidora', email: 'cotacao@agrovale.test', cellphone: '(34) 99644-1180',
-    document: '71.439.026/0001-89',
-    sellers: [
-      { uuid: 'demo-seller-agrovale-1', name: 'Renata Prado', email: 'renata@agrovale.test', phone: '(34) 99644-2201' },
-      { uuid: 'demo-seller-agrovale-2', name: 'Otávio Reis', email: null, phone: '(34) 99644-2202' },
-      { uuid: 'demo-seller-agrovale-3', name: 'Lúcia Moraes', email: 'lucia@agrovale.test', phone: null },
-    ],
-  },
-  riogrande: {
-    // 02/12/2026 (objeto único): a 0017 (frete) virou Ordem de compra e precisa do fornecedor.
-    uuid: 'demo-prov-riogrande', name: 'Transportes Rio Grande', email: 'operacao@riogrande.test', cellphone: '(34) 99377-5120',
-    document: '52.618.437/0001-97',
-    sellers: [{ uuid: 'demo-seller-riogrande-1', name: 'Ademir Costa', email: 'ademir@riogrande.test', phone: '(34) 99377-6230' }],
-  },
+  agronutri: providerView('agronutri'),
+  campoforte: providerView('campoforte'),
+  // Pessoa física (CPF), para mostrar a senha pelo CPF.
+  cerrado: providerView('cerrado'),
+  sementesbrasil: providerView('sementes'),
+  postoestrada: providerView('posto'),
+  tratormaq: providerView('tratormaq'),
+  // Exemplo do link público `demo-22-4`: 3 vendedores, um sem e-mail e um sem telefone.
+  agrovale: providerView('agrovale'),
+  // 02/12/2026 (objeto único): a 0017 (frete) virou Ordem de compra e precisa do fornecedor.
+  riogrande: providerView('riogrande'),
+  // 08/12/2026 (cadastro único): os demais fornecedores do cadastro também entram em cotação e em ordem.
+  vetcampo: providerView('vetcampo'),
+  aeroagro: providerView('aeroagro'),
+  labsolo: providerView('labsolo'),
+  empreiteiro: providerView('empreiteiro'),
+  casafazendeiro: providerView('casafazendeiro'),
+  horizonte: providerView('horizonte'),
+  agroconsult: providerView('agroconsult'),
 } satisfies Record<string, DemoProvider>;
 
 type ProviderKey = keyof typeof PROVIDERS;
+
+/** Fornecedores que a compra oferece para escolher: só os ativos do cadastro (o inativo segue nos pedidos antigos). */
+const activeProviders = (): DemoProvider[] =>
+  Object.values(PROVIDERS).filter((p) => demoSupplier(p.uuid)?.data.is_enabled !== false);
 
 /** Fornecedor como a API interna devolve na cotação: contatos, sem o documento. */
 const providerRef = (p: DemoProvider) => ({
@@ -627,50 +626,106 @@ const CAT = DEMO_FINANCIAL_CATEGORY;
 // (presunção 5) a mercadoria para revenda é insumo: quem diz que é revenda é a Operação.
 // Onda F2 (02/12/2026; ESP-33, regra 8): produtos com CENTRO DE CUSTO padrão (`cost_center`), que alimenta o
 // rateio da Ordem quando é da fazenda dela (aceite 5): o combustível e as peças da oficina da Santa Rita.
-// 08/12/2026 (perfil Simples, "Aceitar e cotar" por fornecedor): o FORNECEDOR PADRÃO do produto (`default_provider`),
-// espelho do vínculo padrão da ficha do produto (D-50). Sem ele, o item cai em "Sem fornecedor definido".
+// 08/12/2026 (decisão do dono, CATÁLOGO ÚNICO): o produto é o da FICHA do produto (`productFiscalDemo.ts`). Esta
+// tabela é só a CORRESPONDÊNCIA entre o nome usado nos exemplos de compra e o produto do cadastro (`ficha` = número
+// da semente, de onde sai o uuid), mais o que ainda é próprio da compra (armazém, categoria e centro padrão do
+// rateio). O tipo de produto fiscal e o FORNECEDOR PADRÃO (com o código no fornecedor, a embalagem e o fator, D-50)
+// são lidos da ficha na hora — ~~espelho `default_provider` e `product_type` nesta tabela~~. Produto sem fornecedor
+// padrão na ficha, ou item sem produto do cadastro, cai em "Sem fornecedor definido".
 const DEMO_PRODUCTS: Record<
   string,
   {
+    /** Produto do cadastro (número da semente em `productCatalogDemoData.ts`). */
+    ficha: number;
     warehouse: boolean;
     category: string | null;
-    product_type: FiscalProductType;
     cost_center?: string | null;
-    default_provider?: ProviderKey;
   }
 > = {
-  'NPK 20-05-20': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'Ureia 45%': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'Soja TMG 7063': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'Milho híbrido': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'Inoculante Azospirillum': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'Tratamento de sementes': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'NPK 08-28-16': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'Herbicida pré-emergente': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'Inseticida lagarta': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'Adjuvante Fixa+ 5 L': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'Óleo 15W-40': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo', default_provider: 'postoestrada' },
-  'Óleo hidráulico 68': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo', default_provider: 'postoestrada' },
-  'Graxa de lítio': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo', default_provider: 'tratormaq' },
-  'Diesel S10': { warehouse: false, category: CAT.combustiveis, product_type: 'uso_consumo', cost_center: 'demo-cc-004', default_provider: 'postoestrada' },
-  'Rolamento 32212': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', cost_center: 'demo-cc-004', default_provider: 'tratormaq' },
-  'Retentor JD': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', default_provider: 'tratormaq' },
-  'Filtro JD RE504836': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', default_provider: 'tratormaq' },
-  'Filtro JD RE533026': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', default_provider: 'tratormaq' },
-  'Motorredutor pivô': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', default_provider: 'tratormaq' },
-  'Papel A4 (resma)': { warehouse: false, category: CAT.materialConsumo, product_type: 'uso_consumo' },
-  'Pulverizador de barras 2.000 L': { warehouse: false, category: CAT.maquinasImplementos, product_type: 'imobilizado' },
-  'Plantadeira 9 linhas': { warehouse: false, category: CAT.maquinasImplementos, product_type: 'imobilizado' },
-  'Ração para cães 15 kg': { warehouse: true, category: null, product_type: 'insumo' },
-  'Pulverização aérea (ha)': { warehouse: false, category: CAT.servicosTerceiros, product_type: 'servico' },
-  'Revisão de máquinas (hora técnica)': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'servico' },
-  'Frete de insumos (t)': { warehouse: false, category: CAT.fretes, product_type: 'servico' },
-  'Diária de colheita manual': { warehouse: false, category: CAT.maoDeObra, product_type: 'servico' },
+  'NPK 20-05-20': { ficha: 8, warehouse: true, category: CAT.insumos },
+  'Ureia 45%': { ficha: 7, warehouse: true, category: CAT.insumos },
+  'Soja TMG 7063': { ficha: 18, warehouse: true, category: CAT.insumos },
+  'Milho híbrido': { ficha: 19, warehouse: true, category: CAT.insumos },
+  'Inoculante Azospirillum': { ficha: 39, warehouse: true, category: CAT.insumos },
+  'Tratamento de sementes': { ficha: 40, warehouse: true, category: CAT.insumos },
+  'NPK 08-28-16': { ficha: 41, warehouse: true, category: CAT.insumos },
+  'Herbicida pré-emergente': { ficha: 42, warehouse: true, category: CAT.insumos },
+  'Inseticida lagarta': { ficha: 17, warehouse: true, category: CAT.insumos },
+  'Adjuvante Fixa+ 5 L': { ficha: 43, warehouse: true, category: CAT.insumos },
+  'Óleo 15W-40': { ficha: 4, warehouse: true, category: CAT.combustiveis },
+  'Óleo hidráulico 68': { ficha: 44, warehouse: true, category: CAT.combustiveis },
+  'Graxa de lítio': { ficha: 27, warehouse: true, category: CAT.combustiveis },
+  'Diesel S10': { ficha: 3, warehouse: false, category: CAT.combustiveis, cost_center: 'demo-cc-004' },
+  'Rolamento 32212': { ficha: 45, warehouse: false, category: CAT.manutencaoMaquinas, cost_center: 'demo-cc-004' },
+  'Retentor JD': { ficha: 46, warehouse: false, category: CAT.manutencaoMaquinas },
+  'Filtro JD RE504836': { ficha: 10, warehouse: false, category: CAT.manutencaoMaquinas },
+  'Filtro JD RE533026': { ficha: 47, warehouse: false, category: CAT.manutencaoMaquinas },
+  'Motorredutor pivô': { ficha: 48, warehouse: false, category: CAT.manutencaoMaquinas },
+  'Papel A4 (resma)': { ficha: 49, warehouse: false, category: CAT.materialConsumo },
+  'Pulverizador de barras 2.000 L': { ficha: 5, warehouse: false, category: CAT.maquinasImplementos },
+  'Plantadeira 9 linhas': { ficha: 50, warehouse: false, category: CAT.maquinasImplementos },
+  'Ração para cães 15 kg': { ficha: 51, warehouse: true, category: null },
+  'Pulverização aérea (ha)': { ficha: 6, warehouse: false, category: CAT.servicosTerceiros },
+  'Revisão de máquinas (hora técnica)': { ficha: 52, warehouse: false, category: CAT.manutencaoMaquinas },
+  'Frete de insumos (t)': { ficha: 37, warehouse: false, category: CAT.fretes },
+  'Diária de colheita manual': { ficha: 53, warehouse: false, category: CAT.maoDeObra },
 };
 
+/** O produto como a compra usa: o do cadastro (uuid, código, tipo fiscal) e o que é próprio da compra. */
+interface PurchaseProduct {
+  /** O nome nos exemplos de compra (ou a descrição do cadastro, quando o produto não tem correspondência). */
+  name: string;
+  uuid: string;
+  code: string | null;
+  /** A descrição da ficha do produto. */
+  description: string;
+  product_type: FiscalProductType | null;
+  warehouse: boolean;
+  category: string | null;
+  cost_center: string | null;
+}
+
+const ALIAS_BY_UUID = new Map(Object.entries(DEMO_PRODUCTS).map(([name, p]) => [demoProductUuid(p.ficha), name]));
+
 /**
- * Onda F1 da fila fiscal: o catálogo para a busca de itens (`GET /prototype/purchase-products`, em
- * `fiscalCatalogsDemo.ts`), com o tipo de produto fiscal. Ordem alfabética.
+ * O produto pelo nome usado na compra: pela tabela de correspondência ou, sem ela, pela descrição do cadastro
+ * (produto criado ou escolhido direto do cadastro). `undefined` = texto livre, fora do cadastro.
+ */
+function purchaseProduct(name: string | null | undefined): PurchaseProduct | undefined {
+  if (!name) return undefined;
+  const wanted = normName(name);
+  const alias = Object.keys(DEMO_PRODUCTS).find((key) => normName(key) === wanted);
+  if (alias) {
+    const own = DEMO_PRODUCTS[alias];
+    const ficha = demoCatalogProduct(demoProductUuid(own.ficha));
+    return {
+      name: alias,
+      uuid: demoProductUuid(own.ficha),
+      code: ficha?.code ?? null,
+      description: ficha?.description ?? alias,
+      product_type: ficha?.product_type ?? null,
+      warehouse: own.warehouse,
+      category: own.category,
+      cost_center: own.cost_center ?? null,
+    };
+  }
+  const ficha = demoCatalogProducts().find((p) => !ALIAS_BY_UUID.has(p.uuid) && normName(p.description) === wanted);
+  if (!ficha) return undefined;
+  return {
+    name: ficha.description,
+    uuid: ficha.uuid,
+    code: ficha.code,
+    description: ficha.description,
+    product_type: ficha.product_type,
+    warehouse: ficha.controls_stock,
+    category: ficha.financial_category_uuid,
+    cost_center: null,
+  };
+}
+
+/**
+ * Onda F1 da fila fiscal: o catálogo para a busca de itens (`GET /prototype/purchase-products`), com o tipo de
+ * produto fiscal. Ordem alfabética. Desde 08/12/2026 são os produtos ATIVOS do cadastro (uuid da ficha).
  */
 // Onda F2: a estrutura gerencial mostra os produtos em "Onde é usada" (categoria e centro padrão).
 registerDemoProductDefaults(
@@ -686,8 +741,13 @@ const centerOfFarm = (uuid: string | null | undefined, farmUuid: string) =>
   FISCAL_PROTOTYPE ? demoManagementCenterOfFarm(uuid, farmUuid) : demoCostCenterOfFarm(uuid, farmUuid);
 
 export function demoPurchaseProducts(): { uuid: string; name: string; product_type: FiscalProductType }[] {
-  return Object.entries(DEMO_PRODUCTS)
-    .map(([name, product], index) => ({ uuid: `demo-pr-${String(index + 1).padStart(3, '0')}`, name, product_type: product.product_type }))
+  return demoCatalogProducts()
+    .filter((p) => p.is_enabled && !!p.product_type)
+    .map((p) => ({
+      uuid: p.uuid,
+      name: ALIAS_BY_UUID.get(p.uuid) ?? p.description,
+      product_type: p.product_type as FiscalProductType,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
@@ -699,11 +759,12 @@ export function demoPurchaseProducts(): { uuid: string; name: string; product_ty
 function productNotAcceptedMessage(items: { description: string; operation_uuid: string | null }[]): string | null {
   if (!FISCAL_PROTOTYPE) return null;
   for (const item of items) {
-    const name = catalogProduct(item.description);
+    const known = purchaseProduct(item.description);
+    const name = known?.name;
     const type = demoOperationTypeRule(item.operation_uuid);
     const operation = demoOperationRef(item.operation_uuid);
-    if (!name || !type || !operation) continue;
-    if (!acceptsProductType(type, DEMO_PRODUCTS[name].product_type)) {
+    if (!known || !name || !known.product_type || !type || !operation) continue;
+    if (!acceptsProductType(type, known.product_type)) {
       return productNotAcceptedText(languageFiscalOperations, {
         product: name,
         operation: operation.name,
@@ -723,18 +784,57 @@ const normName = (value: string) =>
     .toLowerCase();
 
 /** Produto do catálogo pelo nome (sem acento e sem caixa); a avulsa digitada com o nome exato casa. */
-const catalogProduct = (name: string | null | undefined) =>
-  name ? Object.keys(DEMO_PRODUCTS).find((key) => normName(key) === normName(name)) : undefined;
+const catalogProduct = (name: string | null | undefined) => purchaseProduct(name)?.name;
 
-/** 08/12/2026: fornecedor padrão do produto (D-50); `null` = o produto não tem (ou o item não tem produto). */
-function defaultProviderOf(product: string | null | undefined): { uuid: string; name: string } | null {
-  const key = product ? DEMO_PRODUCTS[product]?.default_provider : undefined;
-  return key ? { uuid: PROVIDERS[key].uuid, name: PROVIDERS[key].name } : null;
+/**
+ * 08/12/2026 (decisão do dono): fornecedor padrão do produto, lido NA HORA do vínculo padrão da ficha do produto
+ * (D-50), com o código do produto no fornecedor, a embalagem e o fator. `null` = o produto não tem fornecedor
+ * padrão, o fornecedor está inativo ou o item não tem produto do cadastro.
+ */
+function defaultProviderOf(product: string | null | undefined): {
+  uuid: string;
+  name: string;
+  supplier_code: string | null;
+  unit: string | null;
+  factor: number | null;
+} | null {
+  const known = purchaseProduct(product);
+  const link = known ? demoCatalogProduct(known.uuid)?.default_supplier : null;
+  const supplier = link ? demoSupplier(link.supplier_uuid) : null;
+  if (!link || !supplier || !supplier.data.is_enabled) return null;
+  return {
+    uuid: supplier.uuid,
+    name: supplier.data.name,
+    supplier_code: link.supplier_code,
+    unit: link.unit,
+    factor: link.factor,
+  };
+}
+
+/**
+ * Fornecedor convidado para cotar ("Aguardando"). 08/12/2026: o "Aceita fornecimento parcial" da proposta nasce do
+ * padrão das Condições comerciais da ficha do fornecedor (o fornecedor ou o comprador ainda podem trocar).
+ */
+function invitedQuotation(provider: ProviderKey): DemoQuotation {
+  const acceptsPartial = demoSupplier(PROVIDERS[provider].uuid)?.data.commercial.accepts_partial ?? false;
+  return { provider, status: 1, total: 0, ...(acceptsPartial ? { acceptsPartial: true } : {}) };
+}
+
+/** O nome que a compra usa para um produto do cadastro, pelo uuid (o item gravado pela tela manda o uuid). */
+function purchaseNameOfProduct(uuid: string | null | undefined): string | undefined {
+  if (!uuid) return undefined;
+  return ALIAS_BY_UUID.get(uuid) ?? demoCatalogProduct(uuid)?.description;
+}
+
+/** O produto do item como a tela lê: o do cadastro, com o código na frente da descrição. */
+function itemProductRef(product: string | null | undefined): { uuid: string; code: string | null; description: string } | null {
+  const known = purchaseProduct(product);
+  return known ? { uuid: known.uuid, code: known.code, description: known.description } : null;
 }
 
 /** Onde nasce o custo da linha (regra `lineCostMode`): pelo produto; sem ele, pelo Tipo da operação. */
 function itemCostMode(operationUuid: string | null, product: string | null | undefined): LineCostMode {
-  const known = product ? DEMO_PRODUCTS[product] : undefined;
+  const known = purchaseProduct(product);
   return lineCostMode({
     generates_financial: demoOperationGeneratesFinancial(operationUuid),
     item_kind: demoOperationItemKind(operationUuid),
@@ -767,7 +867,7 @@ function itemApportionment(
       adjusted: { by: stored.by, at: stored.at },
     };
   }
-  const known = product ? DEMO_PRODUCTS[product] : undefined;
+  const known = purchaseProduct(product);
   // Onda F2 (02/12/2026; ESP-30, regra 5; ESP-33, aceite 5): com a flag fiscal, o rateio nasce pela regra comum
   // da C-18 — categoria da Operação → do produto; centro do produto (da fazenda); sem ele, o rateio padrão da
   // categoria na fazenda; sem ele, o centro padrão da fazenda.
@@ -1972,7 +2072,9 @@ function detail(o: DemoPurchase) {
     harvest: { uuid: 'demo-harvest-2627', description: 'Safra 26/27' },
     items: o.items.map((item, index) => ({
       uuid: itemUuidOf(o.n, index),
-      product: item.product ? { uuid: `demo-prod-${o.n}-${index}`, description: item.product } : null,
+      // 08/12/2026 (catálogo único): o produto do item é o do CADASTRO (uuid e descrição da ficha) — editar o
+      // produto a partir da Solicitação abre a ficha dele. Item fora do cadastro (texto livre) fica sem produto.
+      product: itemProductRef(item.product),
       description: item.description,
       brand: null,
       observation: null,
@@ -1996,7 +2098,7 @@ function detail(o: DemoPurchase) {
       // 08/12/2026 (perfil Simples, "Aceitar e cotar" por fornecedor): o fornecedor padrão do produto e o
       // tipo fiscal dele (para saber se a Operação da Solicitação aceita o item).
       default_provider: defaultProviderOf(item.product),
-      product_type: item.product ? DEMO_PRODUCTS[item.product]?.product_type ?? null : null,
+      product_type: purchaseProduct(item.product)?.product_type ?? null,
     })),
     // Entrega, pagamento e NFs são da Ordem (tela própria, 26/11).
     payment: null,
@@ -2192,7 +2294,8 @@ function readRequestForm(body: unknown) {
         const quantity = row.quantity ? Number(row.quantity) : null;
         // Sem produto cadastrado no simulador: o nome do item vai como "produto" (a aba de cotações não
         // pede o cadastro do produto antes de cotar), como na Cotação direta.
-        return { description, quantity, amount: Number(row.amount) || 0, product: description };
+        // 08/12/2026 (catálogo único): com o produto escolhido na tela, vale o do cadastro (`product_uuid`).
+        return { description, quantity, amount: Number(row.amount) || 0, product: purchaseNameOfProduct(row.product_uuid) ?? description };
       }),
   };
 }
@@ -2227,7 +2330,7 @@ const solicitationActions: MockRoute[] = [
   solicitationAction('add-provider', (o, body) => {
     const key = providerKeyOf(body.provider_uuid);
     if (!key || (o.quotations ?? []).some((q) => q.provider === key)) return;
-    o.quotations = [...(o.quotations ?? []), { provider: key, status: 1, total: 0 }];
+    o.quotations = [...(o.quotations ?? []), invitedQuotation(key)];
   }),
   // 08/12/2026: "Aceita fornecimento parcial" marcado pelo COMPRADOR na proposta (o fornecedor também responde
   // no link público): `{ quotation_uuid, accepts_partial }`. Só enquanto a Cotação não foi enviada à aprovação.
@@ -2267,7 +2370,7 @@ const solicitationActions: MockRoute[] = [
     const kept = (o.quotations ?? []).filter((q) => invited.includes(q.provider));
     const added = invited
       .filter((key) => !kept.some((q) => q.provider === key))
-      .map((provider): DemoQuotation => ({ provider, status: 1, total: 0 }));
+      .map(invitedQuotation);
     o.quotations = [...kept, ...added];
     if (simple) {
       // Cotação automática: cada fornecedor "responde" os itens do grupo dele ao preço do pedido.
@@ -2496,7 +2599,7 @@ function nextRoundOf(parent: DemoPurchase, indexes: number[], seq: number, user:
         justify: `Nova rodada de cotação da ${parent.code}: ${indexes.length} item(ns) sem cobertura.`,
       },
     ],
-    quotations: (parent.quotations ?? []).map((q): DemoQuotation => ({ provider: q.provider, status: 1, total: 0 })),
+    quotations: (parent.quotations ?? []).map((q) => invitedQuotation(q.provider)),
     profile: parent.profile,
     buyer: parent.buyer ?? parent.quote?.buyer,
     delivery: parent.delivery,
@@ -2901,6 +3004,63 @@ function purchaseOrderSummary(o: OrderedPurchase) {
     // Onda 5: total FINANCEIRO (a bonificação fica fora).
     total: financialTotal(lines),
     pending_lines: [6, 7].includes(status) ? pendingLines(lines) : 0,
+  };
+}
+
+/**
+ * 08/12/2026 (ficha do fornecedor, aba "Cotações e ordens"): as cotações em que o fornecedor foi convidado e as
+ * ordens dele, lidas dos mesmos pedidos de demonstração. "Venceu" = a proposta virou ordem (o pedido ou um filho
+ * dele é ordem deste fornecedor). Entrega no prazo = a primeira nota (ou conferência) até a previsão da ordem.
+ */
+export function demoSupplierPurchases(supplierUuid: string) {
+  const key = providerKeyOf(supplierUuid);
+  const ordered = PURCHASES.filter(hasOrder).filter((o) => o.order.provider === key);
+  const quotations = PURCHASES.filter((o) => !!key && (o.quotations ?? []).some((q) => q.provider === key)).map((o) => {
+    const q = (o.quotations ?? []).find((row) => row.provider === key) as DemoQuotation;
+    const answered = q.status === 3;
+    return {
+      uuid: uuidOf(o.n),
+      code: o.code,
+      description: o.description,
+      stage: o.stage,
+      date: (q.date ?? o.quote?.date ?? o.date).slice(0, 10),
+      answered,
+      total: answered ? round2(q.total - (q.discount ?? 0)) : null,
+      won: answered && !!o.quote && [o, ...childrenOf(o)].some((p) => hasOrder(p) && p.order.provider === key),
+    };
+  });
+  const orders = ordered.map((o) => {
+    const status = poStatus(o);
+    const arrived =
+      o.order.invoices?.map((nf) => nf.entered_at).sort()[0] ?? o.order.conferences?.map((c) => c.at).sort()[0] ?? null;
+    const concluded = status === 8 || status === 9;
+    return {
+      uuid: uuidOf(o.n),
+      code: o.code,
+      description: o.description,
+      status,
+      status_label: purchaseOrderStatusLabel(o),
+      date: o.order.date.slice(0, 10),
+      forecast: o.order.forecast ?? null,
+      total: financialTotal(poLines(o)),
+      open: [3, 6, 7].includes(status),
+      concluded,
+      on_time: concluded && o.order.forecast && arrived ? arrived.slice(0, 10) <= o.order.forecast.slice(0, 10) : null,
+    };
+  });
+  const byDate = <T extends { date: string }>(rows: T[]) => [...rows].sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    stats: {
+      invited: quotations.length,
+      answered: quotations.filter((q) => q.answered).length,
+      won: quotations.filter((q) => q.won).length,
+      open_orders: orders.filter((o) => o.open).length,
+      concluded_orders: orders.filter((o) => o.concluded).length,
+      on_time: orders.filter((o) => o.on_time === true).length,
+      deliveries: orders.filter((o) => o.on_time !== null).length,
+    },
+    quotations: byDate(quotations),
+    orders: byDate(orders),
   };
 }
 
@@ -3360,7 +3520,7 @@ export interface DemoEntryProvider {
 }
 
 export function demoEntryProviders(): DemoEntryProvider[] {
-  return Object.values(PROVIDERS).map((p) => ({ uuid: p.uuid, name: p.name, document: p.document }));
+  return activeProviders().map((p) => ({ uuid: p.uuid, name: p.name, document: p.document }));
 }
 
 /** Linha da Ordem como a nota de entrada lê (C-12 e C-17). */
@@ -3445,10 +3605,9 @@ export function demoEntryCatalogProduct(name: string | null | undefined): {
   warehouse: boolean;
   category_uuid: string | null;
 } | null {
-  const key = catalogProduct(name);
-  if (!key) return null;
-  const product = DEMO_PRODUCTS[key];
-  return { name: key, product_type: product.product_type, warehouse: product.warehouse, category_uuid: product.category };
+  const product = purchaseProduct(name);
+  if (!product || !product.product_type) return null;
+  return { name: product.name, product_type: product.product_type, warehouse: product.warehouse, category_uuid: product.category };
 }
 
 /**
@@ -3460,8 +3619,7 @@ export function demoEntryDefaultShares(
   product: string | null,
   farmUuid: string
 ): { category: { uuid: string; name: string } | null; cost_center: { uuid: string; name: string } | null; percent: number; origin: string | null }[] {
-  const key = catalogProduct(product);
-  const known = key ? DEMO_PRODUCTS[key] : undefined;
+  const known = purchaseProduct(product);
   const categoryRef = (uuid: string | null | undefined) => {
     const found = demoFinancialCategory(uuid);
     return found ? { ...found } : null;
@@ -3573,7 +3731,7 @@ const purchaseOrderRoutes: MockRoute[] = [
     pattern: /^\/prototype\/purchase-orders\/options$/,
     handler: () => ({
       body: {
-        providers: Object.values(PROVIDERS).map((p) => ({ uuid: p.uuid, name: p.name })),
+        providers: activeProviders().map((p) => ({ uuid: p.uuid, name: p.name })),
         farms: FARMS,
         // Leva 2 (02/12/2026): quem pode ser o "Conferido por" da conferência física.
         people: Object.values(DEMO_PEOPLE),
@@ -4472,7 +4630,7 @@ const quotationEntityRoutes: MockRoute[] = [
           amount: 0,
         })),
         movements: [{ status: 2, user: ME, at: now, elapsed: '', justify: 'Cotação direta, sem solicitação.' }],
-        quotations: providers.map((provider) => ({ provider, status: 1 as const, total: 0 })),
+        quotations: providers.map(invitedQuotation),
         // Onda 6 (02/12): a Cotação direta nasce no perfil do Fluxo de compra.
         profile: purchaseParameters.flow().profile,
         buyer: ME,
@@ -4701,6 +4859,17 @@ const requestPurchaseWriteRoutes: MockRoute[] = [
 ];
 
 export const purchaseOrderDemoRoutes: MockRoute[] = [
+  // Onda F1 da fila fiscal: o catálogo da busca de itens (Ordem, Cotação), com o tipo de produto fiscal. Desde
+  // 08/12/2026 mora aqui (era de `fiscalCatalogsDemo.ts`) e lê o cadastro de produtos. Só com `FISCAL_PROTOTYPE`.
+  ...(FISCAL_PROTOTYPE
+    ? [
+        {
+          method: 'get' as const,
+          pattern: /^\/prototype\/purchase-products$/,
+          handler: () => ({ body: demoPurchaseProducts() }),
+        },
+      ]
+    : []),
   ...purchaseOrderRoutes,
   // Cotação (Onda 4, 01/12; desde 02/12, a etapa Cotação do objeto único).
   ...quotationEntityRoutes,

@@ -26,11 +26,12 @@ function call(method: MockRequest['method'], path: string, params: Record<string
 
 beforeEach(() => resetProductFiscalDemo());
 
-describe('nenhuma aba visível vazia nos 38 produtos (regra do dono de 07/12/2026)', () => {
+describe('nenhuma aba visível vazia nos produtos de demonstração (regra do dono de 07/12/2026)', () => {
   it('toda aba que o tipo mostra tem ao menos um item', () => {
     const rows = call('get', '/prototype/products', { per_page: 100 }).body as ProductRow[];
     const options = call('get', '/prototype/product-record-options').body as ProductRecordOptions;
-    expect(rows).toHaveLength(38);
+    // 08/12/2026 (catálogo único com a compra): 38 + 15 produtos que só existiam no simulador de compras.
+    expect(rows).toHaveLength(53);
     const empty: string[] = [];
     for (const row of rows) {
       const { data } = call('get', `/prototype/products/${row.uuid}/record`).body as ProductRecordDetail;
