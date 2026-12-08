@@ -46,6 +46,10 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   simulador começa limpo. Motivo: embutido, ele aumentava a rolagem e confundia, por ser tela de parâmetro. Faixas de
   cotação e Aprovadores não têm simulador. O simulador usa o que está **salvo** (alteração ainda não salva na tela não
   entra). Só com `FISCAL_PROTOTYPE`.
+- **08/12/2026 — Resultado do simulador na caixa cinza (decisão do dono):** o resultado deixa o painel verde-escuro de
+  resumo e usa a mesma caixa cinza com cartões brancos do Fluxo e da Aprovação (`SettingsPanel` + `SettingsPanelCard`):
+  um cartão com a rota e o motivo, um com "Quem aprova" (faixa, aprovações necessárias e nomes) e um com o mínimo de
+  cotações e a data das alçadas em vigor.
 - **03/12/2026 — Onda F10 da fila fiscal (só com `FISCAL_PROTOTYPE`; ESP-24, T-17):**
   - **Simulador** ~~no Fluxo de compra, depois de "Quem aprova"~~ (substituída em 07/12/2026: botão "Simular
     aprovação" na barra de ações, regra acima): valor, data, tipo de operação e fazenda → se seria
@@ -543,3 +547,4 @@ Proposta (a tela de produção **não foi apagada**):
 | 07/12/2026 | — | Decisões do dono: faixas contíguas começando no centavo seguinte em todo rótulo de faixa (`bandStart` em `bandLabel` e no histórico do simulador) e campo "De (valor)" nas Faixas de cotação; faixas que se reorganizam pelo valor ao sair do campo e ao salvar, juntando limite repetido (`arrangeBands`, também no simulador), com o aviso "Faixas reorganizadas pelo valor."; testes das regras |
 | 07/12/2026 | — | Decisão do dono: o simulador sai do corpo do Fluxo de compra e vira o botão "Simular aprovação" na barra de ações das Alçadas e do Fluxo, abrindo no `SidePanel` do kit (`ApprovalSimulatorButton.tsx`, novo); mesmos campos e mesmo resultado, numa coluna só |
 | 08/12/2026 | — | Decisão do dono: o fluxo do Fluxo de compra é clicável (`RadioCardGroup`, novo; "Em uso"/"Selecionado"), sai a seção "Perfil do fluxo"; áreas do fluxo e da Aprovação em caixa cinza (`SettingsPanel`/`SettingsPanelCard`, novos; token `settingsPanelBG`); textos nos 3 idiomas + tipo |
+| 08/12/2026 | (branch `simulador-caixa-cinza`) | Decisão do dono: resultado do simulador de aprovação na caixa cinza com cartões brancos (`SettingsPanel` + `SettingsPanelCard`), no lugar do `SummaryPanel` verde-escuro (`ApprovalSimulatorSection.tsx`) |
