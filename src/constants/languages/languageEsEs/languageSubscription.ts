@@ -82,6 +82,7 @@ export const languageSubscription: ModuleSubscription = {
   nav: {
     next: 'Continuar →',
     back: 'Volver a plan y accesos',
+    toModules: 'Elegir módulos →',
   },
   summary: {
     title: 'Resumen de la configuración',
@@ -131,6 +132,7 @@ export const languageSubscription: ModuleSubscription = {
     accessesUnlimited: 'Accesos ilimitados en el plan',
     moduleAddon: 'Módulo adicional',
     includedModules: '{n} módulos incluidos en el {plan}',
+    planIncludesTitle: 'Lo que trae el {plan}',
   },
   messages: {
     moduleRequires:
@@ -244,6 +246,9 @@ export const languageSubscription: ModuleSubscription = {
       legalLoading: 'Cargando los términos…',
       legalError: 'No se pudieron cargar los términos de uso.',
       legalRetry: 'Reintentar',
+      passwordRules: { length: 'Al menos 8 caracteres', letter: 'Una letra', number: 'Un número' },
+      passwordRulesLabel: 'Reglas de la contraseña',
+      passwordRuleMet: 'cumplida',
       errors: {
         terms: 'Debe aceptar los términos y la política para continuar.',
         consent: 'Los términos fueron actualizados. Léalos y acéptelos de nuevo.',
@@ -297,6 +302,9 @@ export const languageSubscription: ModuleSubscription = {
       cityHint: 'Informe el código postal para identificar la ciudad.',
       cepNotFound: 'Código postal no encontrado. Revise el número.',
       cepLookup: 'Buscando el código postal…',
+      optional: 'opcional',
+      contactLine: 'Responsable de la cuenta: {name}',
+      contactChange: 'Otra persona responde por la cuenta',
       cepManual: 'No encontramos este CEP. Elija el estado y la ciudad.',
       state: 'Estado',
       cityPlaceholder: 'Escriba el nombre de la ciudad',

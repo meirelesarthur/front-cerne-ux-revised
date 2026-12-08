@@ -130,7 +130,7 @@ describe('StepContractor', () => {
       expect((fieldInput(/^Endereço/) as HTMLInputElement).value).toBe('Rodovia MT-010')
     );
     expect(lookupCep).toHaveBeenCalledWith('78000000');
-    expect((fieldInput(s.district) as HTMLInputElement).value).toBe('Centro');
+    expect((fieldInput(new RegExp(`^${s.district}`)) as HTMLInputElement).value).toBe('Centro');
     expect((fieldInput(/^Cidade/) as HTMLInputElement).value).toBe('Cuiabá — MT');
   });
 
@@ -272,18 +272,22 @@ describe('StepContractor', () => {
       fireEvent.blur(inputByName('cep'));
       await screen.findByText(s.cepManual);
       expect((fieldInput(/^Endereço/) as HTMLInputElement).value).toBe('');
-      expect((fieldInput(s.district) as HTMLInputElement).value).toBe('');
+      expect((fieldInput(new RegExp(`^${s.district}`)) as HTMLInputElement).value).toBe('');
     });
 
     it('rua digitada à mão antes do CEP fica', async () => {
       renderStep(vi.fn().mockResolvedValue(null));
       typeCommon();
       fireEvent.change(fieldInput(/^Endereço/), { target: { value: 'Rua Digitada' } });
-      fireEvent.change(fieldInput(s.district), { target: { value: 'Bairro Digitado' } });
+      fireEvent.change(fieldInput(new RegExp(`^${s.district}`)), {
+        target: { value: 'Bairro Digitado' },
+      });
       fireEvent.blur(inputByName('cep'));
       await screen.findByText(s.cepManual);
       expect((fieldInput(/^Endereço/) as HTMLInputElement).value).toBe('Rua Digitada');
-      expect((fieldInput(s.district) as HTMLInputElement).value).toBe('Bairro Digitado');
+      expect((fieldInput(new RegExp(`^${s.district}`)) as HTMLInputElement).value).toBe(
+        'Bairro Digitado'
+      );
     });
 
     it('rua do ViaCEP editada pelo usuário também fica', async () => {
@@ -424,7 +428,7 @@ describe('StepContractor', () => {
       fireEvent.blur(inputByName('cep'));
       await screen.findByText(s.cepManual);
       expect((fieldInput(/^Endereço/) as HTMLInputElement).value).toBe('');
-      expect((fieldInput(s.district) as HTMLInputElement).value).toBe('');
+      expect((fieldInput(new RegExp(`^${s.district}`)) as HTMLInputElement).value).toBe('');
     });
 
     it('B3-06: Estado e Cidade têm nome acessível e as opções mostram sigla e nome', async () => {
@@ -505,5 +509,39 @@ describe('StepContractor', () => {
   it('422 do servidor por campo aparece no campo', () => {
     renderStep(undefined, { 'contractor.document': 'Documento já cadastrado' });
     expect(screen.getByText('Documento já cadastrado')).toBeTruthy();
+  });
+});
+
+describe('StepContractor — menos digitação (08/12/2026)', () => {
+  it('pessoa física já vem com o nome da conta; CNPJ tira o nome não mexido e o CPF devolve', () => {
+    renderStep();
+    expect((fieldInput(/^Nome completo/) as HTMLInputElement).value).toBe('Maria Produtora');
+    fireEvent.change(inputByName('cpfCnpj'), { target: { value: '11222333000181' } });
+    expect((fieldInput(/^Razão social/) as HTMLInputElement).value).toBe('');
+    fireEvent.change(inputByName('cpfCnpj'), { target: { value: '52998224725' } });
+    expect((fieldInput(/^Nome completo/) as HTMLInputElement).value).toBe('Maria Produtora');
+  });
+
+  it('nome digitado não some ao trocar para CNPJ', () => {
+    renderStep();
+    fireEvent.change(fieldInput(/^Nome completo/), { target: { value: 'Fazenda Boa Vista' } });
+    fireEvent.change(inputByName('cpfCnpj'), { target: { value: '11222333000181' } });
+    expect((fieldInput(/^Razão social/) as HTMLInputElement).value).toBe('Fazenda Boa Vista');
+  });
+
+  it('responsável em uma linha; vira campo quando outra pessoa responde pela conta', () => {
+    renderStep();
+    const line = screen.getByTestId('contractor-contact-line');
+    expect(line.textContent).toContain('Responsável pela conta: Maria Produtora');
+    expect(screen.queryByLabelText(t.fields.contactName)).toBeNull();
+    fireEvent.click(screen.getByText(s.contactChange));
+    expect((fieldInput(t.fields.contactName) as HTMLInputElement).value).toBe('Maria Produtora');
+  });
+
+  it('opcionais dizem "(opcional)" no rótulo', () => {
+    renderStep();
+    expect(fieldInput(`${t.fields.phone} (${s.optional})`)).toBeTruthy();
+    expect(fieldInput(`${t.fields.complement} (${s.optional})`)).toBeTruthy();
+    expect(fieldInput(`${s.district} (${s.optional})`)).toBeTruthy();
   });
 });

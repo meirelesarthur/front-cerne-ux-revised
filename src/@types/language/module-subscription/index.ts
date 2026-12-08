@@ -78,6 +78,7 @@ export interface ModuleSubscription {
   nav: {
     next: string;
     back: string;
+    toModules: string;
   };
   summary: {
     title: string;
@@ -127,6 +128,7 @@ export interface ModuleSubscription {
     accessesUnlimited: string;
     moduleAddon: string;
     includedModules: string;
+    planIncludesTitle: string;
   };
   messages: {
     moduleRequires: string;
@@ -236,6 +238,9 @@ export interface ModuleSubscription {
       legalLoading: string;
       legalError: string;
       legalRetry: string;
+      passwordRules: { length: string; letter: string; number: string };
+      passwordRulesLabel: string;
+      passwordRuleMet: string;
       errors: {
         terms: string;
         consent: string;
@@ -283,6 +288,9 @@ export interface ModuleSubscription {
       cityHint: string;
       cepNotFound: string;
       cepLookup: string;
+      optional: string;
+      contactLine: string;
+      contactChange: string;
       cepManual: string;
       state: string;
       cityPlaceholder: string;

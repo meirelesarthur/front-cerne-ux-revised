@@ -97,7 +97,13 @@ describe('Resumo "O que você escolheu"', () => {
     expect(text).toContain('1.500 cabeças');
     expect(text).toContain('1.000 no plano + 5 blocos de 100');
     expect(text).toContain('10 acessos');
-    expect(text).toContain('10 módulos inclusos no Deluxe');
+    // detalhe do plano e o que vem nele, como no cartão (08/12/2026)
+    expect(text).toContain('Gerencial e custos · Assistente GIA');
+    expect(text).toContain('O que vem no Deluxe');
+    expect(text).toContain('Tudo do Pro, mais:');
+    expect(within(panel).getByTestId('summary-plan-includes').textContent).toContain(
+      'Conciliação bancária'
+    );
     // sem os grupos antigos de incluído/contratado/extras
     expect(text).not.toContain('Acessos contratados');
   });

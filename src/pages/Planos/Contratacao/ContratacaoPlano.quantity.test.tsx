@@ -533,7 +533,11 @@ describe('K-02 — o configurador abre com o pedido salvo', () => {
     expect(field(ACESSOS)!.value).toBe('12');
     expect(screen.getByRole('tab', { name: /Anual/ }).getAttribute('aria-selected')).toBe('true');
 
-    // "Continuar" sem mexer em nada devolve o mesmo pedido
+    // botão único (08/12/2026): no plano ele leva aos módulos (obrigatório antes da conta); lá o avulso continua
+    // marcado e só então "Continuar" devolve o mesmo pedido
+    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher módulos →' }));
+    expect((document.getElementById('module-ven') as HTMLInputElement | null)?.checked).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     const out = onContinue.mock.calls[0][0] as OnboardingOrder;
     expect(out).toMatchObject({
@@ -545,11 +549,6 @@ describe('K-02 — o configurador abre com o pedido salvo', () => {
     });
     expect(out.modules.map((m) => m.key)).toEqual(['ven']);
     expect(out.chargeNow).toBeGreaterThan(0);
-
-    // o módulo avulso continua marcado na etapa Módulos
-    // no Criar conta as sub-etapas são um seletor compacto (sem a faixa de 72px)
-    fireEvent.click(screen.getByRole('tab', { name: /2. Módulos/ }));
-    expect((document.getElementById('module-ven') as HTMLInputElement | null)?.checked).toBe(true);
   });
 
   it('mista com cabeças e hectares', async () => {
@@ -690,10 +689,11 @@ describe('K-08 — confirmação em linha acima da régua (D-111-02)', () => {
     const box = screen.getByTestId('above-scale-confirm');
     expect(box.textContent).toContain('200.000 cab está bem acima do comum. Confirma?');
     expect(document.body.textContent ?? '').not.toMatch(/equipe comercial/i);
-    expect(screen.queryByRole('button', { name: 'Continuar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Escolher módulos →' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sim, a quantidade está certa' }));
     expect(screen.queryByTestId('above-scale-confirm')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher módulos →' }));
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     expect(ob.onContinue).toHaveBeenCalledTimes(1);
   });
@@ -713,7 +713,7 @@ describe('K-08 — confirmação em linha acima da régua (D-111-02)', () => {
     await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '20000' } });
     expect(screen.queryByTestId('above-scale-confirm')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Escolher módulos →' })).toBeTruthy();
     fireEvent.change(field(CAB)!, { target: { value: '20001' } });
     fireEvent.blur(field(CAB)!); // arredonda ao bloco (20.100)
     expect(screen.getByTestId('above-scale-confirm')).toBeTruthy();

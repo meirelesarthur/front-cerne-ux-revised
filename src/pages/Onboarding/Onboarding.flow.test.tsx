@@ -1055,7 +1055,7 @@ describe('Onboarding — K-05 resumo do pagamento', () => {
   it('mostra base, extras (N × preço), módulo avulso e fecha com o total', async () => {
     renderPage();
     await goToContractor();
-    const panel = screen.getByText(t.summary.title).closest('div')!.parentElement!;
+    const panel = screen.getByRole('complementary', { name: t.summary.title });
     const text = panel.textContent ?? '';
     expect(text).toContain(lang.subscription.summary.choices); // um bloco "O que você escolheu"
     expect(text).toContain('Plano Deluxe');
@@ -1085,7 +1085,7 @@ describe('Onboarding — K-05 resumo do pagamento', () => {
     } as OnboardingOrder;
     renderPage();
     await goToContractor();
-    const text = screen.getByText(t.summary.title).closest('div')!.parentElement!.textContent ?? '';
+    const text = screen.getByRole('complementary', { name: t.summary.title }).textContent ?? '';
     expect(text).toContain(`5 acessos${lang.subscription.summary.withinPlan}`);
     expect(text).not.toContain('Fiscal');
     expect(text).toContain(t.summary.annualMonthlySum);

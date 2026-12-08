@@ -983,9 +983,12 @@ export function Configurator({
         </Flex>
       </FieldRow>
 
-      <Box pt={5}>
-        <Button title={text.nav.next} onClick={() => setStep('modules')} w="full" />
-      </Box>
+      {/* Criar conta (08/12/2026): um botão só, o do resumo à direita, que leva aos módulos e depois à conta. */}
+      {!onboarding && (
+        <Box pt={5}>
+          <Button title={text.nav.next} onClick={() => setStep('modules')} w="full" />
+        </Box>
+      )}
     </>
   );
 
@@ -1227,10 +1230,20 @@ export function Configurator({
     needsAboveConfirm && (onboarding || canSubmit) ? (
       aboveConfirmation
     ) : onboarding ? (
-      <Button
-        title={onboarding.continueLabel}
-        onClick={() => onboarding.onContinue(buildOrder())}
-      />
+      // Botão único do Criar conta: na sub-etapa Plano leva aos módulos; nos módulos, segue para a conta.
+      step === 'plan' ? (
+        <Button
+          title={text.nav.toModules}
+          onClick={() => setStep('modules')}
+          data-testid="onboarding-primary"
+        />
+      ) : (
+        <Button
+          title={onboarding.continueLabel}
+          onClick={() => onboarding.onContinue(buildOrder())}
+          data-testid="onboarding-primary"
+        />
+      )
     ) : change ? (
       !canSubmit ? (
         <SummaryNote>{text.api.noPermission}</SummaryNote>
@@ -1282,6 +1295,11 @@ export function Configurator({
             .filter((m) => !HIDDEN_MODULES.has(m.key))
             .map((m) => m.name),
           words: { cab: catalog.sizeUnits.cab.word, ha: catalog.sizeUnits.ha.word },
+          planDetail: `${tagline[selection.plan]} · ${text.summary.ai} ${fill(text.summary.aiValue, { n: giaWindow })}`,
+          planIncludes: {
+            label: highlightLabel(selection.plan),
+            items: highlightItems(selection.plan),
+          },
         }}
       />
       <SummaryTotal
@@ -1419,26 +1437,13 @@ export function Configurator({
             </Flex>
           )}
           <Box flex="1" minH={0} px={{ base: 4, md: 7 }} py={5} overflowY="auto">
-            {/* Criar conta (08/12/2026): as etapas do cadastro já estão no topo da página; aqui as duas sub-etapas do
-                plano viram um seletor compacto dentro do conteúdo, no lugar da faixa de 72px. */}
-            {onboarding && view === 'simulate' && !result && (
-              <Flex mb={4} data-testid="config-substeps">
-                <SegmentedControl<StepKey>
-                  value={step}
-                  onChange={setStep}
-                  ariaLabel={text.steps.label}
-                  options={[
-                    { key: 'plan', label: `1. ${text.steps.plan}` },
-                    { key: 'modules', label: `2. ${text.steps.modules}` },
-                  ]}
-                />
-              </Flex>
-            )}
+            {/* Criar conta (08/12/2026, dono): sem seletor de sub-etapas. O botão único do resumo leva do plano aos
+                módulos e só dali à conta, para a pessoa sempre ver os módulos antes de contratar. */}
             {leftContent}
           </Box>
         </Flex>
         {view === 'simulate' && (
-          <Box overflowY="auto" minH={0}>
+          <Box overflowY="auto" minH={0} h="full" bg="summaryBg">
             {summary}
           </Box>
         )}

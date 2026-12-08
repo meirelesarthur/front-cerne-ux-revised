@@ -1,6 +1,8 @@
 // src/pages/Onboarding/steps/StepAccount.tsx
 // Passo 2: credenciais do acesso + aceite de termos/política (versões vigentes do `legal`) e
 // marketing (separado, desmarcado). A senha vive só em memória (nunca vai ao rascunho).
+// 08/12/2026: uma senha só, com mostrar/ocultar e as regras conferidas enquanto se digita (`PasswordChecklist`);
+// sem o campo "Confirmar senha". O contrato da API não muda: `passwordConfirmation` vai igual à senha.
 
 import { useEffect, useRef, useState } from 'react';
 
@@ -9,6 +11,7 @@ import { Box, Link, Text } from '@chakra-ui/react';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Form/Input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { PasswordChecklist } from '@/components/ui/PasswordChecklist';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -82,21 +85,15 @@ export function StepAccount({
     if (k === 'name' || k === 'email') onDraftChange?.({ name: next.name, email: next.email });
   };
 
+  const rules = {
+    length: form.password.length >= 8 && form.password.length <= 72,
+    letter: /[A-Za-z]/.test(form.password),
+    number: /\d/.test(form.password),
+  };
   const errors = {
     name: form.name.trim() ? '' : base.errors.required,
     email: !form.email.trim() ? base.errors.required : isEmail(form.email) ? '' : base.errors.email,
-    password:
-      form.password.length >= 8 &&
-      form.password.length <= 72 &&
-      /[A-Za-z]/.test(form.password) &&
-      /\d/.test(form.password)
-        ? ''
-        : base.errors.passwordShort,
-    passwordConfirmation: !form.passwordConfirmation
-      ? base.errors.passwordConfirmRequired
-      : form.passwordConfirmation === form.password
-        ? ''
-        : base.errors.passwordMismatch,
+    password: rules.length && rules.letter && rules.number ? '' : base.errors.passwordShort,
     terms: accepted && legal.data ? '' : t.errors.terms,
     captcha: !captchaOn || captchaToken ? '' : t.errors.captcha,
   };
@@ -121,7 +118,10 @@ export function StepAccount({
         e.preventDefault();
         setSubmitted(true);
         if (valid)
-          onSubmit(form, { marketing, ...(captchaOn && captchaToken ? { captchaToken } : {}) });
+          onSubmit(
+            { ...form, passwordConfirmation: form.password },
+            { marketing, ...(captchaOn && captchaToken ? { captchaToken } : {}) }
+          );
         else setFocusTick((n) => n + 1);
       }}
       style={FORM_STYLE}
@@ -145,25 +145,28 @@ export function StepAccount({
         error={show('email') || server('account.email')}
         autoComplete="email"
       />
-      <Input
-        label={base.password}
-        isRequired
-        type="password"
-        value={form.password}
-        onChange={(e) => set('password', e.target.value)}
-        error={show('password') || server('account.password')}
-        helperText={base.passwordHint}
-        autoComplete="new-password"
-      />
-      <Input
-        label={base.passwordConfirm}
-        isRequired
-        type="password"
-        value={form.passwordConfirmation}
-        onChange={(e) => set('passwordConfirmation', e.target.value)}
-        error={show('passwordConfirmation') || server('account.passwordConfirmation')}
-        autoComplete="new-password"
-      />
+      <Box>
+        <Input
+          label={base.password}
+          isRequired
+          type="password"
+          value={form.password}
+          onChange={(e) => set('password', e.target.value)}
+          error={
+            show('password') || server('account.password') || server('account.passwordConfirmation')
+          }
+          autoComplete="new-password"
+        />
+        <PasswordChecklist
+          ariaLabel={t.passwordRulesLabel}
+          metLabel={t.passwordRuleMet}
+          rules={[
+            { key: 'length', label: t.passwordRules.length, met: rules.length },
+            { key: 'letter', label: t.passwordRules.letter, met: rules.letter },
+            { key: 'number', label: t.passwordRules.number, met: rules.number },
+          ]}
+        />
+      </Box>
 
       <Box>
         {legal.isLoading && (
