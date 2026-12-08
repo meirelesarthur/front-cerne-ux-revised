@@ -43,31 +43,32 @@ export function RecordHeader({ eyebrow, title, status, items, aside, actions, ch
       borderColor="semanticNeutral.200"
       data-testid="record-header"
     >
-      <Flex align="flex-start" justify="space-between" gap={4} wrap="wrap">
-        <Stack gap={1} minW={0} flex="1 1 16rem">
-          {eyebrow && (
-            <Text fontSize="sm" color="fg.muted" fontVariantNumeric="tabular-nums">
-              {eyebrow}
-            </Text>
-          )}
-          <Flex align="center" gap={3} wrap="wrap">
-            <Text as="h2" fontSize="xl" fontWeight="bold" color="strongText" lineClamp="1">
-              {title}
-            </Text>
-            {status}
-          </Flex>
-        </Stack>
-        {actions && (
-          <Flex align="center" gap={2} wrap="wrap" flexShrink={0}>
-            {actions}
-          </Flex>
-        )}
-      </Flex>
-
-      <Flex align="flex-start" justify="space-between" gap={6} wrap="wrap" mt={3} mb={3}>
-        <Flex gap={6} rowGap={3} wrap="wrap" minW={0}>
+      {/* Uma linha só (decisão do dono, 08/12/2026): código e nome, depois o resumo (grupo, tipo, unidade…)
+          separado por divisórias, e à direita o `aside` e as ações. Em tela estreita, quebra em linhas. */}
+      <Flex align="center" justify="space-between" gap={6} rowGap={3} wrap="wrap" mb={3}>
+        <Flex align="center" gap={5} rowGap={3} wrap="wrap" minW={0}>
+          <Stack gap={0} minW={0}>
+            {eyebrow && (
+              <Text fontSize="xs" color="fg.muted" fontVariantNumeric="tabular-nums">
+                {eyebrow}
+              </Text>
+            )}
+            <Flex align="center" gap={3} wrap="wrap">
+              <Text as="h2" fontSize="xl" fontWeight="bold" color="strongText" lineClamp="1">
+                {title}
+              </Text>
+              {status}
+            </Flex>
+          </Stack>
           {items.map((item) => (
-            <Stack key={item.key} gap={0} minW={0}>
+            <Stack
+              key={item.key}
+              gap={0}
+              minW={0}
+              pl={5}
+              borderLeftWidth="1px"
+              borderColor="semanticNeutral.200"
+            >
               <Text fontSize="xs" color="fg.muted">
                 {item.label}
               </Text>
@@ -77,9 +78,14 @@ export function RecordHeader({ eyebrow, title, status, items, aside, actions, ch
             </Stack>
           ))}
         </Flex>
-        {aside && (
-          <Flex align="flex-start" gap={6} flexShrink={0}>
+        {(aside || actions) && (
+          <Flex align="center" gap={6} rowGap={3} wrap="wrap" flexShrink={0} ml="auto" justify="flex-end">
             {aside}
+            {actions && (
+              <Flex align="center" gap={2} wrap="wrap">
+                {actions}
+              </Flex>
+            )}
           </Flex>
         )}
       </Flex>
