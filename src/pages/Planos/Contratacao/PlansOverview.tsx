@@ -16,10 +16,11 @@ import { SimpleTable, type SimpleTableRow } from '@/components/ui/SimpleTable';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
+import { PlanModuleMatrix } from './PlanModuleMatrix';
 import { addonStepTable, formatBRL, RANK } from './pricing';
 import { fill, n0 } from './text';
 
-import type { CatalogModule, MeasureUnit, PlanTier, QuantityCatalog } from './catalog';
+import type { MeasureUnit, PlanTier, QuantityCatalog } from './catalog';
 import type { AnyCatalogState } from './catalog-adapter';
 
 interface PlansOverviewProps {
@@ -66,106 +67,10 @@ export function PlansOverview({ catalogState, tagline }: PlansOverviewProps) {
         return [fill(ov.addonLine, { plan: t, a: Math.min(...set), b: Math.max(...set) })];
       });
 
-  const dot = (
-    <Box
-      as="span"
-      display="inline-block"
-      boxSize="12px"
-      borderRadius="full"
-      bg="green.600"
-      aria-label={ov.legendIncluded}
-    />
-  );
-  const ring = (
-    <Box
-      as="span"
-      display="inline-block"
-      boxSize="12px"
-      borderRadius="full"
-      borderWidth="2px"
-      borderColor="addonText"
-      aria-label={ov.legendAddon}
-    />
-  );
   const na = (
     <Text as="span" color="fg.muted" aria-label={ov.legendNa}>
       —
     </Text>
-  );
-  const matrixCell = (tier: PlanTier, m: CatalogModule) =>
-    RANK[tier] >= RANK[m.includedIn] ? dot : m.price === null ? na : ring;
-
-  const matrixRows: SimpleTableRow[] = [
-    { key: 'g-base', kind: 'group', label: ov.groupBase },
-    { key: 'base-fin', cells: { module: ov.baseFinance, Pro: dot, Deluxe: dot, Enterprise: dot } },
-    { key: 'base-rep', cells: { module: ov.baseReports, Pro: dot, Deluxe: dot, Enterprise: dot } },
-  ];
-  let lastGroup = '';
-  catalog.modules.forEach((m) => {
-    const g =
-      m.includedIn === 'Deluxe'
-        ? ov.groupDeluxe
-        : m.includedIn === 'Enterprise'
-          ? ov.groupEnterprise
-          : text.modules.groupAny;
-    if (g !== lastGroup) {
-      matrixRows.push({ key: `g-${g}`, kind: 'group', label: g });
-      lastGroup = g;
-    }
-    matrixRows.push({
-      key: m.key,
-      cells: {
-        module: (
-          <Flex wrap="wrap" gap="4px 10px" align="center">
-            <span>{m.name}</span>
-            {m.price !== null && (
-              <Box
-                as="span"
-                px="7px"
-                py="2px"
-                borderRadius="full"
-                bg="addonSoftBG"
-                color="addonText"
-                fontSize="xs"
-                fontWeight="semibold"
-              >
-                {fill(ov.addonPrice, { n: m.price })}
-              </Box>
-            )}
-          </Flex>
-        ),
-        Pro: matrixCell('Pro', m),
-        Deluxe: matrixCell('Deluxe', m),
-        Enterprise: matrixCell('Enterprise', m),
-      },
-    });
-  });
-  matrixRows.push(
-    { key: 'g-seats', kind: 'group', label: ov.groupSeats },
-    {
-      key: 'seats',
-      cells: {
-        module: ov.rowSeats,
-        ...Object.fromEntries(
-          catalog.tiers.map((t) => [
-            t,
-            catalog.seatsIncluded[t] === Infinity ? ov.unlimitedShort : catalog.seatsIncluded[t],
-          ])
-        ),
-      },
-    },
-    {
-      key: 'extra',
-      cells: {
-        module: ov.rowExtra,
-        ...Object.fromEntries(
-          catalog.tiers.map((t) => [
-            t,
-            catalog.extraSeatPrice[t] ? `+${catalog.extraSeatPrice[t]}` : na,
-          ])
-        ),
-      },
-    }
   );
 
   // Modelo `quantity`: tabela de preço por plano (colunas = planos). Valores sempre do catálogo.
@@ -446,30 +351,7 @@ export function PlansOverview({ catalogState, tagline }: PlansOverviewProps) {
         </Box>
       )}
 
-      <Box>
-        <Text fontSize="lg" fontWeight="semibold" mb={2}>
-          {ov.matrixTitle}
-        </Text>
-        <Flex wrap="wrap" gap="6px 20px" fontSize="sm" color="fg.muted" mb={2}>
-          <Flex align="center" gap="7px">
-            {dot}
-            {ov.legendIncluded}
-          </Flex>
-          <Flex align="center" gap="7px">
-            {ring}
-            {ov.legendAddon}
-          </Flex>
-          <Flex align="center" gap="7px">
-            {na}
-            {ov.legendNa}
-          </Flex>
-        </Flex>
-        <SimpleTable
-          ariaLabel={ov.matrixTitle}
-          columns={[{ key: 'module', header: ov.colModule }, ...catalog.tiers.map(planCol)]}
-          rows={matrixRows}
-        />
-      </Box>
+      <PlanModuleMatrix catalog={qtyCatalog} />
     </Flex>
   );
 }

@@ -38,7 +38,9 @@ import { PlanOptionCard } from '@/components/ui/PlanOptionCard';
 import { QuantityField } from '@/components/ui/QuantityField';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SidePanel } from '@/components/ui/SidePanel';
 import { StepIndicator } from '@/components/ui/StepIndicator';
+import { UpgradeHint } from '@/components/ui/UpgradeHint';
 import {
   CONFIGURATOR_HEADER_HEIGHT,
   SummaryGroup,
@@ -60,7 +62,9 @@ import type {
 } from '@/@types/v2/Subscription';
 
 import { selectionFromSubscription, toQuoteBody, type AnyCatalogState } from './catalog-adapter';
+import { groupByArea, RECOMMENDED_BY_ACTIVITY, servesActivity } from './moduleAreas';
 import { orderFromSelection, selectionFromOrder } from './order';
+import { PlanModuleMatrix } from './PlanModuleMatrix';
 import { PlansOverview } from './PlansOverview';
 import {
   addonStepTable,
@@ -294,6 +298,9 @@ export function Configurator({
   } | null>(null);
   const [rejectedModules, setRejectedModules] = useState<ReadonlySet<string>>(new Set());
   const [result, setResult] = useState<SubscriptionRequestCreated | null>(null);
+  // Painel "Comparar planos" (matriz módulo a módulo) e módulos de outras atividades (recolhidos por padrão).
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [showOtherActivities, setShowOtherActivities] = useState(false);
 
   const tagline: Record<PlanTier, string> = {
     Pro: text.plan.taglinePro,
@@ -834,6 +841,18 @@ export function Configurator({
     return Math.round((q.base + q.addonsTotal) * 100) / 100;
   };
 
+  // O que cada plano traz, no próprio cartão ("Tudo do Pro, mais:"). Vem do catálogo (`planHighlights`, da API);
+  // o que é igual em todos os planos (ex.: a GIA) sai do cartão, porque não ajuda a escolher.
+  const highlightItems = (tier: PlanTier) => {
+    const common = (item: string) =>
+      catalog.tiers.every((t) => catalogState.planHighlights[t]?.items.includes(item));
+    return (catalogState.planHighlights[tier]?.items ?? []).filter((item) => !common(item));
+  };
+  const highlightLabel = (tier: PlanTier) => {
+    const inherits = catalogState.planHighlights[tier]?.inherits;
+    return inherits ? fill(text.plan.listInherits, { plan: inherits }) : text.plan.listBase;
+  };
+
   const planStep = (
     <>
       <FieldRow
@@ -875,9 +894,21 @@ export function Configurator({
               selected={selection.plan === tier}
               onSelect={() => choosePlan(tier)}
               badge={current?.selection.plan === tier ? text.plan.current : undefined}
+              listLabel={highlightLabel(tier)}
+              items={highlightItems(tier)}
+              moreLabel={text.plan.moreItems}
             />
           ))}
         </Grid>
+        <Flex justify="flex-start" mt="10px">
+          <Button
+            title={text.plan.compare}
+            variant="outline"
+            size="sm"
+            onClick={() => setCompareOpen(true)}
+            data-testid="plan-compare-open"
+          />
+        </Flex>
       </FieldRow>
 
       <FieldRow icon="users" title={text.accesses.title} hint={text.accesses.hint}>
@@ -962,22 +993,105 @@ export function Configurator({
   );
 
   // ---- Etapa 2: módulos e GB Consult ----
-  const groupLabel = (includedIn: string) =>
-    includedIn === 'Deluxe'
-      ? text.modules.groupDeluxe
-      : includedIn === 'Enterprise'
-        ? text.modules.groupEnterprise
-        : text.modules.groupAny;
+  // Organização (08/12/2026): por ÁREA, com a atividade da fazenda (etapa 1) decidindo a ordem. Primeiro até 3
+  // "Mais usados" da atividade; depois as áreas que servem a ela; os módulos de outras atividades ficam
+  // recolhidos (nunca escondidos se estiverem marcados). Onde o módulo já vem incluso aparece na própria linha.
+  const visibleModules = catalog.modules.filter((m) => !HIDDEN_MODULES.has(m.key));
+  const recommendedModules = RECOMMENDED_BY_ACTIVITY[selection.unit]
+    .map((key) => visibleModules.find((m) => m.key === key))
+    .filter((m): m is (typeof visibleModules)[number] => !!m);
+  const recommendedKeys = new Set(recommendedModules.map((m) => m.key));
+  const restModules = visibleModules.filter((m) => !recommendedKeys.has(m.key));
+  const relevantGroups = groupByArea(restModules.filter((m) => servesActivity(m.key, selection.unit)));
+  const otherModules = restModules.filter((m) => !servesActivity(m.key, selection.unit));
+  const showOthers =
+    showOtherActivities || otherModules.some((m) => selection.modules.has(m.key));
 
-  const moduleGroups = catalog.modules
-    .filter((m) => !HIDDEN_MODULES.has(m.key))
-    .reduce<{ label: string; items: typeof catalog.modules }[]>((acc, m) => {
-      const label = groupLabel(m.includedIn);
-      const last = acc[acc.length - 1];
-      if (last && last.label === label) last.items.push(m);
-      else acc.push({ label, items: [m] });
-      return acc;
-    }, []);
+  // Troca que vale a pena: com avulsos pagos que o plano de cima já inclui, compara na hora o que a pessoa paga
+  // com o plano de cima e oferece a troca num clique (um aviso só).
+  const nextTier = catalog.tiers.find((t) => RANK[t] === RANK[selection.plan] + 1);
+  const nextQuote = nextTier ? quotes.find((q) => q.tier === nextTier && q.valid) : undefined;
+  const addonsNextIncludes = nextTier
+    ? currentQuote.addedModules.filter(
+        (m) => m.price !== null && m.includedIn !== 'Nenhum' && RANK[m.includedIn] <= RANK[nextTier]
+      )
+    : [];
+  const upgradeHint = (() => {
+    if (!nextTier || !nextQuote || addonsNextIncludes.length === 0) return null;
+    const gained = visibleModules.filter(
+      (m) =>
+        m.includedIn !== 'Nenhum' &&
+        RANK[m.includedIn] > RANK[selection.plan] &&
+        RANK[m.includedIn] <= RANK[nextTier]
+    ).length;
+    const diff = nextQuote.month - currentQuote.month;
+    const addonsTotal = currentQuote.addedModules.reduce((sum, m) => sum + (m.price ?? 0), 0);
+    return diff <= 0
+      ? {
+          tone: 'saving' as const,
+          message: fill(text.modules.upgradeSaving, {
+            plan: nextTier,
+            v: formatBRL(Math.abs(diff)),
+            n: gained,
+          }),
+        }
+      : {
+          tone: 'offer' as const,
+          message: fill(text.modules.upgradeOffer, {
+            plan: nextTier,
+            a: formatBRL(addonsTotal),
+            v: formatBRL(diff),
+            n: Math.max(gained - addonsNextIncludes.length, 0),
+          }),
+        };
+  })();
+
+  const groupTitle = (label: string) => (
+    <Text
+      fontSize="sm"
+      fontWeight="semibold"
+      color="fg.muted"
+      textTransform="uppercase"
+      letterSpacing="0.05em"
+      mt="10px"
+      mb="6px"
+    >
+      {label}
+    </Text>
+  );
+
+  const moduleRow = (m: (typeof visibleModules)[number]) => {
+    const included = isIncluded(selection.plan, m);
+    // o módulo que puxou o plano pode ser desmarcado (volta ao plano anterior)
+    const undoable = planUndo?.key === m.key && included;
+    const rejected = rejectedModules.has(m.key);
+    return (
+      <CheckOptionRow
+        key={m.key}
+        id={`module-${m.key}`}
+        label={m.name}
+        description={m.description}
+        icon={MODULE_ICON[m.key]}
+        checked={included || selection.modules.has(m.key)}
+        locked={included && !undoable}
+        note={
+          !included && m.price !== null && m.includedIn !== 'Nenhum'
+            ? fill(text.modules.includedIn, { plan: m.includedIn })
+            : undefined
+        }
+        trailing={
+          rejected
+            ? text.api.moduleNotAvailableBadge
+            : included
+              ? text.modules.included
+              : m.price === null
+                ? fill(text.modules.onlyFrom, { plan: m.includedIn })
+                : `+ ${formatBRL(m.price)}`
+        }
+        onChange={(checked) => onToggleModule(m.key, checked)}
+      />
+    );
+  };
 
   const modulesStep = (
     <>
@@ -989,51 +1103,64 @@ export function Configurator({
           {text.modules.hint}
         </Text>
       </Box>
+      {upgradeHint && nextTier && (
+        <Box pt={3}>
+          <UpgradeHint
+            tone={upgradeHint.tone}
+            message={upgradeHint.message}
+            actionLabel={fill(text.modules.upgradeAction, { plan: nextTier })}
+            onAction={() => choosePlan(nextTier)}
+          />
+        </Box>
+      )}
       <Flex direction="column" gap="6px" pt={3}>
-        {moduleGroups.map((group) => (
-          <Box key={group.label}>
-            <Text
-              fontSize="sm"
-              fontWeight="semibold"
-              color="fg.muted"
-              textTransform="uppercase"
-              letterSpacing="0.05em"
-              mt="10px"
-              mb="6px"
-            >
-              {group.label}
-            </Text>
+        {recommendedModules.length > 0 && (
+          <Box data-testid="modules-recommended">
+            {groupTitle(
+              fill(text.modules.recommended, { activity: text.modules.activity[selection.unit] })
+            )}
             <Flex direction="column" gap="6px">
-              {group.items.map((m) => {
-                const included = isIncluded(selection.plan, m);
-                // o módulo que puxou o plano pode ser desmarcado (volta ao plano anterior)
-                const undoable = planUndo?.key === m.key && included;
-                const rejected = rejectedModules.has(m.key);
-                return (
-                  <CheckOptionRow
-                    key={m.key}
-                    id={`module-${m.key}`}
-                    label={m.name}
-                    description={m.description}
-                    icon={MODULE_ICON[m.key]}
-                    checked={included || selection.modules.has(m.key)}
-                    locked={included && !undoable}
-                    trailing={
-                      rejected
-                        ? text.api.moduleNotAvailableBadge
-                        : included
-                          ? text.modules.included
-                          : m.price === null
-                            ? fill(text.modules.onlyFrom, { plan: m.includedIn })
-                            : `+ ${formatBRL(m.price)}`
-                    }
-                    onChange={(checked) => onToggleModule(m.key, checked)}
-                  />
-                );
-              })}
+              {recommendedModules.map(moduleRow)}
+            </Flex>
+          </Box>
+        )}
+        {relevantGroups.map((group) => (
+          <Box key={group.area} data-testid={`modules-area-${group.area}`}>
+            {groupTitle(text.modules.areas[group.area])}
+            <Flex direction="column" gap="6px">
+              {group.items.map(moduleRow)}
             </Flex>
           </Box>
         ))}
+        {otherModules.length > 0 && (
+          <Box pt="6px">
+            {!showOtherActivities && showOthers ? null : (
+              <Button
+                title={
+                  showOtherActivities
+                    ? text.modules.hideOtherActivities
+                    : fill(text.modules.otherActivities, { n: otherModules.length })
+                }
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowOtherActivities((v) => !v)}
+                data-testid="modules-other-toggle"
+              />
+            )}
+            {showOthers && (
+              <Box data-testid="modules-other">
+                {groupByArea(otherModules).map((group) => (
+                  <Box key={group.area}>
+                    {groupTitle(text.modules.areas[group.area])}
+                    <Flex direction="column" gap="6px">
+                      {group.items.map(moduleRow)}
+                    </Flex>
+                  </Box>
+                ))}
+              </Box>
+            )}
+          </Box>
+        )}
       </Flex>
 
       <Flex justify="flex-start" pt={5}>
@@ -1250,7 +1377,8 @@ export function Configurator({
         </SummaryNote>
       )}
 
-      {(note || suggestion) && (
+      {/* Na etapa de módulos, o aviso de troca fica junto da lista (`UpgradeHint`): aqui não repete. */}
+      {(note || (suggestion && !(step === 'modules' && upgradeHint))) && (
         <Box
           borderLeftWidth="3px"
           borderLeftColor="summaryAccent"
@@ -1354,6 +1482,22 @@ export function Configurator({
           </Box>
         )}
       </Grid>
+
+      {/* Comparar planos: matriz módulo a módulo, com o cabeçalho dos planos fixo ao rolar. */}
+      <SidePanel
+        isOpen={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        title={text.plan.compareTitle}
+        subtitle={text.plan.compareSubtitle}
+        size="lg"
+      >
+        <PlanModuleMatrix
+          catalog={catalog}
+          hiddenKeys={HIDDEN_MODULES}
+          showTitle={false}
+          stickyHeader
+        />
+      </SidePanel>
 
       {/* Confirmação do envio (valor conferido no servidor). */}
       <DeleteConfirmDialog

@@ -22,6 +22,12 @@ export interface ModuleSubscription {
     taglineEnterprise: string;
     accessesUnlimited: string;
     hintQuantity: string;
+    listBase: string;
+    listInherits: string;
+    moreItems: string;
+    compare: string;
+    compareTitle: string;
+    compareSubtitle: string;
   };
   billing: {
     title: string;
@@ -49,6 +55,25 @@ export interface ModuleSubscription {
     groupAny: string;
     included: string;
     onlyFrom: string;
+    areas: {
+      management: string;
+      livestock: string;
+      crops: string;
+      operation: string;
+      other: string;
+    };
+    activity: {
+      cab: string;
+      ha: string;
+      mix: string;
+    };
+    recommended: string;
+    otherActivities: string;
+    hideOtherActivities: string;
+    includedIn: string;
+    upgradeSaving: string;
+    upgradeOffer: string;
+    upgradeAction: string;
   };
   nav: {
     next: string;
