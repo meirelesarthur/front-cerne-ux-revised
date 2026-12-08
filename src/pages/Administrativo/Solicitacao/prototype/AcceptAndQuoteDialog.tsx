@@ -14,6 +14,8 @@
 // produto; com um fornecedor e poucos itens continua este diálogo pequeno, e a partir
 // de 8 itens ou de 2 grupos de fornecedor abre o painel `AcceptBySupplierPanel`
 // (a escolha fica em `PrototypeOrderActions`, pela regra `acceptLayout`).
+// Decisão do dono (08/12/2026): antes de aceitar, a pergunta "Tem certeza que deseja…?" (confirmação simples do
+// kit, `ProportionalConfirmDialog`), com o código, a quantidade de fornecedores ou, no Simples, o fornecedor.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -29,6 +31,7 @@ import { Select } from '@/components/Form/Select';
 import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Checkbox } from '@/components/ui/checkbox';
 import { HintIcon } from '@/components/ui/HintIcon';
+import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -37,10 +40,16 @@ import { queryKey } from '@/constants/query-key';
 
 import { listRequestQuotationsByPurchase } from '@/services/v2/RequestQuotations/request-quotation-service';
 
-import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+import {
+  listOperationOptions,
+  operationQueryKey,
+} from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
 import { acceptAndQuote, quotationEntityQueryKey } from '../../Cotacoes/prototype/quotationEntity';
-import { fetchStandaloneOrderOptions, purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
+import {
+  fetchStandaloneOrderOptions,
+  purchaseOrderEntityQueryKey,
+} from '../../OrdensCompra/prototype/purchaseOrderEntity';
 import { stagePath } from '../../OrdensCompra/prototype/purchaseStage';
 
 import { type PrototypePurchaseOrder, prototypeItemsOf } from './prototypeFields';
@@ -65,6 +74,7 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
   const [deadline, setDeadline] = useState('');
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   const { data: options } = useQuery({
     queryKey: [...purchaseOrderEntityQueryKey.list, 'options'],
@@ -90,7 +100,9 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
     const standard = prototypeItemsOf(data)
       .map((item) => item.default_provider?.uuid)
       .find(Boolean);
-    setProviders(simple ? (already.length ? already.slice(0, 1) : standard ? [standard] : []) : already);
+    setProviders(
+      simple ? (already.length ? already.slice(0, 1) : standard ? [standard] : []) : already
+    );
     // 02/12/2026: a Cotação herda a Operação da Solicitação (pode trocar aqui e, depois, enquanto aberta).
     setOperation(data.operation?.uuid ?? null);
     setDeadline('');
@@ -101,8 +113,20 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
   const operationOptions = (operations ?? []).map((o) => ({ label: o.name, value: o.uuid }));
   const error = !operation ? 'operation' : providers.length === 0 ? 'suppliers' : null;
 
-  async function confirm() {
+  // 1º clique: valida e pergunta. A pergunta confirmada é que aceita.
+  function confirm() {
     setTried(true);
+    if (error || !operation) return;
+    setAsking(true);
+  }
+
+  const supplierName = providerOptions.find((o) => o.value === providers[0])?.label ?? '';
+  const askText = (simple ? text.acceptAskSimple : text.acceptAsk)
+    .replace('{code}', data.code ?? '')
+    .replace('{count}', String(providers.length))
+    .replace('{supplier}', supplierName);
+
+  async function accept() {
     if (error || !operation) return;
     setBusy(true);
     try {
@@ -112,18 +136,29 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
         deadline: deadline || null,
       });
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchase, data.uuid] }),
-        queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchasesList] }),
+        queryClient.invalidateQueries({
+          queryKey: [queryKey.requestPurchases.requestPurchase, data.uuid],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: [queryKey.requestPurchases.requestPurchasesList],
+        }),
         // As respostas mudam (fornecedores escolhidos; no Simples, a resposta automática).
-        queryClient.invalidateQueries({ queryKey: [queryKey.requestQuotations.requestQuotationsByPurchase, data.uuid] }),
+        queryClient.invalidateQueries({
+          queryKey: [queryKey.requestQuotations.requestQuotationsByPurchase, data.uuid],
+        }),
         queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list }),
         queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list }),
       ]);
+      setAsking(false);
       onClose();
       // 02/12/2026 (objeto único): o mesmo pedido, agora na Cotação (no Simples, já na Ordem): abre a tela
       // da etapa atual, com o mesmo uuid.
       if (moved?.stage && moved.stage !== 'solicitacao') {
-        toaster.success({ title: text.acceptDone.replace('{code}', moved.code).replace('{stage}', stageName(moved.stage)) });
+        toaster.success({
+          title: text.acceptDone
+            .replace('{code}', moved.code)
+            .replace('{stage}', stageName(moved.stage)),
+        });
         navigate(stagePath(moved.stage, moved.uuid));
       }
     } finally {
@@ -132,94 +167,112 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
   }
 
   return (
-    <CustomDialog
-      isOpen={isOpen}
-      onClose={onClose}
-      title={text.acceptTitle}
-      size="md"
-      footer={
-        <ActionFooter
-          info={
-            tried && error ? (
-              <Text fontSize="sm" color="fg.error">
-                {text.acceptErrors[error]}
-              </Text>
-            ) : null
-          }
-        >
-          <Button title={text.finishCancel} action="cancel" variant="secondary" type="button" onClick={onClose} />
-          <Button
-            title={text.acceptConfirm}
-            action="accept-quote"
-            type="button"
-            onClick={confirm}
-            loading={busy}
-            disabled={busy}
-          />
-        </ActionFooter>
-      }
-    >
-      <Text fontSize="sm" color="fg.muted" mb={4}>
-        {simple ? text.acceptSimple : text.acceptDescription}
-      </Text>
-      <Flex direction="column" gap={4}>
-        <Select
-          name="accept_operation"
-          label={text.operation}
-          options={operationOptions}
-          value={operationOptions.find((o) => o.value === operation) ?? null}
-          onChange={(option) => setOperation(option?.value ?? null)}
-          error={tried && error === 'operation' ? text.acceptErrors.operation : undefined}
-          isRequired
-        />
-        {simple ? (
+    <>
+      <ProportionalConfirmDialog
+        isOpen={isOpen && asking}
+        onClose={() => setAsking(false)}
+        onConfirm={accept}
+        action="accept_quote"
+        title={text.acceptAskTitle}
+        description={askText}
+        confirmLabel={text.acceptAskYes}
+        loading={busy}
+      />
+      <CustomDialog
+        isOpen={isOpen}
+        onClose={onClose}
+        title={text.acceptTitle}
+        size="md"
+        footer={
+          <ActionFooter
+            info={
+              tried && error ? (
+                <Text fontSize="sm" color="fg.error">
+                  {text.acceptErrors[error]}
+                </Text>
+              ) : null
+            }
+          >
+            <Button
+              title={text.finishCancel}
+              action="cancel"
+              variant="secondary"
+              type="button"
+              onClick={onClose}
+            />
+            <Button
+              title={text.acceptConfirm}
+              action="accept-quote"
+              type="button"
+              onClick={confirm}
+              loading={busy}
+              disabled={busy}
+            />
+          </ActionFooter>
+        }
+      >
+        <Text fontSize="sm" color="fg.muted" mb={4}>
+          {simple ? text.acceptSimple : text.acceptDescription}
+        </Text>
+        <Flex direction="column" gap={4}>
           <Select
-            name="accept_provider"
-            label={text.finishSupplier}
-            options={providerOptions}
-            value={providerOptions.find((o) => o.value === providers[0]) ?? null}
-            onChange={(option) => setProviders(option ? [option.value] : [])}
-            error={tried && error === 'suppliers' ? text.acceptErrors.suppliers : undefined}
+            name="accept_operation"
+            label={text.operation}
+            options={operationOptions}
+            value={operationOptions.find((o) => o.value === operation) ?? null}
+            onChange={(option) => setOperation(option?.value ?? null)}
+            error={tried && error === 'operation' ? text.acceptErrors.operation : undefined}
             isRequired
           />
-        ) : (
-          <>
-            <Input
-              name="accept_deadline"
-              label={text.deadline}
-              type="date"
-              value={deadline}
-              onChange={(event) => setDeadline(event.target.value)}
+          {simple ? (
+            <Select
+              name="accept_provider"
+              label={text.finishSupplier}
+              options={providerOptions}
+              value={providerOptions.find((o) => o.value === providers[0]) ?? null}
+              onChange={(option) => setProviders(option ? [option.value] : [])}
+              error={tried && error === 'suppliers' ? text.acceptErrors.suppliers : undefined}
+              isRequired
             />
-            <Box>
-              {/* 02/12 (alta fidelidade): a explicação vai no hint do rótulo. */}
-              <Flex align="center" gap={1} mb={2}>
-                <Text fontSize="sm" fontWeight="semibold">
-                  {text.suppliers}
-                </Text>
-                <HintIcon label={text.suppliersHint} />
-              </Flex>
-              <Flex direction="column" gap={2}>
-                {providerOptions.map((option) => (
-                  <Checkbox
-                    key={option.value}
-                    checked={providers.includes(option.value)}
-                    onCheckedChange={() =>
-                      setProviders((current) =>
-                        current.includes(option.value)
-                          ? current.filter((uuid) => uuid !== option.value)
-                          : [...current, option.value]
-                      )
-                    }
-                  >
-                    {option.label}
-                  </Checkbox>
-                ))}
-              </Flex>
-            </Box>
-          </>
-        )}
-      </Flex>
-    </CustomDialog>
+          ) : (
+            <>
+              <Input
+                name="accept_deadline"
+                label={text.deadline}
+                type="date"
+                value={deadline}
+                onChange={(event) => setDeadline(event.target.value)}
+              />
+              <Box>
+                {/* 02/12 (alta fidelidade): a explicação vai no hint do rótulo. */}
+                <Flex align="center" gap={1} mb={2}>
+                  <Text fontSize="sm" fontWeight="semibold">
+                    {text.suppliers}
+                  </Text>
+                  <HintIcon label={text.suppliersHint} />
+                </Flex>
+                <Flex direction="column" gap={2}>
+                  {providerOptions.map((option) => (
+                    <Checkbox
+                      key={option.value}
+                      checked={providers.includes(option.value)}
+                      onCheckedChange={() =>
+                        setProviders((current) =>
+                          current.includes(option.value)
+                            ? current.filter((uuid) => uuid !== option.value)
+                            : [...current, option.value]
+                        )
+                      }
+                    >
+                      {option.label}
+                    </Checkbox>
+                  ))}
+                </Flex>
+              </Box>
+            </>
+          )}
+        </Flex>
+      </CustomDialog>
+    </>
   );
 }

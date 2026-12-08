@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `3a47d09` · 1724 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `a3d2184` · 1724 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -833,10 +833,10 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `BlockNotice` | `src/components/ui/BlockNotice.tsx` | C-16 — Mensagem de bloqueio (ESP-01; onda F1 da fila fiscal, 02/12/2026). Explica por que algo não é | 33 |
 | `Icon` | `src/components/ui/Icon.tsx` | Ícone do sistema — porte fiel de `Icon.tsx` do design system `cerne`. Única forma de | 32 |
 | `ToggleRow` | `src/components/ui/ToggleRow.tsx` | Campo booleano em linha (DS `ToggleRow`): interruptor + rótulo e, opcional, ícone de ajuda com | 26 |
+| `ProportionalConfirmDialog` | `src/components/ui/ProportionalConfirmDialog.tsx` | C-05 — Confirmação proporcional (ESP-01; onda F1 da fila fiscal, 02/12/2026). Dois níveis (regra 4): a | 18 |
 | `SegmentedControl` | `src/components/ui/SegmentedControl.tsx` | Controle segmentado (2–4 opções mutuamente exclusivas, uma sempre ativa). Ex.: Vincular a | 18 |
 | `ActionFooter` | `src/components/ui/ActionFooter.tsx` | Rodapé e barra de ações padrão (decisão do dono, 08/12/2026 — | 16 |
 | `ChangeSaveDialog` | `src/components/ui/ChangeSaveDialog.tsx` | Gravação de configuração (ESP-04; onda F2 da fila fiscal, 02/12/2026). Antes de salvar, a pessoa vê o que a | 16 |
-| `ProportionalConfirmDialog` | `src/components/ui/ProportionalConfirmDialog.tsx` | C-05 — Confirmação proporcional (ESP-01; onda F1 da fila fiscal, 02/12/2026). Dois níveis (regra 4): a | 16 |
 | `tooltip` | `src/components/ui/tooltip.tsx` |  | 16 |
 | `GlossaryLink` | `src/components/ui/GlossaryLink.tsx` | Glossário canônico — "O que significa?" (ESP-07, aceite 4; onda F1 da fila fiscal, 02/12/2026). Link | 13 |
 | `ImpactPanel` | `src/components/ui/ImpactPanel.tsx` | C-03 — Painel de impacto (ESP-01 e ESP-04; onda F1 da fila fiscal, 02/12/2026). Mostra, ANTES de salvar, o | 12 |
@@ -1539,3 +1539,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - dac083e feat(ui): ficha do aprovador com fazendas e encarregados em dois paineis lado a lado (SelectionList no kit)
 - 60b690d Merge de simulador-caixa-cinza no checkout
 - 3a47d09 Merge de feat/aprovador-paineis-lado-a-lado no checkout
+- a3d2184 docs(ux): mapa de mudancas regenerado com checkout, simulador e aprovador

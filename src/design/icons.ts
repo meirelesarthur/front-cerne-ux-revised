@@ -207,6 +207,7 @@ import {
   WarehouseIcon,
   WheatIcon,
   Wifi01Icon,
+  TickDouble01Icon,
   Wrench01Icon,
 } from '@hugeicons/core-free-icons'
 
@@ -267,8 +268,8 @@ export const icons = {
   'link-invoice':     FileLinkIcon,
   /** Conferência física (contagem do que chegou). */
   'physical-check':   ClipboardCheckIcon,
-  /** Aceitar a proposta e seguir para a cotação. */
-  'accept-quote':     HandshakeIcon,
+  /** Aceitar a solicitação e seguir para a cotação: duplo check (decisão do dono, 08/12/2026; antes, aperto de mão). */
+  'accept-quote':     TickDouble01Icon,
   // Rótulos próprios que ganharam ícone na segunda rodada (08/12/2026).
   'generate':         GearsIcon,
   'simulate':         PlayIcon,

@@ -383,6 +383,11 @@ export interface ModuleRequestPurchases {
           acceptDescription: string;
           acceptSimple: string;
           acceptConfirm: string;
+          acceptAskTitle: string;
+          acceptAsk: string;
+          acceptAskSimple: string;
+          acceptAskGroups: string;
+          acceptAskYes: string;
           acceptDone: string;
           acceptErrors: { operation: string; suppliers: string };
           // ~~convertedTitle, convertedText, openQuotation, linksTitle, noQuotation~~ (Onda 4: "Convertida

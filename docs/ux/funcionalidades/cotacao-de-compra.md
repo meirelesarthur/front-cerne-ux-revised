@@ -47,6 +47,11 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   pede a Operação de cada Ordem. Com um fornecedor e poucos itens continua o diálogo pequeno; a partir de 8 itens ou
   de 2 grupos abre o painel lateral largo. Depois de aceitar, abre a Ordem principal com o aviso "Esta solicitação
   gerou N ordens de compra" e o link de cada uma.
+- **08/12/2026 (dono) — "Aceitar e cotar" com duplo check e pergunta antes de aceitar:** o ícone do botão passa a ser
+  o duplo check (~~aperto de mão~~). No diálogo e no painel por fornecedor, o botão final valida e pergunta "Tem
+  certeza que deseja aceitar a solicitação <código> e enviar para cotação com N fornecedor(es)?" (no Simples, "…e
+  gerar a ordem de compra com <fornecedor>?"; no painel, "…e gerar N ordem(ns) de compra?"), com "Cancelar" e "Sim,
+  aceitar". Só o "Sim, aceitar" muda a etapa. Confirmação simples do kit (`ProportionalConfirmDialog`).
 - **08/12/2026 (dono, confirmadas) — as premissas PP-1 a PP-5 e PP-8 viraram regra:**
   - **Valor que vale (era PP-1):** a faixa de cotação, a alçada e a aprovação automática usam o **valor total da
     proposta** — itens + frete − desconto — somado nas propostas aprovadas (antes, só os itens).
@@ -600,3 +605,4 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 08/12/2026 | (branch `cotacao-por-proposta`) | Decisões do dono: aprovação por proposta (~~vencedor por item~~), barra de cobertura, conflito e "Aceita fornecimento parcial" (campo da proposta, também no link público), sugestão de menor custo por propostas inteiras, nova rodada de cotação para os itens sem cobertura, uma Ordem por proposta com frete, condição e prazo cotados; perfil Simples com "Aceitar e cotar" agrupado pelo fornecedor padrão (painel largo, mover e atribuir, Operação por Ordem) e aviso das Ordens geradas; regras puras em `src/utils/quotationProposals.ts` e `supplierGroups.ts`; exemplos 0025 e 0026; premissas PP-1 a PP-9 |
 | 08/12/2026 | (branch `cotacao-por-proposta`, 2ª leva) | Decisões do dono: PP-1 a PP-5 e PP-8 confirmadas (valor total da proposta na faixa e na alçada, sugestão, conflito com uma saída, nova rodada com as Ordens, desconto em "Outras despesas", Simples ao preço da Solicitação e sem alçada); fornecedor padrão lido da ficha do produto (~~PP-7~~), catálogo único de produtos e cadastro único de fornecedores no simulador (tabela de correspondência), produto do item da Solicitação = produto do cadastro; texto "Pelo melhor preço de cada item…" trocado nos 3 idiomas; roteiros 25 a 28 |
 | 08/12/2026 | (branch `filtros-na-linha-da-busca`) | Decisão do dono: filtros rápidos (visão e origem) na mesma linha da busca, logo depois dela, nas listas de Cotações e de Ordens de compra; `ListToolbar` ganhou a prop `quickFilters` |
+| 08/12/2026 | (branch `checkout`) | Decisão do dono: "Aceitar e cotar" com ícone de duplo check (`TickDouble01Icon` em `design/icons.ts`) e a pergunta "Tem certeza que deseja…?" antes de aceitar, no diálogo (`AcceptAndQuoteDialog`) e no painel por fornecedor (`AcceptBySupplierPanel`); textos `acceptAsk*` nos 3 idiomas |

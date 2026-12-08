@@ -346,6 +346,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           acceptSimple:
             'Perfil Simples: a cotação é automática, com um fornecedor e o valor da solicitação, e o pedido segue direto para Ordem de compra.',
           acceptConfirm: 'Aceitar e cotar',
+          acceptAskTitle: 'Aceitar a solicitação?',
+          acceptAsk: 'Tem certeza que deseja aceitar a solicitação {code} e enviar para cotação com {count} fornecedor(es)?',
+          acceptAskSimple: 'Tem certeza que deseja aceitar a solicitação {code} e gerar a ordem de compra com {supplier}?',
+          acceptAskGroups: 'Tem certeza que deseja aceitar a solicitação {code} e gerar {count} ordem(ns) de compra?',
+          acceptAskYes: 'Sim, aceitar',
           acceptDone: 'O pedido {code} seguiu para {stage}.',
           acceptErrors: {
             operation: 'Escolha a operação.',

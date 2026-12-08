@@ -346,6 +346,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           acceptSimple:
             'Simple profile: the quotation is automatic, with one supplier and the request value, and the request moves straight on to Purchase order.',
           acceptConfirm: 'Accept and quote',
+          acceptAskTitle: 'Accept the request?',
+          acceptAsk: 'Are you sure you want to accept request {code} and send it for quotation to {count} supplier(s)?',
+          acceptAskSimple: 'Are you sure you want to accept request {code} and generate the purchase order with {supplier}?',
+          acceptAskGroups: 'Are you sure you want to accept request {code} and generate {count} purchase order(s)?',
+          acceptAskYes: 'Yes, accept',
           acceptDone: 'Request {code} moved on to {stage}.',
           acceptErrors: {
             operation: 'Choose the operation.',

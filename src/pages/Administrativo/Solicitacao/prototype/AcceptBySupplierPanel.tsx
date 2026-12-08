@@ -31,8 +31,13 @@ import { BlockNotice } from '@/components/ui/BlockNotice';
 import { BulkActionBar } from '@/components/ui/BulkActionBar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ListToolbar } from '@/components/ui/ListToolbar';
+import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
 import { SidePanel } from '@/components/ui/SidePanel';
-import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
+import {
+  SimpleTable,
+  type SimpleTableColumn,
+  type SimpleTableRow,
+} from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -57,7 +62,10 @@ import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
 import { queryKey } from '@/constants/query-key';
 
-import { acceptsProductType, type FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import {
+  acceptsProductType,
+  type FiscalProductType,
+} from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import {
   listOperationOptions,
   type OperationOption,
@@ -65,7 +73,10 @@ import {
 } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
 import { acceptAndQuote, quotationEntityQueryKey } from '../../Cotacoes/prototype/quotationEntity';
-import { fetchStandaloneOrderOptions, purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
+import {
+  fetchStandaloneOrderOptions,
+  purchaseOrderEntityQueryKey,
+} from '../../OrdensCompra/prototype/purchaseOrderEntity';
 import { stagePath } from '../../OrdensCompra/prototype/purchaseStage';
 import { RequestTabHeader } from '../RequestTabParts';
 
@@ -77,7 +88,9 @@ const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDi
 const NO_SUPPLIER = '__none__';
 
 /** Itens da Solicitação como as regras de agrupamento leem (sem os cancelados e os sem quantidade). */
-export function groupableItemsOf(data: PrototypePurchaseOrder): (GroupableItem & { productType: string | null })[] {
+export function groupableItemsOf(
+  data: PrototypePurchaseOrder
+): (GroupableItem & { productType: string | null })[] {
   return prototypeItemsOf(data)
     .filter((item) => !item.cancelled && (item.quantity ?? 0) > 0)
     .map((item) => ({
@@ -115,6 +128,8 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
   const [target, setTarget] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  // 08/12/2026 (dono): antes de gerar as Ordens, "Tem certeza que deseja…?".
+  const [asking, setAsking] = useState(false);
 
   const { data: options } = useQuery({
     queryKey: [...purchaseOrderEntityQueryKey.list, 'options'],
@@ -146,9 +161,10 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
   const operationOptions = (operations ?? []).map((o) => ({ label: o.name, value: o.uuid }));
   const providerName = (uuid: string | null) =>
     uuid
-      ? providerOptions.find((o) => o.value === uuid)?.label ??
-        prototypeItemsOf(data).find((item) => item.default_provider?.uuid === uuid)?.default_provider?.name ??
-        ''
+      ? (providerOptions.find((o) => o.value === uuid)?.label ??
+        prototypeItemsOf(data).find((item) => item.default_provider?.uuid === uuid)
+          ?.default_provider?.name ??
+        '')
       : labels.noSupplier;
 
   const groups = groupBySupplier(items, assignment, data.code ?? '');
@@ -162,7 +178,10 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
   const accepts = (option: OperationOption | undefined, item: GroupableItem) => {
     const type = (item as GroupableItem & { productType?: string | null }).productType;
     if (!FISCAL_PROTOTYPE || !option || !type) return true;
-    return acceptsProductType({ accepted_product_types: option.accepted_product_types ?? [] }, type as FiscalProductType);
+    return acceptsProductType(
+      { accepted_product_types: option.accepted_product_types ?? [] },
+      type as FiscalProductType
+    );
   };
   const requestOperation = operationOf(operation);
   const notAccepted = items.filter((item) => !accepts(requestOperation, item)).length;
@@ -192,8 +211,14 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
     setTarget(null);
   }
 
-  async function confirm() {
+  // 1º clique: valida e pergunta. A pergunta confirmada é que gera as Ordens.
+  function confirm() {
     setTried(true);
+    if (error || !operation || !canAcceptGroups(items, assignment)) return;
+    setAsking(true);
+  }
+
+  async function accept() {
     if (error || !operation || !canAcceptGroups(items, assignment)) return;
     setBusy(true);
     try {
@@ -208,16 +233,27 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
         })),
       });
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchase, data.uuid] }),
-        queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchasesList] }),
-        queryClient.invalidateQueries({ queryKey: [queryKey.requestQuotations.requestQuotationsByPurchase, data.uuid] }),
+        queryClient.invalidateQueries({
+          queryKey: [queryKey.requestPurchases.requestPurchase, data.uuid],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: [queryKey.requestPurchases.requestPurchasesList],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: [queryKey.requestQuotations.requestQuotationsByPurchase, data.uuid],
+        }),
         queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list }),
         queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list }),
       ]);
+      setAsking(false);
       onClose();
       // A Ordem principal (a de maior valor mantém o código) abre com o aviso das Ordens geradas.
       if (moved?.stage && moved.stage !== 'solicitacao') {
-        toaster.success({ title: labels.done.replace('{code}', moved.code).replace('{count}', String(orderGroups.length)) });
+        toaster.success({
+          title: labels.done
+            .replace('{code}', moved.code)
+            .replace('{count}', String(orderGroups.length)),
+        });
         navigate(stagePath(moved.stage, moved.uuid));
       }
     } finally {
@@ -270,7 +306,9 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
   const visible = open ? searchGroupItems(open.items, search) : [];
   const allSelected = visible.length > 0 && visible.every((item) => selected.includes(item.uuid));
   const toggle = (uuid: string) =>
-    setSelected((current) => (current.includes(uuid) ? current.filter((other) => other !== uuid) : [...current, uuid]));
+    setSelected((current) =>
+      current.includes(uuid) ? current.filter((other) => other !== uuid) : [...current, uuid]
+    );
   const itemColumns: SimpleTableColumn[] = [
     {
       key: 'select',
@@ -289,7 +327,13 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
   const itemRows: SimpleTableRow[] = visible.map((item) => ({
     key: item.uuid,
     cells: {
-      select: <Checkbox checked={selected.includes(item.uuid)} onCheckedChange={() => toggle(item.uuid)} aria-label={item.name} />,
+      select: (
+        <Checkbox
+          checked={selected.includes(item.uuid)}
+          onCheckedChange={() => toggle(item.uuid)}
+          aria-label={item.name}
+        />
+      ),
       item: <Text fontWeight="medium">{item.name}</Text>,
       quantity: qty(item.quantity),
       total: formatCurrencyBRL(item.amount),
@@ -299,176 +343,199 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
   const moveOptions = providerOptions.filter((option) => option.value !== open?.supplierUuid);
 
   return (
-    <SidePanel
-      isOpen={isOpen}
-      onClose={onClose}
-      title={labels.title}
-      subtitle={`${data.code} · ${data.description ?? ''}`}
-      size="xl"
-      footer={
-        <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
-          {pending > 0 ? (
-            <Text fontSize="sm" color="orange.600" mr="auto">
-              {labels.pending.replace('{count}', String(pending))}
-            </Text>
-          ) : (
-            tried &&
-            error && (
-              <Text fontSize="sm" color="fg.error" mr="auto">
-                {labels.errors[error].replace('{code}', badGroup?.code ?? '')}
+    <>
+      <ProportionalConfirmDialog
+        isOpen={isOpen && asking}
+        onClose={() => setAsking(false)}
+        onConfirm={accept}
+        action="accept_quote"
+        title={text.acceptAskTitle}
+        description={text.acceptAskGroups
+          .replace('{code}', data.code ?? '')
+          .replace('{count}', String(orders))}
+        confirmLabel={text.acceptAskYes}
+        loading={busy}
+      />
+      <SidePanel
+        isOpen={isOpen}
+        onClose={onClose}
+        title={labels.title}
+        subtitle={`${data.code} · ${data.description ?? ''}`}
+        size="xl"
+        footer={
+          <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
+            {pending > 0 ? (
+              <Text fontSize="sm" color="orange.600" mr="auto">
+                {labels.pending.replace('{count}', String(pending))}
               </Text>
-            )
-          )}
-          <Button title={text.finishCancel} variant="secondary" type="button" onClick={onClose} />
-          <Button
-            title={labels.confirm.replace('{count}', String(orders))}
-            type="button"
-            onClick={confirm}
-            loading={busy}
-            disabled={busy || !canAcceptGroups(items, assignment)}
-          />
-        </Flex>
-      }
-    >
-      <SimpleGrid columns={{ base: 1, md: 2 }} columnGap={5} rowGap={4} alignItems="end">
-        <Select
-          name="accept_groups_operation"
-          label={text.operation}
-          options={operationOptions}
-          value={operationOptions.find((o) => o.value === operation) ?? null}
-          onChange={(option) => {
-            setOperation(option?.value ?? null);
-            setOrderOperations({});
-          }}
-          error={tried && error === 'operation' ? labels.errors.operation : undefined}
-          isRequired
-          disablePortal
-        />
-        <Flex gap={2} align="flex-end">
-          <Box flex="1" minW={0}>
-            <Select
-              name="accept_groups_same"
-              label={labels.sameSupplier}
-              placeholder={labels.supplierPlaceholder}
-              options={providerOptions}
-              value={providerOptions.find((o) => o.value === sameSupplier) ?? null}
-              onChange={(option) => setSameSupplier(option?.value ?? null)}
-              disablePortal
+            ) : (
+              tried &&
+              error && (
+                <Text fontSize="sm" color="fg.error" mr="auto">
+                  {labels.errors[error].replace('{code}', badGroup?.code ?? '')}
+                </Text>
+              )
+            )}
+            <Button title={text.finishCancel} variant="secondary" type="button" onClick={onClose} />
+            <Button
+              title={labels.confirm.replace('{count}', String(orders))}
+              type="button"
+              onClick={confirm}
+              loading={busy}
+              disabled={busy || !canAcceptGroups(items, assignment)}
             />
-          </Box>
-          <Button
-            title={labels.apply}
-            variant="outline"
-            type="button"
-            disabled={!sameSupplier}
-            onClick={() => sameSupplier && change(assignAll(items, sameSupplier))}
+          </Flex>
+        }
+      >
+        <SimpleGrid columns={{ base: 1, md: 2 }} columnGap={5} rowGap={4} alignItems="end">
+          <Select
+            name="accept_groups_operation"
+            label={text.operation}
+            options={operationOptions}
+            value={operationOptions.find((o) => o.value === operation) ?? null}
+            onChange={(option) => {
+              setOperation(option?.value ?? null);
+              setOrderOperations({});
+            }}
+            error={tried && error === 'operation' ? labels.errors.operation : undefined}
+            isRequired
+            disablePortal
           />
-        </Flex>
-      </SimpleGrid>
+          <Flex gap={2} align="flex-end">
+            <Box flex="1" minW={0}>
+              <Select
+                name="accept_groups_same"
+                label={labels.sameSupplier}
+                placeholder={labels.supplierPlaceholder}
+                options={providerOptions}
+                value={providerOptions.find((o) => o.value === sameSupplier) ?? null}
+                onChange={(option) => setSameSupplier(option?.value ?? null)}
+                disablePortal
+              />
+            </Box>
+            <Button
+              title={labels.apply}
+              variant="outline"
+              type="button"
+              disabled={!sameSupplier}
+              onClick={() => sameSupplier && change(assignAll(items, sameSupplier))}
+            />
+          </Flex>
+        </SimpleGrid>
 
-      {/* A Operação da Solicitação não aceita algum item: cada Ordem pede a sua. */}
-      {perOrder && (
-        <>
-          <BlockNotice
-            reason={labels.operationNotAccepted
-              .replace('{operation}', requestOperation?.name ?? '')
-              .replace('{count}', String(notAccepted))}
-          />
-          <SimpleGrid columns={{ base: 1, md: 2 }} columnGap={5} rowGap={4} mt={4}>
-            {orderGroups.map((group) => {
-              const supplierUuid = group.supplierUuid as string;
-              const chosen = orderOperation(supplierUuid);
-              const refused = !!chosen && group.items.some((item) => !accepts(operationOf(chosen), item));
-              return (
-                <Select
-                  key={supplierUuid}
-                  name={`accept_groups_operation_${supplierUuid}`}
-                  label={`${labels.operationOf.replace('{code}', group.code ?? '')} · ${providerName(supplierUuid)}`}
-                  options={operationOptions}
-                  value={operationOptions.find((o) => o.value === chosen) ?? null}
-                  onChange={(option) =>
-                    setOrderOperations((current) => {
-                      const next = { ...current };
-                      if (option) next[supplierUuid] = option.value;
-                      else delete next[supplierUuid];
-                      return next;
-                    })
-                  }
-                  error={
-                    refused
-                      ? labels.errors.notAccepted.replace('{code}', group.code ?? '')
-                      : tried && !chosen
-                        ? labels.errors.groupOperation
-                        : undefined
-                  }
-                  isRequired
-                  disablePortal
-                />
-              );
-            })}
-          </SimpleGrid>
-        </>
-      )}
+        {/* A Operação da Solicitação não aceita algum item: cada Ordem pede a sua. */}
+        {perOrder && (
+          <>
+            <BlockNotice
+              reason={labels.operationNotAccepted
+                .replace('{operation}', requestOperation?.name ?? '')
+                .replace('{count}', String(notAccepted))}
+            />
+            <SimpleGrid columns={{ base: 1, md: 2 }} columnGap={5} rowGap={4} mt={4}>
+              {orderGroups.map((group) => {
+                const supplierUuid = group.supplierUuid as string;
+                const chosen = orderOperation(supplierUuid);
+                const refused =
+                  !!chosen && group.items.some((item) => !accepts(operationOf(chosen), item));
+                return (
+                  <Select
+                    key={supplierUuid}
+                    name={`accept_groups_operation_${supplierUuid}`}
+                    label={`${labels.operationOf.replace('{code}', group.code ?? '')} · ${providerName(supplierUuid)}`}
+                    options={operationOptions}
+                    value={operationOptions.find((o) => o.value === chosen) ?? null}
+                    onChange={(option) =>
+                      setOrderOperations((current) => {
+                        const next = { ...current };
+                        if (option) next[supplierUuid] = option.value;
+                        else delete next[supplierUuid];
+                        return next;
+                      })
+                    }
+                    error={
+                      refused
+                        ? labels.errors.notAccepted.replace('{code}', group.code ?? '')
+                        : tried && !chosen
+                          ? labels.errors.groupOperation
+                          : undefined
+                    }
+                    isRequired
+                    disablePortal
+                  />
+                );
+              })}
+            </SimpleGrid>
+          </>
+        )}
 
-      <Box mt={6}>
-        <SimpleTable columns={groupColumns} rows={groupRows} ariaLabel={labels.title} />
-      </Box>
-
-      {open && (
         <Box mt={6}>
-          <RequestTabHeader title={providerName(open.supplierUuid)} count={open.items.length} />
-          {/* Grupo sem fornecedor: "Atribuir todos a um fornecedor". */}
-          {open.supplierUuid === null && (
-            <Flex gap={2} align="flex-end" mb={2}>
-              <Box flex="1" minW={0} maxW="420px">
-                <Select
-                  name="accept_groups_assign"
-                  label={labels.assignAll}
-                  placeholder={labels.supplierPlaceholder}
-                  options={providerOptions}
-                  value={selected.length === 0 ? providerOptions.find((o) => o.value === target) ?? null : null}
-                  onChange={(option) => setTarget(option?.value ?? null)}
-                  isDisabled={selected.length > 0}
-                  disablePortal
-                />
-              </Box>
-              <Button
-                title={labels.assign}
-                variant="outline"
-                type="button"
-                disabled={!target || selected.length > 0}
-                onClick={() => target && change(assignPending(items, assignment, target))}
-              />
-            </Flex>
-          )}
-          <ListToolbar search={search} onSearch={setSearch} searchPlaceholder={labels.search} />
-          {selected.length > 0 && (
-            <BulkActionBar label={labels.selected.replace('{count}', String(selected.length))}>
-              <Box minW="320px">
-                <Select
-                  name="accept_groups_move"
-                  placeholder={labels.moveTo}
-                  options={moveOptions}
-                  value={moveOptions.find((o) => o.value === target) ?? null}
-                  onChange={(option) => setTarget(option?.value ?? null)}
-                  disablePortal
-                />
-              </Box>
-              <Button
-                title={labels.move}
-                type="button"
-                disabled={!target}
-                onClick={() => target && change(moveItems(assignment, selected, target))}
-              />
-            </BulkActionBar>
-          )}
-          {itemRows.length ? (
-            <SimpleTable columns={itemColumns} rows={itemRows} ariaLabel={providerName(open.supplierUuid)} />
-          ) : (
-            <Text color="fg.muted">{labels.itemsEmpty}</Text>
-          )}
+          <SimpleTable columns={groupColumns} rows={groupRows} ariaLabel={labels.title} />
         </Box>
-      )}
-    </SidePanel>
+
+        {open && (
+          <Box mt={6}>
+            <RequestTabHeader title={providerName(open.supplierUuid)} count={open.items.length} />
+            {/* Grupo sem fornecedor: "Atribuir todos a um fornecedor". */}
+            {open.supplierUuid === null && (
+              <Flex gap={2} align="flex-end" mb={2}>
+                <Box flex="1" minW={0} maxW="420px">
+                  <Select
+                    name="accept_groups_assign"
+                    label={labels.assignAll}
+                    placeholder={labels.supplierPlaceholder}
+                    options={providerOptions}
+                    value={
+                      selected.length === 0
+                        ? (providerOptions.find((o) => o.value === target) ?? null)
+                        : null
+                    }
+                    onChange={(option) => setTarget(option?.value ?? null)}
+                    isDisabled={selected.length > 0}
+                    disablePortal
+                  />
+                </Box>
+                <Button
+                  title={labels.assign}
+                  variant="outline"
+                  type="button"
+                  disabled={!target || selected.length > 0}
+                  onClick={() => target && change(assignPending(items, assignment, target))}
+                />
+              </Flex>
+            )}
+            <ListToolbar search={search} onSearch={setSearch} searchPlaceholder={labels.search} />
+            {selected.length > 0 && (
+              <BulkActionBar label={labels.selected.replace('{count}', String(selected.length))}>
+                <Box minW="320px">
+                  <Select
+                    name="accept_groups_move"
+                    placeholder={labels.moveTo}
+                    options={moveOptions}
+                    value={moveOptions.find((o) => o.value === target) ?? null}
+                    onChange={(option) => setTarget(option?.value ?? null)}
+                    disablePortal
+                  />
+                </Box>
+                <Button
+                  title={labels.move}
+                  type="button"
+                  disabled={!target}
+                  onClick={() => target && change(moveItems(assignment, selected, target))}
+                />
+              </BulkActionBar>
+            )}
+            {itemRows.length ? (
+              <SimpleTable
+                columns={itemColumns}
+                rows={itemRows}
+                ariaLabel={providerName(open.supplierUuid)}
+              />
+            ) : (
+              <Text color="fg.muted">{labels.itemsEmpty}</Text>
+            )}
+          </Box>
+        )}
+      </SidePanel>
+    </>
   );
 }
