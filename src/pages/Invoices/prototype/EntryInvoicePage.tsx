@@ -1146,7 +1146,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
           isOpen
           onClose={() => setCreateFor(null)}
           initial={(options) => productSuggestionFromItem(createItem, doc.supplier, options)}
-          onCreated={async (product) => {
+          onSaved={async (product) => {
             const key = createItem.key;
             setCreateFor(null);
             // O produto novo já entra nas opções (tipo e armazém padrão) antes de ir para o item.

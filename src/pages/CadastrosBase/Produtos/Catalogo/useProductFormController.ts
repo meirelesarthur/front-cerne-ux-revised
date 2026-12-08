@@ -171,7 +171,7 @@ export interface UseProductFormControllerProps {
   xmlDescriptionHint?: string;
   xmlNcmHint?: ProductFormXmlNcmHint | null;
   /** PROTÓTIPO FISCAL (onda F4, 03/12/2026; não portar): o NCM vai para a etapa Fiscal (ver
-   *  `ProductSchemaOptions`). Só o formulário do protótipo (`prototype/ProdutoFormPrototype.tsx`) passa. */
+   *  `ProductSchemaOptions`). Sem quem passe desde 07/12/2026 (o formulário em etapas do protótipo foi removido). */
   ncmInFiscalStep?: boolean;
 }
 

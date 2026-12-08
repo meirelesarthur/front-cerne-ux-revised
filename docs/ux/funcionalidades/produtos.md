@@ -36,7 +36,18 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
   `ProductFormModal` (criar produto na Solicitação, na Cotação, no Orçamento, no Contrato de venda, na Pastagem e na
   NF-e) abrem a mesma ficha com cabeçalho fixo e abas num modal, num passo só (sem etapas e sem o painel de completar
   depois). Na nota de entrada, o item sugere descrição, unidade, NCM e o vínculo com o fornecedor e o código dele
-  (D-50). Editar pelo `ProductFormModal` segue o formulário de produção.
+  (D-50). ~~Editar pelo `ProductFormModal` segue o formulário de produção.~~ Substituída em 07/12/2026 pela regra
+  abaixo.
+- **Editar pelo modal também é a ficha (decisão do dono, 07/12/2026):** com a flag, editar o produto pelo
+  `ProductFormModal` em qualquer tela (Solicitação, Cotação, Orçamento, Ordem de compra, NF-e, Contrato de venda,
+  Pastagem, Pesagem) abre a mesma ficha com cabeçalho fixo e abas, carregada pelo serviço da ficha; nenhum fluxo de
+  produto com a flag usa o formulário em etapas. Mudar a classificação fiscal ou o grupo pelo modal pede motivo e
+  vigência, como na página. Produto que não está no cadastro da ficha mostra "Produto não encontrado no cadastro de
+  produtos." (ver "A fazer").
+- **Nenhuma aba vazia nos produtos de exemplo (decisão do dono, 07/12/2026):** nos 38 produtos de demonstração, toda
+  aba que o tipo mostra tem conteúdo (embalagens, estoque por fazenda, fornecedores com código, classificação fiscal,
+  agronômico quando aparece, Operações e ao menos uma alteração no histórico). O produto "incompleto para nota" mostra
+  na aba Fiscal o que falta.
 - Na edição e na criação, depois da primeira tentativa de salvar, cada aba mostra quantos erros tem; Salvar confere a
   ficha inteira e abre a primeira aba com erro. O simulador recusa o mesmo, com a mesma frase.
 - **Unidades e embalagens:** unidade de estoque obrigatória, da lista de unidades (uma lista, sem duplicatas como
@@ -47,6 +58,10 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
 - **Estoque e rastreio:** controla estoque; o que a entrada exige (lote, validade, data de fabricação; germinação e
   pureza só para semente); **por fazenda** (o produto é da empresa toda): estoque mínimo, armazém padrão e centro de
   custo padrão, sempre da fazenda da linha, sem fazenda repetida; categoria financeira padrão da empresa.
+- **Imobilizado não tem rastreio (decisão do dono, 07/12/2026; premissa PR-13):** lote, validade e fabricação não se
+  aplicam a imobilizado (o bem é controlado como patrimônio). Quando o tipo que vale é imobilizado, a nota de entrada
+  e o simulador ignoram as marcações de rastreio, mesmo gravadas; o dado fica guardado (não é apagado) e volta a valer
+  se o tipo mudar (`effectiveTracking`).
 - **Fornecedores (D-50, 07/12/2026):** vínculos fornecedor → código do produto no fornecedor, embalagem do
   fornecedor, conversão e fator; sem código repetido no mesmo fornecedor; com vínculos, exatamente um padrão.
 - **Agronômico:** princípios ativos (lista) com concentração e unidade (g/kg, g/L, %); registro MAPA; classe
@@ -169,6 +184,7 @@ As premissas PF4-7 a PF4-17 são dos Emissores ([emissores.md](emissores.md)).
 | PR-10 | **Pede decisão do especialista.** As situações e a origem padrão de cada grupo-padrão e os NCM novos dos produtos de exemplo são de demonstração | `productGroupsDemoStore.ts`, `fiscalCatalogsDemo.ts` |
 | PR-11 | Desativar pede confirmação simples (o produto some da compra, da nota e do estoque e pode voltar); ativar é direto | `ProdutoFicha.tsx` |
 | PR-12 | Abas por tipo de produto fiscal que vale: insumo (e sem tipo) → todas; uso e consumo → sem Agronômico; imobilizado → sem Agronômico e sem rastreio (aba "Estoque"); produção própria → sem Fornecedores e sem Agronômico; serviço → Geral, Fornecedores, Fiscal, Operações e Histórico (unidade de medida na Geral, unidade tributável na Fiscal). Aba escondida não apaga dados nem bloqueia por erro; ao voltar o tipo, os dados reaparecem como estavam | `productRecordRules.ts` (`productRecordLayout`, `visibleRecordProblems`), `ProductRecordForm.tsx`, `productFiscalDemo.ts` (`checkRecord`) |
+| PR-13 | Recomendação aceita pelo dono em 07/12/2026: imobilizado não pede lote, validade nem fabricação (nem germinação e pureza); com o tipo que vale imobilizado, a nota de entrada e o simulador ignoram as marcações gravadas, sem apagá-las (voltam a valer se o tipo mudar) | `productRecordRules.ts` (`effectiveTracking`), `productFiscalDemo.ts` (`toProductData`, `has_lot`) |
 
 ## O que mudou
 
@@ -286,7 +302,7 @@ Tudo atrás de `FISCAL_PROTOTYPE`; sem a flag, as rotas abrem as telas de produ�
   listas); `ProductFiscalStep.tsx` (origem de cada campo da tributação, `omitFields`, `showOperations`);
   `ProductFiscalSummary.tsx` (origem da tributação, `showOperations`, `showHistory`); `ProdutosList.tsx` (coluna
   unidade). Rotas em `src/router/index.tsx`: com a flag, `/novo`, `/:uuid` e `/:uuid/detalhe` abrem a ficha.
-  `ProdutoFormPrototype.tsx` (formulário em 3 etapas do protótipo) deixou de ter rota.
+  `ProdutoFormPrototype.tsx` (formulário em 3 etapas do protótipo) deixou de ter rota (removido em 07/12/2026).
 - **Grupo de produto (produção, aditivo e só com a flag):** `BaseRegistrations/ProductGroups/CreateOrUpdateProductGroups.tsx`
   (seção "Tributação padrão" e o impacto) e `@types/v2/ProductGroups/product-group.d.ts` (`taxation`, opcional).
 - **Simulador (não portar):** `productCatalogDemoData.ts` (novo: unidades, categorias por grupo, fazendas,
@@ -320,6 +336,30 @@ Tudo atrás de `FISCAL_PROTOTYPE`; sem a flag, as rotas abrem as telas de produ�
   `productRecord.general.fields.unit` ("Unidade de medida").
 - Altura medida em 1440×900 (área da ficha com 762 px), herbicida em edição: Geral 762, Unidades 1.045, Estoque
   1.021, Fornecedores 762, Fiscal 929 (antes 1.313), Agronômico 762, Operações 764 (px de rolagem).
+
+**Editar pelo modal na ficha, imobilizado sem rastreio e abas sem vazio — 07/12/2026 (protótipo, não portar)**
+
+- `prototype/ProductRecordModal.tsx` ganhou o modo edição (`productUuid`): carrega a ficha por `getProductRecord`,
+  grava por `saveProductRecord`, mostra o código no cabeçalho e o histórico, e pede motivo e vigência pelo
+  `ChangeSaveDialog` do kit quando a classificação ou o grupo mudam. Produto fora do cadastro da ficha: estado vazio
+  com "Produto não encontrado no cadastro de produtos." e Voltar. O retorno passou a se chamar `onSaved` (criar ou
+  gravar); `src/pages/Invoices/prototype/EntryInvoicePage.tsx` ajustado.
+- `ProductFormModal.tsx`: com a flag, criar e editar usam o `ProductRecordModal`; todas as telas que abrem o produto
+  na hora passam por ele (`RequestItemProductField`, `RequestQuotationItemsPanel`, `BudgetItemsEditor`,
+  `NfeItemsTab`, `CreateOrUpdateContratoVenda`, `ProductionFieldArray`, `PesagemRodoviaria/dialogs/ProductDialog`).
+- `prototype/ProdutoFormPrototype.tsx` (formulário em 3 etapas do protótipo, sem uso) removido; os comentários de
+  `ProductFormFields.tsx` e `useProductFormController.ts` atualizados.
+- Textos novos em PT/EN/ES e no tipo: `productRecord.header.editProduct` ("Editar produto") e
+  `productRecord.header.notFound`.
+- Regra pura `effectiveTracking` em `src/utils/productRecordRules.ts` (+ 2 testes): imobilizado zera lote, validade,
+  fabricação, germinação e pureza sem mexer no dado gravado (PR-13). O simulador
+  (`src/mocks/dev-api/handlers/productFiscalDemo.ts`, `toProductData`) entrega `has_lot` pelo rastreio que vale; a
+  colheitadeira (000303) tem lote gravado e não pede lote.
+- Produtos de exemplo completados (`productCatalogDemoData.ts`): calcário, diesel, gasolina, lenha, detergente,
+  máquinas, filtro e correia ganharam embalagens, estoque por fazenda e fornecedores com código; ração, pulverização
+  aérea e análise de solo, fornecedor; o histórico inicial (`seedHistory`) tem a conferência da classificação de todos
+  os 38. Teste novo `src/mocks/dev-api/handlers/productCatalogDemoTabs.test.ts` (com a flag ligada) percorre os 38 e
+  confere que toda aba visível tem conteúdo; `productFiscalDemo.test.ts` ganhou o teste do `has_lot` do imobilizado.
 
 ## Como validar
 
@@ -415,6 +455,20 @@ K. Doc. Fiscal / Entrada › NF-e 8890 (AgroVale): limpar o produto do item › 
    cabeçalho e abas, descrição e unidade do item; escolher o grupo › Salvar: "Produto cadastrado." e o item fica com
    o produto novo. Conferido no navegador em 07/12/2026: H (só com "Serviços"), J e K.
 
+Editar pelo modal, imobilizado e abas sem vazio (07/12/2026):
+
+L. Numa tela que abre o produto na hora (ex.: Orçamento, Contrato de venda), o lápis de um produto do cadastro da
+   ficha abre o modal "Editar produto" com código, cabeçalho e abas (nunca o formulário em etapas); trocar o NCM e
+   Salvar pede motivo. Produto de outro catálogo de demonstração mostra "Produto não encontrado no cadastro de
+   produtos.".
+M. Abrir a colheitadeira (000303): a aba se chama "Estoque" (sem lote); a nota de produção não pede lote para ela.
+N. Abrir qualquer um dos 38 produtos: nenhuma aba visível vazia; Histórico com ao menos uma alteração.
+
+Automáticos (07/12/2026): `npx tsc --noEmit -p .` sem erros; `npx vitest run --pool=forks
+--poolOptions.forks.maxForks=2 src/mocks/dev-api/handlers src/pages/CadastrosBase/Produtos
+src/pages/Invoices/prototype` (25 arquivos, 251 testes) e `src/utils/productRecordRules.test.ts`, todos passando.
+**Não conferido no navegador** (passos L, M e N ficam para a conferência).
+
 Automáticos (07/12/2026): `npx tsc --noEmit -p .` sem erros; `npx vitest run --pool=forks
 --poolOptions.forks.maxForks=2 src/utils/productRecordRules.test.ts src/utils/productFiscalCompleteness.test.ts
 src/mocks/dev-api/handlers src/pages/CadastrosBase/Produtos src/components/ui/RecordHeader.test.tsx
@@ -424,21 +478,29 @@ testes das abas por tipo.
 ## A fazer
 
 - [ ] **Front (protótipo):** conferir no navegador os passos A a G e I da ficha com abas e o cabeçalho fixo em 768 px.
-- [ ] **Front (protótipo):** editar produto pelo `ProductFormModal` com a flag ainda usa o formulário de produção em
-  etapas (só criar usa a ficha); levar a edição à ficha quando o produto da Solicitação, Orçamento etc. vier do mesmo
-  catálogo do protótipo (hoje são catálogos diferentes no simulador). Pelo mesmo motivo, o produto criado nessas
-  telas pelo modal novo pode não aparecer nas listas de produtos delas até recarregar.
+- [x] **Front (protótipo):** editar produto pelo `ProductFormModal` com a flag usa a ficha em abas (feito em
+  07/12/2026).
+- [ ] **Front (protótipo):** Solicitação, Cotação, Orçamento e Ordem de compra usam outro catálogo de produtos no
+  simulador (`purchaseOrdersDemo.ts`, outros uuids); editar ali um produto que não está no cadastro da ficha mostra
+  "Produto não encontrado no cadastro de produtos.". Ligar os catálogos (ou resolver pelo nome/código) é mudança
+  maior. Pelo mesmo motivo, o produto criado nessas telas pelo modal pode não aparecer nas listas delas até
+  recarregar.
+- [ ] **Front (protótipo):** dois formulários de produto de uma tela só (sem etapas e sem abas) seguem com a flag:
+  `CreateProductFromXmlModal` na nota de produção (`/administrativo/doc-fiscal/:id`, `InvoiceItemsTab`) e
+  `Operacional/Pedidos/dialogs/InlineProductModal.tsx` (Pedidos). Levar à ficha em abas pede devolver a unidade e o
+  lote no formato que essas telas usam.
+- [ ] **Front (protótipo):** a nota de entrada do protótipo (`EntryInvoicePage`) ainda não pede lote, validade nem
+  fabricação por item; quando pedir, usar `effectiveTracking` (PR-13). Hoje a regra vale no `has_lot` que o simulador
+  entrega às telas de produção.
 - [ ] **Front (protótipo):** `CreateProductFromXmlModal` segue na nota de produção (`InvoiceItemsTab`, sem a flag);
   com a flag ele não é mais usado pela nota de entrada.
 - [ ] **Front (protótipo):** teste de tela do modal `ProductRecordModal` e da troca de abas por tipo na ficha.
-- [ ] **Produto:** decidir se o imobilizado com rastreio já marcado (dado antigo, escondido) deve deixar de exigir
-  lote na entrada (hoje fica como está, PR-12).
 - [ ] **Front (protótipo):** nota de entrada casar o item primeiro por fornecedor + código do fornecedor (D-50). O
   simulador já entrega `demoProductBySupplierCode` (e as regras, `supplierLinkFor`), mas a nota de entrada usa o
   catálogo de produtos da Ordem de compra (`purchaseOrdersDemo.ts`, outros uuids e nomes) e a memória por fornecedor;
   ligar os dois catálogos é mudança maior e ficou de fora. Os vínculos de exemplo já usam os mesmos fornecedores e
   alguns códigos da memória (`DS10-A`, `LUB-15W40-20`, `AN-NPK200520`, `CA-INS-LAG-1L`, `FRT-TON`).
-- [ ] **Front (protótipo):** remover `prototype/ProdutoFormPrototype.tsx` (sem rota desde 07/12/2026).
+- [x] **Front (protótipo):** remover `prototype/ProdutoFormPrototype.tsx` (removido em 07/12/2026).
 - [x] **Front (protótipo):** levar a ficha ao modal "Criar produto" a partir do XML (feito em 07/12/2026,
   `ProductRecordModal`).
 - [ ] **Front (protótipo):** teste de tela da ficha (`ProdutoFicha`), hoje coberta pelas regras e pelo simulador.
@@ -463,7 +525,7 @@ testes das abas por tipo.
 - [ ] **Front (protótipo):** conferir no navegador a troca do grupo na Identificação (PG-4) e a classificação pela NF-e.
 
 **Pendências de decisão:** PF4-2, PF4-3 e PR-10 (especialista); PF4-1, PF4-5, PF4-6, PF4-18 a PF4-20, PG-1 a PG-4 e
-PR-1 a PR-9, PR-11 e PR-12 (produto, revisáveis); Q-16 (unidade fiscal por UF) segue fora. Grupo que mistura usos (ex.: combustível que é insumo numa fazenda
+PR-1 a PR-9, PR-11 a PR-13 (produto, revisáveis); Q-16 (unidade fiscal por UF) segue fora. Grupo que mistura usos (ex.: combustível que é insumo numa fazenda
 e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos.
 
 ## Registro de edições
@@ -477,3 +539,4 @@ e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos
 | 04/12/2026 | (este commit) | Decisão do dono: o tipo de produto fiscal vem do Grupo de produto e o produto guarda só a exceção; regra 3 substituída, PF4-19 ajustada, premissas PG-1 a PG-5, simulador e ficha dos grupos |
 | 07/12/2026 | (branch `produto-abas`) | Decisões do dono D-50, D-51 e D-52: ficha do produto com cabeçalho fixo e abas (substitui, com a flag, o formulário em 3 etapas e o detalhe longo), embalagens com GTIN, rastreio e mínimos por fazenda, fornecedores, dados agronômicos, tributação padrão no grupo, grupos-padrão e 38 produtos de fazenda; kit `RecordHeader` e `RecordTabList`; PG-5 substituída; premissas PR-1 a PR-11 |
 | 07/12/2026 | (branch `produto-abas`) | Pedido do dono "nem extenso nem em etapas": abas conforme o tipo de produto fiscal (`productRecordLayout`, premissa PR-12, PR-6 com a exceção do serviço), aba escondida não apaga nem bloqueia, aba Fiscal mais curta (tributação recolhida), miolo da ficha em `ProductRecordForm.tsx` e modal `ProductRecordModal` na nota de entrada e no `ProductFormModal` (criar, com a flag) |
+| 07/12/2026 | (branch `produto-abas`) | Decisões do dono: editar pelo `ProductFormModal` também é a ficha em abas (regra anterior riscada), `ProdutoFormPrototype.tsx` removido; imobilizado sem rastreio na entrada (PR-13, `effectiveTracking`); nenhuma aba vazia nos 38 produtos de exemplo (dados completados e teste) |

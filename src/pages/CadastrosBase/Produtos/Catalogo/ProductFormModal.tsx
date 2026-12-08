@@ -70,14 +70,17 @@ export function ProductFormModal({ isOpen, onClose, productUuid, onSaved }: Prod
   // tem o controller para que o footer (que depende dele) vá para o SLOT
   // `footer` real do dialog — header/footer fixos, só o body rola, SEM
   // sticky/margem-negativa (que geravam faixa morta abaixo do footer).
-  // PROTÓTIPO (07/12/2026; não portar): com `FISCAL_PROTOTYPE`, criar produto aqui usa a ficha com cabeçalho fixo e
-  // abas conforme o tipo (`prototype/ProductRecordModal.tsx`), sem etapas. Editar segue o formulário de produção.
-  if (FISCAL_PROTOTYPE && !isValidGuid(productUuid)) {
+  // PROTÓTIPO (07/12/2026; não portar): com `FISCAL_PROTOTYPE`, criar E editar o produto aqui usam a ficha com
+  // cabeçalho fixo e abas conforme o tipo (`prototype/ProductRecordModal.tsx`), sem etapas, em qualquer tela
+  // (decisão do dono de 07/12/2026). Na edição, o produto vem pelo serviço da ficha.
+  if (FISCAL_PROTOTYPE) {
     return (
       <ProductRecordModal
+        key={isValidGuid(productUuid) ? productUuid : 'new'}
         isOpen={isOpen}
         onClose={onClose}
-        onCreated={(product) => {
+        productUuid={isValidGuid(productUuid) ? productUuid : undefined}
+        onSaved={(product) => {
           onSaved({ uuid: product.uuid, label: product.description });
           onClose();
         }}

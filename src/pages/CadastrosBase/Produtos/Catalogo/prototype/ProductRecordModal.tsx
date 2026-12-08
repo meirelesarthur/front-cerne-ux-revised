@@ -1,25 +1,32 @@
 // src/pages/CadastrosBase/Produtos/Catalogo/prototype/ProductRecordModal.tsx
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (07/12/2026; não portar enquanto a API não existir) — criar o produto sem sair da tela (item da nota
-// de entrada sem produto; `ProductFormModal` com `FISCAL_PROTOTYPE` nas telas que criam produto na hora). Pedido do
-// dono (07/12/2026): nada de cadastro em etapas — a mesma ficha da página, com cabeçalho fixo e abas conforme o
-// tipo de produto (PR-12), e a mesma etapa Fiscal do protótipo, tudo num passo só.
+// PROTÓTIPO (07/12/2026; não portar enquanto a API não existir) — criar ou editar o produto sem sair da tela (item
+// da nota de entrada sem produto; `ProductFormModal` com `FISCAL_PROTOTYPE` em todas as telas que abrem o produto na
+// hora: Solicitação, Orçamento, Ordem de compra, NF-e, Contrato de venda, Pastagem, Pesagem). Pedido do dono
+// (07/12/2026): nada de cadastro em etapas — a mesma ficha da página, com cabeçalho fixo e abas conforme o tipo de
+// produto (PR-12), e a mesma etapa Fiscal do protótipo, tudo num passo só. Decisão do dono (07/12/2026): editar pelo
+// modal, em qualquer tela, também usa a ficha em abas; nenhum fluxo de produto com a flag usa o formulário em etapas.
 //
 // Compõe `CustomDialog` (tamanho de formulário), `RecordHeader` + `RecordTabList` do kit e o miolo da ficha
 // (`ProductRecordForm.tsx`). Salvar confere a ficha inteira (as mesmas regras do simulador), abre a primeira aba
-// com erro e só então grava (`createProductRecord`). O que veio do documento (descrição, unidade, NCM, fornecedor e
-// código do fornecedor) entra como sugestão em `initial`; a pessoa confere e muda o que quiser.
+// com erro e só então grava (`createProductRecord` ou `saveProductRecord`). Na edição, o produto vem pelo serviço da
+// ficha (`getProductRecord`); se ele não estiver no cadastro da ficha (tela com outro catálogo de demonstração), o
+// modal diz que não achou. A classificação fiscal mudada (ou a troca de grupo) pede motivo e vigência
+// (`ChangeSaveDialog`), como na página. O que veio do documento (descrição, unidade, NCM, fornecedor e código do
+// fornecedor) entra como sugestão em `initial` (só ao criar); a pessoa confere e muda o que quiser.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
 
-import { Flex, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
+import { EmptyState, Flex, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
 import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
+import type { ImpactItem } from '@/components/ui/ImpactPanel';
 import { RecordHeader } from '@/components/ui/RecordHeader';
 import { RecordTabList } from '@/components/ui/RecordTabList';
 import { toaster } from '@/components/ui/toaster';
@@ -27,6 +34,8 @@ import { toaster } from '@/components/ui/toaster';
 import { useLanguage } from '@/hooks/useLanguage';
 
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
+import { isValidGuid } from '@/utils/guid';
+import { classificationChanges } from '@/utils/productFiscalCompleteness';
 import {
   firstTabWithProblem,
   normalizeRecord,
@@ -44,13 +53,16 @@ import {
 import { useProductFiscalLabels } from './productFiscalView';
 import { EMPTY_RECORD, ProductRecordPanels, useProductRecordForm, useRecordTab } from './ProductRecordForm';
 import {
-  getProductRecordOptions,
   createProductRecord,
+  getProductRecord,
+  getProductRecordOptions,
   productRecordQueryKey,
+  type ProductRecordDetail,
   type ProductRecordOptions,
+  saveProductRecord,
 } from './productRecordService';
 
-export interface ProductRecordModalCreated {
+export interface ProductRecordModalSaved {
   uuid: string;
   description: string;
 }
@@ -58,14 +70,18 @@ export interface ProductRecordModalCreated {
 export interface ProductRecordModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Sugestões que vêm de onde o produto é criado (ex.: o item do documento). */
+  /** uuid do produto para EDITAR; vazio = criar. */
+  productUuid?: string;
+  /** Sugestões que vêm de onde o produto é criado (ex.: o item do documento). Só ao criar. */
   initial?: (options: ProductRecordOptions) => Partial<ProductRecordData>;
-  onCreated: (product: ProductRecordModalCreated) => void;
+  /** Depois de criar ou gravar: quem abriu decide o que fazer (selecionar no campo, atualizar a lista). */
+  onSaved: (product: ProductRecordModalSaved) => void;
 }
 
-export function ProductRecordModal({ isOpen, onClose, initial, onCreated }: ProductRecordModalProps) {
+export function ProductRecordModal({ isOpen, onClose, productUuid, initial, onSaved }: ProductRecordModalProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.productRecord;
+  const editUuid = isValidGuid(productUuid) ? (productUuid as string) : null;
 
   const optionsQuery = useQuery({
     queryKey: [productRecordQueryKey.options],
@@ -73,34 +89,59 @@ export function ProductRecordModal({ isOpen, onClose, initial, onCreated }: Prod
     enabled: isOpen,
     refetchOnWindowFocus: false,
   });
+  const recordQuery = useQuery({
+    queryKey: [productRecordQueryKey.record, editUuid],
+    queryFn: () => getProductRecord(editUuid as string),
+    enabled: isOpen && !!editUuid,
+    refetchOnWindowFocus: false,
+  });
+
+  const queryError = optionsQuery.isError ? optionsQuery : recordQuery.isError ? recordQuery : null;
+  const loading = optionsQuery.isLoading || (!!editUuid && recordQuery.isLoading);
+  // O simulador devolve vazio para o produto que não está no cadastro da ficha (ex.: catálogo de outra tela).
+  const notFound = !!editUuid && recordQuery.isSuccess && !recordQuery.data;
 
   return (
     <CustomDialog
       isOpen={isOpen}
       onClose={onClose}
-      title={text.header.newProduct}
+      title={editUuid ? text.header.editProduct : text.header.newProduct}
       size="form"
       showFooter={false}
       preventCloseOnOutside
     >
-      {optionsQuery.isError && (
+      {queryError && (
         <QueryErrorState
-          error={optionsQuery.error}
-          onRetry={() => optionsQuery.refetch()}
-          isRetrying={optionsQuery.isFetching}
+          error={queryError.error}
+          onRetry={() => queryError.refetch()}
+          isRetrying={queryError.isFetching}
         />
       )}
-      {optionsQuery.isLoading && (
+      {!queryError && loading && (
         <Flex justify="center" py={16}>
           <Spinner />
         </Flex>
       )}
-      {optionsQuery.data && (
+      {!queryError && notFound && (
+        <EmptyState.Root>
+          <EmptyState.Content>
+            <EmptyState.Title>{text.header.notFound}</EmptyState.Title>
+            <Button title={text.actions.back} variant="secondary" type="button" onClick={onClose} />
+          </EmptyState.Content>
+        </EmptyState.Root>
+      )}
+      {!queryError && !loading && !notFound && optionsQuery.data && (
         <ProductRecordModalBody
+          key={editUuid ?? 'new'}
           options={optionsQuery.data}
-          initial={{ ...EMPTY_RECORD, ...(initial ? initial(optionsQuery.data) : {}) }}
+          record={editUuid ? (recordQuery.data ?? null) : null}
+          initial={
+            editUuid && recordQuery.data
+              ? recordQuery.data.data
+              : { ...EMPTY_RECORD, ...(initial ? initial(optionsQuery.data) : {}) }
+          }
           onClose={onClose}
-          onCreated={onCreated}
+          onSaved={onSaved}
         />
       )}
     </CustomDialog>
@@ -109,12 +150,14 @@ export function ProductRecordModal({ isOpen, onClose, initial, onCreated }: Prod
 
 interface ProductRecordModalBodyProps {
   options: ProductRecordOptions;
+  /** A ficha gravada (edição); `null` ao criar. */
+  record: ProductRecordDetail | null;
   initial: ProductRecordData;
   onClose: () => void;
-  onCreated: (product: ProductRecordModalCreated) => void;
+  onSaved: (product: ProductRecordModalSaved) => void;
 }
 
-function ProductRecordModalBody({ options, initial, onClose, onCreated }: ProductRecordModalBodyProps) {
+function ProductRecordModalBody({ options, record, initial, onClose, onSaved }: ProductRecordModalBodyProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.productRecord;
   const fiscalText = languageGB.productFiscal;
@@ -125,9 +168,34 @@ function ProductRecordModalBody({ options, initial, onClose, onCreated }: Produc
   const [data, setData] = useState<ProductRecordData>(initial);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const form = useProductRecordForm({ data, options, entries, showErrors: submitted });
   const { group, agroKind, effective, completeness, layout, errors, tabs } = form;
   const [tab, setTab] = useRecordTab(form);
+
+  const persist = async (input: { reason: string | null; effective_from: string | null }): Promise<string | null> => {
+    setSaving(true);
+    try {
+      const payload = { data: normalizeRecord(data, agroKind), ...input };
+      const saved = record ? await saveProductRecord(record.uuid, payload) : await createProductRecord(payload);
+      await queryClient.invalidateQueries({ queryKey: [productRecordQueryKey.record] });
+      await queryClient.invalidateQueries({ queryKey: [productFiscalQueryKey.list] });
+      if (record) {
+        await queryClient.invalidateQueries({ queryKey: [productFiscalQueryKey.fiscal] });
+        await queryClient.invalidateQueries({ queryKey: ['prototype-change-log'] });
+      }
+      toaster.success({ title: record ? text.save.savedToast : text.save.createdToast });
+      setConfirmOpen(false);
+      onSaved({ uuid: saved.uuid, description: saved.data.description });
+      return null;
+    } catch (error) {
+      const message = extractApiErrorMessage(error) ?? text.save.fixBefore;
+      if (!confirmOpen) toaster.error({ title: text.actions.save, description: message });
+      return message;
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const save = async () => {
     setSubmitted(true);
@@ -137,85 +205,108 @@ function ProductRecordModalBody({ options, initial, onClose, onCreated }: Produc
       toaster.error({ title: text.actions.save, description: text.save.fixBefore });
       return;
     }
-    setSaving(true);
-    try {
-      const saved = await createProductRecord({
-        data: normalizeRecord(data, agroKind),
-        reason: null,
-        effective_from: null,
-      });
-      await queryClient.invalidateQueries({ queryKey: [productRecordQueryKey.record] });
-      await queryClient.invalidateQueries({ queryKey: [productFiscalQueryKey.list] });
-      toaster.success({ title: text.save.createdToast });
-      onCreated({ uuid: saved.uuid, description: saved.data.description });
-    } catch (error) {
-      toaster.error({
-        title: text.actions.save,
-        description: extractApiErrorMessage(error) ?? text.save.fixBefore,
-      });
-    } finally {
-      setSaving(false);
+    // Mesma regra da página: a classificação mudada (ou a troca de grupo) é parâmetro fiscal — motivo e vigência.
+    const original = record?.data;
+    const fiscalChanged =
+      !!original &&
+      (classificationChanges(original.fiscal, data.fiscal).length > 0 || original.group_uuid !== data.group_uuid);
+    if (fiscalChanged) {
+      setConfirmOpen(true);
+      return;
     }
+    await persist({ reason: null, effective_from: null });
   };
 
+  const drafts = record?.draft_invoices ?? 0;
+  const impact: ImpactItem[] = drafts
+    ? [
+        {
+          key: 'drafts',
+          label: countLabel(drafts, fiscalText.save.draftsOne, fiscalText.save.draftsMany),
+          count: drafts,
+        },
+      ]
+    : [];
+
   return (
-    <Tabs.Root
-      value={tab}
-      onValueChange={(details: { value: string }) => setTab(details.value as ProductRecordTab)}
-      variant="outline"
-    >
-      <RecordHeader
-        title={data.description.trim() || text.header.newProduct}
-        items={[
-          { key: 'group', label: text.header.group, value: group?.description ?? '—' },
-          {
-            key: 'type',
-            label: text.header.productType,
-            value: effective.product_type ? types[effective.product_type] : '—',
-          },
-          {
-            key: 'unit',
-            label: layout.unitInGeneral ? text.general.fields.unit : text.header.stockUnit,
-            value: data.stock_unit ?? '—',
-          },
-        ]}
-        aside={
-          <Stack gap={1}>
-            <Text fontSize="xs" color="fg.muted">
-              {text.header.invoice}
-            </Text>
-            <CompletenessIndicator
-              loading={entriesLoading}
-              missing={completeness.missing.map(fieldLabel)}
-              notApplicableLabel={completeness.status === 'not_applicable' ? fiscalText.list.notIssuing : undefined}
-            />
-          </Stack>
-        }
-        actions={
-          <>
-            <Button title={text.actions.cancel} variant="secondary" type="button" onClick={onClose} disabled={saving} />
-            <Button
-              title={text.actions.save}
-              type="button"
-              onClick={() => void save()}
-              loading={saving}
-              disabled={saving}
-            />
-          </>
-        }
+    <>
+      <Tabs.Root
+        value={tab}
+        onValueChange={(details: { value: string }) => setTab(details.value as ProductRecordTab)}
+        variant="outline"
       >
-        <RecordTabList tabs={tabs} errorLabel={(count) => countLabel(count, text.tabErrorsOne, text.tabErrorsMany)} />
-      </RecordHeader>
-      <ProductRecordPanels
-        form={form}
-        data={data}
-        onChange={setData}
-        options={options}
-        entries={entries}
-        entriesLoading={entriesLoading}
-        editing
+        <RecordHeader
+          eyebrow={record ? `${text.header.code} ${record.data.code ?? '—'}` : undefined}
+          title={data.description.trim() || text.header.newProduct}
+          items={[
+            { key: 'group', label: text.header.group, value: group?.description ?? '—' },
+            {
+              key: 'type',
+              label: text.header.productType,
+              value: effective.product_type ? types[effective.product_type] : '—',
+            },
+            {
+              key: 'unit',
+              label: layout.unitInGeneral ? text.general.fields.unit : text.header.stockUnit,
+              value: data.stock_unit ?? '—',
+            },
+          ]}
+          aside={
+            <Stack gap={1}>
+              <Text fontSize="xs" color="fg.muted">
+                {text.header.invoice}
+              </Text>
+              <CompletenessIndicator
+                loading={entriesLoading}
+                missing={completeness.missing.map(fieldLabel)}
+                notApplicableLabel={completeness.status === 'not_applicable' ? fiscalText.list.notIssuing : undefined}
+              />
+            </Stack>
+          }
+          actions={
+            <>
+              <Button
+                title={text.actions.cancel}
+                variant="secondary"
+                type="button"
+                onClick={onClose}
+                disabled={saving}
+              />
+              <Button
+                title={text.actions.save}
+                type="button"
+                onClick={() => void save()}
+                loading={saving}
+                disabled={saving}
+              />
+            </>
+          }
+        >
+          <RecordTabList tabs={tabs} errorLabel={(count) => countLabel(count, text.tabErrorsOne, text.tabErrorsMany)} />
+        </RecordHeader>
+        <ProductRecordPanels
+          form={form}
+          data={data}
+          onChange={setData}
+          options={options}
+          entries={entries}
+          entriesLoading={entriesLoading}
+          editing
+          productUuid={record?.uuid}
+        />
+      </Tabs.Root>
+
+      <ChangeSaveDialog
+        isOpen={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        area="product_fiscal"
+        title={text.save.title}
+        confirmLabel={text.save.confirm}
+        cancelLabel={text.save.cancel}
+        impact={impact}
+        onConfirm={(input) => persist({ reason: input.reason, effective_from: input.effective_from })}
       />
-    </Tabs.Root>
+    </>
   );
 }
 

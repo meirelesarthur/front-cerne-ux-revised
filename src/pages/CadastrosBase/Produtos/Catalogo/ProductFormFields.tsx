@@ -78,7 +78,8 @@ export type ProductFormFieldsProps = ReturnType<typeof useProductFormController>
   renderFooter?: boolean;
   /** PROTÓTIPO FISCAL (onda F4, 03/12/2026; não portar): conteúdo da etapa Fiscal no lugar da aba fiscal de
    *  produção. Com ele, o NCM sai da Identificação (fica na etapa Fiscal, pelo seletor C-02). Sem ele, nada
-   *  muda. Só `prototype/ProdutoFormPrototype.tsx` passa. */
+   *  muda. Sem quem passe desde 07/12/2026 (o formulário em etapas do protótipo foi removido; a ficha com abas
+   *  substitui). */
   fiscalStep?: ReactNode;
 };
 
