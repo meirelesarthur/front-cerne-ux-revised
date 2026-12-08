@@ -13,7 +13,7 @@
 //   - aba "Histórico" (C-04) com antes, depois, autor, vigência e motivo.
 //   - 07/12/2026 (decisões do dono): ficha no padrão do kit — cabeçalho com abas (`RecordHeader` + `RecordTabList`):
 //     título, situação, onde vale, origem (modelo Padrão Cerne × criada em branco), texto agendado e última
-//     alteração, com as ações; abas Dados · Operações ligadas · Pré-visualização · Histórico, com contador de erros
+//     alteração (ações no rodapé fixo desde 08/12/2026, `ActionFooter`); abas Dados · Operações ligadas · Pré-visualização · Histórico, com contador de erros
 //     (a aba Operações ligadas some na leitura quando não há Operação ligada). A criação aceita "Em branco" além dos
 //     modelos (`BLANK_TEMPLATE`). A vigência futura continua agendando de verdade o texto novo.
 // -----------------------------------------------------------------------------
@@ -29,6 +29,7 @@ import { DetailGrid } from '@/components/Form/DetailGrid';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Badge } from '@/components/ui/Badge';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
@@ -420,23 +421,26 @@ export default function NoteMessageDetail() {
           : []),
       ]}
       aside={detail ? <RecordLastChange area="note_message" recordUuid={detail.uuid} /> : undefined}
-      actions={
-        editing ? (
+    >
+      <RecordTabList tabs={tabs} errorLabel={tabErrorLabel} />
+    </RecordHeader>
+  );
+
+  // Rodapé fixo (08/12/2026, dono): ações da ficha no rodapé, juntas à direita, a principal na ponta. "Voltar" é o
+  // X do `FormContainer`.
+  const footer =
+    (isNew || detail) && draft && (editing || (detail && canEdit)) ? (
+      <ActionFooter>
+        {editing ? (
           <>
             <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} />
             <Button title={isNew ? text.actions.create : text.actions.save} type="button" onClick={startSave} />
           </>
         ) : (
-          <>
-            <Button title={text.actions.back} variant="secondary" type="button" onClick={() => navigate(NOTE_MESSAGES_ROUTE)} />
-            {detail && canEdit && <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />}
-          </>
-        )
-      }
-    >
-      <RecordTabList tabs={tabs} errorLabel={tabErrorLabel} />
-    </RecordHeader>
-  );
+          <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />
+        )}
+      </ActionFooter>
+    ) : undefined;
 
   // Criação sem permissão (o link direto para /novo): o motivo e o caminho certo (C-16).
   if (isNew && !canCreate) {
@@ -451,7 +455,7 @@ export default function NoteMessageDetail() {
   }
 
   return (
-    <FormContainer title={text.pageTitle} fullBleed>
+    <FormContainer title={text.pageTitle} fullBleed footer={footer}>
       <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="note-message-record">
         {!isNew && detailQuery.isLoading && (
           <Flex justify="center" py={16}>

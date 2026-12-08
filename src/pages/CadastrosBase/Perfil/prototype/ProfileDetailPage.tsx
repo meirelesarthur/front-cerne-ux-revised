@@ -11,7 +11,7 @@
 //   - quem concede não dá o que não tem (regra 6): a tela recusa com a mesma frase do simulador.
 // Ficha com cabeçalho e abas (o cabeçalho rola com a página; 07/12/2026; `RecordHeader` + `RecordTabList`, o padrão do Produto; substitui o
 // `QueueTabs`, que é peça de fila): no cabeçalho o nome, a origem ("Padrão Cerne" × "Perfil da empresa" e o modelo),
-// o número de pessoas e de tarefas marcadas, com as ações; a aba Tarefas mostra o contador de erros. Só aparece
+// o número de pessoas e de tarefas marcadas (as ações ficam no rodapé fixo desde 08/12/2026, `ActionFooter`); a aba Tarefas mostra o contador de erros. Só aparece
 // aba com conteúdo: Pessoas quando alguém usa o perfil; Histórico nos perfis da empresa (o modelo não é alterado).
 // Salvar mostra quantas pessoas a mudança atinge (C-03) e o motivo (opcional); perfil vale agora (premissa PF10-8).
 // Dados: `mocks/dev-api/handlers/rolesDemo.ts`.
@@ -30,6 +30,7 @@ import { Select } from '@/components/Form/Select';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -475,8 +476,35 @@ export default function ProfileDetailPage() {
   const activeTab: Tab = tabs.some((candidate) => candidate.value === tab) ? tab : 'tasks';
   const tasksOn = summary.can.length + summary.partial.length;
 
+  // Ações no RODAPÉ fixo (08/12/2026, dono: nunca no cabeçalho da ficha), juntas à direita: Cancelar · Comparar ·
+  // Copiar · Salvar (principal na ponta). "Voltar" é o X do `FormContainer`.
+  const footerActions = [
+    canEdit && (
+      <Button key="cancel" title={F.cancel} variant="secondary" type="button" onClick={() => navigate(PROFILES_ROUTE)} />
+    ),
+    !isNew && (
+      <Button key="compare" title={T.compare} variant="secondary" type="button" onClick={() => setComparing(true)} />
+    ),
+    !isNew && canCreate && (
+      <Button
+        key="copy"
+        title={F.copy}
+        variant="secondary"
+        type="button"
+        onClick={() => navigate(`${NEW_PROFILE_PATH}?copia=${encodeURIComponent(roleId as string)}`)}
+      />
+    ),
+    canEdit && (
+      <Button key="save" title={isNew ? F.create : F.save} type="button" onClick={save} loading={busy} disabled={busy} />
+    ),
+  ].filter(Boolean);
+
   return (
-    <FormContainer title={T.pageTitle} fullBleed>
+    <FormContainer
+      title={T.pageTitle}
+      fullBleed
+      footer={footerActions.length > 0 ? <ActionFooter>{footerActions}</ActionFooter> : undefined}
+    >
       <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="profile-record">
         <Tabs.Root
           value={activeTab}
@@ -501,43 +529,6 @@ export default function ProfileDetailPage() {
                 value: `${tasksOn} / ${PROFILE_TASKS.length}`,
               },
             ]}
-            actions={
-              <>
-                {!isNew && (
-                  <Button
-                    title={T.compare}
-                    variant="secondary"
-                    type="button"
-                    onClick={() => setComparing(true)}
-                  />
-                )}
-                {!isNew && canCreate && (
-                  <Button
-                    title={F.copy}
-                    variant="secondary"
-                    type="button"
-                    onClick={() =>
-                      navigate(`${NEW_PROFILE_PATH}?copia=${encodeURIComponent(roleId as string)}`)
-                    }
-                  />
-                )}
-                <Button
-                  title={canEdit ? F.cancel : F.back}
-                  variant="secondary"
-                  type="button"
-                  onClick={() => navigate(PROFILES_ROUTE)}
-                />
-                {canEdit && (
-                  <Button
-                    title={isNew ? F.create : F.save}
-                    type="button"
-                    onClick={save}
-                    loading={busy}
-                    disabled={busy}
-                  />
-                )}
-              </>
-            }
           >
             <RecordTabList
               tabs={tabs}

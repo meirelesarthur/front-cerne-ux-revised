@@ -21,7 +21,8 @@ item 12):**
 - **Ficha com cabeçalho e abas** (`RecordHeader` + `RecordTabList`, o padrão do Produto; o cabeçalho rola com a
   página): no cabeçalho o CPF ou CNPJ, o nome, a situação, município e UF, regime, ambiente, validade do certificado,
   a completude ("Pronto para nota" ou "Falta para emitir · N": regime, inscrição estadual, certificado e série padrão
-  ativa; PF4-21) e a última alteração, com as ações (Voltar e Editar; na edição, Cancelar e Salvar). Abas **Dados ·
+  ativa; PF4-21) e a última alteração; ~~com as ações (Voltar e Editar; na edição, Cancelar e Salvar)~~ (substituída
+  em 08/12/2026: as ações ficam no rodapé, ver [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md)). Abas **Dados ·
   Ambiente e numeração · Inscrições e fazendas · Padrões · Histórico**, com contador de erros por aba; salvar com erro
   abre a primeira aba com erro. Emissor que não emite nota não mostra "Ambiente e numeração" nem "Padrões" (aba que
   não se aplica fica escondida). A faixa de homologação (C-09) continua visível em todas as abas.
@@ -234,3 +235,4 @@ certificado e série padrão ativa.
 | 03/12/2026 | (commit da rodada final fiscal) | Painel de ativação sem o aviso de HTML inválido no console (`validateDOMNesting`): o motivo e o próximo passo do bloqueio viram `span` em bloco (`IssuerActivationPanel.tsx`); a tela não muda |
 | 04/12/2026 | (commit da DFe sem CT-e e com emissor) | Simulador: terceiro emissor, Pedro Ferreira Lima (segundo produtor da Santa Rita, só recebe documentos), para o filtro por emissor da DFe Recebidas (ver `documentos-recebidos.md`); passo 1 com os três emissores |
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: ficha com cabeçalho e abas (Dados, Ambiente e numeração, Inscrições e fazendas, Padrões, Histórico) com contador de erros e completude; lista vazia guiada; gravação sem "Vale a partir de" e com a frase padrão do impacto; fazenda no passo do emissor do assistente; premissa PF4-21; pendências do especialista |
+| 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha do Emissor no rodapé fixo (`ActionFooter`), não no cabeçalho: Editar; edição Cancelar · Salvar; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |

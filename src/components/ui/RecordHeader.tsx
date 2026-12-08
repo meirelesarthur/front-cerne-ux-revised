@@ -1,7 +1,9 @@
 // src/components/ui/RecordHeader.tsx
 // Cabeçalho fixo de ficha de cadastro (07/12/2026): fica no topo enquanto a ficha rola e mostra o resumo do registro
-// (pares rótulo e valor, a situação, um indicador à direita, a última alteração), as ações e, embaixo, as abas da
-// ficha (`children`, ex.: `RecordTabList`). O mesmo cabeçalho serve ao detalhe, à edição e à criação. Portável.
+// (pares rótulo e valor, a situação, um indicador à direita, a última alteração) e, embaixo, as abas da ficha
+// (`children`, ex.: `RecordTabList`). O mesmo cabeçalho serve ao detalhe, à edição e à criação. Portável.
+// Sem ações (decisão do dono, 08/12/2026): os botões da ficha ficam no RODAPÉ (`ActionFooter` no `footer` do
+// `FormContainer` ou no rodapé do diálogo), nunca no cabeçalho — docs/ux/funcionalidades/rodape-e-botoes-de-acao.md.
 
 import type { ReactNode } from 'react';
 
@@ -23,14 +25,13 @@ export interface RecordHeaderProps {
   items: RecordHeaderItem[];
   /** À direita do resumo (ex.: `CompletenessIndicator` e `LastChange`). */
   aside?: ReactNode;
-  actions?: ReactNode;
   /** Embaixo do resumo, fixo junto (ex.: a lista de abas). */
   children?: ReactNode;
   /** Fica no topo ao rolar (padrão: não; decisão do dono em 07/12/2026: o cabeçalho rola com a página). */
   sticky?: boolean;
 }
 
-export function RecordHeader({ eyebrow, title, status, items, aside, actions, children, sticky = false }: RecordHeaderProps) {
+export function RecordHeader({ eyebrow, title, status, items, aside, children, sticky = false }: RecordHeaderProps) {
   return (
     <Box
       position={sticky ? 'sticky' : 'relative'}
@@ -44,7 +45,7 @@ export function RecordHeader({ eyebrow, title, status, items, aside, actions, ch
       data-testid="record-header"
     >
       {/* Uma linha só (decisão do dono, 08/12/2026): código e nome, depois o resumo (grupo, tipo, unidade…)
-          separado por divisórias, e à direita o `aside` e as ações. Em tela estreita, quebra em linhas. */}
+          separado por divisórias, e à direita o `aside`. Em tela estreita, quebra em linhas. */}
       <Flex align="center" justify="space-between" gap={6} rowGap={3} wrap="wrap" mb={3}>
         <Flex align="center" gap={5} rowGap={3} wrap="wrap" minW={0}>
           <Stack gap={0} minW={0}>
@@ -78,14 +79,9 @@ export function RecordHeader({ eyebrow, title, status, items, aside, actions, ch
             </Stack>
           ))}
         </Flex>
-        {(aside || actions) && (
+        {aside && (
           <Flex align="center" gap={6} rowGap={3} wrap="wrap" flexShrink={0} ml="auto" justify="flex-end">
             {aside}
-            {actions && (
-              <Flex align="center" gap={2} wrap="wrap">
-                {actions}
-              </Flex>
-            )}
           </Flex>
         )}
       </Flex>

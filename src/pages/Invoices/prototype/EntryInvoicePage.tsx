@@ -10,7 +10,7 @@
 //     documento criado abre nesta mesma ficha, com a origem "Digitada" no cabeçalho;
 //   - 07/12/2026 (decisão do dono): a ficha segue o padrão do Produto — cabeçalho com abas (`RecordHeader`: número e
 //     série, fornecedor, situação, emissor e fazenda, Operação, origem do documento, emissão, total, pendências e
-//     última alteração, com as ações) e abas (`RecordTabList`, com contador de erros por aba): Conferência por item
+//     última alteração; desde 08/12/2026 as ações ficam no rodapé fixo, `ActionFooter`) e abas (`RecordTabList`, com contador de erros por aba): Conferência por item
 //     (a inicial) · Pagamento · Rateio · Dados da nota · Histórico. Aba sem conteúdo não aparece (nota sem valor a
 //     pagar não tem Pagamento; sem item que entra no custo agora não tem Rateio). Ao confirmar com impedimento, a
 //     ficha abre a primeira aba com erro;
@@ -42,6 +42,7 @@ import { Select } from '@/components/Form/Select';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Badge } from '@/components/ui/Badge';
 import { BlockNotice, type BlockNoticeAction } from '@/components/ui/BlockNotice';
 import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
@@ -1175,16 +1176,13 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
         : text.manual.reasons[doc.manual_reason]
       : null;
 
+  // Ações no RODAPÉ fixo (08/12/2026, dono: nunca no cabeçalho da ficha), juntas à direita, "Confirmar" (principal)
+  // na ponta. "Voltar" é o X do `FormContainer`.
+  const showReturn = detail.returnable && can('nfe_create');
   const actions = (
     <>
-      <Button
-        title={E.actions.back}
-        variant="secondary"
-        type="button"
-        onClick={() => navigate(RECEIVED_DOCUMENTS_ROUTE)}
-      />
       {/* Onda F8 (ESP-16; premissa PF8-1): a nota lançada com saldo oferece a devolução a partir do documento. */}
-      {detail.returnable && can('nfe_create') && (
+      {showReturn && (
         <Button
           title={E.actions.returnDocument}
           variant="secondary"
@@ -1269,7 +1267,6 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
           </Stack>
         </>
       }
-      actions={actions}
     >
       <RecordTabList
         tabs={tabs}
@@ -1279,7 +1276,11 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   );
 
   return (
-    <FormContainer title={E.pageTitle} fullBleed>
+    <FormContainer
+      title={E.pageTitle}
+      fullBleed
+      footer={showReturn || editable ? <ActionFooter>{actions}</ActionFooter> : undefined}
+    >
       <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="entry-invoice-record">
         <Tabs.Root
           value={activeTab}

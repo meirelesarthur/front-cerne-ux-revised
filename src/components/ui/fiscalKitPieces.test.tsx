@@ -213,10 +213,10 @@ describe('C-10 CompletenessIndicator', () => {
       </>
     );
     expect(screen.getByText('Pronto para nota')).toBeTruthy();
-    expect(screen.getByText('Falta para emitir · 2')).toBeTruthy();
+    expect(screen.getByText('Faltam 2 informações')).toBeTruthy();
   });
 
-  it('dois estados (07/12/2026): "Falta para emitir" barra a nota; "Recomendado" só indica', () => {
+  it('dois estados (07/12/2026), em frase desde 08/12/2026: o que falta barra a nota; o recomendado só indica', () => {
     wrap(
       <>
         <CompletenessIndicator missing={['NCM']} />
@@ -224,8 +224,8 @@ describe('C-10 CompletenessIndicator', () => {
         <CompletenessIndicator missing={['Produto']} missingLabel="Falta para lançar · {count}" />
       </>
     );
-    expect(screen.getByLabelText('Falta para emitir · 1. Falta: NCM')).toBeTruthy();
-    expect(screen.getByLabelText('Recomendado · 2. Recomendado preencher: Regra da UF TO, Mensagem')).toBeTruthy();
+    expect(screen.getByLabelText('Falta 1 informação. Falta: NCM')).toBeTruthy();
+    expect(screen.getByLabelText('2 itens recomendados. Recomendado preencher: Regra da UF TO, Mensagem')).toBeTruthy();
     expect(screen.getByText('Falta para lançar · 1')).toBeTruthy();
   });
 

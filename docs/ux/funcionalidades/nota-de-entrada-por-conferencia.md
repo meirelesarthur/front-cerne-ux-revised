@@ -31,7 +31,9 @@ XML já lido) continua na nota de produção (PF7-8).
 - **Cabeçalho:** número e série, fornecedor (título), situação do lançamento, emissor e fazenda de destino,
   Operação (uma, ou "Várias Operações"), origem do documento (XML ou Digitada, com o motivo na dica), emissão, total,
   pendências (o que falta para confirmar, ou "Pronta para lançar"; na nota lançada, "Conferida") e a última alteração.
-  As ações ficam no cabeçalho: Voltar, Devolver, Salvar rascunho e Confirmar entrada (~~rodapé~~, substituído).
+  ~~As ações ficam no cabeçalho: Voltar, Devolver, Salvar rascunho e Confirmar entrada~~ (substituída em 08/12/2026:
+  as ações ficam no rodapé — Devolver · Salvar rascunho · Confirmar entrada — e "Voltar" é o X; ver
+  [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md)).
 - **Abas:** Conferência por item (abre primeiro: ordem, entrega futura e itens) · Pagamento (resumo e parcelas) ·
   Rateio · Dados da nota (documento e impostos, em leitura) · Histórico.
 - **Aba sem conteúdo não aparece:** nota sem valor a pagar (ex.: só simples remessa ou bonificação) não tem Pagamento;
@@ -517,3 +519,4 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
 | 04/12/2026 | (commit das presunções) | Frente fiscal, presunções 13 e 16 (edição mínima): o histórico não tem mais "ignorado e de volta" (sem "Ignorar", ver `documentos-recebidos.md`); a nota de entrega futura ganhou o campo "Safra" na seção "Entrega futura" (ver `entrega-futura.md`) |
 | 07/12/2026 | (branch `produto-abas`) | "Cadastrar produto" abre a ficha do produto com abas num modal (`ProductRecordModal`, ver `produtos.md`), com a etapa Fiscal dentro e sugestões do item (descrição, unidade, NCM, fornecedor e código); sai o `CreateProductFromXmlModal` + painel de completar no produto novo; passo 7 de "Como validar" ajustado |
 | 07/12/2026 | (a commitar) | Decisões do dono ("aplicar todas as melhorias avaliadas"): ficha em abas com cabeçalho (`RecordHeader` + `RecordTabList`; Conferência por item primeiro, Pagamento, Rateio, Dados da nota, Histórico; aba sem conteúdo escondida; contador de erros por aba) e nota sem XML como caminho secundário com motivo obrigatório (PF7-7 substituída; PF7-33 e PF7-34 novas); pendências do especialista fiscal listadas |
+| 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha no rodapé fixo (`ActionFooter`), não no cabeçalho: Devolver · Salvar rascunho · Confirmar entrada; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |

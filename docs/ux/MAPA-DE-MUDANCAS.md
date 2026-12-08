@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `a479b95` · 1718 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `34a6e7a` · 1719 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -12,7 +12,7 @@
 | `src/pages/Administrativo` | 95 | 101 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
 | `src/constants` | 74 | 61 | 0 |
-| `src/components/ui` | 87 | 3 | 0 |
+| `src/components/ui` | 88 | 3 | 0 |
 | `src/pages/Fiscal` | 45 | 35 | 0 |
 | `src/utils` | 75 | 2 | 0 |
 | `src/mocks` | 68 | 0 | 0 |
@@ -130,6 +130,7 @@
 - `src/components/ui/CostApportionment.tsx`
 - `src/components/ui/DashedActionButton.tsx`
 - `src/components/ui/EffectiveDateField.tsx`
+- `src/components/ui/EntryTable.tsx`
 - `src/components/ui/EnvironmentBanner.tsx`
 - `src/components/ui/ErrorStatusPage.tsx`
 - `src/components/ui/EventTimeline.tsx`
@@ -828,6 +829,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `Icon` | `src/components/ui/Icon.tsx` | Ícone do sistema — porte fiel de `Icon.tsx` do design system `cerne`. Única forma de | 31 |
 | `ToggleRow` | `src/components/ui/ToggleRow.tsx` | Campo booleano em linha (DS `ToggleRow`): interruptor + rótulo e, opcional, ícone de ajuda com | 26 |
 | `SegmentedControl` | `src/components/ui/SegmentedControl.tsx` | Controle segmentado (2–4 opções mutuamente exclusivas, uma sempre ativa). Ex.: Vincular a | 18 |
+| `ActionFooter` | `src/components/ui/ActionFooter.tsx` | Rodapé e barra de ações padrão (decisão do dono, 08/12/2026 — | 16 |
 | `ChangeSaveDialog` | `src/components/ui/ChangeSaveDialog.tsx` | Gravação de configuração (ESP-04; onda F2 da fila fiscal, 02/12/2026). Antes de salvar, a pessoa vê o que a | 16 |
 | `ProportionalConfirmDialog` | `src/components/ui/ProportionalConfirmDialog.tsx` | C-05 — Confirmação proporcional (ESP-01; onda F1 da fila fiscal, 02/12/2026). Dois níveis (regra 4): a | 16 |
 | `tooltip` | `src/components/ui/tooltip.tsx` |  | 16 |
@@ -848,7 +850,6 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `EventTimeline` | `src/components/ui/EventTimeline.tsx` | Linha do tempo de EVENTOS (histórico, trâmite, auditoria): um ponto colorido | 6 |
 | `SidePanel` | `src/components/ui/SidePanel.tsx` | Painel lateral (onda F6 da fila fiscal, 03/12/2026). Resolve algo sem sair da tela: completar o produto a partir | 6 |
 | `ViewSelect` | `src/components/ui/ViewSelect.tsx` | Seletor de VISÃO de uma lista: um botão só, na linha da busca (mesma altura), | 6 |
-| `ActionFooter` | `src/components/ui/ActionFooter.tsx` | Rodapé e barra de ações padrão (decisão do dono, 08/12/2026 — | 5 |
 | `EnvironmentBanner` | `src/components/ui/EnvironmentBanner.tsx` | C-09 — Faixa de ambiente (Doc. 2, §6.3; onda F4 da fila fiscal, 03/12/2026). Evita emitir no ambiente errado: | 5 |
 | `radio` | `src/components/ui/radio.tsx` | ----------------------------------------------------------------------------- | 5 |
 | `steps` | `src/components/ui/steps.tsx` | ----------------------------------------------------------------------------- | 5 |
@@ -877,6 +878,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `CheckOptionRow` | `src/components/ui/CheckOptionRow.tsx` | Linha de opção com caixa de marcar: ícone, nome + descrição e valor em selo à direita. | 1 |
 | `ConfidenceMeter` | `src/components/ui/ConfidenceMeter.tsx` | Medidor de confiança (0–100) por FAIXA: alta ≥90 (verde), média 60–89 (âmbar), baixa <60 | 1 |
 | `DashedActionButton` | `src/components/ui/DashedActionButton.tsx` | Ação secundária em contorno tracejado, com seta à direita (ex.: "Copiar resumo da proposta →"), | 1 |
+| `EntryTable` | `src/components/ui/EntryTable.tsx` | Cadastro em linha + tabela que acumula (08/12/2026; padrão das Alçadas de compra, `ApprovalRuleLevels`): os campos | 1 |
 | `ErrorStatusPage` | `src/components/ui/ErrorStatusPage.tsx` | Tela cheia de ERRO por status HTTP (design "404" do Figma GB-CERNE, nó 54212:6543): barra com | 1 |
 | `GiaTierCard` | `src/components/ui/GiaTierCard.tsx` | Cartão de um nível da GIA (assistente de IA): nome do nível e plano onde vem, métricas (janela de | 1 |
 | `ItemConference` | `src/components/ui/ItemConference.tsx` | C-12 — Conferência item a item (ESP-01; onda F7a da fila fiscal, 03/12/2026). Casa o documento (a nota) com a | 1 |
@@ -1512,3 +1514,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 2883664 feat(ui): filtros rapidos na linha da busca em cotacoes e ordens de compra
 - cfde825 fix(ui): aba ativa da ficha vazada sobre o conteudo, sem linha extra
 - a479b95 feat(ui): cabecalho de ficha em uma linha com resumo separado por divisorias
+- 34a6e7a feat(produtos): embalagens com campos acima e tabela, situacao na linha e aba fiscal compacta

@@ -19,14 +19,17 @@ fiscais do kit, glossário, catálogos, registro de alterações e usuários por
 - **07/12/2026 — melhorias da análise do protótipo fiscal (decisão do dono: "aplicar todas as melhorias avaliadas"):**
   - **Ficha da Operação com cabeçalho e abas** (`RecordHeader` + `RecordTabList`, o padrão do Produto; o cabeçalho
     rola com a página): no cabeçalho o modelo de origem, o nome, a situação, a origem (Padrão do pacote, Alterada…),
-    o tipo de operação, a direção, o CFOP principal, a completude e a última alteração, com as ações (Voltar,
-    Comparar com o modelo, Desativar ou Ativar, Excluir, Editar; na edição, Cancelar e Salvar). Abas **Dados ·
+    o tipo de operação, a direção, o CFOP principal, a completude e a última alteração; ~~com as ações (Voltar,
+    Comparar com o modelo, Desativar ou Ativar, Excluir, Editar; na edição, Cancelar e Salvar)~~ (substituída em
+    08/12/2026: as ações ficam no rodapé, Excluir em perigo; ver
+    [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md)). Abas **Dados ·
     CFOP do cenário · Tributação · Mensagens da nota · Onde é usada · Histórico**, com contador de erros por aba
     (nome e finalidade em Dados, CFOP na aba dele, regra por UF em Tributação); salvar com erro abre a primeira aba
     com erro. A aba "Mensagens da nota" some na leitura quando não há mensagem ligada e a pessoa não pode criar.
-  - **Completude em dois estados:** na Operação a completude é indicativa e aparece como **"Recomendado · N"** (na
-    lista, no cabeçalho da ficha e em cada regra por UF); "Falta para emitir · N" fica para o que barra a nota (ex.:
-    produto). A mesma peça, `CompletenessIndicator` com `level`.
+  - **Completude em dois estados:** na Operação a completude é indicativa e aparece como ~~"Recomendado · N"~~
+    **"1 item recomendado" / "N itens recomendados"** (frase desde 08/12/2026; na lista, no cabeçalho da ficha e em
+    cada regra por UF); ~~"Falta para emitir · N"~~ **"Falta 1 informação" / "Faltam N informações"** fica para o que
+    barra a nota (ex.: produto). A mesma peça, `CompletenessIndicator` com `level`.
   - **A exceção fiscal vale na nota:** a ordem da tributação passa a ser exceção fiscal → regra da Operação para a UF
     do emissor → produto → grupo do produto. A prévia do item mostra "Da exceção" com o nome na dica. A seção da
     Operação se chama "Exceções fiscais desta Operação" (nome único; detalhe em [regras-fiscais.md](regras-fiscais.md)).
@@ -856,3 +859,4 @@ Registradas em 07/12/2026 (análise do protótipo fiscal), **sem implementar**:
 | 04/12/2026 | (commit das presunções) | Presunção 6 (frente fiscal): PF5-1 decidida — a tributação do item é a da Operação para a UF do emissor ou a do produto; a prévia perde "Da exceção" e a seção das exceções diz que elas não mudam a nota |
 | 07/12/2026 | — | Pedido do dono: coluna "Última alteração" (data e quem alterou) nas tabelas de Tipos de operação e de Operações, com a peça `LastChange` do kit e a última alteração vinda do histórico do simulador (`demoLastChange`, `markDemoCreated`) |
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: ficha da Operação com cabeçalho e abas (Dados, CFOP do cenário, Tributação, Mensagens da nota, Onde é usada, Histórico) e contador de erros; completude "Recomendado" na Operação; a exceção fiscal volta à ordem da tributação e à prévia (PF5-1 e presunção 6 riscadas); seção "Exceções fiscais desta Operação"; aviso "Atualizado pelo Padrão Cerne em …" na lista de Tipos (PT-1 aceita; `standardUpdateDate`); gravação sem "Vale a partir de"; pendências do especialista e itens só registrados (13, 7, 17, 20, 2) |
+| 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha da Operação no rodapé fixo (`ActionFooter`), não no cabeçalho: Excluir (perigo) · Comparar com o modelo · Desativar/Ativar · Editar; edição Cancelar · Salvar; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |

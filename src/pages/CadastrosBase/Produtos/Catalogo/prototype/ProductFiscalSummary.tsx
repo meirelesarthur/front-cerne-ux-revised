@@ -105,15 +105,18 @@ export function ProductFiscalSummary({
 
   return (
     <Stack gap={6} data-testid="product-fiscal-summary">
-      <FormSection title={text.summary.title}>
+      <FormSection
+        title={text.summary.title}
+        // 08/12/2026 (dono): a completude fica no extremo direito do título, sem ocupar uma linha própria.
+        titleAside={
+          <CompletenessIndicator
+            loading={loading}
+            missing={(completeness?.missing ?? []).map(fieldLabel)}
+            notApplicableLabel={completeness?.status === 'not_applicable' ? text.list.notIssuing : undefined}
+          />
+        }
+      >
         <Stack gap={4}>
-          <Flex>
-            <CompletenessIndicator
-              loading={loading}
-              missing={(completeness?.missing ?? []).map(fieldLabel)}
-              notApplicableLabel={completeness?.status === 'not_applicable' ? text.list.notIssuing : undefined}
-            />
-          </Flex>
           {!loading &&
             (compact ? (
               <DetailGrid items={items} variant="field" gap={4} columns={{ base: 1, md: 2, lg: 4 }} />

@@ -7,6 +7,7 @@
 // produto (PR-12), e a mesma etapa Fiscal do protótipo, tudo num passo só. Decisão do dono (07/12/2026): editar pelo
 // modal, em qualquer tela, também usa a ficha em abas; nenhum fluxo de produto com a flag usa o formulário em etapas.
 //
+// Cancelar · Salvar ficam no rodapé do diálogo (`ActionFooter`; decisão do dono de 08/12/2026), não no cabeçalho.
 // Compõe `CustomDialog` (tamanho de formulário), `RecordHeader` + `RecordTabList` do kit e o miolo da ficha
 // (`ProductRecordForm.tsx`). Salvar confere a ficha inteira (as mesmas regras do simulador), abre a primeira aba
 // com erro e só então grava (`createProductRecord` ou `saveProductRecord`). Na edição, o produto vem pelo serviço da
@@ -16,7 +17,7 @@
 // fornecedor) entra como sugestão em `initial` (só ao criar); a pessoa confere e muda o que quiser.
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { type MutableRefObject, useRef, useState } from 'react';
 
 import { EmptyState, Flex, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,6 +25,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
 import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
 import type { ImpactItem } from '@/components/ui/ImpactPanel';
@@ -100,6 +102,12 @@ export function ProductRecordModal({ isOpen, onClose, productUuid, initial, onSa
   const loading = optionsQuery.isLoading || (!!editUuid && recordQuery.isLoading);
   // O simulador devolve vazio para o produto que não está no cadastro da ficha (ex.: catálogo de outra tela).
   const notFound = !!editUuid && recordQuery.isSuccess && !recordQuery.data;
+  const ready = !queryError && !loading && !notFound && !!optionsQuery.data;
+
+  // Ações no RODAPÉ do diálogo (decisão do dono de 08/12/2026: nunca no cabeçalho da ficha). O miolo registra o
+  // "Salvar" em `saveRef`; o estado de gravação fica aqui para o rodapé.
+  const saveRef = useRef<(() => Promise<void>) | null>(null);
+  const [saving, setSaving] = useState(false);
 
   return (
     <CustomDialog
@@ -107,7 +115,19 @@ export function ProductRecordModal({ isOpen, onClose, productUuid, initial, onSa
       onClose={onClose}
       title={editUuid ? text.header.editProduct : text.header.newProduct}
       size="form"
-      showFooter={false}
+      showFooter={ready}
+      footer={
+        <ActionFooter>
+          <Button title={text.actions.cancel} variant="secondary" type="button" onClick={onClose} disabled={saving} />
+          <Button
+            title={text.actions.save}
+            type="button"
+            onClick={() => void saveRef.current?.()}
+            loading={saving}
+            disabled={saving}
+          />
+        </ActionFooter>
+      }
       preventCloseOnOutside
     >
       {queryError && (
@@ -130,8 +150,10 @@ export function ProductRecordModal({ isOpen, onClose, productUuid, initial, onSa
           </EmptyState.Content>
         </EmptyState.Root>
       )}
-      {!queryError && !loading && !notFound && optionsQuery.data && (
+      {ready && optionsQuery.data && (
         <ProductRecordModalBody
+          saveRef={saveRef}
+          setSaving={setSaving}
           key={editUuid ?? 'new'}
           options={optionsQuery.data}
           record={editUuid ? (recordQuery.data ?? null) : null}
@@ -140,7 +162,6 @@ export function ProductRecordModal({ isOpen, onClose, productUuid, initial, onSa
               ? recordQuery.data.data
               : { ...EMPTY_RECORD, ...(initial ? initial(optionsQuery.data) : {}) }
           }
-          onClose={onClose}
           onSaved={onSaved}
         />
       )}
@@ -153,11 +174,14 @@ interface ProductRecordModalBodyProps {
   /** A ficha gravada (edição); `null` ao criar. */
   record: ProductRecordDetail | null;
   initial: ProductRecordData;
-  onClose: () => void;
   onSaved: (product: ProductRecordModalSaved) => void;
+  /** Onde o miolo registra o "Salvar" que o rodapé do diálogo chama. */
+  saveRef: MutableRefObject<(() => Promise<void>) | null>;
+  /** O estado de gravação mora no diálogo (o rodapé mostra o carregando). */
+  setSaving: (saving: boolean) => void;
 }
 
-function ProductRecordModalBody({ options, record, initial, onClose, onSaved }: ProductRecordModalBodyProps) {
+function ProductRecordModalBody({ options, record, initial, onSaved, saveRef, setSaving }: ProductRecordModalBodyProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.productRecord;
   const fiscalText = languageGB.productFiscal;
@@ -167,7 +191,6 @@ function ProductRecordModalBody({ options, record, initial, onClose, onSaved }: 
 
   const [data, setData] = useState<ProductRecordData>(initial);
   const [submitted, setSubmitted] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const form = useProductRecordForm({ data, options, entries, showErrors: submitted });
   const { group, agroKind, effective, completeness, layout, errors, tabs } = form;
@@ -216,6 +239,7 @@ function ProductRecordModalBody({ options, record, initial, onClose, onSaved }: 
     }
     await persist({ reason: null, effective_from: null });
   };
+  saveRef.current = save;
 
   const drafts = record?.draft_invoices ?? 0;
   const impact: ImpactItem[] = drafts
@@ -262,24 +286,6 @@ function ProductRecordModalBody({ options, record, initial, onClose, onSaved }: 
                 notApplicableLabel={completeness.status === 'not_applicable' ? fiscalText.list.notIssuing : undefined}
               />
             </Stack>
-          }
-          actions={
-            <>
-              <Button
-                title={text.actions.cancel}
-                variant="secondary"
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-              />
-              <Button
-                title={text.actions.save}
-                type="button"
-                onClick={() => void save()}
-                loading={saving}
-                disabled={saving}
-              />
-            </>
           }
         >
           <RecordTabList tabs={tabs} errorLabel={(count) => countLabel(count, text.tabErrorsOne, text.tabErrorsMany)} />

@@ -5,7 +5,8 @@
 // Substitui, com `FISCAL_PROTOTYPE`, o formulário de produção (decisão do dono de 08/12/2026).
 //
 // Cabeçalho (`RecordHeader` do kit, sem ficar fixo: rola com a página): código, razão social, situação, documento,
-// cidade/UF, o que fornece e a última alteração; ações Editar e Desativar/Ativar (detalhe) ou Cancelar e Salvar.
+// cidade/UF, o que fornece e a última alteração. Ações no RODAPÉ fixo (`ActionFooter`; dono, 08/12/2026):
+// Desativar/Ativar · Editar (detalhe) ou Cancelar · Salvar.
 // Abas (`RecordTabList`): Geral · Endereços e contatos · Condições comerciais · Produtos fornecidos · Cotações e
 // ordens · Dados bancários · Histórico. Regra do dono: nenhuma aba visível vazia — no detalhe, a aba sem conteúdo
 // não aparece (`supplierRecordTabs`). "Produtos fornecidos" é a visão inversa da aba Fornecedores da ficha do
@@ -24,6 +25,7 @@ import { Button } from '@/components/Button';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { LastChange } from '@/components/ui/LastChange';
 import { RecordHeader } from '@/components/ui/RecordHeader';
 import { RecordTabList } from '@/components/ui/RecordTabList';
@@ -212,32 +214,35 @@ export default function FornecedorFicha() {
           </Stack>
         )
       }
-      actions={
-        editing ? (
-          <>
-            <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} disabled={saving} />
-            <Button title={text.actions.save} type="button" onClick={() => void save()} loading={saving} disabled={saving || loading} />
-          </>
-        ) : (
-          canEdit && (
-            <>
-              {data.is_enabled ? (
-                <Button title={text.actions.deactivate} variant="ghost_danger" type="button" onClick={() => setDeactivateOpen(true)} />
-              ) : (
-                <Button title={text.actions.activate} variant="secondary" type="button" onClick={() => void toggleEnabled(true)} />
-              )}
-              <Button title={text.actions.edit} type="button" onClick={() => navigate(`${SUPPLIERS_ROUTE}/${providerUuid}`)} />
-            </>
-          )
-        )
-      }
     >
       <RecordTabList tabs={tabs} errorLabel={(count) => countLabel(count, text.tabErrorsOne, text.tabErrorsMany)} />
     </RecordHeader>
   );
 
+  // Rodapé fixo (08/12/2026): ações da ficha no rodapé, juntas à direita — perigo à esquerda do grupo, principal na
+  // ponta direita. "Voltar" é o X do `FormContainer`.
+  const footerActions = recordQuery.isError || loading ? null : editing ? (
+    <>
+      <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} disabled={saving} />
+      <Button title={text.actions.save} type="button" onClick={() => void save()} loading={saving} disabled={saving || loading} />
+    </>
+  ) : canEdit ? (
+    <>
+      {data.is_enabled ? (
+        <Button title={text.actions.deactivate} variant="outline_danger" type="button" onClick={() => setDeactivateOpen(true)} />
+      ) : (
+        <Button title={text.actions.activate} variant="secondary" type="button" onClick={() => void toggleEnabled(true)} />
+      )}
+      <Button title={text.actions.edit} type="button" onClick={() => navigate(`${SUPPLIERS_ROUTE}/${providerUuid}`)} />
+    </>
+  ) : null;
+
   return (
-    <FormContainer title={text.list.pageTitle} fullBleed>
+    <FormContainer
+      title={text.list.pageTitle}
+      fullBleed
+      footer={footerActions ? <ActionFooter>{footerActions}</ActionFooter> : undefined}
+    >
       <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="supplier-record">
         {recordQuery.isError && (
           <Box pt={4}>

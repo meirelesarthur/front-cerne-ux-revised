@@ -6,8 +6,9 @@
 // (decisão do dono de 07/12/2026).
 //
 // Cabeçalho (`RecordHeader` do kit; rola com a página desde 07/12/2026, decisão do dono): código, descrição, grupo, tipo de produto com a origem (Do grupo / Do
-// produto), unidade de estoque, situação, completude para nota e última alteração; ações Editar, Duplicar e
-// Desativar (detalhe) ou Cancelar e Salvar (edição e criação).
+// produto), unidade de estoque, situação, completude para nota e última alteração. As ações ficam no RODAPÉ fixo
+// (`ActionFooter`; decisão do dono de 08/12/2026): Desativar (perigo) · Duplicar · Editar (detalhe) ou Cancelar ·
+// Salvar (edição e criação).
 // Abas (`RecordTabList` do kit): Geral · Unidades e embalagens · Estoque e rastreio · Fornecedores (D-50) · Fiscal ·
 // Agronômico (só defensivo, semente ou fertilizante, pela categoria) · Operações · Histórico. Na edição, cada aba
 // mostra quantos erros tem depois da primeira tentativa de salvar; Salvar confere tudo e abre a primeira aba com
@@ -29,6 +30,7 @@ import { Button } from '@/components/Button';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
 import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
 import type { ImpactItem } from '@/components/ui/ImpactPanel';
@@ -270,8 +272,8 @@ export default function ProdutoFicha() {
           value: effective.product_type ? (
             <Flex align="center" gap={2} wrap="wrap">
               <Text>{types[effective.product_type]}</Text>
-              {defaults.product_type &&
-                (typeOwn ? <ValueOrigin origin="product" /> : <ValueOrigin origin="group" name={group?.description} />)}
+              {/* 08/12/2026 (dono): no cabeçalho, "Do grupo" repetia o Grupo ao lado; só a exceção aparece. */}
+              {defaults.product_type && typeOwn && <ValueOrigin origin="product" />}
             </Flex>
           ) : (
             '—'
@@ -305,8 +307,17 @@ export default function ProdutoFicha() {
           )}
         </>
       }
-      actions={
-        editing ? (
+    >
+      <RecordTabList tabs={tabs} errorLabel={(count) => countLabel(count, text.tabErrorsOne, text.tabErrorsMany)} />
+    </RecordHeader>
+  );
+
+  // Rodapé fixo (08/12/2026): ações da ficha no rodapé, juntas à direita — perigo à esquerda do grupo, principal na
+  // ponta direita. "Voltar" é o X do `FormContainer`.
+  const footer =
+    queryError || loading ? undefined : (
+      <ActionFooter>
+        {editing ? (
           <>
             <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} disabled={saving} />
             <Button
@@ -319,19 +330,11 @@ export default function ProdutoFicha() {
           </>
         ) : (
           <>
-            {canCreate && (
-              <Button
-                title={text.actions.duplicate}
-                variant="secondary"
-                type="button"
-                onClick={() => navigate(`${PRODUCTS_ROUTE}/novo?de=${productId}`)}
-              />
-            )}
             {canEdit &&
               (data.is_enabled ? (
                 <Button
                   title={text.actions.deactivate}
-                  variant="ghost_danger"
+                  variant="outline_danger"
                   type="button"
                   onClick={() => setDeactivateOpen(true)}
                 />
@@ -343,6 +346,14 @@ export default function ProdutoFicha() {
                   onClick={() => void toggleEnabled(true)}
                 />
               ))}
+            {canCreate && (
+              <Button
+                title={text.actions.duplicate}
+                variant="secondary"
+                type="button"
+                onClick={() => navigate(`${PRODUCTS_ROUTE}/novo?de=${productId}`)}
+              />
+            )}
             {canEdit && (
               <Button
                 title={text.actions.edit}
@@ -351,15 +362,12 @@ export default function ProdutoFicha() {
               />
             )}
           </>
-        )
-      }
-    >
-      <RecordTabList tabs={tabs} errorLabel={(count) => countLabel(count, text.tabErrorsOne, text.tabErrorsMany)} />
-    </RecordHeader>
-  );
+        )}
+      </ActionFooter>
+    );
 
   return (
-    <FormContainer title={fiscalText.list.pageTitle} fullBleed>
+    <FormContainer title={fiscalText.list.pageTitle} fullBleed footer={footer}>
       <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="product-record">
         {queryError && (
           <Box pt={4}>
