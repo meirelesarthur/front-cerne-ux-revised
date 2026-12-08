@@ -15,12 +15,15 @@
 // componente só edita e salva. Mutação por `useRequest` (toast + invalidação do
 // detalhe da solicitação e da grade de cotações). Sem produto, a linha mostra
 // o erro de campo obrigatório do servidor (422 por campo: `items.N.*`).
+// 08/12/2026 (dono): tabela com edição na própria linha (# · Produto · Quantidade · Descrição), no lugar das
+// linhas de formulário com rótulo em cada campo; o aviso diz quantos itens faltam e a linha sem produto ganha a
+// marca "Sem produto". A regra (salvar, validar, travar a grade) não muda.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
 
-import { Alert, Box, Flex, Icon, IconButton, Text, VStack, useDisclosure } from '@chakra-ui/react';
-import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { Alert, Box, Flex, Icon, IconButton, Text, useDisclosure } from '@chakra-ui/react';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { FiAlertTriangle, FiEdit, FiPlus } from 'react-icons/fi';
 
 import { ProductFormModal } from '@/pages/CadastrosBase/Produtos/Catalogo/ProductFormModal';
@@ -29,6 +32,11 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Form/Input';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
+import {
+  SimpleTable,
+  type SimpleTableColumn,
+  type SimpleTableRow,
+} from '@/components/ui/SimpleTable';
 
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -84,49 +92,46 @@ function StageItemProductField({ control, index, disabled }: ProductFieldProps) 
         }
 
         return (
-          <>
-            <SelectAsyncPaginate
-              name={field.name}
-              label={text.itemsSection.fields.product}
-              service={listProductOptions}
-              mapOptions={(item: { uuid: string; code: string; description: string }) => ({
-                label: `${item.code} — ${item.description}`,
-                value: item.uuid,
-              })}
-              findParams={(search: string | { search: string }) => ({
-                search: typeof search === 'string' ? search : search.search,
-              })}
-              value={field.value ?? undefined}
-              onChange={(option: any) => field.onChange(option ?? null)}
-              isDisabled={disabled}
-              cacheUniqs={[optionsCacheKey]}
-              menuPortalTarget={document.body}
-              menuPosition="fixed"
-              labelActionTooltip={actionLabel}
-              labelAction={
-                <IconButton
-                  aria-label={actionLabel}
-                  variant="ghost"
-                  size="2xs"
-                  minH="0"
-                  h="20px"
-                  w="20px"
-                  minW="0"
-                  p="0"
-                  disabled={disabled || !canManageProduct}
-                  onClick={productModal.onOpen}
-                >
-                  <Icon as={hasProduct ? FiEdit : FiPlus} boxSize="16px" color="primaryMain" />
-                </IconButton>
-              }
-            />
+          <Flex align="center" gap={1}>
+            <Box flex="1" minW={0}>
+              <SelectAsyncPaginate
+                name={field.name}
+                aria-label={text.itemsSection.fields.product}
+                service={listProductOptions}
+                mapOptions={(item: { uuid: string; code: string; description: string }) => ({
+                  label: `${item.code} — ${item.description}`,
+                  value: item.uuid,
+                })}
+                findParams={(search: string | { search: string }) => ({
+                  search: typeof search === 'string' ? search : search.search,
+                })}
+                value={field.value ?? undefined}
+                onChange={(option: any) => field.onChange(option ?? null)}
+                isDisabled={disabled}
+                cacheUniqs={[optionsCacheKey]}
+                menuPortalTarget={document.body}
+                menuPosition="fixed"
+              />
+            </Box>
+            {/* Cadastrar ou editar o produto sem sair da linha. */}
+            <IconButton
+              aria-label={actionLabel}
+              title={actionLabel}
+              variant="ghost"
+              size="sm"
+              flexShrink={0}
+              disabled={disabled || !canManageProduct}
+              onClick={productModal.onOpen}
+            >
+              <Icon as={hasProduct ? FiEdit : FiPlus} boxSize="16px" color="primaryMain" />
+            </IconButton>
             <ProductFormModal
               isOpen={productModal.open}
               onClose={productModal.onClose}
               productUuid={field.value?.value}
               onSaved={handleProductSaved}
             />
-          </>
+          </Flex>
         );
       }}
     />
@@ -203,6 +208,75 @@ export function RequestQuotationItemsPanel({
   }
 
   const isBusy = isSubmitting || saveMutation.isPending;
+  const watched = useWatch({ control, name: 'items' });
+  const missing = (watched ?? []).filter((row) => !row?.product).length;
+
+  const columns: SimpleTableColumn[] = [
+    { key: 'n', header: '#', align: 'right' },
+    { key: 'product', header: text.columns.product, minWidth: '300px' },
+    { key: 'quantity', header: text.columns.quantity, minWidth: '140px' },
+    { key: 'description', header: text.columns.description, minWidth: '260px' },
+  ];
+  const rows: SimpleTableRow[] = fields.map((field, index) => ({
+    key: field.id,
+    cells: {
+      n: (
+        <Text as="span" color="fg.muted">
+          {index + 1}
+        </Text>
+      ),
+      product: (
+        <Box>
+          <StageItemProductField control={control} index={index} disabled={!editable || isBusy} />
+          {!watched?.[index]?.product && (
+            <Text fontSize="sm" fontWeight="semibold" color="feedBack.warnMain" mt={1}>
+              {text.missingProduct}
+            </Text>
+          )}
+        </Box>
+      ),
+      quantity: (
+        <Controller
+          name={`items.${index}.quantity`}
+          control={control}
+          rules={{
+            validate: (value) => (value ?? 0) > 0 || text.quantityRequired,
+          }}
+          render={({ field: rowField, fieldState }) => (
+            <NumberInput
+              allowDot
+              name={rowField.name}
+              aria-label={text.columns.quantity}
+              value={rowField.value ?? null}
+              onValueChange={(value) => rowField.onChange(value)}
+              decimalPlaces={2}
+              min={0}
+              error={fieldState.error?.message}
+              disabled={!editable || isBusy}
+            />
+          )}
+        />
+      ),
+      description: (
+        <Controller
+          name={`items.${index}.description`}
+          control={control}
+          rules={{ validate: (value) => !!value.trim() || text.descriptionRequired }}
+          render={({ field: rowField, fieldState }) => (
+            <Input
+              aria-label={text.columns.description}
+              name={rowField.name}
+              maxLength={STAGE_ITEM_DESCRIPTION_MAX}
+              value={rowField.value ?? ''}
+              onChange={(event) => rowField.onChange(event.target.value)}
+              error={fieldState.error?.message}
+              disabled={!editable || isBusy}
+            />
+          )}
+        />
+      ),
+    },
+  }));
 
   return (
     <Box mb={6}>
@@ -217,73 +291,17 @@ export function RequestQuotationItemsPanel({
           </Alert.Indicator>
           <Alert.Content>
             <Alert.Title>{text.blockedNotice}</Alert.Title>
+            {missing > 0 && (
+              <Alert.Description>
+                {text.missingCount.replace('{count}', String(missing))}
+              </Alert.Description>
+            )}
           </Alert.Content>
         </Alert.Root>
       )}
 
       <form id="quotation-stage-items-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <VStack align="stretch" gap={3}>
-          {fields.map((field, index) => (
-            <Flex
-              key={field.id}
-              gap={4}
-              wrap="wrap"
-              pb={3}
-              borderBottom="1px solid"
-              borderColor="border.subtle"
-            >
-              <Box flex="2" minW="260px">
-                <StageItemProductField
-                  control={control}
-                  index={index}
-                  disabled={!editable || isBusy}
-                />
-              </Box>
-              <Box w={{ base: 'full', sm: '160px' }}>
-                <Controller
-                  name={`items.${index}.quantity`}
-                  control={control}
-                  rules={{
-                    validate: (value) => (value ?? 0) > 0 || text.quantityRequired,
-                  }}
-                  render={({ field: rowField, fieldState }) => (
-                    <NumberInput
-                      allowDot
-                      name={rowField.name}
-                      label={text.columns.quantity}
-                      value={rowField.value ?? null}
-                      onValueChange={(value) => rowField.onChange(value)}
-                      decimalPlaces={2}
-                      min={0}
-                      error={fieldState.error?.message}
-                      isRequired
-                      disabled={!editable || isBusy}
-                    />
-                  )}
-                />
-              </Box>
-              <Box flex="2" minW="260px">
-                <Controller
-                  name={`items.${index}.description`}
-                  control={control}
-                  rules={{ validate: (value) => !!value.trim() || text.descriptionRequired }}
-                  render={({ field: rowField, fieldState }) => (
-                    <Input
-                      label={text.columns.description}
-                      name={rowField.name}
-                      maxLength={STAGE_ITEM_DESCRIPTION_MAX}
-                      value={rowField.value ?? ''}
-                      onChange={(event) => rowField.onChange(event.target.value)}
-                      error={fieldState.error?.message}
-                      isRequired
-                      disabled={!editable || isBusy}
-                    />
-                  )}
-                />
-              </Box>
-            </Flex>
-          ))}
-        </VStack>
+        <SimpleTable columns={columns} rows={rows} ariaLabel={text.title} />
 
         {editable && (
           <Flex justify="flex-end" mt={4}>

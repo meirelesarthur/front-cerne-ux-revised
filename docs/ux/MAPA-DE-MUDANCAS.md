@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `74d4923` · 1725 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `87b61e1` · 1725 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -824,7 +824,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `ListToolbar` | `src/components/ui/ListToolbar.tsx` | Barra das listagens (DS `ListToolbar`): busca inline + botão "Filtros" na mesma linha. | 106 |
 | `ButtonFilter` | `src/components/ButtonFilter.tsx` | Botão "Filtros" das listagens (DS `FilterButton`): borda 1.5px; com filtros ativos vira verde | 96 |
 | `StatusTag` | `src/components/ui/StatusTag.tsx` | Tag de SITUAÇÃO para a própria linha da tabela: pílula com o fundo na cor da situação e o texto | 77 |
-| `SimpleTable` | `src/components/ui/SimpleTable.tsx` | Tabela de leitura (sem paginação/ordenação): cabeçalho em caixa-alta no padrão do DS, linhas com | 59 |
+| `SimpleTable` | `src/components/ui/SimpleTable.tsx` | Tabela de leitura (sem paginação/ordenação): cabeçalho em caixa-alta no padrão do DS, linhas com | 60 |
 | `FormSection` | `src/components/FormSection/index.tsx` | Adaptação Chakra v3 (não cópia) do `FormSection` do design system `cerne` | 45 |
 | `HintIcon` | `src/components/ui/HintIcon.tsx` | Ícone de ajuda (DS "hint"): o "i" esmaecido com a explicação curta no tooltip. Fonte única do | 41 |
 | `Badge` | `src/components/ui/Badge.tsx` | Selo de status/classificação — porte fiel de `Badge.tsx` do design system `cerne`: | 40 |
@@ -1226,7 +1226,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/CadastrosBase/Fazendas/steps/StepIdentificacao.tsx`
 
 ### SimpleTable (tabela simples do kit)
-59 telas.
+60 telas.
   - `src/pages/Administrativo/Cotacoes/prototype/FinishQuotationDialog.tsx`
   - `src/pages/Administrativo/Cotacoes/prototype/QuotationApprovalPanel.tsx`
   - `src/pages/Administrativo/Cotacoes/prototype/QuotationEntityDetail.tsx`
@@ -1245,6 +1245,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/Administrativo/Solicitacao/RequestAttachmentRow.tsx`
   - `src/pages/Administrativo/Solicitacao/RequestItemRow.tsx`
   - `src/pages/Administrativo/Solicitacao/RequestPurchaseViewSections.tsx`
+  - `src/pages/Administrativo/Solicitacao/RequestQuotationItemsPanel.tsx`
   - `src/pages/Administrativo/Solicitacao/RequestQuotationTab.tsx`
   - `src/pages/Administrativo/Solicitacao/prototype/AcceptBySupplierPanel.tsx`
   - `src/pages/Administrativo/Solicitacao/prototype/PrototypeApprovalsTable.tsx`
@@ -1542,3 +1543,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - a3d2184 docs(ux): mapa de mudancas regenerado com checkout, simulador e aprovador
 - 3019e7a feat(compras): Aceitar e cotar com icone de duplo check e pergunta antes de aceitar
 - 74d4923 feat(ui): painel de colunas abre na lateral igual aos Filtros (SidePanel com bodyFlush)
+- 87b61e1 feat(compras): faixa de cotacao e alcada sem atalhos e com os dados em campos; sai o aviso de quem nao aprova na fazenda

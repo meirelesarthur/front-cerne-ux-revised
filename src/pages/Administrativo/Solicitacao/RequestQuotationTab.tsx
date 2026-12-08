@@ -184,6 +184,11 @@ export interface RequestQuotationTabProps {
    * ordens", não "Enviar para autorização" (que age sobre a Solicitação). `true` esconde o botão.
    */
   hideSendToAuthorization?: boolean;
+  /**
+   * 08/12/2026 (dono): a cotação já foi finalizada e está na ciência ou na aprovação — o quadro de itens sem produto
+   * não trava mais a grade (não há o que editar; o valor aprovado aparece em "O que está sendo aprovado").
+   */
+  itemsLocked?: boolean;
 }
 
 function formatCurrencyBRL(value: number): string {
@@ -199,6 +204,7 @@ export function RequestQuotationTab({
   requestPurchaseDescription,
   requestPurchaseFarmDescription,
   hideSendToAuthorization = false,
+  itemsLocked = false,
 }: RequestQuotationTabProps) {
   const { languageGB } = useLanguage();
   const { can } = usePermissions();
@@ -235,7 +241,7 @@ export function RequestQuotationTab({
     refetchOnWindowFocus: false,
   });
   const purchase = purchaseQuery.data;
-  const isBlockedByItems = hasItemsWithoutProduct(purchase?.type, purchase?.items);
+  const isBlockedByItems = !itemsLocked && hasItemsWithoutProduct(purchase?.type, purchase?.items);
   const canEditItems = canEditStageItems(isBlockedByItems, purchaseStatus, can);
   const supplyContext = useSupplyActionContext();
   const canSendAuthorization = purchase && !hideSendToAuthorization

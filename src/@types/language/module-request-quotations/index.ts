@@ -172,6 +172,8 @@ export interface ModuleRequestQuotations {
       itemsBlock: {
         title: string;
         blockedNotice: string;
+        missingProduct: string;
+        missingCount: string;
         columns: { product: string; quantity: string; description: string };
         saveButton: string;
         savedToast: string;

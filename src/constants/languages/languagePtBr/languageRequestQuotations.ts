@@ -115,6 +115,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       itemsBlock: {
         title: 'Itens',
         blockedNotice: 'Informe todos os produtos para prosseguir com a cotação',
+        missingProduct: 'Sem produto',
+        missingCount: '{count} item(ns) sem produto',
         columns: { product: 'Produto', quantity: 'Quantidade', description: 'Descrição' },
         saveButton: 'Salvar',
         savedToast: 'Registro atualizado com sucesso.',

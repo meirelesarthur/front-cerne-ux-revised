@@ -420,6 +420,18 @@ export interface ModuleRequestPurchases {
           approvalNoRule: string;
           approvalSimple: string;
           quoteGroup: string;
+          awardedTitle: string;
+          awardedItem: string;
+          awardedQuantity: string;
+          awardedUnitPrice: string;
+          awardedTotal: string;
+          awardedFreight: string;
+          awardedDiscount: string;
+          awardedProposalTotal: string;
+          awardedGrandTotal: string;
+          awardedPayment: string;
+          awardedDelivery: string;
+          awardedPartial: string;
           quoteBandRange: string;
           quoteRequiredLabel: string;
           quoteAnsweredLabel: string;

@@ -59,6 +59,15 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   aprovações necessárias, aprovadores nesta fazenda, ciência; aprovação automática, Simples e "sem alçada" continuam
   numa frase). ~~"Não aprovam nesta fazenda (não a controlam ou estão inativos): …"~~ saiu do registro, da rodada de
   aprovação e da Ordem avulsa (informação extra).
+- **08/12/2026 (dono) — itens em tabela e valor na aprovação:**
+  - O quadro de itens sem produto (aba "Fornecedores e respostas", também na Solicitação) virou uma **tabela com
+    edição na linha** (# · Produto · Quantidade · Descrição), com o botão de cadastrar/editar o produto ao lado; o
+    aviso diz quantos itens faltam e a linha sem produto mostra "Sem produto". ~~Linhas de formulário com rótulo em
+    cada campo~~. A regra (salvar, validar, a grade só volta com todos os produtos) não muda.
+  - Na **ciência e na aprovação**, a Cotação mostra **"O que está sendo aprovado"**: uma tabela por fornecedor com
+    item, quantidade, valor unitário e total, frete, desconto e total da proposta (pagamento, prazo e "aceita
+    parcial" na linha do fornecedor) e, no fim, o **total a aprovar**. É o que vai virar Ordem. Nessa fase o quadro de
+    itens não trava mais a aba (não há o que editar).
 - **08/12/2026 (dono, confirmadas) — as premissas PP-1 a PP-5 e PP-8 viraram regra:**
   - **Valor que vale (era PP-1):** a faixa de cotação, a alçada e a aprovação automática usam o **valor total da
     proposta** — itens + frete − desconto — somado nas propostas aprovadas (antes, só os itens).
@@ -614,3 +623,4 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 08/12/2026 | (branch `filtros-na-linha-da-busca`) | Decisão do dono: filtros rápidos (visão e origem) na mesma linha da busca, logo depois dela, nas listas de Cotações e de Ordens de compra; `ListToolbar` ganhou a prop `quickFilters` |
 | 08/12/2026 | (branch `checkout`) | Decisão do dono: "Aceitar e cotar" com ícone de duplo check (`TickDouble01Icon` em `design/icons.ts`) e a pergunta "Tem certeza que deseja…?" antes de aceitar, no diálogo (`AcceptAndQuoteDialog`) e no painel por fornecedor (`AcceptBySupplierPanel`); textos `acceptAsk*` nos 3 idiomas |
 | 08/12/2026 | (branch `checkout`) | Decisão do dono: "Faixa de cotação e alçada" sem os atalhos de parametrização e com os dados em campos (grupos Cotações e Aprovação, `QuotationApprovalPanel.tsx`); sai o aviso "Não aprovam nesta fazenda" (`ExcludedApprovers` removido; rodada de aprovação e Ordem avulsa); textos novos `quoteGroup`, `approvalGroup` e rótulos nos 3 idiomas |
+| 08/12/2026 | (branch `checkout`) | Decisão do dono: quadro de itens em tabela com edição na linha (`RequestQuotationItemsPanel.tsx`, textos `missingProduct` e `missingCount`); "O que está sendo aprovado" na ciência e na aprovação (`QuotationAwardedSection`, campo `awarded` da Cotação no simulador, não portar o simulador); a aba não trava pelos itens depois de finalizada (`RequestQuotationTab` com `itemsLocked`) |

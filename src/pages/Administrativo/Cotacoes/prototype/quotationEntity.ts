@@ -121,6 +121,31 @@ export interface QuotationEntity extends QuotationEntitySummary {
    * para a Ordem.
    */
   cost_lines?: CostLineView[];
+  /**
+   * 08/12/2026 (dono): o que está sendo aprovado — as propostas escolhidas ao finalizar, com os valores. Só enquanto
+   * há rodada (ciência ou aprovação); vazio nas demais situações.
+   */
+  awarded?: QuotationAward[];
+}
+
+/** Uma proposta escolhida ao finalizar (vira uma Ordem quando a alçada aprova). */
+export interface QuotationAward {
+  provider: { uuid: string; name: string };
+  items: {
+    item_uuid: string;
+    product: string | null;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    total: number;
+  }[];
+  items_total: number;
+  freight: number;
+  discount: number;
+  total: number;
+  payment: string | null;
+  delivery_days: number | null;
+  accepts_partial: boolean;
 }
 
 type NamedRef = { uuid: string; name: string };
@@ -213,7 +238,9 @@ export interface DirectQuotationPayload {
 }
 
 /** Cotação direta (sem Solicitação, fluxo 2 da reunião). */
-export async function createDirectQuotation(payload: DirectQuotationPayload): Promise<QuotationEntity> {
+export async function createDirectQuotation(
+  payload: DirectQuotationPayload
+): Promise<QuotationEntity> {
   const { data } = await api.V2.post<{ data: QuotationEntity }>('/prototype/quotations', payload);
   return data.data;
 }
@@ -223,10 +250,16 @@ export async function createDirectQuotation(payload: DirectQuotationPayload): Pr
  * por PROPOSTA aprovada, com os itens, o preço, o frete e a condição cotados. O que nenhuma proposta aprovada
  * cobre vai para uma nova rodada de cotação (o servidor cria).
  */
-export async function finishQuotation(uuid: string, orders: AwardOrder[]): Promise<QuotationEntity> {
-  const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/finish`, {
-    orders: orders.map((order) => ({ quotation_uuid: order.proposalUuid, items: order.items })),
-  });
+export async function finishQuotation(
+  uuid: string,
+  orders: AwardOrder[]
+): Promise<QuotationEntity> {
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(
+    `/prototype/quotations/${uuid}/finish`,
+    {
+      orders: orders.map((order) => ({ quotation_uuid: order.proposalUuid, items: order.items })),
+    }
+  );
   return data.data;
 }
 
@@ -234,7 +267,11 @@ export async function finishQuotation(uuid: string, orders: AwardOrder[]): Promi
  * 08/12/2026: "Aceita fornecimento parcial" é campo da proposta — o fornecedor responde no link público ou o
  * comprador marca aqui. Só de proposta que aceita um item em conflito pode sair.
  */
-export async function setProposalAcceptsPartial(uuid: string, quotationUuid: string, acceptsPartial: boolean): Promise<void> {
+export async function setProposalAcceptsPartial(
+  uuid: string,
+  quotationUuid: string,
+  acceptsPartial: boolean
+): Promise<void> {
   await api.V2.post(`/request-purchases/${uuid}/prototype/quotation-partial`, {
     quotation_uuid: quotationUuid,
     accepts_partial: acceptsPartial,
@@ -243,7 +280,10 @@ export async function setProposalAcceptsPartial(uuid: string, quotationUuid: str
 
 /** "Cancelar cotação" (Onda 5, sobra da Onda 4): a Cotação fica Cancelada e deixa de receber respostas. */
 export async function cancelQuotation(uuid: string, justify: string): Promise<QuotationEntity> {
-  const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/cancel`, { justify });
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(
+    `/prototype/quotations/${uuid}/cancel`,
+    { justify }
+  );
   return data.data;
 }
 
@@ -257,10 +297,13 @@ export async function decideQuotationApproval(
   approverUuid: string,
   note?: string
 ): Promise<QuotationEntity> {
-  const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/${action}`, {
-    approver_uuid: approverUuid,
-    note: note ?? null,
-  });
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(
+    `/prototype/quotations/${uuid}/${action}`,
+    {
+      approver_uuid: approverUuid,
+      note: note ?? null,
+    }
+  );
   return data.data;
 }
 
@@ -275,10 +318,13 @@ export async function decideQuotationScience(
   supervisorUuid: string,
   note?: string
 ): Promise<QuotationEntity> {
-  const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/${action}`, {
-    supervisor_uuid: supervisorUuid,
-    note: note ?? null,
-  });
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(
+    `/prototype/quotations/${uuid}/${action}`,
+    {
+      supervisor_uuid: supervisorUuid,
+      note: note ?? null,
+    }
+  );
   return data.data;
 }
 
@@ -286,10 +332,16 @@ export async function decideQuotationScience(
  * 02/12/2026: a Cotação herda a Operação da Solicitação e pode trocar enquanto Aberta (ou Em análise —
  * por baixo, as duas são "aberta"; premissa). O tipo legado acompanha a Operação nova.
  */
-export async function changeQuotationOperation(uuid: string, operationUuid: string): Promise<QuotationEntity> {
-  const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/operation`, {
-    operation_uuid: operationUuid,
-  });
+export async function changeQuotationOperation(
+  uuid: string,
+  operationUuid: string
+): Promise<QuotationEntity> {
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(
+    `/prototype/quotations/${uuid}/operation`,
+    {
+      operation_uuid: operationUuid,
+    }
+  );
   return data.data;
 }
 
@@ -313,9 +365,8 @@ export async function acceptAndQuote(
   requestUuid: string,
   payload: AcceptAndQuotePayload
 ): Promise<{ uuid: string; code: string; stage: PurchaseStage }> {
-  const { data } = await api.V2.post<{ data: { uuid: string; code: string; stage: PurchaseStage } }>(
-    `/request-purchases/${requestUuid}/prototype/accept-and-quote`,
-    payload
-  );
+  const { data } = await api.V2.post<{
+    data: { uuid: string; code: string; stage: PurchaseStage };
+  }>(`/request-purchases/${requestUuid}/prototype/accept-and-quote`, payload);
   return data.data;
 }

@@ -40,7 +40,11 @@ import { Button } from '@/components/Button';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
-import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
+import {
+  SimpleTable,
+  type SimpleTableColumn,
+  type SimpleTableRow,
+} from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
 
@@ -51,19 +55,34 @@ import formatDate from '@/utils/formatDate';
 
 import { columnsForm } from '@/constants/coluns-form';
 
-import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+import {
+  listOperationOptions,
+  operationQueryKey,
+} from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
 import { itemCoverage } from '../../Solicitacao/prototype/generateOrders';
 import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
-import { CodeLink, ProcessParty, ProcessStepsBar } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
+import {
+  CodeLink,
+  ProcessParty,
+  ProcessStepsBar,
+} from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
 import { quotationSteps } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import { StageNotice } from '../../Solicitacao/prototype/StageNotice';
 import { RequestQuotationTab } from '../../Solicitacao/RequestQuotationTab';
 import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabParts';
-import { purchaseOrderEntityPath, purchaseOrderStatusColor } from '../../OrdensCompra/prototype/purchaseOrderEntity';
+import {
+  purchaseOrderEntityPath,
+  purchaseOrderStatusColor,
+} from '../../OrdensCompra/prototype/purchaseOrderEntity';
 
 import { FinishQuotationDialog } from './FinishQuotationDialog';
-import { QuotationApprovalRound, QuotationParametersBlock, QuotationScienceStage } from './QuotationApprovalPanel';
+import {
+  QuotationApprovalRound,
+  QuotationAwardedSection,
+  QuotationParametersBlock,
+  QuotationScienceStage,
+} from './QuotationApprovalPanel';
 import {
   cancelQuotation,
   changeQuotationOperation,
@@ -102,7 +121,10 @@ export default function QuotationEntityDetail() {
   });
 
   // 02/12/2026: a Operação vem da Solicitação e pode ser trocada enquanto a Cotação está aberta.
-  const operationEditable = !!data && data.stage === 'cotacao' && (data.status === 'aberta' || data.status === 'em_analise');
+  const operationEditable =
+    !!data &&
+    data.stage === 'cotacao' &&
+    (data.status === 'aberta' || data.status === 'em_analise');
   const { data: operations = [] } = useQuery({
     queryKey: [operationQueryKey.options, 'entrada'],
     queryFn: () => listOperationOptions('entrada'),
@@ -168,7 +190,13 @@ export default function QuotationEntityDetail() {
       provider: order.provider.name,
       items: order.items.length,
       total: <Text fontWeight="semibold">{formatCurrencyBRL(order.total)}</Text>,
-      status: <StatusTag size="sm" label={order.status_label} color={purchaseOrderStatusColor(order.status)} />,
+      status: (
+        <StatusTag
+          size="sm"
+          label={order.status_label}
+          color={purchaseOrderStatusColor(order.status)}
+        />
+      ),
     },
   }));
 
@@ -187,7 +215,11 @@ export default function QuotationEntityDetail() {
       requested: qty(coverage[item.uuid].requested),
       ordered: qty(coverage[item.uuid].ordered),
       pending: (
-        <Text as="span" fontWeight="semibold" color={coverage[item.uuid].pending > 0 ? 'orange.600' : 'green.700'}>
+        <Text
+          as="span"
+          fontWeight="semibold"
+          color={coverage[item.uuid].pending > 0 ? 'orange.600' : 'green.700'}
+        >
           {qty(coverage[item.uuid].pending)}
         </Text>
       ),
@@ -195,7 +227,8 @@ export default function QuotationEntityDetail() {
   }));
 
   // Aberta ou Em análise: ainda pode ser finalizada (com resposta e o mínimo da faixa).
-  const awaitingFinish = (data.status === 'aberta' || data.status === 'em_analise') && data.answered > 0;
+  const awaitingFinish =
+    (data.status === 'aberta' || data.status === 'em_analise') && data.answered > 0;
 
   const tabs: { key: QuotationTab; label: string; count?: number }[] = [
     { key: 'suppliers', label: text.suppliersTitle, count: data.invited },
@@ -207,7 +240,9 @@ export default function QuotationEntityDetail() {
     <FormContainer
       title={`${text.detailTitle} ${data.code}`}
       subtitle={text.detailSubtitle}
-      headerActions={<StatusTag label={text.statuses[data.status]} color={quotationStatusColor(data.status)} />}
+      headerActions={
+        <StatusTag label={text.statuses[data.status]} color={quotationStatusColor(data.status)} />
+      }
       footer={
         <>
           {/* 08/12/2026 (padrão de rodapé): perigo à esquerda do grupo, principal na ponta direita. */}
@@ -245,7 +280,9 @@ export default function QuotationEntityDetail() {
       {/* 02/12/2026 (objeto único): finalizada, o pedido anda para a Ordem — aqui fica para leitura. */}
       {data.stage !== 'cotacao' && <StageNotice stage={data.stage} uuid={data.uuid} />}
       <ProcessStepsBar
-        steps={quotationSteps(data.status, data.flow_profile, { scienceSkipped: data.science_skipped })}
+        steps={quotationSteps(data.status, data.flow_profile, {
+          scienceSkipped: data.science_skipped,
+        })}
         ariaLabel={text.stepsAriaLabel}
         parties={
           <>
@@ -282,7 +319,10 @@ export default function QuotationEntityDetail() {
           <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
         )}
         <InputReadOnly label={text.date} value={formatDate(data.date)} />
-        <InputReadOnly label={text.deadline} value={data.deadline ? formatDate(data.deadline) : text.noDeadline} />
+        <InputReadOnly
+          label={text.deadline}
+          value={data.deadline ? formatDate(data.deadline) : text.noDeadline}
+        />
         <InputReadOnly label={text.profile} value={form.statusBar.profiles[data.flow_profile]} />
         {data.status === 'cancelada' && data.cancel_note && (
           <InputReadOnly label={text.cancelNote} value={data.cancel_note} />
@@ -317,14 +357,22 @@ export default function QuotationEntityDetail() {
 
       {/* Onda 6 (02/12): quantas cotações a faixa exige e a alçada que vai aprovar; depois de
           finalizar acima da aprovação automática, os aprovadores e as decisões. */}
-      {(data.status === 'aberta' || data.status === 'em_analise') && <QuotationParametersBlock quotation={data} />}
+      {(data.status === 'aberta' || data.status === 'em_analise') && (
+        <QuotationParametersBlock quotation={data} />
+      )}
+      {/* 08/12/2026 (dono): na ciência e na aprovação, o que está sendo aprovado, com os valores. */}
+      <QuotationAwardedSection quotation={data} />
       {/* 02/12: ciência do encarregado do solicitante (perfil Completo), antes da aprovação. */}
       <QuotationScienceStage quotation={data} />
       <QuotationApprovalRound quotation={data} onDecided={() => setTab('orders')} />
 
       <Box mt={8}>
         {/* @ts-ignore - custom variant (mesmo uso da Solicitação) */}
-        <Tabs.Root value={tab} onValueChange={(details: { value: string }) => setTab(details.value as QuotationTab)} variant="outline">
+        <Tabs.Root
+          value={tab}
+          onValueChange={(details: { value: string }) => setTab(details.value as QuotationTab)}
+          variant="outline"
+        >
           {/* @ts-ignore */}
           <Tabs.List>
             {tabs.map((t) => (
@@ -345,6 +393,7 @@ export default function QuotationEntityDetail() {
               requestPurchaseDescription={data.description}
               requestPurchaseFarmDescription={data.farm.description}
               hideSendToAuthorization
+              itemsLocked={data.status !== 'aberta' && data.status !== 'em_analise'}
             />
           </Tabs.Content>
           {/* @ts-ignore */}
@@ -358,7 +407,11 @@ export default function QuotationEntityDetail() {
             <Box pt={4}>
               {data.orders.length ? (
                 <>
-                  <SimpleTable columns={orderColumns} rows={orderRows} ariaLabel={text.ordersTitle} />
+                  <SimpleTable
+                    columns={orderColumns}
+                    rows={orderRows}
+                    ariaLabel={text.ordersTitle}
+                  />
                   {/* 08/12/2026: o que nenhuma proposta aprovada cobriu seguiu para uma nova rodada de cotação. */}
                   {(data.next_rounds ?? [])
                     .filter((round) => round.stage === 'cotacao')
@@ -367,13 +420,21 @@ export default function QuotationEntityDetail() {
                         <Text fontWeight="medium">{text.proposals.nextRound}</Text>
                         <CodeLink to={quotationEntityPath(round.uuid)}>{round.code}</CodeLink>
                         <Text color="fg.muted">
-                          — {text.proposals.nextRoundItems.replace('{count}', String(round.items_count))}
+                          —{' '}
+                          {text.proposals.nextRoundItems.replace(
+                            '{count}',
+                            String(round.items_count)
+                          )}
                         </Text>
                       </Flex>
                     ))}
                   <Box mt={6}>
                     <RequestTabHeader title={text.coverageTitle} />
-                    <SimpleTable columns={coverageColumns} rows={coverageRows} ariaLabel={text.coverageTitle} />
+                    <SimpleTable
+                      columns={coverageColumns}
+                      rows={coverageRows}
+                      ariaLabel={text.coverageTitle}
+                    />
                   </Box>
                 </>
               ) : (

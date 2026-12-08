@@ -4272,6 +4272,44 @@ function quotationSummary(o: DemoPurchase) {
   };
 }
 
+/**
+ * 08/12/2026 (dono): "O que está sendo aprovado" — as propostas escolhidas ao finalizar, com os valores (item a item,
+ * frete, desconto, condição e prazo). Só enquanto há rodada (ciência ou aprovação); depois viram as Ordens.
+ */
+function awardedOf(o: DemoPurchase) {
+  const round = o.quote?.approval;
+  if (!round) return [];
+  const cents = (value: number) => Math.round(value * 100) / 100;
+  return round.orders.map((award) => {
+    const provider = PROVIDERS[award.provider];
+    const items = award.items.map((row) => {
+      const item = o.items[row.index];
+      return {
+        item_uuid: itemUuidOf(o.n, row.index),
+        product: item?.product ?? null,
+        description: item?.description ?? '',
+        quantity: row.quantity,
+        unit_price: row.unitPrice,
+        total: cents(row.quantity * row.unitPrice),
+      };
+    });
+    const itemsTotal = cents(items.reduce((sum, row) => sum + row.total, 0));
+    const freight = award.freight ?? 0;
+    const discount = award.discount ?? 0;
+    return {
+      provider: { uuid: provider.uuid, name: provider.name },
+      items,
+      items_total: itemsTotal,
+      freight,
+      discount,
+      total: cents(itemsTotal + freight - discount),
+      payment: award.payment ?? null,
+      delivery_days: award.deliveryDays ?? null,
+      accepts_partial: demoSupplier(provider.uuid)?.data.commercial.accepts_partial ?? false,
+    };
+  });
+}
+
 function quotationDetail(o: DemoPurchase) {
   const quote = o.quote!;
   const open = o.stage === 'cotacao' && quote.stored === 'aberta';
@@ -4285,6 +4323,7 @@ function quotationDetail(o: DemoPurchase) {
     ...quotationApproval(quote),
     // Leva 2 (02/12/2026): as linhas escolhidas com o rateio (só enquanto há rodada).
     cost_lines: quotationCostLines(o),
+    awarded: awardedOf(o),
     items: o.items.map((item, index) => ({
       uuid: itemUuidOf(o.n, index),
       product: item.product ?? null,

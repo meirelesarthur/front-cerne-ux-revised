@@ -240,6 +240,110 @@ export function QuotationParametersBlock({ quotation }: { quotation: QuotationEn
 }
 
 /**
+ * 08/12/2026 (dono): "O que está sendo aprovado" — na ciência e na aprovação, as propostas escolhidas ao finalizar,
+ * com os valores: uma tabela por fornecedor (item, quantidade, valor unitário e total; frete, desconto e total da
+ * proposta), com pagamento, prazo e "aceita parcial" na linha do fornecedor, e o total a aprovar no fim. Quem aprova
+ * vê exatamente o que vai virar Ordem.
+ */
+export function QuotationAwardedSection({ quotation }: { quotation: QuotationEntity }) {
+  const { text } = useTexts();
+  const awarded = quotation.awarded ?? [];
+  const inRound =
+    quotation.status === 'aguardando_ciencia' || quotation.status === 'aguardando_aprovacao';
+  if (!inRound || awarded.length === 0) return null;
+
+  const qtyFormat = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+  const grandTotal = Math.round(awarded.reduce((sum, award) => sum + award.total, 0) * 100) / 100;
+  const columns: SimpleTableColumn[] = [
+    { key: 'item', header: text.awardedItem },
+    { key: 'quantity', header: text.awardedQuantity, align: 'right' },
+    { key: 'unit', header: text.awardedUnitPrice, align: 'right' },
+    { key: 'total', header: text.awardedTotal, align: 'right' },
+  ];
+
+  return (
+    <Box mt={8} data-testid="quotation-awarded">
+      <RequestTabHeader title={text.awardedTitle} />
+      <Flex direction="column" gap={5}>
+        {awarded.map((award) => {
+          const conditions = [
+            award.payment ? text.awardedPayment.replace('{payment}', award.payment) : null,
+            award.delivery_days !== null
+              ? text.awardedDelivery.replace('{days}', String(award.delivery_days))
+              : null,
+            award.accepts_partial ? text.awardedPartial : null,
+          ].filter(Boolean);
+          const rows: SimpleTableRow[] = [
+            ...award.items.map((row) => ({
+              key: row.item_uuid,
+              cells: {
+                item: row.product ?? row.description,
+                quantity: qtyFormat(row.quantity),
+                unit: money(row.unit_price),
+                total: money(row.total),
+              },
+            })),
+            ...(award.freight
+              ? [
+                  {
+                    key: 'freight',
+                    cells: { item: text.awardedFreight, total: `+ ${money(award.freight)}` },
+                  },
+                ]
+              : []),
+            ...(award.discount
+              ? [
+                  {
+                    key: 'discount',
+                    cells: { item: text.awardedDiscount, total: `− ${money(award.discount)}` },
+                  },
+                ]
+              : []),
+            {
+              key: 'total',
+              kind: 'total' as const,
+              cells: { item: text.awardedProposalTotal, total: money(award.total) },
+            },
+          ];
+          return (
+            <Box key={award.provider.uuid}>
+              <Flex align="baseline" justify="space-between" gap="4px 16px" wrap="wrap" mb={2}>
+                <Text fontWeight="semibold" color="strongText">
+                  {award.provider.name}
+                </Text>
+                {conditions.length > 0 && (
+                  <Text fontSize="sm" color="fg.muted">
+                    {conditions.join(' · ')}
+                  </Text>
+                )}
+              </Flex>
+              <SimpleTable
+                columns={columns}
+                rows={rows}
+                ariaLabel={`${text.awardedTitle}: ${award.provider.name}`}
+              />
+            </Box>
+          );
+        })}
+        <Flex justify="flex-end" align="baseline" gap={3}>
+          <Text fontSize="sm" color="fg.muted">
+            {text.awardedGrandTotal}
+          </Text>
+          <Text
+            fontSize="xl"
+            fontWeight="bold"
+            color="strongText"
+            data-testid="quotation-awarded-total"
+          >
+            {money(grandTotal)}
+          </Text>
+        </Flex>
+      </Flex>
+    </Box>
+  );
+}
+
+/**
  * 02/12/2026 (fusão com Autorizadores): "Aguardando ciência" — os encarregados do solicitante dão ciência
  * (segue para a aprovação) ou devolvem com motivo (volta para "Em análise"). Basta um encarregado.
  */
