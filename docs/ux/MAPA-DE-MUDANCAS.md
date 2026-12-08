@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `3019e7a` · 1724 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `74d4923` · 1725 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -17,7 +17,7 @@
 | `src/utils` | 75 | 2 | 0 |
 | `src/mocks` | 68 | 0 | 0 |
 | `src/@types` | 28 | 28 | 0 |
-| `docs/ux` | 53 | 0 | 0 |
+| `docs/ux` | 54 | 0 | 0 |
 | `src/pages/Onboarding` | 45 | 0 | 0 |
 | `src/pages/Financeiro` | 7 | 27 | 0 |
 | `src/pages/Planos` | 28 | 3 | 0 |
@@ -851,7 +851,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `LastChange` | `src/components/ui/LastChange.tsx` | Última alteração (07/12/2026): a data (dd/mm/aaaa) e, embaixo, quem alterou, para a coluna "Última alteração" das | 8 |
 | `StepBody` | `src/components/ui/StepBody.tsx` | Corpo de uma etapa de wizard (DS): conteúdo centralizado, largura máxima 760px. | 8 |
 | `StepFooter` | `src/components/ui/StepFooter.tsx` | Rodapé padrão de formulário multi-etapas — porte fiel de `StepFooter.tsx` do | 8 |
-| `SidePanel` | `src/components/ui/SidePanel.tsx` | Painel lateral (onda F6 da fila fiscal, 03/12/2026). Resolve algo sem sair da tela: completar o produto a partir | 7 |
+| `SidePanel` | `src/components/ui/SidePanel.tsx` | Painel lateral (onda F6 da fila fiscal, 03/12/2026). Resolve algo sem sair da tela: completar o produto a partir | 7 |
 | `CostApportionment` | `src/components/ui/CostApportionment.tsx` | C-18 — Rateio (ESP-01 e ESP-30; onda F2 da fila fiscal, 02/12/2026). Classifica um valor por categoria | 6 |
 | `EventTimeline` | `src/components/ui/EventTimeline.tsx` | Linha do tempo de EVENTOS (histórico, trâmite, auditoria): um ponto colorido | 6 |
 | `ViewSelect` | `src/components/ui/ViewSelect.tsx` | Seletor de VISÃO de uma lista: um botão só, na linha da busca (mesma altura), | 6 |
@@ -1541,3 +1541,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 3a47d09 Merge de feat/aprovador-paineis-lado-a-lado no checkout
 - a3d2184 docs(ux): mapa de mudancas regenerado com checkout, simulador e aprovador
 - 3019e7a feat(compras): Aceitar e cotar com icone de duplo check e pergunta antes de aceitar
+- 74d4923 feat(ui): painel de colunas abre na lateral igual aos Filtros (SidePanel com bodyFlush)

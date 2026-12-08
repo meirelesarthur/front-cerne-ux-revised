@@ -26,11 +26,14 @@ import { useState } from 'react';
 
 import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { HintIcon } from '@/components/ui/HintIcon';
-import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
+import {
+  SimpleTable,
+  type SimpleTableColumn,
+  type SimpleTableRow,
+} from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -40,20 +43,21 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 import { costInPurchase } from '../../OrdensCompra/prototype/costApportionment';
-import { CostApportionmentDialog, CostApportionmentSection } from '../../OrdensCompra/prototype/CostApportionmentPanel';
-import { apportionmentPayload, saveApportionment } from '../../OrdensCompra/prototype/costApportionmentService';
+import {
+  CostApportionmentDialog,
+  CostApportionmentSection,
+} from '../../OrdensCompra/prototype/CostApportionmentPanel';
+import {
+  apportionmentPayload,
+  saveApportionment,
+} from '../../OrdensCompra/prototype/costApportionmentService';
 import { purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
 import {
   ApprovalRoundPanel,
-  ExcludedApprovers,
   ParameterNotice,
 } from '../../OrdensCompra/parametrizacoes/ApprovalRoundPanel';
 import type { PersonRef } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
-import {
-  APPROVAL_TIERS_PATH,
-  bandLabel,
-  QUOTE_BANDS_PATH,
-} from '../../OrdensCompra/parametrizacoes/purchaseParametersService';
+import { bandLabel } from '../../OrdensCompra/parametrizacoes/purchaseParametersService';
 
 import {
   decideQuotationApproval,
@@ -89,9 +93,52 @@ function useRefresh() {
     ]);
 }
 
-/** Faixa de cotação, alçada e ciência da Cotação (enquanto ela ainda pode ser finalizada). */
+interface ParamField {
+  label: string;
+  value: string;
+  hint?: string;
+}
+
+/** Um grupo do bloco (título curto e os campos, um dado por campo). */
+function ParamGroup({ title, fields }: { title: string; fields: ParamField[] }) {
+  return (
+    <Box>
+      <Text
+        fontSize="sm"
+        fontWeight="semibold"
+        color="fg.muted"
+        textTransform="uppercase"
+        letterSpacing="0.05em"
+        mb={3}
+      >
+        {title}
+      </Text>
+      <SimpleGrid columns={{ base: 1, sm: 2 }} columnGap={5} rowGap={4}>
+        {fields.map((field) => (
+          <Box key={field.label}>
+            <Flex align="center" gap={1} mb={1}>
+              <Text fontSize="sm" color="fg.muted">
+                {field.label}
+              </Text>
+              {field.hint && <HintIcon label={field.hint} />}
+            </Flex>
+            <Text fontWeight="medium" color="strongText">
+              {field.value}
+            </Text>
+          </Box>
+        ))}
+      </SimpleGrid>
+    </Box>
+  );
+}
+
+/**
+ * Faixa de cotação, alçada e ciência da Cotação (enquanto ela ainda pode ser finalizada).
+ * 08/12/2026 (dono): sem os atalhos "Faixas de cotação" e "Alçadas de aprovação" (muitos botões no registro), e as
+ * frases longas viraram campos: em "Cotações", a faixa, quantas exige e quantas responderam; em "Aprovação", a
+ * alçada, a faixa de valor, quantas aprovações, os aprovadores desta fazenda e quem não aprova aqui.
+ */
 export function QuotationParametersBlock({ quotation }: { quotation: QuotationEntity }) {
-  const navigate = useNavigate();
   const { text, templates, profiles } = useTexts();
   const parameters = quotation.parameters;
   if (!parameters) return null;
@@ -107,7 +154,9 @@ export function QuotationParametersBlock({ quotation }: { quotation: QuotationEn
           .replace('{answered}', String(quotation.answered));
   const approvalText = {
     direct: text.approvalSimple,
-    auto: text.approvalAuto.replace('{limit}', money(auto.value ?? 0)).replace('{used}', money(auto.used)),
+    auto: text.approvalAuto
+      .replace('{limit}', money(auto.value ?? 0))
+      .replace('{used}', money(auto.used)),
     approval: text.approvalTier
       .replace('{type}', approval.operation_type?.name ?? '—')
       .replace('{band}', band)
@@ -128,54 +177,53 @@ export function QuotationParametersBlock({ quotation }: { quotation: QuotationEn
     quotation.flow_profile !== 'completo'
       ? text.scienceNotInProfile.replace('{profile}', profiles[quotation.flow_profile])
       : science?.supervisors.length
-        ? text.scienceNeeded.replace('{names}', names(science.supervisors)).replace('{requester}', requester)
+        ? text.scienceNeeded
+            .replace('{names}', names(science.supervisors))
+            .replace('{requester}', requester)
         : text.scienceNoSupervisor.replace('{requester}', requester);
+
+  // Cotações: o valor (com o hint de que vale o total escolhido ao finalizar), a faixa, quantas exige e quantas
+  // responderam. No Simples, sem mínimo: uma linha só.
+  const quoteFields: ParamField[] = [
+    { label: text.valueLabel, value: money(parameters.value), hint: text.valueHint },
+    ...(quote.required === 0
+      ? [{ label: text.quoteBandLabel, value: quoteText }]
+      : [
+          {
+            label: text.quoteBandRange,
+            value: quote.band ? bandLabel(quote.band, templates, money) : '—',
+          },
+          { label: text.quoteRequiredLabel, value: String(quote.required) },
+          {
+            label: text.quoteAnsweredLabel,
+            value: text.quoteAnsweredValue
+              .replace('{answered}', String(quotation.answered))
+              .replace('{required}', String(quote.required)),
+          },
+        ]),
+  ];
+
+  // Aprovação: com alçada, um dado por campo; sem aprovação, automática ou sem alçada, a frase curta de sempre.
+  // 08/12/2026 (dono): sem a linha de quem não aprova nesta fazenda (informação extra no registro).
+  const approvalFields: ParamField[] = [
+    ...(approval.route === 'approval'
+      ? [
+          { label: text.approvalTypeLabel, value: approval.operation_type?.name ?? '—' },
+          { label: text.approvalBandLabel, value: band },
+          { label: text.approvalRequiredLabel, value: String(approval.required) },
+          { label: text.approversLabel, value: names(approval.approvers) || '—' },
+        ]
+      : [{ label: text.approvalLabel, value: approvalText }]),
+    { label: text.scienceLabel, value: scienceText },
+  ];
 
   return (
     <Box mt={8}>
-      <RequestTabHeader title={text.parametersTitle}>
-        <Flex gap={2} wrap="wrap">
-          <Button
-            title={text.openQuoteBands}
-            action="open"
-            variant="outline"
-            size="sm"
-            type="button"
-            onClick={() => navigate(QUOTE_BANDS_PATH)}
-          />
-          <Button
-            title={text.openApprovalTiers}
-            action="open"
-            variant="outline"
-            size="sm"
-            type="button"
-            onClick={() => navigate(APPROVAL_TIERS_PATH)}
-          />
-        </Flex>
-      </RequestTabHeader>
-      {/* Texto corrido (as frases são longas para o campo só-leitura de altura fixa). */}
-      <SimpleGrid columns={{ base: 1, md: 2 }} columnGap={5} rowGap={4}>
-        {[
-          // 02/12 (alta fidelidade): "vale o total escolhido ao finalizar" vai no hint do rótulo.
-          { label: text.valueLabel, value: money(parameters.value), hint: text.valueHint },
-          { label: text.quoteBandLabel, value: quoteText },
-          { label: text.scienceLabel, value: scienceText },
-          { label: text.approvalLabel, value: approvalText },
-        ].map((field) => (
-          <Box key={field.label}>
-            <Flex align="center" gap={1} mb={1}>
-              <Text fontSize="sm" color="fg.muted">
-                {field.label}
-              </Text>
-              {field.hint && <HintIcon label={field.hint} />}
-            </Flex>
-            <Text fontWeight="medium" color="strongText">
-              {field.value}
-            </Text>
-          </Box>
-        ))}
+      <RequestTabHeader title={text.parametersTitle} />
+      <SimpleGrid columns={{ base: 1, lg: 2 }} columnGap={10} rowGap={6}>
+        <ParamGroup title={text.quoteGroup} fields={quoteFields} />
+        <ParamGroup title={text.approvalGroup} fields={approvalFields} />
       </SimpleGrid>
-      <ExcludedApprovers people={approval.excluded} />
       {quote.missing > 0 && (
         <ParameterNotice>
           {text.quoteMissing
@@ -282,20 +330,28 @@ export function QuotationScienceStage({ quotation }: { quotation: QuotationEntit
  * (só item sem armazém e serviço) em leitura; o ordenador de despesas na vez ajusta antes de aprovar, e o
  * ajuste segue para a Ordem.
  */
-export function QuotationApprovalRound({ quotation, onDecided }: { quotation: QuotationEntity; onDecided?: () => void }) {
+export function QuotationApprovalRound({
+  quotation,
+  onDecided,
+}: {
+  quotation: QuotationEntity;
+  onDecided?: () => void;
+}) {
   const { text, templates, round: shared } = useTexts();
   const { languageGB } = useLanguage();
   const refreshLists = useRefresh();
   const [adjustingAs, setAdjustingAs] = useState<PersonRef | null>(null);
   // Na "Aguardando ciência" a rodada já existe, mas só aparece depois da ciência.
-  const round = quotation.status === 'aguardando_aprovacao' ? quotation.approval ?? null : null;
-  const costLines = round ? quotation.cost_lines ?? [] : [];
+  const round = quotation.status === 'aguardando_aprovacao' ? (quotation.approval ?? null) : null;
+  const costLines = round ? (quotation.cost_lines ?? []) : [];
   const hasCostLines = costLines.some((line) => costInPurchase(line.cost_mode));
 
   async function refresh(result: QuotationEntity) {
     await refreshLists();
     if (result.status === 'finalizada') {
-      toaster.success({ title: text.finishedToast.replace('{count}', String(result.orders.length)) });
+      toaster.success({
+        title: text.finishedToast.replace('{count}', String(result.orders.length)),
+      });
       onDecided?.();
     } else if (result.status === 'aguardando_aprovacao') {
       toaster.success({ title: shared.approvedToast });
@@ -322,8 +378,12 @@ export function QuotationApprovalRound({ quotation, onDecided }: { quotation: Qu
         farm={quotation.farm}
         rejectTitle={text.rejectTitle}
         rejectDescription={text.rejectDescription}
-        onApprove={async (uuid) => refresh(await decideQuotationApproval(quotation.uuid, 'approve', uuid))}
-        onReject={async (uuid, note) => refresh(await decideQuotationApproval(quotation.uuid, 'reject', uuid, note))}
+        onApprove={async (uuid) =>
+          refresh(await decideQuotationApproval(quotation.uuid, 'approve', uuid))
+        }
+        onReject={async (uuid, note) =>
+          refresh(await decideQuotationApproval(quotation.uuid, 'reject', uuid, note))
+        }
         apportionment={hasCostLines ? { onAdjust: setAdjustingAs } : undefined}
       />
       {/* Leva 2 (02/12/2026): o rateio dos itens escolhidos, em leitura, enquanto a rodada está aberta. */}
@@ -336,9 +396,17 @@ export function QuotationApprovalRound({ quotation, onDecided }: { quotation: Qu
         editorName={adjustingAs?.name ?? ''}
         onSave={async (lines) => {
           if (!adjustingAs) return;
-          await saveApportionment<QuotationEntity>('quotations', quotation.uuid, adjustingAs.uuid, apportionmentPayload(lines));
+          await saveApportionment<QuotationEntity>(
+            'quotations',
+            quotation.uuid,
+            adjustingAs.uuid,
+            apportionmentPayload(lines)
+          );
           await refreshLists();
-          toaster.success({ title: languageGB.requestPurchases.requestPurchase.form.prototype.costApportionment.saved });
+          toaster.success({
+            title:
+              languageGB.requestPurchases.requestPurchase.form.prototype.costApportionment.saved,
+          });
         }}
       />
     </>

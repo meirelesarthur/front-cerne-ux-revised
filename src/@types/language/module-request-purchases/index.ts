@@ -419,6 +419,16 @@ export interface ModuleRequestPurchases {
           approvalTier: string;
           approvalNoRule: string;
           approvalSimple: string;
+          quoteGroup: string;
+          quoteBandRange: string;
+          quoteRequiredLabel: string;
+          quoteAnsweredLabel: string;
+          quoteAnsweredValue: string;
+          approvalGroup: string;
+          approvalTypeLabel: string;
+          approvalBandLabel: string;
+          approvalRequiredLabel: string;
+          approversLabel: string;
           openQuoteBands: string;
           openApprovalTiers: string;
           approvalWaiting: string;
@@ -472,7 +482,6 @@ export interface ModuleRequestPurchases {
           decisionReturned: string;
           viaScience: string;
           approvedToast: string;
-          approvalExcluded: string;
           approvalWaitingFor: string;
           approvalHierarchyHint: string;
           approvalChainHint: string;

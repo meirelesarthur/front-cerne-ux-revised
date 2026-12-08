@@ -33,7 +33,11 @@ import { format } from 'date-fns';
 
 import { Button } from '@/components/Button';
 import { BlockNotice } from '@/components/ui/BlockNotice';
-import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
+import {
+  SimpleTable,
+  type SimpleTableColumn,
+  type SimpleTableRow,
+} from '@/components/ui/SimpleTable';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -67,20 +71,18 @@ export function useApprovalRoundTexts() {
  * `tone="ok"`, o caminho que segue sem bloqueio. Usado na Cotação e na Ordem avulsa. Desde a onda F1 da fila
  * fiscal (02/12/2026), o visual é o da mensagem de bloqueio do kit (`BlockNotice`, C-16): uma fonte só.
  */
-export function ParameterNotice({ tone = 'warn', children }: { tone?: 'warn' | 'ok'; children: ReactNode }) {
+export function ParameterNotice({
+  tone = 'warn',
+  children,
+}: {
+  tone?: 'warn' | 'ok';
+  children: ReactNode;
+}) {
   return <BlockNotice tone={tone}>{children}</BlockNotice>;
 }
 
-/** "Não aprovam nesta fazenda: …" (aprovadores da faixa que ficam de fora). */
-export function ExcludedApprovers({ people }: { people: { name: string }[] | undefined }) {
-  const text = useApprovalRoundTexts();
-  if (!people || people.length === 0) return null;
-  return (
-    <Text fontSize="sm" color="fg.muted" mt={3}>
-      {text.approvalExcluded.replace('{names}', names(people))}
-    </Text>
-  );
-}
+// ~~"Não aprovam nesta fazenda: …"~~ Saiu em 08/12/2026 (dono): informação extra no registro. Quem aprova aparece só
+// na lista de aprovadores da faixa nesta fazenda.
 
 /** Decisão em texto (02/12/2026: sem etiqueta); sem decisão, "Aguardando" esmaecido. */
 function DecisionText({ decision }: { decision: ApprovalLogEntryView['decision'] | undefined }) {
@@ -160,9 +162,14 @@ export function ApprovalRoundPanel({
   // aprovador da faixa espera por ele); na dupla aprovação, a 2ª é do encarregado de quem aprovou.
   const approverUuids = (round?.approvers ?? []).map((a) => a.uuid);
   const decisions = round?.decisions ?? [];
-  const turn = approvalTurn({ approver_uuids: approverUuids, required: round?.required ?? 1, decisions }, registry);
+  const turn = approvalTurn(
+    { approver_uuids: approverUuids, required: round?.required ?? 1, decisions },
+    registry
+  );
   const nameOf = (uuid: string) =>
-    registry.find((a) => a.user_uuid === uuid)?.name ?? round?.approvers.find((a) => a.uuid === uuid)?.name ?? uuid;
+    registry.find((a) => a.user_uuid === uuid)?.name ??
+    round?.approvers.find((a) => a.uuid === uuid)?.name ??
+    uuid;
   // Linhas: os aprovadores da faixa, quem já decidiu e, na dupla aprovação, o(s) encarregado(s) da vez.
   const people = [
     ...new Set([
@@ -176,12 +183,22 @@ export function ApprovalRoundPanel({
   // Encarregado da vez que não controla a fazenda do documento: avisa e não bloqueia (premissa de 02/12).
   const outsideFarm =
     turn.kind === 'supervisor'
-      ? turn.approvers.filter((uuid) => !approverValidAt(registry.find((a) => a.user_uuid === uuid), farm.uuid))
+      ? turn.approvers.filter(
+          (uuid) =>
+            !approverValidAt(
+              registry.find((a) => a.user_uuid === uuid),
+              farm.uuid
+            )
+        )
       : [];
   // Leva 2 (02/12/2026): quem na vez é ordenador de despesas ajusta o rateio (os demais, leitura).
   const inTurn = (uuid: string) => turn.kind !== 'done' && turn.approvers.includes(uuid);
   const canAdjust = (uuid: string) =>
-    !!apportionment && canAdjustApportionment(registry.find((a) => a.user_uuid === uuid), inTurn(uuid));
+    !!apportionment &&
+    canAdjustApportionment(
+      registry.find((a) => a.user_uuid === uuid),
+      inTurn(uuid)
+    );
   const organizersInTurn = people.filter(canAdjust);
 
   const columns: SimpleTableColumn[] = [
@@ -199,7 +216,9 @@ export function ApprovalRoundPanel({
         ? approvalWaitingFor(approverUuids, registry, decisions, uuid)
         : [];
     const bossOf =
-      turn.kind === 'supervisor' && turn.approvers.includes(uuid) && !approverUuids.includes(uuid) ? turn.of : null;
+      turn.kind === 'supervisor' && turn.approvers.includes(uuid) && !approverUuids.includes(uuid)
+        ? turn.of
+        : null;
     return {
       key: uuid,
       cells: {
@@ -310,20 +329,26 @@ export function ApprovalRoundPanel({
           <SimpleTable columns={columns} rows={rows} ariaLabel={text.approvalTitle} />
           {turn.kind === 'supervisor' && turn.approvers.length === 0 && (
             <ParameterNotice>
-              {text.approvalNoSupervisor.replace('{of}', nameOf(turn.of)).replace('{n}', String(approvedCount + 1))}
+              {text.approvalNoSupervisor
+                .replace('{of}', nameOf(turn.of))
+                .replace('{n}', String(approvedCount + 1))}
             </ParameterNotice>
           )}
           {outsideFarm.map((uuid) => (
             <ParameterNotice key={uuid}>
-              {text.approvalSupervisorFarm.replace('{name}', nameOf(uuid)).replace('{farm}', farm.description)}
+              {text.approvalSupervisorFarm
+                .replace('{name}', nameOf(uuid))
+                .replace('{farm}', farm.description)}
             </ParameterNotice>
           ))}
-          <ExcludedApprovers people={round.excluded} />
           {/* Só depois de ler o cadastro (quem é ordenador), para não avisar errado enquanto carrega. */}
           {apportionment && registryReady && (
             <Text fontSize="sm" color="fg.muted" mt={3}>
               {organizersInTurn.length
-                ? costText.organizersHint.replace('{names}', organizersInTurn.map(nameOf).join(', '))
+                ? costText.organizersHint.replace(
+                    '{names}',
+                    organizersInTurn.map(nameOf).join(', ')
+                  )
                 : costText.noOrganizerHint}
             </Text>
           )}

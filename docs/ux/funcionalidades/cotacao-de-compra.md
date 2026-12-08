@@ -52,6 +52,13 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   certeza que deseja aceitar a solicitação <código> e enviar para cotação com N fornecedor(es)?" (no Simples, "…e
   gerar a ordem de compra com <fornecedor>?"; no painel, "…e gerar N ordem(ns) de compra?"), com "Cancelar" e "Sim,
   aceitar". Só o "Sim, aceitar" muda a etapa. Confirmação simples do kit (`ProportionalConfirmDialog`).
+- **08/12/2026 (dono) — bloco "Faixa de cotação e alçada" sem atalhos e em campos:** saem os botões "Faixas de
+  cotação" e "Alçadas de aprovação" do registro (muitos botões; os cadastros ficam no menu Parametrizações). As
+  frases longas viram campos em duas colunas: **Cotações** (valor da cotação com o hint, faixa, cotações exigidas,
+  respondidas "3 de 3"; no Simples, "sem mínimo") e **Aprovação** (alçada/tipo de operação, faixa de valor da alçada,
+  aprovações necessárias, aprovadores nesta fazenda, ciência; aprovação automática, Simples e "sem alçada" continuam
+  numa frase). ~~"Não aprovam nesta fazenda (não a controlam ou estão inativos): …"~~ saiu do registro, da rodada de
+  aprovação e da Ordem avulsa (informação extra).
 - **08/12/2026 (dono, confirmadas) — as premissas PP-1 a PP-5 e PP-8 viraram regra:**
   - **Valor que vale (era PP-1):** a faixa de cotação, a alçada e a aprovação automática usam o **valor total da
     proposta** — itens + frete − desconto — somado nas propostas aprovadas (antes, só os itens).
@@ -606,3 +613,4 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 08/12/2026 | (branch `cotacao-por-proposta`, 2ª leva) | Decisões do dono: PP-1 a PP-5 e PP-8 confirmadas (valor total da proposta na faixa e na alçada, sugestão, conflito com uma saída, nova rodada com as Ordens, desconto em "Outras despesas", Simples ao preço da Solicitação e sem alçada); fornecedor padrão lido da ficha do produto (~~PP-7~~), catálogo único de produtos e cadastro único de fornecedores no simulador (tabela de correspondência), produto do item da Solicitação = produto do cadastro; texto "Pelo melhor preço de cada item…" trocado nos 3 idiomas; roteiros 25 a 28 |
 | 08/12/2026 | (branch `filtros-na-linha-da-busca`) | Decisão do dono: filtros rápidos (visão e origem) na mesma linha da busca, logo depois dela, nas listas de Cotações e de Ordens de compra; `ListToolbar` ganhou a prop `quickFilters` |
 | 08/12/2026 | (branch `checkout`) | Decisão do dono: "Aceitar e cotar" com ícone de duplo check (`TickDouble01Icon` em `design/icons.ts`) e a pergunta "Tem certeza que deseja…?" antes de aceitar, no diálogo (`AcceptAndQuoteDialog`) e no painel por fornecedor (`AcceptBySupplierPanel`); textos `acceptAsk*` nos 3 idiomas |
+| 08/12/2026 | (branch `checkout`) | Decisão do dono: "Faixa de cotação e alçada" sem os atalhos de parametrização e com os dados em campos (grupos Cotações e Aprovação, `QuotationApprovalPanel.tsx`); sai o aviso "Não aprovam nesta fazenda" (`ExcludedApprovers` removido; rodada de aprovação e Ordem avulsa); textos novos `quoteGroup`, `approvalGroup` e rótulos nos 3 idiomas |

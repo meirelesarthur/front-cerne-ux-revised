@@ -49,10 +49,16 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 
 import { columnsForm } from '@/constants/coluns-form';
 
-import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
-import { fiscalCatalogQueryKey, listPurchaseProducts } from '@/pages/Fiscal/prototype/fiscalCatalogService';
+import {
+  listOperationOptions,
+  operationQueryKey,
+} from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+import {
+  fiscalCatalogQueryKey,
+  listPurchaseProducts,
+} from '@/pages/Fiscal/prototype/fiscalCatalogService';
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
-import { ExcludedApprovers, ParameterNotice } from '../parametrizacoes/ApprovalRoundPanel';
+import { ParameterNotice } from '../parametrizacoes/ApprovalRoundPanel';
 import { bandLabel } from '../parametrizacoes/purchaseParametersService';
 
 import {
@@ -109,7 +115,11 @@ function StandaloneOrderPath({
       {/* 02/12 (alta fidelidade): "a avulsa não passa pela ciência" (perfil Completo) no hint do título. */}
       <RequestTabHeader
         title={text.pathTitle}
-        hint={preview?.route === 'approval' && preview.profile === 'completo' ? text.pathNoScience : undefined}
+        hint={
+          preview?.route === 'approval' && preview.profile === 'completo'
+            ? text.pathNoScience
+            : undefined
+        }
       />
       {preview ? (
         <>
@@ -121,7 +131,6 @@ function StandaloneOrderPath({
               {pathText}
             </Text>
           </ParameterNotice>
-          {preview.route === 'approval' && <ExcludedApprovers people={preview.excluded} />}
         </>
       ) : (
         <Text fontSize="sm" color="fg.muted">
@@ -169,7 +178,8 @@ export default function PurchaseOrderStandaloneForm() {
   const generatesFinancial: GeneratesFinancial = (uuid) =>
     (operations ?? []).find((o) => o.uuid === uuid)?.generates_financial !== false;
   // "Adicionar bonificação" já vem com a primeira operação que não gera financeiro.
-  const bonusOperation = (operations ?? []).find((o) => o.generates_financial === false)?.uuid ?? null;
+  const bonusOperation =
+    (operations ?? []).find((o) => o.generates_financial === false)?.uuid ?? null;
 
   // Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): o item da linha sai do catálogo, filtrado pelo tipo de produto
   // que o Tipo da Operação da linha aceita (ESP-08, aceite 11); sem a flag, texto livre como antes.
@@ -181,7 +191,10 @@ export default function PurchaseOrderStandaloneForm() {
   const lineOperation = (item: StandaloneOrderItemForm) =>
     (operations ?? []).find((o) => o.uuid === (item.operation_uuid ?? form.operation_uuid)) ?? null;
   const productRefused =
-    FISCAL_PROTOTYPE && form.items.some((item) => !!notAcceptedProduct(products ?? [], lineOperation(item), item.description));
+    FISCAL_PROTOTYPE &&
+    form.items.some(
+      (item) => !!notAcceptedProduct(products ?? [], lineOperation(item), item.description)
+    );
 
   const freightOptions = [
     { label: proto.delivery.cif, value: 'CIF' },
@@ -198,7 +211,13 @@ export default function PurchaseOrderStandaloneForm() {
   const approvalValue = standaloneApprovalValue(form, generatesFinancial);
   const previewReady = !!form.farm_uuid && !!form.operation_uuid && approvalValue > 0;
   const { data: preview } = useQuery({
-    queryKey: [...purchaseOrderEntityQueryKey.list, 'approval-preview', form.farm_uuid, form.operation_uuid, approvalValue],
+    queryKey: [
+      ...purchaseOrderEntityQueryKey.list,
+      'approval-preview',
+      form.farm_uuid,
+      form.operation_uuid,
+      approvalValue,
+    ],
     queryFn: () =>
       fetchStandaloneApprovalPreview({
         value: approvalValue,
@@ -217,23 +236,35 @@ export default function PurchaseOrderStandaloneForm() {
         .replace('{limit}', formatCurrencyBRL(shownPreview.auto.value ?? 0))
         .replace('{used}', formatCurrencyBRL(shownPreview.auto.used))
         .replace('{type}', shownPreview.operation_type?.name ?? '—')
-        .replace('{band}', shownPreview.band ? bandLabel(shownPreview.band, bandTemplates, formatCurrencyBRL) : '—')
+        .replace(
+          '{band}',
+          shownPreview.band ? bandLabel(shownPreview.band, bandTemplates, formatCurrencyBRL) : '—'
+        )
         .replace('{required}', String(shownPreview.required))
         .replace('{names}', shownPreview.approvers.map((p) => p.name).join(', ') || '—')
         .replace('{farm}', farmName)
     : '';
-  const set = (patch: Partial<StandaloneOrderForm>) => setForm((current) => ({ ...current, ...patch }));
+  const set = (patch: Partial<StandaloneOrderForm>) =>
+    setForm((current) => ({ ...current, ...patch }));
   const setDelivery = (patch: Partial<StandaloneOrderForm['delivery']>) =>
     setForm((current) => ({ ...current, delivery: { ...current.delivery, ...patch } }));
   const setPayment = (patch: Partial<StandaloneOrderForm['payment']>) =>
     setForm((current) => {
       const regenerate = INSTALLMENT_GENERATORS.some((key) => key in patch);
-      return { ...current, payment: { ...current.payment, ...patch, ...(regenerate ? { rows: null } : {}) } };
+      return {
+        ...current,
+        payment: { ...current.payment, ...patch, ...(regenerate ? { rows: null } : {}) },
+      };
     });
   // Bonificação do mesmo produto: nova linha com a descrição da última linha preenchida.
   const addBonus = () => {
     const last = [...form.items].reverse().find((item) => item.description.trim());
-    set({ items: [...form.items, newStandaloneItem({ description: last?.description ?? '', operation_uuid: bonusOperation })] });
+    set({
+      items: [
+        ...form.items,
+        newStandaloneItem({ description: last?.description ?? '', operation_uuid: bonusOperation }),
+      ],
+    });
   };
   const setItem = (key: string, patch: Partial<StandaloneOrderItemForm>) =>
     setForm((current) => ({
@@ -247,7 +278,9 @@ export default function PurchaseOrderStandaloneForm() {
     if (error || blocked || productRefused) return;
     setBusy(true);
     try {
-      const created = await createStandaloneOrder(buildStandaloneOrderPayload(form, generatesFinancial));
+      const created = await createStandaloneOrder(
+        buildStandaloneOrderPayload(form, generatesFinancial)
+      );
       await queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list });
       toaster.success({
         title:
@@ -277,7 +310,12 @@ export default function PurchaseOrderStandaloneForm() {
               {text.errors[error]}
             </Text>
           )}
-          <Button title={text.cancel} variant="secondary" type="button" onClick={() => navigate(PURCHASE_ORDER_ENTITY_PATH)} />
+          <Button
+            title={text.cancel}
+            variant="secondary"
+            type="button"
+            onClick={() => navigate(PURCHASE_ORDER_ENTITY_PATH)}
+          />
           {/* 02/12/2026: acima da aprovação automática, o botão já diz que vai para a aprovação; sem
               alçada ou sem aprovador na fazenda, não cria (o bloco "Caminho da ordem" explica). */}
           <Button
@@ -386,7 +424,9 @@ export default function PurchaseOrderStandaloneForm() {
                     placeholder={text.itemOperationSame}
                     options={operationOptions}
                     value={operationOptions.find((o) => o.value === item.operation_uuid) ?? null}
-                    onChange={(option) => setItem(item.key, { operation_uuid: option?.value ?? null })}
+                    onChange={(option) =>
+                      setItem(item.key, { operation_uuid: option?.value ?? null })
+                    }
                   />
                 </SimpleGrid>
                 {/* 02/12 (alta fidelidade): a regra da bonificação no hint ao lado da etiqueta. */}
@@ -401,10 +441,18 @@ export default function PurchaseOrderStandaloneForm() {
           }}
         />
         <Flex justify="space-between" align="center" mt={4} gap={4} wrap="wrap">
-          <Button title={text.addBonus} variant="outline" size="sm" type="button" onClick={addBonus} disabled={!bonusOperation} />
+          <Button
+            title={text.addBonus}
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={addBonus}
+            disabled={!bonusOperation}
+          />
           <Flex direction="column" align="flex-end">
             <Text fontWeight="semibold">
-              {text.financialTotal}: {formatCurrencyBRL(standaloneOrderTotal(form, generatesFinancial))}
+              {text.financialTotal}:{' '}
+              {formatCurrencyBRL(standaloneOrderTotal(form, generatesFinancial))}
             </Text>
             {bonusTotal > 0 && (
               <Text fontSize="sm" color="fg.muted">
@@ -427,7 +475,9 @@ export default function PurchaseOrderStandaloneForm() {
             label={proto.delivery.freightType}
             options={freightOptions}
             value={freightOptions.find((o) => o.value === form.delivery.freight_type) ?? null}
-            onChange={(option) => setDelivery({ freight_type: (option?.value as 'CIF' | 'FOB') ?? 'CIF' })}
+            onChange={(option) =>
+              setDelivery({ freight_type: (option?.value as 'CIF' | 'FOB') ?? 'CIF' })
+            }
             noClearable
           />
           <Input
@@ -520,8 +570,12 @@ export default function PurchaseOrderStandaloneForm() {
             rows={installments}
             edited={!!form.payment.rows}
             check={installmentsCheck}
-            onChange={(rows) => setForm((current) => ({ ...current, payment: { ...current.payment, rows } }))}
-            onRecalculate={() => setForm((current) => ({ ...current, payment: { ...current.payment, rows: null } }))}
+            onChange={(rows) =>
+              setForm((current) => ({ ...current, payment: { ...current.payment, rows } }))
+            }
+            onRecalculate={() =>
+              setForm((current) => ({ ...current, payment: { ...current.payment, rows: null } }))
+            }
           />
         )}
       </Box>
