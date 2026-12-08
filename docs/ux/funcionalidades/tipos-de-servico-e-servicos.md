@@ -143,8 +143,9 @@ API grava. `serviceTypeParams.ts` perdeu `use`, `fieldAppliesToUse` e `normalize
   `serviceCostTypeFromClassification` e `SERVICE_COST_TYPE_CODE` derivam o `type`). O recurso do protótipo é o
   `ServiceResource` oficial mais `financial_category_uuid`/`financial_category` (`serviceService.ts`); o tipo oficial
   `@/@types/v2/Services` (usado pelo Apontamento) não mudou.
-- **Simulador** (`src/mocks/dev-api/handlers/serviceTypesDemo.ts`): 15 Tipos de serviço (o novo "Irrigação" não
-  tem serviço e pode ser excluído) e 28 Serviços, cada um com um tipo, valor por hectare e ~~tipo de custo~~ categoria
+- **Simulador** (`src/mocks/dev-api/handlers/serviceTypesDemo.ts`): 16 Tipos de serviço (o novo "Irrigação" não
+  tem serviço e pode ser excluído; "Manutenção de Máquinas", de 07/12, pede máquinas e insumos) e 29 Serviços (desde
+  07/12, "Revisão de máquinas"), cada um com um tipo, valor por hectare e ~~tipo de custo~~ categoria
   financeira padrão (02/12: quem era Custeio ganhou Mão de obra ou Serviços de terceiros; quem era Investimento,
   Formação de lavoura ou Benfeitorias; os dois "À Definir" — Transporte interno da produção e Reforma de cerca —
   ficaram sem categoria, "não classificado"); `type`/`type_label` derivados da categoria; filtro `classification`;
@@ -278,3 +279,4 @@ src/pages/Operacional/Appropriations src/config`.
 | 02/12/2026 | (commit da leva fiscal) | Decisão do dono (D-21, uma fonte só): o Serviço perde o Tipo de custo e ganha "Categoria financeira padrão" (obrigatória) com a classificação herdada só leitura; filtro por classificação; `type` do payload derivado da categoria (Custeio → 1, Investimento → 2), proposta de `services.type` só leitura; "À Definir" vira "não classificado" (dado antigo) |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 07/12/2026 | (este commit) | Parâmetro "Exige validação" (D5): interruptor com dica na seção Execução, item na prévia, 3 idiomas, simulador |
+| 07/12/2026 | (este commit) | Simulador: tipo "Manutenção de Máquinas" e serviço "Revisão de máquinas" (apontamento de demonstração AP-0155) |

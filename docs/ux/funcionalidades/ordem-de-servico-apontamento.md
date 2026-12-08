@@ -64,8 +64,14 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   - fotos e assinatura: aba "Registro de campo" só quando o tipo pede foto ou assinatura;
   - a ajuda do campo "Tipo de serviço" diz o que o tipo pede, com as mesmas frases da prévia do cadastro do Tipo;
   - na visualização, uma aba que o tipo não pede ainda aparece se o apontamento tiver lançamento nela.
-- **07/12 — Ambiente de revisão com um apontamento de exemplo por Tipo de serviço** (14 apontamentos, coerentes com
-  o que cada tipo pede), para o time ver a variação. Dados fictícios.
+- ~~**07/12 — Ambiente de revisão com um apontamento de exemplo por Tipo de serviço** (14 apontamentos)~~ —
+  substituída em 07/12 pela regra abaixo (17 apontamentos).
+- **07/12 — Nenhuma aba vazia (dono):** ao ver ou editar um Apontamento, toda aba que aparece tem conteúdo; aba que
+  não se aplica ao tipo não aparece. Pela regra vigente, MO, Máquinas, Insumos e Ocorrências aparecem sempre (o tipo
+  só as torna obrigatórias), Produção só com "Gera produção", Registro de campo só com foto ou assinatura, Execução só
+  no que veio do app. O ambiente de revisão tem **17 apontamentos** (um ou mais por Tipo de serviço), cada um com
+  itens em toda aba visível, todas as situações (Aberto, Executado, Correção pedida, Recusado, Finalizado, Apropriado)
+  e previsto × realizado para cima e para baixo. Dados fictícios.
 
 **Executado no app × validado no escritório (07/12/2026, decisões D1–D8 pela recomendação do Atlas, aceitas pelo
 dono; protótipo, não portar até a API ter as situações e as rotas)**
@@ -170,6 +176,24 @@ dono; protótipo, não portar até a API ter as situações e as rotas)**
   de Executado ou sem motivo); `serviceTypesDemo.ts` com "Exige validação" em Pulverização, Tratos Culturais,
   Colheita Mecanizada e Identificação Animal. Teste: `appropriationsDemo.test.ts`.
 
+### Nenhuma aba vazia nos apontamentos de demonstração (07/12, simulador, não portar)
+
+- **Regra de exibição conferida, sem mudança:** `appropriationServiceTypeLayout.ts` já esconde Produção sem "Gera
+  produção" e Registro de campo sem foto ou assinatura; a aba Execução só existe na origem app. MO, Máquinas,
+  Insumos e Ocorrências aparecem sempre (decisão de 07/12), então os dados foram completados.
+- **Simulador** (`mocks/dev-api/handlers/appropriationsDemo.ts`): os 14 apontamentos ganharam o que faltava em cada
+  aba (mão de obra do operador, máquinas com horímetro coerente com as datas, insumos como diesel, inoculante, KCl,
+  mourões, arame, lenha e sacaria, e uma ocorrência com diagnóstico, recomendação e prioridade); Colheita Mecanizada
+  ganhou uma segunda linha de produção em toneladas. Novos: **AP-0155** Revisão de máquinas (Finalizado; óleo,
+  filtros e graxa; horímetro do teste), **AP-0156** Adubação de cobertura com KCl (Executado no app, **abaixo** do
+  previsto: 100 × 120 kg/ha, máquinas 7,6 × 9 h) e **AP-0157** Aplicação de fungicida (Recusado: vento acima do
+  limite).
+- **Tipos de serviço** (`serviceTypesDemo.ts`): tipo novo **"Manutenção de Máquinas"** (pede máquinas e insumos) com
+  o serviço "Revisão de máquinas".
+- **Teste** (`appropriationsDemo.test.ts`): para cada apontamento, lê os parâmetros do Tipo e confere que toda aba
+  visível tem ao menos um item, que nenhuma aba aparece só por causa do dado, foto e assinatura quando o tipo pede,
+  tamanho da descrição, Execução na origem app e previsto × realizado para cima e para baixo.
+
 ### Proposta anterior (histórico, 23 e 24/11)
 
 - **001 (23/11):** OS como contratação de serviço, com tela "Começar aqui" (`ChoiceCardGroup`, `StepIndicator`) e
@@ -205,14 +229,15 @@ compra** desde 26/11.
 4. Apontamentos sem registros: o estado vazio explica Apontamento × compra.
 5. Testes: `npx vitest run src/pages/Operacional/ServiceOrdersHub src/config/v2/groupHub.test.ts
    src/components/Suprimentos/StepBackDialog.test.tsx`.
-6. **Apontamento por Tipo de serviço** (modo demonstração): Operacional › Apontamentos lista 14 apontamentos
-   (AP-0141 a AP-0154). Abrir a visualização e conferir:
+6. **Apontamento por Tipo de serviço** (modo demonstração): Operacional › Apontamentos lista 17 apontamentos
+   (AP-0141 a AP-0157). Abrir cada um: nenhuma aba visível fica vazia (AP-0155: peças e horímetro; AP-0156:
+   "Previsto 120" no KCl com a diferença para baixo; AP-0157: Recusado). Abrir a visualização e conferir:
    - AP-0141 (Pulverização): Safra, Cultura e Área utilizada com *; abas "Máq/Implementos *", "Insumos *" e
      "Ocorrências *"; sem Produção; a ajuda do Tipo de serviço lista o que ele pede;
    - AP-0142 (Colheita Mecanizada): abas Produção (Matriz de Qualidade em campos) e Registro de campo (assinatura);
    - AP-0143 (Identificação Animal): campo Lote com *, sem Área utilizada, "MO/Serviços *";
    - AP-0153 (Construção Instalações): Registro de campo com 2 de 2 fotos; AP-0154 (Manutenção Instalações): nada
-     obrigatório e sem Área utilizada;
+     obrigatório (abas sem *, mas preenchidas) e sem Área utilizada;
    - Editar o AP-0143: sem a aba Produção, "MO/Serviços *" e sem Área utilizada.
    - Ligar "Gera produção" no Tipo "Identificação Animal" (Cadastros › Tipos de serviço) e reabrir o AP-0143: a aba
      Produção aparece.
@@ -258,6 +283,8 @@ compra** desde 26/11.
 - [ ] Validação: tirar o atalho de protótipo `appropriations_edit` quando a permissão `appropriations_validate`
   existir.
 - [ ] Aviso de atraso (D8, fora do escopo agora).
+- [ ] Apontamento novo (criar): MO, Máquinas, Insumos e Ocorrências começam sem lançamento; hoje mostram o estado
+  vazio ("Nenhum item nesta aba."). Ver pendência de decisão sobre abas opcionais.
 
 **Backend**
 
@@ -303,6 +330,9 @@ compra** desde 26/11.
 - Se **Pastagem, Planejamentos, Rateios, Áreas, Contas a pagar e NF de entrada** também passam a usar o campo único
   "Serviço" (Tipo de serviço · Serviço), ou só o Apontamento.
 - Destino das OS já cadastradas: arquivar ou converter (uma OS Aberta pode virar apontamento Aberto).
+- Abas opcionais (MO, Máquinas, Insumos, Ocorrências que o tipo não pede): continuam sempre visíveis (regra de 07/12)
+  ou, na **visualização**, aparecem só quando têm lançamento? Hoje um apontamento real sem lançamento nelas mostra a
+  aba com o estado vazio; os dados de demonstração preenchem todas.
 
 ## Registro de edições
 
@@ -318,6 +348,7 @@ compra** desde 26/11.
 | 02/12/2026 | (commit de Tipos de serviço e Serviços) | Apontamento com `service_type_uuid`/`service_uuid` e rótulos "Tipo de serviço"/"Serviço" (como o oficial); "filtra pelo uso" sem objeto (Uso saiu) |
 | 07/12/2026 | `098e66d` | Visualização com inputs; Apontamento conforme o Tipo de serviço (protótipo) e um apontamento de exemplo por tipo no ambiente de revisão |
 | 07/12/2026 | (este commit) | Executado no app × validado no escritório (D1–D8): situações E/C/R, aba Execução, previsto × realizado, modal de validação, revisões no histórico, etiqueta "App" (protótipo) |
+| 07/12/2026 | (este commit) | Nenhuma aba vazia: 14 apontamentos de demonstração completados, 3 novos (AP-0155 a AP-0157), tipo "Manutenção de Máquinas" e teste por aba (simulador, não portar) |
 
 ## Anexo: Web × App — catálogo de fluxos do GB CERNE APP (24/11)
 

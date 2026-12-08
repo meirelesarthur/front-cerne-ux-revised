@@ -1,21 +1,21 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `098e66d` · 1553 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `e5ff9f0` · 1562 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
 | Área | Novos | Alterados | Removidos |
 |---|---:|---:|---:|
 | `src/pages/CadastrosBase` | 90 | 173 | 1 |
-| `src/pages/Operacional` | 9 | 200 | 1 |
+| `src/pages/Operacional` | 12 | 203 | 1 |
 | `src/pages/Administrativo` | 93 | 97 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
 | `src/constants` | 63 | 60 | 0 |
-| `src/components/ui` | 78 | 3 | 0 |
+| `src/components/ui` | 80 | 3 | 0 |
 | `src/pages/Fiscal` | 42 | 34 | 0 |
 | `src/utils` | 64 | 2 | 0 |
-| `src/mocks` | 61 | 0 | 0 |
+| `src/mocks` | 62 | 0 | 0 |
 | `docs/ux` | 50 | 0 | 0 |
 | `src/@types` | 22 | 27 | 0 |
 | `src/pages/Financeiro` | 7 | 27 | 0 |
@@ -137,6 +137,7 @@
 - `src/components/ui/LastChange.test.tsx`
 - `src/components/ui/LastChange.tsx`
 - `src/components/ui/ListToolbar.tsx`
+- `src/components/ui/LocationField.tsx`
 - `src/components/ui/MatchCandidateCard.tsx`
 - `src/components/ui/ModuleLinkCard.tsx`
 - `src/components/ui/PageHeader.tsx`
@@ -144,6 +145,7 @@
 - `src/components/ui/PlanCompareStrip.tsx`
 - `src/components/ui/PlanOptionCard.tsx`
 - `src/components/ui/PlanTierCard.tsx`
+- `src/components/ui/PlannedValueField.tsx`
 - `src/components/ui/PreValidationPanel.tsx`
 - `src/components/ui/ProgressRing.tsx`
 - `src/components/ui/ProportionalConfirmDialog.tsx`
@@ -256,6 +258,7 @@
 - `src/mocks/dev-api/data/reference/countries.json`
 - `src/mocks/dev-api/data/reference/states.json`
 - `src/mocks/dev-api/generated/schemas.json`
+- `src/mocks/dev-api/handlers/appropriationsDemo.test.ts`
 - `src/mocks/dev-api/handlers/appropriationsDemo.ts`
 - `src/mocks/dev-api/handlers/changeLogDemo.lastChange.test.ts`
 - `src/mocks/dev-api/handlers/changeLogDemo.test.ts`
@@ -576,9 +579,12 @@
 - `src/pages/Onboarding/steps/StepPayment.tsx`
 - `src/pages/Onboarding/types.ts`
 - `src/pages/Operacional/Appropriations/AppropriationViewSections.tsx`
+- `src/pages/Operacional/Appropriations/ReviewAppropriationExecutionModal.tsx`
 - `src/pages/Operacional/Appropriations/appropriation-service-type-fields.test.ts`
 - `src/pages/Operacional/Appropriations/appropriationServiceTypeLayout.test.ts`
 - `src/pages/Operacional/Appropriations/appropriationServiceTypeLayout.ts`
+- `src/pages/Operacional/Appropriations/appropriationValidation.test.ts`
+- `src/pages/Operacional/Appropriations/appropriationValidation.ts`
 - `src/pages/Operacional/Appropriations/useAppropriationLayout.ts`
 - `src/pages/Operacional/ServiceOrdersHub/index.test.tsx`
 - `src/pages/Operacional/ServiceOrdersHub/index.tsx`
@@ -683,11 +689,11 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `FormSection` | `src/components/FormSection/index.tsx` | Adaptação Chakra v3 (não cópia) do `FormSection` do design system `cerne` | 41 |
 | `HintIcon` | `src/components/ui/HintIcon.tsx` | Ícone de ajuda (DS "hint"): o "i" esmaecido com a explicação curta no tooltip. Fonte única do | 40 |
 | `switch` | `src/components/ui/switch.tsx` |  | 38 |
-| `checkbox` | `src/components/ui/checkbox.tsx` |  | 35 |
+| `checkbox` | `src/components/ui/checkbox.tsx` |  | 36 |
 | `BlockNotice` | `src/components/ui/BlockNotice.tsx` | C-16 — Mensagem de bloqueio (ESP-01; onda F1 da fila fiscal, 02/12/2026). Explica por que algo não é | 31 |
 | `Icon` | `src/components/ui/Icon.tsx` | Ícone do sistema — porte fiel de `Icon.tsx` do design system `cerne`. Única forma de | 27 |
 | `ToggleRow` | `src/components/ui/ToggleRow.tsx` | Campo booleano em linha (DS `ToggleRow`): interruptor + rótulo e, opcional, ícone de ajuda com | 23 |
-| `SegmentedControl` | `src/components/ui/SegmentedControl.tsx` | Controle segmentado (2–4 opções mutuamente exclusivas, uma sempre ativa). Ex.: Vincular a | 18 |
+| `SegmentedControl` | `src/components/ui/SegmentedControl.tsx` | Controle segmentado (2–4 opções mutuamente exclusivas, uma sempre ativa). Ex.: Vincular a | 19 |
 | `ProportionalConfirmDialog` | `src/components/ui/ProportionalConfirmDialog.tsx` | C-05 — Confirmação proporcional (ESP-01; onda F1 da fila fiscal, 02/12/2026). Dois níveis (regra 4): a | 16 |
 | `tooltip` | `src/components/ui/tooltip.tsx` |  | 16 |
 | `ChangeSaveDialog` | `src/components/ui/ChangeSaveDialog.tsx` | Gravação de configuração (ESP-04; onda F2 da fila fiscal, 02/12/2026). Antes de salvar, a pessoa vê o que a | 15 |
@@ -739,11 +745,13 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `ErrorStatusPage` | `src/components/ui/ErrorStatusPage.tsx` | Tela cheia de ERRO por status HTTP (design "404" do Figma GB-CERNE, nó 54212:6543): barra com | 1 |
 | `GiaTierCard` | `src/components/ui/GiaTierCard.tsx` | Cartão de um nível da GIA (assistente de IA): nome do nível e plano onde vem, métricas (janela de | 1 |
 | `ItemConference` | `src/components/ui/ItemConference.tsx` | C-12 — Conferência item a item (ESP-01; onda F7a da fila fiscal, 03/12/2026). Casa o documento (a nota) com a | 1 |
+| `LocationField` | `src/components/ui/LocationField.tsx` | Local registrado (latitude e longitude) em campo só de leitura, com o link "Ver no mapa" embaixo, que abre o | 1 |
 | `MatchCandidateCard` | `src/components/ui/MatchCandidateCard.tsx` | Cartão de candidato de conciliação: título + subtítulo, MOTIVOS do casamento (✓ atendido, | 1 |
 | `PaymentSuccessOverlay` | `src/components/ui/PaymentSuccessOverlay.tsx` | Celebração de pagamento confirmado, em TELA CHEIA: um círculo verde nasce no centro e cresce até | 1 |
 | `PlanCompareStrip` | `src/components/ui/PlanCompareStrip.tsx` | Faixa de comparação rápida entre planos para a MESMA configuração: um botão por plano com o | 1 |
 | `PlanOptionCard` | `src/components/ui/PlanOptionCard.tsx` | Cartão selecionável de plano (Pro / Deluxe / Enterprise): nome na cor do plano, | 1 |
 | `PlanTierCard` | `src/components/ui/PlanTierCard.tsx` | Cartão de um plano na "escada" de planos (visão de resumo): faixa de cor no topo, nome e | 1 |
+| `PlannedValueField` | `src/components/ui/PlannedValueField.tsx` | Valor PREVISTO ao lado do realizado (07/12/2026; nasceu na validação do Apontamento, decisão D4 do dono: o previsto | 1 |
 | `ProgressRing` | `src/components/ui/ProgressRing.tsx` | Anel de progresso (0–100) com o percentual no centro. Puro CSS (conic-gradient): | 1 |
 | `QuantityStepper` | `src/components/ui/QuantityStepper.tsx` | Seletor de quantidade: régua (opcional) e − [número] + (campo editável) na mesma linha. | 1 |
 | `ReconciliationDetailPanel` | `src/components/ui/ReconciliationDetailPanel.tsx` | Painel de detalhe da transação selecionada (lado direito do workspace): cabeçalho com | 1 |
@@ -1312,3 +1320,5 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 092b2f6 docs(ux): regenera o mapa de mudancas com o LastChange
 - 95d3032 Merge pull request #7 from meirelesarthur/fiscal
 - 098e66d feat(ui): visualizacao do apontamento com inputs e variacao pelo tipo de servico
+- 2f88917 feat(ui): execucao do app e validacao do apontamento no prototipo
+- e5ff9f0 Merge pull request #8 from meirelesarthur/feat/visualizacao-apontamento

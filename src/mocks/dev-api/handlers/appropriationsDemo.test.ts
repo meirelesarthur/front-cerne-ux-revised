@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AppropriationDetail } from '@/@types/v2/Appropriations';
 
-import type { PrototypeAppropriationExtras } from '@/pages/Operacional/Appropriations/appropriationServiceTypeLayout';
+import type { ServiceTypeParams } from '@/pages/CadastrosBase/TiposServico/serviceTypeParams';
+import {
+  type AppropriationTabKey,
+  type PrototypeAppropriationExtras,
+  appropriationLayout,
+  visibleAppropriationTabs,
+} from '@/pages/Operacional/Appropriations/appropriationServiceTypeLayout';
 
 import type { MockRequest, MockResult, MockRoute } from '../index';
 
@@ -12,7 +18,8 @@ let routes: MockRoute[];
 
 beforeEach(async () => {
   vi.resetModules();
-  routes = (await import('./appropriationsDemo')).appropriationsDemoRoutes;
+  const [appropriations, serviceTypes] = await Promise.all([import('./appropriationsDemo'), import('./serviceTypesDemo')]);
+  routes = [...appropriations.appropriationsDemoRoutes, ...serviceTypes.serviceTypesDemoRoutes];
 });
 
 function call(method: MockRequest['method'], path: string, body: unknown = null, params: Record<string, unknown> = {}): MockResult {
@@ -52,6 +59,56 @@ describe('dados da demonstração', () => {
     expect(rows.find((r) => r.code === 'AP-0141')?.origin).toBe('app');
     expect(rows.find((r) => r.code === 'AP-0144')?.origin).toBe('web');
     expect(rows[0]).not.toHaveProperty('reviews');
+  });
+});
+
+// Regra do dono (07/12/2026): ao ver ou editar um apontamento, nenhuma aba que aparece fica vazia.
+describe('nenhuma aba vazia nos apontamentos de demonstração', () => {
+  const all = () => (call('get', '/appropriations', null, { per_page: 100 }).body as Demo[]).map((row) => detail(Number(row.code.slice(3))));
+  const params = (ap: Demo) => call('get', `/prototype/service-types/${ap.service_type?.uuid}`).body as ServiceTypeParams;
+  const counts = (ap: Demo): Record<AppropriationTabKey, number> => ({
+    labor: ap.labor_items.length,
+    equipment: ap.equipment_items.length,
+    stock: ap.stock_items.length,
+    occurrences: ap.occurrences.length,
+    production: ap.production_items.length,
+    fieldRecord: (ap.field_photos?.length ?? 0) + (ap.signature ? 1 : 0),
+  });
+
+  it('são 17 apontamentos, com todas as situações e as duas origens', () => {
+    const rows = all();
+    expect(rows).toHaveLength(17);
+    expect(new Set(rows.map((ap) => ap.status))).toEqual(new Set(['O', 'F', 'A', 'E', 'C', 'R']));
+    expect(new Set(rows.map((ap) => ap.origin))).toEqual(new Set(['app', 'web']));
+  });
+
+  it('toda aba visível pelo Tipo de serviço tem ao menos um item, e nenhuma aba aparece só pelo dado', () => {
+    for (const ap of all()) {
+      const layout = appropriationLayout(params(ap));
+      const byRule = visibleAppropriationTabs(layout);
+      const n = counts(ap);
+      for (const tab of byRule) expect({ code: ap.code, tab, items: n[tab] > 0 }).toEqual({ code: ap.code, tab, items: true });
+      expect({ code: ap.code, tabs: visibleAppropriationTabs(layout, n) }).toEqual({ code: ap.code, tabs: byRule });
+      if (byRule.includes('fieldRecord')) {
+        expect(ap.field_photos?.length ?? 0, ap.code).toBeGreaterThanOrEqual(Math.min(layout.minPhotos, 1));
+        if (layout.requiresSignature) expect(ap.signature, ap.code).toBeTruthy();
+      }
+      if (layout.textMin) expect((ap.description ?? '').length, ap.code).toBeGreaterThanOrEqual(layout.textMin);
+      if (layout.textMax) expect((ap.description ?? '').length, ap.code).toBeLessThanOrEqual(layout.textMax);
+      // Execução (só origem app) e Movimentações também não ficam vazias.
+      if (ap.origin === 'app') expect(ap.execution?.executed_by, ap.code).toBeTruthy();
+      expect(ap.movements.length, ap.code).toBeGreaterThan(0);
+    }
+  });
+
+  it('previsto × realizado com diferença para cima e para baixo', () => {
+    const glif = detail(141);
+    expect(glif.stock_items[0].quantity).toBeGreaterThan(glif.planned?.stock?.[0].quantity ?? Infinity);
+    const kcl = detail(156);
+    expect(kcl).toMatchObject({ status: 'E', origin: 'app' });
+    expect(kcl.stock_items[0].quantity).toBeLessThan(kcl.planned?.stock?.[0].quantity ?? 0);
+    expect(detail(157)).toMatchObject({ status: 'R', origin: 'app' });
+    expect(detail(157).reviews?.[0].decision).toBe('rejected');
   });
 });
 
