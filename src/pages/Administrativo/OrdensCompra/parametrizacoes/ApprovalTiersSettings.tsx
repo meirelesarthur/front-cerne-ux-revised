@@ -24,6 +24,8 @@
 // leitura. A tabela das alçadas NÃO muda (regra do dono: "a UI de Alçadas é uma tabela com os campos acima dela; não
 // mude esse desenho"). ~~No estado vazio, os modelos por porte Pequena, Média e Grande~~: saíram por decisão do dono
 // de 04/12/2026 (presunção 21): a pessoa cria as alçadas como quiser.
+// 07/12/2026 (decisão do dono): botão "Simular aprovação" na barra de ações do topo; o simulador abre num painel
+// lateral (`ApprovalSimulatorButton.tsx`) e a tela fica só com os parâmetros.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
@@ -51,6 +53,7 @@ import { listOperationTypeOptions, operationTypeQueryKey } from '@/pages/Cadastr
 
 import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 
+import { ApprovalSimulatorButton } from './ApprovalSimulatorButton';
 import { ApprovalRuleLevels, type LevelEntry, NEW_LEVEL_ENTRY } from './ApprovalRuleLevels';
 import {
   type ApprovalRule,
@@ -203,6 +206,7 @@ export default function ApprovalTiersSettings() {
         FISCAL_PROTOTYPE ? (
           <Flex align="center" gap={2}>
             {!canEdit && <HintIcon label={languageGB.governance.purchase.effective.readOnly} size={14} />}
+            <ApprovalSimulatorButton />
             <GlossaryLink />
           </Flex>
         ) : undefined

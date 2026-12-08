@@ -1,7 +1,9 @@
 // src/pages/Administrativo/OrdensCompra/parametrizacoes/ApprovalSimulatorSection.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F10, 03/12/2026; não portar enquanto a API não existir) — "Simular aprovação" (ESP-24,
-// regra 6 e aceite 2), no Fluxo de compra, depois de "Quem aprova". Dados o valor, o tipo de operação, a fazenda e a
+// regra 6 e aceite 2). Desde 07/12/2026 (decisão do dono) é o corpo do painel lateral aberto pelo botão "Simular
+// aprovação" das Alçadas e do Fluxo de compra (`ApprovalSimulatorButton.tsx`); ~~seção embutida no Fluxo de compra,
+// depois de "Quem aprova"~~. Uma coluna só (campos em cima, resultado embaixo), para caber no painel. Dados o valor, o tipo de operação, a fazenda e a
 // data, responde o caminho da compra com as regras EM VIGOR NAQUELA DATA: gera a ordem direto (Simples), aprovada
 // automaticamente e por quê (o limite já usado no prazo), vai para a alçada (faixa, quem aprova, quantas aprovações,
 // ciência do encarregado à parte — "ciência" não conta como aprovação) ou não tem alçada/aprovador.
@@ -12,7 +14,7 @@
 
 import { useState } from 'react';
 
-import { Box, Grid, SimpleGrid, Stack } from '@chakra-ui/react';
+import { Box, SimpleGrid, Stack } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@/components/Button';
@@ -109,12 +111,7 @@ export function ApprovalSimulatorSection() {
   };
 
   return (
-    <Grid
-      templateColumns={{ base: '1fr', lg: 'minmax(0, 1fr) 360px' }}
-      gap={6}
-      alignItems="start"
-      maxW="1040px"
-    >
+    <Stack gap={6}>
       <Stack gap={4}>
         <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
           <MaskedInput
@@ -201,7 +198,7 @@ export function ApprovalSimulatorSection() {
           </>
         )}
       </SummaryPanel>
-    </Grid>
+    </Stack>
   );
 }
 
