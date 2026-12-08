@@ -89,6 +89,7 @@ import {
   todayYmd,
 } from '@/utils/fiscalCodeRules';
 import { assembleItemMessages, type NoteMessageValues } from '@/utils/noteMessages';
+import { exceptionsFor } from '@/utils/taxExceptionScope';
 import {
   type OperationUfRule,
   pickRegimeFields,
@@ -133,7 +134,7 @@ import { demoFiscalIssuers, demoIssuerUfs } from './issuersDemo';
 import { demoMessagesOfOperation, demoNoteMessageChoices, demoNoteMessageRules, setDemoOperationMessages } from './noteMessagesDemo';
 import { OPERATION_FISCAL_SEED, TEMPLATE_FISCAL, type TemplateFiscalContent } from './operationPackageData';
 import { demoFiscalProducts } from './productFiscalDemo';
-import { demoExceptionsCoveringOperation } from './taxExceptionsDemo';
+import { demoExceptionsCoveringOperation, demoTaxExceptions } from './taxExceptionsDemo';
 
 const PT = languageOperationFiscal;
 const KIT = languageFiscalKit;
@@ -914,13 +915,18 @@ function previewOf(op: DemoOperation, input: Record<string, any>): OperationItem
   const destinationUf = String(input.destination_uf ?? '').trim().toUpperCase() || issuer.uf;
   const on = typeof input.on === 'string' && input.on ? input.on : todayYmd();
   const scope = destinationScope(issuer.uf, destinationUf);
-  // Decisão do dono, 04/12/2026 (presunção 6): a prévia segue a regra da Operação para a UF do emissor e, na falta, o
-  // produto; as exceções de Regras Fiscais não mudam o item.
+  // Decisão do dono, 07/12/2026 (substitui a de 04/12/2026): a exceção fiscal em vigor que cobre o item vence a regra
+  // da Operação para a UF do emissor, que vence o produto e o grupo. A prévia mostra o mesmo que a nota.
   const fiscal = product.fiscal;
   const taxes = resolveTaxation({
     regime: issuer.regime,
     issuer_uf: issuer.uf,
     rules: rulesOf(state),
+    exceptions: exceptionsFor(
+      demoTaxExceptions(),
+      { product_uuid: product.uuid, product_type: product.product_type, product_group_uuid: product.group_uuid ?? null, operation_uuid: op.uuid, uf: issuer.uf },
+      on
+    ),
     product: {
       icms_cst: fiscal.icms_cst,
       icms_csosn: fiscal.icms_csosn,

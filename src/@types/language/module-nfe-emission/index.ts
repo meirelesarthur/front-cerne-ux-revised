@@ -69,6 +69,9 @@ export interface ModuleNfeEmission {
     emptyDescription: string;
     emptyFilteredTitle: string;
     emptyFilteredDescription: string;
+    /** Estado vazio guiado (07/12/2026): a próxima ação e o motivo de quem não pode emitir. */
+    emptyAction: string;
+    emptyNoPermission: string;
   };
   status: Record<NfeStatusKey, string>;
   scope: Record<NfeScopeKey, string>;
@@ -83,10 +86,25 @@ export interface ModuleNfeEmission {
     draftTitle: string;
     /** "Série {series} · {recipient}" */
     subtitle: string;
-    tabs: { data: string; events: string; history: string };
+    /** Abas da ficha da nota (07/12/2026); `data` é a aba única de antes (sem uso na ficha em abas). */
+    tabs: {
+      data: string;
+      items: string;
+      recipient: string;
+      financial: string;
+      messages: string;
+      events: string;
+      history: string;
+    };
+    /** Rótulo do ICMS no cabeçalho fixo. */
+    icms: string;
   };
   sections: {
     header: string;
+    /** Seções da ficha em abas (07/12/2026). */
+    operation: string;
+    recipient: string;
+    itemMessages: string;
     issuer: string;
     items: string;
     messages: string;

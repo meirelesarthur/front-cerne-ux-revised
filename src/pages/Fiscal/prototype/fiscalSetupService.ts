@@ -126,6 +126,8 @@ export interface SetupIssuerPayload {
   regime: SetupRegime | null;
   uf: string | null;
   city: string;
+  /** A fazenda do emissor (07/12/2026): a inscrição estadual é daquela propriedade. */
+  farm_uuid: string | null;
   state_registration: string;
 }
 

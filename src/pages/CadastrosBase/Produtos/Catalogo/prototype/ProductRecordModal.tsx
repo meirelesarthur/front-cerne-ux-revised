@@ -3,7 +3,7 @@
 // PROTÓTIPO (07/12/2026; não portar enquanto a API não existir) — criar ou editar o produto sem sair da tela (item
 // da nota de entrada sem produto; `ProductFormModal` com `FISCAL_PROTOTYPE` em todas as telas que abrem o produto na
 // hora: Solicitação, Orçamento, Ordem de compra, NF-e, Contrato de venda, Pastagem, Pesagem). Pedido do dono
-// (07/12/2026): nada de cadastro em etapas — a mesma ficha da página, com cabeçalho fixo e abas conforme o tipo de
+// (07/12/2026): nada de cadastro em etapas — a mesma ficha da página, com cabeçalho e abas conforme o tipo de
 // produto (PR-12), e a mesma etapa Fiscal do protótipo, tudo num passo só. Decisão do dono (07/12/2026): editar pelo
 // modal, em qualquer tela, também usa a ficha em abas; nenhum fluxo de produto com a flag usa o formulário em etapas.
 //

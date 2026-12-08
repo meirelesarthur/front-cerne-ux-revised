@@ -65,12 +65,15 @@ export const languageFiscalSetup: ModuleFiscalSetup = {
     stateRegistration: 'Inscrição estadual',
     stateRegistrationHint:
       'A inscrição do produtor rural ou da empresa na UF de emissão, como está no cadastro da SEFAZ.',
+    farm: 'Fazenda',
+    farmHint: 'A fazenda a que esta inscrição estadual pertence. No produtor rural, cada propriedade tem a sua inscrição.',
     selectPlaceholder: 'Selecione',
     errors: {
       name: 'Informe o nome ou a razão social.',
       issuesInvoice: 'Responda se vai emitir nota fiscal pelo Cerne.',
       regime: 'Escolha o regime tributário.',
       uf: 'Escolha a UF de emissão.',
+      farm: 'Escolha a fazenda da inscrição estadual.',
     },
   },
   certificate: {
@@ -213,6 +216,12 @@ export const languageFiscalSetup: ModuleFiscalSetup = {
     notIssuingTitle: 'Implantação registrada',
     notIssuingDescription:
       'O Cerne continua capturando as notas recebidas por {name}. Quando quiser emitir, abra o emissor de novo aqui.',
+  },
+  homeCard: {
+    title: 'Configuração fiscal incompleta',
+    missingOne: 'Falta 1 item para emitir nota fiscal com segurança.',
+    missingMany: 'Faltam {count} itens para emitir nota fiscal com segurança.',
+    action: 'Ver o que falta',
   },
   checklist: {
     pageTitle: 'Checklist da configuração fiscal',

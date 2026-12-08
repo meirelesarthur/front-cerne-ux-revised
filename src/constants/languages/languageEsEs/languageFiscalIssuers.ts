@@ -24,6 +24,8 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
     emptyDescription: 'El emisor firma las facturas: CPF o CNPJ con inscripción estatal.',
     emptyFilteredTitle: 'Ningún emisor encontrado',
     emptyFilteredDescription: 'Cambie la búsqueda o el filtro.',
+    emptyAction: 'Configurar emisor',
+    emptyNoPermission: 'Su perfil no registra emisores. Pida a quien cuida lo fiscal.',
   },
   environment: { producao: 'Producción', homologacao: 'Homologación' },
   regime: { simples: 'Simples Nacional', normal: 'Régimen normal' },
@@ -37,7 +39,13 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
     expiredOn: 'Venció el {date}',
   },
   detail: {
-    tabs: { data: 'Datos', history: 'Historial' },
+    tabs: {
+      data: 'Datos',
+      numbering: 'Ambiente y numeración',
+      registrations: 'Inscripciones y fincas',
+      defaults: 'Estándares',
+      history: 'Historial',
+    },
     sections: {
       general: 'Datos generales',
       environment: 'Ambiente y certificado',

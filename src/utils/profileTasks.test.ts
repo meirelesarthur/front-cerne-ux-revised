@@ -90,6 +90,20 @@ describe('modelos (T-19; ESP-05, regra 1) e o resumo (regra 3)', () => {
     expect(keys(summary.cannot)).toContain('fiscal.configure');
   });
 
+  it('"Alterar tributação na nota" é tarefa própria: dos modelos, só Responsável fiscal e Administrador (07/12/2026)', () => {
+    expect(taskPermissions(taskByKey('fiscal.tax_adjust')!, catalog)).toEqual(['nfe_tax_edit']);
+    const withTask = PROFILE_TEMPLATE_KEYS.filter((key) =>
+      templatePermissions(key, catalog).includes('nfe_tax_edit')
+    );
+    expect(withTask).toEqual(['administrador', 'responsavel_fiscal']);
+    // Quem emite (Faturista) segue sem ela; e ela não depende de alterar Operações (`natop_edit`).
+    const summary = profileSummary(templatePermissions('faturista', catalog), catalog);
+    expect(keys(summary.cannot)).toContain('fiscal.tax_adjust');
+    const only = setTask([], 'fiscal.tax_adjust', true, catalog);
+    expect(only).toContain('nfe_tax_edit');
+    expect(only).not.toContain('natop_edit');
+  });
+
   it('Contador só consulta: nenhuma permissão de gravação (aceite 3; regra 5)', () => {
     const contador = templatePermissions('contador', catalog);
     expect(contador.every((p) => READ_ACTIONS.includes(splitPermission(p).action))).toBe(true);

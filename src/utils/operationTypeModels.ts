@@ -36,6 +36,19 @@ export interface OperationTypeModel extends OperationTypeRule {
   change_note: string | null;
 }
 
+/**
+ * Aviso "Atualizado pelo Padrão Cerne em …" (decisão do dono de 07/12/2026, PT-1/Q-33): o tipo "Padrão Cerne" segue
+ * sozinho a versão nova do modelo, e a lista diz quando isso aconteceu. Devolve a data da publicação (AAAA-MM-DD) só
+ * para o tipo que segue o modelo sem personalizar e cujo modelo já passou da versão 1; senão, `null`.
+ */
+export function standardUpdateDate(
+  origin: 'standard' | 'customized' | 'own' | null | undefined,
+  model: Pick<OperationTypeModel, 'version' | 'published_at'> | null | undefined
+): string | null {
+  if ((origin ?? 'standard') !== 'standard' || !model) return null;
+  return model.version > 1 ? model.published_at : null;
+}
+
 /** O que liga o tipo da empresa ao modelo. */
 export interface OperationTypeModelLink {
   /** Modelo de origem; `null` = criado em branco ("Próprio"). */

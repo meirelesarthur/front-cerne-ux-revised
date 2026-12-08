@@ -97,6 +97,8 @@ export interface ModuleFiscalOperations {
     /** Etiqueta do tipo personalizado cujo modelo tem versão nova, e o hint dela. */
     modelUpdated: string;
     modelUpdatedHint: string;
+    /** Tipo Padrão Cerne que seguiu a versão nova sozinho (07/12/2026): "Atualizado pelo Padrão Cerne em {date}". */
+    standardUpdated: string;
     /** "Novo tipo": em branco ou a partir de um modelo (fluxo de cópia). */
     create: {
       title: string;

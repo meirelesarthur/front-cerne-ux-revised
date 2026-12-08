@@ -273,7 +273,7 @@ export function OperationTaxationSection({
             <CardTitle
               title={T.ufTitle.replace('{uf}', rule.uf).replace('{regime}', shared.regimes[rule.regime])}
               hint={T.ufRulesHint}
-              aside={editing ? undefined : <CompletenessIndicator missing={missing} />}
+              aside={editing ? undefined : <CompletenessIndicator level="recommended" missing={missing} />}
             />
             {rule.issuers.length > 0 && (
               <Text fontSize="sm" color="fg.muted" pt={1}>
@@ -317,8 +317,8 @@ export function OperationTaxationSection({
       key={ruleErrors ? 'tax-errors' : 'tax'}
       title={text.sections.taxation}
       hint={text.sectionHints.taxation}
-      storageKey={ruleErrors ? undefined : 'operacao.tributacao'}
-      defaultOpen={ruleErrors}
+      // 07/12/2026: a tributação tem aba própria na ficha, então a seção já abre (não há mais o que encurtar).
+      defaultOpen
       hasErrors={ruleErrors}
       hasChanges={!editing && hasChanges}
       badge={unsupported ? shared.unsupported.badge : undefined}

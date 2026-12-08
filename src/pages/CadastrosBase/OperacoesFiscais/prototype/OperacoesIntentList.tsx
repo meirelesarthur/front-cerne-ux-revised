@@ -204,7 +204,8 @@ export default function OperacoesIntentList() {
               size="sm"
             />
           ),
-          completeness: <CompletenessIndicator missing={missingLabels(row.missing, shared)} />,
+          // Na Operação a completude é indicativa ("Recomendado"; 07/12/2026): não barra a nota.
+          completeness: <CompletenessIndicator level="recommended" missing={missingLabels(row.missing, shared)} />,
           // 07/12/2026 (pedido do dono): data e quem alterou por último.
           updated: <LastChange at={row.updated_at} by={row.updated_by} />,
         },

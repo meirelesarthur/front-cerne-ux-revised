@@ -51,7 +51,9 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     description: 'As notas de entrega futura lançadas aparecem aqui com o saldo a receber.',
     filteredTitle: 'Nenhuma entrega futura encontrada',
     filteredDescription: 'Mude a situação ou os filtros para ver outras notas.',
+    action: 'Lançar nota de entrega futura',
   },
+  searchPlaceholder: 'Buscar por nota, fornecedor ou produto',
   closeDialog: {
     title: 'Encerrar o saldo',
     description: 'O saldo que falta receber desta nota deixa de ser esperado. As remessas já recebidas continuam.',
@@ -70,6 +72,10 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     overBalance: {
       reason: 'A remessa de {quantity} {unit} de {product} passa do saldo de {balance} {unit} da {delivery}.',
       nextStep: 'Confira a quantidade com o fornecedor; o saldo não pode ficar negativo.',
+    },
+    harvestRequired: {
+      reason: 'Falta a safra da entrega futura de {product}.',
+      nextStep: 'Escolha a safra: a compra de insumo com entrega futura vai para o custo da safra.',
     },
   },
   close: {

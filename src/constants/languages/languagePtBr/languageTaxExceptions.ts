@@ -3,9 +3,9 @@
 import type { ModuleTaxExceptions } from '@/@types/language/module-tax-exceptions';
 
 export const languageTaxExceptions: ModuleTaxExceptions = {
-  pageTitle: 'Regras Fiscais',
+  pageTitle: 'Exceções fiscais',
   list: {
-    pageSubtitle: 'Exceções de tributação por produto, Operação e UF.',
+    pageSubtitle: 'Exceções de tributação por produto, grupo, Operação e UF.',
     newException: 'Nova exceção',
     filterLabel: 'Situação das exceções',
     filters: { all: 'Todas', active: 'Ativas', scheduled: 'Agendadas', ended: 'Encerradas', inactive: 'Desativadas' },
@@ -19,6 +19,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
   status: { active: 'Ativa', scheduled: 'Agendada', ended: 'Encerrada', inactive: 'Desativada' },
   summary: {
     allProducts: 'Todos os produtos',
+    allProductGroups: 'Todos os grupos',
     allProductTypes: 'Todos os tipos',
     allOperations: 'Todas as Operações',
     allUfs: 'Todas as UFs',
@@ -49,6 +50,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
       status: 'Situação',
       enabled: 'Exceção ativa',
       products: 'Produtos',
+      productGroups: 'Grupos de produto',
       productTypes: 'Tipos de produto',
       operations: 'Operações',
       ufs: 'UFs de emissão',
@@ -66,13 +68,14 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
     hints: {
       general: 'O nome aparece na nota, ao lado do valor que veio da exceção.',
       scope:
-        'Produtos e tipos somam: entra o produto escolhido e todo produto dos tipos escolhidos. Campo vazio vale para todos.',
-      products: 'Vazio, junto com os tipos, vale para todos os produtos.',
+        'Produtos, grupos e tipos somam: entra o produto escolhido e todo produto dos grupos e dos tipos escolhidos. Campo vazio vale para todos.',
+      products: 'Vazio, junto com os grupos e os tipos, vale para todos os produtos.',
+      productGroups: 'Todo produto do grupo entra, inclusive os cadastrados depois.',
       productTypes: 'Todo produto do tipo entra, inclusive os cadastrados depois.',
       operations: 'Vazio vale para todas as Operações, inclusive as criadas depois.',
       ufs: 'UF do emissor da nota. Vazio vale para todas.',
       taxation:
-        'Na nota, cada valor preenchido aqui vale antes da regra da Operação para a UF e do produto. Campo vazio segue a Operação ou o produto.',
+        'Na nota, cada valor preenchido aqui vale antes da regra da Operação para a UF, do produto e do grupo. Campo vazio segue a Operação, o produto ou o grupo.',
       enabled: 'Desativada, a exceção deixa de valer nas próximas notas e fica guardada com o histórico.',
       validFrom: 'Definido pelo "Vale a partir de" na hora de salvar.',
       validUntil: 'Opcional. Depois desse dia, as notas voltam a seguir a Operação ou o produto.',
@@ -98,8 +101,8 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
     },
   },
   conflict: {
-    reason: 'Outra exceção ativa já vale para o mesmo produto, a mesma Operação e a mesma UF nesse período.',
-    nextStep: 'Mude o escopo ou a vigência desta exceção, ou encerre a outra antes de salvar.',
+    reason: 'Outra exceção ativa já define o mesmo campo de tributação para o mesmo produto, a mesma Operação e a mesma UF nesse período.',
+    nextStep: 'Mude o escopo, a vigência ou os campos desta exceção, ou encerre a outra antes de salvar.',
     open: 'Abrir {name}',
   },
   actions: {
@@ -141,6 +144,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
     name: 'Nome',
     description: 'Descrição',
     products: 'Produtos',
+    product_groups: 'Grupos de produto',
     product_types: 'Tipos de produto',
     operations: 'Operações',
     ufs: 'UFs de emissão',

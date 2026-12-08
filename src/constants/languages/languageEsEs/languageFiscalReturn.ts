@@ -14,6 +14,12 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
     transport: 'Transporte y motivo',
     returns: 'Devoluciones de esta factura',
   },
+  tabs: { items: 'Ítems', invoice: 'Datos de la factura', returns: 'Devoluciones emitidas', source: 'Factura de origen' },
+  header: {
+    returnTotal: 'Total de la devolución',
+    lastReturn: 'Última devolución',
+    sourceStates: { active: 'Origen registrada', cancelled: 'Origen cancelada', notLaunched: 'Origen no registrada' },
+  },
   fields: {
     document: 'Número y serie',
     supplier: 'Proveedor',
@@ -139,5 +145,6 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
   errors: {
     notFound: 'Factura de origen no encontrada.',
     notAuthorized: 'Solo la devolución autorizada puede ser cancelada.',
+    cancelPermission: 'No tiene permiso para cancelar la devolución.',
   },
 };

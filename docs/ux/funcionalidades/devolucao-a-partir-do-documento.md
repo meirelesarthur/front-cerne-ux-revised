@@ -1,6 +1,6 @@
 # Devolução a partir do documento
 
-Atualizado em 04/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + acréscimo na C-17 do kit e
+Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + acréscimo na C-17 do kit e
 regra pura (portáveis)
 
 Relacionados: [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) ("Devolver" na nota lançada),
@@ -18,6 +18,18 @@ origem), [entrega-futura.md](entrega-futura.md) (a outra metade da onda), [fisca
 
 **Protótipo, onda F8 (03/12/2026; ESP-16).** Sem a flag, as rotas da devolução não existem e nenhuma tela mostra
 "Devolver". Não há item de menu: a devolução começa sempre num documento de origem.
+
+**Decisões do dono de 07/12/2026**
+
+- **Ficha com cabeçalho e abas** (o padrão da ficha do Produto): no cabeçalho, o tipo (compra ou venda), "Devolução
+  da NF-e …", a situação da nota de origem, o parceiro, a emissão, a Operação e o total da devolução, a última
+  devolução emitida e as ações "Voltar" e "Conferir e emitir", sempre visíveis. Abas: **Itens** (Operação e parceiro,
+  itens a devolver e impostos) · **Dados da nota** (frete, motivo e observação; só para quem emite) · **Devoluções
+  emitidas** (só quando a nota já tem devolução) · **Nota de origem**. Cada aba mostra quantos erros tem; "Conferir e
+  emitir" com problema abre a primeira aba com erro. Nenhuma aba aparece vazia.
+- **Cancelar a devolução pede `nfe_edit`**, a mesma permissão do cancelamento da NF-e (D-42): a Faturista cancela as
+  duas. A tela esconde "Cancelar devolução" de quem não tem e o simulador recusa com "Você não tem permissão para
+  cancelar a devolução.". Trocar o parceiro segue com `issue_edit`.
 
 **Onde começa**
 
@@ -67,13 +79,16 @@ origem), [entrega-futura.md](entrega-futura.md) (a outra metade da onda), [fisca
 - A devolução autorizada entra em "Devoluções desta nota" (número, data, motivo, Operação, total e situação) e na lista
   de NF-e emitidas, onde a linha abre a tela da devolução (sem duplicar, DANFE e XML na linha).
 - Cancelar a devolução: confirmação reforçada (C-05) com o resumo (a devolução, o saldo que volta à origem, que não pode
-  ser desfeito), a ciência e o motivo de 15 a 255 caracteres; só com a permissão dos eventos (PF8-2).
+  ser desfeito), a ciência e o motivo de 15 a 255 caracteres; ~~só com a permissão dos eventos (PF8-2)~~ só com
+  `nfe_edit` (substituída em 07/12/2026, ver acima).
 
 **Quem faz o quê**
 
 - Responsável fiscal: devolve, troca o parceiro e cancela a devolução.
-- Faturista: devolve; não troca o parceiro nem cancela a devolução (PF8-2). Desde 04/12/2026 (presunção 14), a
-  Faturista cancela e corrige a NF-e emitida pela tela da nota; a devolução ficou como estava (pendência abaixo).
+- ~~Faturista: devolve; não troca o parceiro nem cancela a devolução (PF8-2). Desde 04/12/2026 (presunção 14), a
+  Faturista cancela e corrige a NF-e emitida pela tela da nota; a devolução ficou como estava (pendência abaixo).~~
+  Substituída em 07/12/2026: a Faturista devolve e cancela a devolução (`nfe_edit`); não troca o parceiro
+  (`issue_edit`).
 - Contador: vê a origem, o saldo e as devoluções, sem campos e sem ações (PF8-1).
 
 ### Premissas revisáveis (decisões abertas assumidas na F8)
@@ -85,7 +100,7 @@ sem decisão nova. As premissas PF8-5, PF8-6, PF8-7, PF8-9, PF8-10 e PF8-13 (ent
 | Código | Quem decide | Premissa | Onde mexe se mudar |
 |---|---|---|---|
 | PF8-1 | **Dono** | "Devolver" só para quem tem `nfe_create` (quem emite NF-e); o Contador só lê. O mapa definitivo por tarefa é da UT-05 (F10) | `NfePage.tsx`, `ReceivedDocumentsList.tsx`, `EntryInvoicePage.tsx`, `ReturnFromDocumentPage.tsx` |
-| PF8-2 | **Dono** | Trocar o parceiro e cancelar a devolução pedem `issue_edit` (como eram os eventos da F6 até a presunção 14, de 04/12/2026, que levou cancelar e corrigir a NF-e para `nfe_edit`), até existir a permissão própria da ESP-16 (regra 4) | `ReturnFromDocumentPage.tsx`, `returnsDemo.ts` |
+| PF8-2 | Decidida em parte em 07/12/2026 | ~~Trocar o parceiro e cancelar a devolução pedem `issue_edit` (como eram os eventos da F6 até a presunção 14, de 04/12/2026, que levou cancelar e corrigir a NF-e para `nfe_edit`), até existir a permissão própria da ESP-16 (regra 4)~~. Decisão do dono, 07/12/2026: cancelar a devolução pede `nfe_edit`. Segue aberta só a troca de parceiro, com `issue_edit` até existir a permissão própria da ESP-16 (regra 4) | `ReturnFromDocumentPage.tsx`, `returnsDemo.ts`, `returnService.ts` |
 | PF8-4 | Decidida em 04/12/2026 | ~~O motivo da devolução é obrigatório (até 255 caracteres) e vai na nota~~. Decisão do dono, 04/12/2026 (presunção 19): o motivo é opcional, até 255 caracteres, e vai na nota quando preenchido | `utils/returnBalance.ts` (`returnCheck`), `ReturnFromDocumentPage.tsx` |
 | PF8-3 | **Especialista fiscal** | Impostos espelhados da origem na proporção da quantidade, item a item; o IPI soma ao total da nota; a base do ICMS não aparece no resumo da devolução. A devolução que zera o saldo do item leva o que sobra dos impostos (sem resto de arredondamento) | `utils/returnBalance.ts` (`proportionalTaxes`), `NfeEmitDialog.tsx` |
 | PF8-8 | **Especialista fiscal** | O emissor da devolução de compra é o da fazenda do documento de origem; o da devolução de venda é o da NF-e de origem | `returnsDemo.ts` (`sourceFacts`) |
@@ -94,6 +109,20 @@ sem decisão nova. As premissas PF8-5, PF8-6, PF8-7, PF8-9, PF8-10 e PF8-13 (ent
 | PF8-14 | Revisável | Sem simulação de SEFAZ fora do ar nem de rejeição na devolução: a transmissão autoriza em menos de 2 segundos | `returnsDemo.ts` (`settle`) |
 
 ## O que mudou
+
+**Ficha com abas e cancelamento com `nfe_edit` (07/12/2026; não portar):**
+
+- `src/pages/Fiscal/Devolucao/prototype/ReturnFromDocumentPage.tsx`: a tela passa a compor `RecordHeader` +
+  `RecordTabList` do kit dentro de `Tabs.Root` (como `ProdutoFicha.tsx`), com `FormContainer fullBleed` e rolagem
+  própria para o cabeçalho ficar fixo. O rodapé saiu: "Voltar" e "Conferir e emitir" ficam no cabeçalho. O resumo usa
+  `StatusTag` (situação da origem) e `LastChange` (última devolução); o contador de erros por aba vem da mesma
+  conferência (`returnCheck`): o motivo acima de 255 caracteres conta em "Dados da nota", o resto em "Itens". Os
+  rótulos do contador são os do kit (`fiscalKit.record.tabErrorsOne` e `tabErrorsMany`).
+- Cancelar: `canCancel = can('nfe_edit')`; `returnService.ts` (`cancelReturn` leva `can_cancel`) e
+  `returnsDemo.ts` (recusa `errors.cancelPermission` antes de qualquer outra conferência).
+- Textos novos nos 3 idiomas e no tipo (`languageFiscalReturn.ts`, `module-fiscal-return`): `tabs`, `header`
+  (total da devolução, última devolução e as três situações da origem) e `errors.cancelPermission`.
+- Teste: `returnsDemo.test.ts` (sem `nfe_edit` o cancelamento é recusado e a devolução segue autorizada).
 
 **Presunção 19 (04/12/2026; não portar):** o campo "Motivo" deixa de ser obrigatório (`ReturnFromDocumentPage.tsx`,
 sem `isRequired`); a lista "Devoluções desta nota" só mostra o motivo quando há. Regra pura `src/utils/returnBalance.ts`
@@ -106,7 +135,7 @@ devolução sem motivo pela mesma regra. Sai o texto `blocks.reason` ("Falta o m
 
 | Tela | O que a pessoa vê |
 |---|---|
-| Devolução | `FormContainer` com "Devolução da NF-e …", a origem e o selo do tipo (compra ou venda); C-09 em homologação; C-16 da origem bloqueada; seções Nota de origem (`DetailGrid` com o emissor e "Abrir a nota de origem"), Operação e parceiro (`Select` só com as que desfazem, CFOP com C-01, "Trocar parceiro" com o motivo), Itens a devolver (C-17 com a coluna "Devolver", `NumberInput` com erro no campo), Impostos da devolução (C-01 "Do documento", `SimpleTable` com o total e "Total da nota"), Transporte e motivo (`Select` do frete, `Textarea` do motivo e da observação), C-16 da conferência e Devoluções desta nota (`SimpleTable` com `StatusTag` e "Cancelar devolução"); rodapé com Voltar e Conferir e emitir |
+| Devolução | ~~`FormContainer` com título, seções numa rolagem só e rodapé com Voltar e Conferir e emitir~~ (substituída em 07/12/2026: cabeçalho `RecordHeader` com as ações e abas `RecordTabList` — Itens, Dados da nota, Devoluções emitidas e Nota de origem; as seções abaixo são as mesmas, repartidas nas abas). "Devolução da NF-e …", a origem e o tipo (compra ou venda); C-09 em homologação; C-16 da origem bloqueada; seções Nota de origem (`DetailGrid` com o emissor e "Abrir a nota de origem"), Operação e parceiro (`Select` só com as que desfazem, CFOP com C-01, "Trocar parceiro" com o motivo), Itens a devolver (C-17 com a coluna "Devolver", `NumberInput` com erro no campo), Impostos da devolução (C-01 "Do documento", `SimpleTable` com o total e "Total da nota"), Transporte e motivo (`Select` do frete, `Textarea` do motivo e da observação), C-16 da conferência e Devoluções desta nota (`SimpleTable` com `StatusTag` e "Cancelar devolução"); rodapé com Voltar e Conferir e emitir |
 | Emitir | O diálogo da F6 (`NfeEmitDialog`) com a nota de origem e o IPI no resumo, e os estados do envio |
 | Cancelar devolução | C-05 reforçada com o resumo, a ciência e o motivo |
 | Nota de entrada, DFe Recebidas, NF-e | "Devolver" no rodapé da nota lançada, no menu da linha do documento lançado e no rodapé da NF-e autorizada |
@@ -158,6 +187,12 @@ menu, sem recarregar, para ver o efeito nas outras telas.
 9. Com `faturista`: "Devolver" e a emissão, sem "Trocar parceiro". Com `contador`: sem "Devolver" na nota de entrada e
    na NF-e; a devolução abre em leitura (origem, saldo e devoluções; só Voltar).
 10. Com `VITE_FISCAL_PROTOTYPE=false`: nenhuma tela mostra "Devolver" e as rotas não existem.
+11. (07/12/2026) Na devolução da 30144: o cabeçalho (que rola com a página) vem com o fornecedor, a Operação, o total da
+    devolução e "Conferir e emitir"; abas Itens, Dados da nota e Nota de origem ("Devoluções emitidas" só aparece
+    depois da primeira devolução). Digitar 55 no item: a aba Itens mostra "1" no contador. Um motivo com mais de 255
+    caracteres não é aceito pelo campo (o contador de "Dados da nota" serve à recusa do simulador).
+12. (07/12/2026) Com `faturista`, depois de emitir uma devolução: "Cancelar devolução" aparece na aba "Devoluções
+    emitidas" e cancela. Com `contador`: sem o botão; abas Itens, Devoluções emitidas (se houver) e Nota de origem.
 
 Testes: `npx vitest run src/utils/returnBalance.test.ts src/mocks/dev-api/handlers/returnsDemo.test.ts
 src/mocks/dev-api/handlers/nfeDemo.test.ts src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts
@@ -171,6 +206,10 @@ código e pelo teste do simulador); o passo 10 (flag desligada, só pelo código
 teste do simulador cobre a recusa sem permissão e o motivo). Na rodada final fiscal (03/12/2026): o Contador sem as
 ações e as telas em 768 px e no celular.
 
+Em 07/12/2026 (ficha com abas e cancelamento com `nfe_edit`): `tsc` e testes rodados pela sessão que integra as
+mudanças do dia (ver [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md)); os passos 11 e 12 não foram conferidos
+no navegador.
+
 ## A fazer
 
 - [x] **Front (F8, 03/12/2026):** devolução a partir da nota de entrada, do documento recebido e da NF-e emitida, com
@@ -178,8 +217,12 @@ ações e as telas em 768 px e no celular.
   cancelamento que devolve o saldo.
 - [ ] **Front:** DANFE e XML da devolução (hoje a linha da devolução não oferece os arquivos); SEFAZ fora do ar e
   rejeição na devolução (PF8-14); troca de produto com permissão e motivo (ESP-16, regra 4).
+- [x] **Front (07/12/2026):** ficha com cabeçalho e abas; cancelar a devolução com `nfe_edit`.
+- [ ] **Front (navegador):** conferir os passos 11 e 12 (cabeçalho, abas, contador e cancelamento pela Faturista).
 - [ ] **Front (F10):** permissão própria para trocar o parceiro e para devolver, no lugar de `issue_edit` e `nfe_create`
   (PF8-1, PF8-2).
+- [ ] **Backend:** cancelar a devolução com a permissão do cancelamento da NF-e (`nfe_edit`), lida da sessão (no
+  protótipo ela vai no corpo, `can_cancel`).
 - [ ] **Backend:** devolução ligada aos itens da origem (saldo por item na API, recusa acima do saldo também ao gravar),
   Operações que desfazem pelo tipo de operação, impostos espelhados, cancelamento que devolve o saldo, referência da
   nota de origem no XML; crédito com o fornecedor (PF8-11).
@@ -188,9 +231,14 @@ ações e as telas em 768 px e no celular.
 - [ ] **Front (navegador):** conferir o passo 2 sem motivo (presunção 19).
 - [ ] **Backend:** motivo da devolução opcional (até 255 caracteres), na nota só quando preenchido.
 
-**Pendências de decisão:** PF8-1 e PF8-2 (dono; PF8-4 decidida em 04/12/2026, presunção 19); a presunção 14 vale
-também para cancelar a devolução emitida (hoje `issue_edit`, PF8-2)? (dono); PF8-3, PF8-8 e PF8-12 (especialista fiscal); PF8-11
-(financeiro); Q-14 (nota complementar); PF8-14 é revisável.
+**Pendências de decisão:** PF8-1 e a troca de parceiro da PF8-2 (dono; PF8-4 decidida em 04/12/2026, presunção 19;
+cancelar a devolução decidido em 07/12/2026: `nfe_edit`); PF8-3, PF8-8 e PF8-12 (especialista fiscal: impostos
+espelhados, emissor da devolução e cancelar a origem depois de devolvida; não viram regra sem ele); PF8-5 (CFOP que
+sugere a Operação, em [entrega-futura.md](entrega-futura.md)); PF8-11 (financeiro); Q-14 (nota complementar: a análise
+de 07/12/2026 recomenda responder "sim", para venda a fixar e complemento de preço ou peso; especialista fiscal para o
+leiaute); Q-29 (fechar o mapa tarefa → permissão antes do porte; ver [perfis-de-acesso.md](perfis-de-acesso.md));
+barter como compra com entrega futura + venda para entrega futura, na fase 2 (D-17/Q-13; não implementado); PF8-14 é
+revisável.
 
 ## Registro de edições
 
@@ -199,3 +247,4 @@ também para cancelar a devolução emitida (hoje `issue_edit`, PF8-2)? (dono); 
 | 03/12/2026 | (commit da onda F8 fiscal) | Doc novo: devolução a partir do documento no protótipo (rotas da compra e da venda, "Devolver" na nota de entrada, no documento recebido e na NF-e, C-17 com a coluna "Devolver", Operações que desfazem, impostos proporcionais, troca de parceiro com permissão e motivo, emissão pela F6, cancelamento que devolve o saldo, Contador em leitura), simulador e premissas PF8-1 a PF8-4, PF8-8, PF8-11, PF8-12 e PF8-14 |
 | 03/12/2026 | (commit da rodada final fiscal) | Telas estreitas: as três grades de dois campos (Operação e CFOP, parceiro, frete) ficam numa coluna quando não cabem duas com largura mínima (`fitColumns` do kit, `ReturnFromDocumentPage.tsx`) e as ações do cabeçalho descem (`FormContainer`); Contador, 768 px e celular conferidos no navegador |
 | 04/12/2026 | (commit das presunções) | Presunção 19: motivo da devolução opcional (até 255 caracteres; vai na nota quando preenchido), PF8-4 decidida; PF8-2 sem a referência aos eventos da F6 (presunção 14); passo 2 |
+| 07/12/2026 | (a commitar) | Decisões do dono de 07/12/2026: ficha com cabeçalho e abas (`RecordHeader` + `RecordTabList`; Itens, Dados da nota, Devoluções emitidas, Nota de origem; contador de erros por aba; ações no cabeçalho, sem rodapé) e cancelar a devolução com `nfe_edit` (tela, serviço e simulador com a mesma frase; PF8-2 decidida em parte); textos `tabs`, `header` e `errors.cancelPermission` nos 3 idiomas; teste do simulador; pendências do especialista e Q-29 listadas |

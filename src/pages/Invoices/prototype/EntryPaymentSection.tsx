@@ -5,6 +5,8 @@
 // duplicatas do documento e dos padrões, sem ordem; sem duplicata, a parcela começa em branco — 04/12/2026,
 // presunção 18) e podem ser revistos; a parte de estoque fica fora do rateio
 // (entra no custo quando sair, ESP-34). O título a pagar que nasce daqui é a onda F7b: esta seção só prepara.
+// 07/12/2026: a ficha da nota tem as abas Pagamento e Rateio; `part` escolhe o que a aba mostra (`payment` = o
+// resumo e as parcelas; `apportionment` = o rateio). Sem `part`, os dois juntos, como antes.
 // -----------------------------------------------------------------------------
 
 import { Box, Flex, Stack, Text } from '@chakra-ui/react';
@@ -47,9 +49,13 @@ export interface EntryPaymentSectionProps {
   author: EntryAuthor;
   onChange: (patch: Partial<EntryDraft>) => void;
   text: ModuleReceivedDocuments;
+  /** O que mostrar (abas da ficha, 07/12/2026): as parcelas, o rateio ou os dois (padrão). */
+  part?: 'payment' | 'apportionment' | 'all';
 }
 
-export function EntryPaymentSection({ check, draft, farmUuid, editable, author, onChange, text }: EntryPaymentSectionProps) {
+export function EntryPaymentSection({ check, draft, farmUuid, editable, author, onChange, text, part = 'all' }: EntryPaymentSectionProps) {
+  const showPayment = part !== 'apportionment';
+  const showApportionment = part !== 'payment';
   const E = text.entry;
   const P = E.payment;
   const F = E.fields;
@@ -95,7 +101,7 @@ export function EntryPaymentSection({ check, draft, farmUuid, editable, author, 
   return (
     <Stack gap={5}>
       <Flex gap={6} wrap="wrap" align="center">
-        {check.totals.stock > 0 && (
+        {showPayment && check.totals.stock > 0 && (
           <Flex align="center" gap={1}>
             <Text>{fill(P.stockPart, { value: money(check.totals.stock) })}</Text>
             <HintIcon label={P.stockPartHint} />
@@ -104,6 +110,7 @@ export function EntryPaymentSection({ check, draft, farmUuid, editable, author, 
         {apportioned > 0 && <Text>{fill(P.apportionedPart, { value: money(apportioned) })}</Text>}
       </Flex>
 
+      {showPayment && (
       <Box id="entry-field-installments">
         <Flex align="center" gap={2} mb={2}>
           <Text fontWeight="semibold">{F.installments}</Text>
@@ -182,12 +189,15 @@ export function EntryPaymentSection({ check, draft, farmUuid, editable, author, 
           />
         )}
       </Box>
+      )}
 
-      {apportioned > 0 && (
+      {showApportionment && apportioned > 0 && (
         <Box id="entry-field-apportionment">
-          <Text fontWeight="semibold" mb={2}>
-            {P.apportionmentTitle}
-          </Text>
+          {showPayment && (
+            <Text fontWeight="semibold" mb={2}>
+              {P.apportionmentTitle}
+            </Text>
+          )}
           <CostApportionment
             name="entry-apportionment"
             total={apportioned}

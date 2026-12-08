@@ -71,7 +71,7 @@ export function ProductFormModal({ isOpen, onClose, productUuid, onSaved }: Prod
   // `footer` real do dialog — header/footer fixos, só o body rola, SEM
   // sticky/margem-negativa (que geravam faixa morta abaixo do footer).
   // PROTÓTIPO (07/12/2026; não portar): com `FISCAL_PROTOTYPE`, criar E editar o produto aqui usam a ficha com
-  // cabeçalho fixo e abas conforme o tipo (`prototype/ProductRecordModal.tsx`), sem etapas, em qualquer tela
+  // cabeçalho e abas conforme o tipo (`prototype/ProductRecordModal.tsx`), sem etapas, em qualquer tela
   // (decisão do dono de 07/12/2026). Na edição, o produto vem pelo serviço da ficha.
   if (FISCAL_PROTOTYPE) {
     return (

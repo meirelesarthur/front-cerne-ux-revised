@@ -13,7 +13,11 @@
 //     retorno e animal pelos fluxos de hoje, baixar e enviar o XML (desde 04/12/2026, decisão do dono, presunção 13:
 //     sem "Ignorar" nem "Ignorados"; todo documento fica na fila até ser lançado);
 //   - a ordem de compra sugerida (ou a vinculada) aparece na linha (regra 4);
-//   - onda F8: a nota lançada com saldo oferece "Devolver" (devolução a partir do documento, ESP-16).
+//   - onda F8: a nota lançada com saldo oferece "Devolver" (devolução a partir do documento, ESP-16);
+//   - 07/12/2026 (decisões do dono): "Todos os emissores" é opção explícita do filtro (substitui a PF7-32); "Nota sem
+//     XML" é o caminho secundário, com motivo obrigatório (substitui a PF7-7; o documento digitado aparece com a
+//     etiqueta "Digitada", sem XML para baixar e sem manifestação); a fila vazia sem filtro mostra o vazio guiado
+//     com a próxima ação ("Enviar XML" e "Nota sem XML").
 // Quem só consulta (Contador) vê tudo e abre o documento em leitura; as ações seguem as permissões de hoje.
 // -----------------------------------------------------------------------------
 
@@ -32,6 +36,7 @@ import { QueryErrorState } from '@/components/QueryErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { BulkActionBar } from '@/components/ui/BulkActionBar';
 import { Checkbox } from '@/components/ui/checkbox';
+import { GuidedEmptyState } from '@/components/ui/GuidedEmptyState';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -67,7 +72,7 @@ import { returnPath } from '@/pages/Fiscal/prototype/returnRules';
 
 import { dateBr, dateTimeBr, fill, money, useNfeAuthor } from '../../NfeEmitidas/prototype/nfeView';
 
-import { ManifestDialog, SaveFilterDialog, UploadXmlDialog } from './ReceivedDocumentsDialogs';
+import { ManifestDialog, ManualEntryDialog, SaveFilterDialog, UploadXmlDialog } from './ReceivedDocumentsDialogs';
 import { documentLabel, LaunchStateTag, ManifestCell } from './receivedDocumentsView';
 
 type KindFilter = 'all' | ReceivedKind;
@@ -136,8 +141,12 @@ export default function ReceivedDocumentsList() {
   const counts = listQuery.data?.counts;
   const capture = listQuery.data?.capture;
   const saved = savedQuery.data ?? [];
-  const issuerOptions: Option[] = (listQuery.data?.issuers ?? []).map((item) => ({ value: item.uuid, label: item.name }));
-  const issuerValue = issuerOptions.find((option) => option.value === issuer) ?? null;
+  // 07/12/2026 (decisão do dono): "Todos os emissores" é opção explícita, a primeira da lista (valor vazio).
+  const issuerOptions: Option[] = [
+    { value: '', label: L.issuerAll },
+    ...(listQuery.data?.issuers ?? []).map((item) => ({ value: item.uuid, label: item.name })),
+  ];
+  const issuerValue = issuerOptions.find((option) => option.value === (issuer ?? '')) ?? issuerOptions[0];
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: [receivedDocumentsQueryKey.list] });
@@ -165,7 +174,9 @@ export default function ReceivedDocumentsList() {
   };
 
   // ---- seleção (manifestação em lote: só NF-e, até 20) ----
-  const selectable = rows.filter((row) => row.kind === 'nfe');
+  // A nota digitada (sem XML) não tem manifestação.
+  const canBeManifested = (row: ReceivedDocumentRow) => row.kind === 'nfe' && row.source !== 'manual';
+  const selectable = rows.filter(canBeManifested);
   const selectedRows = rows.filter((row) => selected.includes(row.uuid));
   const toggle = (row: ReceivedDocumentRow) => {
     if (selected.includes(row.uuid)) {
@@ -193,6 +204,7 @@ export default function ReceivedDocumentsList() {
   const [manifestRows, setManifestRows] = useState<ReceivedDocumentRow[]>([]);
   const [saveOpen, setSaveOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
 
   const download = async (row: ReceivedDocumentRow) => {
     try {
@@ -208,6 +220,7 @@ export default function ReceivedDocumentsList() {
   const actionsFor = (row: ReceivedDocumentRow) => {
     const pending = isPendingLaunch(row.launch);
     const isNfe = row.kind === 'nfe';
+    const typed = row.source === 'manual';
     return (
       <Flex justify="flex-end" onClick={(event) => event.stopPropagation()}>
         <Actions size="sm" aria-label={fill(L.actionsLabel, { document: documentLabel(row, text) })}>
@@ -235,12 +248,12 @@ export default function ReceivedDocumentsList() {
               {L.actions.returnDocument}
             </Actions.Item>
           )}
-          {canManifest && isNfe && (
+          {canManifest && isNfe && !typed && (
             <Actions.Item icon={<Icon as={FiFileText} />} onClick={() => setManifestRows([row])}>
               {L.actions.manifest}
             </Actions.Item>
           )}
-          {canXml && (
+          {canXml && !typed && (
             <Actions.Item icon={<Icon as={FiDownload} />} onClick={() => void download(row)}>
               {L.actions.downloadXml}
             </Actions.Item>
@@ -304,7 +317,7 @@ export default function ReceivedDocumentsList() {
             size="sm"
             checked={selected.includes(row.uuid)}
             onCheckedChange={() => toggle(row)}
-            disabled={row.kind !== 'nfe'}
+            disabled={!canBeManifested(row)}
             aria-label={fill(L.selectRow, { document: documentLabel(row, text) })}
           />
         </Box>
@@ -317,6 +330,11 @@ export default function ReceivedDocumentsList() {
           <Text fontSize="sm" color="fg.muted" whiteSpace="nowrap">
             {dateBr(row.issued_at)}
           </Text>
+          {row.source === 'manual' && (
+            <Flex mt={1}>
+              <Badge label={text.manual.sources.manual} variant="neutral" />
+            </Flex>
+          )}
         </Stack>
       ),
       supplier: (
@@ -361,13 +379,20 @@ export default function ReceivedDocumentsList() {
     ...RECEIVED_VIEWS.map((key) => ({ key: key as string, label: L.views[key], count: counts?.[key] })),
     ...saved.map((filter) => ({ key: `${SAVED_PREFIX}${filter.uuid}`, label: filter.name, icon: 'star' as const })),
   ];
-  const filtered = !!search || kind !== 'all' || !!issuer || view !== 'all';
+  // A visão de abertura ("A lançar") e "Todos" não contam como filtro: vazias, mostram o vazio guiado (07/12/2026).
+  const filtered = !!search || kind !== 'all' || !!issuer || !!activeSaved || (view !== 'all' && view !== 'pending');
 
   return (
     <ContainerGrid>
       <Flex mb={1} justify="space-between" align="flex-start" gap={4} wrap="wrap">
         <PageHeader title={L.pageTitle} description={L.pageSubtitle} count={listQuery.data ? rows.length : undefined} />
-        {canUpload && <Button title={L.upload} variant="secondary" type="button" onClick={() => setUploadOpen(true)} />}
+        {canUpload && (
+          <Flex gap={2} wrap="wrap">
+            {/* O XML é o caminho principal; a nota sem XML é o secundário, com motivo (07/12/2026). */}
+            <Button title={L.manual} variant="ghost" type="button" onClick={() => setManualOpen(true)} />
+            <Button title={L.upload} variant="secondary" type="button" onClick={() => setUploadOpen(true)} />
+          </Flex>
+        )}
       </Flex>
       {capture && (
         <Flex align="center" gap={1} mb={3} color={capture.failed_at ? 'feedBack.warnMain' : 'fg.muted'} fontSize="sm">
@@ -408,10 +433,11 @@ export default function ReceivedDocumentsList() {
           <Select
             name="issuer"
             placeholder={L.issuerAll}
+            noClearable
             options={issuerOptions}
             value={issuerValue}
             onChange={(picked) => {
-              setIssuer((picked as Option | null)?.value ?? null);
+              setIssuer(((picked as Option | null)?.value as string | undefined) || null);
               setActiveSaved(null);
               resetSelection();
             }}
@@ -459,11 +485,21 @@ export default function ReceivedDocumentsList() {
             ariaLabel={L.pageTitle}
             onRowClick={(uuid) => navigate(entryInvoicePath({ document: uuid }))}
           />
-        ) : (
+        ) : filtered ? (
           <Stack align="center" gap={1} py={10} textAlign="center">
-            <Text fontWeight="semibold">{filtered ? L.empty.filteredTitle : L.empty.title}</Text>
-            <Text color="fg.muted">{filtered ? L.empty.filteredDescription : L.empty.description}</Text>
+            <Text fontWeight="semibold">{L.empty.filteredTitle}</Text>
+            <Text color="fg.muted">{L.empty.filteredDescription}</Text>
           </Stack>
+        ) : (
+          // Fila vazia sem filtro (07/12/2026): o vazio guiado diz o que a lista guarda e oferece a próxima ação.
+          <GuidedEmptyState
+            icon="inbox"
+            title={L.empty.title}
+            description={L.empty.description}
+            action={{ label: L.upload, onClick: () => setUploadOpen(true) }}
+            secondaryAction={{ label: L.manual, onClick: () => setManualOpen(true) }}
+            disabledReason={canUpload ? undefined : L.empty.noPermission}
+          />
         )}
       </Box>
 
@@ -492,6 +528,17 @@ export default function ReceivedDocumentsList() {
         onUploaded={async () => {
           changeView('pending');
           await refresh();
+        }}
+        author={author}
+      />
+      <ManualEntryDialog
+        isOpen={manualOpen}
+        onClose={() => setManualOpen(false)}
+        issuers={listQuery.data?.issuers ?? []}
+        onCreated={async (row) => {
+          await refresh();
+          // A nota digitada segue direto para a conferência, na mesma ficha.
+          navigate(entryInvoicePath({ document: row.uuid }));
         }}
         author={author}
       />

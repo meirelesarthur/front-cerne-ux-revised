@@ -143,7 +143,7 @@ describe('cenário pelo destino e origem dos valores (ESP-15, aceites 1 e 2)', (
     expect(d1.resolved.items[0].cfop).toMatchObject({ value: '6101', origin: 'operation' });
   });
 
-  it('dentro do estado: 5101; a regra da Operação para a UF aparece com a UF e a exceção não muda a nota (presunção 6)', () => {
+  it('dentro do estado: 5101; a exceção fiscal em vigor vence a regra da Operação para a UF, campo a campo (07/12/2026)', () => {
     const resolved = resolve(
       draft({
         operation_uuid: 'demo-op-017',
@@ -157,11 +157,50 @@ describe('cenário pelo destino e origem dos valores (ESP-15, aceites 1 e 2)', (
       origin: 'operation',
       uf: 'TO',
     });
+    // "Diferimento do ICMS — soja em grão (TO)" mexe só no CST do ICMS: a alíquota segue da Operação.
     expect(item.taxes.find((t) => t.field === 'icms_cst')).toMatchObject({
-      origin: 'operation',
-      uf: 'TO',
+      value: '51',
+      origin: 'exception',
+      resolved_origin: 'exception',
+      exception: { name: 'Diferimento do ICMS — soja em grão (TO)' },
     });
-    expect(item.taxes.find((t) => t.field === 'icms_cst')?.value).not.toBe('51');
+  });
+
+  it('a exceção só vale no escopo dela: o emissor de Goiás segue a Operação e o produto', () => {
+    const resolved = resolve(
+      draft({
+        operation_uuid: 'demo-op-018',
+        issuer_uuid: DEMO_NFE_ISSUER.GO,
+        recipient_uuid: DEMO_NFE_RECIPIENT.valeVerde,
+        items: [{ key: 'a', product_uuid: SOJA, quantity: 100, unit_price: 2, overrides: {} }],
+      })
+    );
+    expect(resolved.items[0].taxes.some((t) => t.origin === 'exception')).toBe(false);
+  });
+
+  it('valor alterado na nota continua vencendo a exceção, e "Restaurar" devolve o da exceção', () => {
+    const by = { name: 'Helena Prado', at: '2026-12-07T10:00:00.000Z' };
+    const resolved = resolve(
+      draft({
+        operation_uuid: 'demo-op-017',
+        recipient_uuid: DEMO_NFE_RECIPIENT.cerealista,
+        items: [
+          {
+            key: 'a',
+            product_uuid: SOJA,
+            quantity: 100,
+            unit_price: 2,
+            overrides: { icms_cst: { value: '00', reason: 'Pedido do contador.', by } },
+          },
+        ],
+      })
+    );
+    expect(resolved.items[0].taxes.find((t) => t.field === 'icms_cst')).toMatchObject({
+      value: '00',
+      resolved: '51',
+      origin: 'changed',
+      resolved_origin: 'exception',
+    });
   });
 });
 
@@ -284,19 +323,42 @@ describe('transmissão e financeiro (ESP-15, aceite 4; regras 11 e 13)', () => {
     expect(demoNfeIssuer(DEMO_NFE_ISSUER.GO)?.has_test_invoice).toBe(true);
   });
 
-  it('venda: o rateio da receita nasce sem categoria e a conferência pede a escolha (presunção 12, 04/12/2026)', () => {
+  it('venda: rateio sem categoria financeira é aviso e não impede a emissão (07/12/2026; substitui a presunção 12)', () => {
+    const farm = demoNfeIssuer(DEMO_NFE_ISSUER.TO)?.farm_uuid ?? null;
     const note = create(
       draft({
         operation_uuid: 'demo-op-017',
         recipient_uuid: DEMO_NFE_RECIPIENT.planalto,
         items: [{ key: 'g', product_uuid: SOJA, quantity: 1000, unit_price: 2, overrides: {} }],
+        // A pessoa tirou a categoria da linha.
+        financial: {
+          ...EMPTY_NFE_DRAFT.financial,
+          apportionment: demoIncomeApportionment(farm, 2000, null),
+        },
       })
     );
     expect(note.resolved.financial.generates).toBe(true);
     expect(note.resolved.financial.apportionment.every((row) => row.category === null)).toBe(true);
-    expect(note.resolved.financial.apportionment_problem).toBeTruthy();
+    expect(note.resolved.financial.apportionment_problem).toBeNull();
+    const warning = nfeCheck(note.resolved, LABELS).find((i) => i.code === 'apportionment_category');
+    expect(warning).toMatchObject({ blocking: false, group: 'financial' });
+    // A transmissão não é recusada pelo rateio: a nota segue para a SEFAZ (que rejeita este cliente pela inscrição).
     transmit(note.uuid);
-    expect(detail(note.uuid).status).toBe('draft');
+    expect(detail(note.uuid).status).toBe('rejected');
+  });
+
+  it('venda: o rateio que nasce traz a categoria financeira da Operação, com a origem "Da Operação"', () => {
+    const resolved = resolve(
+      draft({
+        operation_uuid: 'demo-op-017',
+        recipient_uuid: DEMO_NFE_RECIPIENT.cerealista,
+        items: [{ key: 'g', product_uuid: SOJA, quantity: 1000, unit_price: 2, overrides: {} }],
+      })
+    );
+    const rows = resolved.financial.apportionment;
+    expect(rows.length).toBeGreaterThan(0);
+    // Com categoria na Operação, toda linha nasce com ela e com a origem; sem categoria na Operação, nasce sem as duas.
+    expect(rows.every((row) => (row.category ? row.origin === 'operation' : row.origin === null))).toBe(true);
   });
 
   it('inscrição que a SEFAZ não encontra: rejeitada com a causa e o caminho para o campo', () => {

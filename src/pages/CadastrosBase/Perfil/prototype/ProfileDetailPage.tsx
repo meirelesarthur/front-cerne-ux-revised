@@ -9,13 +9,17 @@
 //   - Pessoas: quem usa o perfil e "Trocar perfil" (o último administrador ativo não sai; regra 6);
 //   - Histórico: a peça C-04 com as gravações do perfil (área "Perfil de acesso" do histórico geral);
 //   - quem concede não dá o que não tem (regra 6): a tela recusa com a mesma frase do simulador.
+// Ficha com cabeçalho e abas (o cabeçalho rola com a página; 07/12/2026; `RecordHeader` + `RecordTabList`, o padrão do Produto; substitui o
+// `QueueTabs`, que é peça de fila): no cabeçalho o nome, a origem ("Padrão Cerne" × "Perfil da empresa" e o modelo),
+// o número de pessoas e de tarefas marcadas, com as ações; a aba Tarefas mostra o contador de erros. Só aparece
+// aba com conteúdo: Pessoas quando alguém usa o perfil; Histórico nos perfis da empresa (o modelo não é alterado).
 // Salvar mostra quantas pessoas a mudança atinge (C-03) e o motivo (opcional); perfil vale agora (premissa PF10-8).
 // Dados: `mocks/dev-api/handlers/rolesDemo.ts`.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { Box, Flex, Grid, Spinner, Stack, Text } from '@chakra-ui/react';
+import { Box, Flex, Grid, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
@@ -29,7 +33,8 @@ import { QueryErrorState } from '@/components/QueryErrorState';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
 import { Checkbox } from '@/components/ui/checkbox';
-import { QueueTabs } from '@/components/ui/QueueTabs';
+import { RecordHeader } from '@/components/ui/RecordHeader';
+import { type RecordTab, RecordTabList } from '@/components/ui/RecordTabList';
 import { SimpleTable } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { SummaryGroup, SummaryNote, SummaryPanel } from '@/components/ui/SummaryPanel';
@@ -56,6 +61,7 @@ import type { Option } from '@/@types/option';
 
 import { fill } from '@/pages/Fiscal/NfeEmitidas/prototype/nfeView';
 import { changeLogQueryKey } from '@/pages/Fiscal/prototype/changeLogService';
+import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import { RecordHistory } from '@/pages/Fiscal/prototype/RecordHistory';
 
 import { PermissionTreeSelector } from '../PermissionTreeSelector';
@@ -196,7 +202,11 @@ export default function ProfileDetailPage() {
   const save = async () => {
     const found = problem();
     setError(found);
-    if (found) return;
+    if (found) {
+      // O nome e as tarefas ficam na aba Tarefas: abre nela para a pessoa ver o erro.
+      setTab('tasks');
+      return;
+    }
     if (!isNew) {
       setSaving(true);
       return;
@@ -359,6 +369,7 @@ export default function ProfileDetailPage() {
   const tasksTab = (
     <Grid templateColumns={{ base: '1fr', lg: 'minmax(0, 1fr) 340px' }} gap={6} alignItems="start">
       <Stack gap={4} minW={0}>
+        {error && <BlockNotice mt={0} reason={error} />}
         <Box maxW="640px">
           <Input
             name="name"
@@ -453,91 +464,108 @@ export default function ProfileDetailPage() {
     </FormSection>
   );
 
+  // ---- ficha: abas (só as que têm conteúdo) e erros por aba ----
+  const showUsers = !isNew && usersCount > 0;
+  const showHistory = !isNew && !standard;
+  const tabs: RecordTab[] = [
+    { value: 'tasks', label: F.tabs.tasks, errorCount: error ? 1 : 0 },
+    ...(showUsers ? [{ value: 'users', label: F.tabs.users }] : []),
+    ...(showHistory ? [{ value: 'history', label: F.tabs.history }] : []),
+  ];
+  const activeTab: Tab = tabs.some((candidate) => candidate.value === tab) ? tab : 'tasks';
+  const tasksOn = summary.can.length + summary.partial.length;
+
   return (
-    <FormContainer
-      title={isNew ? F.newTitle : (detail?.name ?? '')}
-      subtitle={origin}
-      headerActions={
-        !isNew ? (
-          <Flex gap={2}>
-            <Button
-              title={T.compare}
-              variant="secondary"
-              size="sm"
-              type="button"
-              onClick={() => setComparing(true)}
-            />
-            {canCreate && !standard && (
-              <Button
-                title={F.copy}
-                variant="secondary"
+    <FormContainer title={T.pageTitle} fullBleed>
+      <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="profile-record">
+        <Tabs.Root
+          value={activeTab}
+          onValueChange={(details: { value: string }) => setTab(details.value as Tab)}
+          variant="outline"
+        >
+          <RecordHeader
+            title={name.trim() || F.newTitle}
+            status={
+              <StatusTag
                 size="sm"
-                type="button"
-                onClick={() =>
-                  navigate(`${NEW_PROFILE_PATH}?copia=${encodeURIComponent(roleId as string)}`)
-                }
+                label={standard ? T.standard : T.custom}
+                color={standard ? 'semanticNeutral.500' : 'green.600'}
               />
-            )}
-          </Flex>
-        ) : undefined
-      }
-      footer={
-        <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
-          {error && (
-            <Text fontSize="sm" color="fg.error" mr="auto" role="alert">
-              {error}
-            </Text>
-          )}
-          <Button
-            title={canEdit ? F.cancel : F.back}
-            variant="secondary"
-            type="button"
-            onClick={() => navigate(PROFILES_ROUTE)}
-          />
-          {canEdit && (
-            <Button
-              title={isNew ? F.create : F.save}
-              type="button"
-              onClick={save}
-              loading={busy}
-              disabled={busy}
-            />
-          )}
-        </Flex>
-      }
-    >
-      <Stack gap={5}>
-        {standard && (
-          <BlockNotice
-            mt={0}
-            tone="ok"
-            reason={F.standardReadOnly}
-            action={
-              canCreate
-                ? {
-                    label: F.copy,
-                    to: `${NEW_PROFILE_PATH}?copia=${encodeURIComponent(roleId as string)}`,
-                  }
-                : undefined
             }
-          />
-        )}
-        {!isNew && (
-          <QueueTabs<Tab>
-            ariaLabel={detail?.name}
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { key: 'tasks', label: F.tabs.tasks },
-              { key: 'users', label: F.tabs.users, count: usersCount },
-              { key: 'history', label: F.tabs.history },
+            items={[
+              { key: 'origin', label: F.template, value: origin },
+              ...(isNew ? [] : [{ key: 'users', label: T.columns.users, value: String(usersCount) }]),
+              {
+                key: 'tasks',
+                label: F.tabs.tasks,
+                value: `${tasksOn} / ${PROFILE_TASKS.length}`,
+              },
             ]}
-          />
-        )}
-        {tab === 'tasks' && tasksTab}
-        {tab === 'users' && usersTab}
-        {tab === 'history' && historyTab}
-      </Stack>
+            actions={
+              <>
+                {!isNew && (
+                  <Button
+                    title={T.compare}
+                    variant="secondary"
+                    type="button"
+                    onClick={() => setComparing(true)}
+                  />
+                )}
+                {!isNew && canCreate && (
+                  <Button
+                    title={F.copy}
+                    variant="secondary"
+                    type="button"
+                    onClick={() =>
+                      navigate(`${NEW_PROFILE_PATH}?copia=${encodeURIComponent(roleId as string)}`)
+                    }
+                  />
+                )}
+                <Button
+                  title={canEdit ? F.cancel : F.back}
+                  variant="secondary"
+                  type="button"
+                  onClick={() => navigate(PROFILES_ROUTE)}
+                />
+                {canEdit && (
+                  <Button
+                    title={isNew ? F.create : F.save}
+                    type="button"
+                    onClick={save}
+                    loading={busy}
+                    disabled={busy}
+                  />
+                )}
+              </>
+            }
+          >
+            <RecordTabList
+              tabs={tabs}
+              errorLabel={(count) =>
+                countLabel(
+                  count,
+                  languageGB.fiscalKit.record.tabErrorsOne,
+                  languageGB.fiscalKit.record.tabErrorsMany
+                )
+              }
+            />
+          </RecordHeader>
+
+          <Tabs.Content value="tasks">
+            <Box pt={4}>{tasksTab}</Box>
+          </Tabs.Content>
+          {showUsers && (
+            <Tabs.Content value="users">
+              <Box pt={4}>{usersTab}</Box>
+            </Tabs.Content>
+          )}
+          {showHistory && (
+            <Tabs.Content value="history">
+              <Box pt={4}>{historyTab}</Box>
+            </Tabs.Content>
+          )}
+        </Tabs.Root>
+      </Box>
 
       {!isNew && (
         <ChangeSaveDialog

@@ -57,7 +57,16 @@ export interface ModuleFutureDelivery {
     item: string;
     link: string;
   };
-  empty: { title: string; description: string; filteredTitle: string; filteredDescription: string };
+  empty: {
+    title: string;
+    description: string;
+    filteredTitle: string;
+    filteredDescription: string;
+    /** Próxima ação do estado vazio guiado (07/12/2026): abre os documentos recebidos. */
+    action: string;
+  };
+  /** Busca da lista (`ListToolbar`; 07/12/2026). */
+  searchPlaceholder: string;
   closeDialog: {
     title: string;
     description: string;
@@ -71,6 +80,8 @@ export interface ModuleFutureDelivery {
   blocks: {
     noDelivery: { reason: string; nextStep: string };
     overBalance: { reason: string; nextStep: string };
+    /** Entrega futura de insumo sem safra (07/12/2026): "{product}". */
+    harvestRequired: { reason: string; nextStep: string };
   };
   close: {
     errors: { notOpen: string; permission: string; reason: string; reasonLength: string };

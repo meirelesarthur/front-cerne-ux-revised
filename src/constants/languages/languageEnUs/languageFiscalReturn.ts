@@ -14,6 +14,12 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
     transport: 'Freight and reason',
     returns: 'Returns of this invoice',
   },
+  tabs: { items: 'Items', invoice: 'Invoice data', returns: 'Issued returns', source: 'Source invoice' },
+  header: {
+    returnTotal: 'Return total',
+    lastReturn: 'Last return',
+    sourceStates: { active: 'Source posted', cancelled: 'Source cancelled', notLaunched: 'Source not posted' },
+  },
   fields: {
     document: 'Number and series',
     supplier: 'Supplier',
@@ -139,5 +145,6 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
   errors: {
     notFound: 'Source invoice not found.',
     notAuthorized: 'Only an authorized return can be cancelled.',
+    cancelPermission: 'You do not have permission to cancel the return.',
   },
 };

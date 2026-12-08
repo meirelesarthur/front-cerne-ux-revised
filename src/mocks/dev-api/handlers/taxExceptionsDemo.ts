@@ -9,9 +9,15 @@
 //     Operação mostra na prévia do item, "Da exceção");
 //   - "Isenção de PIS e COFINS — venda de milho (safra 25/26)": ENCERRADA (fim em 31/07/2026);
 //   - "Redução de base do ICMS — adubo NPK (TO)": AGENDADA (começa daqui a 4 semanas);
-//   - "Isenção do ICMS — ração para cães (GO)": DESATIVADA.
-// O universo do escopo vem das fontes únicas: produtos (`productFiscalDemo`), Operações ativas
-// (`fiscalOperationsDemo`) e UFs dos emissores (`issuersDemo`).
+//   - "Isenção do ICMS — ração para cães (GO)": DESATIVADA;
+//   - "Alíquota zero de PIS e COFINS — insumos agrícolas": AGENDADA (começa daqui a 2 semanas), pelo GRUPO de
+//     produto "Insumos agrícolas" (escopo por grupo, 07/12/2026).
+// O universo do escopo vem das fontes únicas: produtos (`productFiscalDemo`), grupos de produto
+// (`productGroupsDemoStore`), Operações ativas (`fiscalOperationsDemo`) e UFs dos emissores (`issuersDemo`).
+//
+// 07/12/2026 (decisões do dono): a exceção em vigor passa a valer na nota e vence a regra da Operação por UF, que
+// vence o produto e o grupo (`taxPrecedence.ts`; a nota e a prévia da Operação leem `demoTaxExceptions`); o escopo
+// aceita grupo de produto; o conflito só existe quando os campos de tributação se sobrepõem.
 //
 // Recusa o mesmo que a tela, com a mesma frase (critério geral 11; `taxExceptionForm.ts`): nome vazio ou repetido,
 // nenhum valor, código fora da lista ou do contexto (C-02), fim antes do início ou no passado, conflito de escopo
@@ -22,7 +28,7 @@
 // Rotas:
 //   GET  /prototype/tax-exceptions                 (search, status=active|scheduled|ended|inactive)
 //   GET  /prototype/tax-exceptions/options
-//   POST /prototype/tax-exceptions/preview         { uuid?, scope, is_enabled, valid_from, valid_until }
+//   POST /prototype/tax-exceptions/preview         { uuid?, scope, values?, is_enabled, valid_from, valid_until }
 //   GET  /prototype/tax-exceptions/:uuid
 //   POST /prototype/tax-exceptions                 { exception, reason, effective_from }
 //   PUT  /prototype/tax-exceptions/:uuid           { exception, reason, effective_from }
@@ -62,6 +68,7 @@ import {
   EMPTY_EXCEPTION_SCOPE,
   exceptionConflicts,
   exceptionStatus,
+  scopeGroups,
   type ScopeUniverse,
   type TaxExceptionLike,
   type TaxExceptionScope,
@@ -73,6 +80,7 @@ import { DEMO_FISCAL_CATALOGS } from './fiscalCatalogsDemo';
 import { demoOperations, demoOperationTypeByUuid } from './fiscalOperationsDemo';
 import { demoFiscalIssuers, demoIssuerUfs } from './issuersDemo';
 import { demoFiscalProducts } from './productFiscalDemo';
+import { DEMO_GROUP_UUIDS, demoProductGroups } from './productGroupsDemoStore';
 
 const PT = languageTaxExceptions;
 const TEXTS = { exc: languageTaxExceptions, kit: languageFiscalKit };
@@ -92,6 +100,7 @@ export const DEMO_TAX_EXCEPTION = {
   milhoEnded: exceptionUuid(2),
   npkScheduled: exceptionUuid(3),
   racaoInactive: exceptionUuid(4),
+  insumosGroup: exceptionUuid(5),
 } as const;
 
 const scope = (over: Partial<TaxExceptionScope>): TaxExceptionScope => ({ ...EMPTY_EXCEPTION_SCOPE, ...over });
@@ -139,6 +148,16 @@ function initial(): DemoTaxException[] {
       valid_until: null,
       values: { icms_csosn: '400' },
     },
+    {
+      uuid: DEMO_TAX_EXCEPTION.insumosGroup,
+      name: 'Alíquota zero de PIS e COFINS — insumos agrícolas',
+      description: 'Vale para todo produto do grupo Insumos agrícolas.',
+      is_enabled: true,
+      scope: scope({ product_group_uuids: [DEMO_GROUP_UUIDS.insumos] }),
+      valid_from: addDaysYmd(today, 14),
+      valid_until: null,
+      values: { pis_cst: '06', cofins_cst: '06' },
+    },
   ];
 }
 
@@ -151,6 +170,7 @@ const clone = (e: DemoTaxException): DemoTaxException => ({
   scope: {
     product_uuids: [...e.scope.product_uuids],
     product_types: [...e.scope.product_types],
+    product_group_uuids: [...scopeGroups(e.scope)],
     operation_uuids: [...e.scope.operation_uuids],
     ufs: [...e.scope.ufs],
   },
@@ -171,7 +191,7 @@ function operationRefs(): { uuid: string; name: string; direction: 'entrada' | '
 
 function universe(): ScopeUniverse {
   return {
-    products: demoFiscalProducts().map((p) => ({ uuid: p.uuid, name: p.name, product_type: p.product_type })),
+    products: demoFiscalProducts().map((p) => ({ uuid: p.uuid, name: p.name, product_type: p.product_type, group_uuid: p.group_uuid ?? null })),
     operations: operationRefs().map(({ uuid, name }) => ({ uuid, name })),
     ufs: demoIssuerUfs().map((u) => u.uf),
   };
@@ -224,6 +244,7 @@ const HISTORY_FIELDS = [
   'name',
   'description',
   'products',
+  'product_groups',
   'product_types',
   'operations',
   'ufs',
@@ -247,12 +268,14 @@ function readable(e: Pick<DemoTaxException, 'name' | 'description' | 'scope' | '
   const u = universe();
   const products = e.scope.product_uuids.map((uuid) => u.products.find((p) => p.uuid === uuid)?.name ?? uuid);
   const types = e.scope.product_types.map((type) => PRODUCT_TYPE_LABEL[type]);
-  const noProductFilter = !products.length && !types.length;
+  const groups = scopeGroups(e.scope).map((uuid) => demoProductGroups().find((g) => g.uuid === uuid)?.description ?? uuid);
+  const noProductFilter = !products.length && !types.length && !groups.length;
   const operations = e.scope.operation_uuids.map((uuid) => operationName(uuid));
   const out: Record<string, ChangeValue> = {
     name: e.name,
     description: e.description,
     products: products.length ? products.join(', ') : noProductFilter ? PT.summary.allProducts : null,
+    product_groups: groups.length ? groups.join(', ') : null,
     product_types: types.length ? types.join(', ') : noProductFilter ? PT.summary.allProductTypes : null,
     operations: operations.length ? operations.join(', ') : PT.summary.allOperations,
     ufs: e.scope.ufs.length ? [...e.scope.ufs].sort().join(', ') : PT.summary.allUfs,
@@ -339,6 +362,7 @@ function readScope(raw: unknown): TaxExceptionScope {
   return {
     product_uuids: strings(body.product_uuids),
     product_types: strings(body.product_types).filter((t): t is FiscalProductType => (FISCAL_PRODUCT_TYPES as string[]).includes(t)),
+    product_group_uuids: strings(body.product_group_uuids),
     operation_uuids: strings(body.operation_uuids),
     ufs: strings(body.ufs).map((uf) => uf.toUpperCase()),
   };
@@ -390,7 +414,8 @@ function problemOf(next: TaxExceptionEditable, ctx: { uuid: string | null; valid
     return refuse(message, fields);
   }
   const conflicts = exceptionConflicts(
-    { uuid: ctx.uuid ?? '', is_enabled: next.is_enabled, scope: next.scope, valid_from: ctx.valid_from, valid_until: next.valid_until },
+    // Com os valores: só conflita quando as duas mexem no mesmo campo (07/12/2026).
+    { uuid: ctx.uuid ?? '', is_enabled: next.is_enabled, scope: next.scope, values: next.values, valid_from: ctx.valid_from, valid_until: next.valid_until },
     exceptions,
     universe()
   );
@@ -448,6 +473,7 @@ export const taxExceptionsDemoRoutes: MockRoute[] = [
     handler: () => {
       const options: TaxExceptionOptions = {
         products: demoFiscalProducts().map((p) => ({ uuid: p.uuid, name: p.name, product_type: p.product_type })),
+        product_groups: demoProductGroups().map((g) => ({ uuid: g.uuid, name: g.description })),
         operations: operationRefs(),
         ufs: demoIssuerUfs().map((u) => u.uf),
         uf_regimes: demoIssuerUfs(),
@@ -470,6 +496,8 @@ export const taxExceptionsDemoRoutes: MockRoute[] = [
             uuid: String(input.uuid ?? ''),
             is_enabled: input.is_enabled !== false,
             scope: target,
+            // A tela manda os valores do rascunho: sem campo em comum, não há conflito.
+            ...(input.values && typeof input.values === 'object' ? { values: input.values as TaxValues } : {}),
             valid_from: ymd(input.valid_from) ?? todayYmd(),
             valid_until: ymd(input.valid_until),
           },

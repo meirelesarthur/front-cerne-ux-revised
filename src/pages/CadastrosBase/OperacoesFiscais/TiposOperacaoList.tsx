@@ -47,7 +47,7 @@ import { userPaginatedQuery } from '@/hooks/usePaginatedQueryStorage';
 import { usePermissions } from '@/hooks/usePermissions';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
-import type { OperationTypeOrigin } from '@/utils/operationTypeModels';
+import { type OperationTypeOrigin, standardUpdateDate } from '@/utils/operationTypeModels';
 import { styleColumTable } from '@/utils/style-colum-table';
 
 import { HeaderTable } from './HeaderTable';
@@ -137,6 +137,8 @@ export default function TiposOperacaoList() {
               header: text.list.table.origin,
               cell: ({ row }) => {
                 const origin = row.original.origin ?? 'standard';
+                // 07/12/2026: o tipo Padrão Cerne segue a versão nova sozinho; a lista avisa quando foi.
+                const updatedOn = standardUpdateDate(origin, row.original.template);
                 return (
                   <Flex direction="column" align="flex-start" gap="4px">
                     <Flex align="center" gap="4px">
@@ -144,6 +146,9 @@ export default function TiposOperacaoList() {
                       <HintIcon label={text.originHint[origin]} />
                     </Flex>
                     {row.original.model_update_pending && <Badge label={text.modelUpdated} variant="warning" />}
+                    {updatedOn && (
+                      <Badge label={text.standardUpdated.replace('{date}', updatedOn.split('-').reverse().join('/'))} variant="info" />
+                    )}
                   </Flex>
                 );
               },

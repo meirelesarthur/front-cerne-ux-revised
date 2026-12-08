@@ -24,6 +24,8 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
     emptyDescription: 'The issuer signs the invoices: CPF or CNPJ with a state registration.',
     emptyFilteredTitle: 'No issuers found',
     emptyFilteredDescription: 'Change the search or the filter.',
+    emptyAction: 'Set up issuer',
+    emptyNoPermission: 'Your profile cannot register issuers. Ask whoever handles tax matters.',
   },
   environment: { producao: 'Production', homologacao: 'Test' },
   regime: { simples: 'Simples Nacional', normal: 'Regular regime' },
@@ -37,7 +39,13 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
     expiredOn: 'Expired on {date}',
   },
   detail: {
-    tabs: { data: 'Data', history: 'History' },
+    tabs: {
+      data: 'Data',
+      numbering: 'Environment and numbering',
+      registrations: 'Registrations and farms',
+      defaults: 'Defaults',
+      history: 'History',
+    },
     sections: {
       general: 'General data',
       environment: 'Environment and certificate',

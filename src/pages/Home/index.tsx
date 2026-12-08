@@ -40,6 +40,11 @@ import { useMenuModules } from "@/hooks/useMenuModules";
 // refatorar o resto da Home): resolve sozinho dado/permissão/modal/"visto".
 import { SystemUpdatePendingModal } from './SystemUpdatePendingModal';
 
+// Protótipo fiscal (07/12/2026; não portar): cartão "Configuração fiscal incompleta" — componente AUTOCONTIDO, só
+// ACRESCENTADO aqui e só com `FISCAL_PROTOTYPE` (resolve sozinho permissão, checklist e quando some).
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
+import { FiscalSetupHomeCard } from '@/pages/CadastrosBase/Emissores/prototype/implantacao/FiscalSetupHomeCard';
+
 // ─── Dado de EXEMPLO (ilustrativo) — painéis inferiores ──────────────────────
 // Nomes de fazenda, itens de "Últimos acessos"/"Favoritos" (labels tipo "Contas
 // a Pagar") são dado ilustrativo da Home, não texto de navegação/UI — ficam
@@ -140,6 +145,8 @@ export default function Home() {
           execução 031. Renderiza via Portal (Chakra Dialog); não afeta o
           layout do restante da Home. */}
       <SystemUpdatePendingModal />
+
+      {FISCAL_PROTOTYPE && <FiscalSetupHomeCard />}
 
       {/* Heading + busca decorativa */}
       <Flex direction="column" align="center" mb={10} pb={2} textAlign="center">

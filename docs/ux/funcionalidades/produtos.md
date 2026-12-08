@@ -1,7 +1,7 @@
 # Produtos (catálogo)
 
 Atualizado em 07/12/2026 · Status: feito (formulário em etapas, sem a flag) + protótipo (não portar: ficha com
-cabeçalho fixo e abas, lista com a completude, tipo e tributação padrão no Grupo de produto e os grupos-padrão, atrás
+cabeçalho com abas, lista com a completude, tipo e tributação padrão no Grupo de produto e os grupos-padrão, atrás
 de `FISCAL_PROTOTYPE`)
 
 Relacionados: [emissores.md](emissores.md) (onda F4, mesma entrega), [kit-fiscal.md](kit-fiscal.md) (peças C-02, C-03,
@@ -16,9 +16,12 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
 
 **Ficha do produto com abas (protótipo; decisões do dono de 07/12/2026)**
 
-- Uma ficha só para detalhe, edição e criação, com **cabeçalho fixo** (fica no topo ao rolar): código, descrição,
+- Uma ficha só para detalhe, edição e criação, com **cabeçalho com abas** ~~cabeçalho fixo (fica no topo ao rolar)~~
+  (substituída em 07/12/2026, decisão do dono: o cabeçalho fixo ficou ruim no produto; o cabeçalho rola com a página,
+  `RecordHeader` com `sticky` desligado por padrão): código, descrição,
   grupo, tipo de produto com a origem ("Do grupo" / "Do produto"), unidade de estoque, situação, completude para nota
-  ("Pronto para nota", "Faltam N informações", "Não sai com nota") e última alteração. Ações: no detalhe, Editar,
+  ("Pronto para nota", "Falta para emitir · N" ~~"Faltam N informações"~~ — substituída em 07/12/2026 pelos dois
+  estados da completude, ver [kit-fiscal.md](kit-fiscal.md) —, "Não sai com nota") e última alteração. Ações: no detalhe, Editar,
   Duplicar e Desativar (ou Ativar); na edição e na criação, Cancelar e Salvar.
 - Abas: **Geral · Unidades e embalagens · Estoque e rastreio · Fornecedores · Fiscal · Agronômico · Operações ·
   Histórico**. A aba Agronômico só aparece para produto de defensivo, semente ou fertilizante (pela categoria).
@@ -34,13 +37,13 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
   "Tributação do produto" abre recolhida (os valores vêm do grupo) e a reforma segue recolhida.
 - **Criar produto sem sair da tela (07/12/2026):** com a flag, o "Cadastrar produto" da nota de entrada e o
   `ProductFormModal` (criar produto na Solicitação, na Cotação, no Orçamento, no Contrato de venda, na Pastagem e na
-  NF-e) abrem a mesma ficha com cabeçalho fixo e abas num modal, num passo só (sem etapas e sem o painel de completar
+  NF-e) abrem a mesma ficha com cabeçalho e abas num modal, num passo só (sem etapas e sem o painel de completar
   depois). Na nota de entrada, o item sugere descrição, unidade, NCM e o vínculo com o fornecedor e o código dele
   (D-50). ~~Editar pelo `ProductFormModal` segue o formulário de produção.~~ Substituída em 07/12/2026 pela regra
   abaixo.
 - **Editar pelo modal também é a ficha (decisão do dono, 07/12/2026):** com a flag, editar o produto pelo
   `ProductFormModal` em qualquer tela (Solicitação, Cotação, Orçamento, Ordem de compra, NF-e, Contrato de venda,
-  Pastagem, Pesagem) abre a mesma ficha com cabeçalho fixo e abas, carregada pelo serviço da ficha; nenhum fluxo de
+  Pastagem, Pesagem) abre a mesma ficha com cabeçalho e abas, carregada pelo serviço da ficha; nenhum fluxo de
   produto com a flag usa o formulário em etapas. Mudar a classificação fiscal ou o grupo pelo modal pede motivo e
   vigência, como na página. Produto que não está no cadastro da ficha mostra "Produto não encontrado no cadastro de
   produtos." (ver "A fazer").
@@ -285,10 +288,10 @@ Tudo atrás de `FISCAL_PROTOTYPE`; sem a flag, as rotas abrem as telas de produ�
 | Tela | O que a pessoa vê |
 |---|---|
 | Lista (`/cadastros-base/produtos`) | A coluna "Unidade de estoque" entre o tipo e a nota fiscal; 38 produtos de fazenda |
-| Ficha (`/novo`, `/:uuid`, `/:uuid/detalhe`) | Cabeçalho fixo com o resumo e as ações; abas com contador de erros; Salvar abre a primeira aba com erro; a classificação mudada abre o `ChangeSaveDialog`; Duplicar abre `/novo?de=<uuid>` |
+| Ficha (`/novo`, `/:uuid`, `/:uuid/detalhe`) | Cabeçalho com o resumo e as ações (rola com a página); abas com contador de erros; Salvar abre a primeira aba com erro; a classificação mudada abre o `ChangeSaveDialog`; Duplicar abre `/novo?de=<uuid>` |
 | Grupo de produto (`/cadastros-base/produtos/grupos/:uuid`) | Seção "Tributação padrão" (seletor C-02 e a alíquota); salvar com produtos no grupo pede vigência e motivo e mostra "N produtos seguem a tributação do grupo" |
 
-- **Kit (portável):** `components/ui/RecordHeader.tsx` (cabeçalho fixo de ficha) e `components/ui/RecordTabList.tsx`
+- **Kit (portável):** `components/ui/RecordHeader.tsx` (cabeçalho de ficha, com as abas) e `components/ui/RecordTabList.tsx`
   (abas com contador de erros), com o teste `RecordHeader.test.tsx`; registrados em
   [componentes-ds.md](../componentes-ds.md). Usados também: `CompletenessIndicator`, `ValueOrigin`, `LastChange`,
   `StatusTag`, `RepeaterList`, `ToggleRow`, `FormSection`, `FiscalCodeSelect`, `ChangeSaveDialog`,
@@ -477,7 +480,7 @@ testes das abas por tipo.
 
 ## A fazer
 
-- [ ] **Front (protótipo):** conferir no navegador os passos A a G e I da ficha com abas e o cabeçalho fixo em 768 px.
+- [ ] **Front (protótipo):** conferir no navegador os passos A a G e I da ficha com abas e o cabeçalho em 768 px; lista vazia com o estado vazio guiado.
 - [x] **Front (protótipo):** editar produto pelo `ProductFormModal` com a flag usa a ficha em abas (feito em
   07/12/2026).
 - [ ] **Front (protótipo):** Solicitação, Cotação, Orçamento e Ordem de compra usam outro catálogo de produtos no
@@ -540,3 +543,4 @@ e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos
 | 07/12/2026 | (branch `produto-abas`) | Decisões do dono D-50, D-51 e D-52: ficha do produto com cabeçalho fixo e abas (substitui, com a flag, o formulário em 3 etapas e o detalhe longo), embalagens com GTIN, rastreio e mínimos por fazenda, fornecedores, dados agronômicos, tributação padrão no grupo, grupos-padrão e 38 produtos de fazenda; kit `RecordHeader` e `RecordTabList`; PG-5 substituída; premissas PR-1 a PR-11 |
 | 07/12/2026 | (branch `produto-abas`) | Pedido do dono "nem extenso nem em etapas": abas conforme o tipo de produto fiscal (`productRecordLayout`, premissa PR-12, PR-6 com a exceção do serviço), aba escondida não apaga nem bloqueia, aba Fiscal mais curta (tributação recolhida), miolo da ficha em `ProductRecordForm.tsx` e modal `ProductRecordModal` na nota de entrada e no `ProductFormModal` (criar, com a flag) |
 | 07/12/2026 | (branch `produto-abas`) | Decisões do dono: editar pelo `ProductFormModal` também é a ficha em abas (regra anterior riscada), `ProdutoFormPrototype.tsx` removido; imobilizado sem rastreio na entrada (PR-13, `effectiveTracking`); nenhuma aba vazia nos 38 produtos de exemplo (dados completados e teste) |
+| 07/12/2026 | (a commitar) | Decisão do dono: o cabeçalho da ficha não fica mais fixo ao rolar (regra riscada; `RecordHeader` com `sticky` desligado por padrão). Melhorias da análise do protótipo: lista vazia sem filtro com o estado vazio guiado (`GuidedEmptyState`, "Novo produto"; sem permissão, o motivo na dica); completude com o rótulo "Falta para emitir · N" (dois estados do kit); frase padrão do impacto e gravação sem "Vale a partir de" no diálogo (a classificação vale na hora) |

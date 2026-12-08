@@ -43,8 +43,8 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     noStock: 'Does not move stock.',
   },
   precedence:
-    "In this Operation, the CFOP comes from the Operation; taxation comes from the Operation's rule for the issuer's state and, when there is none, from the product.",
-  precedenceHint: "The exceptions registered in Tax Rules don't change the invoice's taxation.",
+    "In this Operation, the CFOP comes from the Operation; taxation comes from the tax exception covering the item, then from the Operation's rule for the issuer's state and, when there is none, from the product or its group.",
+  precedenceHint: "The most specific wins: tax exception, the Operation's rule for the state, product and product group.",
   unsupported: {
     title: 'Cerne does not issue this scenario yet',
     reasons: {

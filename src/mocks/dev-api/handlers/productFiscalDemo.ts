@@ -903,6 +903,9 @@ export interface DemoFiscalProduct {
   product_type: FiscalProductType | null;
   issues_invoice: boolean;
   fiscal: ProductFiscalClassification;
+  /** 07/12/2026: o grupo do produto (escopo da exceção por grupo) e o que o produto guarda de próprio (C-01). */
+  group_uuid?: string | null;
+  own_fiscal?: ProductFiscalClassification;
 }
 
 /** Onda F5: os produtos ativos, em ordem de descrição (nome = descrição do cadastro). */
@@ -918,6 +921,8 @@ export function demoFiscalProducts(): DemoFiscalProduct[] {
         product_type: effective.product_type,
         issues_invoice: p.data.fiscal.issues_invoice,
         fiscal: effective,
+        group_uuid: currentGroup(p).uuid,
+        own_fiscal: { ...p.data.fiscal },
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));

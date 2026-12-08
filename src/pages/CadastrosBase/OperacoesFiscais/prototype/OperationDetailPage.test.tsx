@@ -129,13 +129,23 @@ afterEach(() => {
 });
 
 describe('Detalhe da Operação (T-06)', () => {
-  it('abre em leitura com as seções na ordem, o CFOP com descrição e a frase da ordem', async () => {
+  it('abre em leitura com o cabeçalho e as abas na ordem (07/12/2026), o CFOP com descrição e a frase da ordem', async () => {
     renderPage();
     await screen.findByText('Identificação');
-    const titles = ['Identificação', 'CFOP do cenário', 'O que esta Operação faz', 'Produtos permitidos e compra', 'Tributação', 'Mensagens da nota', 'Onde é usada'];
-    const positions = titles.map((title) => document.body.innerHTML.indexOf(`>${title}<`));
-    expect(positions.every((p) => p >= 0)).toBe(true);
-    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    // Ficha no padrão do kit: cabeçalho com abas; as seções da ficha continuam todas na tela, cada uma na sua aba.
+    expect(screen.getByTestId('record-header')).toBeTruthy();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Dados',
+      'CFOP do cenário',
+      'Tributação',
+      'Mensagens da nota',
+      'Onde é usada',
+      'Histórico',
+    ]);
+    const titles = ['Identificação', 'O que esta Operação faz', 'Produtos permitidos e compra', 'CFOP do cenário', 'Tributação', 'Mensagens da nota', 'Onde é usada'];
+    titles.forEach((title) => expect(screen.getAllByText(title).length).toBeGreaterThan(0));
+    // Na Operação a completude é indicativa ("Recomendado"), nunca "Falta para emitir".
+    expect(screen.queryByText(/Falta para emitir/)).toBeNull();
     expect(screen.getByText('5101 — Venda de produção do estabelecimento')).toBeTruthy();
     expect(screen.getByText('Ao emitir, cria um título a receber.')).toBeTruthy();
     expect(screen.getByText(languagePtBr.BR.operationFiscal.precedence)).toBeTruthy();
@@ -160,8 +170,8 @@ describe('Detalhe da Operação (T-06)', () => {
   it('na edição, ligar a regra de GO nasce do padrão do Simples e salvar abre o diálogo com o impacto', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
-    // A tributação é seção avançada (C-14): recolhida até a pessoa abrir.
-    fireEvent.click(screen.getByRole('button', { name: /Tributação/ }));
+    // A tributação tem aba própria (07/12/2026) e já abre aberta.
+    fireEvent.click(screen.getByRole('tab', { name: /Tributação/ }));
     const toggle = (await screen.findByRole('checkbox', { name: 'Usar a regra da Operação em GO' })) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     fireEvent.click(toggle);

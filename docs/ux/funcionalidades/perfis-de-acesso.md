@@ -1,6 +1,6 @@
 # Perfis de acesso por função (Perfil de Usuário)
 
-Atualizado em 04/12/2026 · Status: protótipo (não portar)
+Atualizado em 07/12/2026 · Status: protótipo (não portar)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F10),
 [historico-de-alteracoes.md](historico-de-alteracoes.md), [kit-fiscal.md](kit-fiscal.md) (`ChangeSaveDialog` sem
@@ -37,6 +37,22 @@ leitura)
   chama "Emitir, corrigir e cancelar notas" e traz `nfe_edit`, que agora libera cancelar e carta de correção na NF-e
   autorizada (antes pediam `issue_edit`, só do Responsável fiscal; ver [nfe-emissao.md](nfe-emissao.md), PF6-1). O
   modelo Faturista já tinha `nfe_edit`: não ganhou permissão nova; a inutilização segue com `issue_edit`.
+- **07/12/2026 — "Alterar tributação na nota" é permissão própria (decisão do dono):** tarefa nova da área Fiscal,
+  nível operar, com a permissão `nfe_tax_edit`. Dos modelos Padrão Cerne, só o **Responsável fiscal** tem (o
+  Administrador tem todas as tarefas). O Faturista emite, corrige e cancela a nota, mas não ajusta a tributação de um
+  item. ~~Alterar a tributação na nota pedia `natop_edit`, a permissão de alterar Operações (PF6-2).~~ Substituída em
+  07/12/2026: quem ajusta um item não precisa poder alterar a Operação (o uso na tela da NF-e está em
+  [nfe-emissao.md](nfe-emissao.md)).
+- **07/12/2026 — Cancelar a devolução pede `nfe_edit` (decisão do dono):** a mesma do cancelamento da NF-e; vem na
+  tarefa "Emitir, corrigir e cancelar notas" (ver
+  [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md)).
+- **07/12/2026 — Ficha do perfil com cabeçalho e abas (decisão do dono):** o padrão da ficha do Produto. No
+  cabeçalho, o nome, a origem ("Padrão Cerne" ou "Perfil da empresa" e o modelo), quantas pessoas usam, quantas
+  tarefas estão marcadas e as ações (Comparar perfis, Criar cópia, Cancelar ou Voltar, Salvar ou Criar perfil). Abas
+  Tarefas · Pessoas · Histórico: Pessoas só aparece quando alguém usa o perfil e Histórico só nos perfis da empresa
+  (o modelo Padrão Cerne não é alterado, não tem o que mostrar). A recusa ao salvar aparece na aba Tarefas, que mostra
+  o contador de erros. ~~As abas usavam `QueueTabs` (peça de fila) e as ações ficavam no rodapé.~~ Substituída em
+  07/12/2026.
 
 ### Premissas (revisáveis; quem decide entre parênteses)
 
@@ -49,6 +65,11 @@ leitura)
 - **PF10-10 (produto):** a permissão do histórico (`recent-activities_view`, PF10-1) vem com a tarefa "Consultar
   notas, Operações, regras fiscais e o histórico" (Fiscal, ver) e não com "ver" da Administração; assim nenhum modelo
   nasce com tarefa "Em parte".
+- **PF10-11 (produto e backend, 07/12/2026):** a permissão `nfe_tax_edit` entrou em `permissionsCatalog.json` (lista
+  de nomes que o front conhece) para a tarefa existir; a API ainda não tem essa permissão. Sem `FISCAL_PROTOTYPE`
+  nenhuma tela a consulta.
+- **PF10-12 (produto, 07/12/2026):** o cabeçalho da ficha não mostra "Última alteração": o simulador não devolve a
+  data e o autor da última gravação do perfil (estão só na aba Histórico).
 
 ## O que mudou
 
@@ -57,6 +78,11 @@ leitura)
 - **Lista** (`ProfilesListPage.tsx`): `PageHeader` com a contagem; `ListToolbar` (busca, "Comparar perfis" e "Novo
   perfil"); `SimpleTable` com nome, origem (Padrão Cerne, o modelo da cópia ou personalizado), pessoas e o resumo.
   "Novo perfil" abre a escolha do modelo (`CustomDialog` + `ChoiceCardGroup`).
+- **Detalhe, 07/12/2026** (`ProfileDetailPage.tsx`): `FormContainer fullBleed` com rolagem própria, `Tabs.Root` com
+  `RecordHeader` (nome, `StatusTag` da origem, modelo, pessoas, tarefas marcadas e as ações) e `RecordTabList` (abas
+  com contador de erros) do kit, no lugar do `QueueTabs` e do rodapé. A recusa ao salvar vira `BlockNotice` na aba
+  Tarefas. O aviso "Modelo Padrão Cerne: para ajustar, crie uma cópia" saiu: a etiqueta "Padrão Cerne" e a ação
+  "Criar cópia" ficam no cabeçalho.
 - **Detalhe** (`ProfileDetailPage.tsx`; `/cadastros-base/perfil/novo?modelo=…` ou `?copia=…` e `/:id`): abas Tarefas,
   Pessoas e Histórico. Tarefas por área com o nível ao lado; "Resumo do perfil" (`SummaryPanel`); "Modo avançado"
   (`ToggleRow` + `PermissionTreeSelector`). Modelo Padrão Cerne em leitura, com "Criar cópia". Salvar abre o
@@ -74,6 +100,8 @@ leitura)
 - `src/utils/profileTasks.ts` (novo, com teste): `PROFILE_TASKS`, `taskPermissions`, `setTask`, `taskState`,
   `templatePermissions` (os 9 modelos), `profileSummary`, `compareProfiles`, `grantMissing`, `isAdminProfile`,
   `leavesNoAdmin`.
+- 07/12/2026: tarefa `fiscal.tax_adjust` (recurso `nfe_tax`, ação `edit` → `nfe_tax_edit`) em `PROFILE_TASKS` e no
+  modelo `responsavel_fiscal`; `src/config/v2/permissionsCatalog.json` ganhou `nfe_tax_edit` (PF10-11).
 
 ### Dados e logins de demonstração (não portar)
 
@@ -86,6 +114,9 @@ leitura)
   o teste confere que o Faturista e o Contador do login têm o que os modelos têm. A Responsável fiscal entra com o
   uuid de quem grava nos dados de demonstração (`demo-user-fiscal`), para a segunda checagem reconhecer a própria
   mudança. `demoTenant.ts` ganhou `currentDemoActor` (uuid e permissões de quem está logado).
+- 07/12/2026: `dev-demo-profiles.ts` tira `nfe_tax_edit` do login do Faturista (ele recebe tudo que começa com
+  `nfe_`); Responsável fiscal, gestora da plataforma e implantação seguem com o catálogo inteiro; Gerente e Contador
+  não têm (modelo e só leitura).
 
 ### Textos
 
@@ -93,6 +124,9 @@ leitura)
 - 04/12/2026 (presunção 14): a tarefa `fiscal.issue` passa a "Emitir, corrigir e cancelar notas" ("Issue, fix and
   cancel invoices"; "Emitir, corregir y cancelar facturas"); comentário em `src/utils/profileTasks.ts`; o teste
   `profileTasks.test.ts` confere que o Faturista tem `nfe_edit` e não tem `issue_edit`.
+- 07/12/2026: tarefa `fiscal.tax_adjust` = "Alterar tributação na nota" ("Change taxation on the invoice"; "Cambiar
+  la tributación en la factura") nos 3 idiomas e no tipo `GovernanceTaskKey`. Os rótulos do contador de erros das
+  abas são os do kit (`fiscalKit.record`).
 
 ## Como validar
 
@@ -116,11 +150,25 @@ leitura)
    avançado e "Em parte"), 4 (comparar) e 6 (recusa para a Gerente, com as tarefas que ela não tem). Em 04/12/2026
    (presunção 14), `profileTasks.test.ts`, `rolesDemo.test.ts` e `dev-demo-profiles.test.ts` passam; o novo rótulo do
    passo 2 não foi conferido no navegador.
+10. (07/12/2026) Abrir **Responsável fiscal**: o cabeçalho (que rola com a página) vem com "Padrão Cerne", o modelo, as
+    pessoas e as tarefas marcadas; "Pode" inclui "Alterar tributação na nota". Abrir **Faturista**: a tarefa aparece
+    em "Não pode"; abas Tarefas e Pessoas (sem Histórico, por ser modelo). Abrir **Faturista da Boa Vista**: abas
+    Tarefas, Pessoas e Histórico, todas com conteúdo. "Comparar perfis" Faturista × Responsável fiscal passa a mostrar
+    também "Alterar tributação na nota" Não × Sim.
+11. (07/12/2026) Num perfil da empresa, apagar o nome e Salvar: a aba Tarefas mostra "1" e o aviso com o motivo.
+12. (07/12/2026) Testes: os três do passo 8 (tarefa própria, só Responsável fiscal e Administrador; Faturista do login
+    sem `nfe_tax_edit`; catálogo do simulador com a permissão). `tsc` e testes rodados pela sessão que integra as
+    mudanças do dia; os passos 10 e 11 não foram conferidos no navegador.
 
 ## A fazer
 
 - [x] **Front (protótipo, onda F10, 03/12/2026):** modelos, tarefas por área com nível, resumo, comparar, modo
       avançado, último administrador e conceder só o que tem, modo leitura.
+- [x] **Front (protótipo, 07/12/2026):** ficha com cabeçalho e abas; tarefa e permissão "Alterar tributação na
+      nota".
+- [ ] **Front (navegador):** conferir os passos 10 e 11.
+- [ ] **Backend:** permissão `nfe_tax_edit` ("Alterar tributação na nota"), só no perfil-modelo Responsável fiscal
+      (PF10-11); data e autor da última alteração do perfil, para o cabeçalho (PF10-12).
 - [ ] **Produto (UT-05):** a correspondência tarefa → permissões de verdade (PF10-6).
 - [ ] **Backend:** perfis-modelo "Padrão Cerne" (o cliente copia), tarefas por área, histórico do perfil e da troca de
       perfil da pessoa; manter as travas de conceder e do último administrador.
@@ -137,6 +185,11 @@ leitura)
 1. **Produto:** PF10-6 a PF10-8 e PF10-10 (acima).
 2. **Produto:** "Ação esperada sem permissão aparece desabilitada com explicação" (regra 7): o protótipo esconde as
    ações de gravação de quem só consulta; confirmar onde mostrar desabilitado com "Peça ao responsável fiscal".
+3. **Produto (Q-29, análise de 07/12/2026, item 20):** fechar o mapa tarefa → permissão antes do porte (é
+   pré-requisito dele); inclui PF10-6, PF10-11 e as permissões próprias que faltam (devolver e trocar parceiro, PF8-1
+   e PF8-2). Não implementado.
+4. **Produto (D-08 e D-01, análise de 07/12/2026, item 20):** a recomendação é manter a D-08 opcional (alternativa a)
+   e cortar a D-01 nesta fase (alternativa c); sem decisão do dono, nada mudou no protótipo.
 
 ## Registro de edições
 
@@ -145,3 +198,4 @@ leitura)
 | 03/12/2026 | (commit da onda F10 fiscal) | Doc criado: perfis de acesso por função (T-19, ESP-05) com os 9 modelos, tarefas por área com nível, resumo, comparar, modo avançado, último administrador e conceder só o que tem; logins com as permissões do modelo e a Gerente nova; premissas PF10-6 a PF10-8 e PF10-10 |
 | 03/12/2026 | (commit da rodada final fiscal) | "Comparar perfis" com larguras mínimas que cabem na gaveta de 640 px (`ProfileCompareDialog.tsx`; antes a coluna do segundo perfil ficava cortada atrás da rolagem); passos 3, 4 e 6 conferidos no navegador; dois itens novos em "A fazer" |
 | 04/12/2026 | (commit das presunções) | Presunção 14: a tarefa "Emitir, corrigir e cancelar notas" (antes "Emitir e corrigir notas") com `nfe_edit` libera cancelar e carta de correção para o Faturista; inutilização segue com `issue_edit`; passo 2 |
+| 07/12/2026 | (a commitar) | Decisões do dono de 07/12/2026: tarefa e permissão própria "Alterar tributação na nota" (`fiscal.tax_adjust`, `nfe_tax_edit`; só Responsável fiscal entre os modelos; substitui o `natop_edit` da PF6-2); cancelar a devolução com `nfe_edit`; ficha do perfil com `RecordHeader` + `RecordTabList` no lugar do `QueueTabs` e do rodapé, só com abas que têm conteúdo; premissas PF10-11 e PF10-12; pendências Q-29, D-08 e D-01; passos 10 a 12 |

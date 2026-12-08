@@ -27,6 +27,10 @@ export interface ModuleFiscalReturn {
     transport: string;
     returns: string;
   };
+  /** Abas da ficha (`RecordTabList`; 07/12/2026). */
+  tabs: { items: string; invoice: string; returns: string; source: string };
+  /** Resumo do cabeçalho fixo (`RecordHeader`; 07/12/2026). */
+  header: { returnTotal: string; lastReturn: string; sourceStates: { active: string; cancelled: string; notLaunched: string } };
   fields: {
     document: string;
     supplier: string;
@@ -113,5 +117,7 @@ export interface ModuleFiscalReturn {
   errors: {
     notFound: string;
     notAuthorized: string;
+    /** Sem `nfe_edit` (07/12/2026): a mesma permissão do cancelamento da NF-e. */
+    cancelPermission: string;
   };
 }

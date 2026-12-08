@@ -16,7 +16,7 @@
 //     numeração" com este emissor (`IssuerNumberingVoids`; ESP-17, regra 4).
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { Box, Flex, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,9 +29,12 @@ import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
 import { Badge } from '@/components/ui/Badge';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
+import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
 import { EnvironmentBanner } from '@/components/ui/EnvironmentBanner';
 import type { ImpactItem } from '@/components/ui/ImpactPanel';
 import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
+import { RecordHeader } from '@/components/ui/RecordHeader';
+import { type RecordTab, RecordTabList } from '@/components/ui/RecordTabList';
 import { SimpleTable } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
@@ -57,12 +60,31 @@ import {
 } from '@/pages/Fiscal/prototype/issuerService';
 import { IssuerNumberingVoids } from '@/pages/Fiscal/NfeEmitidas/prototype/IssuerNumberingVoids';
 import { RecordHistory } from '@/pages/Fiscal/prototype/RecordHistory';
+import { HeaderStat, RecordLastChange, useTabErrorLabel } from '@/pages/Fiscal/prototype/recordSheet';
+
+import type { ModuleFiscalIssuers } from '@/@types/language/module-fiscal-issuers';
 
 import { IssuerActivationPanel } from './IssuerActivationPanel';
-import { IssuerEditFields } from './IssuerEditFields';
+import { IssuerEditFields, type IssuerPart } from './IssuerEditFields';
 import { CertificateBadge, EnvironmentBadge, ymdToBr } from './issuerView';
 
-type Tab = 'data' | 'history';
+type Tab = IssuerPart | 'history';
+
+/**
+ * O que falta para o emissor emitir nota (completude do cabeçalho, "Falta para emitir"): regime, inscrição estadual,
+ * certificado e uma série padrão ativa. Rótulos dos próprios campos da ficha.
+ */
+function issuerMissing(issuer: IssuerDetailView, text: ModuleFiscalIssuers): string[] {
+  if (!issuer.issues_invoice) return [];
+  const F = text.detail.fields;
+  const S = text.detail.sections;
+  return [
+    !issuer.regime ? F.regime : '',
+    !issuer.state_registrations.some((n) => n.trim()) ? S.registrations : '',
+    !issuer.certificate ? F.certificate : '',
+    !issuer.series.some((s) => s.is_active && s.is_default) ? S.series : '',
+  ].filter(Boolean);
+}
 
 const NO_ERRORS: IssuerFormErrors = { registrations: {}, series: {} };
 
@@ -96,6 +118,8 @@ export default function EmissorDetail() {
   const S = text.detail.sections;
   const F = text.detail.fields;
   const H = text.detail.hints;
+  const kit = languageGB.fiscalKit;
+  const tabErrorLabel = useTabErrorLabel();
 
   const canEdit = can('issue_edit');
   const section = searchParams.get('secao');
@@ -130,6 +154,8 @@ export default function EmissorDetail() {
   // "Parametrizações do sistema" e outros atalhos abrem direto numa seção.
   useEffect(() => {
     if (!section || !detail) return;
+    // O ICMS desonerado fica na aba Padrões.
+    if (section === 'icms-desonerado') setTab('defaults');
     const timer = window.setTimeout(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
     return () => window.clearTimeout(timer);
   }, [section, detail]);
@@ -162,6 +188,10 @@ export default function EmissorDetail() {
     const found = issuerFormErrors(draft, detail.series, formTexts);
     if (hasIssuerFormErrors(found)) {
       setErrors(found);
+      // Abre a primeira aba com erro.
+      if (found.name || found.document || found.regime || found.capture_time) setTab('data');
+      else if (found.series_list || Object.keys(found.series).length) setTab('numbering');
+      else setTab('registrations');
       toaster.error({ title: text.save.title, description: text.errors.fixBefore });
       return;
     }
@@ -276,13 +306,26 @@ export default function EmissorDetail() {
       ]
     : [];
 
-  const dataView = detail && (
+  const readViews: Record<IssuerPart, ReactNode> | null = detail
+    ? {
+        data: (
     <Stack gap={6}>
-      {environmentSection}
       <FormSection title={S.general}>
         <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={generalItems} />
       </FormSection>
 
+      <FormSection title={S.accountant} hint={H.accountant}>
+        <Text fontSize="md">{accountant ? `${accountant.name} · ${accountant.email}` : text.detail.none}</Text>
+      </FormSection>
+
+      <FormSection title={S.capture} hint={H.captureTime}>
+        <DetailGrid items={[{ label: F.captureTime, value: detail.capture_time }]} />
+      </FormSection>
+    </Stack>
+        ),
+        numbering: (
+    <Stack gap={6}>
+      {environmentSection}
       {detail.issues_invoice && (
         <FormSection title={S.series} hint={H.series}>
           <Stack gap={4}>
@@ -309,7 +352,10 @@ export default function EmissorDetail() {
           </Stack>
         </FormSection>
       )}
-
+    </Stack>
+        ),
+        registrations: (
+    <Stack gap={6}>
       <FormSection title={S.registrations} hint={H.registrations}>
         <Text fontSize="md">{detail.state_registrations.join(', ') || text.detail.none}</Text>
       </FormSection>
@@ -317,15 +363,10 @@ export default function EmissorDetail() {
       <FormSection title={S.farms} hint={H.farms}>
         <Text fontSize="md">{names(detail.farm_uuids, options?.farms, text.detail.noFarms)}</Text>
       </FormSection>
-
-      <FormSection title={S.accountant} hint={H.accountant}>
-        <Text fontSize="md">{accountant ? `${accountant.name} · ${accountant.email}` : text.detail.none}</Text>
-      </FormSection>
-
-      <FormSection title={S.capture} hint={H.captureTime}>
-        <DetailGrid items={[{ label: F.captureTime, value: detail.capture_time }]} />
-      </FormSection>
-
+    </Stack>
+        ),
+        defaults: (
+    <Stack gap={6}>
       {detail.issues_invoice && (
         <FormSection title={S.icmsRelief}>
           <Stack gap={2} id="icms-desonerado">
@@ -358,68 +399,117 @@ export default function EmissorDetail() {
         </FormSection>
       )}
     </Stack>
-  );
+        ),
+      }
+    : null;
 
-  const editView = detail && draft && (
-    <Stack gap={6}>
-      {environmentSection}
-      <IssuerEditFields draft={draft} onChange={patch} onRegimeChange={changeRegime} errors={errors} options={options} />
-    </Stack>
-  );
+  const editView = (part: IssuerPart) =>
+    detail &&
+    draft && (
+      <Stack gap={6}>
+        {part === 'numbering' && environmentSection}
+        <IssuerEditFields part={part} draft={draft} onChange={patch} onRegimeChange={changeRegime} errors={errors} options={options} />
+      </Stack>
+    );
 
-  const headerActions = detail && (
-    <Flex align="center" gap={3}>
-      {detail.issues_invoice && <EnvironmentBadge environment={detail.environment} />}
-      <StatusTag
-        size="sm"
-        label={!detail.is_enabled ? text.status.inactive : detail.issues_invoice ? text.status.active : text.status.notIssuing}
-        color={!detail.is_enabled ? 'semanticNeutral.400' : detail.issues_invoice ? 'green.600' : 'semanticNeutral.500'}
-      />
-      {mode === 'view' && canEdit && <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />}
-    </Flex>
-  );
+  // ---- cabeçalho com abas (padrão de ficha do kit, 07/12/2026) ----
+  // Abas que não se aplicam ficam escondidas: quem não emite nota não tem numeração nem padrões de emissão.
+  const issues = editing ? !!draft?.issues_invoice : !!detail?.issues_invoice;
+  const errorCount: Record<IssuerPart, number> = {
+    data: [errors.name, errors.document, errors.regime, errors.capture_time].filter(Boolean).length,
+    numbering: (errors.series_list ? 1 : 0) + Object.keys(errors.series).length,
+    registrations: (errors.registrations_list ? 1 : 0) + Object.keys(errors.registrations).length,
+    defaults: 0,
+  };
+  const parts: IssuerPart[] = issues ? ['data', 'numbering', 'registrations', 'defaults'] : ['data', 'registrations'];
+  const tabs: RecordTab[] = [
+    ...parts.map((part) => ({ value: part, label: text.detail.tabs[part], errorCount: editing ? errorCount[part] : 0 })),
+    { value: 'history', label: text.detail.tabs.history },
+  ];
+  const activeTab: Tab = tab === 'history' || parts.includes(tab) ? tab : 'data';
+  const missing = detail ? issuerMissing(detail, text) : [];
 
-  return (
-    <FormContainer
-      title={detail ? detail.trade_name || detail.name : text.list.pageTitle}
-      subtitle={detail?.document}
-      headerActions={headerActions}
-      footer={
+  const header = detail && (
+    <RecordHeader
+      eyebrow={detail.document}
+      title={(draft?.trade_name || draft?.name || detail.trade_name || detail.name).trim()}
+      status={
+        <StatusTag
+          size="sm"
+          label={!detail.is_enabled ? text.status.inactive : detail.issues_invoice ? text.status.active : text.status.notIssuing}
+          color={!detail.is_enabled ? 'semanticNeutral.400' : detail.issues_invoice ? 'green.600' : 'semanticNeutral.500'}
+        />
+      }
+      items={[
+        { key: 'city', label: F.city, value: detail.city ? `${detail.city} — ${detail.uf ?? ''}` : (detail.uf ?? text.detail.none) },
+        ...(detail.issues_invoice
+          ? [
+              { key: 'regime', label: F.regime, value: detail.regime ? text.regime[detail.regime] : text.detail.none },
+              { key: 'environment', label: F.environment, value: <EnvironmentBadge environment={detail.environment} /> },
+              { key: 'certificate', label: F.certificateValidity, value: <CertificateBadge validUntil={detail.certificate?.valid_until} /> },
+            ]
+          : []),
+      ]}
+      aside={
+        <>
+          {detail.issues_invoice && (
+            <HeaderStat label={kit.record.completeness}>
+              <CompletenessIndicator missing={missing} />
+            </HeaderStat>
+          )}
+          <RecordLastChange area="issuer" recordUuid={detail.uuid} />
+        </>
+      }
+      actions={
         editing ? (
-          <Flex gap={3}>
+          <>
             <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} />
             <Button title={text.actions.save} type="button" onClick={startSave} />
-          </Flex>
+          </>
         ) : (
-          <Button title={text.actions.back} variant="secondary" type="button" onClick={() => navigate(ISSUERS_ROUTE)} />
+          <>
+            <Button title={text.actions.back} variant="secondary" type="button" onClick={() => navigate(ISSUERS_ROUTE)} />
+            {canEdit && <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />}
+          </>
         )
       }
     >
-      {detailQuery.isLoading && (
-        <Flex justify="center" py={16}>
-          <Spinner />
-        </Flex>
-      )}
-      {detailQuery.isError && <QueryErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />}
-      {detail && (
-        <>
-          <EnvironmentBanner environment={detail.issues_invoice ? detail.environment : null} />
-          <Tabs.Root value={tab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
-            <Tabs.List>
-              <Tabs.Trigger value="data">{text.detail.tabs.data}</Tabs.Trigger>
-              <Tabs.Trigger value="history">{text.detail.tabs.history}</Tabs.Trigger>
-            </Tabs.List>
-            <Tabs.Content value="data">
-              <Box pt={4}>{editing ? editView : dataView}</Box>
-            </Tabs.Content>
+      <RecordTabList tabs={tabs} errorLabel={tabErrorLabel} />
+    </RecordHeader>
+  );
+
+  return (
+    <FormContainer title={text.list.pageTitle} fullBleed>
+      <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="issuer-record">
+        {detailQuery.isLoading && (
+          <Flex justify="center" py={16}>
+            <Spinner />
+          </Flex>
+        )}
+        {detailQuery.isError && (
+          <Box pt={4}>
+            <QueryErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />
+          </Box>
+        )}
+        {detail && (
+          <Tabs.Root value={activeTab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
+            {header}
+            <Box pt={4}>
+              <EnvironmentBanner environment={detail.issues_invoice ? detail.environment : null} />
+            </Box>
+            {parts.map((part) => (
+              <Tabs.Content key={part} value={part}>
+                <Box pt={4}>{editing ? editView(part) : readViews?.[part]}</Box>
+              </Tabs.Content>
+            ))}
             <Tabs.Content value="history">
               <Box pt={4}>
                 <RecordHistory area="issuer" recordUuid={detail.uuid} fieldLabels={text.historyFields} />
               </Box>
             </Tabs.Content>
           </Tabs.Root>
-        </>
-      )}
+        )}
+      </Box>
 
       {detail && (
         <ProportionalConfirmDialog

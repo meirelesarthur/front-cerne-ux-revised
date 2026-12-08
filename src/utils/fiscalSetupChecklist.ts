@@ -77,17 +77,24 @@ export interface SetupIssuerInput {
   issues_invoice: boolean | null;
   regime: SetupRegime | null;
   uf: string | null;
+  /**
+   * A fazenda do emissor (07/12/2026, decisão do dono): no produtor a inscrição estadual é da propriedade, então quem
+   * emite escolhe a fazenda junto com a inscrição. `null` = não escolheu (recusa); ausente = quem chama não pede.
+   */
+  farm_uuid?: string | null;
   state_registration: string;
 }
 
 export type SetupIssuerField =
-  'name' | 'document' | 'issues_invoice' | 'regime' | 'uf' | 'state_registration';
+  'name' | 'document' | 'issues_invoice' | 'regime' | 'uf' | 'farm_uuid' | 'state_registration';
 
 export interface SetupIssuerTexts {
   name: string;
   issues_invoice: string;
   regime: string;
   uf: string;
+  /** "Escolha a fazenda." (ausente = usa a frase da UF). */
+  farm?: string;
   document: DocumentNumberTexts;
 }
 
@@ -106,6 +113,7 @@ export function setupIssuerErrors(
   if (input.issues_invoice === true) {
     if (!input.regime) errors.regime = texts.regime;
     if (!input.uf) errors.uf = texts.uf;
+    if (input.farm_uuid !== undefined && !input.farm_uuid) errors.farm_uuid = texts.farm ?? texts.uf;
     const registrations = stateRegistrationProblems([input.state_registration ?? ''], true);
     if (registrations.list)
       errors.state_registration = stateRegistrationMessage('required', texts.document);
@@ -121,6 +129,7 @@ const FIELD_ORDER: SetupIssuerField[] = [
   'issues_invoice',
   'regime',
   'uf',
+  'farm_uuid',
   'state_registration',
 ];
 
@@ -522,4 +531,14 @@ export function notApplicableMessage(
   texts: NotApplicableTexts
 ): string {
   return texts[problem];
+}
+
+/**
+ * Cartão "Configuração fiscal incompleta" do Início (ESP-14, regra 11; decisão do dono de 07/12/2026): aparece
+ * enquanto falta item que se aplica no checklist e diz quantos faltam. Checklist completo, ou sem item que se aplica
+ * (quem não emite nota), não mostra o cartão.
+ */
+export function setupHomeCard(result: Pick<ChecklistResult, 'done' | 'applicable' | 'complete'>): { show: boolean; missing: number } {
+  const missing = Math.max(0, result.applicable - result.done);
+  return { show: !result.complete && missing > 0, missing };
 }

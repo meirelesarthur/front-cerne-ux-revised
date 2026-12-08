@@ -78,6 +78,12 @@ const READ_SUFFIXES = ['_view', '_report', '_danfe', '_xml', '_export', '_get'];
 /** Documentos fiscais que o Faturista opera (emitir, manifestar, lançar). */
 const DOCUMENT_PREFIXES = ['nfe_', 'nfse_', 'cte_', 'mdfe_', 'dfe_', 'invoices_', 'invoicedocument_'];
 
+/**
+ * 07/12/2026 (decisão do dono): "Alterar tributação na nota" (`nfe_tax_edit`) é permissão própria, só do Responsável
+ * fiscal; o Faturista opera a nota sem ela, apesar do prefixo `nfe_`.
+ */
+const FISCAL_ONLY = ['nfe_tax_edit'];
+
 const isRead = (permission: string) => READ_SUFFIXES.some((suffix) => permission.endsWith(suffix));
 
 /** As permissões do perfil a partir do catálogo inteiro. */
@@ -85,5 +91,7 @@ export function permissionsForProfile(key: DemoProfileKey, catalog: readonly str
   if (key === 'responsavel_fiscal' || key === 'gestor_plataforma' || key === 'implantacao') return [...catalog];
   if (key === 'gerente') return templatePermissions('gerente', catalog);
   if (key === 'contador') return catalog.filter(isRead);
-  return catalog.filter((p) => isRead(p) || DOCUMENT_PREFIXES.some((prefix) => p.startsWith(prefix)));
+  return catalog.filter(
+    (p) => !FISCAL_ONLY.includes(p) && (isRead(p) || DOCUMENT_PREFIXES.some((prefix) => p.startsWith(prefix)))
+  );
 }
