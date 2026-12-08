@@ -1262,7 +1262,7 @@ export function Configurator({
 
   // ---- Resumo escuro ----
   const summary = (
-    <SummaryPanel title={text.summary.title} icon="receipt">
+    <SummaryPanel title={text.summary.title} icon="receipt" hideHeader={!!onboarding}>
       <SummaryGroup title={text.summary.plan}>
         <SummaryRow label={text.summary.size} value={sizeShort} />
         <SummaryRow label={text.summary.plan} value={selection.plan} />
@@ -1444,7 +1444,7 @@ export function Configurator({
         minH={0}
       >
         <Flex direction="column" minW={0} minH={0} h="full">
-          {view === 'simulate' && (
+          {view === 'simulate' && !onboarding && (
             // faixa dos passos: mesma altura do título do resumo e ocupando toda a largura da área branca
             <Flex
               align="center"
@@ -1473,6 +1473,21 @@ export function Configurator({
             </Flex>
           )}
           <Box flex="1" minH={0} px={{ base: 4, md: 7 }} py={5} overflowY="auto">
+            {/* Criar conta (08/12/2026): as etapas do cadastro já estão no topo da página; aqui as duas sub-etapas do
+                plano viram um seletor compacto dentro do conteúdo, no lugar da faixa de 72px. */}
+            {onboarding && view === 'simulate' && !result && (
+              <Flex mb={4} data-testid="config-substeps">
+                <SegmentedControl<StepKey>
+                  value={step}
+                  onChange={setStep}
+                  ariaLabel={text.steps.label}
+                  options={[
+                    { key: 'plan', label: `1. ${text.steps.plan}` },
+                    { key: 'modules', label: `2. ${text.steps.modules}` },
+                  ]}
+                />
+              </Flex>
+            )}
             {leftContent}
           </Box>
         </Flex>

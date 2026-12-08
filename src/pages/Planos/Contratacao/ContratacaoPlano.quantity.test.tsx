@@ -214,7 +214,7 @@ afterEach(() => {
 describe('Contratação por quantidade — ramo quantity', () => {
   it('pecuária: só o seletor de cabeças, sem régua de tamanhos; adicional, preço do bloco e total do catálogo', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
 
     // abre no incluído do Pro (500 cab), adicional nenhum; depois a pessoa escolhe 1.200
     expect(field(CAB)!.value).toBe('500');
@@ -244,7 +244,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('− / + andam de 100 em 100 (o bloco do catálogo) e não passam do incluído', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '1200' } });
     fireEvent.click(screen.getByRole('button', { name: 'Mais um bloco' }));
     expect(screen.getByText('Total contratado: 1.300 cab')).toBeTruthy();
@@ -261,7 +261,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('o campo Plano fala em quantidade e a agricultura abre no incluído (200 ha)', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     expect(screen.getByText(/Preço conforme a quantidade escolhida acima/)).toBeTruthy();
     expect(document.body.textContent ?? '').not.toMatch(/faixa/i);
     fireEvent.click(screen.getByRole('tab', { name: 'Agricultura' }));
@@ -270,7 +270,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('agricultura: só o seletor de hectares', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.click(screen.getByRole('tab', { name: 'Agricultura' }));
 
     expect(field(HA)).not.toBeNull();
@@ -280,7 +280,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('mista: os dois seletores; desconto da mista do catálogo (Deluxe 1.250 cab + 900 ha)', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.click(screen.getByRole('radio', { name: /Deluxe/ }));
     fireEvent.click(screen.getByRole('tab', { name: 'Agricultura + pecuária' }));
     fireEvent.change(field(CAB)!, { target: { value: '1250' } });
@@ -302,7 +302,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('sem teto: 50.000 cab não manda ao comercial nem vira "a partir de"', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '50000' } });
     expect(field(CAB)!.value).toBe('50000');
     expect(screen.queryByText(/fale com o comercial/)).toBeNull();
@@ -316,7 +316,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('cartões de plano sem ajuste: cada um mostra o PRÓPRIO preço base e clicar em outro plano não muda os demais', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     const card = (name: RegExp) => screen.getByRole('radio', { name }).textContent ?? '';
 
     expect(card(/Pro/)).toContain('R$ 189');
@@ -338,7 +338,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('cartões de plano depois de ajustar a quantidade: os três mostram o preço para aquela quantidade', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     const card = (name: RegExp) => screen.getByRole('radio', { name }).textContent ?? '';
 
     fireEvent.click(screen.getByRole('radio', { name: /Deluxe/ }));
@@ -358,7 +358,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('cartões de plano: ajustar só os acessos também passa à comparação', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     const card = (name: RegExp) => screen.getByRole('radio', { name }).textContent ?? '';
     fireEvent.click(screen.getByRole('radio', { name: /Deluxe/ }));
     await waitFor(() => expect(field(ACESSOS)!.value).toBe('10'));
@@ -370,7 +370,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('cartões de plano na mista: sem ajuste cada um no preço base; ajustou cab ou ha, compara', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     const card = (name: RegExp) => screen.getByRole('radio', { name }).textContent ?? '';
     fireEvent.click(screen.getByRole('radio', { name: /Deluxe/ }));
     fireEvent.click(screen.getByRole('tab', { name: 'Agricultura + pecuária' }));
@@ -391,7 +391,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('trocar de plano sobe o valor ao incluído do novo plano (Enterprise inclui 2.000 cab)', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     expect(field(CAB)!.value).toBe('500');
     fireEvent.click(screen.getByRole('radio', { name: /Enterprise/ }));
     await waitFor(() => expect(field(CAB)!.value).toBe('2000'));
@@ -402,7 +402,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('trocar de plano sem ajustar acompanha o incluído: Enterprise → Deluxe → Pro (cab 2000→1000→500, acessos 20→10→5)', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.click(screen.getByRole('radio', { name: /Enterprise/ }));
     await waitFor(() => expect(field(CAB)!.value).toBe('2000'));
     expect(field(ACESSOS)!.value).toBe('20');
@@ -416,7 +416,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('valor ajustado pela pessoa é mantido na troca de plano', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.click(screen.getByRole('radio', { name: /Enterprise/ }));
     await waitFor(() => expect(field(CAB)!.value).toBe('2000'));
     fireEvent.change(field(CAB)!, { target: { value: '3500' } });
@@ -429,7 +429,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('ajustado abaixo do incluído do novo plano sobe para o incluído', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '700' } });
     fireEvent.change(field(ACESSOS)!, { target: { value: '7' } });
     fireEvent.click(screen.getByRole('radio', { name: /Enterprise/ }));
@@ -439,7 +439,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
 
   it('digitar abaixo do incluído não é aplicado enquanto digita: ao sair sobe ao mínimo (K-07)', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '1200' } });
     fireEvent.change(field(CAB)!, { target: { value: '' } });
     expect(field(CAB)!.value).toBe('');
@@ -454,7 +454,7 @@ describe('Contratação por quantidade — ramo quantity', () => {
     mocks.create.mockImplementation(async (body: SubscriptionRequestBody) => createdResponse(body));
     renderPage();
 
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '1200' } });
     fireEvent.click(await screen.findByRole('button', { name: 'Solicitar contratação' }));
     await waitFor(() => expect(mocks.quote).toHaveBeenCalledTimes(1));
@@ -525,7 +525,7 @@ describe('K-02 — o configurador abre com o pedido salvo', () => {
     const onContinue = vi.fn();
     const order = savedOrder({});
     renderPage({ continueLabel: 'Continuar', onContinue, initialOrder: order });
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
 
     expect(selectedPlan()).toContain('Deluxe');
     expect(field(HA)!.value).toBe('800');
@@ -547,7 +547,8 @@ describe('K-02 — o configurador abre com o pedido salvo', () => {
     expect(out.chargeNow).toBeGreaterThan(0);
 
     // o módulo avulso continua marcado na etapa Módulos
-    fireEvent.click(document.getElementById('config-step-modules') as HTMLElement);
+    // no Criar conta as sub-etapas são um seletor compacto (sem a faixa de 72px)
+    fireEvent.click(screen.getByRole('tab', { name: /2. Módulos/ }));
     expect((document.getElementById('module-ven') as HTMLInputElement | null)?.checked).toBe(true);
   });
 
@@ -565,7 +566,7 @@ describe('K-02 — o configurador abre com o pedido salvo', () => {
         billing: 'monthly',
       }),
     });
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     expect(field(CAB)!.value).toBe('800');
     expect(field(HA)!.value).toBe('300');
     expect(field(ACESSOS)!.value).toBe('7');
@@ -576,7 +577,7 @@ describe('K-02 — o configurador abre com o pedido salvo', () => {
 describe('K-03 — a quantidade pedida volta ao descer de nível', () => {
   it('Pro 1.200 cab → Deluxe → Enterprise (2.000) → Pro volta com 1.200', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '1200' } });
     fireEvent.click(screen.getByRole('radio', { name: /Deluxe/ }));
     await waitFor(() => expect(screen.getByText(/10 acessos incluídos no Deluxe/)).toBeTruthy());
@@ -590,7 +591,7 @@ describe('K-03 — a quantidade pedida volta ao descer de nível', () => {
 
   it('mista 800/300/7 acessos → Enterprise → Pro volta com 800/300/7', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.click(screen.getByRole('tab', { name: 'Agricultura + pecuária' }));
     fireEvent.change(field(CAB)!, { target: { value: '800' } });
     fireEvent.change(field(HA)!, { target: { value: '300' } });
@@ -607,7 +608,7 @@ describe('K-03 — a quantidade pedida volta ao descer de nível', () => {
 
   it('o que subiu ao piso por ser menor não vira pedido: volta a acompanhar o incluído', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.click(screen.getByRole('radio', { name: /Enterprise/ }));
     await waitFor(() => expect(field(CAB)!.value).toBe('2000'));
     fireEvent.change(field(CAB)!, { target: { value: '150' } });
@@ -621,7 +622,7 @@ describe('K-03 — a quantidade pedida volta ao descer de nível', () => {
 describe('K-07 / K-08 — avisos de ajuste', () => {
   it('abaixo do mínimo: sobe ao mínimo com o aviso do plano e some na próxima edição', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.click(screen.getByRole('radio', { name: /Enterprise/ }));
     await waitFor(() => expect(field(CAB)!.value).toBe('2000'));
     fireEvent.change(field(CAB)!, { target: { value: '150' } });
@@ -635,7 +636,7 @@ describe('K-07 / K-08 — avisos de ajuste', () => {
 
   it('hectares no Enterprise: 150 → 800 com o aviso', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.click(screen.getByRole('radio', { name: /Enterprise/ }));
     fireEvent.click(screen.getByRole('tab', { name: 'Agricultura' }));
     fireEvent.change(field(HA)!, { target: { value: '150' } });
@@ -648,7 +649,7 @@ describe('K-07 / K-08 — avisos de ajuste', () => {
 
   it('acessos: abaixo do mínimo e acima do limite mostram os avisos', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(ACESSOS)!, { target: { value: '2' } });
     fireEvent.blur(field(ACESSOS)!);
     expect(field(ACESSOS)!.value).toBe('5');
@@ -662,7 +663,7 @@ describe('K-07 / K-08 — avisos de ajuste', () => {
 
   it('cabeças: 1.000.001 vira 1.000.000 com o aviso do máximo; "1000000" cabe inteiro', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '1000001' } });
     expect(field(CAB)!.value).toBe('1000000');
     expect(screen.getByTestId('quantity-max-note').textContent).toBe('Máximo do campo: 1.000.000.');
@@ -670,7 +671,7 @@ describe('K-07 / K-08 — avisos de ajuste', () => {
 
   it('só números inteiros: a vírgula cola como parte inteira e o aviso aparece no campo', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(ACESSOS)!, { target: { value: '12,5' } });
     expect(field(ACESSOS)!.value).toBe('12');
     expect(screen.getByText('Use só números inteiros.')).toBeTruthy();
@@ -683,7 +684,7 @@ describe('K-08 — confirmação em linha acima da régua (D-111-02)', () => {
   it('200.000 cab pede confirmação, sem link ao comercial; confirmar libera o botão', async () => {
     const ob = onboarding();
     renderPage(ob);
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '200000' } });
 
     const box = screen.getByTestId('above-scale-confirm');
@@ -699,7 +700,7 @@ describe('K-08 — confirmação em linha acima da régua (D-111-02)', () => {
 
   it('a confirmação cai quando o valor muda', async () => {
     renderPage(onboarding());
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '200000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sim, a quantidade está certa' }));
     expect(screen.queryByTestId('above-scale-confirm')).toBeNull();
@@ -709,7 +710,7 @@ describe('K-08 — confirmação em linha acima da régua (D-111-02)', () => {
 
   it('20.000 cab (fim da régua) não pede confirmação; 20.001 pede', async () => {
     renderPage(onboarding());
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(CAB)!, { target: { value: '20000' } });
     expect(screen.queryByTestId('above-scale-confirm')).toBeNull();
     expect(screen.getByRole('button', { name: 'Continuar' })).toBeTruthy();
@@ -720,7 +721,7 @@ describe('K-08 — confirmação em linha acima da régua (D-111-02)', () => {
 
   it('hectares: 6.000 não pede; acima pede', async () => {
     renderPage(onboarding());
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.click(screen.getByRole('tab', { name: 'Agricultura' }));
     fireEvent.change(field(HA)!, { target: { value: '6000' } });
     expect(screen.queryByTestId('above-scale-confirm')).toBeNull();
@@ -732,7 +733,7 @@ describe('K-08 — confirmação em linha acima da régua (D-111-02)', () => {
 
   it('acessos: 100 não pede; 101 pede (com a unidade acessos)', async () => {
     renderPage(onboarding());
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.change(field(ACESSOS)!, { target: { value: '100' } });
     expect(screen.queryByTestId('above-scale-confirm')).toBeNull();
     fireEvent.change(field(ACESSOS)!, { target: { value: '101' } });
@@ -745,7 +746,7 @@ describe('K-08 — confirmação em linha acima da régua (D-111-02)', () => {
 describe('K-01 / K-16 / K-17 / K-19 — textos do configurador', () => {
   it('linha de custo dos acessos extras sob o campo', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     expect(screen.queryByTestId('accesses-extra-line')).toBeNull();
     fireEvent.change(field(ACESSOS)!, { target: { value: '8' } });
     const price = QUANTITY_CATALOG.extraSeatPrice.Pro;
@@ -756,7 +757,7 @@ describe('K-01 / K-16 / K-17 / K-19 — textos do configurador', () => {
 
   it('a etapa se chama "Módulos" e nenhuma tela do configurador fala em serviços', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     expect(document.getElementById('config-step-modules') as HTMLElement).toBeTruthy();
     expect(document.body.textContent ?? '').not.toMatch(/servi[çc]os?/i);
     // a etapa 2 (a descrição de módulos do catálogo pode citar "serviços"; o rótulo e o título não)
@@ -766,14 +767,14 @@ describe('K-01 / K-16 / K-17 / K-19 — textos do configurador', () => {
 
   it('legenda da régua: "{n} cab incluídos no Pro" (não parece teto)', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     expect(screen.getByText('▲ 500 cab incluídos no Pro')).toBeTruthy();
     expect(document.body.textContent ?? '').not.toMatch(/Limite de \d/);
   });
 
   it('dica do plano mais barato diz o que se perde (Enterprise com quantidade que um plano menor atende)', async () => {
     renderPage();
-    await screen.findByText('Resumo da configuração');
+    await screen.findByRole('complementary', { name: 'Resumo da configuração' });
     fireEvent.click(screen.getByRole('radio', { name: /Enterprise/ }));
     await waitFor(() => expect(field(CAB)!.value).toBe('2000'));
     const tip = await screen.findByText(/sai R\$ .* a menos por mês, mas não inclui: /);

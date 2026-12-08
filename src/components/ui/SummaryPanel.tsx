@@ -19,10 +19,15 @@ export const CONFIGURATOR_HEADER_HEIGHT = '72px';
 export interface SummaryPanelProps {
   title: string;
   icon?: IconName;
+  /**
+   * Aditivo (08/12/2026, Criar conta): sem a faixa do título (o título continua como nome acessível do painel).
+   * Para telas em que o resumo já é óbvio pelo contexto e a altura faz falta. Padrão: com a faixa.
+   */
+  hideHeader?: boolean;
   children: ReactNode;
 }
 
-export function SummaryPanel({ title, icon = 'receipt', children }: SummaryPanelProps) {
+export function SummaryPanel({ title, icon = 'receipt', hideHeader = false, children }: SummaryPanelProps) {
   return (
     <Flex
       as="aside"
@@ -37,14 +42,16 @@ export function SummaryPanel({ title, icon = 'receipt', children }: SummaryPanel
       top={{ lg: 0 }}
       alignSelf="stretch"
     >
-      <Flex align="center" gap="12px" h={CONFIGURATOR_HEADER_HEIGHT} px={5} flexShrink={0} borderBottomWidth="1px" borderBottomColor="summaryLine">
-        <Flex align="center" justify="center" boxSize="38px" borderRadius="lg" bg="summaryFillMid" borderWidth="1px" borderColor={BORDER} color="summaryIcon">
-          <Icon name={icon} size={18} />
+      {!hideHeader && (
+        <Flex align="center" gap="12px" h={CONFIGURATOR_HEADER_HEIGHT} px={5} flexShrink={0} borderBottomWidth="1px" borderBottomColor="summaryLine">
+          <Flex align="center" justify="center" boxSize="38px" borderRadius="lg" bg="summaryFillMid" borderWidth="1px" borderColor={BORDER} color="summaryIcon">
+            <Icon name={icon} size={18} />
+          </Flex>
+          <Text fontSize="md" fontWeight="semibold" color="white">
+            {title}
+          </Text>
         </Flex>
-        <Text fontSize="md" fontWeight="semibold" color="white">
-          {title}
-        </Text>
-      </Flex>
+      )}
       <Flex direction="column" gap="12px" p={5}>
         {children}
       </Flex>

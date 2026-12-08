@@ -40,6 +40,10 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
     preço ao lado do plano é o padrão das calculadoras de preço (HubSpot, estudo da Orb com 167 páginas); a troca
     num clique tira o atrito sem empurrar a compra.
   - As sugestões por atividade e o mapa de áreas são da tela (`moduleAreas.ts`); módulo novo da API cai em "Outros".
+- **08/12/2026 (dono): etapa Plano sem as duas faixas de cabeçalho.** No Criar conta, a faixa das sub-etapas
+  ("Fazenda e plano" e "Módulos", 72px) e a faixa do título "Resumo da configuração" saíram: as etapas do cadastro já
+  estão no topo da página. As sub-etapas viraram um seletor compacto ("1. Fazenda e plano" e "2. Módulos") no
+  início do conteúdo, e o resumo começa direto no Plano. Na tela de planos logada, as faixas continuam.
 - Demonstração sem backend (`src/mocks/dev-api/handlers/signupDemo.ts`, **não portar**): o catálogo cai no catálogo
   local, a lista de cidades é curta e a sessão de pagamento é fictícia.
 
@@ -71,6 +75,13 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
   (`stickyHeader`). Componente novo: `components/ui/UpgradeHint.tsx` (tons `offer` e `saving`, tokens
   `addonSoftBG`, `addonText`, `selectedBG`, `selectedText`).
 - Textos novos em `subscription.plan` e `subscription.modules` nos 3 idiomas e no tipo.
+
+**Leva 3 (mais espaço na etapa Plano)**
+
+- `Configurator.tsx`: no modo Criar conta, sem a faixa do `StepIndicator` das sub-etapas; no lugar, `SegmentedControl`
+  do kit dentro do conteúdo (`data-testid="config-substeps"`).
+- `SummaryPanel` (kit): prop opcional `hideHeader` (o título continua como nome acessível do painel), usada só no
+  Criar conta.
 
 ## Como validar
 
@@ -108,4 +119,5 @@ Relacionados: [contratacao-plano.md](contratacao-plano.md), [onboarding-tour.md]
 |---|---|---|
 | 29/10/2026 | UX-onboarding-001 | Protótipo de Criar conta com pagamento simulado |
 | 08/12/2026 | c2de06e | Checkout e Criar conta do oficial trazidos para o revisado, com demonstração sem backend |
-| 08/12/2026 | (este commit) | Plano claro (cartões, comparar planos) e módulos como sugestão (áreas, atividade, aviso de troca) |
+| 08/12/2026 | 99a5521 | Plano claro (cartões, comparar planos) e módulos como sugestão (áreas, atividade, aviso de troca) |
+| 08/12/2026 | (este commit) | Etapa Plano sem as faixas de 72px das sub-etapas e do resumo; sub-etapas em seletor compacto |
