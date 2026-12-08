@@ -1,6 +1,6 @@
 # Aprovadores e alçadas — fusão do cadastro de Autorizadores com as Parametrizações de compra
 
-Atualizado em 02/12/2026 · Status: decidido (02/12) · aplicado no protótipo (02/12; não portar) + a fazer na API
+Atualizado em 08/12/2026 · Status: decidido (02/12) · aplicado no protótipo (02/12; não portar) + a fazer na API
 
 Relacionados: [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alçadas da Onda 6, já no protótipo),
 [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano),
@@ -41,6 +41,10 @@ Relacionados: [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alç
   escolhas feitas ao finalizar** (~~o fornecedor de cada item~~ — substituída em 08/12/2026: as propostas aprovadas,
   com frete e desconto; é o que vira Ordem), não a soma dos menores preços. Detalhe
   em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) e [cotacao-de-compra.md](cotacao-de-compra.md).
+- **08/12 — Fazendas que controla e "É encarregado de" ficam em dois painéis lado a lado** na ficha do Aprovador
+  (caixa cinza de parametrização, cada um com busca, "Marcar todos" / "Limpar" e o contador "N de M selecionadas");
+  ~~listas de marcar em coluna única, uma abaixo da outra~~ (substituída em 08/12/2026). Em tela estreita, um painel
+  fica abaixo do outro.
 
 ### Regras vigentes de 02/12 (aplicadas no protótipo)
 
@@ -184,11 +188,16 @@ Protótipo (02/12/2026; só com `PURCHASE_ORDER_PROTOTYPE` e os dados de demonst
 - **Lista** (`PageHeader`, `ListToolbar`, `SimpleTable`, `StatusTag`): pessoa, fazendas, encarregado de (quantas
   pessoas e os nomes), onde aprova ("4 faixa(s) · Compra de insumos, Compra para consumo"), ordenador de despesas e
   situação. Busca por pessoa ou fazenda; clique na linha abre a ficha; "Novo aprovador".
-- **Ficha** (`FormContainer`, `FormSection`, `ToggleRow`, `Select`, `CheckboxListField`): pessoa (não muda depois de
+- **Ficha** (`FormContainer`, `ToggleRow`, `Select`, `SettingsPanel` e `SelectionList` — novo no kit em 08/12/2026,
+  `src/components/ui/SelectionList.tsx`; ~~`CheckboxListField`~~): pessoa (não muda depois de
   criada; um aprovador por pessoa), ativo, ordenador de despesas, **fazendas que controla** (ao menos uma) e **"É
   encarregado de"** (várias pessoas; pode apontar para outros aprovadores). Mostra quem é encarregado desta pessoa e
   avisa: quem fica sem encarregado ao salvar (a ciência dessas pessoas é pulada); quando a pessoa está numa faixa de
   dupla aprovação sem encarregado; quando a mudança deixa outro aprovador sem encarregado numa faixa assim.
+  Desde 08/12, fazendas e "É encarregado de" ficam em dois painéis lado a lado (a partir da largura `lg`): busca de
+  34px, "Marcar todos" (só o que a busca mostra) e "Limpar", linhas com o ícone de local (fazenda) ou as iniciais
+  (pessoa), linha marcada em verde claro, área de altura fixa com rolagem e o contador "N de M selecionadas" no pé.
+  Os avisos de encarregado ficam abaixo dos dois painéis.
 - Quadro só leitura **"Onde aprova"** ("Compra de insumos · De R$ 10.000,00 a R$ 50.000,00 · 1 aprovação(ões)"), com
   o botão para as Alçadas. ~~"1 de 2"~~: com a dupla aprovação pelo encarregado, a quantidade da faixa não é "X dos N
   da faixa".
@@ -341,3 +350,4 @@ aprova, dupla aprovação pelo encarregado, valor pelo total escolhido.
 | 02/12/2026 | (commit das decisões de 02/12) | Rodada de aprovação extraída para o painel comum `ApprovalRoundPanel` (Cotação e Ordem avulsa, decisão do dono de 02/12); decisão e "Aguardando" em texto, não etiqueta |
 | 02/12/2026 | (commit do objeto único) | Roteiro da 0022 com o objeto único (a Cotação é a 0022; finalizada, vira a Ordem 0022 e os filhos 0022-2 e 0022-3); ~~COT-0005~~. Detalhe em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
+| 08/12/2026 | (este commit) | Ficha do Aprovador: fazendas e "É encarregado de" em dois painéis lado a lado (`SettingsPanel` + `SelectionList`, novo no kit) |

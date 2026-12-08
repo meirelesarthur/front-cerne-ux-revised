@@ -29,11 +29,12 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { ActionFooter } from '@/components/ui/ActionFooter';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
-import { CheckboxListField } from '@/components/Form/CheckboxListField';
 import { Select } from '@/components/Form/Select';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { Icon } from '@/components/ui/Icon';
+import { SelectionList } from '@/components/ui/SelectionList';
+import { SettingsPanel } from '@/components/ui/SettingsPanel';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { toaster } from '@/components/ui/toaster';
 
@@ -138,6 +139,15 @@ export default function ApproverForm() {
   const people = options?.people ?? [];
   const farms = options?.farms ?? [];
   const personName = (uuid: string) => people.find((p) => p.uuid === uuid)?.name ?? uuid;
+  // Não é encarregado de si mesmo.
+  const supervisable = people.filter((p) => p.uuid !== draft.user_uuid);
+  const listLabels = {
+    selectAll: text.selectAll,
+    clear: text.clearSelection,
+    count: text.selectedOfTotal,
+    empty: text.noneFound,
+    clearSearch: languageGB.defaltStrings.clearSearch,
+  };
   const typeName = (uuid: string) => types.find((t) => t.uuid === uuid)?.name ?? uuid;
   const money = (value: number) => formatCurrencyBRL(value);
 
@@ -302,45 +312,37 @@ export default function ApproverForm() {
         />
       </SimpleGrid>
 
-      <FormSection title={text.farmsTitle} hint={text.farmsHint}>
-        <Box mt={3}>
-          <CheckboxListField
-            label={text.farmsLabel}
+      {/* 08/12/2026 (dono): "Fazendas que controla" e "É encarregado de" em dois painéis lado a lado
+          (caixa cinza `SettingsPanel` + `SelectionList` do kit); ~~`CheckboxListField` em coluna única~~. */}
+      <SimpleGrid columns={{ base: 1, lg: 2 }} gap={6} mb={6} alignItems="stretch">
+        <SettingsPanel title={text.farmsTitle} hint={text.farmsHint}>
+          <SelectionList
             items={farms.filter((f) => matches(f.description, farmSearch)).map((f) => ({ value: f.uuid, label: f.description }))}
+            total={farms.length}
             selectedValues={draft.farm_uuids}
             onChange={(farm_uuids) => set({ farm_uuids })}
-            searchValue={farmSearch}
-            onSearchChange={setFarmSearch}
+            search={farmSearch}
+            onSearch={setFarmSearch}
             searchPlaceholder={text.farmsSearch}
-            selectedCountLabel={text.selectedCount}
-            emptyLabel={text.noneFound}
-            isDisabled={!canSave}
-            maxHeight="200px"
+            marker={{ icon: 'location' }}
+            labels={listLabels}
+            disabled={!canSave}
+            error={tried && error === 'farms' ? text.errors.farms : undefined}
           />
-          {tried && error === 'farms' && (
-            <Text fontSize="sm" color="fg.error" mt={2}>
-              {text.errors.farms}
-            </Text>
-          )}
-        </Box>
-      </FormSection>
+        </SettingsPanel>
 
-      <FormSection title={text.supervisesTitle} hint={text.supervisesHint}>
-        <Box mt={3}>
-          <CheckboxListField
-            label={text.supervisesLabel}
-            items={people
-              .filter((p) => p.uuid !== draft.user_uuid && matches(p.name, peopleSearch))
-              .map((p) => ({ value: p.uuid, label: p.name }))}
+        <SettingsPanel title={text.supervisesTitle} hint={text.supervisesHint}>
+          <SelectionList
+            items={supervisable.filter((p) => matches(p.name, peopleSearch)).map((p) => ({ value: p.uuid, label: p.name }))}
+            total={supervisable.length}
             selectedValues={draft.supervises}
             onChange={(supervises) => set({ supervises })}
-            searchValue={peopleSearch}
-            onSearchChange={setPeopleSearch}
+            search={peopleSearch}
+            onSearch={setPeopleSearch}
             searchPlaceholder={text.supervisesSearch}
-            selectedCountLabel={text.selectedCount}
-            emptyLabel={text.noneFound}
-            isDisabled={!canSave}
-            maxHeight="240px"
+            marker="initials"
+            labels={listLabels}
+            disabled={!canSave}
           />
           {/* Quem é encarregado desta pessoa (o mesmo vínculo, visto pelo outro lado). */}
           {draft.user_uuid && (
@@ -350,26 +352,27 @@ export default function ApproverForm() {
                 : text.supervisedByNone}
             </Text>
           )}
-          {[
-            orphans.length ? text.orphanWarning.replace('{names}', orphans.join(', ')) : '',
-            selfMissing.length
-              ? text.noSupervisorWarning.replace('{places}', [...new Set(selfMissing.map(placeOf))].join('; '))
-              : '',
-            brokenOthers.length ? text.breaksDoubleApproval.replace('{names}', brokenOthers.join(', ')) : '',
-          ]
-            .filter(Boolean)
-            .map((message) => (
-              <Flex key={message} align="flex-start" gap={2} mt={3} px={4} py={3} borderRadius="lg" bg="feedBack.warn" color="feedBack.warnMain">
-                <Box pt="2px">
-                  <Icon name="info" size="sm" />
-                </Box>
-                <Text fontSize="sm" fontWeight="medium">
-                  {message}
-                </Text>
-              </Flex>
-            ))}
-        </Box>
-      </FormSection>
+        </SettingsPanel>
+      </SimpleGrid>
+
+      {[
+        orphans.length ? text.orphanWarning.replace('{names}', orphans.join(', ')) : '',
+        selfMissing.length
+          ? text.noSupervisorWarning.replace('{places}', [...new Set(selfMissing.map(placeOf))].join('; '))
+          : '',
+        brokenOthers.length ? text.breaksDoubleApproval.replace('{names}', brokenOthers.join(', ')) : '',
+      ]
+        .filter(Boolean)
+        .map((message) => (
+          <Flex key={message} align="flex-start" gap={2} mb={3} px={4} py={3} borderRadius="lg" bg="feedBack.warn" color="feedBack.warnMain">
+            <Box pt="2px">
+              <Icon name="info" size="sm" />
+            </Box>
+            <Text fontSize="sm" fontWeight="medium">
+              {message}
+            </Text>
+          </Flex>
+        ))}
 
       {/* "Onde aprova": só leitura, lido das Alçadas de aprovação. */}
       <FormSection title={text.placesTitle} hint={text.placesHint}>
