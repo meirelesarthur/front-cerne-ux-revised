@@ -121,6 +121,8 @@ const TYPE_SEEDS: TypeSeed[] = [
   { n: 14, name: 'Colheita Mecanizada', order: 9, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, required_machines: true, generates_production: true, requires_signature: true, requires_validation: true },
   // Sem serviço ligado: pode ser excluído (mostra a diferença para os demais).
   { n: 15, name: 'Irrigação', order: 22, grouper: 'coe', requires_used_area: true, required_machines: true, description: 'Tipo novo, ainda sem serviços.' },
+  // 07/12/2026 (dono: nenhuma aba vazia no Apontamento): manutenção de máquina com peças e horímetro.
+  { n: 16, name: 'Manutenção de Máquinas', order: 23, grouper: 'coe', required_machines: true, required_inputs: true, description: 'Revisões e consertos da frota própria.' },
 ];
 
 const buildTypes = (): DemoServiceType[] =>
@@ -173,6 +175,7 @@ const SERVICE_SEEDS: ServiceSeed[] = [
   ['Terraceamento', null, 4, 420, 'formacaoLavoura'],
   ['Destocamento', null, 1, 950, 'formacaoLavoura'],
   ['Enleiramento', null, 1, 380, 'formacaoLavoura'],
+  ['Revisão de máquinas', 'Revisão periódica pelo horímetro', 16, 0, 'maoDeObra'],
 ];
 
 const buildServices = (): DemoService[] =>
