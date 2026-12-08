@@ -37,6 +37,8 @@ interface SelectProps {
    * mas não selecionável). Ausente = comportamento anterior.
    */
   isOptionDisabled?: (option: Option<any>) => boolean;
+  /** Aditivo (vindo do oficial, 08/12/2026): nome acessível do gatilho (o `label` do `Field` não fica associado). */
+  ariaLabel?: string;
 }
 
 export function Select({
@@ -59,6 +61,7 @@ export function Select({
   disablePortal = false,
   loading = false,
   isOptionDisabled,
+  ariaLabel,
 }: SelectProps) {
   const options = useMemo(
     () =>
@@ -144,6 +147,7 @@ export function Select({
           >
             {/* @ts-ignore - Chakra UI v3 type issue */}
             <ChakraSelect.Trigger
+              aria-label={ariaLabel}
               display="flex"
               alignItems="center"
               justifyContent="space-between"

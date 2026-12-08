@@ -103,6 +103,8 @@ interface AuthContextType {
   signOut: () => Promise<void>;
   clearError: () => void;
   refreshProfile: () => Promise<void>;
+  /** Login automático do cadastro público pago: sessão a partir do corpo do `/complete` (igual ao oficial). */
+  completeExternalLogin?: (loginData: unknown) => Promise<void>;
   // 2FA Methods
   verifyTwoFactor: (code: string) => Promise<void>;
   verifyTwoFactorBackup: (backupCode: string) => Promise<void>;
@@ -136,6 +138,7 @@ const AuthContext = createContext<AuthContextType>({
   signOut: async () => {},
   clearError: () => {},
   refreshProfile: async () => {},
+  completeExternalLogin: async () => {},
   verifyTwoFactor: async () => {},
   verifyTwoFactorBackup: async () => {},
   cancelTwoFactor: () => {},
@@ -537,8 +540,12 @@ function AuthProvider({ children }: AuthProviderProps) {
       authService.saveAccessToken(loginData.token);
     }
 
+    // Sem fazenda no corpo (contratante novo do cadastro público): limpa a de uma sessão anterior
+    // no mesmo navegador, para não vazar como `X-Farm-Id` (mesmo cuidado do oficial).
     if (loginData?.active_farm_uuid) {
       localStorage.setItem('app-active-farm', loginData.active_farm_uuid);
+    } else {
+      localStorage.removeItem('app-active-farm');
     }
 
     // Buscar perfil completo (roles + permissions)
@@ -670,6 +677,7 @@ function AuthProvider({ children }: AuthProviderProps) {
         signOut,
         clearError,
         refreshProfile,
+        completeExternalLogin: completeTwoFactorLogin,
         verifyTwoFactor,
         verifyTwoFactorBackup,
         cancelTwoFactor,

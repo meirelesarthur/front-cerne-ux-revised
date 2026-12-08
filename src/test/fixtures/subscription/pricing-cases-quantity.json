@@ -1,0 +1,1950 @@
+{
+  "catalogVersion": "2026-11-12-qty-ref",
+  "description": "Casos de paridade da cotação por quantidade (UT-000982 / ARQUITETURA-precificacao-por-quantidade §2.3 e §7.2). request = corpo do POST /api/v1/public/subscription/quote; expected = subconjunto do data da resposta (dinheiro em reais; addons por medida com steps; limits = contratado em blocos inteiros). Valores FIXOS, calculados por referência independente em inteiros/centavos — nunca recalcule pelo código sob teste. Mesmo arquivo na API (tests/Fixtures/subscription) e no front (src/test/fixtures/subscription). Acessos/módulos/consult usam o catálogo de referência (ofx Deluxe R$ 79, sup Enterprise R$ 290, emi avulso R$ 29, consult fis R$ 489; acesso extra R$ 25).",
+  "cases": [
+    {
+      "name": "Pro cab 1.200 (§2.3)",
+      "source": "ARQUITETURA §2.3",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 1200
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 140.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 1200,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 7,
+            "contracted": 1200,
+            "total": 140.0,
+            "steps": [
+              {
+                "blocks": 7,
+                "unit": 20.0,
+                "total": 140.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 329.0,
+        "totalMonth": 329.0,
+        "annualMonthly": 274.17,
+        "chargeNow": 329.0,
+        "limits": {
+          "animalsLimit": 1200,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Pro cab 5.000 (§2.3)",
+      "source": "ARQUITETURA §2.3",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 5000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 660.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 5000,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 45,
+            "contracted": 5000,
+            "total": 660.0,
+            "steps": [
+              {
+                "blocks": 25,
+                "unit": 20.0,
+                "total": 500.0
+              },
+              {
+                "blocks": 20,
+                "unit": 8.0,
+                "total": 160.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 849.0,
+        "totalMonth": 849.0,
+        "annualMonthly": 707.5,
+        "chargeNow": 849.0,
+        "limits": {
+          "animalsLimit": 5000,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Enterprise cab 5.000 (§2.3)",
+      "source": "ARQUITETURA §2.3",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Enterprise",
+        "measure": "cab",
+        "heads": 5000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 890.0,
+        "addonsTotal": 540.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 5000,
+            "included": 2000,
+            "blockSize": 100,
+            "blocks": 30,
+            "contracted": 5000,
+            "total": 540.0,
+            "steps": [
+              {
+                "blocks": 10,
+                "unit": 32.0,
+                "total": 320.0
+              },
+              {
+                "blocks": 20,
+                "unit": 11.0,
+                "total": 220.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 1430.0,
+        "totalMonth": 1430.0,
+        "annualMonthly": 1191.67,
+        "chargeNow": 1430.0,
+        "limits": {
+          "animalsLimit": 5000,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Pro ha 1.000 (§2.3)",
+      "source": "ARQUITETURA §2.3",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "ha",
+        "hectares": 1000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 256.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 1000,
+            "included": 200,
+            "blockSize": 100,
+            "blocks": 8,
+            "contracted": 1000,
+            "total": 256.0,
+            "steps": [
+              {
+                "blocks": 8,
+                "unit": 32.0,
+                "total": 256.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 445.0,
+        "totalMonth": 445.0,
+        "annualMonthly": 370.83,
+        "chargeNow": 445.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 1000
+        }
+      }
+    },
+    {
+      "name": "Deluxe mista 1.250 cab + 900 ha (§2.3)",
+      "source": "ARQUITETURA §2.3",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Deluxe",
+        "measure": "mix",
+        "heads": 1250,
+        "hectares": 900
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 520.0,
+        "addonsTotal": 199.5,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 1250,
+            "included": 1000,
+            "blockSize": 100,
+            "blocks": 3,
+            "contracted": 1300,
+            "total": 52.5,
+            "steps": [
+              {
+                "blocks": 3,
+                "unit": 17.5,
+                "total": 52.5
+              }
+            ]
+          },
+          {
+            "measure": "ha",
+            "requested": 900,
+            "included": 400,
+            "blockSize": 100,
+            "blocks": 5,
+            "contracted": 900,
+            "total": 147.0,
+            "steps": [
+              {
+                "blocks": 5,
+                "unit": 29.4,
+                "total": 147.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 719.5,
+        "totalMonth": 719.5,
+        "annualMonthly": 599.58,
+        "chargeNow": 719.5,
+        "limits": {
+          "animalsLimit": 1300,
+          "haLimit": 900
+        }
+      }
+    },
+    {
+      "name": "Deluxe mista 1.250 cab + 900 ha anual (§2.3)",
+      "source": "ARQUITETURA §2.3",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "annual",
+        "tier": "Deluxe",
+        "measure": "mix",
+        "heads": 1250,
+        "hectares": 900
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 520.0,
+        "addonsTotal": 199.5,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 1250,
+            "included": 1000,
+            "blockSize": 100,
+            "blocks": 3,
+            "contracted": 1300,
+            "total": 52.5,
+            "steps": [
+              {
+                "blocks": 3,
+                "unit": 17.5,
+                "total": 52.5
+              }
+            ]
+          },
+          {
+            "measure": "ha",
+            "requested": 900,
+            "included": 400,
+            "blockSize": 100,
+            "blocks": 5,
+            "contracted": 900,
+            "total": 147.0,
+            "steps": [
+              {
+                "blocks": 5,
+                "unit": 29.4,
+                "total": 147.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 719.5,
+        "totalMonth": 719.5,
+        "annualMonthly": 599.58,
+        "chargeNow": 7195.0,
+        "limits": {
+          "animalsLimit": 1300,
+          "haLimit": 900
+        }
+      }
+    },
+    {
+      "name": "Enterprise ha 7.000 sem teto (§2.3)",
+      "source": "ARQUITETURA §2.3",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Enterprise",
+        "measure": "ha",
+        "hectares": 7000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 890.0,
+        "addonsTotal": 2716.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 7000,
+            "included": 800,
+            "blockSize": 100,
+            "blocks": 62,
+            "contracted": 7000,
+            "total": 2716.0,
+            "steps": [
+              {
+                "blocks": 22,
+                "unit": 58.0,
+                "total": 1276.0
+              },
+              {
+                "blocks": 40,
+                "unit": 36.0,
+                "total": 1440.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 3606.0,
+        "totalMonth": 3606.0,
+        "annualMonthly": 3005.0,
+        "chargeNow": 3606.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 7000
+        }
+      }
+    },
+    {
+      "name": "Pro cab 300 abaixo do incluído paga a base (D5)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 300
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 0.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 300,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 500,
+            "total": 0.0,
+            "steps": []
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 189.0,
+        "totalMonth": 189.0,
+        "annualMonthly": 157.5,
+        "chargeNow": 189.0,
+        "limits": {
+          "animalsLimit": 500,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Pro cab 500 exatamente o incluído",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 500
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 0.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 500,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 500,
+            "total": 0.0,
+            "steps": []
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 189.0,
+        "totalMonth": 189.0,
+        "annualMonthly": 157.5,
+        "chargeNow": 189.0,
+        "limits": {
+          "animalsLimit": 500,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Pro cab 501 vira 1 bloco",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 501
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 20.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 501,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 1,
+            "contracted": 600,
+            "total": 20.0,
+            "steps": [
+              {
+                "blocks": 1,
+                "unit": 20.0,
+                "total": 20.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 209.0,
+        "totalMonth": 209.0,
+        "annualMonthly": 174.17,
+        "chargeNow": 209.0,
+        "limits": {
+          "animalsLimit": 600,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Pro cab 600 = 1 bloco exato",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 600
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 20.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 600,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 1,
+            "contracted": 600,
+            "total": 20.0,
+            "steps": [
+              {
+                "blocks": 1,
+                "unit": 20.0,
+                "total": 20.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 209.0,
+        "totalMonth": 209.0,
+        "annualMonthly": 174.17,
+        "chargeNow": 209.0,
+        "limits": {
+          "animalsLimit": 600,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Pro cab 3.000 corte do degrau (25 blocos no 1º)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 3000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 500.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 3000,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 25,
+            "contracted": 3000,
+            "total": 500.0,
+            "steps": [
+              {
+                "blocks": 25,
+                "unit": 20.0,
+                "total": 500.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 689.0,
+        "totalMonth": 689.0,
+        "annualMonthly": 574.17,
+        "chargeNow": 689.0,
+        "limits": {
+          "animalsLimit": 3000,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Pro cab 3.001 (26 blocos: 25 + 1)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 3001
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 508.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 3001,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 26,
+            "contracted": 3100,
+            "total": 508.0,
+            "steps": [
+              {
+                "blocks": 25,
+                "unit": 20.0,
+                "total": 500.0
+              },
+              {
+                "blocks": 1,
+                "unit": 8.0,
+                "total": 8.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 697.0,
+        "totalMonth": 697.0,
+        "annualMonthly": 580.83,
+        "chargeNow": 697.0,
+        "limits": {
+          "animalsLimit": 3100,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Pro cab 20.000 (antigo teto)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 20000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 1860.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 20000,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 195,
+            "contracted": 20000,
+            "total": 1860.0,
+            "steps": [
+              {
+                "blocks": 25,
+                "unit": 20.0,
+                "total": 500.0
+              },
+              {
+                "blocks": 170,
+                "unit": 8.0,
+                "total": 1360.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 2049.0,
+        "totalMonth": 2049.0,
+        "annualMonthly": 1707.5,
+        "chargeNow": 2049.0,
+        "limits": {
+          "animalsLimit": 20000,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Pro cab 20.001 sem teto",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 20001
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 1868.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 20001,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 196,
+            "contracted": 20100,
+            "total": 1868.0,
+            "steps": [
+              {
+                "blocks": 25,
+                "unit": 20.0,
+                "total": 500.0
+              },
+              {
+                "blocks": 171,
+                "unit": 8.0,
+                "total": 1368.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 2057.0,
+        "totalMonth": 2057.0,
+        "annualMonthly": 1714.17,
+        "chargeNow": 2057.0,
+        "limits": {
+          "animalsLimit": 20100,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Deluxe cab 1.000 exatamente o incluído",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Deluxe",
+        "measure": "cab",
+        "heads": 1000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 390.0,
+        "addonsTotal": 0.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 1000,
+            "included": 1000,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 1000,
+            "total": 0.0,
+            "steps": []
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 390.0,
+        "totalMonth": 390.0,
+        "annualMonthly": 325.0,
+        "chargeNow": 390.0,
+        "limits": {
+          "animalsLimit": 1000,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Deluxe cab 1.001",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Deluxe",
+        "measure": "cab",
+        "heads": 1001
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 390.0,
+        "addonsTotal": 25.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 1001,
+            "included": 1000,
+            "blockSize": 100,
+            "blocks": 1,
+            "contracted": 1100,
+            "total": 25.0,
+            "steps": [
+              {
+                "blocks": 1,
+                "unit": 25.0,
+                "total": 25.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 415.0,
+        "totalMonth": 415.0,
+        "annualMonthly": 345.83,
+        "chargeNow": 415.0,
+        "limits": {
+          "animalsLimit": 1100,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Deluxe cab 3.000",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Deluxe",
+        "measure": "cab",
+        "heads": 3000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 390.0,
+        "addonsTotal": 500.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 3000,
+            "included": 1000,
+            "blockSize": 100,
+            "blocks": 20,
+            "contracted": 3000,
+            "total": 500.0,
+            "steps": [
+              {
+                "blocks": 20,
+                "unit": 25.0,
+                "total": 500.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 890.0,
+        "totalMonth": 890.0,
+        "annualMonthly": 741.67,
+        "chargeNow": 890.0,
+        "limits": {
+          "animalsLimit": 3000,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Deluxe cab 3.100",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Deluxe",
+        "measure": "cab",
+        "heads": 3100
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 390.0,
+        "addonsTotal": 509.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 3100,
+            "included": 1000,
+            "blockSize": 100,
+            "blocks": 21,
+            "contracted": 3100,
+            "total": 509.0,
+            "steps": [
+              {
+                "blocks": 20,
+                "unit": 25.0,
+                "total": 500.0
+              },
+              {
+                "blocks": 1,
+                "unit": 9.0,
+                "total": 9.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 899.0,
+        "totalMonth": 899.0,
+        "annualMonthly": 749.17,
+        "chargeNow": 899.0,
+        "limits": {
+          "animalsLimit": 3100,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Enterprise cab 2.000 incluído",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Enterprise",
+        "measure": "cab",
+        "heads": 2000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 890.0,
+        "addonsTotal": 0.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 2000,
+            "included": 2000,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 2000,
+            "total": 0.0,
+            "steps": []
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 890.0,
+        "totalMonth": 890.0,
+        "annualMonthly": 741.67,
+        "chargeNow": 890.0,
+        "limits": {
+          "animalsLimit": 2000,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Enterprise cab 2.500 (5 blocos no 1º degrau)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Enterprise",
+        "measure": "cab",
+        "heads": 2500
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 890.0,
+        "addonsTotal": 160.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 2500,
+            "included": 2000,
+            "blockSize": 100,
+            "blocks": 5,
+            "contracted": 2500,
+            "total": 160.0,
+            "steps": [
+              {
+                "blocks": 5,
+                "unit": 32.0,
+                "total": 160.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 1050.0,
+        "totalMonth": 1050.0,
+        "annualMonthly": 875.0,
+        "chargeNow": 1050.0,
+        "limits": {
+          "animalsLimit": 2500,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Enterprise cab 3.000 (10 blocos no 1º degrau)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Enterprise",
+        "measure": "cab",
+        "heads": 3000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 890.0,
+        "addonsTotal": 320.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 3000,
+            "included": 2000,
+            "blockSize": 100,
+            "blocks": 10,
+            "contracted": 3000,
+            "total": 320.0,
+            "steps": [
+              {
+                "blocks": 10,
+                "unit": 32.0,
+                "total": 320.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 1210.0,
+        "totalMonth": 1210.0,
+        "annualMonthly": 1008.33,
+        "chargeNow": 1210.0,
+        "limits": {
+          "animalsLimit": 3000,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Enterprise cab 3.100 (10 + 1)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Enterprise",
+        "measure": "cab",
+        "heads": 3100
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 890.0,
+        "addonsTotal": 331.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 3100,
+            "included": 2000,
+            "blockSize": 100,
+            "blocks": 11,
+            "contracted": 3100,
+            "total": 331.0,
+            "steps": [
+              {
+                "blocks": 10,
+                "unit": 32.0,
+                "total": 320.0
+              },
+              {
+                "blocks": 1,
+                "unit": 11.0,
+                "total": 11.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 1221.0,
+        "totalMonth": 1221.0,
+        "annualMonthly": 1017.5,
+        "chargeNow": 1221.0,
+        "limits": {
+          "animalsLimit": 3100,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Pro ha 200 incluído",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "ha",
+        "hectares": 200
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 0.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 200,
+            "included": 200,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 200,
+            "total": 0.0,
+            "steps": []
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 189.0,
+        "totalMonth": 189.0,
+        "annualMonthly": 157.5,
+        "chargeNow": 189.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 200
+        }
+      }
+    },
+    {
+      "name": "Pro ha 200,5 (hectare decimal = 1 bloco)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "ha",
+        "hectares": 200.5
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 32.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 200.5,
+            "included": 200,
+            "blockSize": 100,
+            "blocks": 1,
+            "contracted": 300,
+            "total": 32.0,
+            "steps": [
+              {
+                "blocks": 1,
+                "unit": 32.0,
+                "total": 32.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 221.0,
+        "totalMonth": 221.0,
+        "annualMonthly": 184.17,
+        "chargeNow": 221.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 300
+        }
+      }
+    },
+    {
+      "name": "Pro ha 300,01 (2 blocos)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "ha",
+        "hectares": 300.01
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 64.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 300.01,
+            "included": 200,
+            "blockSize": 100,
+            "blocks": 2,
+            "contracted": 400,
+            "total": 64.0,
+            "steps": [
+              {
+                "blocks": 2,
+                "unit": 32.0,
+                "total": 64.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 253.0,
+        "totalMonth": 253.0,
+        "annualMonthly": 210.83,
+        "chargeNow": 253.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 400
+        }
+      }
+    },
+    {
+      "name": "Pro ha 3.000",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "ha",
+        "hectares": 3000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 896.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 3000,
+            "included": 200,
+            "blockSize": 100,
+            "blocks": 28,
+            "contracted": 3000,
+            "total": 896.0,
+            "steps": [
+              {
+                "blocks": 28,
+                "unit": 32.0,
+                "total": 896.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 1085.0,
+        "totalMonth": 1085.0,
+        "annualMonthly": 904.17,
+        "chargeNow": 1085.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 3000
+        }
+      }
+    },
+    {
+      "name": "Pro ha 3.100",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "ha",
+        "hectares": 3100
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 920.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 3100,
+            "included": 200,
+            "blockSize": 100,
+            "blocks": 29,
+            "contracted": 3100,
+            "total": 920.0,
+            "steps": [
+              {
+                "blocks": 28,
+                "unit": 32.0,
+                "total": 896.0
+              },
+              {
+                "blocks": 1,
+                "unit": 24.0,
+                "total": 24.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 1109.0,
+        "totalMonth": 1109.0,
+        "annualMonthly": 924.17,
+        "chargeNow": 1109.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 3100
+        }
+      }
+    },
+    {
+      "name": "Deluxe ha 6.000 (antigo teto)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Deluxe",
+        "measure": "ha",
+        "hectares": 6000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 390.0,
+        "addonsTotal": 1932.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 6000,
+            "included": 400,
+            "blockSize": 100,
+            "blocks": 56,
+            "contracted": 6000,
+            "total": 1932.0,
+            "steps": [
+              {
+                "blocks": 26,
+                "unit": 42.0,
+                "total": 1092.0
+              },
+              {
+                "blocks": 30,
+                "unit": 28.0,
+                "total": 840.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 2322.0,
+        "totalMonth": 2322.0,
+        "annualMonthly": 1935.0,
+        "chargeNow": 2322.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 6000
+        }
+      }
+    },
+    {
+      "name": "Deluxe ha 6.001 sem teto",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Deluxe",
+        "measure": "ha",
+        "hectares": 6001
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 390.0,
+        "addonsTotal": 1960.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 6001,
+            "included": 400,
+            "blockSize": 100,
+            "blocks": 57,
+            "contracted": 6100,
+            "total": 1960.0,
+            "steps": [
+              {
+                "blocks": 26,
+                "unit": 42.0,
+                "total": 1092.0
+              },
+              {
+                "blocks": 31,
+                "unit": 28.0,
+                "total": 868.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 2350.0,
+        "totalMonth": 2350.0,
+        "annualMonthly": 1958.33,
+        "chargeNow": 2350.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 6100
+        }
+      }
+    },
+    {
+      "name": "Enterprise ha 3.200",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Enterprise",
+        "measure": "ha",
+        "hectares": 3200
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 890.0,
+        "addonsTotal": 1348.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 3200,
+            "included": 800,
+            "blockSize": 100,
+            "blocks": 24,
+            "contracted": 3200,
+            "total": 1348.0,
+            "steps": [
+              {
+                "blocks": 22,
+                "unit": 58.0,
+                "total": 1276.0
+              },
+              {
+                "blocks": 2,
+                "unit": 36.0,
+                "total": 72.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 2238.0,
+        "totalMonth": 2238.0,
+        "annualMonthly": 1865.0,
+        "chargeNow": 2238.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 3200
+        }
+      }
+    },
+    {
+      "name": "Pro mista no incluído (500 cab + 200 ha)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "mix",
+        "heads": 500,
+        "hectares": 200
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 259.0,
+        "addonsTotal": 0.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 500,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 500,
+            "total": 0.0,
+            "steps": []
+          },
+          {
+            "measure": "ha",
+            "requested": 200,
+            "included": 200,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 200,
+            "total": 0.0,
+            "steps": []
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 259.0,
+        "totalMonth": 259.0,
+        "annualMonthly": 215.83,
+        "chargeNow": 259.0,
+        "limits": {
+          "animalsLimit": 500,
+          "haLimit": 200
+        }
+      }
+    },
+    {
+      "name": "Pro mista 700 cab + 250 ha (fator 0,7: 14,00 e 22,40)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "mix",
+        "heads": 700,
+        "hectares": 250
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 259.0,
+        "addonsTotal": 50.4,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 700,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 2,
+            "contracted": 700,
+            "total": 28.0,
+            "steps": [
+              {
+                "blocks": 2,
+                "unit": 14.0,
+                "total": 28.0
+              }
+            ]
+          },
+          {
+            "measure": "ha",
+            "requested": 250,
+            "included": 200,
+            "blockSize": 100,
+            "blocks": 1,
+            "contracted": 300,
+            "total": 22.4,
+            "steps": [
+              {
+                "blocks": 1,
+                "unit": 22.4,
+                "total": 22.4
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 309.4,
+        "totalMonth": 309.4,
+        "annualMonthly": 257.83,
+        "chargeNow": 309.4,
+        "limits": {
+          "animalsLimit": 700,
+          "haLimit": 300
+        }
+      }
+    },
+    {
+      "name": "Enterprise mista 3.500 cab + 3.200 ha (degraus nas duas)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Enterprise",
+        "measure": "mix",
+        "heads": 3500,
+        "hectares": 3200
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 1190.0,
+        "addonsTotal": 1206.1,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 3500,
+            "included": 2000,
+            "blockSize": 100,
+            "blocks": 15,
+            "contracted": 3500,
+            "total": 262.5,
+            "steps": [
+              {
+                "blocks": 10,
+                "unit": 22.4,
+                "total": 224.0
+              },
+              {
+                "blocks": 5,
+                "unit": 7.7,
+                "total": 38.5
+              }
+            ]
+          },
+          {
+            "measure": "ha",
+            "requested": 3200,
+            "included": 800,
+            "blockSize": 100,
+            "blocks": 24,
+            "contracted": 3200,
+            "total": 943.6,
+            "steps": [
+              {
+                "blocks": 22,
+                "unit": 40.6,
+                "total": 893.2
+              },
+              {
+                "blocks": 2,
+                "unit": 25.2,
+                "total": 50.4
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 2396.1,
+        "totalMonth": 2396.1,
+        "annualMonthly": 1996.75,
+        "chargeNow": 2396.1,
+        "limits": {
+          "animalsLimit": 3500,
+          "haLimit": 3200
+        }
+      }
+    },
+    {
+      "name": "Deluxe mista 20.001 cab + 100 ha (só cab além de 20.000)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Deluxe",
+        "measure": "mix",
+        "heads": 20001,
+        "hectares": 100
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 520.0,
+        "addonsTotal": 1427.3,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 20001,
+            "included": 1000,
+            "blockSize": 100,
+            "blocks": 191,
+            "contracted": 20100,
+            "total": 1427.3,
+            "steps": [
+              {
+                "blocks": 20,
+                "unit": 17.5,
+                "total": 350.0
+              },
+              {
+                "blocks": 171,
+                "unit": 6.3,
+                "total": 1077.3
+              }
+            ]
+          },
+          {
+            "measure": "ha",
+            "requested": 100,
+            "included": 400,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 400,
+            "total": 0.0,
+            "steps": []
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 1947.3,
+        "totalMonth": 1947.3,
+        "annualMonthly": 1622.75,
+        "chargeNow": 1947.3,
+        "limits": {
+          "animalsLimit": 20100,
+          "haLimit": 400
+        }
+      }
+    },
+    {
+      "name": "Pro mista 100 cab + 6.001 ha (só ha além de 6.000)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "mix",
+        "heads": 100,
+        "hectares": 6001
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 259.0,
+        "addonsTotal": 1148.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 100,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 500,
+            "total": 0.0,
+            "steps": []
+          },
+          {
+            "measure": "ha",
+            "requested": 6001,
+            "included": 200,
+            "blockSize": 100,
+            "blocks": 59,
+            "contracted": 6100,
+            "total": 1148.0,
+            "steps": [
+              {
+                "blocks": 28,
+                "unit": 22.4,
+                "total": 627.2
+              },
+              {
+                "blocks": 31,
+                "unit": 16.8,
+                "total": 520.8
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 1407.0,
+        "totalMonth": 1407.0,
+        "annualMonthly": 1172.5,
+        "chargeNow": 1407.0,
+        "limits": {
+          "animalsLimit": 500,
+          "haLimit": 6100
+        }
+      }
+    },
+    {
+      "name": "Enterprise mista 1.000 cab + 400 ha abaixo do incluído (base mista)",
+      "source": "combinação adicional",
+      "request": {
+        "users": 5,
+        "modules": [],
+        "consult": "none",
+        "billingCycle": "monthly",
+        "tier": "Enterprise",
+        "measure": "mix",
+        "heads": 1000,
+        "hectares": 400
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 1190.0,
+        "addonsTotal": 0.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 1000,
+            "included": 2000,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 2000,
+            "total": 0.0,
+            "steps": []
+          },
+          {
+            "measure": "ha",
+            "requested": 400,
+            "included": 800,
+            "blockSize": 100,
+            "blocks": 0,
+            "contracted": 800,
+            "total": 0.0,
+            "steps": []
+          }
+        ],
+        "seatsTotal": 0.0,
+        "modulesTotal": 0.0,
+        "softwareMonth": 1190.0,
+        "totalMonth": 1190.0,
+        "annualMonthly": 991.67,
+        "chargeNow": 1190.0,
+        "limits": {
+          "animalsLimit": 2000,
+          "haLimit": 800
+        }
+      }
+    },
+    {
+      "name": "Pro cab 1.200 com 8 acessos e módulos, mensal",
+      "source": "combinação adicional",
+      "request": {
+        "users": 8,
+        "modules": ["ofx", "emi"],
+        "consult": "fis",
+        "billingCycle": "monthly",
+        "tier": "Pro",
+        "measure": "cab",
+        "heads": 1200
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 189.0,
+        "addonsTotal": 140.0,
+        "addons": [
+          {
+            "measure": "cab",
+            "requested": 1200,
+            "included": 500,
+            "blockSize": 100,
+            "blocks": 7,
+            "contracted": 1200,
+            "total": 140.0,
+            "steps": [
+              {
+                "blocks": 7,
+                "unit": 20.0,
+                "total": 140.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 75.0,
+        "modulesTotal": 108.0,
+        "softwareMonth": 512.0,
+        "totalMonth": 1001.0,
+        "annualMonthly": 834.17,
+        "chargeNow": 1001.0,
+        "limits": {
+          "animalsLimit": 1200,
+          "haLimit": null
+        }
+      }
+    },
+    {
+      "name": "Deluxe ha 1.000 com 12 acessos, anual e consult",
+      "source": "combinação adicional",
+      "request": {
+        "users": 12,
+        "modules": ["ofx", "sup"],
+        "consult": "fis",
+        "billingCycle": "annual",
+        "tier": "Deluxe",
+        "measure": "ha",
+        "hectares": 1000
+      },
+      "expected": {
+        "pricingModel": "quantity",
+        "base": 390.0,
+        "addonsTotal": 252.0,
+        "addons": [
+          {
+            "measure": "ha",
+            "requested": 1000,
+            "included": 400,
+            "blockSize": 100,
+            "blocks": 6,
+            "contracted": 1000,
+            "total": 252.0,
+            "steps": [
+              {
+                "blocks": 6,
+                "unit": 42.0,
+                "total": 252.0
+              }
+            ]
+          }
+        ],
+        "seatsTotal": 50.0,
+        "modulesTotal": 290.0,
+        "softwareMonth": 982.0,
+        "totalMonth": 1471.0,
+        "annualMonthly": 1225.83,
+        "chargeNow": 14710.0,
+        "limits": {
+          "animalsLimit": null,
+          "haLimit": 1000
+        }
+      }
+    }
+  ]
+}

@@ -2,6 +2,8 @@ import { useContextSelector } from 'use-context-selector';
 
 import { AuthContext } from '@/contexts/AuthContext';
 
+const NO_EXTERNAL_LOGIN = async () => {};
+
 export function useAuth() {
   // Usar estado do contexto (reativo) em vez de localStorage (não reativo)
   const user = useContextSelector(AuthContext, (ctx) => ctx.user);
@@ -20,6 +22,12 @@ export function useAuth() {
   const signIn = useContextSelector(AuthContext, (ctx) => ctx.signIn);
   const signOut = useContextSelector(AuthContext, (ctx) => ctx.signOut);
   const refreshProfile = useContextSelector(AuthContext, (ctx) => ctx.refreshProfile);
+  // T955-F2 — login automático do cadastro público pago (sessão a partir do corpo do `/complete`).
+  // Opcional no contexto do revisado (testes antigos montam o contexto sem ela): sem provedor, não faz nada.
+  const completeExternalLogin = useContextSelector(
+    AuthContext,
+    (ctx) => ctx.completeExternalLogin ?? NO_EXTERNAL_LOGIN
+  );
   // TASK-072-FE-11 — guard "contratante sem fazenda" (sinal + setter otimista).
   const farmContext = useContextSelector(AuthContext, (ctx) => ctx.farmContext);
   const markHasFarms = useContextSelector(AuthContext, (ctx) => ctx.markHasFarms);
@@ -35,6 +43,7 @@ export function useAuth() {
     signIn,
     signOut,
     refreshProfile,
+    completeExternalLogin,
     farmContext,
     markHasFarms,
   };
