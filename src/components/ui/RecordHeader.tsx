@@ -26,11 +26,11 @@ export interface RecordHeaderProps {
   actions?: ReactNode;
   /** Embaixo do resumo, fixo junto (ex.: a lista de abas). */
   children?: ReactNode;
-  /** Fica no topo ao rolar (padrão: sim). */
+  /** Fica no topo ao rolar (padrão: não; decisão do dono em 07/12/2026: o cabeçalho rola com a página). */
   sticky?: boolean;
 }
 
-export function RecordHeader({ eyebrow, title, status, items, aside, actions, children, sticky = true }: RecordHeaderProps) {
+export function RecordHeader({ eyebrow, title, status, items, aside, actions, children, sticky = false }: RecordHeaderProps) {
   return (
     <Box
       position={sticky ? 'sticky' : 'relative'}
