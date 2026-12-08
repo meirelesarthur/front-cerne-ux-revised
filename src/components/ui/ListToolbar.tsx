@@ -23,9 +23,19 @@ export interface ListToolbarProps {
   filtersApplied?: number;
   /** Conteúdo extra à direita (ex.: alternância de visão). */
   actions?: ReactNode;
+  /** Filtros rápidos (ex.: `ViewSelect`), na mesma linha, logo depois da busca (decisão do dono, 08/12/2026). */
+  quickFilters?: ReactNode;
 }
 
-export function ListToolbar({ search, onSearch, searchPlaceholder, onOpenFilter, filtersApplied = 0, actions }: ListToolbarProps) {
+export function ListToolbar({
+  search,
+  onSearch,
+  searchPlaceholder,
+  onOpenFilter,
+  filtersApplied = 0,
+  actions,
+  quickFilters,
+}: ListToolbarProps) {
   const { languageGB } = useLanguage();
   const placeholder = searchPlaceholder ?? languageGB.defaltStrings.searchList;
   // Lista embutida (`EmbeddedList`): tudo nesta linha — a busca e, à direita
@@ -78,6 +88,7 @@ export function ListToolbar({ search, onSearch, searchPlaceholder, onOpenFilter,
           </Box>
         )}
       </Flex>
+      {quickFilters}
       {embedded?.toolbarStart}
       <Box flex="1" />
       {embedded ? (
