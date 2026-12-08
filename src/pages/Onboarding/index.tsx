@@ -26,7 +26,7 @@
 //  - K-04: depois de um 429 no envio, "Tentar de novo" aparece quando a espera termina.
 // -----------------------------------------------------------------------------
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Alert, Box, Flex, Link, Text } from '@chakra-ui/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -34,14 +34,16 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import ContratacaoPlano from '@/pages/Planos/Contratacao';
 import { QUANTITY_CATALOG } from '@/pages/Planos/Contratacao/catalog';
 import { summaryLines } from '@/pages/Planos/Contratacao/order';
-import { formatBRL } from '@/pages/Planos/Contratacao/pricing';
+import { OrderChoicesSummary } from '@/pages/Planos/Contratacao/OrderChoicesSummary';
+import type { PlanTier } from '@/pages/Planos/Contratacao/catalog';
+import { formatBRL, RANK } from '@/pages/Planos/Contratacao/pricing';
 import { fill } from '@/pages/Planos/Contratacao/text';
 import { useSubscriptionCatalog } from '@/pages/Planos/Contratacao/useSubscriptionCatalog';
 
 import { Button } from '@/components/Button';
 import { PaymentSuccessOverlay } from '@/components/ui/PaymentSuccessOverlay';
 import { StepIndicator } from '@/components/ui/StepIndicator';
-import { SummaryGroup, SummaryPanel, SummaryRow, SummaryTotal } from '@/components/ui/SummaryPanel';
+import { SummaryPanel, SummaryRow, SummaryTotal } from '@/components/ui/SummaryPanel';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useBrandLogo } from '@/hooks/useBrandLogo';
@@ -606,79 +608,33 @@ export default function Onboarding() {
     void startCheckout(newTotal);
   }
 
-  const sm = languageGB.subscription.summary;
-  const sizeText = order
-    ? order.unit === 'mix'
-      ? `${order.size.toLocaleString('pt-BR')} cab · ${(order.sizeHa ?? 0).toLocaleString('pt-BR')} ha`
-      : `${order.size.toLocaleString('pt-BR')} ${order.unit === 'cab' ? 'cab' : 'ha'}`
-    : '';
-
-  // K-05: as mesmas linhas do configurador (plano, base, adicionais, acessos, extras, módulos),
-  // todas do pedido, fechando com o total. No anual, a soma mensal e o equivalente a 10 meses.
+  // K-05: o mesmo "O que você escolheu" do configurador (plano, tamanho, acessos, módulos, uma linha cada; 08/12/2026),
+  // todo do pedido, fechando com o total. No anual, a soma mensal e o equivalente a 10 meses.
+  // Módulos que o plano já traz (mesma fonte do configurador; o emissor adicional não aparece na tela).
+  const summaryCatalog = catalog.data?.catalog ?? QUANTITY_CATALOG;
+  const includedModuleNames = (plan: PlanTier) =>
+    summaryCatalog.modules
+      .filter(
+        (m) => m.key !== 'emi' && m.includedIn !== 'Nenhum' && RANK[plan] >= RANK[m.includedIn]
+      )
+      .map((m) => m.name);
   const orderSummary = order ? summaryLines(order) : null;
-  const extrasLine = orderSummary?.lines.find((l) => l.kind === 'extraSeats');
   const summary = order && orderSummary && (
     <SummaryPanel title={text.summary.title}>
-      <SummaryGroup title={sm.plan}>
-        <SummaryRow label={sm.size} value={sizeText} />
-        <SummaryRow label={sm.plan} value={order.plan} />
-        <SummaryRow label={sm.baseValue} value={formatBRL(order.base)} />
-        {order.addons?.map((a) => {
-          const word = a.measure === 'cab' ? 'cab' : 'ha';
-          return (
-            <Fragment key={a.measure}>
-              <SummaryRow
-                label={fill(sm.qtyIncluded, { word })}
-                value={`${a.included.toLocaleString('pt-BR')} ${word}`}
-                tone="included"
-              />
-              {a.blocks > 0 && (
-                <SummaryRow
-                  label={fill(sm.qtyAddon, {
-                    word,
-                    blocks: a.blocks.toLocaleString('pt-BR'),
-                    block: a.blockSize.toLocaleString('pt-BR'),
-                  })}
-                  value={`+ ${formatBRL(a.total)}`}
-                  tone="added"
-                />
-              )}
-              <SummaryRow
-                label={fill(sm.qtyContracted, { word })}
-                value={`${a.contracted.toLocaleString('pt-BR')} ${word}`}
-              />
-            </Fragment>
-          );
-        })}
-      </SummaryGroup>
-      <SummaryGroup title={sm.accesses}>
-        <SummaryRow label={sm.contracted} value={String(order.users)} />
-        <SummaryRow
-          label={sm.includedInPlan}
-          value={
-            Number.isFinite(order.seatsIncluded)
-              ? String(order.seatsIncluded)
-              : languageGB.subscription.overview.unlimitedShort
-          }
-          tone="included"
-        />
-        {extrasLine && extrasLine.kind === 'extraSeats' ? (
-          <SummaryRow
-            label={`${sm.extras}: ${extrasLine.count} × ${formatBRL(extrasLine.unitPrice)}`}
-            value={`+ ${formatBRL(extrasLine.amount)}`}
-            tone="added"
-          />
-        ) : (
-          <SummaryRow label={sm.extras} value={sm.none} />
-        )}
-      </SummaryGroup>
-      {order.modules.length > 0 && (
-        <SummaryGroup title={sm.modules}>
-          {order.modules.map((m) => (
-            <SummaryRow key={m.key} label={m.name} value={`+ ${formatBRL(m.price)}`} tone="added" />
-          ))}
-        </SummaryGroup>
-      )}
+      <OrderChoicesSummary
+        choices={{
+          plan: order.plan,
+          base: order.base,
+          addons: order.addons ?? [],
+          users: order.users,
+          seatsIncluded: order.seatsIncluded,
+          extraSeats: order.extraSeats,
+          extraSeatsTotal: order.extraSeatsTotal,
+          modules: order.modules,
+          includedModules: includedModuleNames(order.plan),
+          words: { cab: summaryCatalog.sizeUnits.cab.word, ha: summaryCatalog.sizeUnits.ha.word },
+        }}
+      />
       {order.billing === 'annual' && (
         <>
           <SummaryRow

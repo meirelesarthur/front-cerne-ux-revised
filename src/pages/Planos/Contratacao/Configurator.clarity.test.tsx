@@ -81,6 +81,28 @@ describe('Cartões de plano', () => {
   });
 });
 
+describe('Resumo "O que você escolheu"', () => {
+  it('uma linha por escolha: plano, quantidade com o adicional, acessos e módulos que o plano traz', () => {
+    renderConfigurator();
+    fireEvent.click(screen.getByRole('radio', { name: /Deluxe/ }));
+    const cab = (screen.queryAllByLabelText('Quantidade de cabeças') as HTMLInputElement[]).find(
+      (el) => el.type === 'text'
+    )!;
+    fireEvent.change(cab, { target: { value: '1500' } });
+    fireEvent.blur(cab);
+    const panel = screen.getByRole('complementary', { name: 'Resumo da configuração' });
+    const text = panel.textContent ?? '';
+    expect(text).toContain('O que você escolheu');
+    expect(text).toContain('Plano Deluxe');
+    expect(text).toContain('1.500 cabeças');
+    expect(text).toContain('1.000 no plano + 5 blocos de 100');
+    expect(text).toContain('10 acessos');
+    expect(text).toContain('10 módulos inclusos no Deluxe');
+    // sem os grupos antigos de incluído/contratado/extras
+    expect(text).not.toContain('Acessos contratados');
+  });
+});
+
 describe('Módulos como sugestão', () => {
   it('pecuária: "Mais usados" primeiro e agricultura recolhida', () => {
     renderConfigurator();

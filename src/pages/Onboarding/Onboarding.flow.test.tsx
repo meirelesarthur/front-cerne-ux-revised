@@ -1057,8 +1057,12 @@ describe('Onboarding — K-05 resumo do pagamento', () => {
     await goToContractor();
     const panel = screen.getByText(t.summary.title).closest('div')!.parentElement!;
     const text = panel.textContent ?? '';
+    expect(text).toContain(lang.subscription.summary.choices); // um bloco "O que você escolheu"
+    expect(text).toContain('Plano Deluxe');
     expect(text).toContain('R$ 1.000'); // valor base
-    expect(text).toContain(`${lang.subscription.summary.extras}: 3 × R$ 50`);
+    // acessos numa linha: quantos, de onde vêm e o valor dos extras
+    expect(text).toContain('8 acessos');
+    expect(text).toContain('5 no plano + 3 extras de R$ 50');
     expect(text).toContain('+ R$ 150');
     expect(within(panel).getByText('Fiscal')).toBeTruthy();
     expect(text).toContain('+ R$ 99');
@@ -1067,7 +1071,7 @@ describe('Onboarding — K-05 resumo do pagamento', () => {
     expect(text.indexOf('R$ 1.898')).toBeGreaterThan(text.indexOf('Fiscal'));
   });
 
-  it('sem acessos extras mostra "Extras: nenhum"; anual traz a soma mensal e o equivalente a 10 meses', async () => {
+  it('sem acessos extras mostra os acessos dentro do plano; anual traz a soma mensal e o equivalente a 10 meses', async () => {
     currentOrder = {
       ...ORDER,
       users: 5,
@@ -1082,7 +1086,7 @@ describe('Onboarding — K-05 resumo do pagamento', () => {
     renderPage();
     await goToContractor();
     const text = screen.getByText(t.summary.title).closest('div')!.parentElement!.textContent ?? '';
-    expect(text).toContain(`${lang.subscription.summary.extras}${lang.subscription.summary.none}`);
+    expect(text).toContain(`5 acessos${lang.subscription.summary.withinPlan}`);
     expect(text).not.toContain('Fiscal');
     expect(text).toContain(t.summary.annualMonthlySum);
     expect(text).toContain(t.summary.annualEquivalent.replace('{n}', '10'));

@@ -43,7 +43,6 @@ import { StepIndicator } from '@/components/ui/StepIndicator';
 import { UpgradeHint } from '@/components/ui/UpgradeHint';
 import {
   CONFIGURATOR_HEADER_HEIGHT,
-  SummaryGroup,
   SummaryNote,
   SummaryPanel,
   SummaryRow,
@@ -64,6 +63,7 @@ import type {
 import { selectionFromSubscription, toQuoteBody, type AnyCatalogState } from './catalog-adapter';
 import { groupByArea, RECOMMENDED_BY_ACTIVITY, servesActivity } from './moduleAreas';
 import { orderFromSelection, selectionFromOrder } from './order';
+import { OrderChoicesSummary } from './OrderChoicesSummary';
 import { PlanModuleMatrix } from './PlanModuleMatrix';
 import { PlansOverview } from './PlansOverview';
 import {
@@ -313,9 +313,6 @@ export function Configurator({
   const sizeHa = selection.sizeHa ?? 400;
   // medida da escala simples; na mista as duas medidas são mostradas (cabeças e hectares)
   const unitInfo = catalog.sizeUnits[selection.unit === 'ha' ? 'ha' : 'cab'];
-  const sizeShort = mixed
-    ? `${n0(selection.size)} ${catalog.sizeUnits.cab.short} · ${n0(sizeHa)} ${catalog.sizeUnits.ha.short}`
-    : `${n0(selection.size)} ${unitInfo.short}`;
   const currentQuote = quoteQuantity(selection.plan, selection, catalog);
   const { quotes, cheapest } = useMemo(
     () => compareTiersQuantity(selection, catalog),
@@ -1002,10 +999,11 @@ export function Configurator({
     .filter((m): m is (typeof visibleModules)[number] => !!m);
   const recommendedKeys = new Set(recommendedModules.map((m) => m.key));
   const restModules = visibleModules.filter((m) => !recommendedKeys.has(m.key));
-  const relevantGroups = groupByArea(restModules.filter((m) => servesActivity(m.key, selection.unit)));
+  const relevantGroups = groupByArea(
+    restModules.filter((m) => servesActivity(m.key, selection.unit))
+  );
   const otherModules = restModules.filter((m) => !servesActivity(m.key, selection.unit));
-  const showOthers =
-    showOtherActivities || otherModules.some((m) => selection.modules.has(m.key));
+  const showOthers = showOtherActivities || otherModules.some((m) => selection.modules.has(m.key));
 
   // Troca que vale a pena: com avulsos pagos que o plano de cima já inclui, compara na hora o que a pessoa paga
   // com o plano de cima e oferece a troca num clique (um aviso só).
@@ -1263,81 +1261,29 @@ export function Configurator({
   // ---- Resumo escuro ----
   const summary = (
     <SummaryPanel title={text.summary.title} icon="receipt" hideHeader={!!onboarding}>
-      <SummaryGroup title={text.summary.plan}>
-        <SummaryRow label={text.summary.size} value={sizeShort} />
-        <SummaryRow label={text.summary.plan} value={selection.plan} />
-        <SummaryRow label={text.summary.baseValue} value={formatBRL(currentQuote.base)} />
-        {currentQuote.addons.map((a) => {
-          const info = catalog.sizeUnits[a.measure];
-          return (
-            <Box key={a.measure} data-testid={`summary-qty-${a.measure}`}>
-              <SummaryRow
-                label={fill(text.summary.qtyIncluded, { word: info.word })}
-                value={`${n0(a.included)} ${info.short}`}
-                tone="included"
-              />
-              {a.blocks > 0 && (
-                <SummaryRow
-                  label={fill(text.summary.qtyAddon, {
-                    word: info.word,
-                    blocks: n0(a.blocks),
-                    block: n0(a.blockSize),
-                  })}
-                  value={`+ ${formatBRL(a.totalCents / 100)}`}
-                  tone="added"
-                />
-              )}
-              <SummaryRow
-                label={fill(text.summary.qtyContracted, { word: info.word })}
-                value={`${n0(a.contracted)} ${info.short}`}
-              />
-            </Box>
-          );
-        })}
-        <SummaryRow label={text.summary.ai} value={fill(text.summary.aiValue, { n: giaWindow })} />
-        {catalogState.planDescription[selection.plan] && (
-          <SummaryNote>{catalogState.planDescription[selection.plan]}</SummaryNote>
-        )}
-      </SummaryGroup>
-
-      <SummaryGroup title={text.summary.accesses}>
-        <SummaryRow label={text.summary.contracted} value={String(selection.users)} />
-        <SummaryRow
-          label={text.summary.includedInPlan}
-          value={seatsIncluded === Infinity ? text.overview.unlimitedShort : String(seatsIncluded)}
-          tone="included"
-        />
-        {currentQuote.extraSeats > 0 ? (
-          <SummaryRow
-            label={`${text.summary.extras}: ${currentQuote.extraSeats} × ${formatBRL(catalog.extraSeatPrice[selection.plan])}`}
-            value={`+ ${formatBRL(currentQuote.seatsTotal)}`}
-            tone="added"
-          />
-        ) : (
-          <SummaryRow label={text.summary.extras} value={text.summary.none} />
-        )}
-        <SummaryNote>{text.summary.seatsNote}</SummaryNote>
-      </SummaryGroup>
-
-      {(currentQuote.addedModules.length > 0 || includedModules.length > 0) && (
-        <SummaryGroup title={text.summary.modules}>
-          {currentQuote.addedModules.map((m) => (
-            <SummaryRow
-              key={m.key}
-              label={m.name}
-              value={`+ ${formatBRL(m.price ?? 0)}`}
-              tone="added"
-            />
-          ))}
-          {includedModules.length > 0 && (
-            <SummaryNote>
-              {fill(text.summary.alreadyIncluded, { plan: selection.plan })}:{' '}
-              {includedModules.map((m) => m.name).join(' · ')}
-            </SummaryNote>
-          )}
-        </SummaryGroup>
-      )}
-
+      <OrderChoicesSummary
+        choices={{
+          plan: selection.plan,
+          base: currentQuote.base,
+          addons: currentQuote.addons.map((a) => ({
+            measure: a.measure,
+            included: a.included,
+            blocks: a.blocks,
+            blockSize: a.blockSize,
+            contracted: a.contracted,
+            total: a.totalCents / 100,
+          })),
+          users: selection.users,
+          seatsIncluded,
+          extraSeats: currentQuote.extraSeats,
+          extraSeatsTotal: currentQuote.seatsTotal,
+          modules: currentQuote.addedModules,
+          includedModules: includedModules
+            .filter((m) => !HIDDEN_MODULES.has(m.key))
+            .map((m) => m.name),
+          words: { cab: catalog.sizeUnits.cab.word, ha: catalog.sizeUnits.ha.word },
+        }}
+      />
       <SummaryTotal
         label={fill(annual ? text.summary.totalAnnual : text.summary.totalMonth, {
           plan: selection.plan,

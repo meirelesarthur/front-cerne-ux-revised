@@ -1,38 +1,38 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `99a5521` · 1668 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `17dfc45` · 1718 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
 | Área | Novos | Alterados | Removidos |
 |---|---:|---:|---:|
-| `src/pages/CadastrosBase` | 95 | 174 | 1 |
-| `src/pages/Operacional` | 12 | 203 | 1 |
-| `src/pages/Administrativo` | 94 | 97 | 1 |
+| `src/pages/CadastrosBase` | 99 | 175 | 1 |
+| `src/pages/Operacional` | 12 | 210 | 1 |
+| `src/pages/Administrativo` | 95 | 101 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
-| `src/constants` | 68 | 61 | 0 |
-| `src/components/ui` | 85 | 3 | 0 |
-| `src/pages/Fiscal` | 45 | 34 | 0 |
-| `src/utils` | 69 | 2 | 0 |
-| `src/mocks` | 65 | 0 | 0 |
-| `src/@types` | 26 | 28 | 0 |
-| `docs/ux` | 51 | 0 | 0 |
+| `src/constants` | 74 | 61 | 0 |
+| `src/components/ui` | 87 | 3 | 0 |
+| `src/pages/Fiscal` | 45 | 35 | 0 |
+| `src/utils` | 75 | 2 | 0 |
+| `src/mocks` | 68 | 0 | 0 |
+| `src/@types` | 28 | 28 | 0 |
+| `docs/ux` | 53 | 0 | 0 |
 | `src/pages/Onboarding` | 45 | 0 | 0 |
 | `src/pages/Financeiro` | 7 | 27 | 0 |
 | `src/pages/Planos` | 27 | 3 | 0 |
 | `src/services` | 9 | 8 | 0 |
+| `src/components/(raiz)` | 2 | 13 | 0 |
 | `src/pages/Public` | 9 | 6 | 0 |
 | `scripts/dev-db` | 13 | 0 | 0 |
-| `src/components/(raiz)` | 1 | 12 | 0 |
 | `src/pages/Frota` | 0 | 12 | 0 |
 | `src/components/Form` | 0 | 9 | 0 |
 | `src/config` | 6 | 3 | 0 |
+| `src/styles` | 1 | 8 | 0 |
 | `public/icons` | 8 | 0 | 0 |
 | `src/pages/Configuracoes` | 2 | 6 | 0 |
 | `src/pages/Invoices` | 3 | 5 | 0 |
 | `src/components/GuidedTour` | 7 | 0 | 0 |
-| `src/styles` | 0 | 7 | 0 |
 | `src/components/Suprimentos` | 1 | 5 | 0 |
 | `src/hooks` | 3 | 2 | 0 |
 | `src/pages/Integracoes` | 0 | 5 | 0 |
@@ -40,8 +40,11 @@
 | `src/pages/Incomes` | 1 | 3 | 0 |
 | `src/validations` | 0 | 4 | 0 |
 | `src/components/Layout` | 0 | 3 | 0 |
+| `src/design` | 3 | 0 | 0 |
 | `scripts/dev-mocks` | 2 | 0 | 0 |
+| `src/components/GridSettings` | 0 | 2 | 0 |
 | `src/components/Header` | 0 | 2 | 0 |
+| `src/contexts` | 0 | 2 | 0 |
 | `src/pages/Errors` | 2 | 0 | 0 |
 | `src/pages/GroupHub` | 2 | 0 | 0 |
 | `src/pages/Login` | 1 | 1 | 0 |
@@ -55,13 +58,13 @@
 | `public/favicon.svg` | 1 | 0 | 0 |
 | `public/site.webmanifest` | 0 | 1 | 0 |
 | `src/assets` | 1 | 0 | 0 |
+| `src/components/Branding` | 0 | 1 | 0 |
 | `src/components/FormSection` | 0 | 1 | 0 |
-| `src/components/GridSettings` | 0 | 1 | 0 |
+| `src/components/ModalAction` | 0 | 1 | 0 |
 | `src/components/MovementAllocationEditor` | 0 | 1 | 0 |
 | `src/components/NotFound` | 0 | 1 | 0 |
 | `src/components/NotificationPanel` | 0 | 1 | 0 |
-| `src/contexts` | 0 | 1 | 0 |
-| `src/design` | 1 | 0 | 0 |
+| `src/components/RichTextEditor` | 0 | 1 | 0 |
 | `src/layouts` | 0 | 1 | 0 |
 | `src/lib` | 1 | 0 | 0 |
 | `src/pages/Dashboards` | 0 | 1 | 0 |
@@ -72,6 +75,7 @@
 | `yarn.lock` | 0 | 1 | 0 |
 
 ### Arquivos novos em `src/`
+- `src/@types/language/action-words.ts`
 - `src/@types/language/module-chart-of-accounts/index.ts`
 - `src/@types/language/module-fiscal-issuers/index.ts`
 - `src/@types/language/module-fiscal-kit/index.ts`
@@ -92,6 +96,7 @@
 - `src/@types/language/module-received-documents/index.ts`
 - `src/@types/language/module-service-types/index.ts`
 - `src/@types/language/module-subscription/index.ts`
+- `src/@types/language/module-supplier-record/index.ts`
 - `src/@types/language/module-tax-exceptions/index.ts`
 - `src/@types/v2/PlanUsage/index.d.ts`
 - `src/@types/v2/ServiceTypes/index.d.ts`
@@ -99,6 +104,7 @@
 - `src/@types/v2/Signup/index.d.ts`
 - `src/@types/v2/Subscription/index.d.ts`
 - `src/assets/error-cow.png`
+- `src/components/ButtonIconMode.tsx`
 - `src/components/EmbeddedList.tsx`
 - `src/components/GuidedTour/GuidedTourContext.tsx`
 - `src/components/GuidedTour/TourHelper.tsx`
@@ -108,6 +114,7 @@
 - `src/components/GuidedTour/storage.ts`
 - `src/components/GuidedTour/types.ts`
 - `src/components/Suprimentos/RequestTypeBadge.tsx`
+- `src/components/ui/ActionFooter.tsx`
 - `src/components/ui/AdvancedSection.tsx`
 - `src/components/ui/Badge.tsx`
 - `src/components/ui/BandSlider.tsx`
@@ -186,6 +193,7 @@
 - `src/components/ui/UpgradeHint.tsx`
 - `src/components/ui/ValueOrigin.tsx`
 - `src/components/ui/ViewSelect.tsx`
+- `src/components/ui/actionFooter.test.tsx`
 - `src/components/ui/costApportionmentPieces.test.tsx`
 - `src/components/ui/fiscalKit.test.ts`
 - `src/components/ui/fiscalKit.ts`
@@ -200,6 +208,7 @@
 - `src/config/v2/purchaseOrdersFeature.ts`
 - `src/config/v2/serviceOrdersFeature.ts`
 - `src/constants/fieldLimits.generated.ts`
+- `src/constants/languages/languageEnUs/languageActionWords.ts`
 - `src/constants/languages/languageEnUs/languageChartOfAccounts.ts`
 - `src/constants/languages/languageEnUs/languageFiscalIssuers.ts`
 - `src/constants/languages/languageEnUs/languageFiscalKit.ts`
@@ -221,7 +230,9 @@
 - `src/constants/languages/languageEnUs/languageServiceTypes.ts`
 - `src/constants/languages/languageEnUs/languageSidebarDescriptions.ts`
 - `src/constants/languages/languageEnUs/languageSubscription.ts`
+- `src/constants/languages/languageEnUs/languageSupplierRecord.ts`
 - `src/constants/languages/languageEnUs/languageTaxExceptions.ts`
+- `src/constants/languages/languageEsEs/languageActionWords.ts`
 - `src/constants/languages/languageEsEs/languageChartOfAccounts.ts`
 - `src/constants/languages/languageEsEs/languageFiscalIssuers.ts`
 - `src/constants/languages/languageEsEs/languageFiscalKit.ts`
@@ -243,7 +254,9 @@
 - `src/constants/languages/languageEsEs/languageServiceTypes.ts`
 - `src/constants/languages/languageEsEs/languageSidebarDescriptions.ts`
 - `src/constants/languages/languageEsEs/languageSubscription.ts`
+- `src/constants/languages/languageEsEs/languageSupplierRecord.ts`
 - `src/constants/languages/languageEsEs/languageTaxExceptions.ts`
+- `src/constants/languages/languagePtBr/languageActionWords.ts`
 - `src/constants/languages/languagePtBr/languageChartOfAccounts.ts`
 - `src/constants/languages/languagePtBr/languageFiscalIssuers.ts`
 - `src/constants/languages/languagePtBr/languageFiscalKit.ts`
@@ -265,8 +278,11 @@
 - `src/constants/languages/languagePtBr/languageServiceTypes.ts`
 - `src/constants/languages/languagePtBr/languageSidebarDescriptions.ts`
 - `src/constants/languages/languagePtBr/languageSubscription.ts`
+- `src/constants/languages/languagePtBr/languageSupplierRecord.ts`
 - `src/constants/languages/languagePtBr/languageTaxExceptions.ts`
 - `src/constants/subscription/subscription-query-keys.ts`
+- `src/design/actionIcons.ts`
+- `src/design/actionLabels.ts`
 - `src/design/icons.ts`
 - `src/hooks/useBrandLogo.ts`
 - `src/hooks/useListSearch.ts`
@@ -332,6 +348,9 @@
 - `src/mocks/dev-api/handlers/rolesDemo.ts`
 - `src/mocks/dev-api/handlers/serviceTypesDemo.ts`
 - `src/mocks/dev-api/handlers/signupDemo.ts`
+- `src/mocks/dev-api/handlers/suppliersDemo.test.ts`
+- `src/mocks/dev-api/handlers/suppliersDemo.ts`
+- `src/mocks/dev-api/handlers/suppliersDemoStore.ts`
 - `src/mocks/dev-api/handlers/taxExceptionsDemo.test.ts`
 - `src/mocks/dev-api/handlers/taxExceptionsDemo.ts`
 - `src/mocks/dev-api/index.ts`
@@ -400,6 +419,7 @@
 - `src/pages/Administrativo/Solicitacao/initialRequestType.test.ts`
 - `src/pages/Administrativo/Solicitacao/initialRequestType.ts`
 - `src/pages/Administrativo/Solicitacao/prototype/AcceptAndQuoteDialog.tsx`
+- `src/pages/Administrativo/Solicitacao/prototype/AcceptBySupplierPanel.tsx`
 - `src/pages/Administrativo/Solicitacao/prototype/AddQuotationProviderDialog.tsx`
 - `src/pages/Administrativo/Solicitacao/prototype/DuplicateOrderDialog.tsx`
 - `src/pages/Administrativo/Solicitacao/prototype/PrototypeApprovalsTable.tsx`
@@ -470,6 +490,10 @@
 - `src/pages/CadastrosBase/Emissores/prototype/implantacao/TestInvoiceStep.tsx`
 - `src/pages/CadastrosBase/Emissores/prototype/implantacao/setupShared.ts`
 - `src/pages/CadastrosBase/Emissores/prototype/issuerView.tsx`
+- `src/pages/CadastrosBase/Fornecedores/prototype/FornecedorFicha.tsx`
+- `src/pages/CadastrosBase/Fornecedores/prototype/FornecedoresList.tsx`
+- `src/pages/CadastrosBase/Fornecedores/prototype/SupplierRecordSections.tsx`
+- `src/pages/CadastrosBase/Fornecedores/prototype/supplierRecordService.ts`
 - `src/pages/CadastrosBase/OperacoesFiscais/CreateOrUpdateOperacao.tsx`
 - `src/pages/CadastrosBase/OperacoesFiscais/HeaderTable.tsx`
 - `src/pages/CadastrosBase/OperacoesFiscais/OperacoesList.tsx`
@@ -706,6 +730,7 @@
 - `src/services/v2/Signup/signup-public-service.ts`
 - `src/services/v2/Subscription/subscription-public-service.ts`
 - `src/services/v2/Subscription/subscription-service.ts`
+- `src/styles/recipes/dialog.ts`
 - `src/test/fixtures/subscription/pricing-cases-quantity.json`
 - `src/utils/access-state.ts`
 - `src/utils/accountImportPreview.test.ts`
@@ -761,14 +786,20 @@
 - `src/utils/productRecordRules.ts`
 - `src/utils/profileTasks.test.ts`
 - `src/utils/profileTasks.ts`
+- `src/utils/quotationProposals.test.ts`
+- `src/utils/quotationProposals.ts`
 - `src/utils/requestQuotationPassword.test.ts`
 - `src/utils/requestQuotationPassword.ts`
 - `src/utils/requisitionCostCenter.test.ts`
 - `src/utils/requisitionCostCenter.ts`
 - `src/utils/returnBalance.test.ts`
 - `src/utils/returnBalance.ts`
+- `src/utils/supplierGroups.test.ts`
+- `src/utils/supplierGroups.ts`
 - `src/utils/supplierProductMemory.test.ts`
 - `src/utils/supplierProductMemory.ts`
+- `src/utils/supplierRecordRules.test.ts`
+- `src/utils/supplierRecordRules.ts`
 - `src/utils/taxExceptionPrecedence.test.ts`
 - `src/utils/taxExceptionScope.test.ts`
 - `src/utils/taxExceptionScope.ts`
@@ -865,7 +896,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `ReconciliationSummary` | `src/components/ui/ReconciliationSummary.tsx` | Faixa de resumo da conciliação: indicadores em R$ (com dica) + anel de progresso. | 1 |
 | `ReconciliationWorkspace` | `src/components/ui/ReconciliationWorkspace.tsx` | Casca mestre–detalhe da conciliação (evolução do `ReconciliationWorkspace` do DS, que | 1 |
 | `SetupChecklist` | `src/components/ui/SetupChecklist.tsx` | Checklist de configuração (07/12/2026). Peças para telas do tipo "o que falta fazer", pensadas para quem lê com | 1 |
-| `UpgradeHint` | `src/components/ui/UpgradeHint.tsx` | Aviso de troca de plano que vale a pena (08/12/2026, contratação e Criar conta): compara, na hora, o que a pessoa | 1 |
+| `UpgradeHint` | `src/components/ui/UpgradeHint.tsx` | Aviso de troca de plano que vale a pena (08/12/2026, contratação e Criar conta): compara, na hora, o que a pessoa | 1 |
 | `BandSlider` | `src/components/ui/BandSlider.tsx` | Régua deslizante dividida em faixas iguais (ex.: faixas de tamanho da fazenda): valores dos | 0 |
 | `EffectiveDateField` | `src/components/ui/EffectiveDateField.tsx` | C-15 — Vigência (ESP-01 e ESP-04; onda F1 da fila fiscal, 02/12/2026). Campo "Vale a partir de" com padrão | 0 |
 | `provider` | `src/components/ui/provider.tsx` |  | 0 |
@@ -1466,5 +1497,14 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 21ef5f3 Merge pull request #11 from meirelesarthur/produto-abas
 - 01ef6ee Merge da main (PR 11) no apontamento-mocks: mapa de mudancas regenerado
 - 358fe12 Merge pull request #12 from meirelesarthur/apontamento-mocks
+- d42b73b feat(ui): rodapes com botoes a direita por importancia, icones por acao e etapas no StepFooter
+- 46eb080 feat(compras): cotacao aprovada por proposta e perfil simples agrupado por fornecedor
+- 6cdf7b5 Merge de cotacao-por-proposta no rodape-botoes: mapa de mudancas regenerado
 - c2de06e feat(onboarding): checkout e Criar conta do front oficial trazidos para o revisado
+- 609efa6 feat(ui): icones por palavra de acao, rodapes de cotacao e solicitacao e rodape de dialogo a direita
+- 60948cb feat(compras): cadastro unico de fornecedores e produtos no simulador e ficha do fornecedor em abas
 - 99a5521 feat(onboarding): plano claro e modulos como sugestao no Criar conta
+- 370824b Merge de cotacao-por-proposta (fornecedores) no rodape-botoes: mapa de mudancas regenerado
+- 726e03a Merge pull request #14 from meirelesarthur/rodape-botoes
+- 6f957e0 Merge da main no checkout: tela de contratacao do checkout mantida e mapa de mudancas regenerado
+- 17dfc45 feat(onboarding): etapa Plano do Criar conta sem as faixas de cabecalho

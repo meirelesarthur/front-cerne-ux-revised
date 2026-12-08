@@ -92,7 +92,26 @@ export type SummaryTone = 'default' | 'included' | 'added';
 
 const toneColor: Record<SummaryTone, string> = { default: 'white', included: 'summaryPositive', added: 'summaryAdded' };
 
-export function SummaryRow({ label, value, tone = 'default' }: { label: string; value: string; tone?: SummaryTone }) {
+// Linha rótulo/valor. Aditivo (08/12/2026): `detail` = linha curta abaixo do rótulo (ex.: "1.000 no plano + 5 blocos
+// de 100"), para dizer de onde vem o valor sem precisar de um grupo inteiro; com ele, o rótulo fica em branco.
+export function SummaryRow({ label, value, tone = 'default', detail }: { label: string; value: string; tone?: SummaryTone; detail?: string }) {
+  if (detail) {
+    return (
+      <Flex justify="space-between" align="flex-start" gap="12px">
+        <Box minW={0}>
+          <Text color="white" fontWeight="medium">
+            {label}
+          </Text>
+          <Text fontSize="sm" color="summaryFaint" lineHeight="1.4">
+            {detail}
+          </Text>
+        </Box>
+        <Text as="span" fontWeight="semibold" textAlign="right" whiteSpace="nowrap" color={toneColor[tone]}>
+          {value}
+        </Text>
+      </Flex>
+    );
+  }
   return (
     <Flex justify="space-between" align="baseline" gap="12px">
       <Text as="span" color={MUTED}>
