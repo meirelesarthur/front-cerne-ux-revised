@@ -100,7 +100,13 @@ import {
 } from '@/pages/Fiscal/prototype/receivedDocumentsService';
 import { returnPath } from '@/pages/Fiscal/prototype/returnRules';
 
-import { CreateProductFromXmlModal } from '../CreateProductFromXmlModal';
+import { ProductRecordModal } from '@/pages/CadastrosBase/Produtos/Catalogo/prototype/ProductRecordModal';
+import { newRowKey } from '@/pages/CadastrosBase/Produtos/Catalogo/prototype/ProductRecordSections';
+import type { ProductRecordOptions } from '@/pages/CadastrosBase/Produtos/Catalogo/prototype/productRecordService';
+import type { EntryDocItem, ReceivedSupplier } from '@/pages/Fiscal/prototype/receivedDocumentsService';
+import { EMPTY_PRODUCT_FISCAL } from '@/utils/productFiscalCompleteness';
+import type { ProductRecordData } from '@/utils/productRecordRules';
+
 import { dateBr, dateTimeBr, fill, money, quantityBr, useNfeAuthor } from '../../Fiscal/NfeEmitidas/prototype/nfeView';
 
 import { EntryItemDetail } from './EntryItemDetail';
@@ -111,6 +117,42 @@ const ProductionInvoiceForm = lazy(() => import('../CreateOrUpdateInvoice'));
 /** Quem abre a nota já com o XML lido (lista de produção dos DFe) segue na nota de produção. */
 const hasHandoff = (state: unknown) =>
   !!state && typeof state === 'object' && (state as Record<string, unknown>).dfeXmlDraft !== undefined;
+
+/**
+ * O que o item do documento sugere ao criar o produto: descrição, unidade (se existir na lista), NCM e o vínculo
+ * com o fornecedor e o código dele (D-50). A pessoa confere tudo na ficha antes de salvar.
+ */
+function productSuggestionFromItem(
+  item: EntryDocItem,
+  supplier: ReceivedSupplier,
+  options: ProductRecordOptions
+): Partial<ProductRecordData> {
+  const unit = options.units.find((u) => u.code.toUpperCase() === item.unit.trim().toUpperCase())?.code ?? null;
+  const ncmDigits = (item.ncm ?? '').replace(/\D/g, '');
+  const ncm = ncmDigits.length === 8 ? `${ncmDigits.slice(0, 4)}.${ncmDigits.slice(4, 6)}.${ncmDigits.slice(6)}` : null;
+  const known = options.suppliers.find(
+    (s) => s.uuid === supplier.uuid || s.document.replace(/\D/g, '') === supplier.document.replace(/\D/g, '')
+  );
+  return {
+    description: item.description.slice(0, 100),
+    stock_unit: unit,
+    fiscal: { ...EMPTY_PRODUCT_FISCAL, ncm },
+    suppliers:
+      known && item.supplier_code
+        ? [
+            {
+              key: newRowKey('sp'),
+              supplier_uuid: known.uuid,
+              supplier_code: item.supplier_code,
+              unit,
+              conversion: 'multiply',
+              factor: 1,
+              is_default: true,
+            },
+          ]
+        : [],
+  };
+}
 
 /** Impedimentos que aparecem logo ao abrir (os outros, depois de tentar confirmar). */
 const UPFRONT: EntryProblem['code'][] = ['supplier', 'orderCancelled', 'duplicate', 'orderRequired', 'productType'];
@@ -184,7 +226,9 @@ function EntryDocumentPicker({ orderUuid }: { orderUuid: string | null }) {
   const rows = (listQuery.data?.rows ?? []).filter((row) => !order || row.supplier.uuid === order.provider.uuid);
   const loading = listQuery.isLoading || (!!orderUuid && orderQuery.isLoading);
 
-  const subtitle = order ? fill(E.pickOrderSubtitle, { supplier: order.provider.name, order: order.code }) : E.pickSubtitle;
+  const subtitle = order
+    ? fill(E.pickOrderSubtitle, { supplier: order.provider.name, order: order.code })
+    : E.pickSubtitle;
   const empty = order ? fill(E.pickOrderEmpty, { supplier: order.provider.name }) : E.pickEmpty;
 
   return (
@@ -192,7 +236,9 @@ function EntryDocumentPicker({ orderUuid }: { orderUuid: string | null }) {
       title={E.pickTitle}
       subtitle={subtitle}
       headerActions={
-        canUpload ? <Button title={E.actions.uploadXml} variant="secondary" type="button" onClick={() => setUploadOpen(true)} /> : undefined
+        canUpload ? (
+          <Button title={E.actions.uploadXml} variant="secondary" type="button" onClick={() => setUploadOpen(true)} />
+        ) : undefined
       }
       footer={<Button title={E.actions.back} variant="secondary" type="button" onClick={() => navigate(-1)} />}
     >
@@ -356,18 +402,29 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     fiscalOperations: languageGB.fiscalOperations,
     apportionment: languageGB.fiscalKit.apportionment.errors,
     money,
-    futureDelivery: { ...languageGB.futureDelivery.blocks, close: languageGB.futureDelivery.close.errors },
+    futureDelivery: {
+      ...languageGB.futureDelivery.blocks,
+      close: languageGB.futureDelivery.close.errors,
+    },
     quantity: quantityText,
   };
 
   // ---- carregando / erro ----
   if (!detail || !options || !viewDraft || !check) {
-    const notFound = detailQuery.isError && isAxiosError(detailQuery.error) && detailQuery.error.response?.status === 404;
+    const notFound =
+      detailQuery.isError && isAxiosError(detailQuery.error) && detailQuery.error.response?.status === 404;
     const failed = detailQuery.isError ? detailQuery : optionsQuery.isError ? optionsQuery : null;
     return (
       <FormContainer
         title={E.pageTitle}
-        footer={<Button title={E.actions.back} variant="secondary" type="button" onClick={() => navigate(RECEIVED_DOCUMENTS_ROUTE)} />}
+        footer={
+          <Button
+            title={E.actions.back}
+            variant="secondary"
+            type="button"
+            onClick={() => navigate(RECEIVED_DOCUMENTS_ROUTE)}
+          />
+        }
       >
         {notFound ? (
           <Text color="fg.muted" py={6}>
@@ -405,16 +462,30 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     update((current) => withProduct(current, detail, options, key, product));
 
   // ---- avisos ----
-  const visibleProblems = editable ? check.problems.filter((problem) => attempted || UPFRONT.includes(problem.code)) : [];
+  const visibleProblems = editable
+    ? check.problems.filter((problem) => attempted || UPFRONT.includes(problem.code))
+    : [];
   const firstProblem = visibleProblems[0] ?? null;
-  const problemAction = (problem: EntryProblem): { action?: BlockNoticeAction; secondaryAction?: BlockNoticeAction } => {
+  const problemAction = (
+    problem: EntryProblem
+  ): { action?: BlockNoticeAction; secondaryAction?: BlockNoticeAction } => {
     if (problem.code === 'orderRequired')
       return {
         action: { label: E.actions.createOrder, to: PURCHASE_ORDER_NEW_PATH, newTab: true },
-        secondaryAction: { label: E.actions.openOperation, to: `${OPERATIONS_ROUTE}/${problem.operation.uuid}`, newTab: true },
+        secondaryAction: {
+          label: E.actions.openOperation,
+          to: `${OPERATIONS_ROUTE}/${problem.operation.uuid}`,
+          newTab: true,
+        },
       };
     if (problem.code === 'productType')
-      return { action: { label: E.actions.openOperation, to: `${OPERATIONS_ROUTE}/${problem.operation.uuid}`, newTab: true } };
+      return {
+        action: {
+          label: E.actions.openOperation,
+          to: `${OPERATIONS_ROUTE}/${problem.operation.uuid}`,
+          newTab: true,
+        },
+      };
     return {};
   };
   const typeErrorOf = (key: string) => {
@@ -427,7 +498,8 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const futureDeliveries = detail.future_deliveries ?? [];
   const deliveryByUuid = (uuid: string | null) => futureDeliveries.find((delivery) => delivery.uuid === uuid) ?? null;
   const itemProduct = (item: (typeof check.items)[number]) => item.product?.name ?? item.draft.product?.name ?? null;
-  const sameName = (a: string | null, b: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+  const sameName = (a: string | null, b: string | null) =>
+    !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
   const balanceOf = (delivery: EntryFutureDelivery, product: string | null) => {
     const line = delivery.items.find((candidate) => sameName(candidate.product, product));
     return line ? { line, balance: deliveryItemBalance(line) } : null;
@@ -517,7 +589,11 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
         typeError={typeErrorOf(item.key)}
         onProduct={(product) => chooseProduct(item.key, product)}
         onOperation={(uuid) =>
-          patchItem(item.key, { operation_uuid: uuid, operation_origin: uuid ? 'changed' : null, decision: null })
+          patchItem(item.key, {
+            operation_uuid: uuid,
+            operation_origin: uuid ? 'changed' : null,
+            decision: null,
+          })
         }
         onWarehouse={(uuid) => patchItem(item.key, { warehouse_uuid: uuid, warehouse_origin: 'changed' }, false)}
         onCreateProduct={() => setCreateFor(item.key)}
@@ -538,7 +614,11 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     { value: '', label: E.noOrder },
     ...selectableOrders.map((candidate) => ({
       value: candidate.uuid,
-      label: fill(E.orderOption, { code: candidate.code, farm: candidate.farm.description, total: money(candidate.total) }),
+      label: fill(E.orderOption, {
+        code: candidate.code,
+        farm: candidate.farm.description,
+        total: money(candidate.total),
+      }),
     })),
   ];
   const suggested = !!order && viewDraft.order_origin === 'suggested' && order.uuid === detail.suggested_order_uuid;
@@ -624,7 +704,11 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     part('expense', CD.expenseOne, CD.expenseMany);
     part('asset', CD.assetOne, CD.assetMany);
     if (check.future_items.length > 0)
-      lines.push(fill(countLabel(check.future_items.length, CD.futureOne, CD.futureMany), { value: sumOf(check.future_items) }));
+      lines.push(
+        fill(countLabel(check.future_items.length, CD.futureOne, CD.futureMany), {
+          value: sumOf(check.future_items),
+        })
+      );
     shipmentItems.forEach((item) =>
       lines.push(
         fill(CD.shipment, {
@@ -661,7 +745,10 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const futurePreview = !ownDelivery && check.future_items.length > 0;
   // Presunção 16 (04/12/2026): a safra da entrega futura é escolhida por quem confere, como na NF-e (FE-40).
   const showHarvest = !!ownDelivery || check.future_items.length > 0;
-  const harvestOptions: Option<string>[] = (options.harvests ?? []).map((item) => ({ value: item, label: item }));
+  const harvestOptions: Option<string>[] = (options.harvests ?? []).map((item) => ({
+    value: item,
+    label: item,
+  }));
   const deliverySection =
     shownDeliveries.length > 0 || futurePreview ? (
       <FormSection title={D.field} hint={shipmentItems.length > 0 ? D.shipmentHint : D.futureHint} columns={1}>
@@ -676,7 +763,10 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
                   options={harvestOptions}
                   value={harvestOptions.find((option) => option.value === (viewDraft.harvest ?? '')) ?? null}
                   onChange={(selected) =>
-                    update((current) => ({ ...current, harvest: (selected as Option<string> | null)?.value || null }))
+                    update((current) => ({
+                      ...current,
+                      harvest: (selected as Option<string> | null)?.value || null,
+                    }))
                   }
                 />
               </Box>
@@ -686,7 +776,12 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
           {futurePreview && (
             <ItemBalance
               ariaLabel={fill(D.balanceAria, { document: title })}
-              labels={{ item: FDB.item, original: FDB.purchased, moved: FDB.received, balance: FDB.balance }}
+              labels={{
+                item: FDB.item,
+                original: FDB.purchased,
+                moved: FDB.received,
+                balance: FDB.balance,
+              }}
               formatQuantity={quantityText}
               rows={check.future_items.map((item) => ({
                 key: item.key,
@@ -704,7 +799,12 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
                 {shownDeliveries.length > 1 || touched ? <Text fontWeight="semibold">{delivery.label}</Text> : null}
                 <ItemBalance
                   ariaLabel={fill(D.balanceAria, { document: delivery.label })}
-                  labels={{ item: FDB.item, original: FDB.purchased, moved: FDB.received, balance: FDB.balance }}
+                  labels={{
+                    item: FDB.item,
+                    original: FDB.purchased,
+                    moved: FDB.received,
+                    balance: FDB.balance,
+                  }}
                   formatQuantity={quantityText}
                   rows={delivery.items.map((line) => ({
                     key: line.key,
@@ -752,7 +852,12 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const dataView = (
     <Stack gap={2}>
       {launchNotice && (
-        <BlockNotice tone={launchNotice.tone} reason={launchNotice.reason} action={'action' in launchNotice ? launchNotice.action : undefined} mt={0} />
+        <BlockNotice
+          tone={launchNotice.tone}
+          reason={launchNotice.reason}
+          action={'action' in launchNotice ? launchNotice.action : undefined}
+          mt={0}
+        />
       )}
       {editable && detail.band_rejected_at && (
         <BlockNotice reason={fill(E.launchInfo.rejectedBand, { date: dateTimeBr(detail.band_rejected_at) })} mt={0} />
@@ -952,7 +1057,12 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
 
   const footer = (
     <>
-      <Button title={E.actions.back} variant="secondary" type="button" onClick={() => navigate(RECEIVED_DOCUMENTS_ROUTE)} />
+      <Button
+        title={E.actions.back}
+        variant="secondary"
+        type="button"
+        onClick={() => navigate(RECEIVED_DOCUMENTS_ROUTE)}
+      />
       {/* Onda F8 (ESP-16; premissa PF8-1): a nota lançada com saldo oferece a devolução a partir do documento. */}
       {detail.returnable && can('nfe_create') && (
         <Button
@@ -978,7 +1088,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     </>
   );
 
-  const createItem = createFor ? doc.items.find((item) => item.key === createFor) ?? null : null;
+  const createItem = createFor ? (doc.items.find((item) => item.key === createFor) ?? null) : null;
 
   return (
     <FormContainer
@@ -987,7 +1097,11 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
       headerActions={<LaunchStateTag state={detail.launch} text={text} />}
       footer={footer}
     >
-      <Tabs.Root value={tab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
+      <Tabs.Root
+        value={tab}
+        onValueChange={(details: { value: string }) => setTab(details.value as Tab)}
+        variant="outline"
+      >
         <Tabs.List>
           <Tabs.Trigger value="data">{E.tabs.data}</Tabs.Trigger>
           <Tabs.Trigger value="history">{E.tabs.history}</Tabs.Trigger>
@@ -1025,13 +1139,13 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
       />
 
       {createItem && (
-        <CreateProductFromXmlModal
+        // Pedido do dono (07/12/2026): criar o produto é a mesma ficha com abas, num passo só (a etapa Fiscal já vem
+        // dentro dela; não abre mais o painel de completar depois). O documento sugere descrição, unidade, NCM e o
+        // vínculo com o fornecedor e o código dele (D-50), para o próximo documento já reconhecer o item.
+        <ProductRecordModal
           isOpen
           onClose={() => setCreateFor(null)}
-          descriptionHint={createItem.description}
-          ncmHint={null}
-          measurementUmHint={createItem.unit}
-          referencePriceHint={createItem.unit_price}
+          initial={(options) => productSuggestionFromItem(createItem, doc.supplier, options)}
           onCreated={async (product) => {
             const key = createItem.key;
             setCreateFor(null);
@@ -1041,8 +1155,12 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
               queryFn: getEntryOptions,
               staleTime: 0,
             });
-            update((current) => withProduct(current, detail, fresh, key, { uuid: product.uuid, name: product.description }));
-            if (canCompleteProduct) setCompleting({ uuid: product.uuid, name: product.description });
+            update((current) =>
+              withProduct(current, detail, fresh, key, {
+                uuid: product.uuid,
+                name: product.description,
+              })
+            );
           }}
         />
       )}

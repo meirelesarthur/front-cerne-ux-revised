@@ -207,6 +207,20 @@ const NCM = plain('ncm', [
   ['8421.23.00', 'Aparelhos para filtrar óleos minerais nos motores de ignição por centelha ou por compressão'],
   ['8424.49.00', 'Outros pulverizadores para agricultura ou horticultura'],
   ['8432.31.10', 'Semeadores-adubadores para plantio direto'],
+  // Cadastro de produtos com abas (07/12/2026): os produtos de exemplo da fazenda. DEMONSTRAÇÃO: conferir na carga real.
+  ['0102.29.90', 'Outros bovinos vivos'],
+  ['2309.90.90', 'Outras preparações dos tipos utilizados na alimentação de animais'],
+  ['2710.12.59', 'Outras gasolinas, exceto de aviação'],
+  ['3002.42.29', 'Outras vacinas para medicina veterinária'],
+  ['3104.20.10', 'Cloreto de potássio com teor de óxido de potássio (K2O) não superior a 60%, em peso'],
+  ['3105.40.00', 'Di-hidrogeno-ortofosfato de amônio (fosfato monoamônico — MAP)'],
+  ['3808.92.99', 'Outros fungicidas'],
+  ['3808.93.24', 'Herbicidas à base de glifosato ou de seus sais'],
+  ['4010.32.00', 'Correias de transmissão sem fim, de seção trapezoidal (correias em V)'],
+  ['5201.00.20', 'Algodão não cardado nem penteado, simplesmente debulhado'],
+  ['8433.51.00', 'Ceifeiras-debulhadoras (colheitadeiras)'],
+  ['8482.10.10', 'Rolamentos de esferas, de carga radial'],
+  ['8701.94.10', 'Tratores agrícolas de potência superior a 75 kW e não superior a 130 kW'],
 ]);
 
 // Onda F4 (03/12/2026): unidade tributável da nota (lista fechada, nunca texto livre).

@@ -3,8 +3,9 @@
 // PROTÓTIPO FISCAL (onda F4, 03/12/2026; não portar enquanto a API não existir) — lista de PRODUTOS com a
 // completude para nota (C-10; ESP-11, regra 5) e o filtro "Incompletos para nota". Rota /cadastros-base/produtos,
 // só com `FISCAL_PROTOTYPE`; sem a flag, a lista de produção (`../index.tsx`).
-// Colunas: código, descrição, grupo, tipo de produto, nota fiscal ("Pronto para nota", "Faltam N informações" com
-// o que falta, ou "Não sai com nota") e situação. A linha abre o detalhe; "Editar" só com `products_edit`.
+// Colunas: código, descrição, grupo, tipo de produto, unidade de estoque (07/12/2026), nota fiscal ("Pronto para
+// nota", "Faltam N informações" com o que falta, ou "Não sai com nota") e situação. A linha abre a ficha (detalhe);
+// "Editar" só com `products_edit`.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo } from 'react';
@@ -114,6 +115,11 @@ export default function ProdutosList() {
         cell: ({ row }) =>
           row.original.product_type ? <Text whiteSpace="nowrap">{types[row.original.product_type]}</Text> : <Text color="fg.muted">—</Text>,
         meta: styleColumTable.md,
+      }),
+      columnHelper.accessor('stock_unit', {
+        header: languageGB.productRecord.header.stockUnit,
+        cell: ({ row }) => <Text whiteSpace="nowrap">{row.original.stock_unit ?? '—'}</Text>,
+        meta: styleColumTable.sm,
       }),
       columnHelper.display({
         id: 'invoice',

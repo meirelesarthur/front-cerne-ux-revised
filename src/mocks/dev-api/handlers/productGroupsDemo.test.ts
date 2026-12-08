@@ -42,7 +42,11 @@ describe('o tipo de produto vem do grupo', () => {
   it('o detalhe guarda só a exceção (vazio = segue o grupo) e traz o grupo com o tipo dele', () => {
     const detail = detailOf(byCode('000301').uuid);
     expect(detail.fiscal.product_type).toBeNull();
-    expect(detail.group).toEqual({ uuid: DEMO_GROUP_UUIDS.maquinas, description: 'Máquinas e implementos', product_type: 'imobilizado' });
+    expect(detail.group).toMatchObject({
+      uuid: DEMO_GROUP_UUIDS.maquinas,
+      description: 'Máquinas, equipamentos e veículos',
+      product_type: 'imobilizado',
+    });
   });
 
   it('as saídas para as outras telas usam o tipo que vale (NF-e, Operação, nota de entrada)', () => {
@@ -58,7 +62,7 @@ describe('o tipo de produto vem do grupo', () => {
     expect(detailOf(racao).fiscal.product_type).toBe('uso_consumo');
     expect(byCode('000601').product_type).toBe('uso_consumo');
     const entry = demoChangesOf('product_fiscal', racao).find((e) => e.reason === 'Ração passou a ser consumo da fazenda.');
-    // O grupo "Revenda" é insumo desde 04/12/2026 (presunção 5: quem diz que é revenda é a Operação).
+    // A ração é do grupo "Insumos pecuários" (insumo; D-52, 07/12/2026).
     expect(entry?.changes).toContainEqual({ field: 'product_type', before: 'Insumo (do grupo)', after: 'Uso e consumo' });
 
     expect(saveProduct(racao, { product_type: 'insumo' }, 'Voltou a seguir o grupo.').status).toBeUndefined();
@@ -74,7 +78,12 @@ describe('o tipo de produto vem do grupo', () => {
 
 describe('troca do tipo no grupo (parâmetro fiscal, C-03)', () => {
   it('impacto: quantos produtos seguem o tipo do grupo', () => {
-    expect(call('get', `/prototype/product-groups/${DEMO_GROUP_UUIDS.insumos}/usage`).body).toEqual({ following: 2, own: 0, total: 2 });
+    expect(call('get', `/prototype/product-groups/${DEMO_GROUP_UUIDS.insumos}/usage`).body).toEqual({
+      following: 11,
+      following_taxation: 11,
+      own: 0,
+      total: 11,
+    });
   });
 
   it('sem motivo: recusa com a frase do registro de alterações e não muda nada', () => {
@@ -115,9 +124,24 @@ describe('troca do tipo no grupo (parâmetro fiscal, C-03)', () => {
 describe('cadastro dos grupos', () => {
   it('lista e opções trazem os grupos de demonstração; a lista traz o tipo', () => {
     const list = call('get', '/product-groups', null, { per_page: 100 }).body as { description: string; product_type: string | null }[];
-    expect(list).toHaveLength(7);
+    expect(list).toHaveLength(9);
     expect(list.find((g) => g.description === 'Serviços')?.product_type).toBe('servico');
     expect((call('get', '/product-groups/options').body as { label: string }[]).map((o) => o.label)).toContain('Produção');
+  });
+
+  it('grupos-padrão (D-52, 07/12/2026): um tipo fiscal por grupo, sem "Revenda" nem "Exportação"', () => {
+    const list = call('get', '/product-groups', null, { per_page: 100 }).body as { description: string; product_type: string | null }[];
+    expect(Object.fromEntries(list.map((g) => [g.description, g.product_type]))).toEqual({
+      'Combustíveis e lubrificantes': 'uso_consumo',
+      'Insumos agrícolas': 'insumo',
+      'Insumos de industrialização': 'insumo',
+      'Insumos gerais': 'uso_consumo',
+      'Insumos pecuários': 'insumo',
+      'Máquinas, equipamentos e veículos': 'imobilizado',
+      'Peças e manutenção': 'uso_consumo',
+      Produção: 'producao_propria',
+      Serviços: 'servico',
+    });
   });
 
   it('tipo fora da lista é recusado', () => {
@@ -126,9 +150,23 @@ describe('cadastro dos grupos', () => {
     expect(call('post', '/product-groups', { description: 'Loja', is_enabled: true, product_type: 'revenda' }).status).toBe(422);
   });
 
-  it('o grupo "Revenda" de demonstração é insumo', () => {
-    const list = call('get', '/product-groups', null, { per_page: 100 }).body as { description: string; product_type: string | null }[];
-    expect(list.find((g) => g.description === 'Revenda')?.product_type).toBe('insumo');
+  it('tributação padrão (D-51): grava, entra no histórico de quem segue o grupo e não muda a exceção', () => {
+    const npk = byCode('000502').uuid;
+    const ureia = byCode('000501').uuid;
+    const taxation = { origin: '0', tax_unit: 'KG', icms_cst: '41', icms_csosn: '300', pis_cst: '06', cofins_cst: '06' };
+    const refused = saveGroup(DEMO_GROUP_UUIDS.insumos, { description: 'Insumos agrícolas', product_type: 'insumo', taxation });
+    expect(refused.status).toBe(422);
+    expect(refused.message).toBe(KIT.changeLog.errors.reason);
+    expect(
+      saveGroup(DEMO_GROUP_UUIDS.insumos, { description: 'Insumos agrícolas', product_type: 'insumo', taxation, reason: 'ICMS revisto.' }).status
+    ).toBeUndefined();
+    expect(demoFiscalProducts().find((p) => p.uuid === npk)?.fiscal.icms_cst).toBe('41');
+    // A Ureia tem a situação do ICMS própria (exceção): não muda nem entra no histórico.
+    expect(demoFiscalProducts().find((p) => p.uuid === ureia)?.fiscal.icms_cst).toBe('51');
+    expect(demoChangesOf('product_fiscal', ureia).some((e) => e.reason === 'ICMS revisto.')).toBe(false);
+    const entry = demoChangesOf('product_fiscal', npk).find((e) => e.reason === 'ICMS revisto.');
+    expect(entry?.changes.map((c) => c.field)).toEqual(['icms_cst']);
+    expect(String(entry?.changes[0].after)).toContain('(do grupo)');
   });
 
   it('grupo com produto não pode ser excluído; grupo vazio pode', () => {

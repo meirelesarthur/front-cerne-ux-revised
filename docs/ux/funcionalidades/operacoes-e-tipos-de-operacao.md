@@ -353,7 +353,8 @@ Operação fica guardada para a coluna. Textos: `fiscalOperations.operationType.
   (`languageFiscalKit`, 3 idiomas: "Quem diz que é revenda é a Operação."). Simulador: "Compra para revenda" e "Venda
   de mercadoria" aceitam insumo e uso e consumo; `GOODS`, `ALL_STOCKED` (também na versão 2 publicada das
   transferências), devoluções, transferências e o tipo 24 sem revenda (`fiscalOperationsDemo.ts`,
-  `operationPackageData.ts`); o grupo "Revenda" é insumo (`productGroupsDemoStore.ts`) e a "Ração para cães 15 kg" é
+  `operationPackageData.ts`); o grupo "Revenda" era insumo (`productGroupsDemoStore.ts`; desde 07/12/2026 não existe
+  mais: grupos-padrão da D-52, ver [produtos.md](produtos.md)) e a "Ração para cães 15 kg" é
   insumo (`purchaseOrdersDemo.ts`). O uso da compra "Revenda" (`PurchaseUse`) ficou.
 - **Estoque com terceiro (presunção 3):** `OperationTypeRule` ganhou `stock_with_third_party` (opcional) e a regra
   `movesStockWithThirdParty` (`operationRules.ts`); os tipos 17 a 20 trazem a marca (`operationPackageData.ts`), que o
@@ -708,8 +709,8 @@ Decisões de 04/12/2026 sobre as presunções (com `FISCAL_PROTOTYPE`, exceto o 
 
 24. Tipos de operação: nenhum tipo aceita "Mercadoria para revenda"; "Compra para revenda" (uso da compra Revenda) e
     "Venda de mercadoria" aceitam "Insumo, Uso e consumo". Na ficha de um tipo em edição, o seletor de tipos de produto
-    não oferece revenda; Cadastros › Grupos de produto: o grupo "Revenda" é Insumo e o seletor também não oferece
-    revenda. "O que significa?" › "Tipo de produto (fiscal)" não cita revenda. Não conferido no navegador.
+    não oferece revenda; Cadastros › Grupos de produto: o seletor também não oferece revenda (desde 07/12/2026 não há
+    grupo "Revenda": grupos-padrão da D-52, ver [produtos.md](produtos.md)). "O que significa?" › "Tipo de produto (fiscal)" não cita revenda. Não conferido no navegador.
 25. "Remessa para armazém geral" e "Remessa para parceria rural": Gera "Estoque com terceiro"; a ficha mostra
     "Movimenta estoque: Sim, com terceiro". A Operação de demonstração "Remessa de grãos para armazém geral"
     (`demo-op-019`) diz, em "O que esta Operação faz", "Ao emitir, passa para o estoque com terceiro, sem sair do

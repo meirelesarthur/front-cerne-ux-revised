@@ -4,13 +4,16 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { languageFiscalKit as KIT } from '@/constants/languages/languagePtBr/languageFiscalKit';
 import { languageProductFiscal as PT } from '@/constants/languages/languagePtBr/languageProductFiscal';
+import { languageProductRecord as RECORD } from '@/constants/languages/languagePtBr/languageProductRecord';
 
+import type { ProductRecordDetail } from '@/pages/CadastrosBase/Produtos/Catalogo/prototype/productRecordService';
 import type { ProductFiscalDetail, ProductRow } from '@/pages/Fiscal/prototype/productFiscalService';
 import type { ProductFiscalClassification } from '@/utils/productFiscalCompleteness';
+import type { ProductRecordData } from '@/utils/productRecordRules';
 
 import type { MockRequest, MockResult } from '../index';
 import { demoChangesOf } from './changeLogDemo';
-import { productFiscalDemoRoutes, resetProductFiscalDemo } from './productFiscalDemo';
+import { demoProductBySupplierCode, productFiscalDemoRoutes, resetProductFiscalDemo } from './productFiscalDemo';
 
 function call(method: MockRequest['method'], path: string, body: unknown = null, params: Record<string, unknown> = {}): MockResult {
   const route = productFiscalDemoRoutes.find((r) => r.method === method && r.pattern.test(path));
@@ -37,13 +40,62 @@ describe('produtos de exemplo', () => {
     expect(byCode('000401').product_type).toBe('servico');
   });
 
-  it('filtro "incompletos para nota" (aceite 3): o milho sem NCM e o lubrificante sem ANP', () => {
-    expect(rows({ incomplete: 'true' }).map((r) => r.code)).toEqual(['000102', '000202']);
+  it('filtro "incompletos para nota" (aceite 3): o milho e o inseticida sem NCM e o lubrificante sem ANP', () => {
+    expect(rows({ incomplete: 'true' }).map((r) => r.code)).toEqual(['000102', '000202', '000512']);
+  });
+
+  it('38 produtos de fazenda, com a unidade de estoque na lista (07/12/2026)', () => {
+    expect(rows()).toHaveLength(38);
+    expect(byCode('000510')).toMatchObject({ description: 'Herbicida glifosato WG 5 kg', stock_unit: 'KG', product_type: 'insumo' });
   });
 
   it('o cadastro de produção recebe a classe preenchida (campo obrigatório do formulário)', () => {
     const product = call('get', `/products/${byCode('000102').uuid}`).body as { kind: { description: string } | null };
     expect(product.kind?.description).toBeTruthy();
+  });
+});
+
+describe('ficha com abas (07/12/2026)', () => {
+  const recordOf = (uuid: string) => call('get', `/prototype/products/${uuid}/record`).body as ProductRecordDetail;
+  const saveRecord = (uuid: string, change: (data: ProductRecordData) => ProductRecordData, reason: string | null = null) =>
+    call('put', `/prototype/products/${uuid}/record`, { data: change(recordOf(uuid).data), reason, effective_from: null });
+
+  it('a ficha traz embalagens, fazendas, fornecedores e os dados agronômicos', () => {
+    const herbicida = recordOf(byCode('000510').uuid).data;
+    expect(herbicida.packagings).toHaveLength(2);
+    expect(herbicida.stock.farms.map((f) => f.min_stock)).toEqual([200, 40]);
+    expect(herbicida.suppliers.filter((s) => s.is_default)).toHaveLength(1);
+    expect(herbicida.agronomic).toMatchObject({ toxicological_class: '5', requires_prescription: true });
+  });
+
+  it('GTIN com dígito errado é recusado com a frase da tela', () => {
+    const uuid = byCode('000510').uuid;
+    const result = saveRecord(uuid, (data) => ({
+      ...data,
+      packagings: data.packagings.map((p, i) => (i === 0 ? { ...p, gtin_mode: 'gtin' as const, gtin: '7891000315508' } : p)),
+    }));
+    expect(result.status).toBe(422);
+    expect(result.message).toBe(RECORD.problems.gtin_invalid);
+  });
+
+  it('sem mudar a classificação, grava sem motivo; mudando, pede o motivo', () => {
+    const uuid = byCode('000510').uuid;
+    expect(saveRecord(uuid, (data) => ({ ...data, brand: 'Outra marca' })).status).toBeUndefined();
+    expect(recordOf(uuid).data.brand).toBe('Outra marca');
+    const refused = saveRecord(uuid, (data) => ({ ...data, fiscal: { ...data.fiscal, icms_cst: '41' } }));
+    expect(refused.message).toBe(KIT.changeLog.errors.reason);
+  });
+
+  it('cria pela ficha e o vínculo do fornecedor casa pelo código (D-50)', () => {
+    const base = recordOf(byCode('000510').uuid).data;
+    const created = call('post', '/prototype/products/record', {
+      data: { ...base, code: null, description: 'Herbicida glifosato WG 5 kg (cópia)', suppliers: [{ ...base.suppliers[0], supplier_code: 'NOVO-1' }] },
+      reason: null,
+      effective_from: null,
+    });
+    expect(created.status).toBe(201);
+    const uuid = (created.body as ProductRecordDetail).uuid;
+    expect(demoProductBySupplierCode('demo-prov-agronutri', 'novo-1')?.uuid).toBe(uuid);
   });
 });
 

@@ -37,6 +37,7 @@
 // -----------------------------------------------------------------------------
 
 import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import type { GroupTaxation } from '@/utils/productFiscalCompleteness';
 
 // ============================================
 // PRODUCT GROUP (resposta da API)
@@ -52,6 +53,8 @@ export interface ProductGroupListItem {
    * (`mocks/dev-api/handlers/productGroupsDemo.ts`) com `FISCAL_PROTOTYPE`.
    */
   product_type?: FiscalProductType | null;
+  /** PROTÓTIPO (D-51, 07/12/2026; não portar): tributação padrão do grupo, que o produto herda. */
+  taxation?: GroupTaxation | null;
 }
 
 export interface ProductGroupDetail extends ProductGroupListItem {
@@ -121,6 +124,7 @@ export interface ProductGroupPayload {
    * troca do tipo muda produtos que seguem o grupo (parâmetro fiscal, C-03), o motivo e a vigência.
    */
   product_type?: FiscalProductType | null;
+  taxation?: GroupTaxation | null;
   reason?: string | null;
   effective_from?: string | null;
 }

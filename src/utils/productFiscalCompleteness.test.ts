@@ -10,7 +10,9 @@ import {
   fieldApplies,
   filledClassificationFields,
   firstProductFiscalMessage,
+  groupTaxationChanges,
   isFuelNcm,
+  ownFiscalValues,
   ownProductType,
   type ProductFiscalClassification,
   productFiscalCompleteness,
@@ -19,6 +21,8 @@ import {
   type ProductFiscalProblemTexts,
   requiredFields,
   stopFiscalUse,
+  valueFromGroup,
+  withGroupDefaults,
   withGroupType,
 } from './productFiscalCompleteness';
 
@@ -216,5 +220,35 @@ describe('tipo de produto vindo do grupo (decisão do dono de 04/12/2026)', () =
     const issuing = soy({ product_type: null });
     expect(productFiscalCompleteness(issuing, ENTRIES).missing).toContain('product_type');
     expect(productFiscalCompleteness(withGroupType(issuing, 'producao_propria'), ENTRIES).missing).not.toContain('product_type');
+  });
+});
+
+describe('tributação padrão do grupo (D-51, 07/12/2026)', () => {
+  const group = { product_type: 'insumo' as const, taxation: { origin: '0', tax_unit: 'KG', icms_cst: '40', pis_cst: '06' } };
+
+  it('o produto herda o que não guarda; o que guarda vale (exceção)', () => {
+    const own: ProductFiscalClassification = { ...EMPTY_PRODUCT_FISCAL, issues_invoice: true, ncm: '1201.90.00', icms_cst: '51' };
+    const effective = withGroupDefaults(own, group);
+    expect(effective).toMatchObject({ product_type: 'insumo', origin: '0', tax_unit: 'KG', icms_cst: '51', pis_cst: '06' });
+    expect(valueFromGroup('origin', own, group)).toBe(true);
+    expect(valueFromGroup('icms_cst', own, group)).toBe(false);
+    // NCM nunca vem do grupo.
+    expect(valueFromGroup('ncm', { ...own, ncm: null }, group)).toBe(false);
+  });
+
+  it('o mesmo valor do grupo volta a seguir o grupo', () => {
+    const chosen: ProductFiscalClassification = { ...EMPTY_PRODUCT_FISCAL, product_type: 'insumo', origin: '0', icms_cst: '51' };
+    expect(ownFiscalValues(chosen, group)).toMatchObject({ product_type: null, origin: null, icms_cst: '51' });
+  });
+
+  it('a completude usa o valor que vale', () => {
+    const own: ProductFiscalClassification = { ...EMPTY_PRODUCT_FISCAL, issues_invoice: true, ncm: '1201.90.00' };
+    expect(productFiscalCompleteness(withGroupDefaults(own, group), ENTRIES).missing).not.toContain('origin');
+    expect(productFiscalCompleteness(own, ENTRIES).missing).toContain('origin');
+  });
+
+  it('diz quais campos do modelo do grupo mudaram', () => {
+    expect(groupTaxationChanges(group.taxation, { ...group.taxation, icms_cst: '41', tax_unit: 'KG' })).toEqual(['icms_cst']);
+    expect(groupTaxationChanges(null, null)).toEqual([]);
   });
 });

@@ -28,11 +28,14 @@
 // produto fiscal", que os produtos do grupo usam (decisão do dono: o tipo vem do grupo; o produto só guarda o
 // próprio quando é diferente). Trocar o tipo de um grupo com produtos que o seguem é parâmetro fiscal (C-03): antes
 // de gravar, `ChangeSaveDialog` mostra quantos produtos mudam junto e pede vigência e motivo.
+// D-51 (07/12/2026): o grupo tem também a "Tributação padrão" (origem, unidade tributável, situações e alíquota de
+// ICMS, PIS, COFINS e IPI), pelo seletor de códigos (C-02). O produto herda e só guarda a exceção. Trocar o modelo
+// com produtos no grupo pede vigência e motivo, como o tipo, e entra no histórico de cada produto que muda.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useRef, useState } from 'react';
 
-import { SimpleGrid } from '@chakra-ui/react';
+import { SimpleGrid, Stack } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -41,9 +44,12 @@ import { Button } from '@/components/Button';
 import { ButtonSaveAndNext } from '@/components/ButtonSaveAndNext';
 import { Form } from '@/components/Form';
 import { Input } from '@/components/Form/Input';
+import { PercentInput } from '@/components/Form/PercentInput';
 import { Select } from '@/components/Form/Select';
+import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
+import { FiscalCodeSelect } from '@/components/ui/FiscalCodeSelect';
 
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
@@ -56,11 +62,23 @@ import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import { isValidGuid } from '@/utils/guid';
 import { isEmpty } from '@/utils/isEmpty';
-import { PRODUCT_FISCAL_TYPES } from '@/utils/productFiscalCompleteness';
+import {
+  GROUP_TAXATION_FIELDS,
+  type GroupTaxation,
+  groupTaxationChanges,
+  PRODUCT_FISCAL_CODE_CONTEXT,
+  PRODUCT_FISCAL_CODE_KINDS,
+  PRODUCT_FISCAL_TYPES,
+} from '@/utils/productFiscalCompleteness';
 
 import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
-import { getProductGroupUsage, productFiscalQueryKey } from '@/pages/Fiscal/prototype/productFiscalService';
+import {
+  getProductGroupUsage,
+  PRODUCT_FISCAL_CATALOG_KINDS,
+  productFiscalQueryKey,
+  useFiscalCatalogs,
+} from '@/pages/Fiscal/prototype/productFiscalService';
 
 import { columnsForm } from '@/constants/coluns-form';
 import { queryKey } from '@/constants/query-key';
@@ -126,6 +144,13 @@ export default function CreateOrUpdateProductGroups() {
     refetchOnWindowFocus: false,
   });
   const following = usageQuery.data?.following ?? 0;
+  // D-51: tributação padrão do grupo (fora do formulário de produção; conferida pela comparação com a gravada).
+  const [taxation, setTaxation] = useState<GroupTaxation>({});
+  const [savedTaxation, setSavedTaxation] = useState<GroupTaxation | null>(null);
+  const taxationChanged = FISCAL_PROTOTYPE && groupTaxationChanges(savedTaxation, taxation).length > 0;
+  const followingTaxation = usageQuery.data?.following_taxation ?? usageQuery.data?.total ?? 0;
+  const { entries, loading: entriesLoading } = useFiscalCatalogs(PRODUCT_FISCAL_CATALOG_KINDS, FISCAL_PROTOTYPE);
+  const fieldLabels = languageGB.productFiscal.fields as unknown as Record<string, string>;
 
   const {
     control,
@@ -146,7 +171,11 @@ export default function CreateOrUpdateProductGroups() {
   });
 
   function fillForm(data: ProductGroupDetail, resetForce?: boolean) {
-    if (FISCAL_PROTOTYPE) setSavedType(data.product_type ?? null);
+    if (FISCAL_PROTOTYPE) {
+      setSavedType(data.product_type ?? null);
+      setSavedTaxation(data.taxation ?? null);
+      setTaxation({ ...(data.taxation ?? {}) });
+    }
     if (!isEmpty(dirtyFields) || resetForce) {
       reset({
         description: data.description,
@@ -182,6 +211,9 @@ export default function CreateOrUpdateProductGroups() {
         void queryClient.invalidateQueries({ queryKey: [productFiscalQueryKey.fiscal] });
         void queryClient.invalidateQueries({ queryKey: [productFiscalQueryKey.groupUsage] });
         void queryClient.invalidateQueries({ queryKey: ['prototype-change-log'] });
+        // A ficha do produto lê o tipo e a tributação do grupo pela lista de opções.
+        void queryClient.invalidateQueries({ queryKey: ['prototype-product-record-options'] });
+        void queryClient.invalidateQueries({ queryKey: ['prototype-product-record'] });
       }
       navigate(-1);
     },
@@ -197,6 +229,7 @@ export default function CreateOrUpdateProductGroups() {
       ...(FISCAL_PROTOTYPE
         ? {
             product_type: data.product_type ?? null,
+            taxation,
             reason: changeInput.current?.reason ?? null,
             effective_from: changeInput.current?.effective_from ?? null,
           }
@@ -217,13 +250,14 @@ export default function CreateOrUpdateProductGroups() {
   // evita um PUT desnecessário — apenas volta.
   async function onSubmit(data: ProductGroupFormType) {
     // Protótipo fiscal: trocar o tipo com produtos que seguem o grupo pede vigência, motivo e mostra o impacto (C-03).
-    if (FISCAL_PROTOTYPE && isEditing && (data.product_type ?? null) !== savedType && following > 0) {
+    const typeChanged = (data.product_type ?? null) !== savedType;
+    if (FISCAL_PROTOTYPE && isEditing && ((typeChanged && following > 0) || (taxationChanged && followingTaxation > 0))) {
       pendingData.current = data;
       setConfirmOpen(true);
       return;
     }
     changeInput.current = null;
-    if (isEditing && isEmpty(dirtyFields)) {
+    if (isEditing && (isEmpty(dirtyFields) || taxationChanged)) {
       await productGroupMutation.mutateAsync(data);
       return;
     }
@@ -319,6 +353,46 @@ export default function CreateOrUpdateProductGroups() {
             />
           )}
         </SimpleGrid>
+        {FISCAL_PROTOTYPE && (
+          <Stack mt={8}>
+            <FormSection title={text.fiscal.taxationTitle} hint={text.fiscal.taxationHint}>
+              <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} data-testid="group-taxation">
+                {GROUP_TAXATION_FIELDS.map((field) => {
+                  if (field === 'icms_rate') {
+                    return (
+                      <PercentInput
+                        key={field}
+                        name={`taxation.${field}`}
+                        label={fieldLabels[field]}
+                        maxValue={100}
+                        value={taxation.icms_rate ?? null}
+                        onValueChange={(rate) => setTaxation({ ...taxation, icms_rate: rate })}
+                        onClear={() => setTaxation({ ...taxation, icms_rate: null })}
+                        disabled={!canSave}
+                      />
+                    );
+                  }
+                  const kind = PRODUCT_FISCAL_CODE_KINDS[field];
+                  if (!kind) return null;
+                  return (
+                    <FiscalCodeSelect
+                      key={field}
+                      name={`taxation.${field}`}
+                      label={fieldLabels[field]}
+                      kind={kind}
+                      entries={entries}
+                      context={PRODUCT_FISCAL_CODE_CONTEXT[field]}
+                      value={(taxation[field] as string | null | undefined) ?? null}
+                      onChange={(code) => setTaxation({ ...taxation, [field]: code })}
+                      disabled={!canSave}
+                      loading={entriesLoading || isLoading}
+                    />
+                  );
+                })}
+              </SimpleGrid>
+            </FormSection>
+          </Stack>
+        )}
       </Form>
       {FISCAL_PROTOTYPE && (
         <ChangeSaveDialog
@@ -329,11 +403,24 @@ export default function CreateOrUpdateProductGroups() {
           confirmLabel={text.fiscal.save.confirm}
           cancelLabel={text.fiscal.save.cancel}
           impact={[
-            {
-              key: 'following',
-              label: countLabel(following, text.fiscal.save.followingOne, text.fiscal.save.followingMany),
-              count: following,
-            },
+            ...((pendingData.current?.product_type ?? null) !== savedType
+              ? [
+                  {
+                    key: 'following',
+                    label: countLabel(following, text.fiscal.save.followingOne, text.fiscal.save.followingMany),
+                    count: following,
+                  },
+                ]
+              : []),
+            ...(taxationChanged
+              ? [
+                  {
+                    key: 'following_taxation',
+                    label: countLabel(followingTaxation, text.fiscal.save.followingTaxationOne, text.fiscal.save.followingTaxationMany),
+                    count: followingTaxation,
+                  },
+                ]
+              : []),
           ]}
           impactLoading={usageQuery.isLoading}
           onConfirm={async (input) => {

@@ -14,15 +14,17 @@
 //   PUT    /product-groups/:uuid                   { ..., reason, effective_from } — trocar o tipo com produtos
 //          que seguem o grupo é parâmetro fiscal (C-03): pede motivo e entra no histórico de cada produto
 //   DELETE /product-groups/:uuid                   recusa quando há produto no grupo (como a API)
-//   GET    /prototype/product-groups/:uuid/usage   { following, own, total } — impacto da troca do tipo
+//   GET    /prototype/product-groups/:uuid/usage   { following, following_taxation, own, total } — impacto da troca
+// 07/12/2026 (D-51): o grupo tem também a tributação padrão (`taxation`); trocar o modelo com produtos que o seguem é
+// parâmetro fiscal, como o tipo: pede motivo e entra no histórico de cada produto que muda.
 // -----------------------------------------------------------------------------
 
 import type { MockRoute } from '../index';
 
 import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
-import { PRODUCT_FISCAL_TYPES } from '@/utils/productFiscalCompleteness';
+import { GROUP_TAXATION_FIELDS, type GroupTaxation, PRODUCT_FISCAL_TYPES } from '@/utils/productFiscalCompleteness';
 
-import { demoGroupProductUsage, demoRecordGroupTypeChange } from './productFiscalDemo';
+import { demoGroupProductUsage, demoRecordGroupDefaultsChange } from './productFiscalDemo';
 import {
   createDemoProductGroup,
   deleteDemoProductGroup,
@@ -39,6 +41,7 @@ const MESSAGES = {
   notFound: 'Grupo de produto não encontrado.',
   description: 'Informe a descrição do grupo.',
   type: 'Escolha um tipo de produto da lista.',
+  rate: 'Informe uma alíquota de 0 a 100.',
   inUse: 'Grupo de produto está em uso e não pode ser excluído.',
 };
 
@@ -74,27 +77,50 @@ const toItem = (g: DemoProductGroup) => ({
   description: g.description,
   is_enabled: g.is_enabled,
   product_type: g.product_type,
+  taxation: g.taxation ? { ...g.taxation } : null,
 });
 
 const toDetail = (g: DemoProductGroup) => ({ ...toItem(g), created_at: g.created_at, updated_at: g.updated_at });
 
-/** O que a tela mandou (descrição, situação e tipo), conferido. */
+/** A tributação padrão mandada pela tela: só os campos do modelo, com texto aparado; vazio = o grupo não define. */
+function readTaxation(raw: unknown): GroupTaxation | null | { error: string } {
+  if (!raw || typeof raw !== 'object') return null;
+  const body = raw as Record<string, unknown>;
+  const taxation: GroupTaxation = {};
+  for (const field of GROUP_TAXATION_FIELDS) {
+    const value = body[field];
+    if (value === null || value === undefined || value === '') continue;
+    if (field === 'icms_rate') {
+      const rate = Number(value);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100) return { error: MESSAGES.rate };
+      taxation.icms_rate = rate;
+    } else if (typeof value === 'string' && value.trim()) {
+      taxation[field] = value.trim();
+    }
+  }
+  return Object.keys(taxation).length > 0 ? taxation : null;
+}
+
+/** O que a tela mandou (descrição, situação, tipo e tributação padrão), conferido. */
 function readGroup(
   body: Record<string, any>,
   current?: DemoProductGroup
-): { value: Pick<DemoProductGroup, 'description' | 'is_enabled' | 'product_type'> } | { error: ReturnType<typeof refuse> } {
+): { value: Pick<DemoProductGroup, 'description' | 'is_enabled' | 'product_type' | 'taxation'> } | { error: ReturnType<typeof refuse> } {
   const description = typeof body.description === 'string' ? body.description.trim() : '';
   if (!description) return { error: refuse(MESSAGES.description, { description: [MESSAGES.description] }) };
   const rawType = typeof body.product_type === 'string' && body.product_type ? body.product_type : null;
   if (rawType && !PRODUCT_FISCAL_TYPES.includes(rawType as FiscalProductType)) {
     return { error: refuse(MESSAGES.type, { product_type: [MESSAGES.type] }) };
   }
+  const taxation = 'taxation' in body ? readTaxation(body.taxation) : (current?.taxation ?? null);
+  if (taxation && 'error' in taxation) return { error: refuse(taxation.error, { 'taxation.icms_rate': [taxation.error] }) };
   return {
     value: {
       description,
       is_enabled: typeof body.is_enabled === 'boolean' ? body.is_enabled : (current?.is_enabled ?? true),
-      // Sem o campo no corpo (ex.: a tela sem o protótipo), o tipo fica como está.
+      // Sem o campo no corpo (ex.: a tela sem o protótipo), o tipo e a tributação ficam como estão.
       product_type: 'product_type' in body ? ((rawType as FiscalProductType | null) ?? null) : (current?.product_type ?? null),
+      taxation: taxation as GroupTaxation | null,
     },
   };
 }
@@ -163,8 +189,11 @@ export const productGroupsDemoRoutes: MockRoute[] = [
       const input = parseBody(body);
       const read = readGroup(input, group);
       if ('error' in read) return read.error;
-      // Trocar o tipo muda o tipo dos produtos que seguem o grupo: entra no histórico de cada um, com motivo.
-      const refused = demoRecordGroupTypeChange(group.uuid, group.product_type, read.value.product_type, {
+      // Trocar o tipo ou a tributação padrão muda os produtos que seguem o grupo: entra no histórico de cada um, com
+      // motivo.
+      const before = { product_type: group.product_type, taxation: group.taxation };
+      const after = { product_type: read.value.product_type, taxation: read.value.taxation };
+      const refused = demoRecordGroupDefaultsChange(group.uuid, before, after, {
         reason: typeof input.reason === 'string' ? input.reason : null,
         effective_from: typeof input.effective_from === 'string' ? input.effective_from : null,
       });

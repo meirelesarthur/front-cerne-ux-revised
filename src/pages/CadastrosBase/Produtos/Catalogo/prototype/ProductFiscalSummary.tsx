@@ -17,10 +17,11 @@ import { ValueOrigin } from '@/components/ui/ValueOrigin';
 
 import {
   fieldApplies,
-  ownProductType,
+  isGroupTaxationField,
   PRODUCT_FISCAL_FIELDS,
   productFiscalCompleteness,
-  withGroupType,
+  valueFromGroup,
+  withGroupDefaults,
 } from '@/utils/productFiscalCompleteness';
 
 import {
@@ -33,7 +34,14 @@ import { RecordHistory } from '@/pages/Fiscal/prototype/RecordHistory';
 
 import { ProductOperations, useProductFiscalLabels } from './productFiscalView';
 
-export function ProductFiscalSummary({ productUuid }: { productUuid: string }) {
+export interface ProductFiscalSummaryProps {
+  productUuid: string;
+  /** A ficha com abas (07/12/2026) mostra as Operações e o histórico em abas próprias. */
+  showOperations?: boolean;
+  showHistory?: boolean;
+}
+
+export function ProductFiscalSummary({ productUuid, showOperations = true, showHistory = true }: ProductFiscalSummaryProps) {
   const { text, fieldLabel, valueLabel } = useProductFiscalLabels();
   const { entries, loading: entriesLoading } = useFiscalCatalogs(PRODUCT_FISCAL_CATALOG_KINDS);
   const query = useQuery({
@@ -46,11 +54,12 @@ export function ProductFiscalSummary({ productUuid }: { productUuid: string }) {
     return <QueryErrorState error={query.error} onRetry={() => query.refetch()} isRetrying={query.isFetching} />;
   }
 
-  // O tipo que vale: o do produto ou o do grupo (decisão do dono de 04/12/2026); a etiqueta diz de onde veio.
+  // O que vale: o do produto ou o do grupo (tipo desde 04/12/2026; tributação padrão desde 07/12/2026, D-51); a
+  // etiqueta diz de onde veio.
   const group = query.data?.group ?? null;
+  const defaults = { product_type: group?.product_type ?? null, taxation: group?.taxation ?? null };
   const saved = query.data?.fiscal;
-  const fiscal = saved ? withGroupType(saved, group?.product_type) : undefined;
-  const ownType = saved ? ownProductType(saved.product_type, group?.product_type) : null;
+  const fiscal = saved ? withGroupDefaults(saved, defaults) : undefined;
   const loading = query.isLoading || entriesLoading;
   const completeness = fiscal ? productFiscalCompleteness(fiscal, entries) : null;
 
@@ -62,14 +71,16 @@ export function ProductFiscalSummary({ productUuid }: { productUuid: string }) {
       : (['product_type'] as const);
   const items: DetailItem[] = fields.map((field) => {
     const value = valueLabel(field, fiscal?.[field], entries);
-    if (field !== 'product_type' || !group?.product_type) return { itemKey: field, label: fieldLabel(field), value };
+    const groupDefines =
+      field === 'product_type' ? !!group?.product_type : isGroupTaxationField(field) && !!group?.taxation && group.taxation[field] != null;
+    if (!groupDefines || !saved) return { itemKey: field, label: fieldLabel(field), value };
     return {
       itemKey: field,
       label: fieldLabel(field),
       value: (
         <Flex align="center" gap={2} wrap="wrap">
           {value}
-          {ownType ? <ValueOrigin origin="product" /> : <ValueOrigin origin="group" name={group.description} />}
+          {valueFromGroup(field, saved, defaults) ? <ValueOrigin origin="group" name={group?.description} /> : <ValueOrigin origin="product" />}
         </Flex>
       ),
     };
@@ -90,13 +101,17 @@ export function ProductFiscalSummary({ productUuid }: { productUuid: string }) {
         </Stack>
       </FormSection>
 
-      <FormSection title={text.step.sections.operations} hint={text.hints.operations}>
-        <ProductOperations productType={fiscal?.product_type ?? null} />
-      </FormSection>
+      {showOperations && (
+        <FormSection title={text.step.sections.operations} hint={text.hints.operations}>
+          <ProductOperations productType={fiscal?.product_type ?? null} />
+        </FormSection>
+      )}
 
-      <FormSection title={text.summary.history}>
-        <RecordHistory area="product_fiscal" recordUuid={productUuid} fieldLabels={text.fields as unknown as Record<string, string>} />
-      </FormSection>
+      {showHistory && (
+        <FormSection title={text.summary.history}>
+          <RecordHistory area="product_fiscal" recordUuid={productUuid} fieldLabels={text.fields as unknown as Record<string, string>} />
+        </FormSection>
+      )}
     </Stack>
   );
 }

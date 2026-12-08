@@ -18,7 +18,8 @@
 //   - regra 9: código ANP obrigatório para combustível (`isFuelNcm`; critério de demonstração, premissa PF4-2).
 // Decisão do dono (04/12/2026): o tipo de produto fiscal vem do Grupo de produto; o produto só guarda o próprio
 // quando é diferente do grupo (`product_type` guardado = exceção, `null` = segue o grupo). As regras olham o tipo
-// que vale (`withGroupType`); `ownProductType` diz o que o produto guarda.
+// que vale (`withGroupType`); `ownProductType` diz o que o produto guarda. Desde 07/12/2026 (D-51) o grupo também
+// dá a tributação padrão: `withGroupDefaults` (o que vale) e `ownFiscalValues` (o que o produto guarda).
 // Premissas da onda (PF4-x) em `docs/ux/funcionalidades/produtos.md`.
 // -----------------------------------------------------------------------------
 
@@ -179,6 +180,87 @@ export function withGroupType(
   groupType: FiscalProductType | null | undefined
 ): ProductFiscalClassification {
   return fiscal.product_type ? fiscal : { ...fiscal, product_type: groupType ?? null };
+}
+
+/**
+ * Tributação padrão do grupo (decisão do dono D-51, 07/12/2026): o Grupo de produto tem, além do tipo, um modelo de
+ * tributação (origem, unidade tributável e as situações e a alíquota de ICMS, PIS, COFINS e IPI). O produto herda e
+ * só guarda a exceção (campo vazio = segue o grupo). NCM, CEST, ANP, benefício e GTIN são sempre do produto.
+ */
+export const GROUP_TAXATION_FIELDS = [
+  'origin',
+  'tax_unit',
+  'icms_cst',
+  'icms_csosn',
+  'icms_rate',
+  'pis_cst',
+  'cofins_cst',
+  'ipi_cst',
+] as const satisfies readonly ProductFiscalField[];
+
+export type GroupTaxationField = (typeof GROUP_TAXATION_FIELDS)[number];
+export type GroupTaxation = Partial<Pick<ProductFiscalClassification, GroupTaxationField>>;
+
+/** O que o grupo dá ao produto: o tipo e a tributação padrão. */
+export interface GroupFiscalDefaults {
+  product_type: FiscalProductType | null;
+  taxation: GroupTaxation | null;
+}
+
+export const isGroupTaxationField = (field: string): field is GroupTaxationField =>
+  (GROUP_TAXATION_FIELDS as readonly string[]).includes(field);
+
+/** A classificação que vale: o tipo e cada campo da tributação são os do produto ou, vazios, os do grupo. */
+export function withGroupDefaults(
+  fiscal: ProductFiscalClassification,
+  group: GroupFiscalDefaults | null | undefined
+): ProductFiscalClassification {
+  const typed = withGroupType(fiscal, group?.product_type);
+  const taxation = group?.taxation;
+  if (!taxation) return typed;
+  const next: ProductFiscalClassification = { ...typed };
+  for (const field of GROUP_TAXATION_FIELDS) {
+    const groupValue = taxation[field];
+    if (!filled(next[field]) && filled(groupValue)) (next as unknown as Record<string, unknown>)[field] = groupValue;
+  }
+  return next;
+}
+
+/** O campo vem do grupo? (o produto não guarda valor e o grupo define). */
+export function valueFromGroup(
+  field: ProductFiscalField,
+  own: ProductFiscalClassification,
+  group: GroupFiscalDefaults | null | undefined
+): boolean {
+  if (field === 'product_type') return !own.product_type && !!group?.product_type;
+  if (!isGroupTaxationField(field)) return false;
+  return !filled(own[field]) && filled(group?.taxation?.[field]);
+}
+
+/**
+ * O que o produto guarda: o tipo e cada campo da tributação só quando são diferentes do grupo (igual ao do grupo
+ * volta a seguir o grupo, como o tipo desde 04/12/2026, premissa PG-3).
+ */
+export function ownFiscalValues(
+  chosen: ProductFiscalClassification,
+  group: GroupFiscalDefaults | null | undefined
+): ProductFiscalClassification {
+  const next: ProductFiscalClassification = { ...chosen, product_type: ownProductType(chosen.product_type, group?.product_type) };
+  const taxation = group?.taxation;
+  if (!taxation) return next;
+  for (const field of GROUP_TAXATION_FIELDS) {
+    const groupValue = taxation[field];
+    if (filled(groupValue) && filled(next[field]) && String(next[field]) === String(groupValue)) {
+      (next as unknown as Record<string, unknown>)[field] = null;
+    }
+  }
+  return next;
+}
+
+/** Os campos da tributação padrão que mudaram entre duas versões do modelo do grupo. */
+export function groupTaxationChanges(before: GroupTaxation | null | undefined, after: GroupTaxation | null | undefined): GroupTaxationField[] {
+  const norm = (value: unknown) => (filled(value as string | number | null | undefined) ? String(value) : '');
+  return GROUP_TAXATION_FIELDS.filter((field) => norm(before?.[field]) !== norm(after?.[field]));
 }
 
 /** O que o produto guarda: o tipo escolhido só quando é diferente do grupo; igual ao do grupo, volta a seguir o grupo. */

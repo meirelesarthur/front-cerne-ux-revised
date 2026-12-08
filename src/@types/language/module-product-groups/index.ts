@@ -88,7 +88,13 @@ export interface ModuleProductGroups {
         followingOne: string;
         /** "{count} produtos seguem o tipo do grupo". */
         followingMany: string;
+        /** D-51 (07/12/2026): "1 produto segue a tributação do grupo". */
+        followingTaxationOne: string;
+        followingTaxationMany: string;
       };
+      /** D-51 (07/12/2026): tributação padrão do grupo. */
+      taxationTitle: string;
+      taxationHint: string;
     };
   };
 }
