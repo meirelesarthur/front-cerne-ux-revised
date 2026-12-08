@@ -192,6 +192,8 @@ const colors: SemanticTokensColors = {
   selectedBG: { value: "rgba(16, 185, 129, 0.16)" },
   selectedText: { value: "#4ade80" },
   selectedChipBG: { value: "rgba(16, 185, 129, 0.20)" },
+  // Caixa de área de parametrização (`ui/SettingsPanel`): um tom abaixo do cardBG, para os cartões se destacarem.
+  settingsPanelBG: { value: "rgba(0, 0, 0, 0.22)" },
   // Painel de resumo (simulador de planos): bloco de contraste, mesmo valor em qualquer tema
   planPro: { value: "#4ade80" },
   planDeluxe: { value: "#e8b55a" },

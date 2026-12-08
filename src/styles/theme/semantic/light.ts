@@ -196,6 +196,8 @@ const colors: SemanticTokensColors = {
   selectedBG: { value: "{colors.green.50}" },
   selectedText: { value: "{colors.green.700}" },
   selectedChipBG: { value: "{colors.green.100}" },
+  // Caixa cinza de área de parametrização (`ui/SettingsPanel`, 08/12/2026): cartões brancos (cardBG) por dentro.
+  settingsPanelBG: { value: "{colors.gray.100}" },
   // Painel de resumo (simulador de planos): bloco de contraste, mesmo valor em qualquer tema
   planPro: { value: "#047857" },
   planDeluxe: { value: "#9a6408" },

@@ -5,7 +5,10 @@
 //   1. diagrama do fluxo: uma linha de etapas por perfil (`StepTrack`) e as
 //      exceções que valem em qualquer perfil;
 //   2. perfil do fluxo (Simples, Padrão, Completo) — ao trocar, o aviso "o que
-//      está pendente segue no fluxo novo";
+//      está pendente segue no fluxo novo". Desde 08/12/2026 (decisão do dono) o
+//      próprio diagrama é a escolha (`RadioCardGroup`: borda verde, "Em uso" no
+//      gravado, "Selecionado" no escolhido não salvo) e as áreas ficam em caixa
+//      cinza (`SettingsPanel`); ~~seção separada "Perfil do fluxo"~~;
 //   3. aprovação automática por valor, prazo e contagem (`autoApprovalWindow.ts`)
 //      e o resumo "Quem aprova", LIDO das Alçadas de aprovação cadastradas
 //      (nível por nível), com o link para a tela delas.
@@ -36,8 +39,9 @@ import { FormContainer } from '@/components/Layout/FormContainer';
 import { GlossaryLink } from '@/components/ui/GlossaryLink';
 
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
-import { HintIcon } from '@/components/ui/HintIcon';
 import { Icon } from '@/components/ui/Icon';
+import { RadioCardGroup } from '@/components/ui/RadioCardGroup';
+import { SettingsPanel, SettingsPanelCard } from '@/components/ui/SettingsPanel';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { StepTrack } from '@/components/ui/StepTrack';
@@ -219,43 +223,44 @@ export default function PurchaseOrderFlowSettings() {
         </>
       }
     >
-      <Section title={text.flowTitle} hint={text.flowHint}>
-        <Flex direction="column" gap={3}>
-          {flow.map((row) => {
-            const active = row.key === profile;
-            return (
-              // 27/11: nome do perfil em cima e a linha de etapas na largura toda.
-              <Flex
-                key={row.key}
-                direction="column"
-                gap={3}
-                px={4}
-                py={3}
-                borderWidth={active ? '2px' : '1px'}
-                borderColor={active ? 'green.600' : 'semanticNeutral.200'}
-                borderRadius="xl"
-                bg="cardBG"
-                minW={0}
-              >
-                <Flex align="center" gap={2} wrap="wrap">
-                  <Text fontWeight="semibold" color={active ? 'green.700' : 'strongText'}>
-                    {steps.profiles[row.key]}
-                  </Text>
-                  {active && <StatusTag size="sm" label={text.selected} color="green.600" />}
-                  <Text fontSize="sm" color="fg.muted">
-                    · {text.flowCaption[row.key]}
-                  </Text>
-                  {/* 02/12 (fusão com Autorizadores): quem dá a Ciência, no Completo — em hint (alta fidelidade). */}
-                  {row.key === 'completo' && <HintIcon label={text.scienceNote} />}
-                </Flex>
-                <Box minW={0}>
-                  <StepTrack items={row.items} ariaLabel={`${text.flowTitle}: ${steps.profiles[row.key]}`} />
-                </Box>
-              </Flex>
-            );
+      {/* 08/12/2026 (decisão do dono): o próprio fluxo é clicável — os cartões com a linha de etapas são a escolha
+          do perfil (~~seção separada "Perfil do fluxo"~~). Caixa cinza (`SettingsPanel`) com os cartões brancos. */}
+      <SettingsPanel title={text.flowTitle} subtitle={text.flowSubtitle} hint={`${text.flowHint} ${text.profileHint}`}>
+        <RadioCardGroup
+          ariaLabel={text.flowTitle}
+          value={profile}
+          onChange={setProfile}
+          options={flow.map((row) => {
+            const isSaved = row.key === saved.profile;
+            const isPending = row.key === profile && !isSaved;
+            return {
+              key: row.key,
+              title: steps.profiles[row.key],
+              caption: text.flowCaption[row.key],
+              // Descrição longa do perfil em hint (alta fidelidade); no Completo, também quem dá a Ciência (02/12).
+              hint: row.key === 'completo' ? `${text.profiles[row.key]} ${text.scienceNote}` : text.profiles[row.key],
+              // "Em uso" = gravado; "Selecionado" = escolhido e ainda não salvo (vale no Salvar do rodapé).
+              badge: isSaved ? (
+                <StatusTag size="sm" label={text.selected} color={row.key === profile ? 'green.600' : 'secondaryMain'} />
+              ) : isPending ? (
+                <StatusTag size="sm" label={text.pendingSelection} color="green.600" />
+              ) : undefined,
+              children: <StepTrack items={row.items} ariaLabel={`${steps.profiles[row.key]}: ${text.flowCaption[row.key]}`} />,
+            };
           })}
-        </Flex>
-        <Text fontSize="sm" fontWeight="semibold" mt={5} mb={2}>
+        />
+        {/* Reunião de 01/12: ao trocar o perfil, o que está pendente segue no fluxo novo. */}
+        {profile !== saved.profile && (
+          <Flex align="flex-start" gap={2} mt={3} px={4} py={3} borderRadius="lg" bg="feedBack.warn" color="feedBack.warnMain">
+            <Box pt="2px">
+              <Icon name="info" size="sm" />
+            </Box>
+            <Text fontSize="sm" fontWeight="medium">
+              {text.profileChanged.replace('{profile}', steps.profiles[profile])}
+            </Text>
+          </Flex>
+        )}
+        <Text fontSize="sm" fontWeight="semibold" color="strongText" mt={5} mb={2}>
           {text.exceptionsTitle}
         </Text>
         <SimpleGrid columns={{ base: 1, md: 2 }} gap={2}>
@@ -268,92 +273,51 @@ export default function PurchaseOrderFlowSettings() {
             </Flex>
           ))}
         </SimpleGrid>
-      </Section>
+      </SettingsPanel>
 
-      <Section title={text.profileTitle} hint={text.profileHint}>
-        <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
-          {PROFILES.map((key) => {
-            const active = key === profile;
-            return (
-              <Box
-                key={key}
-                as="button"
-                {...({ type: 'button' } as Record<string, string>)}
-                onClick={() => setProfile(key)}
-                textAlign="left"
-                px={4}
-                py={4}
-                borderWidth={active ? '2px' : '1px'}
-                borderColor={active ? 'green.600' : 'semanticNeutral.200'}
-                borderRadius="xl"
-                bg={active ? 'secondary' : 'cardBG'}
-                _hover={{ borderColor: active ? 'green.600' : 'semanticNeutral.300' }}
-                aria-pressed={active}
-              >
-                <Flex align="center" justify="space-between" mb={2}>
-                  <Text fontWeight="semibold" fontSize="xl" color={active ? 'green.700' : 'strongText'}>
-                    {steps.profiles[key]}
-                  </Text>
-                  {active && <StatusTag size="sm" label={text.selected} color="green.600" />}
-                </Flex>
-                <Text fontSize="sm" color="fg.muted">
-                  {text.profiles[key]}
-                </Text>
-              </Box>
-            );
-          })}
-        </SimpleGrid>
-        {/* Reunião de 01/12: ao trocar o perfil, o que está pendente segue no fluxo novo. */}
-        {profile !== saved.profile && (
-          <Flex align="flex-start" gap={2} mt={4} px={4} py={3} borderRadius="lg" bg="feedBack.warn" color="feedBack.warnMain">
-            <Box pt="2px">
-              <Icon name="info" size="sm" />
-            </Box>
-            <Text fontSize="sm" fontWeight="medium">
-              {text.profileChanged.replace('{profile}', steps.profiles[profile])}
+      {/* 08/12/2026: a aprovação automática em caixa cinza própria, com os campos num cartão branco. */}
+      <Box mt={6} mb={8}>
+        <SettingsPanel title={text.approvalTitle} subtitle={text.autoApproveHint}>
+          <SettingsPanelCard>
+            {/* 26/11: Valor + Prazo + Contagem (`autoApprovalWindow.ts`). */}
+            <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
+              <MaskedInput
+                kind="currency"
+                name="auto_approve_value"
+                label={text.autoValue}
+                value={auto.value}
+                onValueChange={(value) => setAuto((current) => ({ ...current, value }))}
+                min={0}
+              />
+              <Select
+                name="auto_approve_period"
+                label={text.autoPeriod}
+                options={periodOptions}
+                value={periodOptions.find((o) => o.value === auto.period) ?? null}
+                onChange={(option) =>
+                  setAuto((current) => ({ ...current, period: (option?.value as ApprovalPeriod) ?? current.period }))
+                }
+                noClearable
+              />
+              <Select
+                name="auto_approve_counting"
+                label={text.autoCounting}
+                options={countingOptions}
+                value={countingOptions.find((o) => o.value === auto.counting) ?? null}
+                onChange={(option) =>
+                  setAuto((current) => ({ ...current, counting: (option?.value as ApprovalCounting) ?? current.counting }))
+                }
+                noClearable
+              />
+            </SimpleGrid>
+            <Text fontSize="sm" color="fg.muted" mt={3}>
+              {text.autoWindowExample
+                .replace('{start}', formatDate(approvalWindowStart(today, auto.period, auto.counting)))
+                .replace('{today}', formatDate(today))}
             </Text>
-          </Flex>
-        )}
-      </Section>
-
-      <Section title={text.approvalTitle} hint={text.autoApproveHint}>
-        {/* 26/11: Valor + Prazo + Contagem (`autoApprovalWindow.ts`). */}
-        <SimpleGrid columns={{ base: 1, md: 3 }} gap={4} maxW="960px">
-          <MaskedInput
-            kind="currency"
-            name="auto_approve_value"
-            label={text.autoValue}
-            value={auto.value}
-            onValueChange={(value) => setAuto((current) => ({ ...current, value }))}
-            min={0}
-          />
-          <Select
-            name="auto_approve_period"
-            label={text.autoPeriod}
-            options={periodOptions}
-            value={periodOptions.find((o) => o.value === auto.period) ?? null}
-            onChange={(option) =>
-              setAuto((current) => ({ ...current, period: (option?.value as ApprovalPeriod) ?? current.period }))
-            }
-            noClearable
-          />
-          <Select
-            name="auto_approve_counting"
-            label={text.autoCounting}
-            options={countingOptions}
-            value={countingOptions.find((o) => o.value === auto.counting) ?? null}
-            onChange={(option) =>
-              setAuto((current) => ({ ...current, counting: (option?.value as ApprovalCounting) ?? current.counting }))
-            }
-            noClearable
-          />
-        </SimpleGrid>
-        <Text fontSize="sm" color="fg.muted" mt={2}>
-          {text.autoWindowExample
-            .replace('{start}', formatDate(approvalWindowStart(today, auto.period, auto.counting)))
-            .replace('{today}', formatDate(today))}
-        </Text>
-      </Section>
+          </SettingsPanelCard>
+        </SettingsPanel>
+      </Box>
 
       <Section title={text.whoTitle} hint={text.whoHint}>
         {levelRows.length ? (

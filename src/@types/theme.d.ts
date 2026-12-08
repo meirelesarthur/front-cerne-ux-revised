@@ -188,6 +188,8 @@ export interface SemanticTokensColors {
   selectedBG: { value: string };
   selectedText: { value: string };
   selectedChipBG: { value: string };
+  /** Caixa cinza de área de parametrização (`ui/SettingsPanel`, 08/12/2026). */
+  settingsPanelBG: { value: string };
   planPro: { value: string };
   planDeluxe: { value: string };
   planEnterprise: { value: string };
