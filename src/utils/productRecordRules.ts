@@ -11,6 +11,8 @@
 // e a aba onde aparece (`problemTab`), para o contador de erros de cada aba e para abrir a primeira aba com erro.
 // -----------------------------------------------------------------------------
 
+import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+
 import type { ProductFiscalClassification } from './productFiscalCompleteness';
 
 /** Tipo agronômico pela categoria do produto: abre a aba Agronômico. */
@@ -106,7 +108,8 @@ export interface ProductRecordData {
   fiscal: ProductFiscalClassification;
 }
 
-export type ProductRecordTab = 'general' | 'units' | 'stock' | 'suppliers' | 'fiscal' | 'agronomic' | 'operations' | 'history';
+export type ProductRecordTab =
+  'general' | 'units' | 'stock' | 'suppliers' | 'fiscal' | 'agronomic' | 'operations' | 'history';
 
 export const PRODUCT_RECORD_TABS: readonly ProductRecordTab[] = [
   'general',
@@ -157,31 +160,99 @@ export const EMPTY_AGRONOMIC: ProductAgronomic = {
 /** A aba Agronômico existe para defensivo, semente e fertilizante. */
 export const hasAgronomicTab = (kind: ProductAgroKind | null | undefined): boolean => !!kind;
 
+/**
+ * Quais abas a ficha mostra e como, pelo tipo de produto fiscal que vale (o do grupo ou a exceção do produto) e pela
+ * categoria (decisão do dono de 07/12/2026: "abas conforme cada tipo"; premissa revisável PR-12):
+ * - insumo (e sem tipo ainda): todas; Agronômico só com categoria defensivo, semente ou fertilizante;
+ * - uso e consumo: sem Agronômico;
+ * - imobilizado: sem Agronômico e sem rastreio (a aba vira "Estoque": só o controle e os dados por fazenda);
+ * - produção própria: sem Fornecedores e sem Agronômico;
+ * - serviço: Geral, Fornecedores, Fiscal, Operações e Histórico; a unidade de medida vai para a Geral e a unidade
+ *   tributável para a Fiscal.
+ * Trocar o tipo recalcula as abas; os dados de uma aba escondida não são apagados (mesma lógica da ESP-11 de não
+ * apagar sozinho) e os erros dela não impedem gravar (`visibleRecordProblems`).
+ */
+export interface ProductRecordLayout {
+  tabs: readonly ProductRecordTab[];
+  /** Lote, validade, fabricação (e, para semente, germinação e pureza) na aba de estoque. */
+  tracking: boolean;
+  /** Sem a aba Unidades e embalagens: unidade de medida na Geral, unidade tributável na Fiscal. */
+  unitInGeneral: boolean;
+}
+
+const HIDDEN_BY_TYPE: Record<FiscalProductType, readonly ProductRecordTab[]> = {
+  insumo: [],
+  uso_consumo: ['agronomic'],
+  imobilizado: ['agronomic'],
+  producao_propria: ['suppliers', 'agronomic'],
+  servico: ['units', 'stock', 'agronomic'],
+};
+
+export function productRecordLayout(
+  productType: FiscalProductType | null | undefined,
+  agroKind: ProductAgroKind | null | undefined
+): ProductRecordLayout {
+  const hidden = new Set<ProductRecordTab>(productType ? (HIDDEN_BY_TYPE[productType] ?? []) : []);
+  if (!hasAgronomicTab(agroKind)) hidden.add('agronomic');
+  return {
+    tabs: PRODUCT_RECORD_TABS.filter((tab) => !hidden.has(tab)),
+    tracking: productType !== 'imobilizado',
+    unitInGeneral: hidden.has('units'),
+  };
+}
+
+/** A ficha completa (todas as abas): a aba de cada campo quando não se sabe o tipo. */
+const FULL_LAYOUT: ProductRecordLayout = {
+  tabs: PRODUCT_RECORD_TABS,
+  tracking: true,
+  unitInGeneral: false,
+};
+
 /** A aba de cada problema (pela chave do campo). Os campos da classificação fiscal ficam na aba Fiscal. */
-export function problemTab(key: string): ProductRecordTab {
+export function problemTab(key: string, layout: ProductRecordLayout = FULL_LAYOUT): ProductRecordTab {
   const head = key.split('.')[0];
-  if (head === 'description' || head === 'group_uuid' || head === 'category_uuid' || head === 'brand' || head === 'reference') return 'general';
-  if (head === 'stock_unit' || head === 'packagings' || key === 'fiscal.tax_unit' || head === 'tax_unit') return 'units';
+  if (
+    head === 'description' ||
+    head === 'group_uuid' ||
+    head === 'category_uuid' ||
+    head === 'brand' ||
+    head === 'reference'
+  )
+    return 'general';
+  if (head === 'stock_unit') return layout.unitInGeneral ? 'general' : 'units';
+  if (key === 'fiscal.tax_unit' || head === 'tax_unit') return layout.unitInGeneral ? 'fiscal' : 'units';
+  if (head === 'packagings') return 'units';
   if (head === 'stock') return 'stock';
   if (head === 'suppliers') return 'suppliers';
   if (head === 'agronomic') return 'agronomic';
   return 'fiscal';
 }
 
+/** Só os problemas das abas que aparecem: aba escondida não impede gravar (e os dados dela ficam como estão). */
+export function visibleRecordProblems<T>(problems: Record<string, T>, layout: ProductRecordLayout): Record<string, T> {
+  return Object.fromEntries(Object.entries(problems).filter(([key]) => layout.tabs.includes(problemTab(key, layout))));
+}
+
 /** Quantos problemas cada aba tem (para o contador da aba). */
-export function tabProblemCounts(keys: readonly string[]): Partial<Record<ProductRecordTab, number>> {
+export function tabProblemCounts(
+  keys: readonly string[],
+  layout: ProductRecordLayout = FULL_LAYOUT
+): Partial<Record<ProductRecordTab, number>> {
   const counts: Partial<Record<ProductRecordTab, number>> = {};
   for (const key of keys) {
-    const tab = problemTab(key);
+    const tab = problemTab(key, layout);
     counts[tab] = (counts[tab] ?? 0) + 1;
   }
   return counts;
 }
 
-/** A primeira aba com erro, na ordem das abas (Salvar leva até ela). */
-export function firstTabWithProblem(keys: readonly string[]): ProductRecordTab | null {
-  const counts = tabProblemCounts(keys);
-  return PRODUCT_RECORD_TABS.find((tab) => (counts[tab] ?? 0) > 0) ?? null;
+/** A primeira aba com erro, na ordem das abas que aparecem (Salvar leva até ela). */
+export function firstTabWithProblem(
+  keys: readonly string[],
+  layout: ProductRecordLayout = FULL_LAYOUT
+): ProductRecordTab | null {
+  const counts = tabProblemCounts(keys, layout);
+  return layout.tabs.find((tab) => (counts[tab] ?? 0) > 0) ?? null;
 }
 
 const digits = (value: string | null | undefined) => (value ?? '').replace(/\D/g, '');
@@ -250,7 +321,11 @@ export function productRecordProblems(data: ProductRecordData, context: ProductR
     if (notPositive(packaging.factor)) problems[`${at}.factor`] = 'positive';
     if (packaging.gross_weight !== null && packaging.gross_weight < 0) problems[`${at}.gross_weight`] = 'not_negative';
     if (packaging.net_weight !== null && packaging.net_weight < 0) problems[`${at}.net_weight`] = 'not_negative';
-    else if (packaging.gross_weight !== null && packaging.net_weight !== null && packaging.net_weight > packaging.gross_weight) {
+    else if (
+      packaging.gross_weight !== null &&
+      packaging.net_weight !== null &&
+      packaging.net_weight > packaging.gross_weight
+    ) {
       problems[`${at}.net_weight`] = 'weights';
     }
     if (!packaging.gtin_mode) problems[`${at}.gtin_mode`] = 'required';
@@ -275,7 +350,12 @@ export function productRecordProblems(data: ProductRecordData, context: ProductR
       if (row.warehouse_uuid && row.farm_uuid && context.warehouseFarm(row.warehouse_uuid) !== row.farm_uuid) {
         problems[`${at}.warehouse_uuid`] = 'other_farm';
       }
-      if (row.cost_center_uuid && row.farm_uuid && context.costCenterFarm && context.costCenterFarm(row.cost_center_uuid) !== row.farm_uuid) {
+      if (
+        row.cost_center_uuid &&
+        row.farm_uuid &&
+        context.costCenterFarm &&
+        context.costCenterFarm(row.cost_center_uuid) !== row.farm_uuid
+      ) {
         problems[`${at}.cost_center_uuid`] = 'other_farm';
       }
     });
@@ -290,7 +370,8 @@ export function productRecordProblems(data: ProductRecordData, context: ProductR
     if (!link.unit) problems[`${at}.unit`] = 'required';
     if (notPositive(link.factor)) problems[`${at}.factor`] = 'positive';
     const same = `${link.supplier_uuid}|${(link.supplier_code ?? '').trim().toUpperCase()}`;
-    if (link.supplier_uuid && !blank(link.supplier_code) && links.has(same)) problems[`${at}.supplier_code`] = 'duplicate';
+    if (link.supplier_uuid && !blank(link.supplier_code) && links.has(same))
+      problems[`${at}.supplier_code`] = 'duplicate';
     links.add(same);
   });
   if (data.suppliers.length > 0 && data.suppliers.filter((link) => link.is_default).length !== 1) {
@@ -312,7 +393,8 @@ export function productRecordProblems(data: ProductRecordData, context: ProductR
       else if (ingredients.has(ingredient.ingredient_uuid)) problems[`${at}.ingredient_uuid`] = 'duplicate';
       if (ingredient.ingredient_uuid) ingredients.add(ingredient.ingredient_uuid);
       if (notPositive(ingredient.concentration)) problems[`${at}.concentration`] = 'positive';
-      else if (ingredient.unit === '%' && (ingredient.concentration ?? 0) > 100) problems[`${at}.concentration`] = 'percent';
+      else if (ingredient.unit === '%' && (ingredient.concentration ?? 0) > 100)
+        problems[`${at}.concentration`] = 'percent';
       if (!ingredient.unit) problems[`${at}.unit`] = 'required';
     });
   }
@@ -353,5 +435,7 @@ export function supplierLinkFor(
 ): number {
   const code = (supplierCode ?? '').trim().toUpperCase();
   if (!supplierUuid || !code) return -1;
-  return links.findIndex((link) => link.supplier_uuid === supplierUuid && (link.supplier_code ?? '').trim().toUpperCase() === code);
+  return links.findIndex(
+    (link) => link.supplier_uuid === supplierUuid && (link.supplier_code ?? '').trim().toUpperCase() === code
+  );
 }

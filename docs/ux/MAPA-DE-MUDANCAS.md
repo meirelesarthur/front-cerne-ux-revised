@@ -1,23 +1,23 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `2a669c0` · 1561 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `17b8637` · 1576 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
 | Área | Novos | Alterados | Removidos |
 |---|---:|---:|---:|
 | `src/pages/CadastrosBase` | 93 | 173 | 1 |
-| `src/pages/Operacional` | 5 | 200 | 1 |
+| `src/pages/Operacional` | 12 | 203 | 1 |
 | `src/pages/Administrativo` | 93 | 97 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
 | `src/constants` | 66 | 60 | 0 |
-| `src/components/ui` | 81 | 3 | 0 |
+| `src/components/ui` | 83 | 3 | 0 |
 | `src/pages/Fiscal` | 42 | 34 | 0 |
 | `src/utils` | 66 | 2 | 0 |
-| `src/mocks` | 61 | 0 | 0 |
+| `src/mocks` | 63 | 0 | 0 |
 | `docs/ux` | 51 | 0 | 0 |
-| `src/@types` | 23 | 26 | 0 |
+| `src/@types` | 23 | 27 | 0 |
 | `src/pages/Financeiro` | 7 | 27 | 0 |
 | `src/pages/Public` | 9 | 6 | 0 |
 | `scripts/dev-db` | 13 | 0 | 0 |
@@ -138,6 +138,7 @@
 - `src/components/ui/LastChange.test.tsx`
 - `src/components/ui/LastChange.tsx`
 - `src/components/ui/ListToolbar.tsx`
+- `src/components/ui/LocationField.tsx`
 - `src/components/ui/MatchCandidateCard.tsx`
 - `src/components/ui/ModuleLinkCard.tsx`
 - `src/components/ui/PageHeader.tsx`
@@ -145,6 +146,7 @@
 - `src/components/ui/PlanCompareStrip.tsx`
 - `src/components/ui/PlanOptionCard.tsx`
 - `src/components/ui/PlanTierCard.tsx`
+- `src/components/ui/PlannedValueField.tsx`
 - `src/components/ui/PreValidationPanel.tsx`
 - `src/components/ui/ProgressRing.tsx`
 - `src/components/ui/ProportionalConfirmDialog.tsx`
@@ -263,6 +265,8 @@
 - `src/mocks/dev-api/data/reference/countries.json`
 - `src/mocks/dev-api/data/reference/states.json`
 - `src/mocks/dev-api/generated/schemas.json`
+- `src/mocks/dev-api/handlers/appropriationsDemo.test.ts`
+- `src/mocks/dev-api/handlers/appropriationsDemo.ts`
 - `src/mocks/dev-api/handlers/changeLogDemo.lastChange.test.ts`
 - `src/mocks/dev-api/handlers/changeLogDemo.test.ts`
 - `src/mocks/dev-api/handlers/changeLogDemo.ts`
@@ -585,7 +589,14 @@
 - `src/pages/Onboarding/steps/StepDone.tsx`
 - `src/pages/Onboarding/steps/StepPayment.tsx`
 - `src/pages/Onboarding/types.ts`
+- `src/pages/Operacional/Appropriations/AppropriationViewSections.tsx`
+- `src/pages/Operacional/Appropriations/ReviewAppropriationExecutionModal.tsx`
 - `src/pages/Operacional/Appropriations/appropriation-service-type-fields.test.ts`
+- `src/pages/Operacional/Appropriations/appropriationServiceTypeLayout.test.ts`
+- `src/pages/Operacional/Appropriations/appropriationServiceTypeLayout.ts`
+- `src/pages/Operacional/Appropriations/appropriationValidation.test.ts`
+- `src/pages/Operacional/Appropriations/appropriationValidation.ts`
+- `src/pages/Operacional/Appropriations/useAppropriationLayout.ts`
 - `src/pages/Operacional/ServiceOrdersHub/index.test.tsx`
 - `src/pages/Operacional/ServiceOrdersHub/index.tsx`
 - `src/pages/Operacional/ServiceOrdersHub/serviceOrdersHubRoutes.test.ts`
@@ -687,7 +698,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `ButtonFilter` | `src/components/ButtonFilter.tsx` | Botão "Filtros" das listagens (DS `FilterButton`): borda 1.5px; com filtros ativos vira verde | 96 |
 | `StatusTag` | `src/components/ui/StatusTag.tsx` | Tag de SITUAÇÃO para a própria linha da tabela: pílula com o fundo na cor da situação e o texto | 72 |
 | `SimpleTable` | `src/components/ui/SimpleTable.tsx` | Tabela de leitura (sem paginação/ordenação): cabeçalho em caixa-alta no padrão do DS, linhas com | 54 |
-| `FormSection` | `src/components/FormSection/index.tsx` | Adaptação Chakra v3 (não cópia) do `FormSection` do design system `cerne` | 44 |
+| `FormSection` | `src/components/FormSection/index.tsx` | Adaptação Chakra v3 (não cópia) do `FormSection` do design system `cerne` | 43 |
 | `Badge` | `src/components/ui/Badge.tsx` | Selo de status/classificação — porte fiel de `Badge.tsx` do design system `cerne`: | 41 |
 | `HintIcon` | `src/components/ui/HintIcon.tsx` | Ícone de ajuda (DS "hint"): o "i" esmaecido com a explicação curta no tooltip. Fonte única do | 40 |
 | `switch` | `src/components/ui/switch.tsx` |  | 38 |
@@ -967,7 +978,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - … (+32; use `git grep -l "from '@/components/ButtonFilter'" src/pages`)
 
 ### FormSection (seção de formulário)
-44 telas.
+43 telas.
   - `src/pages/Administrativo/HistoricoAlteracoes/prototype/ChangeHistoryPage.tsx`
   - `src/pages/Administrativo/OrdensCompra/parametrizacoes/ApproverForm.tsx`
   - `src/pages/Administrativo/OrdensCompra/parametrizacoes/ParameterVersioning.tsx`
@@ -999,7 +1010,6 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
   - `src/pages/CadastrosBase/Produtos/Catalogo/prototype/ProductFiscalStep.tsx`
   - `src/pages/CadastrosBase/Produtos/Catalogo/prototype/ProductFiscalSummary.tsx`
   - `src/pages/CadastrosBase/Produtos/Catalogo/prototype/ProductRecordSections.tsx`
-  - `src/pages/CadastrosBase/Produtos/Catalogo/prototype/ProdutoFicha.tsx`
   - `src/pages/CadastrosBase/TiposServico/CreateOrUpdateTipoServico.tsx`
   - `src/pages/CadastrosBase/Usuarios/CreateOrUpdateUsuario.tsx`
   - `src/pages/Financeiro/Congelamentos/CreateOrUpdateFinancialFreeze.tsx`
@@ -1314,19 +1324,27 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - dda3d2f docs(ux): regenera o mapa de mudancas com a rodada final fiscal
 - 8dd559a fix(ux): termo fornecedor na entrega futura
 - e569958 feat(dev-api): dados ficticios realistas no mock sintetico
+- 2576705 Merge pull request #4 from meirelesarthur/fiscal
 - a367faf feat(fiscal): dfe recebidas sem ct-e e com filtro por emissor
 - 0991934 feat(fiscal): tipos de operacao com modelos do padrao cerne
 - d48b5d1 feat(fiscal): aplica as respostas das presuncoes e o tipo de produto pelo grupo
 - 55e6182 docs(ux): regenera o mapa de mudancas com a FieldNote
+- f24311b Merge pull request #5 from meirelesarthur/fiscal
 - eb6e09e feat(ui): agrupador Suprimentos passa a se chamar Compras
 - 0129f21 feat(fiscal): checklist da configuracao fiscal em leitura facil
 - 88c61af docs(ux): regenera o mapa de mudancas com o SetupChecklist
+- af51287 Merge pull request #6 from meirelesarthur/fiscal
 - 5e267fe feat(compras): faixas contiguas a partir do centavo seguinte e reorganizadas pelo valor
 - 1225008 feat(fiscal): ultima alteracao nas listas de tipos de operacao e operacoes
 - 092b2f6 docs(ux): regenera o mapa de mudancas com o LastChange
+- 95d3032 Merge pull request #7 from meirelesarthur/fiscal
+- 098e66d feat(ui): visualizacao do apontamento com inputs e variacao pelo tipo de servico
+- 2f88917 feat(ui): execucao do app e validacao do apontamento no prototipo
+- e5ff9f0 Merge pull request #8 from meirelesarthur/feat/visualizacao-apontamento
 - e90ef09 feat(ui): cabecalho fixo e abas com contador de erros para fichas
 - c1fa8e0 feat(produtos): regras puras da ficha e tributacao padrao do grupo
 - 853bf6f feat(dev-api): grupos-padrao, tributacao no grupo e 38 produtos de fazenda
 - 705f245 feat(grupos): tributacao padrao na ficha do grupo
 - 76c56c1 feat(produtos): ficha com abas no lugar das etapas e do detalhe longo (D-50 a D-52)
 - 2a669c0 docs(ux): resumo para o dev da ficha de produto com abas
+- 17b8637 Merge da main (apontamento) no produto-abas: doc do kit com os dois lados e mapa regenerado

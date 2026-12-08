@@ -89,9 +89,21 @@ export interface ProductFiscalStepProps {
   omitFields?: readonly ProductFiscalField[];
   /** "Operações em que pode ser usado" (a ficha com abas tem aba própria). */
   showOperations?: boolean;
+  /**
+   * Dentro da aba Fiscal da ficha (07/12/2026, "nenhuma aba longa"): sem o título da etapa (a aba já diz) e com a
+   * tributação recolhida ao abrir (os valores vêm do grupo e aparecem ao expandir; com erro, a seção avisa).
+   */
+  compact?: boolean;
 }
 
-const CLASSIFICATION_CODE_FIELDS: ProductFiscalField[] = ['ncm', 'cest', 'origin', 'tax_unit', 'benefit_code', 'anp_code'];
+const CLASSIFICATION_CODE_FIELDS: ProductFiscalField[] = [
+  'ncm',
+  'cest',
+  'origin',
+  'tax_unit',
+  'benefit_code',
+  'anp_code',
+];
 
 type Dialog = 'stop' | 'clear' | 'template' | 'copy' | null;
 
@@ -107,6 +119,7 @@ export function ProductFiscalStep({
   groupTaxation = null,
   omitFields = [],
   showOperations = true,
+  compact = false,
 }: ProductFiscalStepProps) {
   const { text, types, fieldLabel } = useProductFiscalLabels();
   const hints = text.hints as unknown as Record<string, string | undefined>;
@@ -124,7 +137,10 @@ export function ProductFiscalStep({
   const set = (field: ProductFiscalField, next: string | number | null) => {
     // Campo da tributação padrão: o mesmo valor do grupo volta a seguir o grupo (D-51).
     const groupValue = isGroupTaxationField(field) ? groupTaxation?.[field] : undefined;
-    const own = groupValue !== undefined && groupValue !== null && next !== null && String(next) === String(groupValue) ? null : next;
+    const own =
+      groupValue !== undefined && groupValue !== null && next !== null && String(next) === String(groupValue)
+        ? null
+        : next;
     onChange({ ...value, [field]: own });
   };
   /** Modelo e cópia devolvem o que vale: o produto só guarda o que é diferente do grupo. */
@@ -142,7 +158,13 @@ export function ProductFiscalStep({
         ) : (
           <>
             <ValueOrigin origin="product" />
-            <Button title={text.step.actions.useGroupType} variant="ghost" size="sm" type="button" onClick={() => onChange({ ...value, [field]: null })} />
+            <Button
+              title={text.step.actions.useGroupType}
+              variant="ghost"
+              size="sm"
+              type="button"
+              onClick={() => onChange({ ...value, [field]: null })}
+            />
           </>
         )}
       </Flex>
@@ -190,7 +212,7 @@ export function ProductFiscalStep({
 
   return (
     <Box>
-      <StepHeader title={text.step.title} />
+      {!compact && <StepHeader title={text.step.title} />}
 
       <Stack gap={6}>
         <Flex
@@ -225,10 +247,25 @@ export function ProductFiscalStep({
         <FormSection title={text.step.sections.classification}>
           <Stack gap={4}>
             <Flex justify="flex-end" gap={2} wrap="wrap">
-              <Button title={text.step.actions.applyTemplate} variant="secondary" type="button" onClick={() => setDialog('template')} />
-              <Button title={text.step.actions.copyFrom} variant="secondary" type="button" onClick={() => setDialog('copy')} />
+              <Button
+                title={text.step.actions.applyTemplate}
+                variant="secondary"
+                type="button"
+                onClick={() => setDialog('template')}
+              />
+              <Button
+                title={text.step.actions.copyFrom}
+                variant="secondary"
+                type="button"
+                onClick={() => setDialog('copy')}
+              />
               {filledCount > 0 && (
-                <Button title={text.step.actions.clear} variant="ghost_danger" type="button" onClick={() => setDialog('clear')} />
+                <Button
+                  title={text.step.actions.clear}
+                  variant="ghost_danger"
+                  type="button"
+                  onClick={() => setDialog('clear')}
+                />
               )}
             </Flex>
             <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
@@ -241,7 +278,10 @@ export function ProductFiscalStep({
                   options={typeOptions}
                   value={typeOptions.find((option) => option.value === effective.product_type) ?? null}
                   onChange={(option) =>
-                    set('product_type', ownProductType((option?.value as FiscalProductType | undefined) ?? null, groupType))
+                    set(
+                      'product_type',
+                      ownProductType((option?.value as FiscalProductType | undefined) ?? null, groupType)
+                    )
                   }
                   isRequired={required.includes('product_type')}
                   error={errors.product_type}
@@ -274,8 +314,8 @@ export function ProductFiscalStep({
           <AdvancedSection
             title={text.step.sections.taxation}
             hint={text.hints.taxation}
-            storageKey="product-fiscal-taxation"
-            defaultOpen={hasTaxation}
+            storageKey={compact ? 'product-record-taxation' : 'product-fiscal-taxation'}
+            defaultOpen={hasTaxation && !compact}
             hasErrors={taxationErrors}
           >
             <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>

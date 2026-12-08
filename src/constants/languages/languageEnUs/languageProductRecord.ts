@@ -11,6 +11,7 @@ export const languageProductRecord: ModuleProductRecord = {
     agronomic: 'Agronomic',
     operations: 'Operations',
     history: 'History',
+    stockOnly: 'Stock',
   },
   tabErrorsOne: '1 error',
   tabErrorsMany: '{count} errors',
@@ -48,6 +49,7 @@ export const languageProductRecord: ModuleProductRecord = {
       brand: 'Brand or manufacturer',
       reference: 'Reference',
       isEnabled: 'Active product',
+      unit: 'Unit of measure',
     },
     placeholders: { description: 'E.g.: Glyphosate WG herbicide 5 kg' },
     hints: {

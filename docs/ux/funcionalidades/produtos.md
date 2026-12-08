@@ -22,6 +22,21 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
   Duplicar e Desativar (ou Ativar); na edição e na criação, Cancelar e Salvar.
 - Abas: **Geral · Unidades e embalagens · Estoque e rastreio · Fornecedores · Fiscal · Agronômico · Operações ·
   Histórico**. A aba Agronômico só aparece para produto de defensivo, semente ou fertilizante (pela categoria).
+- **Abas conforme o tipo (pedido do dono, 07/12/2026: "nem extenso nem em etapas; cabeçalho fixo e abas conforme cada
+  tipo"; premissa PR-12):** o tipo de produto fiscal que vale (o do grupo ou a exceção do produto) decide as abas:
+  insumo (e produto ainda sem tipo) → todas; uso e consumo → sem Agronômico; imobilizado → sem Agronômico e sem
+  rastreio (a aba vira **Estoque**: controle, dados por fazenda e categoria financeira); produção própria → sem
+  Fornecedores e sem Agronômico; serviço → Geral, Fornecedores, Fiscal, Operações e Histórico (a **unidade de medida**
+  fica na Geral e a unidade tributável na Fiscal). Agronômico continua dependendo também da categoria. Trocar o grupo
+  ou o tipo recalcula as abas na hora; os dados de uma aba escondida **não são apagados** (mesma lógica da ESP-11 de
+  não apagar sozinho) e os erros dela não impedem salvar (tela e simulador iguais).
+- **Nenhuma aba longa (07/12/2026):** cada aba cabe em até cerca de 1,5 tela em 1440×900; na aba Fiscal da ficha a
+  "Tributação do produto" abre recolhida (os valores vêm do grupo) e a reforma segue recolhida.
+- **Criar produto sem sair da tela (07/12/2026):** com a flag, o "Cadastrar produto" da nota de entrada e o
+  `ProductFormModal` (criar produto na Solicitação, na Cotação, no Orçamento, no Contrato de venda, na Pastagem e na
+  NF-e) abrem a mesma ficha com cabeçalho fixo e abas num modal, num passo só (sem etapas e sem o painel de completar
+  depois). Na nota de entrada, o item sugere descrição, unidade, NCM e o vínculo com o fornecedor e o código dele
+  (D-50). Editar pelo `ProductFormModal` segue o formulário de produção.
 - Na edição e na criação, depois da primeira tentativa de salvar, cada aba mostra quantos erros tem; Salvar confere a
   ficha inteira e abre a primeira aba com erro. O simulador recusa o mesmo, com a mesma frase.
 - **Unidades e embalagens:** unidade de estoque obrigatória, da lista de unidades (uma lista, sem duplicatas como
@@ -37,7 +52,8 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
 - **Agronômico:** princípios ativos (lista) com concentração e unidade (g/kg, g/L, %); registro MAPA; classe
   toxicológica (lista); "Exige receituário agronômico" (dica: abre o grupo de receituário na NF-e); cultivar para
   semente. Defensivo exige princípio ativo, registro MAPA e classe; semente exige a cultivar.
-- **Fiscal:** é a etapa Fiscal da onda F4 (abaixo), sem a unidade tributável (está em Unidades) e sem as Operações
+- **Fiscal:** é a etapa Fiscal da onda F4 (abaixo), sem o título da etapa, sem a unidade tributável (está em Unidades,
+  menos no serviço) e sem as Operações
   (aba própria). **Operações:** as Operações em que o produto pode ser usado. **Histórico:** o histórico da
   classificação (C-04).
 - **Tributação padrão no grupo (D-51, 07/12/2026):** o Grupo de produto tem, além do tipo, a tributação padrão:
@@ -146,12 +162,13 @@ As premissas PF4-7 a PF4-17 são dos Emissores ([emissores.md](emissores.md)).
 | PR-3 | O centro de custo padrão é por fazenda (o centro de custo pertence a uma fazenda), junto com o mínimo e o armazém; a categoria financeira padrão é da empresa | `productRecordRules.ts` (`ProductFarmStock`), `ProductRecordSections.tsx` |
 | PR-4 | Duplicar copia a ficha inteira menos o código, com "(cópia)" na descrição; as embalagens nascem com "Sem GTIN" (o GTIN é de um produto só) | `ProdutoFicha.tsx` (`duplicateOf`) |
 | PR-5 | A aba Agronômico aparece pela categoria (Defensivos → defensivo; Sementes → semente; Fertilizantes e corretivos → fertilizante). Defensivo exige princípio ativo, registro MAPA e classe toxicológica; semente exige cultivar; fertilizante usa os princípios ativos como garantias (N, P₂O₅, K₂O) | `productRecordRules.ts`, `productCatalogDemoData.ts` (`DEMO_CATEGORIES`) |
-| PR-6 | A unidade tributável é editada na aba Unidades (não na Fiscal), com a origem do grupo; o erro dela conta na aba Unidades | `ProductRecordSections.tsx` (`UnitsSection`), `productRecordRules.ts` (`problemTab`) |
+| PR-6 | A unidade tributável é editada na aba Unidades (não na Fiscal), com a origem do grupo; o erro dela conta na aba Unidades. Exceção desde 07/12/2026: serviço não tem a aba Unidades, e a unidade tributável fica na Fiscal (PR-12) | `ProductRecordSections.tsx` (`UnitsSection`), `productRecordRules.ts` (`problemTab`) |
 | PR-7 | Trocar o grupo na edição conta como mudança da classificação (muda o que vale): pede motivo e vigência | `ProdutoFicha.tsx` (`save`) |
 | PR-8 | Fornecedores: com vínculos, exatamente um padrão (marcar um desmarca os outros; remover o padrão passa o padrão ao primeiro que sobrou); o código não se repete no mesmo fornecedor (sem diferença de maiúsculas) | `productRecordRules.ts`, `ProductRecordSections.tsx` |
 | PR-9 | A tributação padrão do grupo cobre origem, unidade tributável, situações do ICMS, alíquota do ICMS, PIS, COFINS e IPI; benefício fiscal e reforma tributária ficam só no produto. O impacto da troca conta os produtos com algum campo vindo do grupo | `productFiscalCompleteness.ts` (`GROUP_TAXATION_FIELDS`), `productFiscalDemo.ts` (`demoGroupProductUsage`) |
 | PR-10 | **Pede decisão do especialista.** As situações e a origem padrão de cada grupo-padrão e os NCM novos dos produtos de exemplo são de demonstração | `productGroupsDemoStore.ts`, `fiscalCatalogsDemo.ts` |
 | PR-11 | Desativar pede confirmação simples (o produto some da compra, da nota e do estoque e pode voltar); ativar é direto | `ProdutoFicha.tsx` |
+| PR-12 | Abas por tipo de produto fiscal que vale: insumo (e sem tipo) → todas; uso e consumo → sem Agronômico; imobilizado → sem Agronômico e sem rastreio (aba "Estoque"); produção própria → sem Fornecedores e sem Agronômico; serviço → Geral, Fornecedores, Fiscal, Operações e Histórico (unidade de medida na Geral, unidade tributável na Fiscal). Aba escondida não apaga dados nem bloqueia por erro; ao voltar o tipo, os dados reaparecem como estavam | `productRecordRules.ts` (`productRecordLayout`, `visibleRecordProblems`), `ProductRecordForm.tsx`, `productFiscalDemo.ts` (`checkRecord`) |
 
 ## O que mudou
 
@@ -283,6 +300,27 @@ Tudo atrás de `FISCAL_PROTOTYPE`; sem a flag, as rotas abrem as telas de produ�
   registrado nos 3 índices e em `@types/language/index.d.ts`); `languageGruposProduto` (`taxationTitle`,
   `taxationHint`, `followingTaxationOne/Many`).
 
+**Abas conforme o tipo, abas curtas e criar produto num passo — 07/12/2026 (protótipo, não portar)**
+
+- Regra pura `productRecordLayout` (abas por tipo e categoria, aba "Estoque" sem rastreio, unidade na Geral no
+  serviço) e `visibleRecordProblems` (erro de aba escondida não bloqueia), com `problemTab`, `tabProblemCounts` e
+  `firstTabWithProblem` olhando as abas que aparecem: `src/utils/productRecordRules.ts` (+ testes em
+  `productRecordRules.test.ts`). O simulador recusa o mesmo (`checkRecord` em
+  `src/mocks/dev-api/handlers/productFiscalDemo.ts`).
+- Miolo da ficha extraído para ser usado pela página e pelo modal: `prototype/ProductRecordForm.tsx`
+  (`useProductRecordForm`, `useRecordTab`, `ProductRecordPanels`, `EMPTY_RECORD`); `ProdutoFicha.tsx` passa a compor
+  esse miolo. Seções: `GeneralSection` com a unidade de medida (`unitInGeneral`) e `StockSection` sem rastreio
+  (`tracking`), em `ProductRecordSections.tsx`. `ProductFiscalStep` ganhou `compact` (sem título da etapa e com a
+  tributação recolhida ao abrir), usado na aba Fiscal.
+- Modal novo `prototype/ProductRecordModal.tsx`: `CustomDialog` (tamanho de formulário) com `RecordHeader` +
+  `RecordTabList` do kit e o miolo da ficha; Salvar confere tudo e abre a primeira aba com erro. Usado na nota de
+  entrada (`src/pages/Invoices/prototype/EntryInvoicePage.tsx`, no lugar de `CreateProductFromXmlModal` + painel de
+  completar) e no `ProductFormModal.tsx` (só criar, com a flag).
+- Textos novos em PT/EN/ES e no tipo: `productRecord.tabs.stockOnly` ("Estoque") e
+  `productRecord.general.fields.unit` ("Unidade de medida").
+- Altura medida em 1440×900 (área da ficha com 762 px), herbicida em edição: Geral 762, Unidades 1.045, Estoque
+  1.021, Fornecedores 762, Fiscal 929 (antes 1.313), Agronômico 762, Operações 764 (px de rolagem).
+
 ## Como validar
 
 Ficha com abas (07/12/2026; com a flag, login `responsavel.fiscal@cerne-demo.test`; navegar pelo menu, porque
@@ -365,16 +403,44 @@ src/utils/productRecordRules.test.ts src/utils/productFiscalCompleteness.test.ts
 src/pages/CadastrosBase/Produtos` (4 arquivos, 46 testes), todos passando. **Não conferido no navegador** (os passos A
 a G ficam para a conferência).
 
+Abas conforme o tipo e criar produto num passo (07/12/2026):
+
+H. Produtos › Novo: escolher o grupo "Serviços": ficam só Geral, Fornecedores, Fiscal, Operações e Histórico; a
+   Geral mostra "Unidade de medida" e o cabeçalho também. Trocar para "Máquinas, equipamentos e veículos": volta
+   Unidades, a aba de estoque se chama "Estoque" (sem lote, validade e fabricação). "Produção": sem Fornecedores.
+I. Num insumo com fornecedor incompleto, trocar o grupo para "Produção" e Salvar: grava (a aba escondida não
+   bloqueia); voltar o grupo: o fornecedor continua lá.
+J. Em 1440×900, nenhuma aba passa de cerca de 1,5 tela (a Fiscal abre com a tributação recolhida).
+K. Doc. Fiscal / Entrada › NF-e 8890 (AgroVale): limpar o produto do item › "Cadastrar produto": abre o modal com
+   cabeçalho e abas, descrição e unidade do item; escolher o grupo › Salvar: "Produto cadastrado." e o item fica com
+   o produto novo. Conferido no navegador em 07/12/2026: H (só com "Serviços"), J e K.
+
+Automáticos (07/12/2026): `npx tsc --noEmit -p .` sem erros; `npx vitest run --pool=forks
+--poolOptions.forks.maxForks=2 src/utils/productRecordRules.test.ts src/utils/productFiscalCompleteness.test.ts
+src/mocks/dev-api/handlers src/pages/CadastrosBase/Produtos src/components/ui/RecordHeader.test.tsx
+src/pages/Fiscal/NfeEmitidas` (41 arquivos, 371 testes), todos passando; `productRecordRules.test.ts` ganhou 4
+testes das abas por tipo.
+
 ## A fazer
 
-- [ ] **Front (protótipo):** conferir no navegador os passos A a G da ficha com abas e o cabeçalho fixo em 768 px.
+- [ ] **Front (protótipo):** conferir no navegador os passos A a G e I da ficha com abas e o cabeçalho fixo em 768 px.
+- [ ] **Front (protótipo):** editar produto pelo `ProductFormModal` com a flag ainda usa o formulário de produção em
+  etapas (só criar usa a ficha); levar a edição à ficha quando o produto da Solicitação, Orçamento etc. vier do mesmo
+  catálogo do protótipo (hoje são catálogos diferentes no simulador). Pelo mesmo motivo, o produto criado nessas
+  telas pelo modal novo pode não aparecer nas listas de produtos delas até recarregar.
+- [ ] **Front (protótipo):** `CreateProductFromXmlModal` segue na nota de produção (`InvoiceItemsTab`, sem a flag);
+  com a flag ele não é mais usado pela nota de entrada.
+- [ ] **Front (protótipo):** teste de tela do modal `ProductRecordModal` e da troca de abas por tipo na ficha.
+- [ ] **Produto:** decidir se o imobilizado com rastreio já marcado (dado antigo, escondido) deve deixar de exigir
+  lote na entrada (hoje fica como está, PR-12).
 - [ ] **Front (protótipo):** nota de entrada casar o item primeiro por fornecedor + código do fornecedor (D-50). O
   simulador já entrega `demoProductBySupplierCode` (e as regras, `supplierLinkFor`), mas a nota de entrada usa o
   catálogo de produtos da Ordem de compra (`purchaseOrdersDemo.ts`, outros uuids e nomes) e a memória por fornecedor;
   ligar os dois catálogos é mudança maior e ficou de fora. Os vínculos de exemplo já usam os mesmos fornecedores e
   alguns códigos da memória (`DS10-A`, `LUB-15W40-20`, `AN-NPK200520`, `CA-INS-LAG-1L`, `FRT-TON`).
-- [ ] **Front (protótipo):** remover `prototype/ProdutoFormPrototype.tsx` (sem rota desde 07/12/2026) e levar a ficha
-  ao modal "Criar produto" a partir do XML.
+- [ ] **Front (protótipo):** remover `prototype/ProdutoFormPrototype.tsx` (sem rota desde 07/12/2026).
+- [x] **Front (protótipo):** levar a ficha ao modal "Criar produto" a partir do XML (feito em 07/12/2026,
+  `ProductRecordModal`).
 - [ ] **Front (protótipo):** teste de tela da ficha (`ProdutoFicha`), hoje coberta pelas regras e pelo simulador.
 - [ ] **Backend:** ficha do produto na API (embalagens com GTIN, rastreio, mínimos por fazenda, vínculos por
   fornecedor, dados agronômicos), tributação padrão no Grupo de produto com herança por campo e histórico de cada
@@ -384,8 +450,8 @@ a G ficam para a conferência).
 - [ ] O modal "Criar produto" (`ProductFormModal`) herda o stepper, mas manteve o rodapé antigo.
 - [ ] Conferir o salvamento ponta a ponta.
 - [ ] Conferir o modal "Criar produto" no navegador.
-- [ ] **Front (protótipo):** o modal "Criar produto" (a partir do XML) continua com a aba fiscal de produção; levar a
-  etapa Fiscal para ele quando a nota de entrada for feita (F7).
+- [x] **Front (protótipo):** o modal "Criar produto" (a partir do XML) com a etapa Fiscal do protótipo (feito em
+  07/12/2026: a ficha com abas no `ProductRecordModal`).
 - [ ] **Front (protótipo):** conferir no navegador o Sim → Não com as duas escolhas e a criação de produto novo.
 - [ ] **Backend:** classificação fiscal do produto na API (tipo de produto, códigos pelas listas oficiais, tributação
   do produto, reforma), recusa com as mesmas regras, histórico com motivo e vigência, filtro "incompletos para nota" e
@@ -397,7 +463,7 @@ a G ficam para a conferência).
 - [ ] **Front (protótipo):** conferir no navegador a troca do grupo na Identificação (PG-4) e a classificação pela NF-e.
 
 **Pendências de decisão:** PF4-2, PF4-3 e PR-10 (especialista); PF4-1, PF4-5, PF4-6, PF4-18 a PF4-20, PG-1 a PG-4 e
-PR-1 a PR-9 e PR-11 (produto, revisáveis); Q-16 (unidade fiscal por UF) segue fora. Grupo que mistura usos (ex.: combustível que é insumo numa fazenda
+PR-1 a PR-9, PR-11 e PR-12 (produto, revisáveis); Q-16 (unidade fiscal por UF) segue fora. Grupo que mistura usos (ex.: combustível que é insumo numa fazenda
 e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos.
 
 ## Registro de edições
@@ -410,3 +476,4 @@ e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos
 | 03/12/2026 | (commit da onda F4 fiscal) | Protótipo fiscal da onda F4: etapa Fiscal nova (ESP-11), lista com a completude e o filtro "Incompletos para nota", bloco fiscal no detalhe, simulador de produtos e premissas PF4-1 a PF4-6 e PF4-18 a PF4-20 |
 | 04/12/2026 | (este commit) | Decisão do dono: o tipo de produto fiscal vem do Grupo de produto e o produto guarda só a exceção; regra 3 substituída, PF4-19 ajustada, premissas PG-1 a PG-5, simulador e ficha dos grupos |
 | 07/12/2026 | (branch `produto-abas`) | Decisões do dono D-50, D-51 e D-52: ficha do produto com cabeçalho fixo e abas (substitui, com a flag, o formulário em 3 etapas e o detalhe longo), embalagens com GTIN, rastreio e mínimos por fazenda, fornecedores, dados agronômicos, tributação padrão no grupo, grupos-padrão e 38 produtos de fazenda; kit `RecordHeader` e `RecordTabList`; PG-5 substituída; premissas PR-1 a PR-11 |
+| 07/12/2026 | (branch `produto-abas`) | Pedido do dono "nem extenso nem em etapas": abas conforme o tipo de produto fiscal (`productRecordLayout`, premissa PR-12, PR-6 com a exceção do serviço), aba escondida não apaga nem bloqueia, aba Fiscal mais curta (tributação recolhida), miolo da ficha em `ProductRecordForm.tsx` e modal `ProductRecordModal` na nota de entrada e no `ProductFormModal` (criar, com a flag) |
