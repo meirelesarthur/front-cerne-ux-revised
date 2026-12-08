@@ -819,7 +819,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         settings: {
           pageTitle: 'Flujo de compra',
           pageSubtitle: 'Perfil del flujo y aprobación automática.',
-          flowTitle: 'Cómo avanza el flujo en cada perfil',
+          flowTitle: 'Elija cómo funciona el flujo de compra de su finca',
+          flowSubtitle: 'Haga clic en el perfil para elegirlo; vale cuando usted guarde.',
           flowHint:
             'Cada perfil muestra solo las etapas por las que pasa la compra. La recepción y el cierre ocurren en cada orden de compra.',
           flowCaption: {
@@ -834,7 +835,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             cancel: 'Cancelación: en cualquier etapa, con justificación.',
             reopen: 'Reabrir: vuelve a la etapa anterior, con justificación.',
           },
-          profileTitle: 'Perfil del flujo',
           profileHint: 'Un perfil por contratante: vale para todas sus fincas.',
           profiles: {
             simples: 'Sin conocimiento ni aprobación hasta el límite automático; la cotización es automática (un proveedor, sin enlace y sin mínimo) y la orden nace de ella. Para operaciones pequeñas y compras del día a día.',
@@ -843,9 +843,10 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
               'Todas las etapas: cotización y, después de ella, el conocimiento del encargado del solicitante y la aprobación por niveles.',
           },
           selected: 'En uso',
+          pendingSelection: 'Seleccionado',
           profileChanged:
             'Al guardar, lo pendiente sigue en el flujo nuevo: las cotizaciones abiertas o en análisis pasan al perfil {profile}.',
-          approvalTitle: 'Aprobación automática',
+          approvalTitle: 'Aprobación',
           autoApprove: 'Aprobación automática hasta',
           autoApproveHint: 'Hasta el valor, sumado en el plazo, la orden sigue sin aprobador; por encima, va al aprobador.',
           autoValue: 'Valor',

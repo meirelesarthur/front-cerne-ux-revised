@@ -818,7 +818,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         settings: {
           pageTitle: 'Fluxo de compra',
           pageSubtitle: 'Perfil do fluxo e aprovação automática.',
-          flowTitle: 'Como o fluxo anda em cada perfil',
+          flowTitle: 'Escolha como funciona o fluxo da sua fazenda',
+          flowSubtitle: 'Clique no perfil para escolher; ele passa a valer quando você salvar.',
           flowHint:
             'Cada perfil mostra só as etapas por que a compra passa. Recebimento e encerramento acontecem em cada Ordem de compra.',
           flowCaption: {
@@ -833,7 +834,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             cancel: 'Cancelamento: em qualquer etapa, com justificativa.',
             reopen: 'Reabrir: volta à etapa anterior, com justificativa.',
           },
-          profileTitle: 'Perfil do fluxo',
           profileHint: 'Um perfil por contratante: vale para todas as fazendas dele.',
           profiles: {
             simples: 'Sem ciência e aprovação até o limite automático; a cotação é automática (um fornecedor, sem link e sem mínimo) e a ordem nasce dela. Para operações pequenas e compras do dia a dia.',
@@ -842,10 +842,11 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
               'Todas as etapas: cotação e, depois dela, a ciência do encarregado do solicitante e a aprovação por alçada.',
           },
           selected: 'Em uso',
+          pendingSelection: 'Selecionado',
           profileChanged:
             'Ao salvar, o que está pendente segue no fluxo novo: as cotações abertas ou em análise passam ao perfil {profile}.',
-          approvalTitle: 'Aprovação automática',
-          autoApprove: 'Aprovação automática até',
+          approvalTitle: 'Aprovação',
+          autoApprove:'Aprovação automática até',
           autoApproveHint: 'Até o valor, somado no prazo, a ordem segue sem aprovador; acima dele, vai para o aprovador.',
           autoValue: 'Valor',
           autoPeriod: 'Prazo',

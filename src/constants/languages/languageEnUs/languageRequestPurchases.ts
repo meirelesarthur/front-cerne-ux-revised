@@ -819,7 +819,8 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         settings: {
           pageTitle: 'Purchase flow',
           pageSubtitle: 'Flow profile and automatic approval.',
-          flowTitle: 'How the flow moves in each profile',
+          flowTitle: 'Choose how the purchase flow works on your farm',
+          flowSubtitle: 'Click a profile to choose it; it takes effect when you save.',
           flowHint:
             'Each profile shows only the steps the purchase goes through. Receipt and closing happen in each purchase order.',
           flowCaption: {
@@ -834,7 +835,6 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             cancel: 'Cancellation: at any step, with a justification.',
             reopen: 'Reopen: back to the previous step, with a justification.',
           },
-          profileTitle: 'Flow profile',
           profileHint: 'One profile per tenant: it applies to all of its farms.',
           profiles: {
             simples: 'No acknowledgment or approval up to the automatic limit; the quotation is automatic (one supplier, no link and no minimum) and the order comes from it. For small operations and everyday purchases.',
@@ -843,9 +843,10 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
               'Every step: quotation and, after it, the acknowledgment of the requester\'s supervisor and the approval by level.',
           },
           selected: 'In use',
+          pendingSelection: 'Selected',
           profileChanged:
             'On save, what is pending follows the new flow: open or under-review quotations move to the {profile} profile.',
-          approvalTitle: 'Automatic approval',
+          approvalTitle: 'Approval',
           autoApprove: 'Automatic approval up to',
           autoApproveHint: 'Up to the amount, added up within the period, the order goes on without an approver; above it, it goes to the approver.',
           autoValue: 'Amount',

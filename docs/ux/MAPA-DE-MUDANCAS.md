@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `34a6e7a` · 1719 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `297ec03` · 1719 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -821,7 +821,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `StatusTag` | `src/components/ui/StatusTag.tsx` | Tag de SITUAÇÃO para a própria linha da tabela: pílula com o fundo na cor da situação e o texto | 77 |
 | `SimpleTable` | `src/components/ui/SimpleTable.tsx` | Tabela de leitura (sem paginação/ordenação): cabeçalho em caixa-alta no padrão do DS, linhas com | 59 |
 | `FormSection` | `src/components/FormSection/index.tsx` | Adaptação Chakra v3 (não cópia) do `FormSection` do design system `cerne` | 45 |
-| `HintIcon` | `src/components/ui/HintIcon.tsx` | Ícone de ajuda (DS "hint"): o "i" esmaecido com a explicação curta no tooltip. Fonte única do | 42 |
+| `HintIcon` | `src/components/ui/HintIcon.tsx` | Ícone de ajuda (DS "hint"): o "i" esmaecido com a explicação curta no tooltip. Fonte única do | 41 |
 | `Badge` | `src/components/ui/Badge.tsx` | Selo de status/classificação — porte fiel de `Badge.tsx` do design system `cerne`: | 40 |
 | `switch` | `src/components/ui/switch.tsx` |  | 39 |
 | `checkbox` | `src/components/ui/checkbox.tsx` |  | 38 |
@@ -907,8 +907,8 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 | `SelectPagination` | `src/components/SelectPagination.tsx` |  | 0 |
 
 ## 3. Tokens de tema novos (semânticos)
-- `src/styles/theme/semantic/light.ts` — 25 tokens novos: `focusGlow`, `strongText`, `selectedBG`, `selectedText`, `selectedChipBG`, `planPro`, `planDeluxe`, `planEnterprise`, `onPlan`, `summaryLine`, `summaryLineStrong`, `summaryFill`, `summaryFillMid`, `summaryFillActive`, `summaryNoteBG`, `addonSoftBG`, `summaryBg`, `summaryAccent`, `summaryText`, `summaryMuted`, `summaryFaint`, `summaryIcon`, `summaryPositive`, `summaryAdded`, `addonText`
-- `src/styles/theme/semantic/dark.ts` — 25 tokens novos: `focusGlow`, `strongText`, `selectedBG`, `selectedText`, `selectedChipBG`, `planPro`, `planDeluxe`, `planEnterprise`, `onPlan`, `summaryLine`, `summaryLineStrong`, `summaryFill`, `summaryFillMid`, `summaryFillActive`, `summaryNoteBG`, `addonSoftBG`, `summaryBg`, `summaryAccent`, `summaryText`, `summaryMuted`, `summaryFaint`, `summaryIcon`, `summaryPositive`, `summaryAdded`, `addonText`
+- `src/styles/theme/semantic/light.ts` — 26 tokens novos: `focusGlow`, `strongText`, `selectedBG`, `selectedText`, `selectedChipBG`, `settingsPanelBG`, `planPro`, `planDeluxe`, `planEnterprise`, `onPlan`, `summaryLine`, `summaryLineStrong`, `summaryFill`, `summaryFillMid`, `summaryFillActive`, `summaryNoteBG`, `addonSoftBG`, `summaryBg`, `summaryAccent`, `summaryText`, `summaryMuted`, `summaryFaint`, `summaryIcon`, `summaryPositive`, `summaryAdded`, `addonText`
+- `src/styles/theme/semantic/dark.ts` — 26 tokens novos: `focusGlow`, `strongText`, `selectedBG`, `selectedText`, `selectedChipBG`, `settingsPanelBG`, `planPro`, `planDeluxe`, `planEnterprise`, `onPlan`, `summaryLine`, `summaryLineStrong`, `summaryFill`, `summaryFillMid`, `summaryFillActive`, `summaryNoteBG`, `addonSoftBG`, `summaryBg`, `summaryAccent`, `summaryText`, `summaryMuted`, `summaryFaint`, `summaryIcon`, `summaryPositive`, `summaryAdded`, `addonText`
 
 ## 4. Telas migradas por padrão
 ### PageHeader (título/descrição de listagem do DS)
@@ -1515,3 +1515,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - cfde825 fix(ui): aba ativa da ficha vazada sobre o conteudo, sem linha extra
 - a479b95 feat(ui): cabecalho de ficha em uma linha com resumo separado por divisorias
 - 34a6e7a feat(produtos): embalagens com campos acima e tabela, situacao na linha e aba fiscal compacta
+- 297ec03 feat(ui): acoes das fichas no rodape, completude em frase ao lado do titulo e tipo sem etiqueta repetida no cabecalho

@@ -1,6 +1,6 @@
 # Parametrizações de compra (Fluxo de compra, Faixas de cotação e Alçadas de aprovação)
 
-Atualizado em 07/12/2026 · Status: protótipo (não portar) + proposta para a API
+Atualizado em 08/12/2026 · Status: protótipo (não portar) + proposta para a API
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano; esta é a Onda 6),
 [cotacao-de-compra.md](cotacao-de-compra.md) (onde as regras são aplicadas),
@@ -15,6 +15,18 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ## Regras vigentes
 
+- **08/12/2026 — No Fluxo de compra, o próprio fluxo é clicável (decisão do dono):** os três cartões com a linha de
+  etapas (Simples, Padrão, Completo) são a escolha do perfil; clicar (ou Tab + setas/Espaço) escolhe. O escolhido fica
+  com a borda verde; o perfil gravado tem a etiqueta **"Em uso"** e um perfil escolhido e ainda não salvo tem
+  **"Selecionado"** — só passa a valer no "Salvar" do rodapé (o aviso "Ao salvar, o que está pendente segue no fluxo
+  novo…" continua). Cada cartão mostra "Nome · legenda curta" ("Padrão · Cotação e aprovação") e a descrição longa
+  do perfil no hint ao lado. Título da área: "Escolha como funciona o fluxo da sua fazenda", com subtítulo curto.
+  ~~Seção separada "Perfil do fluxo" com outros três cartões~~ (substituída em 08/12/2026).
+- **08/12/2026 — Áreas em caixa cinza (decisão do dono):** no Fluxo de compra, o bloco do fluxo (cartões + "Em
+  qualquer perfil") e a **Aprovação** (título "Aprovação", a frase "Até o valor, somado no prazo, a ordem segue sem
+  aprovador; acima dele, vai para o aprovador." visível, Valor · Prazo · Contagem lado a lado num cartão branco e a
+  linha do período que entra na soma) ficam cada um numa caixa de fundo cinza claro (`SettingsPanel`), com os
+  cartões brancos por dentro. ~~Título "Aprovação automática" com a frase no hint~~ (substituído em 08/12/2026).
 - **07/12/2026 — Faixas contíguas, começando no centavo seguinte (decisão do dono):** a primeira faixa vai até o
   limite dela (ex.: "Até R$ 10.000,00"); a segunda **não começa nos R$ 10.000,00, começa em R$ 10.000,01**; e assim
   em todas ("De R$ 10.000,01 a R$ 50.000,00", "Acima de R$ 50.000,00"). Vale para todo rótulo de faixa do sistema:
@@ -184,6 +196,21 @@ Proposta (a tela de produção **não foi apagada**):
 
 ## O que mudou
 
+### Fluxo clicável e áreas em caixa cinza (protótipo, não portar; peças do kit portáveis, 08/12/2026)
+
+- **Fluxo de compra** (`src/pages/Administrativo/OrdensCompra/PurchaseOrderFlowSettings.tsx`): os cartões do fluxo
+  viram um `RadioCardGroup` (novo no kit) com o `StepTrack` no corpo; etiqueta `StatusTag` "Em uso" (verde quando é
+  também o escolhido, cinza quando a pessoa escolheu outro) e "Selecionado" (verde) no escolhido não salvo. Sai a
+  seção "Perfil do fluxo". O fluxo e a aprovação ficam em duas caixas `SettingsPanel` (novo); os campos da aprovação
+  num `SettingsPanelCard` branco. "Quem aprova" continua como estava, abaixo.
+- **Kit:** `src/components/ui/RadioCardGroup.tsx` (cartões de escolha única com corpo livre, `radiogroup`/`radio`,
+  setas e Espaço) e `src/components/ui/SettingsPanel.tsx` (`SettingsPanel` + `SettingsPanelCard`); token semântico
+  `settingsPanelBG` em `src/styles/theme/semantic/{light,dark}.ts` e `src/@types/theme.d.ts`.
+- **Textos (3 idiomas + tipo `module-request-purchases`):** `settings.flowTitle` passa a "Escolha como funciona o fluxo
+  da sua fazenda"; novos `flowSubtitle` e `pendingSelection` ("Selecionado"); `approvalTitle` passa a "Aprovação";
+  sai `profileTitle` (o `profileHint` foi para o hint da área, junto do `flowHint`; `profiles` vai para o hint de
+  cada cartão).
+
 ### Simulador em botão e painel lateral (protótipo, não portar, 07/12/2026)
 
 - **Alçadas de aprovação** (`src/pages/Administrativo/OrdensCompra/parametrizacoes/ApprovalTiersSettings.tsx`): botão
@@ -252,7 +279,8 @@ Proposta (a tela de produção **não foi apagada**):
 
 ### Fluxo de compra
 
-- Ficou só: o diagrama dos perfis, o **perfil** (3 cartões) e a **aprovação automática** (valor, prazo, contagem e a
+- Ficou só: o diagrama dos perfis, o **perfil** (~~3 cartões~~; desde 08/12/2026 o próprio diagrama é a escolha —
+  ver "Fluxo clicável e áreas em caixa cinza") e a **aprovação automática** (valor, prazo, contagem e a
   frase da janela). Ao escolher um perfil diferente do gravado, aviso: "Ao salvar, o que está pendente segue no fluxo
   novo: as cotações abertas ou em análise passam ao perfil X."
 - **"Quem aprova"** (tabela do kit): tipo de operação, nível, valor ("Até…", "De… a…", "Acima de…"), quem aprova e
@@ -352,7 +380,7 @@ Proposta (a tela de produção **não foi apagada**):
 | Dados de demonstração | `src/mocks/dev-api/handlers/purchaseParametersDemo.ts` (novo: parâmetros, pessoas e rotas), `purchaseOrdersDemo.ts` (Cotação: valor, faixa, alçada, rodada de aprovação, `approve`/`reject`), `fiscalOperationsDemo.ts` (`DEMO_OPERATION_TYPE`, `demoOperationTypeOf`) |
 | Menu, permissão, rotas | `config/v2/navigationTree.ts`, `navigationPermissions.ts`, `router/index.tsx` |
 | i18n | `languageRequestPurchases.ts` (3 idiomas: `settings`, `parameters`, `quotationEntity`) + tipo `module-request-purchases`; `languageSidebar*.ts` (3 idiomas) |
-| Kit | `FormContainer`, `RepeaterList` (Faixas de cotação), `SimpleTable` (02/12: também os níveis das Alçadas), `IconButtonTable` + `Icon` (`edit`, `delete`, `warning`), `StatusTag`, `Badge`, `MaskedInput`, `Select` (múltiplo), `StepTrack` |
+| Kit | `FormContainer`, `RepeaterList` (Faixas de cotação), `SimpleTable` (02/12: também os níveis das Alçadas), `IconButtonTable` + `Icon` (`edit`, `delete`, `warning`), `StatusTag`, `Badge`, `MaskedInput`, `Select` (múltiplo), `StepTrack`, `RadioCardGroup` e `SettingsPanel` (08/12) |
 
 ### Dados de demonstração
 
@@ -370,6 +398,12 @@ Proposta (a tela de produção **não foi apagada**):
 
 ## Como validar
 
+- **Fluxo clicável (08/12/2026):** `/administrativo/ordens-de-compra/parametros` (1440 px, `responsavel.fiscal@cerne-demo.test`,
+  qualquer senha). Caixa cinza com "Escolha como funciona o fluxo da sua fazenda"; Padrão com borda verde e "Em uso".
+  Clicar Simples → borda verde vai para Simples com "Selecionado", Padrão fica com "Em uso" cinza e aparece o aviso
+  "Ao salvar…". Teclado: Tab entra no escolhido, setas trocam. Clicar Completo e "Salvar" → Completo com "Em uso" e
+  sem aviso (volte para Padrão e salve). Abaixo, caixa "Aprovação" com a frase visível e Valor · Prazo · Contagem num
+  cartão branco. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra`.
 - **Onda F10 (03/12/2026, com `FISCAL_PROTOTYPE`):**
   1. **Simulador** (desde 07/12/2026 pelo botão): Alçadas de aprovação (`/administrativo/ordens-de-compra/parametros/alcadas`)
      ou Fluxo de compra › botão "Simular aprovação" no topo → abre o painel lateral; a página não tem mais a seção do
@@ -436,6 +470,11 @@ Proposta (a tela de produção **não foi apagada**):
 
 ## A fazer
 
+- [ ] **Front (produto confirma):** avaliar a caixa cinza (`SettingsPanel`) nas telas irmãs — Faixas de cotação
+      (lista de faixas), Alçadas de aprovação (linha de cadastro + tabela dos níveis) e Aprovadores — para separar as
+      áreas do mesmo jeito do Fluxo de compra; não mexido em 08/12/2026.
+- [ ] **Front:** decidir se "Quem aprova", no Fluxo de compra, também entra numa caixa cinza (hoje segue como seção
+      comum abaixo da Aprovação).
 - [x] **Front (Onda 6, 02/12):** grupo Parametrizações; Fluxo de compra só com perfil e aprovação automática e o "Quem
       aprova" lido das alçadas; Faixas de cotação e Alçadas de aprovação em telas próprias, gravando na demonstração;
       regras ligadas na Cotação; etiqueta "Bonificação" no `Badge`.
@@ -503,3 +542,4 @@ Proposta (a tela de produção **não foi apagada**):
 | 04/12/2026 | (commit das presunções) | Decisão do dono (presunção 21): saem os modelos por porte do estado vazio das Alçadas (PF10-5 decidida); a pessoa cria as alçadas como no desenho de 02/12 |
 | 07/12/2026 | — | Decisões do dono: faixas contíguas começando no centavo seguinte em todo rótulo de faixa (`bandStart` em `bandLabel` e no histórico do simulador) e campo "De (valor)" nas Faixas de cotação; faixas que se reorganizam pelo valor ao sair do campo e ao salvar, juntando limite repetido (`arrangeBands`, também no simulador), com o aviso "Faixas reorganizadas pelo valor."; testes das regras |
 | 07/12/2026 | — | Decisão do dono: o simulador sai do corpo do Fluxo de compra e vira o botão "Simular aprovação" na barra de ações das Alçadas e do Fluxo, abrindo no `SidePanel` do kit (`ApprovalSimulatorButton.tsx`, novo); mesmos campos e mesmo resultado, numa coluna só |
+| 08/12/2026 | — | Decisão do dono: o fluxo do Fluxo de compra é clicável (`RadioCardGroup`, novo; "Em uso"/"Selecionado"), sai a seção "Perfil do fluxo"; áreas do fluxo e da Aprovação em caixa cinza (`SettingsPanel`/`SettingsPanelCard`, novos; token `settingsPanelBG`); textos nos 3 idiomas + tipo |

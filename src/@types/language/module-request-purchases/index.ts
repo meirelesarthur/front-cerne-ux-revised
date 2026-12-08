@@ -829,15 +829,20 @@ export interface ModuleRequestPurchases {
         settings: {
           pageTitle: string;
           pageSubtitle: string;
+          /** 08/12/2026: título da área do fluxo, agora clicável ("Escolha como funciona o fluxo da sua fazenda"). */
           flowTitle: string;
+          flowSubtitle: string;
           flowHint: string;
           flowCaption: { simples: string; padrao: string; completo: string };
           exceptionsTitle: string;
           exceptions: { rejected: string; partial: string; cancel: string; reopen: string };
-          profileTitle: string;
           profileHint: string;
+          /** Descrição longa de cada perfil, no hint do cartão do fluxo (08/12/2026). */
           profiles: { simples: string; padrao: string; completo: string };
+          /** Etiqueta do perfil gravado ("Em uso"). */
           selected: string;
+          /** 08/12/2026: etiqueta do perfil escolhido e ainda não salvo ("Selecionado"). */
+          pendingSelection: string;
           /** Onda 6 (02/12/2026): aviso ao trocar o perfil ("o que está pendente segue no fluxo novo"). */
           profileChanged: string;
           approvalTitle: string;
