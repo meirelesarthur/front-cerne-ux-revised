@@ -1,28 +1,38 @@
 // src/pages/Administrativo/Cotacoes/prototype/FinishQuotationDialog.tsx
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (reunião de Suprimentos de 01/12/2026, Onda 4) — "Finalizar e gerar
-// ordens" da Cotação. A partir do mapa de cotações (`buildQuotationMap`), cada
-// item vem com o fornecedor de menor preço já escolhido (`suggestAward`); o
-// comprador pode trocar (só entre quem cotou o item) ou deixar o item sem
-// ordem. Nasce UMA Ordem por fornecedor escolhido, com o PREÇO COTADO
-// (`buildAwardOrders`, com teste); a Cotação fica Finalizada e lista as Ordens.
-// Substitui o "Gerar ordens de compra" da Solicitação (26/11).
-// Onda 6 (02/12/2026): pelo total escolhido, diz o caminho — gera direto
-// (Simples ou dentro da aprovação automática) ou vai para a alçada ("Enviar para
-// aprovação"; a Cotação fica "Aguardando aprovação" e as Ordens nascem quando o
-// número necessário de aprovadores aprovar). Sem alçada para o tipo, não finaliza.
-// Fusão com Autorizadores (02/12/2026): só contam os aprovadores da faixa que
-// controlam a fazenda da Cotação (sem quem possa começar, não finaliza); no
-// perfil Completo, com encarregado do solicitante, a Cotação vai antes para
-// "Aguardando ciência". Regra vigente de 02/12: o valor que vale é o TOTAL DAS
-// ESCOLHAS (`finishPlan`) — define a faixa de cotação (mínimo), a alçada e a
-// aprovação automática, recalculados a cada troca de fornecedor.
-// Decisão do dono (02/12/2026, objeto único): ao gerar, o PEDIDO anda para a
-// etapa Ordem com o fornecedor de maior valor (mesmo código); cada outro
-// fornecedor vira um pedido-filho ("0022-2"…) — premissa `splitOrdersBySupplier`.
+// PROTÓTIPO — "Finalizar e gerar ordens" da Cotação.
+// ~~Onda 4 (01/12/2026): cada item vinha com o fornecedor de menor preço já
+// escolhido e o comprador trocava item a item (`suggestAward`).~~ Substituída em
+// 08/12/2026 (decisão do dono): a unidade de aprovação é a PROPOSTA do fornecedor.
+//   - As propostas aparecem lado a lado (itens cotados, total, frete, prazo,
+//     condição, validade e "Aceita fornecimento parcial") e a pessoa marca as
+//     que aprova. Aprovar leva TODOS os itens da proposta para a mesma Ordem, com
+//     o preço, o frete e a condição cotados. "Ver itens" abre os itens da
+//     proposta, com busca, sem editar linha a linha.
+//   - Barra de cobertura sempre visível: itens cobertos, Ordens e total.
+//   - Item cotado por mais de uma proposta aprovada é um conflito: a pessoa
+//     escolhe com qual proposta ele fica; ele só SAI de proposta que aceita
+//     fornecimento parcial. Duas que cotaram o mesmo item e não aceitam não podem
+//     ser aprovadas juntas (aviso no ato).
+//   - "Aceita fornecimento parcial" é campo da proposta: o fornecedor responde no
+//     link público ou o comprador marca aqui. Padrão: não.
+//   - "Usar a sugestão de menor custo": a combinação de propostas de menor custo
+//     total que cobre o maior número de itens (`suggestLowestCost`).
+//   - Item sem cobertura vai para uma nova rodada de cotação (o servidor cria o
+//     filho na etapa Cotação); as Ordens das aprovadas não esperam.
+// Regras puras em `@/utils/quotationProposals.ts` (com teste).
+// Onda 6 (02/12/2026): pelo total aprovado, diz o caminho — gera direto (Simples
+// ou dentro da aprovação automática) ou vai para a alçada ("Enviar para
+// aprovação"). Fusão com Autorizadores (02/12/2026): só contam os aprovadores da
+// faixa que controlam a fazenda; no perfil Completo, a ciência vem antes. O valor
+// que vale é o TOTAL DAS PROPOSTAS APROVADAS (`finishPlan`): faixa de cotação
+// (mínimo), alçada e aprovação automática, recalculados a cada marcação.
+// Objeto único (02/12/2026): ao gerar, o PEDIDO anda para a etapa Ordem com a
+// proposta de maior valor (mesmo código); cada outra vira um pedido-filho
+// ("0022-2"…) — premissa `splitOrdersBySupplier`.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,17 +40,32 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { Select } from '@/components/Form/Select';
+import { Checkbox } from '@/components/ui/checkbox';
+import { HintIcon } from '@/components/ui/HintIcon';
+import { ListToolbar } from '@/components/ui/ListToolbar';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
+import formatDate from '@/utils/formatDate';
+import {
+  blockingProposal,
+  buildProposalPlan,
+  type ProposalKeep,
+  proposalItemsTotal,
+  proposalTotal,
+  suggestLowestCost,
+  validateProposalPlan,
+} from '@/utils/quotationProposals';
+import { searchGroupItems } from '@/utils/supplierGroups';
 
 import { queryKey } from '@/constants/query-key';
 
 import { fetchQuotationMap } from '../../Solicitacao/prototype/QuotationMapDialog';
 import { buildQuotationMap } from '../../Solicitacao/prototype/quotationMap';
+import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 import { purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
 import { ParameterNotice } from '../../OrdensCompra/parametrizacoes/ApprovalRoundPanel';
 import { bandRange, finishPlan } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
@@ -52,18 +77,14 @@ import {
   purchaseParametersQueryKey,
 } from '../../OrdensCompra/parametrizacoes/purchaseParametersService';
 
+import { mapItemUuids, proposalsFromMap } from './quotationAward';
 import {
-  type AwardChoices,
-  awardOptions,
-  awardTotal,
-  buildAwardOrders,
-  itemsWithoutAward,
-  suggestAward,
-  validateAward,
-} from './quotationAward';
-import { finishQuotation, quotationEntityQueryKey, type QuotationEntity } from './quotationEntity';
+  finishQuotation,
+  quotationEntityQueryKey,
+  type QuotationEntity,
+  setProposalAcceptsPartial,
+} from './quotationEntity';
 
-const NONE = '__none__';
 const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
 interface FinishQuotationDialogProps {
@@ -80,32 +101,50 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
   const { languageGB } = useLanguage();
   const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
   const text = proto.quotationEntity;
+  const labels = text.proposals;
   const templates = { ...proto.parameters, any: proto.parameters.anyValue };
   const queryClient = useQueryClient();
-  const [choices, setChoices] = useState<AwardChoices>({});
+  // 08/12/2026: as propostas aprovadas e, em cada item em conflito, a proposta que fica com ele.
+  const [approved, setApproved] = useState<string[]>([]);
+  const [keep, setKeep] = useState<ProposalKeep>({});
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [blockedMessage, setBlockedMessage] = useState('');
+  const [savingPartial, setSavingPartial] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // 02/12/2026 (objeto único): o mapa é o do próprio pedido (~~registro de apoio `support_uuid`~~).
+  const mapKey = ['prototype-quotation-map', quotation.uuid];
   const { data, isLoading } = useQuery({
-    queryKey: ['prototype-quotation-map', quotation.uuid],
+    queryKey: mapKey,
     queryFn: () => fetchQuotationMap(quotation.uuid),
     enabled: isOpen,
   });
   const map = useMemo(() => (data ? buildQuotationMap(data) : null), [data]);
+  // Só as propostas com preço por item podem ser aprovadas (quem respondeu só o total fica de fora).
+  const proposals = useMemo(() => (map ? proposalsFromMap(map).filter((p) => p.items.length > 0) : []), [map]);
+  const itemUuids = useMemo(() => (map ? mapItemUuids(map) : []), [map]);
 
+  // Abre sem nada aprovado: a sugestão é um ponto de partida que a pessoa escolhe usar.
   useEffect(() => {
-    if (isOpen && map) {
-      setChoices(suggestAward(map));
-      setTried(false);
-    }
-  }, [isOpen, map]);
+    if (!isOpen) return;
+    setApproved([]);
+    setKeep({});
+    setExpanded(null);
+    setSearch('');
+    setBlockedMessage('');
+    setTried(false);
+  }, [isOpen]);
 
-  const orders = map ? buildAwardOrders(map, choices) : [];
-  const error = map ? validateAward(map, choices) : 'empty';
-  const without = map ? itemsWithoutAward(map, choices) : 0;
+  const plan = buildProposalPlan(itemUuids, proposals, approved, keep);
+  const error = validateProposalPlan(plan);
+  const suggestion = useMemo(() => suggestLowestCost(itemUuids, proposals), [itemUuids, proposals]);
+  const nameOf = (uuid: string) => proposals.find((p) => p.uuid === uuid)?.supplier ?? '';
+  const itemOf = (uuid: string) => map?.items.find((item) => item.uuid === uuid);
+  const itemName = (uuid: string) => itemOf(uuid)?.product ?? itemOf(uuid)?.description ?? '';
 
-  // Onda 6 (02/12): pelo total escolhido, gera direto (Simples ou dentro da aprovação automática) ou vai
+  // Onda 6 (02/12): pelo total aprovado, gera direto (Simples ou dentro da aprovação automática) ou vai
   // para a alçada do tipo de operação; sem alçada para o tipo, não finaliza. Mesma regra do servidor.
   const { data: rules = [] } = useQuery({
     queryKey: purchaseParametersQueryKey.approvalRules,
@@ -123,13 +162,14 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
     queryFn: fetchQuoteBands,
     enabled: isOpen,
   });
-  // Regra vigente (02/12): vale o TOTAL DAS ESCOLHAS — ele define a faixa de cotação (mínimo), a alçada
-  // e a aprovação automática; recalcula a cada troca de fornecedor. Mesma regra do servidor.
+  // Regra vigente (02/12): vale o TOTAL DAS ESCOLHAS — desde 08/12/2026, o total das propostas aprovadas,
+  // com o frete e o desconto cotados. Ele define a faixa de cotação (mínimo), a alçada e a aprovação
+  // automática; recalcula a cada marcação. Mesma regra do servidor.
   const parameters = quotation.parameters;
-  const plan = parameters
+  const route = parameters
     ? finishPlan({
         profile: quotation.flow_profile,
-        value: awardTotal(orders),
+        value: plan.total,
         approvedInWindow: parameters.auto.used,
         auto: parameters.auto,
         rules,
@@ -141,17 +181,17 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         supervisorUuids: parameters.science.supervisors.map((p) => p.uuid),
       })
     : null;
-  const decision = plan?.decision ?? null;
-  const blocked = plan?.path === 'quotes' || plan?.path === 'noRule' || plan?.path === 'noApprover';
-  const quoteBandText = plan
-    ? plan.quote.required === 0
+  const decision = route?.decision ?? null;
+  const blocked = route?.path === 'quotes' || route?.path === 'noRule' || route?.path === 'noApprover';
+  const quoteBandText = route
+    ? route.quote.required === 0
       ? text.quoteNoMinimum
       : text.finishChosenBand
-          .replace('{band}', plan.quote.bandIndex >= 0 ? bandLabel(bandRange(quoteBands, plan.quote.bandIndex), templates, money) : '—')
-          .replace('{required}', String(plan.quote.required))
+          .replace('{band}', route.quote.bandIndex >= 0 ? bandLabel(bandRange(quoteBands, route.quote.bandIndex), templates, money) : '—')
+          .replace('{required}', String(route.quote.required))
           .replace('{answered}', String(quotation.answered))
     : '';
-  const routeTemplate = plan
+  const routeTemplate = route
     ? {
         direct: text.finishRoutes.direct,
         auto: text.finishRoutes.auto,
@@ -160,22 +200,61 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         quotes: text.finishQuotes,
         noRule: text.finishRoutes.noRule,
         noApprover: text.finishRoutes.noApprover,
-      }[plan.path]
+      }[route.path]
     : '';
-  const routeText = plan
+  const routeText = route
     ? routeTemplate
         .replace('{names}', (parameters?.science.supervisors ?? []).map((p) => p.name).join(', '))
-        .replace('{required}', String(plan.path === 'quotes' ? plan.quote.required : plan.decision.required))
-        .replace('{missing}', String(plan.quote.missing))
-        .replace('{band}', plan.quote.bandIndex >= 0 ? bandLabel(bandRange(quoteBands, plan.quote.bandIndex), templates, money) : '—')
+        .replace('{required}', String(route.path === 'quotes' ? route.quote.required : route.decision.required))
+        .replace('{missing}', String(route.quote.missing))
+        .replace('{band}', route.quote.bandIndex >= 0 ? bandLabel(bandRange(quoteBands, route.quote.bandIndex), templates, money) : '—')
     : '';
+
+  /** Marca ou desmarca a proposta; duas que cotaram o mesmo item e não aceitam parcial não vão juntas. */
+  function toggleApproved(uuid: string) {
+    setBlockedMessage('');
+    if (approved.includes(uuid)) {
+      setApproved(approved.filter((other) => other !== uuid));
+      return;
+    }
+    const block = blockingProposal(proposals, approved, uuid);
+    if (block) {
+      setBlockedMessage(
+        labels.blocked
+          .replace('{a}', nameOf(uuid))
+          .replace('{b}', nameOf(block.proposalUuid))
+          .replace('{count}', String(block.itemUuids.length))
+      );
+      return;
+    }
+    setApproved([...approved, uuid]);
+  }
+
+  function applySuggestion() {
+    if (!suggestion) return;
+    setBlockedMessage('');
+    setApproved(suggestion.approved);
+    setKeep(suggestion.keep);
+  }
+
+  /** "Aceita fornecimento parcial" marcado pelo comprador: grava na proposta e recarrega o mapa. */
+  async function togglePartial(uuid: string, value: boolean) {
+    setSavingPartial(uuid);
+    setBlockedMessage('');
+    try {
+      await setProposalAcceptsPartial(quotation.uuid, uuid, value);
+      await queryClient.invalidateQueries({ queryKey: mapKey });
+    } finally {
+      setSavingPartial(null);
+    }
+  }
 
   async function confirm() {
     setTried(true);
     if (error || blocked) return;
     setBusy(true);
     try {
-      const result = await finishQuotation(quotation.uuid, orders);
+      const result = await finishQuotation(quotation.uuid, plan.orders);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list }),
         queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list }),
@@ -193,68 +272,167 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         });
         return;
       }
-      toaster.success({ title: text.finishDone.replace('{count}', String(result.orders.length || orders.length)) });
+      toaster.success({ title: text.finishDone.replace('{count}', String(result.orders.length || plan.orders.length)) });
       onDone?.();
     } finally {
       setBusy(false);
     }
   }
 
+  // ---- Propostas lado a lado: uma coluna por proposta, uma linha por atributo ---------------------
+  const supplierOf = (uuid: string) => map?.suppliers.find((s) => s.uuid === uuid);
   const columns: SimpleTableColumn[] = [
-    { key: 'item', header: text.item },
-    { key: 'quantity', header: text.quantity, align: 'right' },
-    { key: 'supplier', header: text.finishSupplier },
-    { key: 'total', header: text.orderTotal, align: 'right' },
+    { key: 'attribute', header: labels.attribute, sticky: true, minWidth: '200px' },
+    ...proposals.map((proposal) => ({
+      key: proposal.uuid,
+      minWidth: '200px',
+      header: (
+        <Checkbox
+          checked={approved.includes(proposal.uuid)}
+          onCheckedChange={() => toggleApproved(proposal.uuid)}
+          aria-label={`${labels.approve}: ${proposal.supplier}`}
+        >
+          <Text as="span" fontWeight="semibold" textTransform="none" letterSpacing="normal" fontSize="sm" color="strongText">
+            {proposal.supplier}
+          </Text>
+        </Checkbox>
+      ),
+    })),
+  ];
+  const line = (key: string, label: ReactNode, cell: (uuid: string) => ReactNode, total = false): SimpleTableRow => ({
+    key,
+    kind: total ? 'total' : undefined,
+    cells: { attribute: label, ...Object.fromEntries(proposals.map((proposal) => [proposal.uuid, cell(proposal.uuid)])) },
+  });
+  const proposalOf = (uuid: string) => proposals.find((p) => p.uuid === uuid)!;
+  const rows: SimpleTableRow[] = [
+    line('quoted', labels.quotedItems, (uuid) =>
+      labels.quotedOf.replace('{quoted}', String(proposalOf(uuid).items.length)).replace('{total}', String(itemUuids.length))
+    ),
+    line('itemsTotal', labels.itemsTotal, (uuid) => money(proposalItemsTotal(proposalOf(uuid)))),
+    line('freight', labels.freight, (uuid) => money(proposalOf(uuid).freight)),
+    line('discount', labels.discount, (uuid) =>
+      proposalOf(uuid).discount ? `− ${money(proposalOf(uuid).discount)}` : money(0)
+    ),
+    line('total', labels.total, (uuid) => money(proposalTotal(proposalOf(uuid))), true),
+    line('delivery', labels.delivery, (uuid) => {
+      const days = supplierOf(uuid)?.delivery_days;
+      return days !== null && days !== undefined ? labels.days.replace('{value}', String(days)) : '—';
+    }),
+    line('payment', labels.payment, (uuid) => supplierOf(uuid)?.payment_condition ?? '—'),
+    line('validUntil', labels.validUntil, (uuid) => {
+      const until = supplierOf(uuid)?.valid_until;
+      return until ? formatDate(until) : '—';
+    }),
+    line(
+      'partial',
+      <Flex align="center" gap={1}>
+        <Text as="span" fontSize="inherit">
+          {labels.acceptsPartial}
+        </Text>
+        <HintIcon label={labels.acceptsPartialHint} />
+      </Flex>,
+      (uuid) => (
+        <Checkbox
+          checked={proposalOf(uuid).acceptsPartial}
+          onCheckedChange={() => togglePartial(uuid, !proposalOf(uuid).acceptsPartial)}
+          disabled={savingPartial !== null || busy}
+          aria-label={`${labels.acceptsPartial}: ${proposalOf(uuid).supplier}`}
+        >
+          {proposalOf(uuid).acceptsPartial ? labels.yes : labels.no}
+        </Checkbox>
+      )
+    ),
+    line('items', text.itemsTitle, (uuid) => (
+      <Button
+        title={expanded === uuid ? labels.hideItems : labels.viewItems}
+        variant="outline"
+        size="sm"
+        type="button"
+        onClick={() => {
+          setExpanded(expanded === uuid ? null : uuid);
+          setSearch('');
+        }}
+      />
+    )),
   ];
 
-  const rows: SimpleTableRow[] = (map?.items ?? []).map((item) => {
-    const options = map ? awardOptions(map, item.uuid) : [];
-    const selectOptions = [
-      ...options.map((option) => ({
-        value: option.uuid,
-        label: `${option.name} — ${text.finishPrice.replace('{price}', formatCurrencyBRL(option.price))}`,
-      })),
-      { value: NONE, label: text.finishNone },
-    ];
-    const chosen = options.find((option) => option.uuid === choices[item.uuid]);
+  // ---- Conflitos: item cotado por mais de uma proposta aprovada ------------------------------------
+  const conflictColumns: SimpleTableColumn[] = [
+    { key: 'item', header: text.item },
+    { key: 'keep', header: labels.conflictKeep },
+    { key: 'leaves', header: labels.conflictLeaves },
+  ];
+  const conflictRows: SimpleTableRow[] = plan.conflicts.map((conflict) => {
+    const options = conflict.keepOptions.map((uuid) => {
+      const price = proposalOf(uuid).items.find((row) => row.itemUuid === conflict.itemUuid)?.unitPrice ?? 0;
+      return { value: uuid, label: `${nameOf(uuid)} — ${money(price)}` };
+    });
+    const leaving = conflict.kept ? conflict.proposalUuids.filter((uuid) => uuid !== conflict.kept).map(nameOf) : [];
     return {
-      key: item.uuid,
+      key: conflict.itemUuid,
       cells: {
         item: (
-          <Box minW="200px">
-            <Text fontWeight="medium" lineClamp="1">
-              {item.product ?? item.description}
-            </Text>
-            {item.product && (
-              <Text fontSize="sm" color="fg.muted" lineClamp="1">
-                {item.description}
-              </Text>
-            )}
-          </Box>
+          <Text fontWeight="medium" minW="200px">
+            {itemName(conflict.itemUuid)}
+          </Text>
         ),
-        quantity: qty(item.quantity),
-        supplier: options.length ? (
+        keep: (
           <Box minW="280px">
             <Select
-              name={`award_${item.uuid}`}
-              options={selectOptions}
-              value={selectOptions.find((option) => option.value === (choices[item.uuid] ?? NONE)) ?? null}
-              onChange={(option) =>
-                setChoices((current) => ({
-                  ...current,
-                  [item.uuid]: !option || option.value === NONE ? null : option.value,
-                }))
-              }
+              name={`keep_${conflict.itemUuid}`}
+              options={options}
+              value={options.find((option) => option.value === conflict.kept) ?? null}
+              onChange={(option) => option && setKeep((current) => ({ ...current, [conflict.itemUuid]: option.value }))}
+              placeholder={labels.conflictChoose}
+              isDisabled={options.length < 2}
               noClearable
             />
           </Box>
-        ) : (
-          <Text color="fg.muted">{text.finishNoOne}</Text>
         ),
-        total: chosen ? formatCurrencyBRL(item.quantity * chosen.price) : '—',
+        leaves: leaving.length ? leaving.join(', ') : '—',
       },
     };
   });
+
+  // ---- Itens da proposta aberta ("Ver itens"), com busca -------------------------------------------
+  const open = expanded ? proposals.find((p) => p.uuid === expanded) : undefined;
+  const openItems = open
+    ? searchGroupItems(
+        open.items.map((row) => ({
+          uuid: row.itemUuid,
+          name: itemName(row.itemUuid),
+          quantity: row.quantity,
+          amount: row.quantity * row.unitPrice,
+          defaultSupplierUuid: null,
+        })),
+        search
+      )
+    : [];
+  const openColumns: SimpleTableColumn[] = [
+    { key: 'item', header: text.item },
+    { key: 'quantity', header: text.quantity, align: 'right' },
+    { key: 'price', header: labels.unitPrice, align: 'right' },
+    { key: 'total', header: labels.total, align: 'right' },
+    { key: 'destination', header: labels.destination },
+  ];
+  const openRows: SimpleTableRow[] = openItems.map((item) => {
+    const conflict = plan.conflicts.find((c) => c.itemUuid === item.uuid);
+    const isApproved = !!open && approved.includes(open.uuid);
+    const leaves = isApproved && !!conflict?.kept && conflict.kept !== open?.uuid;
+    return {
+      key: item.uuid,
+      cells: {
+        item: <Text fontWeight="medium">{item.name}</Text>,
+        quantity: qty(item.quantity),
+        price: money(item.quantity ? item.amount / item.quantity : 0),
+        total: money(item.amount),
+        destination: !isApproved ? '—' : leaves ? <Text color="orange.600">{labels.leaves}</Text> : labels.inOrder,
+      },
+    };
+  });
+
+  const pendingNames = plan.pendingItemUuids.map(itemName).join(', ');
 
   return (
     <CustomDialog
@@ -262,51 +440,112 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
       onClose={onClose}
       title={text.finishTitle}
       subtitle={quotation.code}
-      size="xl"
+      size="form"
       footer={
         <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
           {tried && error && (
             <Text fontSize="sm" color="fg.error" mr="auto">
-              {text.finishErrors[error]}
+              {labels.errors[error]}
             </Text>
           )}
           <Button title={text.finishCancel} variant="secondary" type="button" onClick={onClose} />
           <Button
             title={
-              decision?.route === 'approval'
+              decision?.route === 'approval' && plan.orders.length > 0
                 ? text.finishConfirmApproval
-                : text.finishConfirm.replace('{count}', String(orders.length))
+                : text.finishConfirm.replace('{count}', String(plan.orders.length))
             }
             type="button"
             onClick={confirm}
             loading={busy}
-            disabled={busy || !map || blocked}
+            disabled={busy || !map || blocked || plan.orders.length === 0}
           />
         </Flex>
       }
     >
-      <Text fontSize="sm" color="fg.muted" mb={4}>
-        {text.finishDescription}
-      </Text>
       {isLoading || !map ? (
         <Flex justify="center" py={8}>
           <Spinner />
         </Flex>
+      ) : proposals.length === 0 ? (
+        <Text color="fg.muted">{labels.noProposals}</Text>
       ) : (
         <>
-          <SimpleTable columns={columns} rows={rows} ariaLabel={text.finishTitle} />
-          <Flex mt={4} justify="space-between" align="baseline" gap={3} wrap="wrap">
-            <Text fontSize="sm" color={without > 0 ? 'orange.600' : 'fg.muted'}>
-              {without > 0 ? text.finishWithout.replace('{count}', String(without)) : ''}
+          {/* Barra de cobertura, sempre visível (fica presa no topo ao rolar o diálogo). */}
+          <Flex
+            position="sticky"
+            top={0}
+            zIndex={2}
+            mb={4}
+            px={4}
+            py={3}
+            gap={3}
+            align="center"
+            justify="space-between"
+            wrap="wrap"
+            borderWidth="1px"
+            borderColor="semanticNeutral.200"
+            borderRadius="xl"
+            bg="cardBG"
+            boxShadow="cardShadow"
+            role="status"
+            aria-live="polite"
+          >
+            <Text fontWeight="semibold" color="strongText">
+              {labels.coverage
+                .replace('{covered}', String(plan.coveredItemUuids.length))
+                .replace('{total}', String(itemUuids.length))
+                .replace('{orders}', String(plan.orders.length))
+                .replace('{value}', money(plan.total))}
             </Text>
-            <Text fontWeight="semibold">
-              {text.finishSummary
-                .replace('{count}', String(orders.length))
-                .replace('{total}', formatCurrencyBRL(awardTotal(orders)))}
-            </Text>
+            <Button
+              title={labels.useSuggestion}
+              variant="outline"
+              type="button"
+              onClick={applySuggestion}
+              disabled={!suggestion || busy}
+            />
           </Flex>
-          {routeText && orders.length > 0 && (
-            // 02/12: faixa de cotação e caminho pelo TOTAL ESCOLHIDO (recalcula a cada troca). Aviso comum
+
+          <SimpleTable columns={columns} rows={rows} ariaLabel={text.finishTitle} />
+
+          {blockedMessage && (
+            <ParameterNotice tone="warn">
+              <Text fontSize="sm" fontWeight="medium">
+                {blockedMessage}
+              </Text>
+            </ParameterNotice>
+          )}
+
+          {plan.conflicts.length > 0 && (
+            <Box mt={6}>
+              <RequestTabHeader title={labels.conflictsTitle} count={plan.conflicts.length} />
+              <SimpleTable columns={conflictColumns} rows={conflictRows} ariaLabel={labels.conflictsTitle} />
+            </Box>
+          )}
+
+          {open && (
+            <Box mt={6}>
+              <RequestTabHeader title={labels.itemsOf.replace('{supplier}', open.supplier)} count={open.items.length} />
+              <ListToolbar search={search} onSearch={setSearch} searchPlaceholder={labels.itemsSearch} />
+              {openRows.length ? (
+                <Box maxH="320px" overflowY="auto">
+                  <SimpleTable columns={openColumns} rows={openRows} ariaLabel={labels.itemsOf.replace('{supplier}', open.supplier)} />
+                </Box>
+              ) : (
+                <Text color="fg.muted">{labels.itemsEmpty}</Text>
+              )}
+            </Box>
+          )}
+
+          {approved.length > 0 && plan.pendingItemUuids.length > 0 && (
+            <Text fontSize="sm" color="orange.600" mt={4} lineClamp="2" title={pendingNames}>
+              {labels.pending.replace('{count}', String(plan.pendingItemUuids.length)).replace('{items}', pendingNames)}
+            </Text>
+          )}
+
+          {routeText && plan.orders.length > 0 && (
+            // 02/12: faixa de cotação e caminho pelo TOTAL APROVADO (recalcula a cada marcação). Aviso comum
             // com a Ordem avulsa (`ParameterNotice`).
             <ParameterNotice tone={blocked ? 'warn' : 'ok'}>
               <Text fontSize="sm" mb={1}>

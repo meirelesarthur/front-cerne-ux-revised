@@ -49,6 +49,11 @@ export interface QuotationEntitySummary extends QuotationListRow {
     date?: string | null;
     requester?: { uuid: string; name: string } | null;
   } | null;
+  /**
+   * 08/12/2026: esta Cotação é uma NOVA RODADA — o pedido de onde vieram os itens que nenhuma proposta
+   * aprovada cobriu. `null` nas demais.
+   */
+  round_of?: { uuid: string; code: string } | null;
   farm: { uuid: string; description: string };
   buyer: { uuid: string; name: string } | null;
   /** Operação (a mesma da Onda 2), obrigatória na Cotação. */
@@ -92,6 +97,11 @@ export interface QuotationEntity extends QuotationEntitySummary {
   cancel_note?: string | null;
   items: QuotationEntityItem[];
   orders: QuotationGeneratedOrder[];
+  /**
+   * 08/12/2026: as novas rodadas de cotação que nasceram desta (itens sem cobertura), com a etapa em que
+   * estão (Cotação ou, depois de finalizada, Ordem).
+   */
+  next_rounds?: { uuid: string; code: string; stage: PurchaseStage; items_count: number }[];
   /** Onda 6 (02/12/2026): faixa de cotação e alçada que valem para esta Cotação. */
   parameters?: QuotationParameters;
   /**
@@ -208,12 +218,27 @@ export async function createDirectQuotation(payload: DirectQuotationPayload): Pr
   return data.data;
 }
 
-/** "Finalizar e gerar ordens": uma Ordem por fornecedor escolhido, com o preço cotado. */
+/**
+ * "Finalizar e gerar ordens": ~~uma Ordem por fornecedor escolhido em cada item~~ desde 08/12/2026, uma Ordem
+ * por PROPOSTA aprovada, com os itens, o preço, o frete e a condição cotados. O que nenhuma proposta aprovada
+ * cobre vai para uma nova rodada de cotação (o servidor cria).
+ */
 export async function finishQuotation(uuid: string, orders: AwardOrder[]): Promise<QuotationEntity> {
   const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/finish`, {
-    orders: orders.map((order) => ({ quotation_uuid: order.quotation_uuid, items: order.items })),
+    orders: orders.map((order) => ({ quotation_uuid: order.proposalUuid, items: order.items })),
   });
   return data.data;
+}
+
+/**
+ * 08/12/2026: "Aceita fornecimento parcial" é campo da proposta — o fornecedor responde no link público ou o
+ * comprador marca aqui. Só de proposta que aceita um item em conflito pode sair.
+ */
+export async function setProposalAcceptsPartial(uuid: string, quotationUuid: string, acceptsPartial: boolean): Promise<void> {
+  await api.V2.post(`/request-purchases/${uuid}/prototype/quotation-partial`, {
+    quotation_uuid: quotationUuid,
+    accepts_partial: acceptsPartial,
+  });
 }
 
 /** "Cancelar cotação" (Onda 5, sobra da Onda 4): a Cotação fica Cancelada e deixa de receber respostas. */
@@ -272,6 +297,11 @@ export interface AcceptAndQuotePayload {
   provider_uuids: string[];
   operation_uuid: string;
   deadline: string | null;
+  /**
+   * 08/12/2026 (perfil Simples): os itens agrupados por fornecedor — cada grupo vira uma Ordem. A Operação do
+   * grupo só vai quando a da Solicitação não aceita algum item dele.
+   */
+  groups?: { provider_uuid: string; operation_uuid?: string | null; item_uuids: string[] }[];
 }
 
 /**

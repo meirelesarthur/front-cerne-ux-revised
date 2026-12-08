@@ -99,7 +99,8 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   `preValidationCounts`.
 - **`SidePanel`** (onda F6, 03/12/2026): resolve algo sem sair da tela (completar o produto a partir da nota, corrigir
   na origem). Mesmo visual do painel de filtros: cartão à direita, cabeçalho com título, subtítulo e fechar, corpo com
-  rolagem e rodapé fixo para as ações (`footer`); `size` `md` ou `lg`; em tela estreita ocupa a largura toda; o foco
+  rolagem e rodapé fixo para as ações (`footer`); `size` `md`, `lg` ou, desde 08/12/2026, `xl` (960px, aditivo: painel
+  largo do "Aceitar e gerar ordens" por fornecedor, ver `cotacao-de-compra.md`); em tela estreita ocupa a largura toda; o foco
   vai para o painel ao abrir e volta ao fechar.
 - **C-07 = `HintIcon`** (já existia): ajuda em até 3 linhas, "o que é, quando usar, o que acontece se mudar" (regra 3).
 - **C-08 `GuidedEmptyState`:** lista de configuração vazia diz em uma linha o que guarda e oferece "Usar modelo" ou

@@ -353,6 +353,8 @@ export interface PublicRequestQuotationData {
   farm: PublicRequestQuotationFarmRef | null;
   request_purchase: PublicRequestQuotationPurchaseRef | null;
   provider: PublicRequestQuotationProviderRef | null;
+  /** "Aceita fornecimento parcial" já marcado na proposta (08/12/2026; campo novo, API a fazer). */
+  accepts_partial?: boolean;
   items: PublicRequestQuotationItemRow[];
 }
 
@@ -395,6 +397,8 @@ export interface PublicRequestQuotationSubmissionPayload {
   expiration_date: string;
   /** Previsão de entrega da cotação ('yyyy-MM-dd'; 27/11/2026) — campo novo, API a fazer. */
   delivery_date: string;
+  /** "Aceita fornecimento parcial" (decisão do dono de 08/12/2026; padrão: não) — campo novo, API a fazer. */
+  accepts_partial?: boolean;
   total_value: number;
   items: PublicRequestQuotationItemPayload[];
   payments: PublicRequestQuotationPaymentPayload[];
@@ -447,6 +451,8 @@ export interface PublicRequestQuotationForm {
   expiration_date: string | null;
   /** Previsão de entrega ('yyyy-MM-dd'), depois da validade da cotação (27/11/2026). */
   delivery_date: string | null;
+  /** "Aceita fornecimento parcial" (08/12/2026): o fornecedor entrega só parte do que cotou. Padrão: não. */
+  accepts_partial?: boolean;
   file: File | null;
   items: PublicRequestQuotationItemFormRow[];
   payments: PublicRequestQuotationPaymentFormRow[];

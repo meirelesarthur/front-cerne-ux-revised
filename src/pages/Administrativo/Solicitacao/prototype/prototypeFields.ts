@@ -108,6 +108,13 @@ export interface PurchaseOrderPrototypeItemFields {
   received_quantity?: number | null;
   /** Item cancelado (o saldo deixa de ser esperado). */
   cancelled?: boolean;
+  /**
+   * 08/12/2026 (perfil Simples, "Aceitar e cotar" por fornecedor): o fornecedor padrão do produto (ficha do
+   * produto, D-50); `null` = o produto não tem.
+   */
+  default_provider?: { uuid: string; name: string } | null;
+  /** 08/12/2026: tipo de produto fiscal, para saber se a Operação da Solicitação aceita o item. */
+  product_type?: string | null;
 }
 
 /**
@@ -119,6 +126,14 @@ export function paymentCheck(itemsTotal: number, payment: PurchaseOrderPayment) 
   const expected = Math.round((itemsTotal + expenses) * 100) / 100;
   const scheduled = Math.round(payment.installments.reduce((sum, p) => sum + p.value, 0) * 100) / 100;
   return { expenses, expected, scheduled, diff: Math.round((expected - scheduled) * 100) / 100 };
+}
+
+/** Item da Solicitação com os campos de protótipo. */
+export type PrototypeRequestItem = RequestItemRow & PurchaseOrderPrototypeItemFields;
+
+/** Os itens com os campos de protótipo (a interseção de listas do tipo esconde esses campos no `map`). */
+export function prototypeItemsOf(data: { items: RequestItemRow[] }): PrototypeRequestItem[] {
+  return data.items;
 }
 
 export type PrototypePurchaseOrder = RequestPurchaseData &

@@ -30,10 +30,13 @@ import { toaster } from '@/components/ui/toaster';
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
 
+import { acceptLayout } from '@/utils/supplierGroups';
+
 import { queryKey } from '@/constants/query-key';
 import { requestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
 
 import { AcceptAndQuoteDialog } from './AcceptAndQuoteDialog';
+import { AcceptBySupplierPanel, groupableItemsOf } from './AcceptBySupplierPanel';
 import { reopenPrototypeOrder } from './prototypeActions';
 import type { PrototypePurchaseOrder } from './prototypeFields';
 
@@ -136,7 +139,13 @@ export function PrototypeOrderActions({ data }: { data: PrototypePurchaseOrder }
         <Button title={proto.quotationEntity.acceptButton} type="button" onClick={() => setOpen('accept')} />
       )}
 
-      <AcceptAndQuoteDialog isOpen={open === 'accept'} onClose={() => setOpen(null)} data={data} />
+      {/* 08/12/2026 (perfil Simples): a partir de 8 itens ou de 2 grupos de fornecedor, o painel largo por
+          fornecedor; com um fornecedor e poucos itens, o diálogo pequeno de sempre. */}
+      {(data.flow_profile ?? 'padrao') === 'simples' && acceptLayout(groupableItemsOf(data)) === 'panel' ? (
+        <AcceptBySupplierPanel isOpen={open === 'accept'} onClose={() => setOpen(null)} data={data} />
+      ) : (
+        <AcceptAndQuoteDialog isOpen={open === 'accept'} onClose={() => setOpen(null)} data={data} />
+      )}
 
       <PrototypeJustifyDialog
         isOpen={open === 'reopen'}

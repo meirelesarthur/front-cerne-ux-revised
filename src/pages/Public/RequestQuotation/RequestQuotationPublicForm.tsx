@@ -28,6 +28,7 @@ import { FileUpload } from '@/components/Form/FileUpload';
 import { Input } from '@/components/Form/Input';
 import { FormSection } from '@/components/FormSection';
 import { toaster } from '@/components/ui/toaster';
+import { ToggleRow } from '@/components/ui/ToggleRow';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -72,6 +73,8 @@ function buildDefaultValues(quotation: PublicRequestQuotationData): PublicReques
     reponsible: null,
     expiration_date: null,
     delivery_date: null,
+    // 08/12/2026: "Aceita fornecimento parcial" — padrão "não" (ou o que o comprador já marcou).
+    accepts_partial: quotation.accepts_partial ?? false,
     file: null,
     items: quotation.items.map((item) => ({
       request_item_uuid: item.request_item_uuid,
@@ -211,6 +214,7 @@ export function RequestQuotationPublicForm({
       reponsible: data.reponsible,
       expiration_date: data.expiration_date,
       delivery_date: data.delivery_date,
+      accepts_partial: data.accepts_partial === true,
       total_value: totalValue,
       // 27/11/2026: item sem estoque vai EXPLÍCITO (`available: false`, quantidade 0), não
       // como "item esquecido": o comprador vê que o fornecedor respondeu "não tenho".
@@ -339,6 +343,21 @@ export function RequestQuotationPublicForm({
                   minDate={new Date()}
                 />
               </Field>
+            )}
+          />
+
+          {/* 08/12/2026 (decisão do dono): "Aceita fornecimento parcial" é campo da proposta; padrão "não". */}
+          <Controller
+            name="accepts_partial"
+            control={control}
+            render={({ field }) => (
+              <ToggleRow
+                label={text.fields.acceptsPartial}
+                hint={text.fields.acceptsPartialHint}
+                checked={field.value === true}
+                onChange={field.onChange}
+                disabled={isSubmitting}
+              />
             )}
           />
         </FormSection>

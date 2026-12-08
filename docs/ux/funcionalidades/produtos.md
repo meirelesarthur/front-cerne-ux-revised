@@ -67,6 +67,9 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
   se o tipo mudar (`effectiveTracking`).
 - **Fornecedores (D-50, 07/12/2026):** vínculos fornecedor → código do produto no fornecedor, embalagem do
   fornecedor, conversão e fator; sem código repetido no mesmo fornecedor; com vínculos, exatamente um padrão.
+  **08/12/2026:** o fornecedor padrão é o que agrupa os itens no "Aceitar e cotar" do perfil Simples (uma Ordem por
+  fornecedor; ver [cotacao-de-compra.md](cotacao-de-compra.md)). No protótipo a compra ainda usa um espelho desse
+  vínculo nos produtos de demonstração dela (premissa PP-7 de lá); ler direto da ficha é "A fazer".
 - **Agronômico:** princípios ativos (lista) com concentração e unidade (g/kg, g/L, %); registro MAPA; classe
   toxicológica (lista); "Exige receituário agronômico" (dica: abre o grupo de receituário na NF-e); cultivar para
   semente. Defensivo exige princípio ativo, registro MAPA e classe; semente exige a cultivar.

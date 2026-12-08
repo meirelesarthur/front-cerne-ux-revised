@@ -89,11 +89,15 @@ import {
   quoteRequirement,
 } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters';
 
-import { buildQuotationMap } from '@/pages/Administrativo/Solicitacao/prototype/quotationMap';
 import type { PurchaseOrderFlowProfile } from '@/pages/Administrativo/Solicitacao/prototype/purchaseOrderSteps';
 import { legacyTypeOfOperationKind } from '@/pages/Administrativo/Solicitacao/prototype/requestItemKind';
 
-import { awardTotal, buildAwardOrders, suggestAward } from '@/pages/Administrativo/Cotacoes/prototype/quotationAward';
+import {
+  nextRoundSeq,
+  type Proposal,
+  suggestLowestCost,
+  validateProposalOrders,
+} from '@/utils/quotationProposals';
 
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { languageFiscalOperations } from '@/constants/languages/languagePtBr/languageFiscalOperations';
@@ -383,6 +387,13 @@ interface DemoQuotation {
   freight?: number;
   deliveryDays?: number;
   payment?: string;
+  /**
+   * Decisão do dono (08/12/2026): "Aceita fornecimento parcial" é campo da PROPOSTA — o fornecedor responde no
+   * link público ou o comprador marca. Padrão: não. Só de proposta que aceita um item em conflito pode sair.
+   */
+  acceptsPartial?: boolean;
+  /** 08/12/2026: validade da proposta (até quando o fornecedor segura o preço). */
+  validUntil?: string;
 }
 
 interface DemoApproval {
@@ -408,6 +419,16 @@ interface DemoApprovalEntry {
 interface DemoAward {
   provider: ProviderKey;
   items: { index: number; quantity: number; unitPrice: number }[];
+  /**
+   * Decisão do dono (08/12/2026, aprovação por proposta): a Ordem leva as condições COTADAS — frete, desconto,
+   * condição de pagamento e prazo de entrega da proposta aprovada.
+   */
+  freight?: number;
+  discount?: number;
+  payment?: string;
+  deliveryDays?: number;
+  /** 08/12/2026 (perfil Simples): Operação da Ordem, quando a da Solicitação não aceita algum item dela. */
+  operation_uuid?: string | null;
 }
 
 /** Onda 6: rodada de aprovação — a alçada (tipo + faixa), quem pode aprovar, quantos e as Ordens que esperam. */
@@ -462,6 +483,11 @@ interface DemoQuoteStage {
   approvalLog?: DemoApprovalEntry[];
   /** Onda 6: finalizada dentro da aprovação automática (entra na soma do prazo). */
   autoApproved?: { value: number; at: string };
+  /**
+   * 08/12/2026: NOVA RODADA de cotação — este objeto é filho na etapa Cotação, só com os itens que nenhuma
+   * proposta aprovada do pai cobriu (`parent` aponta o pai).
+   */
+  roundOf?: number;
 }
 
 interface DemoPurchaseOrderItem {
@@ -601,9 +627,17 @@ const CAT = DEMO_FINANCIAL_CATEGORY;
 // (presunção 5) a mercadoria para revenda é insumo: quem diz que é revenda é a Operação.
 // Onda F2 (02/12/2026; ESP-33, regra 8): produtos com CENTRO DE CUSTO padrão (`cost_center`), que alimenta o
 // rateio da Ordem quando é da fazenda dela (aceite 5): o combustível e as peças da oficina da Santa Rita.
+// 08/12/2026 (perfil Simples, "Aceitar e cotar" por fornecedor): o FORNECEDOR PADRÃO do produto (`default_provider`),
+// espelho do vínculo padrão da ficha do produto (D-50). Sem ele, o item cai em "Sem fornecedor definido".
 const DEMO_PRODUCTS: Record<
   string,
-  { warehouse: boolean; category: string | null; product_type: FiscalProductType; cost_center?: string | null }
+  {
+    warehouse: boolean;
+    category: string | null;
+    product_type: FiscalProductType;
+    cost_center?: string | null;
+    default_provider?: ProviderKey;
+  }
 > = {
   'NPK 20-05-20': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
   'Ureia 45%': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
@@ -615,15 +649,15 @@ const DEMO_PRODUCTS: Record<
   'Herbicida pré-emergente': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
   'Inseticida lagarta': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
   'Adjuvante Fixa+ 5 L': { warehouse: true, category: CAT.insumos, product_type: 'insumo' },
-  'Óleo 15W-40': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo' },
-  'Óleo hidráulico 68': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo' },
-  'Graxa de lítio': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo' },
-  'Diesel S10': { warehouse: false, category: CAT.combustiveis, product_type: 'uso_consumo', cost_center: 'demo-cc-004' },
-  'Rolamento 32212': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', cost_center: 'demo-cc-004' },
-  'Retentor JD': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
-  'Filtro JD RE504836': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
-  'Filtro JD RE533026': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
-  'Motorredutor pivô': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo' },
+  'Óleo 15W-40': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo', default_provider: 'postoestrada' },
+  'Óleo hidráulico 68': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo', default_provider: 'postoestrada' },
+  'Graxa de lítio': { warehouse: true, category: CAT.combustiveis, product_type: 'uso_consumo', default_provider: 'tratormaq' },
+  'Diesel S10': { warehouse: false, category: CAT.combustiveis, product_type: 'uso_consumo', cost_center: 'demo-cc-004', default_provider: 'postoestrada' },
+  'Rolamento 32212': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', cost_center: 'demo-cc-004', default_provider: 'tratormaq' },
+  'Retentor JD': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', default_provider: 'tratormaq' },
+  'Filtro JD RE504836': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', default_provider: 'tratormaq' },
+  'Filtro JD RE533026': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', default_provider: 'tratormaq' },
+  'Motorredutor pivô': { warehouse: false, category: CAT.manutencaoMaquinas, product_type: 'uso_consumo', default_provider: 'tratormaq' },
   'Papel A4 (resma)': { warehouse: false, category: CAT.materialConsumo, product_type: 'uso_consumo' },
   'Pulverizador de barras 2.000 L': { warehouse: false, category: CAT.maquinasImplementos, product_type: 'imobilizado' },
   'Plantadeira 9 linhas': { warehouse: false, category: CAT.maquinasImplementos, product_type: 'imobilizado' },
@@ -691,6 +725,12 @@ const normName = (value: string) =>
 /** Produto do catálogo pelo nome (sem acento e sem caixa); a avulsa digitada com o nome exato casa. */
 const catalogProduct = (name: string | null | undefined) =>
   name ? Object.keys(DEMO_PRODUCTS).find((key) => normName(key) === normName(name)) : undefined;
+
+/** 08/12/2026: fornecedor padrão do produto (D-50); `null` = o produto não tem (ou o item não tem produto). */
+function defaultProviderOf(product: string | null | undefined): { uuid: string; name: string } | null {
+  const key = product ? DEMO_PRODUCTS[product]?.default_provider : undefined;
+  return key ? { uuid: PROVIDERS[key].uuid, name: PROVIDERS[key].name } : null;
+}
 
 /** Onde nasce o custo da linha (regra `lineCostMode`): pelo produto; sem ele, pelo Tipo da operação. */
 function itemCostMode(operationUuid: string | null, product: string | null | undefined): LineCostMode {
@@ -843,6 +883,50 @@ function saveApportionmentLines(
 //   - leva 2 (02/12): 0031 com linha sem armazém (rateio) e de armazém; 0024, Cotação de serviço
 //     aguardando a Ana (ordenadora de despesas), para o rateio ajustado na aprovação.
 // -----------------------------------------------------------------------------
+// -----------------------------------------------------------------------------
+// Decisão do dono (08/12/2026) — a Cotação 0025 exercita a APROVAÇÃO POR PROPOSTA: 30 itens de insumos da
+// safra e 3 propostas. AgroNutri cota os 15 primeiros (não aceita fornecimento parcial); Cerrado Agro cota os
+// itens 16 a 26 (aceita parcial); AgroVale cota os itens 22 a 28 (não aceita): os itens 22 a 26 ficam em
+// conflito entre as duas e os itens 29 e 30 ninguém cotou (vão para a nova rodada). Preços fictícios.
+// Colunas: descrição, produto, quantidade, preço AgroNutri, preço Cerrado, preço AgroVale, preço de referência.
+// -----------------------------------------------------------------------------
+type RoundRow = [string, string, number, number | null, number | null, number | null, number?];
+const ROUND_0025: RoundRow[] = [
+  ['Adubo NPK 20-05-20 (t)', 'NPK 20-05-20', 40, 3150, null, null],
+  ['Adubo NPK 04-14-08 (t)', 'NPK 04-14-08', 60, 2480, null, null],
+  ['Adubo NPK 08-28-16 (t)', 'NPK 08-28-16', 30, 3090, null, null],
+  ['Ureia agrícola 45% N (t)', 'Ureia 45%', 25, 2960, null, null],
+  ['Cloreto de potássio KCl 60% (t)', 'Cloreto de potássio', 35, 2720, null, null],
+  ['MAP 11-52-00 (t)', 'MAP 11-52-00', 20, 4180, null, null],
+  ['Superfosfato simples (t)', 'Superfosfato simples', 30, 1640, null, null],
+  ['Sulfato de amônio (t)', 'Sulfato de amônio', 15, 1980, null, null],
+  ['Calcário dolomítico (t)', 'Calcário dolomítico', 400, 148, null, null],
+  ['Gesso agrícola (t)', 'Gesso agrícola', 150, 196, null, null],
+  ['Boro granulado 10% (sc 25 kg)', 'Boro granulado', 40, 212, null, null],
+  ['Sulfato de zinco (sc 25 kg)', 'Sulfato de zinco', 30, 268, null, null],
+  ['Enxofre elementar 90% (sc 25 kg)', 'Enxofre elementar', 60, 134, null, null],
+  ['Micronutrientes para sementes (L)', 'Micronutrientes para sementes', 80, 96, null, null],
+  ['Fertilizante foliar de manganês (L)', 'Foliar de manganês', 200, 38.5, null, null],
+  ['Herbicida glifosato WG (kg)', 'Herbicida glifosato WG', 600, null, 42, null],
+  ['Herbicida pré-emergente (L)', 'Herbicida pré-emergente', 300, null, 49.5, null],
+  ['Herbicida 2,4-D (L)', 'Herbicida 2,4-D', 400, null, 21.8, null],
+  ['Fungicida azoxistrobina + ciproconazol (L)', 'Fungicida azoxistrobina + ciproconazol', 250, null, 168, null],
+  ['Fungicida protioconazol + trifloxistrobina (L)', 'Fungicida protioconazol + trifloxistrobina', 180, null, 312, null],
+  ['Inseticida clorantraniliprole (L)', 'Inseticida clorantraniliprole', 60, null, 890, null],
+  ['Inseticida para percevejo (L)', 'Inseticida percevejo', 200, null, 118, 112],
+  ['Inseticida para lagarta (L)', 'Inseticida lagarta', 150, null, 76, 79],
+  ['Adjuvante Fixa+ (galão 5 L)', 'Adjuvante Fixa+ 5 L', 60, null, 155, 147.5],
+  ['Óleo mineral agrícola (L)', 'Óleo mineral agrícola', 500, null, 14.6, 15.2],
+  ['Espalhante adesivo (L)', 'Espalhante adesivo', 120, null, 27.5, 26],
+  ['Inoculante Bradyrhizobium (dose)', 'Inoculante Bradyrhizobium', 900, null, null, 6.8],
+  ['Tratamento industrial de sementes (L)', 'Tratamento de sementes', 120, null, null, 142],
+  ['Grafite para caixa de sementes (kg)', 'Grafite para sementes', 80, null, null, null, 18.5],
+  ['Regulador de crescimento (L)', 'Regulador de crescimento', 60, null, null, null, 164],
+];
+const roundPrices = (column: 3 | 4 | 5) => ROUND_0025.map((row) => row[column]);
+const roundTotal = (column: 3 | 4 | 5) =>
+  Math.round(ROUND_0025.reduce((sum, row) => sum + row[2] * (row[column] ?? 0), 0) * 100) / 100;
+
 const PURCHASES: DemoPurchase[] = [
   {
     n: 12,
@@ -1390,10 +1474,13 @@ const PURCHASES: DemoPurchase[] = [
       {
         provider: 'cerrado', status: 3, total: 85360, discount: 500, date: '2026-11-24T14:00:00',
         prices: [910, 18, 140, 3150, 50], freight: 450, deliveryDays: 7, payment: '30/60 dias',
+        // 08/12/2026: Cerrado e AgroNutri aceitam fornecimento parcial (item em conflito pode sair delas).
+        acceptsPartial: true, validUntil: '2026-12-10',
       },
       {
         provider: 'agronutri', status: 3, total: 85135.5, discount: 0, date: '2026-11-24T16:10:00',
         prices: [925, 16.9, 138, 3090, 48.5], freight: 0, deliveryDays: 4, payment: '28 dias',
+        acceptsPartial: true, validUntil: '2026-12-12',
       },
       {
         provider: 'campoforte', status: 3, total: 39300, discount: 0, date: '2026-11-25T08:40:00',
@@ -1440,12 +1527,102 @@ const PURCHASES: DemoPurchase[] = [
       {
         provider: 'tratormaq', status: 3, total: 11304, discount: 150, date: '2026-11-27T15:40:00',
         prices: [505, 398, 515], freight: 120, deliveryDays: 5, payment: '30 dias',
+        // 08/12/2026: a TratorMaq aceita fornecimento parcial (os óleos podem ficar com o Posto).
+        acceptsPartial: true, validUntil: '2026-12-11',
       },
       { provider: 'cerrado', status: 2, total: 0 },
     ],
     profile: 'padrao',
     buyer: CARLOS,
     quote: { stored: 'aberta', date: '2026-11-26', deadline: '2026-12-03', buyer: CARLOS },
+  },
+  // 08/12/2026 (aprovação por proposta): 30 itens, 3 propostas — conflito entre Cerrado (aceita parcial) e
+  // AgroVale (não aceita) nos itens 22 a 26, e os itens 29 e 30 sem cobertura (nova rodada). Ver `ROUND_0025`.
+  {
+    n: 25,
+    code: '0025',
+    stage: 'cotacao',
+    born: 'solicitacao',
+    stages: [
+      { stage: 'solicitacao', at: '2026-12-01T08:10:00', user: ME },
+      { stage: 'cotacao', at: '2026-12-01T10:30:00', user: CARLOS },
+    ],
+    operation_uuid: DEMO_OPERATION.fertilizantes,
+    type: 'P',
+    requestStatus: 1,
+    priority: 1,
+    date: '2026-12-01',
+    description: 'Insumos da safra de soja 26/27 — Santa Rita',
+    justification: 'Adubação, corretivos e defensivos do plantio da soja, conforme a recomendação do agrônomo.',
+    user: ME,
+    responsible: CARLOS,
+    farm: SANTA_RITA,
+    duration: '5d',
+    items: ROUND_0025.map(([description, product, quantity, a, b, c, reference]) => ({
+      description,
+      product,
+      quantity,
+      amount: Math.round(quantity * (reference ?? a ?? b ?? c ?? 0) * 100) / 100,
+    })),
+    delivery: { freight_type: 'CIF', place: 'Fazenda Santa Rita — armazém de insumos', needs_unloading: true },
+    movements: [
+      { status: 1, user: ME, at: '2026-12-01T08:10:00', elapsed: '2h' },
+      { status: 2, user: CARLOS, at: '2026-12-01T10:30:00', elapsed: '—', justify: STAGE_NOTE.cotacao },
+    ],
+    quotations: [
+      {
+        provider: 'agronutri', status: 3, total: roundTotal(3), discount: 8200, date: '2026-12-03T09:20:00',
+        prices: roundPrices(3), freight: 6400, deliveryDays: 12, payment: '30/60/90 dias', validUntil: '2026-12-20',
+        acceptsPartial: false,
+      },
+      {
+        provider: 'cerrado', status: 3, total: roundTotal(4), discount: 0, date: '2026-12-03T15:45:00',
+        prices: roundPrices(4), freight: 1850, deliveryDays: 8, payment: '30/60 dias', validUntil: '2026-12-18',
+        acceptsPartial: true,
+      },
+      {
+        provider: 'agrovale', status: 3, total: roundTotal(5), discount: 1500, date: '2026-12-04T11:05:00',
+        prices: roundPrices(5), freight: 980, deliveryDays: 6, payment: '28 dias', validUntil: '2026-12-15',
+        acceptsPartial: false,
+      },
+    ],
+    profile: 'padrao',
+    buyer: CARLOS,
+    quote: { stored: 'aberta', date: '2026-12-01', deadline: '2026-12-05', buyer: CARLOS },
+  },
+  // 08/12/2026 (perfil Simples, "Aceitar e cotar" por fornecedor): itens de DOIS fornecedores padrão (TratorMaq
+  // e Posto Estrada Real) e um item cujo produto não tem fornecedor padrão. A 0015 continua o caso de um só.
+  {
+    n: 26,
+    code: '0026',
+    stage: 'solicitacao',
+    born: 'solicitacao',
+    stages: [{ stage: 'solicitacao', at: '2026-12-04T07:15:00', user: ME }],
+    operation_uuid: DEMO_OPERATION.pecas,
+    type: 'P',
+    requestStatus: 1,
+    priority: 1,
+    date: '2026-12-04',
+    description: 'Revisão dos tratores antes do plantio — oficina da Boa Vista',
+    justification: 'Peças, filtros, lubrificantes e diesel para a revisão de dois tratores e o início do plantio.',
+    user: ME,
+    responsible: ME,
+    farm: BOA_VISTA,
+    duration: '4d',
+    items: [
+      { description: 'Filtro de óleo do motor', quantity: 6, amount: 516, product: 'Filtro JD RE504836' },
+      { description: 'Filtro de combustível', quantity: 6, amount: 444, product: 'Filtro JD RE533026' },
+      { description: 'Rolamento do cubo dianteiro', quantity: 4, amount: 3680, product: 'Rolamento 32212' },
+      { description: 'Retentor do cubo', quantity: 4, amount: 620, product: 'Retentor JD' },
+      { description: 'Graxa de lítio (balde 20 kg)', quantity: 3, amount: 1560, product: 'Graxa de lítio' },
+      { description: 'Óleo diesel S10 (L)', quantity: 3000, amount: 18810, product: 'Diesel S10' },
+      { description: 'Óleo de motor 15W-40 (balde 20 L)', quantity: 6, amount: 2934, product: 'Óleo 15W-40' },
+      { description: 'Óleo hidráulico ISO 68 (balde 20 L)', quantity: 4, amount: 1620, product: 'Óleo hidráulico 68' },
+      { description: 'Lona de cobertura 8 × 10 m', quantity: 2, amount: 780, product: 'Lona de cobertura 8 × 10 m' },
+    ],
+    delivery: { freight_type: 'CIF', place: 'Fazenda Boa Vista — oficina', needs_unloading: false },
+    movements: [{ status: 1, user: ME, at: '2026-12-04T07:15:00', elapsed: '4d' }],
+    profile: 'simples',
   },
   // Ordens avulsas (nasceram na etapa Ordem). ~~OC-0029, OC-0030, OC-0031~~ → 0029, 0030, 0031.
   {
@@ -1816,6 +1993,10 @@ function detail(o: DemoPurchase) {
       // O recebimento é da Ordem (tela própria); na Solicitação, só a quantidade pedida.
       received_quantity: 0,
       cancelled: !!item.cancelled,
+      // 08/12/2026 (perfil Simples, "Aceitar e cotar" por fornecedor): o fornecedor padrão do produto e o
+      // tipo fiscal dele (para saber se a Operação da Solicitação aceita o item).
+      default_provider: defaultProviderOf(item.product),
+      product_type: item.product ? DEMO_PRODUCTS[item.product]?.product_type ?? null : null,
     })),
     // Entrega, pagamento e NFs são da Ordem (tela própria, 26/11).
     payment: null,
@@ -2048,6 +2229,13 @@ const solicitationActions: MockRoute[] = [
     if (!key || (o.quotations ?? []).some((q) => q.provider === key)) return;
     o.quotations = [...(o.quotations ?? []), { provider: key, status: 1, total: 0 }];
   }),
+  // 08/12/2026: "Aceita fornecimento parcial" marcado pelo COMPRADOR na proposta (o fornecedor também responde
+  // no link público): `{ quotation_uuid, accepts_partial }`. Só enquanto a Cotação não foi enviada à aprovação.
+  solicitationAction('quotation-partial', (o, body) => {
+    const q = (o.quotations ?? []).find((_r, index) => `${uuidOf(o.n)}-q${index}` === body.quotation_uuid);
+    if (!q || o.stage === 'ordem' || (o.quote && o.quote.stored !== 'aberta')) return;
+    q.acceptsPartial = body.accepts_partial === true;
+  }),
   // 02/12/2026: a Operação da Solicitação (o "tipo" dela) — grava a Operação e o tipo legado derivado.
   // Só enquanto o objeto está na etapa Solicitação e ainda em "Solicitação" (1).
   solicitationAction('operation', (o, body) => {
@@ -2062,12 +2250,19 @@ const solicitationActions: MockRoute[] = [
   // finaliza na hora: o objeto já vira Ordem.
   solicitationAction('accept-and-quote', (o, body) => {
     if (nextStage(o.stage, 'acceptAndQuote') !== 'cotacao') return;
-    const chosen = (Array.isArray(body.provider_uuids) ? body.provider_uuids : [])
-      .map((uuid: string) => providerKeyOf(uuid))
-      .filter(Boolean) as ProviderKey[];
-    if (chosen.length === 0) return;
     const simple = (o.profile ?? 'padrao') === 'simples';
-    const invited = simple ? chosen.slice(0, 1) : chosen;
+    // 08/12/2026 (perfil Simples): os itens vêm AGRUPADOS POR FORNECEDOR — `groups: [{ provider_uuid,
+    // operation_uuid?, item_uuids }]`; cada grupo vira uma Ordem. Todo item precisa estar em um grupo (e só em
+    // um), e a Operação de cada Ordem (a do grupo ou a da Solicitação) precisa aceitar os produtos dela.
+    const groups = simple && Array.isArray(body.groups) ? readAcceptGroups(o, body.groups, body.operation_uuid ?? o.operation_uuid) : null;
+    if (simple && Array.isArray(body.groups) && !groups) return;
+    const chosen = groups
+      ? groups.map((group) => group.provider)
+      : ((Array.isArray(body.provider_uuids) ? body.provider_uuids : [])
+          .map((uuid: string) => providerKeyOf(uuid))
+          .filter(Boolean) as ProviderKey[]);
+    if (chosen.length === 0) return;
+    const invited = simple && !groups ? chosen.slice(0, 1) : chosen;
     // Mantém a ordem das respostas que já existem (o link `demo-22-4` continua valendo) e junta as novas.
     const kept = (o.quotations ?? []).filter((q) => invited.includes(q.provider));
     const added = invited
@@ -2075,12 +2270,17 @@ const solicitationActions: MockRoute[] = [
       .map((provider): DemoQuotation => ({ provider, status: 1, total: 0 }));
     o.quotations = [...kept, ...added];
     if (simple) {
-      const q = o.quotations[0];
-      q.status = 3;
-      q.date = new Date().toISOString();
-      q.prices = o.items.map((item) => (item.quantity ? item.amount / item.quantity : item.amount));
-      q.total = o.items.reduce((sum, item) => sum + item.amount, 0);
-      q.discount = 0;
+      // Cotação automática: cada fornecedor "responde" os itens do grupo dele ao preço do pedido.
+      o.quotations.forEach((q) => {
+        const indexes = groups ? groups.find((group) => group.provider === q.provider)?.indexes ?? [] : o.items.map((_, i) => i);
+        q.status = 3;
+        q.date = new Date().toISOString();
+        q.prices = o.items.map((item, index) =>
+          indexes.includes(index) ? (item.quantity ? item.amount / item.quantity : item.amount) : null
+        );
+        q.total = round2(indexes.reduce((sum, index) => sum + o.items[index].amount, 0));
+        q.discount = 0;
+      });
     }
     const now = new Date().toISOString();
     setOperation(o, body.operation_uuid ?? o.operation_uuid);
@@ -2096,22 +2296,60 @@ const solicitationActions: MockRoute[] = [
       justify: simple ? `${STAGE_NOTE.cotacao} Cotação automática (perfil Simples).` : STAGE_NOTE.cotacao,
     });
     if (simple) {
-      // Cotação automática: finaliza na hora, com a Ordem do único fornecedor ao preço do pedido.
+      // Cotação automática: finaliza na hora, com uma Ordem por fornecedor (grupo) ao preço do pedido.
+      // ~~Sempre um fornecedor só~~ — 08/12/2026: um por grupo; a maior mantém o código, as outras viram filhas.
       finishQuotation(
         o,
-        [
-          {
-            provider: invited[0],
-            items: o.items
-              .map((item, index) => ({ index, quantity: item.quantity ?? 0, unitPrice: o.quotations![0].prices![index] ?? 0 }))
-              .filter((row) => row.quantity > 0),
-          },
-        ],
+        o.quotations.map((q) => ({
+          provider: q.provider,
+          operation_uuid: groups?.find((group) => group.provider === q.provider)?.operation_uuid ?? null,
+          items: o.items
+            .map((item, index) => ({ index, quantity: item.quantity ?? 0, unitPrice: q.prices?.[index] ?? null }))
+            .filter((row): row is { index: number; quantity: number; unitPrice: number } => row.quantity > 0 && row.unitPrice !== null),
+        })),
         ME
       );
     }
   }),
 ];
+
+/**
+ * 08/12/2026 (perfil Simples): lê os grupos do "Aceitar e cotar" — fornecedor, Operação (opcional) e itens.
+ * `null` quando algum item ficou de fora, entrou em dois grupos, o fornecedor não existe ou a Operação da Ordem
+ * não aceita algum produto dela (a tela confere antes; o simulador não grava).
+ */
+function readAcceptGroups(
+  o: DemoPurchase,
+  input: { provider_uuid?: string; operation_uuid?: string | null; item_uuids?: string[] }[],
+  requestOperationUuid: string | null
+): { provider: ProviderKey; operation_uuid: string | null; indexes: number[] }[] | null {
+  const merged = new Map<ProviderKey, { provider: ProviderKey; operation_uuid: string | null; indexes: number[] }>();
+  const seen = new Set<number>();
+  for (const group of input) {
+    const provider = providerKeyOf(group.provider_uuid);
+    if (!provider) return null;
+    const entry = merged.get(provider) ?? { provider, operation_uuid: group.operation_uuid ?? null, indexes: [] };
+    for (const itemUuid of group.item_uuids ?? []) {
+      const index = o.items.findIndex((_, i) => itemUuidOf(o.n, i) === itemUuid);
+      if (index < 0 || seen.has(index)) return null;
+      seen.add(index);
+      entry.indexes.push(index);
+    }
+    if (entry.indexes.length > 0) merged.set(provider, entry);
+  }
+  const wanted = o.items.filter((item) => !item.cancelled && (item.quantity ?? 0) > 0).length;
+  if (merged.size === 0 || seen.size < wanted) return null;
+  const groups = [...merged.values()];
+  const refused = groups.some((group) =>
+    productNotAcceptedMessage(
+      group.indexes.map((index) => ({
+        description: o.items[index].product ?? o.items[index].description,
+        operation_uuid: group.operation_uuid ?? requestOperationUuid,
+      }))
+    )
+  );
+  return refused ? null : groups;
+}
 
 // ---- Etapa Cotação → Ordem: finalizar e dividir por fornecedor -------------------------------------
 
@@ -2131,9 +2369,49 @@ function orderItemsOf(o: DemoPurchase, award: DemoAward): DemoPurchaseOrderItem[
       unitPrice: row.unitPrice,
       requestItemUuid: itemUuidOf(o.n, row.index),
       apportionment: item.apportionment,
-      ...(FISCAL_PROTOTYPE ? { operation_uuid: o.operation_uuid } : {}),
+      ...(FISCAL_PROTOTYPE ? { operation_uuid: award.operation_uuid ?? o.operation_uuid } : {}),
     };
   });
+}
+
+const awardItemsTotal = (award: DemoAward) => round2(award.items.reduce((sum, row) => sum + row.quantity * row.unitPrice, 0));
+
+/** 08/12/2026: o total da Ordem que nasce da proposta — itens + frete − desconto cotados. */
+const awardTotalOf = (award: DemoAward) => round2(awardItemsTotal(award) + (award.freight ?? 0) - (award.discount ?? 0));
+
+const addDays = (iso: string, days: number) => {
+  const date = new Date(iso);
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+/**
+ * Decisão do dono (08/12/2026): aprovar a proposta leva para a Ordem as condições COTADAS — a previsão de entrega
+ * (prazo da proposta), a condição de pagamento com as parcelas (os dias da condição, ex.: "30/60/90 dias"), o frete
+ * e o desconto. Premissa: enquanto a Ordem não tem campo de desconto, ele entra negativo em "Outras despesas".
+ * Proposta sem condição, frete nem desconto (ex.: a Cotação automática do perfil Simples) não cria pagamento.
+ */
+function orderTermsOf(award: DemoAward, now: string): Pick<DemoOrderStage, 'forecast' | 'payment'> {
+  const freight = award.freight ?? 0;
+  const discount = award.discount ?? 0;
+  const forecast = award.deliveryDays !== undefined ? addDays(now, award.deliveryDays) : undefined;
+  if (!award.payment && !freight && !discount) return { forecast };
+  const days = (award.payment?.match(/\d+/g) ?? ['30']).map(Number);
+  const total = awardTotalOf(award);
+  const share = Math.floor((total / days.length) * 100) / 100;
+  return {
+    forecast,
+    payment: {
+      condition: award.payment ?? '',
+      installments: days.map((day, index) => ({
+        seq: index + 1,
+        due_date: addDays(now, day),
+        value: index === days.length - 1 ? round2(total - share * (days.length - 1)) : share,
+        status: 'open' as const,
+      })),
+      expenses: { freight, insurance: 0, other: discount ? -discount : 0 },
+    },
+  };
 }
 
 /** Filho por fornecedor (premissa de 02/12/2026): nasce na etapa Ordem, com o código "<pai>-N". */
@@ -2171,7 +2449,58 @@ function childOf(parent: DemoPurchase, award: DemoAward, seq: number, user: Pers
     ],
     profile: parent.profile,
     buyer: parent.buyer ?? parent.quote?.buyer,
-    order: { provider: award.provider, date: now.slice(0, 10), status: 6, items: orderItemsOf(parent, award), delivery: parent.delivery },
+    order: {
+      provider: award.provider,
+      date: now.slice(0, 10),
+      status: 6,
+      items: orderItemsOf(parent, award),
+      delivery: parent.delivery,
+      ...orderTermsOf(award, now),
+    },
+  };
+}
+
+/**
+ * NOVA RODADA de cotação (decisão do dono de 08/12/2026): os itens que nenhuma proposta aprovada cobriu viram um
+ * objeto-filho na etapa Cotação, com vínculo com o pai e o número seguinte ao das Ordens filhas ("0025-4").
+ * Premissa: os mesmos fornecedores convidados entram "Aguardando" e a Operação, o comprador e o perfil são os do pai.
+ */
+function nextRoundOf(parent: DemoPurchase, indexes: number[], seq: number, user: Person, now: string): DemoPurchase {
+  return {
+    n: parent.n * 100 + seq,
+    code: childCode(parent.code, seq),
+    stage: 'cotacao',
+    born: 'cotacao',
+    parent: parent.n,
+    stages: [{ stage: 'cotacao', at: now, user }],
+    operation_uuid: parent.operation_uuid,
+    type: parent.type,
+    priority: parent.priority,
+    date: now.slice(0, 10),
+    description: parent.description,
+    justification: `Nova rodada de cotação da ${parent.code}: itens que nenhuma proposta aprovada cobriu.`,
+    user: parent.user,
+    responsible: parent.responsible,
+    farm: parent.farm,
+    duration: '',
+    items: indexes.map((index) => {
+      const item = parent.items[index];
+      return { description: item.description, product: item.product, quantity: item.quantity, amount: item.amount };
+    }),
+    movements: [
+      {
+        status: 2,
+        user,
+        at: now,
+        elapsed: '',
+        justify: `Nova rodada de cotação da ${parent.code}: ${indexes.length} item(ns) sem cobertura.`,
+      },
+    ],
+    quotations: (parent.quotations ?? []).map((q): DemoQuotation => ({ provider: q.provider, status: 1, total: 0 })),
+    profile: parent.profile,
+    buyer: parent.buyer ?? parent.quote?.buyer,
+    delivery: parent.delivery,
+    quote: { stored: 'aberta', date: now.slice(0, 10), buyer: parent.quote?.buyer ?? user, roundOf: parent.n },
   };
 }
 
@@ -2183,31 +2512,54 @@ function childOf(parent: DemoPurchase, award: DemoAward, seq: number, user: Pers
  */
 function finishQuotation(o: DemoPurchase, awards: DemoAward[], user: Person) {
   if (!o.quote || nextStage(o.stage, 'finish') !== 'ordem') return;
-  const priced = awards
-    .filter((award) => award.items.length > 0)
-    .map((award) => ({ ...award, total: round2(award.items.reduce((sum, row) => sum + row.quantity * row.unitPrice, 0)) }));
+  // 08/12/2026 (aprovação por proposta): o valor da Ordem é o da proposta — itens + frete − desconto.
+  const priced = awards.filter((award) => award.items.length > 0).map((award) => ({ ...award, total: awardTotalOf(award) }));
   const { main, children } = splitOrdersBySupplier(priced);
   if (!main) return;
   const now = new Date().toISOString();
+  // Os filhos nascem antes de o pai trocar de Operação (perfil Simples com Operação por Ordem).
+  const born = children.map(({ order, seq }) => {
+    const child = childOf(o, order, seq, user, now);
+    if (order.operation_uuid) setOperation(child, order.operation_uuid);
+    return child;
+  });
+  // 08/12/2026: o que nenhuma proposta aprovada cobriu vai para uma NOVA RODADA de cotação (filho na etapa
+  // Cotação); as Ordens das propostas aprovadas não esperam por ela.
+  const covered = new Set(priced.flatMap((award) => award.items.map((row) => row.index)));
+  const pending = o.items
+    .map((item, index) => ({ item, index }))
+    .filter(({ item, index }) => !covered.has(index) && !item.cancelled && (item.quantity ?? 0) > 0)
+    .map(({ index }) => index);
+  const round = pending.length > 0 ? nextRoundOf(o, pending, nextRoundSeq(priced.length), user, now) : null;
   o.quote.stored = 'finalizada';
   o.quote.finishedAt = now;
   o.quote.approval = undefined;
   o.quote.science = undefined;
   o.stage = 'ordem';
   o.stages.push({ stage: 'ordem', at: now, user });
-  o.order = { provider: main.provider, date: now.slice(0, 10), status: 6, items: orderItemsOf(o, main), delivery: o.delivery };
+  if (main.operation_uuid) setOperation(o, main.operation_uuid);
+  o.order = {
+    provider: main.provider,
+    date: now.slice(0, 10),
+    status: 6,
+    items: orderItemsOf(o, main),
+    delivery: o.delivery,
+    ...orderTermsOf(main, now),
+  };
   const codes = [`${o.code} (${PROVIDERS[main.provider].name})`];
-  children.forEach(({ order, seq }) => {
-    const child = childOf(o, order, seq, user, now);
+  born.forEach((child) => {
     PURCHASES.push(child);
-    codes.push(`${child.code} (${PROVIDERS[order.provider].name})`);
+    codes.push(`${child.code} (${PROVIDERS[child.order!.provider].name})`);
   });
+  if (round) PURCHASES.push(round);
   o.movements.push({
     status: 6,
     user,
     at: now,
     elapsed: '',
-    justify: `Cotação finalizada: seguiu para a etapa Ordem de compra — ${codes.join(', ')}.`,
+    justify:
+      `Cotação finalizada: seguiu para a etapa Ordem de compra — ${codes.join(', ')}.` +
+      (round ? ` Nova rodada de cotação ${round.code} com ${pending.length} item(ns) sem cobertura.` : ''),
   });
 }
 
@@ -2240,18 +2592,47 @@ function quotationMapData(o: DemoPurchase) {
       discount: q.discount ?? 0,
       delivery_days: q.deliveryDays ?? null,
       payment_condition: q.payment ?? null,
+      // 08/12/2026 (aprovação por proposta): validade e "Aceita fornecimento parcial" (padrão: não).
+      valid_until: q.validUntil ?? null,
+      accepts_partial: q.acceptsPartial ?? false,
     })),
   };
 }
 
+/** 08/12/2026: as PROPOSTAS do objeto (respostas recebidas com preço por item), como as regras puras leem. */
+function proposalsOf(o: DemoPurchase): Proposal[] {
+  return (o.quotations ?? []).flatMap((q, index) => {
+    if (q.status !== 3) return [];
+    return [
+      {
+        uuid: `${uuidOf(o.n)}-q${index}`,
+        supplier: PROVIDERS[q.provider].name,
+        acceptsPartial: q.acceptsPartial ?? false,
+        freight: q.freight ?? 0,
+        discount: q.discount ?? 0,
+        items: o.items.flatMap((item, i) => {
+          const price = q.prices?.[i];
+          return price === null || price === undefined || !(item.quantity ?? 0)
+            ? []
+            : [{ itemUuid: itemUuidOf(o.n, i), quantity: item.quantity ?? 0, unitPrice: price }];
+        }),
+      },
+    ];
+  });
+}
+
 /**
- * ESTIMATIVA do valor da Cotação, só para o detalhe antes de finalizar: o total da sugestão do
- * "Finalizar e gerar ordens" (o menor preço de cada item). Sem preço por item, o menor total recebido.
- * Regra vigente de 02/12: ao finalizar, vale o total das escolhas.
+ * ESTIMATIVA do valor da Cotação, só para o detalhe antes de finalizar: o total da sugestão do "Finalizar e
+ * gerar ordens" — ~~o menor preço de cada item~~ desde 08/12/2026, a combinação de PROPOSTAS de menor custo
+ * (itens + frete − desconto, `suggestLowestCost`). Sem preço por item, o menor total recebido.
+ * Regra vigente de 02/12: ao finalizar, vale o total das propostas aprovadas.
  */
 function quotationValue(o: DemoPurchase): number {
-  const map = buildQuotationMap(quotationMapData(o));
-  const total = awardTotal(buildAwardOrders(map, suggestAward(map)));
+  const total =
+    suggestLowestCost(
+      o.items.map((_, index) => itemUuidOf(o.n, index)),
+      proposalsOf(o)
+    )?.total ?? 0;
   if (total > 0) return total;
   const received = (o.quotations ?? []).filter((r) => r.status === 3).map((r) => r.total - (r.discount ?? 0));
   return received.length ? Math.min(...received) : 0;
@@ -2565,8 +2946,19 @@ function purchaseOrderDetail(o: OrderedPurchase) {
   const round = poStatus(o) === STANDALONE_ORDER_STATUS.awaitingApproval ? o.order.approval : undefined;
   const delivery = o.order.delivery ?? o.delivery;
   const pending = round?.reason === 'invoice' ? o.order.pendingInvoice : undefined;
+  // 08/12/2026: as Ordens que o mesmo pedido gerou (o pai e os filhos por fornecedor), para o aviso "Esta
+  // solicitação gerou N ordens" com o link de cada uma. Só quando são duas ou mais.
+  const head = parentOf(o) ?? o;
+  const family = [head, ...childrenOf(head)].filter(hasOrder);
   return {
     ...purchaseOrderSummary(o),
+    sibling_orders:
+      family.length > 1
+        ? {
+            born: head.born,
+            orders: family.map((po) => ({ uuid: uuidOf(po.n), code: po.code, provider: PROVIDERS[po.order.provider].name })),
+          }
+        : null,
     // 02/12/2026 (decisão do dono): rodada de aprovação da avulsa, histórico e motivo da recusa. Leva 2:
     // a rodada também nasce da nota com preço acima da tolerância (`reason: 'invoice'`).
     approval: round
@@ -3698,6 +4090,7 @@ function quotationSummary(o: DemoPurchase) {
   const lowest = received
     .map((r) => ({ value: r.total - (r.discount ?? 0), provider: PROVIDERS[r.provider].name }))
     .sort((a, b) => a.value - b.value)[0];
+  const roundParent = quote.roundOf ? byN(quote.roundOf) : undefined;
   return {
     uuid: uuidOf(o.n),
     code: o.code,
@@ -3706,6 +4099,8 @@ function quotationSummary(o: DemoPurchase) {
     description: o.description,
     // "Cada um mostra só o passo anterior": a etapa Solicitação do mesmo objeto (quando nasceu nela).
     origin: o.born === 'solicitacao' ? { uuid: uuidOf(o.n), code: o.code, description: o.description, date: o.date, requester: o.user } : null,
+    // 08/12/2026: nova rodada de cotação — o pai, de onde vieram os itens sem cobertura.
+    round_of: roundParent ? { uuid: uuidOf(roundParent.n), code: roundParent.code } : null,
     farm: o.farm,
     buyer: quote.buyer,
     operation: demoOperationRef(o.operation_uuid),
@@ -3751,6 +4146,11 @@ function quotationDetail(o: DemoPurchase) {
         items: po.order.items.map((item) => ({ request_item_uuid: item.requestItemUuid ?? '', quantity: item.quantity })),
       };
     }),
+    // 08/12/2026: a nova rodada de cotação com os itens que nenhuma proposta aprovada cobriu (filho na etapa
+    // Cotação; depois de finalizada ela já é Ordem e aparece em `orders`).
+    next_rounds: childrenOf(o)
+      .filter((child) => child.quote?.roundOf === o.n)
+      .map((child) => ({ uuid: uuidOf(child.n), code: child.code, stage: child.stage, items_count: child.items.length })),
     stage_history: stageHistoryOf(o),
   };
 }
@@ -3815,8 +4215,13 @@ const quotationEntityRoutes: MockRoute[] = [
           const index = (o.quotations ?? []).findIndex((_r, i) => `${uuidOf(o.n)}-q${i}` === order.quotation_uuid);
           const response = o.quotations?.[index];
           if (!response) return null;
+          // 08/12/2026 (aprovação por proposta): a Ordem leva as condições cotadas pelo fornecedor.
           return {
             provider: response.provider,
+            freight: response.freight ?? 0,
+            discount: response.discount ?? 0,
+            payment: response.payment,
+            deliveryDays: response.deliveryDays,
             items: (order.items ?? [])
               .map((row) => ({ index: itemIndex(row.item_uuid), quantity: Number(row.quantity), unitPrice: Number(row.unit_price) }))
               .filter((row) => row.index >= 0 && row.quantity > 0),
@@ -3824,13 +4229,33 @@ const quotationEntityRoutes: MockRoute[] = [
         })
         .filter(Boolean) as DemoAward[];
       if (!awards.some((award) => award.items.length > 0)) {
-        return { status: 422, body: null, asError: true, message: 'Escolha o fornecedor de ao menos um item.' };
+        return { status: 422, body: null, asError: true, message: 'Aprove ao menos uma proposta.' };
+      }
+      // 08/12/2026: a unidade de aprovação é a PROPOSTA — nenhum item em duas Ordens, e a proposta que não
+      // aceita fornecimento parcial vai com todos os itens que cotou (`validateProposalOrders`).
+      const orderError = validateProposalOrders(
+        proposalsOf(o),
+        (Array.isArray(input.orders) ? input.orders : []).map((order: { quotation_uuid: string; items?: { item_uuid: string }[] }) => ({
+          proposalUuid: order.quotation_uuid,
+          itemUuids: (order.items ?? []).map((row) => row.item_uuid),
+        }))
+      );
+      if (orderError) {
+        return {
+          status: 422,
+          body: null,
+          asError: true,
+          message: {
+            duplicateItem: 'Há item em mais de uma proposta aprovada: escolha de qual proposta ele sai.',
+            partialNotAccepted: 'Uma proposta que não aceita fornecimento parcial precisa ir com todos os itens cotados.',
+            notQuoted: 'Há item que a proposta aprovada não cotou.',
+          }[orderError],
+        };
       }
       // Regra vigente (02/12): o valor que vale é o TOTAL DAS ESCOLHAS — ele define a faixa de cotação
-      // (mínimo de cotações), a alçada e a aprovação automática.
-      const value = round2(
-        awards.reduce((sum, award) => sum + award.items.reduce((s, row) => s + row.quantity * row.unitPrice, 0), 0)
-      );
+      // (mínimo de cotações), a alçada e a aprovação automática. 08/12/2026: o total das propostas aprovadas,
+      // com o frete e o desconto cotados.
+      const value = round2(awards.reduce((sum, award) => sum + awardTotalOf(award), 0));
       const supervisors = supervisorUuidsOf(o);
       const plan = finishPlan({
         ...decisionInput(o, value),
@@ -4357,6 +4782,8 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
           farm: { description: o.farm.description },
           request_purchase: { code: o.code, description: o.description, type: o.type, type_label: o.type },
           provider: { name: PROVIDERS[q.provider].name },
+          // 08/12/2026: "Aceita fornecimento parcial" — o fornecedor responde aqui (padrão: não).
+          accepts_partial: q.acceptsPartial ?? false,
           items: o.items.map((item, index) => ({
             request_item_uuid: itemUuidOf(o.n, index),
             // Na Cotação direta o produto é o próprio nome do item: não repete.
@@ -4393,6 +4820,9 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
             if (field[2] === 'available') unavailable[i] = value === '0';
           }
           if (key === 'delivery_date') deliveryDate = String(value);
+          // 08/12/2026: "Aceita fornecimento parcial" respondido pelo fornecedor (`1` = sim).
+          if (key === 'accepts_partial') q.acceptsPartial = value === '1' || value === 'true';
+          if (key === 'expiration_date' && value) q.validUntil = String(value).slice(0, 10);
         });
       }
       // Item sem estoque não tem preço; o total usa a quantidade OFERTADA.

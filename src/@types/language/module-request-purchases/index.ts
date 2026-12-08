@@ -288,17 +288,85 @@ export interface ModuleRequestPurchases {
           stepsAriaLabel: string;
           finishButton: string;
           finishTitle: string;
-          finishDescription: string;
           finishSupplier: string;
-          finishPrice: string;
-          finishNoOne: string;
-          finishNone: string;
-          finishSummary: string;
-          finishWithout: string;
           finishConfirm: string;
           finishCancel: string;
           finishDone: string;
-          finishErrors: { empty: string; notQuoted: string };
+          /**
+           * 08/12/2026 (decisão do dono): aprovação por PROPOSTA do fornecedor. ~~`finishDescription`,
+           * `finishPrice`, `finishNoOne`, `finishNone`, `finishSummary`, `finishWithout`, `finishErrors`~~ (o
+           * vencedor por item) saíram.
+           */
+          proposals: {
+            coverage: string;
+            useSuggestion: string;
+            attribute: string;
+            approve: string;
+            quotedItems: string;
+            quotedOf: string;
+            itemsTotal: string;
+            freight: string;
+            discount: string;
+            total: string;
+            delivery: string;
+            days: string;
+            payment: string;
+            validUntil: string;
+            acceptsPartial: string;
+            acceptsPartialHint: string;
+            yes: string;
+            no: string;
+            viewItems: string;
+            hideItems: string;
+            itemsOf: string;
+            itemsSearch: string;
+            itemsEmpty: string;
+            unitPrice: string;
+            destination: string;
+            inOrder: string;
+            leaves: string;
+            conflictsTitle: string;
+            conflictKeep: string;
+            conflictLeaves: string;
+            conflictChoose: string;
+            blocked: string;
+            pending: string;
+            noProposals: string;
+            nextRound: string;
+            nextRoundItems: string;
+            roundOf: string;
+            errors: { empty: string; unresolved: string; impossible: string };
+          };
+          /** 08/12/2026 (perfil Simples): "Aceitar e cotar" agrupado pelo fornecedor padrão do produto. */
+          acceptGroups: {
+            title: string;
+            confirm: string;
+            sameSupplier: string;
+            supplierPlaceholder: string;
+            apply: string;
+            order: string;
+            supplier: string;
+            items: string;
+            total: string;
+            noSupplier: string;
+            search: string;
+            selectAll: string;
+            selected: string;
+            moveTo: string;
+            move: string;
+            assignAll: string;
+            assign: string;
+            pending: string;
+            viewItems: string;
+            hideItems: string;
+            itemsEmpty: string;
+            operationOf: string;
+            operationNotAccepted: string;
+            errors: { operation: string; groupOperation: string; notAccepted: string };
+            done: string;
+          };
+          /** 08/12/2026: aviso na Ordem quando o mesmo pedido gerou mais de uma. */
+          generatedOrders: { fromRequest: string; fromQuotation: string; current: string };
           newTitle: string;
           newSubtitle: string;
           description: string;
@@ -539,9 +607,14 @@ export interface ModuleRequestPurchases {
           payment: string;
           close: string;
           noneComplete: string;
-          bestByItem: string;
-          bestByItemDetail: string;
-          someItemMissing: string;
+          /** 08/12/2026: ~~`bestByItem`, `bestByItemDetail`, `someItemMissing`~~ → sugestão por propostas. */
+          suggestion: string;
+          suggestionDetail: string;
+          noSuggestion: string;
+          validUntil: string;
+          acceptsPartial: string;
+          yes: string;
+          no: string;
           answers: string;
           answersDetail: string;
           footnote: string;
