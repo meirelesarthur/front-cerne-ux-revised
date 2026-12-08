@@ -75,4 +75,45 @@ describe('appropriationLayout (Apontamento conforme o Tipo de serviço)', () => 
     expect(visibleAppropriationTabs(layout, { production: 1 })).toContain('production');
     expect(visibleAppropriationTabs(layout, { production: 0 })).not.toContain('production');
   });
+
+  it('na visualização, aba opcional que o tipo não exige some sem lançamento (07/12/2026)', () => {
+    const layout = appropriationLayout(params({ required_labor: true }));
+    expect(visibleAppropriationTabs(layout, {})).toEqual(['labor']);
+    expect(visibleAppropriationTabs(layout, { labor: 0, equipment: 0, stock: 2, occurrences: 0 })).toEqual([
+      'labor',
+      'stock',
+    ]);
+    expect(visibleAppropriationTabs(layout, { labor: 1, equipment: 1, stock: 1, occurrences: 1 })).toEqual([
+      'labor',
+      'equipment',
+      'stock',
+      'occurrences',
+    ]);
+  });
+
+  it('aba exigida pelo tipo aparece na visualização mesmo sem lançamento', () => {
+    const layout = appropriationLayout(
+      params({ required_labor: true, required_machines: true, required_inputs: true, requires_occurrence: true })
+    );
+    expect(visibleAppropriationTabs(layout, {})).toEqual(['labor', 'equipment', 'stock', 'occurrences']);
+  });
+
+  it('na edição (sem contagem) as abas opcionais continuam aparecendo, para permitir lançar', () => {
+    expect(visibleAppropriationTabs(appropriationLayout(params({})))).toEqual([
+      'labor',
+      'equipment',
+      'stock',
+      'occurrences',
+    ]);
+  });
+
+  it('sem os parâmetros do tipo, a visualização fica como sempre foi (abas opcionais à vista)', () => {
+    expect(visibleAppropriationTabs(DEFAULT_APPROPRIATION_LAYOUT, {})).toEqual([
+      'labor',
+      'equipment',
+      'stock',
+      'occurrences',
+      'production',
+    ]);
+  });
 });

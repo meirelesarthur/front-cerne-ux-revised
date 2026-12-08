@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `e5ff9f0` · 1562 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `e96d666` · 1562 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -1322,3 +1322,4 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 098e66d feat(ui): visualizacao do apontamento com inputs e variacao pelo tipo de servico
 - 2f88917 feat(ui): execucao do app e validacao do apontamento no prototipo
 - e5ff9f0 Merge pull request #8 from meirelesarthur/feat/visualizacao-apontamento
+- e96d666 feat(dev-api): apontamentos de demonstracao sem aba vazia e teste que garante a regra

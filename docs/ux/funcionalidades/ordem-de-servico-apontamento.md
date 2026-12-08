@@ -1,6 +1,6 @@
 # Fim da Ordem de Serviço: Apontamento, Solicitação e Ordem de compra
 
-Atualizado em 07/12/2026 (validação do que vem do app) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 07/12/2026 (abas opcionais na visualização) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md)
 (Solicitação × Ordem de compra, Tipos de serviço, Serviços e Operações),
@@ -58,8 +58,8 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   - safra e cultura: o campo existe sempre; o parâmetro o torna obrigatório (marcado com *);
   - área utilizada: obrigatória com o parâmetro; sem ele, o campo some;
   - lote: só aparece com "Exige lote" (pecuária);
-  - mão de obra, máquinas, insumos e ocorrência: as abas existem sempre; com o parâmetro, a aba ganha * (pede ao
-    menos um lançamento);
+  - mão de obra, máquinas, insumos e ocorrência: com o parâmetro, a aba ganha * (pede ao menos um lançamento).
+    ~~As abas existem sempre~~ — substituída em 07/12 pela regra "Abas opcionais" abaixo (sempre só na edição);
   - produção: a aba só aparece com "Gera produção";
   - fotos e assinatura: aba "Registro de campo" só quando o tipo pede foto ou assinatura;
   - a ajuda do campo "Tipo de serviço" diz o que o tipo pede, com as mesmas frases da prévia do cadastro do Tipo;
@@ -67,11 +67,19 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 - ~~**07/12 — Ambiente de revisão com um apontamento de exemplo por Tipo de serviço** (14 apontamentos)~~ —
   substituída em 07/12 pela regra abaixo (17 apontamentos).
 - **07/12 — Nenhuma aba vazia (dono):** ao ver ou editar um Apontamento, toda aba que aparece tem conteúdo; aba que
-  não se aplica ao tipo não aparece. Pela regra vigente, MO, Máquinas, Insumos e Ocorrências aparecem sempre (o tipo
-  só as torna obrigatórias), Produção só com "Gera produção", Registro de campo só com foto ou assinatura, Execução só
-  no que veio do app. O ambiente de revisão tem **17 apontamentos** (um ou mais por Tipo de serviço), cada um com
+  não se aplica ao tipo não aparece. ~~Pela regra vigente, MO, Máquinas, Insumos e Ocorrências aparecem sempre (o
+  tipo só as torna obrigatórias)~~ — substituída em 07/12 pela regra "Abas opcionais" abaixo. Produção só com "Gera
+  produção", Registro de campo só com foto ou assinatura, Execução só no que veio do app. O ambiente de revisão tem
+  **17 apontamentos** (um ou mais por Tipo de serviço), cada um com
   itens em toda aba visível, todas as situações (Aberto, Executado, Correção pedida, Recusado, Finalizado, Apropriado)
   e previsto × realizado para cima e para baixo. Dados fictícios.
+- **07/12 — Abas opcionais (dono, recomendação aceita):** MO, Máquinas, Insumos e Ocorrências.
+  - **Visualização:** a aba some quando o tipo de serviço não a exige **e** o apontamento não tem lançamento nela;
+    com lançamento, aparece (nada gravado fica escondido).
+  - **Edição:** as quatro continuam aparecendo sempre, para permitir lançar.
+  - Aba exigida pelo tipo aparece sempre, com *, mesmo sem lançamento.
+  - Sem os parâmetros do tipo (protótipo desligado ou tipo não carregado) não se sabe o que ele exige: a tela fica
+    como sempre foi, com as quatro abas à vista.
 
 **Executado no app × validado no escritório (07/12/2026, decisões D1–D8 pela recomendação do Atlas, aceitas pelo
 dono; protótipo, não portar até a API ter as situações e as rotas)**
@@ -128,7 +136,10 @@ dono; protótipo, não portar até a API ter as situações e as rotas)**
   contorno do kit. Arquivos: `pages/Operacional/Appropriations/AppropriationDetalhe.tsx` e
   `AppropriationViewSections.tsx` (novo).
 - **Regra pura** (protótipo): `appropriationServiceTypeLayout.ts` (`appropriationLayout`,
-  `visibleAppropriationTabs`), com teste; `useAppropriationLayout.ts` lê os parâmetros do Tipo
+  `visibleAppropriationTabs`), com teste; desde 07/12 a mesma função esconde, só na visualização (quando recebe a
+  contagem de lançamentos), a aba opcional que o tipo não exige e está sem lançamento, sem mudança nas telas
+  (`AppropriationDetalhe.tsx` já passa a contagem; o formulário não usa a função). `useAppropriationLayout.ts` lê
+  os parâmetros do Tipo
   (`/prototype/service-types/:uuid`) só com `PURCHASE_ORDER_PROTOTYPE`; sem a chave, tudo como antes.
 - **Formulário**: `AppropriationHeaderFields.tsx` (prop opcional `layout`: obrigatórios marcados, área utilizada só
   quando pedida, ajuda no Tipo de serviço) e `CreateOrUpdateAppropriation.tsx` (aba Produção só com "Gera produção",
@@ -241,6 +252,11 @@ compra** desde 26/11.
    - Editar o AP-0143: sem a aba Produção, "MO/Serviços *" e sem Área utilizada.
    - Ligar "Gera produção" no Tipo "Identificação Animal" (Cadastros › Tipos de serviço) e reabrir o AP-0143: a aba
      Produção aparece.
+   - **Abas opcionais:** criar um apontamento de um tipo que não exige nada (ex.: Manutenção Instalações) sem
+     nenhum lançamento e abrir a visualização: só Identificação e Movimentações (sem MO, Máquinas, Insumos e
+     Ocorrências). Editar o mesmo apontamento: as quatro abas aparecem; lançar um insumo, salvar e voltar à
+     visualização: só a aba Insumos aparece. Em um tipo que exige (ex.: Identificação Animal, "MO/Serviços *"), a
+     aba exigida aparece na visualização mesmo sem lançamento. Os 17 de demonstração não mudam (todas preenchidas).
 7. **Validação do que vem do app** (modo demonstração):
    - Lista: AP-0141, AP-0142 e AP-0145 com a etiqueta "App"; filtro de situação com Executado, Correção pedida e
      Recusado;
@@ -284,7 +300,8 @@ compra** desde 26/11.
   existir.
 - [ ] Aviso de atraso (D8, fora do escopo agora).
 - [ ] Apontamento novo (criar): MO, Máquinas, Insumos e Ocorrências começam sem lançamento; hoje mostram o estado
-  vazio ("Nenhum item nesta aba."). Ver pendência de decisão sobre abas opcionais.
+  vazio ("Nenhum item nesta aba."). Na edição isso segue valendo (decisão de 07/12: as abas opcionais ficam para
+  permitir lançar).
 
 **Backend**
 
@@ -330,9 +347,6 @@ compra** desde 26/11.
 - Se **Pastagem, Planejamentos, Rateios, Áreas, Contas a pagar e NF de entrada** também passam a usar o campo único
   "Serviço" (Tipo de serviço · Serviço), ou só o Apontamento.
 - Destino das OS já cadastradas: arquivar ou converter (uma OS Aberta pode virar apontamento Aberto).
-- Abas opcionais (MO, Máquinas, Insumos, Ocorrências que o tipo não pede): continuam sempre visíveis (regra de 07/12)
-  ou, na **visualização**, aparecem só quando têm lançamento? Hoje um apontamento real sem lançamento nelas mostra a
-  aba com o estado vazio; os dados de demonstração preenchem todas.
 
 ## Registro de edições
 
@@ -349,6 +363,7 @@ compra** desde 26/11.
 | 07/12/2026 | `098e66d` | Visualização com inputs; Apontamento conforme o Tipo de serviço (protótipo) e um apontamento de exemplo por tipo no ambiente de revisão |
 | 07/12/2026 | (este commit) | Executado no app × validado no escritório (D1–D8): situações E/C/R, aba Execução, previsto × realizado, modal de validação, revisões no histórico, etiqueta "App" (protótipo) |
 | 07/12/2026 | (este commit) | Nenhuma aba vazia: 14 apontamentos de demonstração completados, 3 novos (AP-0155 a AP-0157), tipo "Manutenção de Máquinas" e teste por aba (simulador, não portar) |
+| 07/12/2026 | (este commit) | Abas opcionais (MO, Máquinas, Insumos, Ocorrências): na visualização somem quando o tipo não exige e não há lançamento; na edição continuam; regra em `visibleAppropriationTabs`, com teste; pendência de decisão resolvida |
 
 ## Anexo: Web × App — catálogo de fluxos do GB CERNE APP (24/11)
 

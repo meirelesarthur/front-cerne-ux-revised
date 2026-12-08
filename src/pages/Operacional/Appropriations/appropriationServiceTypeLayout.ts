@@ -8,9 +8,10 @@
 //   - safra e cultura: o campo existe sempre; o parâmetro o torna obrigatório;
 //   - área utilizada: obrigatória com o parâmetro; sem ele, o campo some;
 //   - lote: só existe com o parâmetro (serviço de pecuária; proposta, a API ainda não tem `batch_uuid`);
-//   - mão de obra, máquinas e insumos: as abas existem sempre; o parâmetro pede ao menos um lançamento;
+//   - mão de obra, máquinas, insumos e ocorrência (abas opcionais): o parâmetro pede ao menos um lançamento.
+//     Na edição as abas existem sempre (para permitir lançar); na visualização, a que o tipo não exige só
+//     aparece se tiver lançamento (decisão do dono, 07/12/2026);
 //   - produção: a aba só aparece com "Gera produção";
-//   - ocorrência: a aba existe sempre; o parâmetro a torna obrigatória;
 //   - fotos e assinatura: aba "Registro de campo" só quando o tipo pede foto ou assinatura (proposta).
 // Sem os parâmetros (protótipo desligado ou tipo não carregado), a tela fica como sempre foi.
 // -----------------------------------------------------------------------------
@@ -97,15 +98,27 @@ export function appropriationLayout(params: ServiceTypeParams | null | undefined
   };
 }
 
+/** Abas que o tipo não cria nem esconde: ele só as torna obrigatórias. */
+export const OPTIONAL_APPROPRIATION_TABS: readonly AppropriationTabKey[] = ['labor', 'equipment', 'stock', 'occurrences'];
+
 /**
- * Abas visíveis, na ordem da tela. Na visualização (`counts` informado), uma aba que o tipo não pede ainda
- * aparece se o apontamento tiver lançamento nela (dado antigo ou tipo trocado): nada gravado fica escondido.
+ * Abas visíveis, na ordem da tela.
+ * - Edição (sem `counts`): vale só a regra do tipo; as abas opcionais aparecem sempre, para permitir lançar.
+ * - Visualização (`counts` informado; decisão do dono, 07/12/2026): aba opcional que o tipo não exige só aparece
+ *   se o apontamento tiver lançamento nela; a exigida pelo tipo aparece sempre. Aba que o tipo não pede ainda
+ *   aparece se tiver lançamento (dado antigo ou tipo trocado): nada gravado fica escondido.
+ * Sem os parâmetros do tipo (`byServiceType` falso) não se sabe o que ele exige: a tela fica como sempre foi.
  */
 export function visibleAppropriationTabs(
   layout: AppropriationLayout,
   counts?: Partial<Record<AppropriationTabKey, number>>
 ): AppropriationTabKey[] {
-  return TAB_ORDER.filter((key) => layout.tabs[key].show || (counts?.[key] ?? 0) > 0);
+  return TAB_ORDER.filter((key) => {
+    const rule = layout.tabs[key];
+    const filled = (counts?.[key] ?? 0) > 0;
+    if (counts && layout.byServiceType && OPTIONAL_APPROPRIATION_TABS.includes(key) && !rule.required) return filled;
+    return rule.show || filled;
+  });
 }
 
 // ---- dados só do protótipo -----------------------------------------------------------------------------
