@@ -115,6 +115,18 @@ export interface ModuleSubscription {
     aiValue: string;
     consult: string;
     totalWithConsult: string;
+    choices: string;
+    planLine: string;
+    planDetail: string;
+    qtyLine: string;
+    qtyDetailAddon: string;
+    withinPlan: string;
+    includedValue: string;
+    accessesLine: string;
+    accessesDetailExtra: string;
+    accessesUnlimited: string;
+    moduleAddon: string;
+    includedModules: string;
   };
   messages: {
     moduleRequires: string;

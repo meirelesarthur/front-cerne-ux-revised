@@ -119,6 +119,18 @@ export const languageSubscription: ModuleSubscription = {
     aiValue: '{n} msg/dia por pessoa',
     consult: 'GB Consult',
     totalWithConsult: 'Total com serviço',
+    choices: 'O que você escolheu',
+    planLine: 'Plano {plan}',
+    planDetail: 'Valor base do plano',
+    qtyLine: '{n} {word}',
+    qtyDetailAddon: '{inc} no plano + {blocks} blocos de {block}',
+    withinPlan: 'Dentro do que o plano inclui',
+    includedValue: 'incluído',
+    accessesLine: '{n} acessos',
+    accessesDetailExtra: '{inc} no plano + {extra} extras de {price}',
+    accessesUnlimited: 'Acessos ilimitados no plano',
+    moduleAddon: 'Módulo avulso',
+    includedModules: '{n} módulos inclusos no {plan}',
   },
   messages: {
     moduleRequires:

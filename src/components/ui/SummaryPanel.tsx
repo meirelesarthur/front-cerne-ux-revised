@@ -19,10 +19,15 @@ export const CONFIGURATOR_HEADER_HEIGHT = '72px';
 export interface SummaryPanelProps {
   title: string;
   icon?: IconName;
+  /**
+   * Aditivo (08/12/2026, Criar conta): sem a faixa do título (o título continua como nome acessível do painel).
+   * Para telas em que o resumo já é óbvio pelo contexto e a altura faz falta. Padrão: com a faixa.
+   */
+  hideHeader?: boolean;
   children: ReactNode;
 }
 
-export function SummaryPanel({ title, icon = 'receipt', children }: SummaryPanelProps) {
+export function SummaryPanel({ title, icon = 'receipt', hideHeader = false, children }: SummaryPanelProps) {
   return (
     <Flex
       as="aside"
@@ -37,14 +42,16 @@ export function SummaryPanel({ title, icon = 'receipt', children }: SummaryPanel
       top={{ lg: 0 }}
       alignSelf="stretch"
     >
-      <Flex align="center" gap="12px" h={CONFIGURATOR_HEADER_HEIGHT} px={5} flexShrink={0} borderBottomWidth="1px" borderBottomColor="summaryLine">
-        <Flex align="center" justify="center" boxSize="38px" borderRadius="lg" bg="summaryFillMid" borderWidth="1px" borderColor={BORDER} color="summaryIcon">
-          <Icon name={icon} size={18} />
+      {!hideHeader && (
+        <Flex align="center" gap="12px" h={CONFIGURATOR_HEADER_HEIGHT} px={5} flexShrink={0} borderBottomWidth="1px" borderBottomColor="summaryLine">
+          <Flex align="center" justify="center" boxSize="38px" borderRadius="lg" bg="summaryFillMid" borderWidth="1px" borderColor={BORDER} color="summaryIcon">
+            <Icon name={icon} size={18} />
+          </Flex>
+          <Text fontSize="md" fontWeight="semibold" color="white">
+            {title}
+          </Text>
         </Flex>
-        <Text fontSize="md" fontWeight="semibold" color="white">
-          {title}
-        </Text>
-      </Flex>
+      )}
       <Flex direction="column" gap="12px" p={5}>
         {children}
       </Flex>
@@ -85,7 +92,26 @@ export type SummaryTone = 'default' | 'included' | 'added';
 
 const toneColor: Record<SummaryTone, string> = { default: 'white', included: 'summaryPositive', added: 'summaryAdded' };
 
-export function SummaryRow({ label, value, tone = 'default' }: { label: string; value: string; tone?: SummaryTone }) {
+// Linha rótulo/valor. Aditivo (08/12/2026): `detail` = linha curta abaixo do rótulo (ex.: "1.000 no plano + 5 blocos
+// de 100"), para dizer de onde vem o valor sem precisar de um grupo inteiro; com ele, o rótulo fica em branco.
+export function SummaryRow({ label, value, tone = 'default', detail }: { label: string; value: string; tone?: SummaryTone; detail?: string }) {
+  if (detail) {
+    return (
+      <Flex justify="space-between" align="flex-start" gap="12px">
+        <Box minW={0}>
+          <Text color="white" fontWeight="medium">
+            {label}
+          </Text>
+          <Text fontSize="sm" color="summaryFaint" lineHeight="1.4">
+            {detail}
+          </Text>
+        </Box>
+        <Text as="span" fontWeight="semibold" textAlign="right" whiteSpace="nowrap" color={toneColor[tone]}>
+          {value}
+        </Text>
+      </Flex>
+    );
+  }
   return (
     <Flex justify="space-between" align="baseline" gap="12px">
       <Text as="span" color={MUTED}>
