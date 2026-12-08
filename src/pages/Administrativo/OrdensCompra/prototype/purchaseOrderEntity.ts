@@ -141,6 +141,11 @@ export interface PurchaseOrderApprovalRound extends ApprovalRoundView {
 
 /** Entrega, pagamento, NFs e recebimento são da ORDEM (fornecedor único), 26/11. */
 export interface PurchaseOrderEntity extends PurchaseOrderSummary {
+  /**
+   * 08/12/2026: as Ordens que o mesmo pedido gerou (o pai e os filhos por fornecedor), para o aviso "Esta
+   * solicitação gerou N ordens" com o link de cada uma; `null` quando é uma só.
+   */
+  sibling_orders?: { born: PurchaseStage; orders: { uuid: string; code: string; provider: string }[] } | null;
   provider_contact: { email: string; phone: string };
   delivery: PurchaseOrderDelivery | null;
   payment: PurchaseOrderPayment | null;

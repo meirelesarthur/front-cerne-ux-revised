@@ -1,17 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
+import { buildProposalPlan, numberProposalOrders, suggestLowestCost, validateProposalPlan } from '@/utils/quotationProposals';
+
 import { buildQuotationMap } from '../../Solicitacao/prototype/quotationMap';
 
-import {
-  awardOptions,
-  awardTotal,
-  buildAwardOrders,
-  itemsWithoutAward,
-  suggestAward,
-  validateAward,
-} from './quotationAward';
+import { mapItemUuids, proposalsFromMap } from './quotationAward';
 
-// Mesmo desenho da 0022 de demonstração, menor: 3 itens, 3 fornecedores.
+// Mesmo desenho da 0022 de demonstração, menor: 3 itens, 4 fornecedores (um ainda não respondeu).
+// 08/12/2026: a aprovação é por PROPOSTA (~~vencedor por item~~); AgroNutri aceita fornecimento parcial.
+const supplier = (uuid: string, name: string, prices: (number | null)[], extra: Record<string, unknown> = {}) => ({
+  uuid,
+  name,
+  received: true,
+  date: null,
+  prices,
+  total_reported: null,
+  freight: 0,
+  discount: 0,
+  delivery_days: 5,
+  payment_condition: null,
+  ...extra,
+});
+
 const map = buildQuotationMap({
   items: [
     { uuid: 'i1', product: 'Semente', description: 'Semente milho', quantity: 45 },
@@ -19,58 +29,69 @@ const map = buildQuotationMap({
     { uuid: 'i3', product: 'Herbicida', description: 'Herbicida', quantity: 60 },
   ],
   suppliers: [
-    {
-      uuid: 'q-sementes', name: 'Sementes Brasil', received: true, date: null,
-      prices: [880, null, null], total_reported: null, freight: 0, discount: 0, delivery_days: 5, payment_condition: null,
-    },
-    {
-      uuid: 'q-agronutri', name: 'AgroNutri', received: true, date: null,
-      prices: [925, 3090, 48.5], total_reported: null, freight: 0, discount: 0, delivery_days: 4, payment_condition: null,
-    },
-    {
-      uuid: 'q-campo', name: 'Campo Forte', received: true, date: null,
-      prices: [null, 3020, 51], total_reported: null, freight: 0, discount: 0, delivery_days: 6, payment_condition: null,
-    },
-    {
-      uuid: 'q-agrovale', name: 'AgroVale', received: false, date: null,
-      prices: [800, 2000, 10], total_reported: null, freight: 0, discount: 0, delivery_days: null, payment_condition: null,
-    },
+    supplier('q-sementes', 'Sementes Brasil', [880, null, null]),
+    supplier('q-agronutri', 'AgroNutri', [925, 3090, 48.5], { accepts_partial: true, freight: 200 }),
+    supplier('q-campo', 'Campo Forte', [null, 3020, 51], { discount: 100 }),
+    supplier('q-agrovale', 'AgroVale', [800, 2000, 10], { received: false }),
   ],
 });
 
-describe('finalizar a cotação e gerar as ordens', () => {
-  it('sugere o menor preço de cada item, entre quem respondeu', () => {
-    expect(suggestAward(map)).toEqual({ i1: 'q-sementes', i2: 'q-campo', i3: 'q-agronutri' });
+const proposals = proposalsFromMap(map);
+const items = mapItemUuids(map);
+const byUuid = (uuid: string) => proposals.find((p) => p.uuid === uuid)!;
+
+describe('finalizar a cotação por proposta', () => {
+  it('as propostas do mapa: só quem respondeu, com os itens cotados, o frete, o desconto e o parcial', () => {
+    expect(proposals.map((p) => p.uuid).sort()).toEqual(['q-agronutri', 'q-campo', 'q-sementes']);
+    expect(byUuid('q-sementes').items).toEqual([{ itemUuid: 'i1', quantity: 45, unitPrice: 880 }]);
+    expect(byUuid('q-agronutri')).toMatchObject({ acceptsPartial: true, freight: 200 });
+    expect(byUuid('q-campo')).toMatchObject({ acceptsPartial: false, discount: 100 });
   });
 
-  it('opções do item: só quem respondeu e cotou o item, do menor para o maior', () => {
-    expect(awardOptions(map, 'i2').map((o) => o.uuid)).toEqual(['q-campo', 'q-agronutri']);
-    expect(awardOptions(map, 'x')).toEqual([]);
+  it('aprovar a proposta leva todos os itens dela para a mesma ordem, com o preço cotado', () => {
+    const plan = buildProposalPlan(items, proposals, ['q-campo']);
+    expect(plan.orders).toEqual([
+      {
+        proposalUuid: 'q-campo',
+        supplier: 'Campo Forte',
+        items: [
+          { item_uuid: 'i2', quantity: 12, unit_price: 3020 },
+          { item_uuid: 'i3', quantity: 60, unit_price: 51 },
+        ],
+        itemsTotal: 39300,
+        freight: 0,
+        discount: 100,
+        total: 39200,
+      },
+    ]);
+    expect(plan.pendingItemUuids).toEqual(['i1']);
   });
 
-  it('uma ordem por fornecedor, com o preço cotado', () => {
-    const orders = buildAwardOrders(map, suggestAward(map));
-    expect(orders.map((o) => o.quotation_uuid)).toEqual(['q-sementes', 'q-campo', 'q-agronutri']);
-    expect(orders[1]).toEqual({
-      quotation_uuid: 'q-campo',
-      supplier_name: 'Campo Forte',
-      items: [{ item_uuid: 'i2', quantity: 12, unit_price: 3020 }],
-      total: 36240,
-    });
-    expect(awardTotal(orders)).toBe(45 * 880 + 12 * 3020 + 60 * 48.5);
+  it('sugere a combinação de propostas de menor custo que cobre tudo', () => {
+    // Sementes (39.600) + Campo Forte (39.200) = 78.800; AgroNutri sozinha = 81.615 + 200 de frete.
+    const suggestion = suggestLowestCost(items, proposals);
+    expect([...(suggestion?.approved ?? [])].sort()).toEqual(['q-campo', 'q-sementes']);
+    expect(suggestion?.total).toBe(78800);
+    expect(suggestion?.covered).toBe(3);
   });
 
-  it('o mesmo fornecedor em dois itens vira uma ordem só', () => {
-    const orders = buildAwardOrders(map, { i1: 'q-agronutri', i2: 'q-agronutri', i3: null });
-    expect(orders).toHaveLength(1);
-    expect(orders[0].items.map((row) => row.item_uuid)).toEqual(['i1', 'i2']);
-    expect(itemsWithoutAward(map, { i1: 'q-agronutri', i2: 'q-agronutri', i3: null })).toBe(1);
+  it('item em duas propostas aprovadas sai da que aceita fornecimento parcial', () => {
+    const plan = buildProposalPlan(items, proposals, ['q-sementes', 'q-agronutri']);
+    expect(plan.conflicts.map((c) => [c.itemUuid, c.kept])).toEqual([['i1', 'q-sementes']]);
+    expect(plan.orders.find((o) => o.proposalUuid === 'q-agronutri')?.items.map((i) => i.item_uuid)).toEqual(['i2', 'i3']);
+    expect(validateProposalPlan(plan)).toBeNull();
   });
 
-  it('valida: nada escolhido, ou fornecedor que não cotou o item', () => {
-    expect(validateAward(map, { i1: null, i2: null, i3: null })).toBe('empty');
-    expect(validateAward(map, { i1: 'q-campo', i2: null, i3: null })).toBe('notQuoted');
-    expect(validateAward(map, { i1: 'q-agrovale', i2: null, i3: null })).toBe('notQuoted');
-    expect(validateAward(map, suggestAward(map))).toBeNull();
+  it('duas propostas que não aceitam parcial e cotaram o mesmo item não finalizam juntas', () => {
+    const strict = proposals.map((p) => ({ ...p, acceptsPartial: false }));
+    expect(validateProposalPlan(buildProposalPlan(items, strict, ['q-agronutri', 'q-campo']))).toBe('impossible');
+  });
+
+  it('a ordem de maior valor mantém o código; a outra vira filha', () => {
+    const plan = buildProposalPlan(items, proposals, ['q-sementes', 'q-campo']);
+    expect(numberProposalOrders('0022', plan.orders).map((n) => [n.code, n.order.supplier])).toEqual([
+      ['0022', 'Sementes Brasil'],
+      ['0022-2', 'Campo Forte'],
+    ]);
   });
 });

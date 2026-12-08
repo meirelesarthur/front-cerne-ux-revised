@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 03/12/2026 (decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto; onda F2: rateio sobre a C-18; onda F7a: "Vincular nota" pela nota de entrada por conferência; onda F7b: "Gerar financeiro", Operação por linha na Ordem da Cotação e permissões) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 08/12/2026 (aprovação da Cotação por proposta, nova rodada e Ordens por fornecedor no perfil Simples; decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto; onda F2: rateio sobre a C-18; onda F7a: "Vincular nota" pela nota de entrada por conferência; onda F7b: "Gerar financeiro", Operação por linha na Ordem da Cotação e permissões) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu),
@@ -11,6 +11,29 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 > **Solicitações de compra** e a **Ordem de compra** é outra coisa (ver "Regras vigentes").
 
 ## Regras vigentes
+
+**Aprovação por proposta e Ordens por fornecedor (decisões do dono de 08/12/2026; protótipo, não portar)** — detalhe,
+premissas PP-1 a PP-9 e roteiros em [cotacao-de-compra.md](cotacao-de-compra.md)
+
+- **08/12/2026 — Uma Ordem por proposta aprovada.** A Cotação é aprovada por **proposta** do fornecedor: cada proposta
+  aprovada vira uma Ordem com todos os itens dela, o preço, o frete, a condição de pagamento e o prazo cotados.
+  ~~Vencedor por item: uma Ordem por fornecedor escolhido em cada item.~~ Substituída em 08/12/2026.
+- **08/12/2026 — Numeração:** vale a premissa de 02/12 ("Mais de um fornecedor ao finalizar", abaixo): a Ordem de maior
+  valor mantém o código e as outras viram filhas "-2", "-3"…. O valor da Ordem, para essa conta, é o da proposta
+  (itens + frete − desconto; premissa PP-1).
+- **08/12/2026 — Nova rodada de cotação:** os itens que nenhuma proposta aprovada cobre viram um pedido-filho **na etapa
+  Cotação**, com vínculo com o pai e o número seguinte ao das Ordens filhas ("0025-4"). As Ordens não esperam por
+  ela; quando a rodada é finalizada, o filho vira Ordem com o mesmo código (premissa PP-4).
+- **08/12/2026 — Item em mais de uma proposta aprovada** só sai de proposta que aceita **fornecimento parcial** (campo da
+  proposta; padrão "não"); duas que cotaram o mesmo item e não aceitam não são aprovadas juntas.
+- **08/12/2026 — Perfil Simples:** "Aceitar e cotar" agrupa os itens pelo fornecedor padrão do produto e gera **uma Ordem
+  por fornecedor**, ao preço da Solicitação (~~sempre um fornecedor só~~). A Operação é uma para a Solicitação; se ela
+  não aceita algum item, cada Ordem pede a sua.
+- **08/12/2026 — Aviso das Ordens geradas:** a Ordem de um pedido que gerou mais de uma mostra "Esta solicitação gerou N
+  ordens de compra" (ou "Esta cotação gerou…", quando o pedido nasceu na Cotação) com o link de cada uma.
+- **08/12/2026 — Condições na Ordem (premissa PP-5):** a Ordem que nasce da proposta já vem com a previsão de entrega,
+  a condição de pagamento com as parcelas e o frete; o desconto entra negativo em "Outras despesas" até existir o
+  campo de desconto.
 
 **Onda F1 da fila fiscal (02/12/2026; protótipo, não portar; só com `FISCAL_PROTOTYPE`)** — ver
 [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) e [kit-fiscal.md](kit-fiscal.md)
@@ -89,7 +112,9 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 - **Premissa (02/12/2026) — Mais de um fornecedor ao finalizar:** o objeto vira a Ordem do fornecedor de **maior
   valor** e mantém o código; para cada outro fornecedor nasce um **objeto-filho** já na etapa Ordem, com código
   "0022-2", "0022-3"… (do maior para o menor valor) e vínculo com o pai (`parent_uuid`, como a sub-solicitação de hoje).
-  Com um fornecedor, o objeto inteiro vira Ordem.
+  Com um fornecedor, o objeto inteiro vira Ordem. **08/12/2026:** continua valendo, agora por proposta aprovada (e,
+  no perfil Simples, por grupo de fornecedor); o que nenhuma proposta cobre vira um filho na etapa **Cotação** (nova
+  rodada), numerado depois das Ordens filhas.
 - **02/12/2026 — Endereço antigo:** abrir a tela de uma etapa por que o objeto já passou mostra o aviso **"Este pedido
   agora está em <etapa>"** com o link para a tela da etapa atual (mesmo uuid); o que aconteceu naquela etapa continua
   para leitura (é o destino dos links de "Origem").
@@ -256,8 +281,10 @@ Base: `CORE_WORKSPACE/06-Propostas_Evolucao/convergencia-suprimentos-fiscal.md` 
   detalhe da Ordem (26/11)~~ — substituída em 27/11.
 - **27/11 — Mapa de cotações abre em pop-up, no lugar do Excel:** compara os fornecedores item a item, com o **mais
   barato no geral primeiro** (quem cotou todos os itens, do menor para o maior total; depois quem cotou parte; por
-  último quem não respondeu), o **menor preço de cada item** em destaque e o "**melhor de cada item**" (total, quantos
-  fornecedores e economia sobre o melhor total).
+  último quem não respondeu), o **menor preço de cada item** em destaque e ~~o "**melhor de cada item**" (total,
+  quantos fornecedores e economia sobre o melhor total)~~. **Substituída em 08/12/2026:** no lugar, a "**Sugestão de
+  menor custo**" por propostas inteiras (total, quantas propostas e quantos itens cobre), mais as linhas Validade e
+  "Aceita fornecimento parcial".
 - **02/12 (Onda 6) — Parametrizações separadas:** a tela ~~"Fluxo da ordem de compra"~~ virou **"Fluxo de compra"**
   (só perfil e aprovação automática), dentro do grupo **Parametrizações** de Suprimentos, ao lado de **Faixas de
   cotação** e **Alçadas de aprovação**. A Cotação passa a exigir o mínimo de cotações da faixa e, acima da aprovação
@@ -464,7 +491,8 @@ o "Receber" original (API real) fica escondido.
   milho — talhão 12" com **5 itens** (semente, inoculante, tratamento de sementes, NPK e herbicida) e **4 cotações**
   com preço por item, frete, desconto, prazo e condição (duas cotaram só parte dos itens).
 - **Mapa de cotações:** na aba Cotações, "Mapa de Cotações" abre `QuotationMapDialog` (com o protótipo ligado; sem ele,
-  continua o Excel). Resumo (melhor total, melhor de cada item, cotações recebidas), tabela item × fornecedor (preço
+  continua o Excel). Resumo (melhor total, ~~melhor de cada item~~ — 08/12/2026: sugestão de menor custo por propostas —
+  e cotações recebidas), tabela item × fornecedor (preço
   unitário e total da linha; menor preço em verde com "Menor"; "—" quando não cotou; marcas "Melhor total" e "N de 5
   itens") e, embaixo, subtotal, frete, desconto, total, prazo e condição. Regra `Solicitacao/prototype/quotationMap.ts`
   (com teste); rota simulada `/request-purchases/{uuid}/prototype/quotation-map`. Kit: `CustomDialog`, `SimpleTable`,
@@ -859,6 +887,21 @@ tipo; ~~`prototype.receipt`~~). Kit: `SimpleTable`, `RepeaterList`, `RemainingBa
 - Regras, premissas (PF7-1 a PF7-17) e roteiro em
   [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
 
+### Ordens por proposta aprovada e por fornecedor — decisões do dono de 08/12/2026 (protótipo, não portar)
+
+- **Ordem de compra** (`OrdensCompra/prototype/PurchaseOrderEntityDetail.tsx`): abaixo da faixa de etapas, o aviso "Esta
+  solicitação gerou N ordens de compra" (ou "Esta cotação gerou…") com o código e o fornecedor de cada Ordem; a Ordem
+  aberta aparece como "esta ordem" e as outras são links (`CodeLink`). Só quando o pedido gerou duas ou mais. Campo
+  `sibling_orders` no detalhe (`purchaseOrderEntity.ts`).
+- **Ordem que nasce da proposta:** já traz a previsão de entrega (prazo cotado) e, na aba Pagamento
+  (`PrototypePaymentPanel`), a condição, o frete, o desconto (negativo em "Outras despesas", premissa PP-5) e as
+  parcelas, que conferem com o total.
+- **Nova rodada de cotação:** os itens sem cobertura viram um filho na etapa Cotação (`nextRoundOf` no simulador;
+  numeração `nextRoundSeq` em `src/utils/quotationProposals.ts`).
+- **Perfil Simples:** "Aceitar e cotar" por fornecedor (`Solicitacao/prototype/AcceptBySupplierPanel.tsx`; regras em
+  `src/utils/supplierGroups.ts`) gera uma Ordem por grupo. Kit: `SidePanel` ganhou o tamanho `xl` (960px, aditivo).
+- Telas, regras e textos da Cotação: ver "Aprovação por proposta…" em [cotacao-de-compra.md](cotacao-de-compra.md).
+
 ### Onda F7b da fila fiscal — "Gerar financeiro", Operação por linha e permissões (protótipo, não portar, 03/12/2026)
 
 | Onde | O que a pessoa vê |
@@ -1089,8 +1132,15 @@ recarregar entre os passos de um mesmo roteiro)**
    compra", e o Completo com Ciência logo depois do Pedido.
 2. Solicitação **0021**: a faixa do topo para em "Ciência".
 3. Solicitação **0022** → aba Cotações → "Mapa de Cotações": abre o pop-up; AgroNutri vem primeiro ("Melhor total",
-   R$ 85.135,50); "melhor de cada item" R$ 82.270,50 com 3 fornecedores; Campo Forte "2 de 5 itens" e Sementes Brasil
-   "3 de 5 itens".
+   R$ 85.135,50); ~~"melhor de cada item" R$ 82.270,50 com 3 fornecedores~~ (08/12/2026) "Sugestão de menor custo" R$
+   82.767,50 com 2 propostas, cobrindo 5 de 5 itens (valor calculado pela regra; não conferido no navegador); Campo
+   Forte "2 de 5 itens" e Sementes Brasil "3 de 5 itens".
+4. **Ordens por proposta e por fornecedor (08/12/2026):** roteiros 17 a 21 de
+   [cotacao-de-compra.md](cotacao-de-compra.md) — Cotação **0025** gera as Ordens **0025**, **0025-2** e **0025-3** e a
+   nova rodada **0025-4**; a Solicitação **0026** (perfil Simples) gera **0026** e **0026-2**; cada Ordem mostra o aviso
+   "Esta solicitação gerou N ordens de compra" com os links; a aba Pagamento da 0025 traz a condição, o frete e as
+   parcelas da proposta. A **0012** (com o filho 0012-2) também mostra o aviso. Conferido no navegador em 08/12/2026
+   (0025 e 0026).
 
 **Cores**
 
@@ -1120,6 +1170,17 @@ recarregar entre os passos de um mesmo roteiro)**
 - `npx tsc --noEmit -p .`
 
 ## A fazer
+
+**Ordens por proposta aprovada e por fornecedor (decisões de 08/12/2026)**
+
+- [x] **Front (protótipo):** uma Ordem por proposta aprovada, nova rodada para os itens sem cobertura, Ordens por
+      fornecedor no perfil Simples e aviso das Ordens geradas.
+- [ ] **Backend:** campo "Aceita fornecimento parcial" (e validade) na proposta do fornecedor.
+- [ ] **Backend:** aprovação por proposta — criar uma Ordem por proposta aprovada, com frete, desconto, condição de
+      pagamento e prazo cotados; recusar item em duas Ordens e proposta sem parcial com item faltando.
+- [ ] **Backend:** nova rodada de cotação — filho na etapa Cotação, com `parent_uuid` e os itens sem cobertura.
+- [ ] **Backend:** "aceitar e cotar" do perfil Simples por grupos de fornecedor, com Operação por Ordem quando preciso.
+- [ ] **Backend:** as Ordens irmãs no detalhe da Ordem (para o aviso) e campo de desconto na Ordem.
 
 **Ordem de compra do tipo Serviço usa Tipos de serviço e Serviços (decisão de 26/11)**
 
@@ -1315,6 +1376,7 @@ recarregar entre os passos de um mesmo roteiro)**
 | 03/12/2026 | (commit da onda F7b fiscal) | Onda F7b (`FISCAL_PROTOTYPE`): "Gerar financeiro" na Ordem recebida sem nota (diálogo com fornecedor, valor, parcelas e C-18 herdados e revisáveis; "Ver título"; títulos na aba Pagamento; título único com a mesma recusa na tela e no simulador); Operação por linha na Ordem da Cotação (item do "A fazer" marcado); botões da Ordem pelas permissões (Contador só consulta, Faturista vincula a nota); premissas PF7-26, PF7-27 e PF7-29 |
 | 03/12/2026 | (commit da rodada final fiscal) | Conferido no navegador: com `VITE_FISCAL_PROTOTYPE=false` a Ordem não mostra "Gerar financeiro"; a tabela de itens que transborda em 1366 px ficou aberta no "A fazer" |
 | 04/12/2026 | (commit das presunções) | Com `FISCAL_PROTOTYPE`, a nota de entrada nunca vai à alçada e "Recusar o item" sai (presunções 9 e 10, detalhe em `nota-de-entrada-por-conferencia.md`); PR-5 e PR-6 ficam só para o diálogo sem a flag |
+| 08/12/2026 | (branch `cotacao-por-proposta`) | Decisões do dono: uma Ordem por proposta aprovada (~~vencedor por item~~), com frete, condição e prazo cotados; nova rodada de cotação como filho na etapa Cotação; perfil Simples com uma Ordem por fornecedor padrão; aviso "Esta solicitação gerou N ordens de compra" na Ordem; "melhor de cada item" do mapa riscado (sugestão por propostas); `SidePanel` com tamanho `xl`; exemplos 0025 e 0026 |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

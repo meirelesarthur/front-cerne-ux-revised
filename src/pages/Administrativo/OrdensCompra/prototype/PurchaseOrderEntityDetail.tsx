@@ -388,6 +388,41 @@ export default function PurchaseOrderEntityDetail() {
       {(data.quotation || data.parent) && (
         <ProcessStepsBar steps={orderSteps(data.status, data.flow_profile ?? 'padrao')} ariaLabel={statusBar.stepsAriaLabel} />
       )}
+      {/* 08/12/2026: o mesmo pedido gerou mais de uma Ordem (uma por fornecedor) — aviso com o link de cada uma. */}
+      {data.sibling_orders && (
+        <Flex
+          mb={6}
+          px={5}
+          py={4}
+          gap={3}
+          align="baseline"
+          wrap="wrap"
+          borderWidth="1px"
+          borderColor="semanticNeutral.200"
+          borderRadius="xl"
+          bg="cardBG"
+          role="status"
+        >
+          <Text fontWeight="semibold" color="strongText">
+            {(data.sibling_orders.born === 'solicitacao'
+              ? proto.quotationEntity.generatedOrders.fromRequest
+              : proto.quotationEntity.generatedOrders.fromQuotation
+            ).replace('{count}', String(data.sibling_orders.orders.length))}
+          </Text>
+          {data.sibling_orders.orders.map((order) =>
+            order.uuid === data.uuid ? (
+              <Text key={order.uuid} color="fg.muted">
+                {`${order.code} · ${order.provider} (${proto.quotationEntity.generatedOrders.current})`}
+              </Text>
+            ) : (
+              <Flex key={order.uuid} gap={1} align="baseline">
+                <CodeLink to={purchaseOrderEntityPath(order.uuid)}>{order.code}</CodeLink>
+                <Text color="fg.muted">· {order.provider}</Text>
+              </Flex>
+            )
+          )}
+        </Flex>
+      )}
 
       <RequestTabHeader title={text.generalTitle} />
       <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>

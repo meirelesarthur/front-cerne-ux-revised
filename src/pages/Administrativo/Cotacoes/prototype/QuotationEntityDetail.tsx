@@ -69,6 +69,7 @@ import {
   changeQuotationOperation,
   fetchQuotation,
   QUOTATION_ENTITY_PATH,
+  quotationEntityPath,
   quotationEntityQueryKey,
   requestViewPath,
 } from './quotationEntity';
@@ -278,7 +279,13 @@ export default function QuotationEntityDetail() {
           (02/12/2026: mesmo código; o link abre a Solicitação para leitura, com o aviso da etapa atual). */}
       <Box mt={8}>
         <RequestTabHeader title={text.originTitle} />
-        {data.origin ? (
+        {data.round_of ? (
+          // 08/12/2026: nova rodada de cotação — os itens que nenhuma proposta aprovada do pai cobriu.
+          <Flex gap={2} align="baseline" wrap="wrap">
+            <Text>{text.proposals.roundOf}</Text>
+            <CodeLink to={quotationEntityPath(data.round_of.uuid)}>{data.round_of.code}</CodeLink>
+          </Flex>
+        ) : data.origin ? (
           <Flex gap={2} align="baseline" wrap="wrap">
             <Text>{text.originFrom}</Text>
             <CodeLink to={requestViewPath(data.origin.uuid)}>{data.origin.code}</CodeLink>
@@ -338,6 +345,18 @@ export default function QuotationEntityDetail() {
               {data.orders.length ? (
                 <>
                   <SimpleTable columns={orderColumns} rows={orderRows} ariaLabel={text.ordersTitle} />
+                  {/* 08/12/2026: o que nenhuma proposta aprovada cobriu seguiu para uma nova rodada de cotação. */}
+                  {(data.next_rounds ?? [])
+                    .filter((round) => round.stage === 'cotacao')
+                    .map((round) => (
+                      <Flex key={round.uuid} gap={2} align="baseline" wrap="wrap" mt={4}>
+                        <Text fontWeight="medium">{text.proposals.nextRound}</Text>
+                        <CodeLink to={quotationEntityPath(round.uuid)}>{round.code}</CodeLink>
+                        <Text color="fg.muted">
+                          — {text.proposals.nextRoundItems.replace('{count}', String(round.items_count))}
+                        </Text>
+                      </Flex>
+                    ))}
                   <Box mt={6}>
                     <RequestTabHeader title={text.coverageTitle} />
                     <SimpleTable columns={coverageColumns} rows={coverageRows} ariaLabel={text.coverageTitle} />

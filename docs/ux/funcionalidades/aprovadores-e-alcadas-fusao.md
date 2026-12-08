@@ -38,7 +38,8 @@ Relacionados: [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alç
   liberado pela hierarquia; a 2ª, do encarregado de quem aprovou primeiro (mesmo fora da faixa); com N aprovações,
   sobe a cadeia. Ver "Regras vigentes de 02/12" abaixo.
 - **02/12 — O valor que define a faixa (mínimo de cotações e alçada) e a aprovação automática é sempre o total das
-  escolhas feitas ao finalizar** (o fornecedor de cada item, o que vira Ordem), não a soma dos menores preços. Detalhe
+  escolhas feitas ao finalizar** (~~o fornecedor de cada item~~ — substituída em 08/12/2026: as propostas aprovadas,
+  com frete e desconto; é o que vira Ordem), não a soma dos menores preços. Detalhe
   em [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) e [cotacao-de-compra.md](cotacao-de-compra.md).
 
 ### Regras vigentes de 02/12 (aplicadas no protótipo)
