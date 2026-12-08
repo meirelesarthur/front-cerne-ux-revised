@@ -51,7 +51,9 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     description: 'Las facturas de entrega futura registradas aparecen aquí con el saldo a recibir.',
     filteredTitle: 'Ninguna entrega futura encontrada',
     filteredDescription: 'Cambie la situación o los filtros para ver otras facturas.',
+    action: 'Registrar factura de entrega futura',
   },
+  searchPlaceholder: 'Buscar por factura, proveedor o producto',
   closeDialog: {
     title: 'Cerrar el saldo',
     description: 'El saldo que falta recibir de esta factura deja de esperarse. Las remesas ya recibidas se mantienen.',
@@ -70,6 +72,10 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     overBalance: {
       reason: 'La remesa de {quantity} {unit} de {product} supera el saldo de {balance} {unit} de la {delivery}.',
       nextStep: 'Confirme la cantidad con el proveedor; el saldo no puede quedar negativo.',
+    },
+    harvestRequired: {
+      reason: 'Falta la zafra de la entrega futura de {product}.',
+      nextStep: 'Elija la zafra: la compra de insumo con entrega futura va al costo de la zafra.',
     },
   },
   close: {

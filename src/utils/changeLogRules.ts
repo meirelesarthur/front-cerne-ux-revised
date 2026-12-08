@@ -111,6 +111,17 @@ export function reasonRequired(area: ChangeArea): boolean {
   return FISCAL_PARAMETER_AREAS.includes(area);
 }
 
+/**
+ * Áreas em que a data futura agenda de verdade (07/12/2026): o texto da mensagem da nota e as faixas e alçadas de
+ * compra guardam a versão que passa a valer na data. Nas demais a gravação vale na hora, e o diálogo de gravação
+ * não oferece "Vale a partir de" (para a pessoa não achar que agendou).
+ */
+export const SCHEDULING_AREAS: readonly ChangeArea[] = ['note_message', 'purchase_parameters', 'approval_tier'];
+
+export function schedulesEffectiveDate(area: ChangeArea): boolean {
+  return SCHEDULING_AREAS.includes(area);
+}
+
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Vigência: `invalid` (fora do formato), `past` (antes de hoje) ou `null` (aceita). ESP-04, regra 3. */

@@ -28,8 +28,15 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   (`arrangeBands`). O simulador faz o mesmo ao gravar. As Alçadas já se reorganizavam assim (`approvalTierLevels.ts`).
   ~~"O limite da faixa N precisa ser maior que o da faixa anterior." ao salvar com limite fora de ordem~~ (substituída
   em 07/12/2026: a tela reorganiza; a mensagem só aparece se a reorganização não puder rodar, com limite vazio).
+- **07/12/2026 — O simulador é um botão, não um pedaço da página (decisão do dono):** nas **Alçadas de aprovação** e
+  no **Fluxo de compra**, a barra de ações do topo tem o botão **"Simular aprovação"**, que abre o simulador num painel
+  lateral, com os mesmos campos e o mesmo resultado. Ao fechar, a tela fica só com os parâmetros; ao reabrir, o
+  simulador começa limpo. Motivo: embutido, ele aumentava a rolagem e confundia, por ser tela de parâmetro. Faixas de
+  cotação e Aprovadores não têm simulador. O simulador usa o que está **salvo** (alteração ainda não salva na tela não
+  entra). Só com `FISCAL_PROTOTYPE`.
 - **03/12/2026 — Onda F10 da fila fiscal (só com `FISCAL_PROTOTYPE`; ESP-24, T-17):**
-  - **Simulador** no Fluxo de compra, depois de "Quem aprova": valor, data, tipo de operação e fazenda → se seria
+  - **Simulador** ~~no Fluxo de compra, depois de "Quem aprova"~~ (substituída em 07/12/2026: botão "Simular
+    aprovação" na barra de ações, regra acima): valor, data, tipo de operação e fazenda → se seria
     aprovada automaticamente e por quê, ou quem aprova (faixa, aprovações necessárias, aprovadores da faixa e quem
     fica de fora por não controlar a fazenda), o mínimo de cotações e de quando são as alçadas usadas. Usa as faixas e
     as alçadas **em vigor na data** e a **mesma decisão** do envio da Cotação e da Ordem avulsa (regra 6, aceite 2).
@@ -177,9 +184,22 @@ Proposta (a tela de produção **não foi apagada**):
 
 ## O que mudou
 
+### Simulador em botão e painel lateral (protótipo, não portar, 07/12/2026)
+
+- **Alçadas de aprovação** (`src/pages/Administrativo/OrdensCompra/parametrizacoes/ApprovalTiersSettings.tsx`): botão
+  "Simular aprovação" na barra de ações do topo (`headerActions` do `FormContainer`), antes de "O que significa?".
+  Aparece também para quem só consulta (simular não altera nada).
+- **Fluxo de compra** (`src/pages/Administrativo/OrdensCompra/PurchaseOrderFlowSettings.tsx`): sai a seção "Simular
+  aprovação" do fim da página; entra o mesmo botão na barra de ações do topo.
+- **Botão e painel** (`parametrizacoes/ApprovalSimulatorButton.tsx`, novo): `Button` + `SidePanel` do kit (tamanho
+  `lg`), título "Simular aprovação" com a explicação no `HintIcon`. O corpo é o `ApprovalSimulatorSection.tsx` de
+  sempre, agora numa coluna só (campos, "Simular" e o `SummaryPanel` do resultado embaixo). Fecha pelo X ou Esc.
+- Textos: nenhum novo (usa `governance.purchase.simulator` e o "Fechar" do `SidePanel`). Sem peça nova no kit.
+
 ### Onda F10 da fila fiscal (protótipo, não portar, 03/12/2026)
 
-- **Fluxo de compra** (`PurchaseOrderFlowSettings.tsx`): seção nova "Simular aprovação" (`Section` com hint), com
+- **Fluxo de compra** (`PurchaseOrderFlowSettings.tsx`): ~~seção nova "Simular aprovação" (`Section` com hint)~~
+  (substituída em 07/12/2026 pelo botão, acima), com
   `parametrizacoes/ApprovalSimulatorSection.tsx` (novo): `MaskedInput` (valor), `Input` de data, `Select` de tipo de
   operação e de fazenda, "Simular" e o resultado no `SummaryPanel` do kit (caminho, prazo da aprovação automática,
   quem aprova, fora desta fazenda, ciência à parte, mínimo de cotações, "Alçadas em vigor desde").
@@ -351,7 +371,9 @@ Proposta (a tela de produção **não foi apagada**):
 ## Como validar
 
 - **Onda F10 (03/12/2026, com `FISCAL_PROTOTYPE`):**
-  1. **Simulador:** Fluxo de compra › "Simular aprovação": R$ 60.000, Compra de insumos, Fazenda Santa Rita, hoje →
+  1. **Simulador** (desde 07/12/2026 pelo botão): Alçadas de aprovação (`/administrativo/ordens-de-compra/parametros/alcadas`)
+     ou Fluxo de compra › botão "Simular aprovação" no topo → abre o painel lateral; a página não tem mais a seção do
+     simulador. No painel: R$ 60.000, Compra de insumos, Fazenda Santa Rita, hoje →
      "Vai para a alçada", faixa "Acima de R$ 50.000,00", 2 aprovações, João e Carlos, Beatriz "Fora desta fazenda",
      mínimo de 3 cotações. É o mesmo que a Cotação faria ao enviar (aceite 2).
   2. **Vigência:** Faixas de cotação, faixa 2 com mínimo 3, "Salvar" → "A partir de uma data" (amanhã) → a tela avisa
@@ -480,3 +502,4 @@ Proposta (a tela de produção **não foi apagada**):
 | 03/12/2026 | (commit da onda F10 fiscal) | Onda F10 da fila fiscal: simulador de aprovação (`SummaryPanel`, "ciência" não conta), vigência e histórico de Faixas e Alçadas (C-15, C-04), modelos por porte no estado vazio das Alçadas, modo leitura, SLA redirecionado; premissas PF10-4, PF10-5 e PF10-12; pendências 7 e 8 |
 | 04/12/2026 | (commit das presunções) | Decisão do dono (presunção 21): saem os modelos por porte do estado vazio das Alçadas (PF10-5 decidida); a pessoa cria as alçadas como no desenho de 02/12 |
 | 07/12/2026 | — | Decisões do dono: faixas contíguas começando no centavo seguinte em todo rótulo de faixa (`bandStart` em `bandLabel` e no histórico do simulador) e campo "De (valor)" nas Faixas de cotação; faixas que se reorganizam pelo valor ao sair do campo e ao salvar, juntando limite repetido (`arrangeBands`, também no simulador), com o aviso "Faixas reorganizadas pelo valor."; testes das regras |
+| 07/12/2026 | — | Decisão do dono: o simulador sai do corpo do Fluxo de compra e vira o botão "Simular aprovação" na barra de ações das Alçadas e do Fluxo, abrindo no `SidePanel` do kit (`ApprovalSimulatorButton.tsx`, novo); mesmos campos e mesmo resultado, numa coluna só |

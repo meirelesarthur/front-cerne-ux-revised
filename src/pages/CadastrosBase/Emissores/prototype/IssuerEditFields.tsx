@@ -34,11 +34,20 @@ export interface IssuerEditFieldsProps {
   onRegimeChange: (regime: IssuerRegime | null) => void;
   errors: IssuerFormErrors;
   options: IssuerOptions | undefined;
+  /** Só a parte de uma aba da ficha (07/12/2026); sem ela, tudo (assistente de implantação). */
+  part?: IssuerPart;
 }
+
+/**
+ * As abas de edição da ficha do emissor: Dados (identificação, contador, captura) · Numeração (séries) · Inscrições e
+ * fazendas · Padrões (ICMS desonerado e padrões de emissão).
+ */
+export type IssuerPart = 'data' | 'numbering' | 'registrations' | 'defaults';
 
 type Option = { value: string; label: string };
 
-export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, options }: IssuerEditFieldsProps) {
+export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, options, part }: IssuerEditFieldsProps) {
+  const show = (wanted: IssuerPart) => !part || part === wanted;
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalIssuers;
   const F = text.detail.fields;
@@ -71,6 +80,7 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
 
   return (
     <Stack gap={6}>
+      {show('data') && (
       <FormSection title={S.general} columns={2}>
         <Input name="name" label={F.name} value={draft.name} onChange={(e) => onChange({ name: e.target.value })} error={errors.name} isRequired />
         <Input name="trade_name" label={F.tradeName} value={draft.trade_name} onChange={(e) => onChange({ trade_name: e.target.value })} />
@@ -112,8 +122,9 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
         )}
         <ToggleRow label={F.status} checked={draft.is_enabled} onChange={(checked) => onChange({ is_enabled: checked })} />
       </FormSection>
+      )}
 
-      {draft.issues_invoice && (
+      {draft.issues_invoice && show('numbering') && (
         <FormSection title={S.series} hint={H.series}>
           <Stack gap={3}>
             <SimpleTable
@@ -200,6 +211,7 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
         </FormSection>
       )}
 
+      {show('registrations') && (
       <FormSection title={S.registrations} hint={H.registrations}>
         <Stack gap={3}>
           {draft.state_registrations.map((number, index) => (
@@ -237,8 +249,10 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
           </Flex>
         </Stack>
       </FormSection>
+      )}
 
       <SimpleGrid columns={{ base: 1, md: 2 }} gap={6}>
+        {show('registrations') && (
         <FormSection title={S.farms} hint={H.farms}>
           <Select
             name="farm_uuids"
@@ -253,6 +267,8 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
             }}
           />
         </FormSection>
+        )}
+        {show('data') && (
         <FormSection title={S.accountant} hint={H.accountant}>
           <Select
             name="accountant_uuid"
@@ -263,8 +279,10 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
             onChange={(option) => onChange({ accountant_uuid: (option as Option | null)?.value ?? null })}
           />
         </FormSection>
+        )}
       </SimpleGrid>
 
+      {show('data') && (
       <FormSection title={S.capture} hint={H.captureTime}>
         <Box maxW="200px">
           <Input
@@ -278,8 +296,9 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
           />
         </Box>
       </FormSection>
+      )}
 
-      {draft.issues_invoice && (
+      {draft.issues_invoice && show('defaults') && (
         <FormSection title={S.icmsRelief}>
           <Stack gap={2} id="icms-desonerado">
             <ToggleRow label={F.icmsRelief} hint={H.icmsRelief} checked={draft.icms_relief} onChange={(checked) => onChange({ icms_relief: checked })} />
@@ -290,7 +309,7 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
         </FormSection>
       )}
 
-      {draft.issues_invoice && (
+      {draft.issues_invoice && show('defaults') && (
         <FormSection title={S.defaults} hint={H.defaults} columns={2}>
           <Select
             name="default_farm_uuids"

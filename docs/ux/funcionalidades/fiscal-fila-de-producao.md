@@ -1,6 +1,6 @@
 # Fiscal — fila de produção do protótipo (ondas F1 a F10)
 
-Atualizado em 04/12/2026 · Status: proposta
+Atualizado em 07/12/2026 · Status: proposta
 
 Relacionados: [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md),
@@ -146,6 +146,29 @@ Cada premissa vale para o protótipo e é revisável: decidida de outro jeito, m
   PF2-16), [centro-de-custo.md](centro-de-custo.md), [rateio-unico.md](rateio-unico.md), [kit-fiscal.md](kit-fiscal.md)
   (C-18 e `ChangeSaveDialog`) e [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md)
   (rateio sobre a C-18).
+- **Melhorias da análise do protótipo (07/12/2026; decisão do dono: "aplicar todas as melhorias avaliadas"):** análise
+  em `CORE_WORKSPACE/06-Propostas_Evolucao/referencia-erp-parametrizacao/analise-prototipo-fiscal-2026-12-07.md`. O
+  detalhe por tela está no doc de cada funcionalidade:
+  - **Padrão de ficha** (cabeçalho com abas, `RecordHeader` + `RecordTabList`, contador de erros por aba; o cabeçalho
+    rola com a página): Operação, Emissor, Exceção fiscal, Mensagem da nota, NF-e (Itens · Destinatário e transporte ·
+    Financeiro · Mensagens · Eventos · Histórico, com "Conferir e emitir" no cabeçalho), Nota de entrada (Conferência
+    por item primeiro; Pagamento e Rateio em abas), Devolução e Perfil — regra em [kit-fiscal.md](kit-fiscal.md).
+  - **Listas e vazios guiados:** Entrega futura com `ListToolbar`; estado vazio guiado em NF-e, Emissores, Produtos,
+    Documentos recebidos e Entrega futura.
+  - **Consistência:** frase padrão do impacto; "Vale a partir de" só onde agenda; completude "Falta para emitir" ×
+    "Recomendado"; nome único "Exceções fiscais"; "Do grupo" como origem oficial ([kit-fiscal.md](kit-fiscal.md)).
+  - **Decisões aceitas pela recomendação da análise (07/12/2026):** exceção fiscal vale na nota e vence a regra da
+    Operação por UF, que vence o produto e o grupo, com escopo por grupo e conflito só no mesmo campo (itens 1, 9 e
+    10; [regras-fiscais.md](regras-fiscais.md)); nota de entrada sem XML com motivo (4;
+    [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md)); permissão "Alterar tributação na nota"
+    (5; [perfis-de-acesso.md](perfis-de-acesso.md), [nfe-emissao.md](nfe-emissao.md)); rateio sem categoria vira aviso,
+    com sugestão pela Operação (6); cancelar devolução com `nfe_edit` (8;
+    [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md)); fazenda e inscrição no passo do emissor
+    (12) e cartão "Configuração fiscal incompleta" no Início (18; [implantacao-fiscal.md](implantacao-fiscal.md));
+    aviso do tipo atualizado pelo Padrão Cerne (14;
+    [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)); "Todos os emissores" (15;
+    [documentos-recebidos.md](documentos-recebidos.md)); safra obrigatória na entrega futura de insumo (16;
+    [entrega-futura.md](entrega-futura.md)); mensagem "Em branco" (19; [mensagens-da-nota.md](mensagens-da-nota.md)).
 
 ## Como validar
 
@@ -520,17 +543,32 @@ número; `*` = só o que falta.
    Operações e dos Tipos de operação, e a separação da Administração da plataforma. Destrava a UT-06/ESP-06 e completa
    os aceites de menu das ESP-12, ESP-18 e ESP-32.
 3. **Especialista fiscal (D-02, Q-01, Q-03, D-16, Q-04):** confirmar a ordem da tributação e os campos de CFOP antes
-   da F5; se mudar, a regra `taxPrecedence` e as etiquetas de origem mudam nas F4 a F6. Desde 04/12/2026 (presunção
-   6): dizer também onde a exceção fiscal entra na ordem do ERP; até lá, as exceções não mudam a nota.
-4. **Produto (D-03):** confirmar a camada de exceção (alternativa A) para as Regras Fiscais antes da F5.
+   da F5; se mudar, a regra `taxPrecedence` e as etiquetas de origem mudam nas F4 a F6. ~~Desde 04/12/2026 (presunção
+   6): dizer também onde a exceção fiscal entra na ordem do ERP; até lá, as exceções não mudam a nota.~~ Substituída
+   em 07/12/2026: o dono decidiu que a exceção vence a regra da Operação por UF, que vence o produto e o grupo.
+4. ~~**Produto (D-03):** confirmar a camada de exceção (alternativa A) para as Regras Fiscais antes da F5.~~ Decidida
+   em 07/12/2026 (alternativa A, com o nome "Exceções fiscais").
 5. **Produto (D-13):** entrada de estoque única; enquanto aberta, a UT-21/ESP-21 fica fora da fila.
 6. **Produto:** confirmar os lugares dos itens novos (Histórico em Administrativo › Sistema; Saldo de entrega futura em
    Administrativo › Estoque; Catálogo do plano de contas no módulo Configurações; Glossário em Cadastros Base › Gerais)
-   e se o Início pode ganhar o cartão da F9 (premissa PF9-5, em [implantacao-fiscal.md](implantacao-fiscal.md)).
+   ~~e se o Início pode ganhar o cartão da F9 (premissa PF9-5)~~ (decidido e feito em 07/12/2026;
+   [implantacao-fiscal.md](implantacao-fiscal.md)).
 7. **Produto (D-01):** manter ou cortar a fatia de nome de exibição da F10. Em 03/12/2026 a fatia ficou de fora da
    onda F10 (ESP-29, T-20, F-09, C-13), porque a decisão segue aberta; se o dono mantiver a alternativa (a), ela entra
    numa onda própria, com o Glossário em Cadastros Base › Gerais (pendência 6).
 8. **Especialista e financeiro (Q-06, Q-27):** Operação de entrada sugerida e casamento da bonificação, antes da F7.
+9. **Especialista fiscal — registradas em 07/12/2026 pela análise do protótipo; NÃO viram regra sem ele e ficaram
+   como estavam:** ICMS por destino (regra por UF com dois blocos, dentro × fora do estado, e os campos de diferimento
+   e de redução de base); produtor pessoa física × jurídica no emissor (PIS/COFINS, Funrural, reforma); Funrural e
+   Senar na NF-e de venda e na Operação; reforma tributária (IBS e CBS na Operação, selo "Ainda não obrigatório",
+   Q-07, PF5-14); pacote de Operações (5915 e 5910, energia com CFOP próprio, fim específico de exportação, grão em
+   armazém geral, nota complementar Q-14, GTA na Q-34, nota de entrada própria na compra de pessoa física); limite e
+   destino das mensagens da nota (PF5-22, PF5-27); inscrição estadual por UF (PF4-7); prazos de manifestação e
+   cancelamento (PF7-21); destinatário contribuinte × não contribuinte (Q-03).
+10. **Dono — itens da análise só registrados em 07/12/2026, sem implementar:** Central de configurações (item 2, D-14);
+    consumo da própria produção sem NF-e e barter na fase 2 (item 7, D-17, Q-13); tipos 11 e 25 só com a atividade
+    "revende" (item 13, PT-8); "Natureza de Operação" nos repasses, numa UT só de vocabulário junto com o porte (item
+    17, PF6-11, PF6-8); D-08 opcional, D-01 cortada nesta fase e Q-29 antes do porte (item 20).
 
 ## Registro de edições
 
@@ -552,3 +590,4 @@ número; `*` = só o que falta.
 | 04/12/2026 | (commit do termo fornecedor) | Onda F8: "revenda" vira "fornecedor" no resumo da entrega futura e no mock (decisão do dono; ver `entrega-futura.md`) |
 | 04/12/2026 | (commit da DFe sem CT-e e com emissor) | Onda F7a: o CT-e sai da DFe Recebidas e a lista ganha o filtro por emissor (decisões do dono; ver `documentos-recebidos.md`) |
 | 04/12/2026 | (commit das presunções) | Decisões do dono sobre as 23 presunções do protótipo e o tipo de produto fiscal pelo Grupo de produto: premissas D-03 (exceção fora da nota até o especialista) e D-17/Q-13 (25 tipos, com o tipo 24) atualizadas; detalhe em cada doc da funcionalidade (`produtos.md`, `operacoes-e-tipos-de-operacao.md`, `nota-de-entrada-por-conferencia.md`, `nfe-emissao.md`, `regras-fiscais.md`, `documentos-recebidos.md`, `entrega-futura.md`, `devolucao-a-partir-do-documento.md`, `perfis-de-acesso.md`, `avisos.md`, `parametrizacoes-de-compra.md`) |
+| 07/12/2026 | (a commitar) | Melhorias da análise do protótipo fiscal aplicadas (decisão do dono): padrão de ficha em oito fichas, listas e vazios guiados, consistência do kit e as decisões aceitas pela recomendação (itens 1, 4, 5, 6, 8, 9, 10, 12, 14, 15, 16, 18 e 19); pendências 3, 4 e 6 atualizadas; pendências novas 9 (especialista fiscal) e 10 (itens 2, 7, 13, 17 e 20, só registrados) |

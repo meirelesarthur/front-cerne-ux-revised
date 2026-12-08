@@ -26,7 +26,7 @@ import { messageTokens, NOTE_MESSAGE_TEXT_MAX, NOTE_MESSAGE_VARIABLES, type Note
 
 import type { NoteMessageEditable, NoteMessageOptions, NoteMessageTemplate } from '@/pages/Fiscal/prototype/noteMessageService';
 
-import type { NoteMessageFormErrors } from './noteMessageFormCheck';
+import { BLANK_TEMPLATE, type NoteMessageFormErrors } from './noteMessageFormCheck';
 import { VariableText } from './noteMessageView';
 
 type Option = { value: string; label: string };
@@ -40,11 +40,15 @@ export interface NoteMessageEditFieldsProps {
   creating?: {
     templates: NoteMessageTemplate[];
     templateUuid: string | null;
-    onTemplate: (template: NoteMessageTemplate | null) => void;
+    /** `blank` = a pessoa escolheu "Em branco" (07/12/2026). */
+    onTemplate: (template: NoteMessageTemplate | null, blank?: boolean) => void;
   };
+  /** Só a parte de uma aba da ficha (07/12/2026): o texto e onde vale, ou as Operações ligadas; sem ela, tudo. */
+  part?: 'data' | 'operations';
 }
 
-export function NoteMessageEditFields({ draft, onChange, errors, options, creating }: NoteMessageEditFieldsProps) {
+export function NoteMessageEditFields({ draft, onChange, errors, options, creating, part }: NoteMessageEditFieldsProps) {
+  const showData = !part || part === 'data';
   const { languageGB } = useLanguage();
   const text = languageGB.noteMessages;
   const S = text.detail.sections;
@@ -59,7 +63,10 @@ export function NoteMessageEditFields({ draft, onChange, errors, options, creati
   const operationOptions: Option[] = (options?.operations ?? [])
     .filter((o) => o.is_enabled || draft.operation_uuids.includes(o.uuid))
     .map((o) => ({ value: o.uuid, label: o.is_enabled ? o.name : `${o.name} (${text.detail.operationStatus.inactive})` }));
-  const templateOptions: Option[] = (creating?.templates ?? []).map((t) => ({ value: t.uuid, label: t.title }));
+  const templateOptions: Option[] = [
+    { value: BLANK_TEMPLATE, label: text.templates.blank },
+    ...(creating?.templates ?? []).map((t) => ({ value: t.uuid, label: t.title })),
+  ];
   const chosenTemplate = creating?.templates.find((t) => t.uuid === creating.templateUuid) ?? null;
 
   function insertVariable(name: string) {
@@ -80,7 +87,7 @@ export function NoteMessageEditFields({ draft, onChange, errors, options, creati
 
   return (
     <Stack gap={6}>
-      {creating && (
+      {creating && showData && (
         <FormSection title={S.template} hint={H.template}>
           <Stack gap={2}>
             <Select
@@ -89,7 +96,10 @@ export function NoteMessageEditFields({ draft, onChange, errors, options, creati
               placeholder={text.detail.selectPlaceholder}
               options={templateOptions}
               value={templateOptions.find((o) => o.value === creating.templateUuid) ?? null}
-              onChange={(o) => creating.onTemplate(creating.templates.find((t) => t.uuid === (o as Option | null)?.value) ?? null)}
+              onChange={(o) => {
+                const value = (o as Option | null)?.value;
+                creating.onTemplate(creating.templates.find((t) => t.uuid === value) ?? null, value === BLANK_TEMPLATE);
+              }}
               error={errors.template}
               isRequired
               noClearable
@@ -103,11 +113,14 @@ export function NoteMessageEditFields({ draft, onChange, errors, options, creati
         </FormSection>
       )}
 
+      {showData && (
       <FormSection title={S.general} columns={2}>
         <Input name="title" label={F.title} value={draft.title} onChange={(e) => onChange({ title: e.target.value })} error={errors.title} isRequired />
         <ToggleRow label={F.status} checked={draft.is_enabled} onChange={(checked) => onChange({ is_enabled: checked })} />
       </FormSection>
+      )}
 
+      {showData && (
       <FormSection title={S.text}>
         <Stack gap={3}>
           <Textarea
@@ -137,7 +150,9 @@ export function NoteMessageEditFields({ draft, onChange, errors, options, creati
           )}
         </Stack>
       </FormSection>
+      )}
 
+      {showData && (
       <FormSection title={S.where} columns={2}>
         <Select
           name="uf"
@@ -206,7 +221,9 @@ export function NoteMessageEditFields({ draft, onChange, errors, options, creati
           )}
         </Stack>
       </FormSection>
+      )}
 
+      {(!part || part === 'operations') && (
       <FormSection title={S.operations} hint={H.operations}>
         <Select
           name="operation_uuids"
@@ -218,6 +235,7 @@ export function NoteMessageEditFields({ draft, onChange, errors, options, creati
           onChange={(selected) => onChange({ operation_uuids: ((selected as Option[] | null) ?? []).map((o) => o.value) })}
         />
       </FormSection>
+      )}
     </Stack>
   );
 }

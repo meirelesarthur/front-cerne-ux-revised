@@ -29,6 +29,9 @@ export interface ModuleFiscalIssuers {
     emptyDescription: string;
     emptyFilteredTitle: string;
     emptyFilteredDescription: string;
+    /** Estado vazio guiado (07/12/2026): a próxima ação e o motivo para quem não pode criar. */
+    emptyAction: string;
+    emptyNoPermission: string;
   };
   environment: { producao: string; homologacao: string };
   regime: { simples: string; normal: string };
@@ -46,7 +49,8 @@ export interface ModuleFiscalIssuers {
     expiredOn: string;
   };
   detail: {
-    tabs: { data: string; history: string };
+    /** Abas da ficha (07/12/2026): Dados · Ambiente e numeração · Inscrições e fazendas · Padrões · Histórico. */
+    tabs: { data: string; numbering: string; registrations: string; defaults: string; history: string };
     sections: {
       general: string;
       environment: string;

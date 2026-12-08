@@ -18,6 +18,17 @@ Relacionados: [emissores.md](emissores.md) ("Novo" e estado vazio abrindo o assi
 **Protótipo, onda F9 (03/12/2026).** Sem a flag, as duas rotas não existem, o "Novo" de Emissores abre o cadastro de
 produção e o fluxo "Implantação fiscal" não aparece nos Primeiros passos.
 
+**Decisões do dono de 07/12/2026 ("aplicar todas as melhorias avaliadas"; análise do protótipo, itens 12 e 18):**
+
+- **Fazenda no passo do emissor:** quem vai emitir nota escolhe a fazenda junto da inscrição estadual (no produtor a
+  inscrição é da propriedade; emissor sem fazenda gera nota com a inscrição errada). A fazenda é obrigatória para quem
+  emite; a tela e o simulador recusam com "Escolha a fazenda da inscrição estadual."; o emissor gravado nasce com a
+  fazenda vinculada. Quem responde "Não vou emitir nota agora" não é cobrado.
+- **Cartão "Configuração fiscal incompleta" no Início:** aparece para quem consulta emissores (`issue_view`) enquanto
+  falta item que se aplica no checklist, com "Falta 1 item…" ou "Faltam N itens para emitir nota fiscal com
+  segurança." e "Ver o que falta", que abre o checklist. Some quando o checklist fecha e para quem não emite nota. O
+  Início não conta como Dashboards (decisão do dono); a Home só recebe o componente, atrás de `FISCAL_PROTOTYPE`.
+
 **Por onde se entra** (sem item de menu, D-14; PF9-4)
 
 - Emissores NFe: "Novo" (só com `issue_create`) e o estado vazio da lista abrem o assistente com um emissor novo
@@ -39,9 +50,10 @@ produção e o fluxo "Implantação fiscal" não aparece nos Primeiros passos.
 - O progresso é guardado a cada passo, por emissor: sair e voltar retoma o passo em que parou, com os dados (regra 4;
   aceite 2). Abaixo dos passos: "Começada por {nome} em {data}" e "Última alteração por {nome} em {data}".
 - **Passo 1 — Quem emite as notas:** "Vai emitir nota fiscal pelo Cerne?" (dois cartões), nome ou razão social, nome
-  fantasia, CPF ou CNPJ com dígito, regime, UF, município e inscrição estadual. Quem emite precisa de regime, UF e
-  inscrição (T-02). O primeiro emissor do contratante novo vem preenchido com o titular, menos a inscrição (PF9-15). O
-  emissor gravado nasce em homologação, sem fazenda vinculada (PF4-11; PF9-9).
+  fantasia, CPF ou CNPJ com dígito, regime, UF, município, fazenda (07/12/2026) e inscrição estadual. Quem emite
+  precisa de regime, UF, fazenda e inscrição (T-02). O primeiro emissor do contratante novo vem preenchido com o
+  titular, menos a fazenda e a inscrição (PF9-15). O emissor gravado nasce em homologação, ~~sem fazenda vinculada
+  (PF9-9)~~ com a fazenda escolhida vinculada (substituída em 07/12/2026; PF4-11).
 - **"Não vou emitir nota agora"** encerra a implantação daquele emissor no passo 1 (regra 3): a tela final diz que o
   Cerne continua capturando as notas recebidas, e o checklist põe os itens de emissão em "não se aplica" sozinho.
 - **Passo 2 — Certificado digital e série:** arquivo .pfx ou .p12 de até 5 MB, senha e "Verificar certificado". O
@@ -115,7 +127,8 @@ produção e o fluxo "Implantação fiscal" não aparece nos Primeiros passos.
 - Contador e Faturista veem o checklist sem "Resolver", sem "Não se aplica" e sem "Abrir o assistente" (PF9-11).
 - A situação lê sempre de novo ao abrir (muda em outras telas).
 
-**Fica de fora nesta onda:** o cartão "Configuração fiscal incompleta" no Início (PF9-5; regra 11); a Central de
+**Fica de fora nesta onda:** ~~o cartão "Configuração fiscal incompleta" no Início (PF9-5; regra 11)~~ (feito em
+07/12/2026); a Central de
 configurações (ESP-06, regra 11; D-14); certificado, homologação e SEFAZ reais; a chave geral de homologação (Q-12); a
 implantação dos outros módulos e a conversão de dados vindos de outro sistema; o acesso real do contador convidado.
 
@@ -127,11 +140,13 @@ implantação dos outros módulos e a conversão de dados vindos de outro sistem
 | PF9-2 | **Especialista fiscal** | O mapa atividades → Operações-modelo e mensagens-modelo é conteúdo de demonstração, como o resto do pacote (D-11, Q-02). Ex.: "Exporta" sugere a venda de soja; substituição tributária e importação o Cerne não emite | `operationPackageData.ts` (`ACTIVITY_PACKAGE`, `MESSAGE_TEMPLATE_LINKS`) |
 | PF9-3 | **Dono** | "Não se aplica" só para o papel Administrador (ESP-14, "Permissões"), sem permissão própria no catálogo; o Responsável fiscal resolve, mas não marca | `fiscalSetupChecklist.ts` (`notApplicableProblem`), `FiscalSetupChecklist.tsx`, `fiscalSetupDemo.ts` |
 | PF9-4 | **Dono (junto da D-14)** | Sem item de menu, sem Configurações › Implantação e sem abrir no primeiro acesso ao Fiscal; entra por Emissores, pelo checklist e pelos Primeiros passos | `router/index.tsx`, `EmissoresList.tsx`, `flows.ts` |
-| PF9-5 | **Dono** | O cartão "Configuração fiscal incompleta" no Início não foi feito: espera o dono dizer se o Início conta como Dashboards. A regra do checklist já serve ao cartão | `src/pages/Home` (não tocado), `fiscalSetupChecklist.ts` |
+| PF9-5 | Decidida em 07/12/2026 | ~~O cartão "Configuração fiscal incompleta" no Início não foi feito: espera o dono dizer se o Início conta como Dashboards.~~ Feito: o cartão usa a conta do checklist (`setupHomeCard`) e a peça `BlockNotice` | `FiscalSetupHomeCard.tsx`, `src/pages/Home/index.tsx` (só o acréscimo), `fiscalSetupChecklist.ts` |
+| PF9-17 | Revisável (07/12/2026) | O cartão do Início aparece para quem tem `issue_view` e conta os itens que se aplicam e ainda não foram feitos, obrigatórios e recomendados juntos | `FiscalSetupHomeCard.tsx`, `fiscalSetupChecklist.ts` (`setupHomeCard`) |
+| PF9-18 | **Dono** (07/12/2026) | A fazenda é obrigatória no passo do emissor para quem emite; contratante que ainda não cadastrou fazenda precisa cadastrar uma antes (o assistente não cria fazenda). Uma fazenda por emissor no assistente; as demais se vinculam na ficha do emissor | `IssuerStep.tsx`, `fiscalSetupChecklist.ts` (`setupIssuerErrors`), `fiscalSetupDemo.ts` |
 | PF9-6 | Revisável (backend) | O certificado é verificado pelo nome do arquivo: com "vencido" no nome, venceu há 12 dias; outro, válido por um ano. Senha obrigatória e nunca guardada; o arquivo não sai do navegador. Complementa a PF4-15 | `fiscalSetupDemo.ts` (`VALID_DAYS`, `EXPIRED_DAYS`), `CertificateStep.tsx` |
 | PF9-7 | **Financeiro** | A nota de teste é uma venda de 30.000 kg de soja em grãos para a Cerealista Horizonte Ltda, pela Operação de venda aceita no passo 4, sem título a receber (homologação não tem validade fiscal) | `nfeDemo.ts` (`demoEmitSetupTestInvoice`), `operationPackageData.ts` (`TEST_INVOICE_TEMPLATES`) |
 | PF9-8 | **Financeiro** | Categorias com linha do resultado e centros de custo recebendo lançamentos entram no checklist como recomendados, nunca obrigatórios | `fiscalSetupChecklist.ts` (`ITEM_DEFINITION`) |
-| PF9-9 | **Dono** | O emissor criado pelo assistente nasce sem fazenda vinculada e sem ser padrão de ninguém; isso se ajusta no detalhe do emissor | `issuersDemo.ts` (`demoSaveSetupIssuer`) |
+| PF9-9 | Decidida em 07/12/2026 | ~~O emissor criado pelo assistente nasce sem fazenda vinculada~~ Nasce com a fazenda do passo 1 vinculada; continua sem ser padrão de ninguém (isso se ajusta na ficha do emissor) | `issuersDemo.ts` (`demoSaveSetupIssuer`) |
 | PF9-10 | Revisável (infraestrutura) | Produtos, categorias e centros de custo de demonstração são os mesmos nos dois contratantes; o checklist da Nova Esperança conta os de Santa Rita | `productFiscalDemo.ts`, `managementStructureDemo.ts` |
 | PF9-11 | **Dono** | Quem não tem `issue_edit` (Contador, Faturista) vê o checklist sem ações e, no assistente, só o aviso com o atalho para o checklist | `FiscalSetupWizard.tsx`, `FiscalSetupChecklist.tsx` |
 | PF9-12 | **Dono** | "Novo" sempre começa outro emissor; a implantação parada no meio volta pelo aviso "Continuar" e pelo seletor; sem parâmetro, o assistente abre a última mexida | `FiscalSetupWizard.tsx`, `fiscalSetupDemo.ts` |
@@ -237,8 +252,12 @@ endereço do assistente abre o cadastro de produção); o tempo de 15 minutos da
 
 ## A fazer
 
-- [ ] **Dono:** decidir o cartão "Configuração fiscal incompleta" no Início (PF9-5) e o lugar da implantação no menu
-  (D-14; PF9-4).
+- [ ] **Dono:** decidir o lugar da implantação no menu (D-14; PF9-4). ~~O cartão "Configuração fiscal incompleta" no
+  Início (PF9-5)~~ decidido e feito em 07/12/2026.
+- [x] **Front (07/12/2026):** fazenda no passo do emissor; cartão "Configuração fiscal incompleta" no Início.
+- [ ] **Front (navegador):** com `implantacao@cerne-demo.test`, o passo 1 pede a fazenda ao escolher "Vou emitir" e
+  recusa sem ela; depois do passo 1, o Início mostra o cartão com o número de itens e "Ver o que falta" abre o
+  checklist; com o checklist completo, o cartão some.
 - [ ] **Produto:** medir a H-03 e o critério de 15 minutos da T-02 com administradores novos (roteiro U-01).
 - [ ] **Backend:** progresso da implantação por emissor (passo atual, quem começou e quem mexeu); leitura e validade do
   certificado real, sem guardar a senha; atividades do contratante e aceite do pacote (cria Operações e mensagens
@@ -252,7 +271,11 @@ endereço do assistente abre o cadastro de produção); o tempo de 15 minutos da
 - [ ] **Front (protótipo, não portar):** "Ver a nota" abre a nota numa aba nova, onde o simulador em memória não tem a
   nota de teste (na mesma aba ela abre certo). Limitação do simulador; com a API, a aba nova lê a nota normalmente.
 
-**Pendências de decisão:** PF9-3, PF9-4, PF9-5, PF9-9, PF9-11, PF9-12, PF9-14 e PF9-15 (dono); PF9-2 (especialista
+Testes (07/12/2026): `npx vitest run src/utils/fiscalDecisions0712.test.ts src/utils/fiscalSetupChecklist.test.ts
+src/mocks/dev-api/handlers/fiscalSetupDemo.test.ts` (regra do cartão e fazenda no passo do emissor).
+
+**Pendências de decisão:** PF9-3, PF9-4, PF9-11, PF9-12, PF9-14, PF9-15 e PF9-18 (dono; ~~PF9-5 e PF9-9~~ decididas em
+07/12/2026); Central de configurações (D-14, item 2 da análise: registrada, não implementada); PF9-2 (especialista
 fiscal); PF9-7 e PF9-8 (financeiro); as demais (PF9-1, PF9-6, PF9-10, PF9-13 e PF9-16) são revisáveis.
 
 ## Registro de edições
@@ -262,3 +285,4 @@ fiscal); PF9-7 e PF9-8 (financeiro); as demais (PF9-1, PF9-6, PF9-10, PF9-13 e P
 | 03/12/2026 | (commit da onda F9 fiscal) | Doc novo: assistente de implantação fiscal (sete passos, progresso por emissor, "não vou emitir", certificado vencido recusado, atividades → Operações sugeridas, contador, nota de teste rejeitada e autorizada, ativação da produção) e checklist da configuração (áreas, situação, consequência, "Resolver", "não se aplica"), entradas por Emissores, checklist e Primeiros passos, simulador do contratante novo e premissas PF9-1 a PF9-16 |
 | 03/12/2026 | (commit da rodada final fiscal) | Assistente em tela estreita: a linha das sete etapas não sobrepõe os rótulos (rola na horizontal; `StepIndicator` do kit); com o diálogo "Ativar produção" aberto, o balão do tutorial some até o diálogo fechar (`guided-tour.css`); painel dos Primeiros passos com rolagem por dentro em 768 px (`TourHelper.tsx`); passo do tutorial com o texto "Cadastros Base" (`flows.ts`); Faturista, Responsável fiscal, checklist em 100% e "Ver a nota" conferidos no navegador |
 | 07/12/2026 | — | Checklist em leitura fácil: resumo com "Faltam N itens" e barra; o que falta primeiro, numerado (obrigatórios antes), com o próximo passo destacado e uma ação principal por item; "Já feito" e "Não se aplica" recolhidos; texto de 16 px ou maior e escuro; motivo com "marcado por"; peças novas do kit em `SetupChecklist.tsx` e testes da tela e do kit |
+| 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: fazenda obrigatória no passo do emissor para quem emite (PF9-9 riscada; `setupIssuerErrors` com `farm_uuid`; o emissor nasce com a fazenda vinculada) e cartão "Configuração fiscal incompleta" no Início (PF9-5 decidida; `FiscalSetupHomeCard.tsx`, `setupHomeCard`); premissas PF9-17 e PF9-18 |

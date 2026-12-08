@@ -13,7 +13,7 @@ import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/o
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import type { TaxExceptionOptions, TaxExceptionStatus } from '@/pages/Fiscal/prototype/taxExceptionService';
 import { describeFiscalCode, type FiscalCodeEntry, fiscalCodeLabel } from '@/utils/fiscalCodeRules';
-import type { TaxExceptionScope } from '@/utils/taxExceptionScope';
+import { scopeGroups, type TaxExceptionScope } from '@/utils/taxExceptionScope';
 import { TAX_FIELDS, type TaxField, type TaxValues } from '@/utils/taxPrecedence';
 
 import type { ModuleTaxExceptions } from '@/@types/language/module-tax-exceptions';
@@ -42,6 +42,8 @@ export function validityText(validFrom: string, validUntil: string | null, today
 
 export interface ScopeTexts {
   products: string;
+  /** Grupos de produto (07/12/2026). */
+  productGroups: string;
   productTypes: string;
   operations: string;
   ufs: string;
@@ -54,11 +56,14 @@ export function scopeTexts(
   text: ModuleTaxExceptions,
   typeLabels: Record<FiscalProductType, string>
 ): ScopeTexts {
-  const noProductFilter = !scope.product_uuids.length && !scope.product_types.length;
+  const groups = scopeGroups(scope);
+  const noProductFilter = !scope.product_uuids.length && !scope.product_types.length && !groups.length;
   const productNames = scope.product_uuids.map((uuid) => options?.products.find((p) => p.uuid === uuid)?.name ?? uuid);
+  const groupNames = groups.map((uuid) => options?.product_groups?.find((g) => g.uuid === uuid)?.name ?? uuid);
   const operationNames = scope.operation_uuids.map((uuid) => options?.operations.find((o) => o.uuid === uuid)?.name ?? uuid);
   return {
     products: productNames.length ? productNames.join(', ') : noProductFilter ? text.summary.allProducts : text.detail.none,
+    productGroups: groupNames.length ? groupNames.join(', ') : noProductFilter ? text.summary.allProductGroups : text.detail.none,
     productTypes: scope.product_types.length
       ? scope.product_types.map((t) => typeLabels[t]).join(', ')
       : noProductFilter
@@ -80,7 +85,11 @@ export function scopeSummary(
   const productCount = scope.product_uuids.length;
   const products =
     productCount > 2 ? countLabel(productCount, text.summary.productsOne, text.summary.productsMany) : parts.products;
-  const productPart = scope.product_types.length && productCount ? `${products}, ${parts.productTypes}` : scope.product_types.length ? parts.productTypes : products;
+  // Produtos, grupos e tipos somam: mostra só os que foram escolhidos (nenhum = "Todos os produtos").
+  const chosen = [productCount ? products : null, scopeGroups(scope).length ? parts.productGroups : null, scope.product_types.length ? parts.productTypes : null].filter(
+    (part): part is string => !!part
+  );
+  const productPart = chosen.length ? chosen.join(', ') : products;
   const operationCount = scope.operation_uuids.length;
   const operations =
     operationCount > 1 ? countLabel(operationCount, text.summary.operationsOne, text.summary.operationsMany) : parts.operations;

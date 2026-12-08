@@ -6,7 +6,9 @@ import {
   closeDeliveryProblemText,
   deliveryItemBalance,
   type FutureDeliveryFacts,
+  futureDeliveryHarvestProblem,
   type FutureDeliveryProblemTexts,
+  harvestRequiredText,
   proposeFutureDelivery,
   shipmentCheck,
   shipmentProblemText,
@@ -27,6 +29,30 @@ const TEXTS: FutureDeliveryProblemTexts = {
   overBalance: { reason: '{quantity} {unit} de {product}; saldo {balance} na {delivery}.', nextStep: 'Confira.' },
   close: { notOpen: 'Não está aberta.', permission: 'Sem permissão.', reason: 'Informe o motivo.', reasonLength: 'Até {max}.' },
 };
+
+describe('futureDeliveryBalance — safra da entrega futura de insumo (07/12/2026)', () => {
+  const adubo = { product: 'Adubo NPK 04-14-08', product_type: 'insumo' };
+  const trator = { product: 'Trator 110 cv', product_type: 'imobilizado' };
+
+  it('insumo sem safra é barrado; com safra, passa', () => {
+    expect(futureDeliveryHarvestProblem([adubo], null)).toEqual([adubo]);
+    expect(futureDeliveryHarvestProblem([adubo], '   ')).toEqual([adubo]);
+    expect(futureDeliveryHarvestProblem([adubo], 'Safra 2026/2027')).toEqual([]);
+  });
+
+  it('os outros tipos seguem com a safra opcional; na nota mista, só o insumo pede', () => {
+    expect(futureDeliveryHarvestProblem([trator], null)).toEqual([]);
+    expect(futureDeliveryHarvestProblem([{ product: 'Sem tipo', product_type: null }], null)).toEqual([]);
+    expect(futureDeliveryHarvestProblem([trator, adubo], null)).toEqual([adubo]);
+  });
+
+  it('a frase leva o produto', () => {
+    expect(harvestRequiredText(['Adubo NPK 04-14-08'], { reason: 'Falta a safra de {product}.', nextStep: 'Escolha a safra.' })).toEqual({
+      reason: 'Falta a safra de Adubo NPK 04-14-08.',
+      nextStep: 'Escolha a safra.',
+    });
+  });
+});
 
 describe('futureDeliveryBalance — saldo e proposta', () => {
   it('saldo = comprado − recebido, nunca negativo', () => {

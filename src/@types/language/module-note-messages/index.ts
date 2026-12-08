@@ -63,6 +63,8 @@ export interface ModuleNoteMessages {
     title: string;
     description: string;
     standard: string;
+    /** "Em branco": criar sem partir de modelo (07/12/2026). */
+    blank: string;
     /** "Validado por {name} em {date}". */
     validatedBy: string;
     inUse: string;

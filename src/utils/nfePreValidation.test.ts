@@ -245,6 +245,26 @@ describe('nfePreValidation', () => {
     });
     expect(codes(wrong)).toEqual(['installment_due', 'installments_sum', 'apportionment']);
   });
+
+  it('rateio sem categoria financeira é aviso: não impede a emissão (decisão do dono, 07/12/2026)', () => {
+    const base = ready({});
+    const warned = nfePreValidation({
+      ...base,
+      financial: {
+        ...base.financial,
+        generates: true,
+        apportionment_problem: null,
+        apportionment_category_warning: 'Linha 1: escolha a categoria financeira.',
+      },
+    });
+    const warning = warned.find((i) => i.code === 'apportionment_category');
+    expect(warning).toMatchObject({
+      blocking: false,
+      group: 'financial',
+      target: { kind: 'field', field: 'apportionment' },
+    });
+    expect(warned.filter((i) => i.blocking && i.group === 'financial' && i.code !== 'installments_sum' && i.code !== 'installment_due')).toEqual([]);
+  });
 });
 
 describe('nfeIssueMessage', () => {

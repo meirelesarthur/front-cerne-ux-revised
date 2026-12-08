@@ -12,7 +12,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import { Tooltip } from '../TooLtip';
 import { Badge } from './Badge';
-import { completenessOf } from './fiscalKit';
+import { type CompletenessLevel, completenessOf } from './fiscalKit';
 
 export interface CompletenessIndicatorProps {
   /** O que falta (rótulos já traduzidos); vazio = pronto. */
@@ -24,10 +24,20 @@ export interface CompletenessIndicatorProps {
    * rótulo, a peça mostra o estado neutro no lugar de pronto ou incompleto.
    */
   notApplicableLabel?: string;
+  /**
+   * 07/12/2026: o que falta barra a nota (`blocking`, padrão: "Falta para emitir"; ex.: produto) ou é só indicado
+   * (`recommended`: "Recomendado"; ex.: Operação). A mesma peça, para a pessoa entender pelo rótulo o que bloqueia.
+   */
+  level?: CompletenessLevel;
+  /**
+   * Rótulo do que falta, com "{count}", quando o que se barra não é a emissão (ex.: a nota de entrada diz "Falta para
+   * lançar · {count}"). Padrão: o do nível ("Falta para emitir" ou "Recomendado").
+   */
+  missingLabel?: string;
   loading?: boolean;
 }
 
-export function CompletenessIndicator({ missing, readyLabel, notApplicableLabel, loading }: CompletenessIndicatorProps) {
+export function CompletenessIndicator({ missing, readyLabel, notApplicableLabel, level = 'blocking', missingLabel, loading }: CompletenessIndicatorProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.completeness;
 
@@ -37,12 +47,13 @@ export function CompletenessIndicator({ missing, readyLabel, notApplicableLabel,
   const { ready, count } = completenessOf(missing);
   if (ready) return <Badge label={readyLabel ?? text.ready} variant="success" />;
 
-  const label = count === 1 ? text.missingOne : text.missingMany.replace('{count}', String(count));
-  const tip = text.missingList.replace('{items}', missing.filter((m) => m.trim()).join(', '));
+  const recommended = level === 'recommended';
+  const label = (missingLabel ?? (recommended ? text.recommended : text.blocking)).replace('{count}', String(count));
+  const tip = (recommended ? text.recommendedList : text.missingList).replace('{items}', missing.filter((m) => m.trim()).join(', '));
   return (
     <Tooltip label={tip}>
       <Box as="span" display="inline-flex" tabIndex={0} aria-label={`${label}. ${tip}`} cursor="help" borderRadius="full" _focusVisible={{ outline: '2px solid', outlineColor: 'focusGlow' }}>
-        <Badge label={label} variant="warning" />
+        <Badge label={label} variant={recommended ? 'info' : 'warning'} />
       </Box>
     </Tooltip>
   );

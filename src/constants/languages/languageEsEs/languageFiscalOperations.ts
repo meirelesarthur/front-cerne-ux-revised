@@ -90,6 +90,7 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     },
     modelUpdated: 'Modelo actualizado',
     modelUpdatedHint: 'El Estándar Cerne publicó una versión nueva del modelo de este tipo.',
+    standardUpdated: 'Actualizado por el Estándar Cerne el {date}',
     create: {
       title: 'Nuevo tipo de operación',
       fromModel: 'A partir de un modelo',

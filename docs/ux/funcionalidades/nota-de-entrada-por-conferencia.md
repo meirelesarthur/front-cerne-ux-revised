@@ -24,11 +24,39 @@ PR-1 a PR-10), [rateio-unico.md](rateio-unico.md) (C-18), [produtos.md](produtos
 "Vincular nota" da Ordem abre o diálogo da leva 2. Com a flag, a nota que chega pelo fluxo de DF-e de produção (com o
 XML já lido) continua na nota de produção (PF7-8).
 
+**Ficha em abas (decisão do dono, 07/12/2026)**
+
+- A nota segue o padrão de ficha do Produto: cabeçalho e abas. ~~Página única, com as abas "Conferência" e
+  "Histórico" e tudo numa rolagem só~~ (Substituída em 07/12/2026).
+- **Cabeçalho:** número e série, fornecedor (título), situação do lançamento, emissor e fazenda de destino,
+  Operação (uma, ou "Várias Operações"), origem do documento (XML ou Digitada, com o motivo na dica), emissão, total,
+  pendências (o que falta para confirmar, ou "Pronta para lançar"; na nota lançada, "Conferida") e a última alteração.
+  As ações ficam no cabeçalho: Voltar, Devolver, Salvar rascunho e Confirmar entrada (~~rodapé~~, substituído).
+- **Abas:** Conferência por item (abre primeiro: ordem, entrega futura e itens) · Pagamento (resumo e parcelas) ·
+  Rateio · Dados da nota (documento e impostos, em leitura) · Histórico.
+- **Aba sem conteúdo não aparece:** nota sem valor a pagar (ex.: só simples remessa ou bonificação) não tem Pagamento;
+  sem item que entra no custo agora não tem Rateio; sem registro não tem Histórico.
+- **Contador de erros por aba:** depois de tentar confirmar, cada aba mostra quantos impedimentos tem (parcelas em
+  Pagamento; rateio em Rateio; os demais na Conferência; impedimento com contagem, como "3 itens sem produto", conta 3).
+  Confirmar com impedimento abre a primeira aba com erro. O aviso com o motivo e o próximo passo fica acima do
+  conteúdo de qualquer aba.
+
+**Nota sem XML (decisão do dono, 07/12/2026)**
+
+- O XML continua o caminho principal. "Nota sem XML" é o caminho secundário (botão discreto ao lado de "Enviar XML",
+  na lista de documentos a lançar e em DFe Recebidas): a pessoa digita fornecedor, emissor que recebeu, número, série,
+  emissão e os itens (descrição, unidade, quantidade e preço) e diz o **motivo, obrigatório**: nota de talão ou avulsa
+  de produtor, nota de animais com GTA, fornecedor não emite NF-e, ou outro (com texto de 10 a 255 caracteres).
+- O documento criado entra na fila a lançar com a origem "Digitada" e abre na mesma ficha, pela mesma conferência. Não
+  tem XML para baixar nem manifestação; a mesma nota do mesmo fornecedor não entra duas vezes. O motivo fica no
+  cabeçalho (dica da origem) e no histórico.
+
 **Abrir**
 
 - A nota abre a partir do documento recebido ("Lançar" em DFe Recebidas) ou do "Vincular nota" da Ordem. Sem
-  documento, a tela lista os documentos a lançar (só os do fornecedor da ordem, quando vem da Ordem), com "Conferir" e
-  "Enviar XML"; a nota não é digitada à mão (PF7-7).
+  documento, a tela lista os documentos a lançar (só os do fornecedor da ordem, quando vem da Ordem), com "Conferir",
+  "Enviar XML" e "Nota sem XML". ~~A nota não é digitada à mão (PF7-7)~~ (Substituída em 07/12/2026: ver "Nota sem
+  XML" acima).
 - Fornecedor, número, série, chave, emissão, fazenda, valor, itens e impostos vêm do documento e ficam em leitura;
   nada do XML é redigitado (regra 1; aceite 1). Os campos que a pessoa preenche são só os do item (produto, Operação e
   armazém), as parcelas e o rateio.
@@ -79,7 +107,7 @@ XML já lido) continua na nota de produção (PF7-8).
   04/12/2026 (presunção 23): seguir o Cerne, API-13).
 - ~~"Cadastrar produto" (com `products_create`) abre o cadastro a partir do XML (`CreateProductFromXmlModal`); o
   produto novo entra no item.~~ Substituída em 07/12/2026 (pedido do dono: cadastro sem etapas, ver `produtos.md`):
-  "Cadastrar produto" (com `products_create`) abre a ficha do produto com cabeçalho fixo e abas num modal
+  "Cadastrar produto" (com `products_create`) abre a ficha do produto com cabeçalho e abas num modal
   (`ProductRecordModal`), com a etapa Fiscal dentro, sugerindo do item a descrição, a unidade, o NCM e o vínculo com
   o fornecedor e o código dele; salvo, o produto novo entra no item, sem abrir o painel de completar depois.
   "Completar produto" (com `products_edit`), no produto que já existe sem tipo fiscal, abre a etapa Fiscal no painel
@@ -180,7 +208,9 @@ Saída) em [custo-no-consumo.md](custo-no-consumo.md).
 | Código | Quem decide | Premissa | Onde mexe se mudar |
 |---|---|---|---|
 | PF7-1 | **Dono** | Decidida em 04/12/2026 (presunção 11): aceitar quantidade acima do saldo não passa pela alçada ~~(só o preço passa, PR-6)~~ (desde a presunção 9, nada passa): a linha da ordem fecha e o excedente entra no destino sem baixar mais saldo | `purchaseOrderReceiving.ts` (`conferEntryInvoice`), `purchaseOrdersDemo.ts` (`demoLinkEntryInvoice`) |
-| PF7-7 | **Dono** | `/administrativo/doc-fiscal/novo` sem documento mostra os documentos a lançar e "Enviar XML"; a digitação da nota à mão sai desta tela | `EntryInvoicePage.tsx` (`EntryDocumentPicker`) |
+| ~~PF7-7~~ | **Dono** | ~~`/administrativo/doc-fiscal/novo` sem documento mostra os documentos a lançar e "Enviar XML"; a digitação da nota à mão sai desta tela~~ Substituída em 07/12/2026 (decisão do dono): a nota sem XML existe como caminho secundário, com motivo obrigatório | `EntryInvoicePage.tsx` (`EntryDocumentPicker`), `ReceivedDocumentsDialogs.tsx` (`ManualEntryDialog`), `manualEntryRules.ts` |
+| PF7-33 | **Dono** | Nota sem XML (07/12/2026): entra como NF-e sem chave, com número só de dígitos e série opcional; o motivo "Outro" pede texto de 10 a 255 caracteres; a fazenda é a do emissor que recebeu; os itens nascem sem NCM, CFOP e impostos (a pessoa escolhe o produto e a Operação na conferência) | `manualEntryRules.ts`, `receivedDocumentsDemo.ts` (`POST /manual`) |
+| PF7-34 | **Dono** | Ficha em abas (07/12/2026): os impostos do documento saem do bloco recolhível e ficam na aba "Dados da nota"; o rótulo das pendências usa a peça de completude do kit com o texto da tela, "Falta para lançar · N" (`missingLabel`, feito em 07/12/2026) | `EntryInvoicePage.tsx` |
 | PF7-8 | **Dono** | A nota que chega pelo fluxo de DF-e de produção, com o XML já lido (`dfeXmlDraft`), segue na nota de produção | `EntryInvoicePage.tsx` (`hasHandoff`) |
 | PF7-3 | **Dono e financeiro** | O rateio da nota cobre os itens de despesa e os de patrimônio; os de estoque ficam à parte, com o valor, e as duas partes somam o valor a pagar | `invoiceItemDestination.ts` (`destinationInApportionment`), `EntryPaymentSection.tsx` |
 | PF7-2 | **Especialista fiscal** | ~~Item recusado não entra no destino, no valor nem no saldo, e a nota é lançada com os aceitos.~~ Substituída em 04/12/2026 (decisão do dono, presunção 10): "Recusar o item" sai da conferência até o especialista decidir; a devolução acontece depois de lançada a nota. Continua aberto, com o especialista, o tratamento fiscal da recusa parcial (devolução ou recusa no recebimento) | `conferEntryInvoice` (`EntryDecision`), `entryInvoiceCheck.ts` |
@@ -202,6 +232,16 @@ Saída) em [custo-no-consumo.md](custo-no-consumo.md).
 | PF7-30 | **Especialista fiscal e financeiro** | Fornecedor do documento fora do cadastro: o título leva o nome e o CNPJ/CPF do documento | `receivedDocumentsDemo.ts` (`payableDraftOf`) |
 
 ## O que mudou
+
+**Ficha em abas e nota sem XML (07/12/2026):** a conferência (`src/pages/Invoices/prototype/EntryInvoicePage.tsx`)
+passou a compor `RecordHeader` + `RecordTabList` do kit (os mesmos do Produto), com `StatusTag`,
+`CompletenessIndicator` e `LastChange` no cabeçalho; `EntryPaymentSection.tsx` ganhou `part` para servir às abas
+Pagamento e Rateio. A nota sem XML é o `ManualEntryDialog`
+(`src/pages/Fiscal/Dfe/prototype/ReceivedDocumentsDialogs.tsx`: `CustomDialog`, `Select`, `Input`, `NumberInput`,
+`MoneyInput` e `RepeaterList`), com a regra pura `src/pages/Fiscal/prototype/manualEntryRules.ts` (a mesma do
+simulador, `POST /prototype/received-documents/manual` em `receivedDocumentsDemo.ts`; lá também mora a aba de cada
+impedimento, `entryProblemTab`). Textos em `receivedDocuments.manual`, `entry.tabs` e `entry.header` (3 idiomas e
+tipo); os rótulos comuns do cabeçalho vêm de `fiscalKit.record`.
 
 **Onde fica:** Administrativo › Estoque › Doc. Fiscal / Entrada — `/administrativo/doc-fiscal/novo` (sem documento: os
 documentos a lançar), `?documento=<uuid>` (a conferência) e `?ordem=<uuid>` (vindo da Ordem). A lista
@@ -329,6 +369,21 @@ novo no menu.
 `contador@cerne-demo.test` (qualquer senha). O simulador volta ao começo quando a página é recarregada: navegue pelo
 menu, sem recarregar, para ver o efeito na Ordem.
 
+**Ficha em abas e nota sem XML (07/12/2026):**
+
+- DFe Recebidas › 5612 › Lançar: o cabeçalho traz o resumo (NF-e 5612 · Série 1, Posto Estrada Real, "A lançar",
+  emissor e fazenda, Operação, origem "XML", emissão, total, pendências e última alteração) e a ficha abre em
+  "Conferência por item"; as abas Pagamento, Rateio, Dados da nota e Histórico têm conteúdo.
+- Na 30118 (ureia), mude uma parcela para não fechar o valor e clique em "Confirmar entrada": a aba Pagamento mostra
+  o contador de erros e a ficha vai para a primeira aba com erro.
+- Numa remessa (8875), a nota não gera valor a pagar: as abas Pagamento e Rateio não aparecem.
+- Doc. Fiscal / Entrada › "Nota sem XML": sem motivo, "Escolha o motivo da nota sem XML."; com motivo "Nota de animais
+  com GTA", fornecedor, emissor, número 418 e um item, "Criar e conferir" abre a ficha com a origem "Digitada" (o
+  motivo na dica) e o histórico "Nota digitada, sem XML: …". Na lista, o documento tem a etiqueta "Digitada", sem
+  "Baixar XML" nem "Manifestar".
+- Testes: `npx vitest run src/pages/Fiscal/prototype/manualEntryRules.test.ts
+  src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts`.
+
 1. DFe Recebidas › 5612 › Lançar: a 0031 vem "Sugerida"; diesel e óleo com o produto e a Operação "Do fornecedor"; o
    óleo com Produto, Operação e Armazém na mesma linha, o Armazém vazio e o destino embaixo do campo; confirmar sem
    armazém rola até "Falta o armazém"; escolher o almoxarifado da oficina; o diesel "Entra no custo agora". Confirmar
@@ -424,14 +479,27 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
   "recusada", `syncWithOrder` e o estado `awaiting_approval` em `receivedDocumentsDemo.ts`, e o "Recusado" da C-12 se o
   especialista fiscal não trouxer a recusa de volta.
 - [ ] **Especialista fiscal:** PF7-2 (se "Recusar o item" volta e com que efeito), PF7-9 e PF7-10 (Q-06, Q-27).
+- [x] **Front (07/12/2026):** ficha em abas com cabeçalho e contador de erros; nota sem XML com motivo.
+- [x] **Front (kit, 07/12/2026):** rótulo "Falta para lançar · N" na peça de completude (`missingLabel`; PF7-34).
+- [x] **Front (07/12/2026):** entrega futura de insumo pede a safra ao confirmar a entrada (campo "Safra" obrigatório,
+  erro no campo e aviso; o simulador recusa com a mesma frase; ver [entrega-futura.md](entrega-futura.md)).
+- [ ] **Front:** teste de tela da ficha em abas (abas escondidas, contador de erros, primeira aba com erro).
+- [ ] **Backend:** nota sem XML (documento digitado com motivo, sem chave; recusa da nota repetida; origem e motivo
+  no histórico); modelo do documento em papel (talão, avulsa) a definir com o especialista fiscal.
 
 **Pendências de decisão:**
+
+- **Especialista fiscal [ESP]** (não viram regra sem a resposta): prazos de manifestação e de cancelamento mostrados
+  na lista (PF7-21); nota de entrada própria, emitida pela fazenda, na compra de pessoa física sem nota (gado, grão);
+  GTA no grupo agropecuário da NF-e e na nota de animais (Q-34 ampliada); energia elétrica com CFOP próprio de produtor
+  rural (1.256/2.256) no lugar do 1949; PF7-2/Q-31 ("Recusar o item"); PF7-9/Q-06 (Operação de entrada editável);
+  PF7-10/Q-27 (bonificação fora do valor).
 
 - **Produto:** tabela de apelidos (alias) de produto, para a descrição do XML achar o produto além da semelhança de
   90%: alias por fornecedor (como a memória do fornecedor) ou geral? (proposta, 04/12/2026, junto da presunção 23).
 - **Produto:** item sem linha na ordem ou com linha sem saldo, sem "Recusar o item", só tem "Pedir ajuste" (PF7-4):
   passa a poder ser aceito?
-- PF7-7, PF7-8, PF7-24 e PF7-28 (dono); PF7-3 (dono e financeiro); PF7-25 (financeiro); PF7-2 e PF7-9 (especialista
+- PF7-8, PF7-24, PF7-28, PF7-33 e PF7-34 (dono; PF7-7 decidida em 07/12/2026); PF7-3 (dono e financeiro); PF7-25 (financeiro); PF7-2 e PF7-9 (especialista
   fiscal); PF7-10 e PF7-30 (especialista fiscal e financeiro); as demais (PF7-4, PF7-6 e PF7-12 a PF7-15) são
   revisáveis. Decididas em 04/12/2026: PF7-1 (presunção 11), PF7-5 (presunção 23), PF7-11 (presunção 18) e PF7-16
   (presunção 20).
@@ -448,3 +516,4 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
 | 04/12/2026 | (commit das presunções) | Decisões do dono sobre as presunções 9, 10, 11, 18, 20 e 23: a nota de entrada nunca vai à alçada (sem tolerância de 2%; "Aceitar" registra a diferença de preço); "Recusar o item" sai até o especialista fiscal decidir; quantidade acima do saldo fica como está; parcela sem ordem e sem duplicata em branco; armazém vazio e Produto, Operação e Armazém na mesma linha com o destino embaixo (`FieldNote`, nova no kit); descrição com 90% ou mais preenche o produto, sem "Parece / Usar"; PF7-1, PF7-2, PF7-5, PF7-11, PF7-16 e PF7-24 atualizadas; proposta da tabela de apelidos nas pendências |
 | 04/12/2026 | (commit das presunções) | Frente fiscal, presunções 13 e 16 (edição mínima): o histórico não tem mais "ignorado e de volta" (sem "Ignorar", ver `documentos-recebidos.md`); a nota de entrega futura ganhou o campo "Safra" na seção "Entrega futura" (ver `entrega-futura.md`) |
 | 07/12/2026 | (branch `produto-abas`) | "Cadastrar produto" abre a ficha do produto com abas num modal (`ProductRecordModal`, ver `produtos.md`), com a etapa Fiscal dentro e sugestões do item (descrição, unidade, NCM, fornecedor e código); sai o `CreateProductFromXmlModal` + painel de completar no produto novo; passo 7 de "Como validar" ajustado |
+| 07/12/2026 | (a commitar) | Decisões do dono ("aplicar todas as melhorias avaliadas"): ficha em abas com cabeçalho (`RecordHeader` + `RecordTabList`; Conferência por item primeiro, Pagamento, Rateio, Dados da nota, Histórico; aba sem conteúdo escondida; contador de erros por aba) e nota sem XML como caminho secundário com motivo obrigatório (PF7-7 substituída; PF7-33 e PF7-34 novas); pendências do especialista fiscal listadas |

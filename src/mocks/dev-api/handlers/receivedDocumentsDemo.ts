@@ -53,7 +53,9 @@
 //   GET  /filters · POST /filters · DELETE /filters/:uuid   filtros salvos da pessoa (cabeçalho X-Prototype-User)
 //   POST /manifest        manifestação em lote (até 20; só NF-e; justificativa em desconhecimento e não realizada)
 //   POST /upload          XML enviado na tela (NF-e ou NFS-e; CT-e é recusado com o caminho da Manifestar CTe)
-//   GET  /options         Operações de entrada, produtos e armazéns da nota de entrada
+//   POST /manual          nota sem XML (07/12/2026; substitui a PF7-7): dados digitados e motivo obrigatório; entra na
+//                         fila com a origem "digitada", sem XML para baixar e sem manifestação
+//   GET  /options         Operações de entrada, produtos e armazéns da nota de entrada (e fornecedores e unidades)
 //   GET  /:uuid · GET /:uuid/xml   (sem "ignorar" nem "voltar para a fila" desde 04/12/2026, presunção 13)
 //   POST /:uuid/shares    rateio dos padrões para os itens sem linha de ordem
 //   POST /:uuid/draft     rascunho · POST /:uuid/confirm   confirma a entrada (confere de novo; recusa com a frase)
@@ -79,6 +81,14 @@ import {
   withOrder,
 } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
 import type { PendingShipment } from '@/pages/Fiscal/prototype/futureDeliveryService';
+import {
+  type EntrySource,
+  MANUAL_ENTRY_REASONS,
+  type ManualEntryInput,
+  manualEntryProblems,
+  manualEntryProblemText,
+  type ManualEntryReason,
+} from '@/pages/Fiscal/prototype/manualEntryRules';
 import {
   isPendingLaunch,
   type LaunchState,
@@ -132,6 +142,7 @@ import {
 } from './fiscalOperationsDemo';
 import {
   demoFutureDeliveriesOf,
+  demoFutureDeliveryHarvestRefusal,
   demoOpenFutureDelivery,
   demoReceiveShipment,
   FUTURE_DELIVERY_TEXTS,
@@ -275,8 +286,16 @@ function entryOptions(): EntryOptions {
     warehouses: WAREHOUSES,
     // Presunção 16 (04/12/2026): a safra da entrega futura é escolhida, entre as mesmas da NF-e.
     harvests: demoHarvests(),
+    // 07/12/2026: fornecedores e unidades da nota sem XML.
+    suppliers: demoEntryProviders()
+      .map((provider) => ({ uuid: provider.uuid, name: provider.name, document: provider.document }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    units: MANUAL_UNITS,
   };
 }
+
+/** Unidades da nota sem XML (as dos documentos da semente, mais cabeça e arroba para a nota de animais). */
+const MANUAL_UNITS = ['UN', 'KG', 't', 'L', 'SC', 'CB', '@', 'SV'];
 
 const productUuidByName = (name: string) => demoPurchaseProducts().find((product) => product.name === name)?.uuid ?? `line:${name}`;
 
@@ -359,6 +378,10 @@ interface DemoReceivedDocument {
    * daqui em `payablesDemo.ts` quando a nota fica lançada ou vinculada (na alçada, só depois de aprovada).
    */
   payable: { value: number; stock: number; installments: EntryInstallment[]; apportionment: EntryApportionmentRow[] } | null;
+  /** 07/12/2026: nota sem XML (digitada), com o motivo. Ausente = veio do XML. */
+  source?: EntrySource;
+  manual_reason?: ManualEntryReason | null;
+  manual_reason_text?: string | null;
 }
 
 /** Chave de acesso de 44 dígitos com o dígito verificador (módulo 11), como a da SEFAZ. */
@@ -907,7 +930,14 @@ function baseDetail(doc: DemoReceivedDocument): Omit<EntryDocumentDetail, 'launc
       manifest: doc.manifest,
       items: doc.items.map((item) => ({ ...item, taxes: { ...item.taxes } })),
       duplicates: doc.duplicates.map((row) => ({ ...row })),
+      // 07/12/2026: o emissor que recebeu e a origem do documento (XML ou digitado, com o motivo) vão no cabeçalho.
+      issuer: doc.issuer ? { ...doc.issuer } : null,
+      source: doc.source ?? 'xml',
+      manual_reason: doc.manual_reason ?? null,
+      manual_reason_text: doc.manual_reason_text ?? null,
     },
+    updated_at: doc.history[doc.history.length - 1]?.at ?? null,
+    updated_by: doc.history[doc.history.length - 1]?.by || null,
     launch_record: doc.launch_record,
     band_rejected_at: doc.band_rejected_at,
     memory: memoryHits,
@@ -1022,6 +1052,7 @@ function rowOf(doc: DemoReceivedDocument, options: EntryOptions): ReceivedDocume
     launch: detail.launch,
     order,
     returnable: detail.returnable ?? false,
+    source: doc.source ?? 'xml',
   };
 }
 
@@ -1426,6 +1457,23 @@ function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, 
   });
   if (check.problems.length > 0) return refuse(entryProblemText(check.problems[0], PROBLEM_TEXTS).reason);
 
+  // 07/12/2026 (decisão do dono): entrega futura de INSUMO sem safra não confirma (vai a custo de safra); a mesma
+  // frase da tela. Sem ordem continua permitido.
+  const harvestRefused =
+    check.future_items.length > 0
+      ? demoFutureDeliveryHarvestRefusal({
+          harvest: input.harvest ?? null,
+          items: check.future_items.map((item) => ({
+            key: item.key,
+            product: item.draft.product?.name ?? item.doc.description,
+            unit: item.doc.unit,
+            purchased: item.doc.quantity,
+            product_type: item.product?.product_type ?? null,
+          })),
+        })
+      : null;
+  if (harvestRefused) return refuse(harvestRefused);
+
   // Onda F8: a remessa grava a entrega futura em que baixou (a proposta vira a escolhida no registro).
   const draft: EntryDraft = {
     ...input,
@@ -1624,6 +1672,8 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
       const docs = uuids.map(findDocument);
       if (docs.some((doc) => !doc)) return notFound();
       if (docs.some((doc) => doc?.kind !== 'nfe')) return refuse(PT.manifest.errors.onlyNfe);
+      // 07/12/2026: a nota digitada (sem XML) não existe na SEFAZ para manifestar.
+      if (docs.some((doc) => doc?.source === 'manual')) return refuse(PT.manual.notXml);
       const by = authorOf(input);
       const at = nowIso();
       docs.forEach((doc) => {
@@ -1669,6 +1719,90 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
     },
   },
   {
+    // 07/12/2026 (decisão do dono; substitui a PF7-7): nota de entrada SEM XML, caminho secundário com motivo
+    // obrigatório. A mesma conferência da tela (`manualEntryProblems`), com a mesma frase; o documento entra na fila
+    // a lançar com a origem "digitada" e segue pela conferência de sempre.
+    method: 'post',
+    pattern: route('\\/manual'),
+    handler: ({ body }) => {
+      const raw = parseBody(body);
+      const input: ManualEntryInput = {
+        reason: MANUAL_ENTRY_REASONS.includes(raw.reason) ? (raw.reason as ManualEntryReason) : null,
+        reason_text: raw.reason_text ? String(raw.reason_text).trim() : null,
+        supplier_uuid: raw.supplier_uuid ? String(raw.supplier_uuid) : null,
+        issuer_uuid: raw.issuer_uuid ? String(raw.issuer_uuid) : null,
+        number: String(raw.number ?? '').trim(),
+        series: raw.series ? String(raw.series).trim() : null,
+        issued_at: String(raw.issued_at ?? ''),
+        items: (Array.isArray(raw.items) ? raw.items : []).map((item: Record<string, any>) => ({
+          description: String(item.description ?? ''),
+          unit: String(item.unit ?? ''),
+          quantity: typeof item.quantity === 'number' ? item.quantity : null,
+          unit_price: typeof item.unit_price === 'number' ? item.unit_price : null,
+        })),
+      };
+      const problem = manualEntryProblems(input, todayYmd())[0];
+      if (problem) return refuse(manualEntryProblemText(problem, PT.manual.errors));
+      const supplier = supplierOf(input.supplier_uuid as string);
+      if (!supplier.uuid) return refuse(PT.manual.errors.supplier);
+      const issuer = demoReceivingIssuers().find((candidate) => candidate.uuid === input.issuer_uuid) ?? null;
+      if (!issuer) return refuse(PT.manual.errors.issuer);
+      const series = input.series || null;
+      const duplicate = documents.find(
+        (doc) =>
+          doc.kind === 'nfe' &&
+          doc.number === input.number &&
+          (doc.series ?? '') === (series ?? '') &&
+          doc.supplier.uuid === supplier.uuid
+      );
+      if (duplicate) return refuse(fill(PT.manual.errors.duplicate, { document: documentLabel(duplicate), supplier: duplicate.supplier.name }));
+      uploadCounter += 1;
+      const items = input.items.map((item, index) =>
+        docItem(
+          `i${index + 1}`,
+          `ITEM${index + 1}`,
+          item.description.trim().toUpperCase(),
+          { ncm: null, cfop: null, unit: item.unit.trim() },
+          item.quantity as number,
+          item.unit_price as number
+        )
+      );
+      const doc: DemoReceivedDocument = {
+        uuid: uuidOfDoc(uploadCounter),
+        kind: 'nfe',
+        number: input.number,
+        series,
+        access_key: null,
+        supplier,
+        // A fazenda é a do emissor que recebeu (na semente: Boa Vista Grãos na Boa Vista; os demais, na Santa Rita).
+        farm: issuer.uuid === demoSeedReceivingIssuer(2)?.uuid ? BOA_VISTA : SANTA_RITA,
+        issuer,
+        issued_at: input.issued_at,
+        value: round2(items.reduce((sum, item) => sum + item.total, 0)),
+        manifest: null,
+        items,
+        duplicates: [],
+        draft: null,
+        launch_record: null,
+        band_rejected_at: null,
+        history: [
+          {
+            kind: 'typed',
+            at: nowIso(),
+            by: authorOf(raw),
+            params: { reason: input.reason as string, ...(input.reason === 'other' ? { text: input.reason_text ?? '' } : {}) },
+          },
+        ],
+        payable: null,
+        source: 'manual',
+        manual_reason: input.reason,
+        manual_reason_text: input.reason === 'other' ? input.reason_text : null,
+      };
+      documents = [doc, ...documents];
+      return { status: 201, body: rowOf(doc, entryOptions()) };
+    },
+  },
+  {
     method: 'get',
     pattern: route('\\/options'),
     handler: () => ({ body: entryOptions() }),
@@ -1679,6 +1813,7 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
     handler: ({ match }) => {
       const doc = findDocument(match[1]);
       if (!doc) return notFound();
+      if (doc.source === 'manual') return refuse(PT.manual.notXml);
       const name = `${doc.kind.toUpperCase()}-${doc.access_key ?? `${doc.supplier.document.replace(/\D/g, '')}-${doc.number}`}.xml`;
       return { body: { file_name: name, xml: documentXml(doc) } };
     },

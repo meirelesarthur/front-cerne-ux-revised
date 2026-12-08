@@ -415,7 +415,9 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     unit: 'T',
     // Vem a granel, direto da mineradora: não sai com nota.
     fiscal: { issues_invoice: false },
-    stock: { controls: false, financial: 'insumos' },
+    packagings: [['BAG', 1, 'multiply', 1.002, 1, null, 'purchase']],
+    stock: { controls: true, financial: 'insumos', farms: [['SR', 50, null, 2]] },
+    suppliers: [['cerrado', 'CA-CALC-DOL-T', 'T', 1, true]],
     agronomic: {
       ingredients: [
         ['calcio', 30, '%'],
@@ -546,6 +548,7 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     fiscal: { issues_invoice: false, ncm: '2309.90.90', tax_unit: 'UN' },
     packagings: [['SC', 40, 'multiply', 40.2, 40, null, 'purchase']],
     stock: { controls: true, lot: true, expiry: true, farms: [['BV', 1200, 'bvCurral', 6]] },
+    suppliers: [['agrovale', 'AV-RACAO-ENG40', 'SC', 40, true]],
   },
   {
     n: 20,
@@ -597,7 +600,9 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     unit: 'M3',
     // Exceção ao grupo: a lenha é consumida na secagem, uso e consumo da fazenda.
     fiscal: { issues_invoice: false, product_type: 'uso_consumo' },
+    packagings: [['T', 2, 'multiply', null, null, null, 'purchase']],
     stock: { controls: true, farms: [['SR', 60, 'srGraneleiro', 1]] },
+    suppliers: [['agrovale', 'AV-LENHA-EUC', 'M3', 1, true]],
   },
 
   // ---- Insumos gerais (2) ----
@@ -631,7 +636,8 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     enabled: false,
     fiscal: { issues_invoice: false },
     packagings: [['GL', 5, 'multiply', 5.3, 5, null, 'purchase', false]],
-    stock: { controls: false, financial: 'materialConsumo' },
+    stock: { controls: true, financial: 'materialConsumo', farms: [['SR', 10, 'srAlmox', 5]] },
+    suppliers: [['tratormaq', 'TM-DESENG-5L', 'GL', 5, true]],
   },
 
   // ---- Combustíveis e lubrificantes (4) ----
@@ -643,6 +649,7 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     category: 'combustiveis',
     unit: 'L',
     fiscal: { issues_invoice: true, ncm: '2710.19.21', cest: '06.006.00', anp_code: '820101034' },
+    packagings: [['M3', 1000, 'multiply', null, null, null, 'purchase']],
     stock: {
       controls: true,
       financial: 'combustiveis',
@@ -681,7 +688,9 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     unit: 'L',
     enabled: false,
     fiscal: { issues_invoice: true, ncm: '2710.12.59', anp_code: '320102001' },
-    stock: { controls: false, financial: 'combustiveis' },
+    packagings: [['M3', 1000, 'multiply', null, null, null, 'purchase']],
+    stock: { controls: true, financial: 'combustiveis', farms: [['SR', 200, 'srTanque', 4]] },
+    suppliers: [['posto', 'GC-COMUM', 'L', 1, true]],
   },
   {
     n: 27,
@@ -705,7 +714,8 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     category: 'pulverizadores',
     unit: 'UN',
     fiscal: { issues_invoice: true, ncm: '8424.49.00' },
-    stock: { controls: false, financial: 'maquinasImplementos' },
+    packagings: [['UN', 1, 'multiply', 1850, 1850, null, 'purchase']],
+    stock: { controls: true, financial: 'maquinasImplementos', farms: [['SR', null, 'srOficina', 4]] },
     suppliers: [['tratormaq', 'TM-PULV-2000', 'UN', 1, true]],
   },
   {
@@ -716,7 +726,9 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     category: 'tratores',
     unit: 'UN',
     fiscal: { issues_invoice: true, ncm: '8701.94.10' },
-    stock: { controls: false, financial: 'maquinasImplementos' },
+    packagings: [['UN', 1, 'multiply', 7200, 7200, null, 'purchase']],
+    stock: { controls: true, financial: 'maquinasImplementos', farms: [['SR', null, 'srOficina', 4]] },
+    suppliers: [['tratormaq', 'TM-TR160-4X4', 'UN', 1, true]],
   },
   {
     n: 29,
@@ -726,7 +738,10 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     category: 'tratores',
     unit: 'UN',
     fiscal: { issues_invoice: true, ncm: '8433.51.00' },
-    stock: { controls: false, financial: 'maquinasImplementos' },
+    packagings: [['UN', 1, 'multiply', 16500, 16500, null, 'purchase']],
+    // PR-13: a marcação de lote ficou gravada de quando o grupo era outro; como imobilizado, a entrada a ignora.
+    stock: { controls: true, lot: true, financial: 'maquinasImplementos', farms: [['SR', null, 'srOficina', 4]] },
+    suppliers: [['tratormaq', 'TM-COLH-30P', 'UN', 1, true]],
   },
   {
     n: 30,
@@ -736,7 +751,9 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     category: 'veiculos',
     unit: 'UN',
     fiscal: { issues_invoice: false },
-    stock: { controls: false, financial: 'maquinasImplementos' },
+    packagings: [['UN', 1, 'multiply', 2100, 2100, null, 'purchase']],
+    stock: { controls: true, financial: 'maquinasImplementos', farms: [['BV', null, 'bvAlmox', 8]] },
+    suppliers: [['agrovale', 'AV-CAM-CD4X4', 'UN', 1, true]],
   },
   {
     n: 34,
@@ -746,7 +763,9 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     category: 'pulverizadores',
     unit: 'UN',
     fiscal: { issues_invoice: true, ncm: '8432.31.10' },
-    stock: { controls: false, financial: 'maquinasImplementos' },
+    packagings: [['UN', 1, 'multiply', 6400, 6400, null, 'purchase']],
+    stock: { controls: true, financial: 'maquinasImplementos', farms: [['SR', null, 'srOficina', 4]] },
+    suppliers: [['tratormaq', 'TM-PLANT-13L', 'UN', 1, true]],
   },
 
   // ---- Peças e manutenção (3) ----
@@ -758,6 +777,7 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     category: 'filtros',
     unit: 'UN',
     fiscal: { issues_invoice: false, ncm: '8421.23.00' },
+    packagings: [['CX', 12, 'multiply', 6.2, 6, gtin('180007011'), 'purchase']],
     stock: {
       controls: true,
       financial: 'manutencaoMaquinas',
@@ -777,6 +797,7 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     unit: 'UN',
     // Exceção ao grupo: o ICMS tem redução de base (o grupo é tributado integralmente).
     fiscal: { issues_invoice: true, ncm: '4010.32.00', icms_cst: '20' },
+    packagings: [['CX', 5, 'multiply', 2.1, 2, null, 'purchase']],
     stock: { controls: true, financial: 'manutencaoMaquinas', farms: [['SR', 4, 'srOficina', 4]] },
     suppliers: [['tratormaq', 'TM-COR-B62', 'UN', 1, true]],
   },
@@ -806,6 +827,7 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     unit: 'HA',
     fiscal: { issues_invoice: false },
     stock: { controls: false, financial: 'servicosTerceiros' },
+    suppliers: [['cerrado', 'CA-PULV-AEREA-HA', 'HA', 1, true]],
   },
   {
     n: 37,
@@ -827,5 +849,6 @@ export const DEMO_PRODUCT_SEEDS: DemoProductSeed[] = [
     unit: 'AM',
     fiscal: { issues_invoice: false },
     stock: { controls: false, financial: 'servicosTerceiros' },
+    suppliers: [['agronutri', 'AN-ANALISE-SOLO', 'AM', 1, true]],
   },
 ];

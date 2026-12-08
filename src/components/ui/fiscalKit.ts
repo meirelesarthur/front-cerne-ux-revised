@@ -9,7 +9,7 @@
 // -----------------------------------------------------------------------------
 
 /** C-01: de onde veio o valor fiscal (ESP-01, regra 5). */
-export type FiscalValueOrigin = 'package' | 'operation' | 'product' | 'exception' | 'document' | 'changed';
+export type FiscalValueOrigin = 'package' | 'operation' | 'group' | 'product' | 'exception' | 'document' | 'changed';
 
 /**
  * C-01 no rateio (C-18; onda F2, premissa PF2-1): a ESP-30, regra 5, pede a origem por linha com o Serviço, o
@@ -21,13 +21,15 @@ export type ApportionmentValueOrigin = 'service' | 'provider' | 'category' | 'ad
 
 /**
  * C-01 nos cadastros (04/12/2026, premissa PG-1): o tipo de produto fiscal vem do Grupo de produto (decisão do dono);
- * "Do grupo" diz que o produto segue o grupo. Fora da lista da ESP-01, regra 5, como as do rateio.
+ * "Do grupo" diz que o produto segue o grupo. Desde 07/12/2026 (decisão do dono) é origem oficial da ESP-01,
+ * regra 5: faz parte de `FiscalValueOrigin` e de `VALUE_ORIGINS`.
  */
 export type RegistrationValueOrigin = 'group';
 
-export type ValueOriginKind = FiscalValueOrigin | ApportionmentValueOrigin | RegistrationValueOrigin;
+export type ValueOriginKind = FiscalValueOrigin | ApportionmentValueOrigin;
 
-export const VALUE_ORIGINS: readonly FiscalValueOrigin[] = ['package', 'operation', 'product', 'exception', 'document', 'changed'];
+/** Do mais geral ao mais específico (pacote, Operação, grupo, produto, exceção); depois o documento e a pessoa. */
+export const VALUE_ORIGINS: readonly FiscalValueOrigin[] = ['package', 'operation', 'group', 'product', 'exception', 'document', 'changed'];
 
 /** Etiquetas que só o rateio usa (C-18). */
 export const APPORTIONMENT_VALUE_ORIGINS: readonly ApportionmentValueOrigin[] = ['service', 'provider', 'category', 'adjusted'];
@@ -67,6 +69,25 @@ export function confirmationLevel(action: string): ConfirmationLevel {
 export function completenessOf(missing: readonly string[]): { ready: boolean; count: number } {
   const count = missing.filter((item) => item.trim() !== '').length;
   return { ready: count === 0, count };
+}
+
+/** C-10 (07/12/2026): o que falta barra a nota ("Falta para emitir") ou é só indicado ("Recomendado"). */
+export type CompletenessLevel = 'blocking' | 'recommended';
+
+/**
+ * C-03 (07/12/2026): os dois números da frase padrão do impacto, iguais em toda tela ("Afeta X notas em digitação
+ * e Y cadastros; notas emitidas não mudam"). A linha de chave `drafts` (ou `kind: 'draft'`) conta notas em
+ * digitação; as demais contam cadastros (produtos, Operações, exceções).
+ */
+export function impactTotals(items: readonly { key: string; count: number; kind?: 'draft' | 'record' }[]): { drafts: number; records: number } {
+  let drafts = 0;
+  let records = 0;
+  for (const item of items) {
+    if (item.count <= 0) continue;
+    if ((item.kind ?? (item.key === 'drafts' ? 'draft' : 'record')) === 'draft') drafts += item.count;
+    else records += item.count;
+  }
+  return { drafts, records };
 }
 
 /** C-03: nenhuma linha com contagem acima de zero e ninguém a avisar = "Sem documentos afetados". */

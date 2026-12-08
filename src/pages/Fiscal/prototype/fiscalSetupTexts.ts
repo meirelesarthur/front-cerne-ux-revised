@@ -29,6 +29,7 @@ export function setupIssuerTexts(
     issues_invoice: text.issuer.errors.issuesInvoice,
     regime: text.issuer.errors.regime,
     uf: text.issuer.errors.uf,
+    farm: text.issuer.errors.farm,
     document: issuerDocumentTexts(issuers),
   };
 }

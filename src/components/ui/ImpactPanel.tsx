@@ -13,7 +13,7 @@ import { Link as RouterLink } from 'react-router-dom';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
-import { impactIsEmpty } from './fiscalKit';
+import { impactIsEmpty, impactTotals } from './fiscalKit';
 import { Icon } from './Icon';
 
 export interface ImpactItem {
@@ -21,6 +21,8 @@ export interface ImpactItem {
   /** Linha já montada pela tela (ex.: "3 notas em digitação"). */
   label: string;
   count: number;
+  /** Na frase padrão: nota em digitação ou cadastro (padrão: `draft` na chave `drafts`, senão `record`). */
+  kind?: 'draft' | 'record';
   /** Lista dos afetados (link "Ver lista"). */
   to?: string;
 }
@@ -66,10 +68,19 @@ export function ImpactPanel({ items, notify = [], loading, footnote }: ImpactPan
   }
 
   const affected = items.filter((item) => item.count > 0);
+  // Frase padrão (C-03, 07/12/2026): a mesma em toda tela fiscal ("Afeta X notas em digitação e Y cadastros; notas
+  // emitidas não mudam"); as linhas da tela ficam embaixo, como detalhe. Fora do fiscal (`footnote` trocado ou
+  // `null`) o painel segue com o título e a linha final da tela.
+  const totals = impactTotals(items);
+  const standard = footnote === undefined && totals.drafts + totals.records > 0;
+  const plural = (count: number, one: string, many: string) => (count === 1 ? one : many.replace('{count}', String(count)));
+  const sentence = text.standard
+    .replace('{drafts}', plural(totals.drafts, text.draftsOne, text.draftsMany))
+    .replace('{records}', plural(totals.records, text.recordsOne, text.recordsMany));
   return frame(
     <Stack gap={2} fontSize="sm">
-      <Text fontWeight="semibold" color="strongText">
-        {text.title}
+      <Text fontWeight="semibold" color="strongText" data-testid={standard ? 'impact-sentence' : undefined}>
+        {standard ? sentence : text.title}
       </Text>
       <Stack as="ul" gap={1} pl={0} listStyleType="none">
         {affected.map((item) => (
@@ -86,7 +97,7 @@ export function ImpactPanel({ items, notify = [], loading, footnote }: ImpactPan
         ))}
       </Stack>
       {notify.length > 0 && <Text color="strongText">{text.notify.replace('{names}', notify.join(', '))}</Text>}
-      {footnote !== null && <Text color="fg.muted">{footnote ?? text.issuedUnchanged}</Text>}
+      {footnote !== null && !standard && <Text color="fg.muted">{footnote ?? text.issuedUnchanged}</Text>}
     </Stack>
   );
 }

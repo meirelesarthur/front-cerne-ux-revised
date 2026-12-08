@@ -194,6 +194,7 @@ export const languageGovernance: ModuleGovernance = {
     tasks: {
       'fiscal.view': 'Consultar notas, Operações, regras fiscais e o histórico',
       'fiscal.issue': 'Emitir, corrigir e cancelar notas',
+      'fiscal.tax_adjust': 'Alterar tributação na nota',
       'fiscal.receive': 'Lançar notas recebidas e manifestar',
       'fiscal.configure': 'Alterar Operações, regras fiscais, mensagens e emissores',
       'purchases.view': 'Consultar solicitações, cotações e ordens de compra',

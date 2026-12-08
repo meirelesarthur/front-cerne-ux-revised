@@ -82,6 +82,7 @@ export const languageProductFiscal: ModuleProductFiscal = {
     emptyDescription: 'Registre el primer producto de la hacienda.',
     emptyFilteredTitle: 'Ningún producto encontrado',
     emptyFilteredDescription: 'Cambie la búsqueda o el filtro.',
+    emptyNoPermission: 'Su perfil no registra productos. Pida a quien cuida el registro.',
   },
   stop: {
     title: '¿Este producto deja de salir con factura?',

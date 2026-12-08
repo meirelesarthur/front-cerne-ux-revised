@@ -16,6 +16,25 @@ fiscais do kit, glossário, catálogos, registro de alterações e usuários por
 
 ## Regras vigentes
 
+- **07/12/2026 — melhorias da análise do protótipo fiscal (decisão do dono: "aplicar todas as melhorias avaliadas"):**
+  - **Ficha da Operação com cabeçalho e abas** (`RecordHeader` + `RecordTabList`, o padrão do Produto; o cabeçalho
+    rola com a página): no cabeçalho o modelo de origem, o nome, a situação, a origem (Padrão do pacote, Alterada…),
+    o tipo de operação, a direção, o CFOP principal, a completude e a última alteração, com as ações (Voltar,
+    Comparar com o modelo, Desativar ou Ativar, Excluir, Editar; na edição, Cancelar e Salvar). Abas **Dados ·
+    CFOP do cenário · Tributação · Mensagens da nota · Onde é usada · Histórico**, com contador de erros por aba
+    (nome e finalidade em Dados, CFOP na aba dele, regra por UF em Tributação); salvar com erro abre a primeira aba
+    com erro. A aba "Mensagens da nota" some na leitura quando não há mensagem ligada e a pessoa não pode criar.
+  - **Completude em dois estados:** na Operação a completude é indicativa e aparece como **"Recomendado · N"** (na
+    lista, no cabeçalho da ficha e em cada regra por UF); "Falta para emitir · N" fica para o que barra a nota (ex.:
+    produto). A mesma peça, `CompletenessIndicator` com `level`.
+  - **A exceção fiscal vale na nota:** a ordem da tributação passa a ser exceção fiscal → regra da Operação para a UF
+    do emissor → produto → grupo do produto. A prévia do item mostra "Da exceção" com o nome na dica. A seção da
+    Operação se chama "Exceções fiscais desta Operação" (nome único; detalhe em [regras-fiscais.md](regras-fiscais.md)).
+  - **Tipo atualizado pelo Padrão Cerne:** o tipo "Padrão Cerne" continua seguindo a versão nova sozinho (PT-1
+    aceita) e a lista de Tipos de operação avisa, na coluna Origem, "Atualizado pelo Padrão Cerne em dd/mm/aaaa"
+    (a data da publicação da versão em vigor, a partir da versão 2).
+  - **Gravação sem "Vale a partir de":** na Operação e no Tipo de operação a mudança vale na hora; o diálogo mostra o
+    impacto (frase padrão "Afeta X notas em digitação e Y cadastros; notas emitidas não mudam") e o motivo.
 - **07/12/2026 — "Última alteração" nas listas (pedido do dono):** as tabelas principais de **Tipos de operação** e de
   **Operações** ganham a coluna "Última alteração", com a data (dd/mm/aaaa) e, embaixo, quem alterou. A data é a da
   gravação mais nova do histórico de alterações; registro criado e ainda não alterado mostra a criação; sem nenhum
@@ -138,17 +157,20 @@ flag, valem as regras de 02/12 abaixo.**
   preenchimento automático nunca grava código de entrada em saída); O que esta Operação faz (efeitos em frases e
   vínculos); Produtos permitidos e compra; Tributação; Mensagens da nota; Onde é usada (notas em 90 dias, notas em
   digitação e Operações parecidas).
-- **Tributação em "Avançado"** (C-14; ESP-08, regras 3 a 5): recolhida, com o selo "Com valores alterados" quando algum
-  valor difere do pacote. No lugar das chaves de sobreposição, uma frase da ordem: "Nesta Operação, o CFOP vem da
-  Operação; a tributação vem da regra da Operação para a UF do emissor e, na falta dela, do produto." Duas abas:
+- **Tributação em "Avançado"** (C-14; ESP-08, regras 3 a 5): ~~recolhida~~ (substituída em 07/12/2026: tem aba própria
+  na ficha e já abre aberta), com o selo "Com valores alterados" quando algum
+  valor difere do pacote. No lugar das chaves de sobreposição, uma frase da ordem: ~~"Nesta Operação, o CFOP vem da
+  Operação; a tributação vem da regra da Operação para a UF do emissor e, na falta dela, do produto."~~ (substituída em
+  07/12/2026) "Nesta Operação, o CFOP vem da Operação; a tributação vem da exceção fiscal que cobre o item, depois da
+  regra da Operação para a UF do emissor e, na falta delas, do produto ou do grupo." Duas abas:
   "Padrão por regime" (a tributação do modelo para regime normal e Simples Nacional) e "Regras por UF" (uma regra por
   UF dos emissores, só as UFs de emissão; D-16, Q-04), cada valor com a origem (C-01). Uma só Operação serve a todas
   as UFs, sem cópia por estado.
 - **Exceções que valem para esta Operação:** a lista das exceções de Regras Fiscais cujo escopo inclui a Operação,
-  com a situação e o link (ESP-10; detalhe em [regras-fiscais.md](regras-fiscais.md)). Desde 04/12/2026 (presunção 6), a seção se chama "Exceções cadastradas para esta Operação" e diz que elas não mudam a tributação da nota.
+  com a situação e o link (ESP-10; detalhe em [regras-fiscais.md](regras-fiscais.md)). ~~Desde 04/12/2026 (presunção 6), a seção se chama "Exceções cadastradas para esta Operação" e diz que elas não mudam a tributação da nota.~~ Substituída em 07/12/2026: a seção se chama "Exceções fiscais desta Operação" e diz que a exceção ativa vale na nota antes da regra desta Operação.
 - **Prévia de um item** (ESP-08, aceite 6): escolhidos o emissor, o produto e a UF do destinatário (ou Exterior),
   mostra o CFOP que o sistema escolhe pelo destino, a tributação do item com a origem de cada valor (~~"Da exceção" com
-  o nome da exceção,~~ substituída em 04/12/2026, decisão do dono (presunção 6); "Da Operação · UF" ou "Do produto") e as mensagens montadas, com o que está gravado (PF5-17).
+  o nome da exceção,~~ substituída em 04/12/2026, decisão do dono (presunção 6); "Da Operação · UF" ou "Do produto") e as mensagens montadas, com o que está gravado (PF5-17). Desde 07/12/2026 (decisão do dono), a origem volta a incluir "Da exceção", com o nome da exceção na dica, e ganha "Do grupo".
 - **Mensagens da nota:** as ligadas aparecem na leitura; na edição, a lista para ligar e desligar; "Nova mensagem" abre
   a criação com a Operação já ligada (ESP-09, aceite 6; [mensagens-da-nota.md](mensagens-da-nota.md)).
 - **Cenário não suportado** (ESP-08, regra 12; ESP-02, aceite 3): código que o Cerne não emite aparece com o selo
@@ -174,7 +196,7 @@ flag, valem as regras de 02/12 abaixo.**
 
 | Id | Premissa | Onde | Quem decide |
 |---|---|---|---|
-| PF5-3 | A completude é indicativa: não bloqueia a gravação; UF de emissão sem regra conta como "falta" e, na nota, usa a tributação do produto | `operationFiscalRules.ts` (`operationMissing`), `operationFiscalForm.ts` | dono |
+| PF5-3 | A completude é indicativa: não bloqueia a gravação; UF de emissão sem regra conta como "falta" e, na nota, usa a tributação do produto. Desde 07/12/2026 aparece como "Recomendado · N" (não "Falta para emitir") | `operationFiscalRules.ts` (`operationMissing`), `operationFiscalForm.ts` | dono |
 | PF5-5 | Criar uma Operação e "Usar modelos" não gravam histórico; só a edição, o restaurar e o desativar cópias gravam | `operationFiscalDemo.ts` (POST da raiz e `/package/apply`) | dono |
 | PF5-6 | Restaurar volta a finalidade, os códigos de CFOP e as regras por UF; mantém nome, mensagens, categoria e o interruptor de exportação | `operationFiscalDemo.ts` (`POST /:uuid/restore`) | dono |
 | PF5-7 | No simulador, nome repetido é comparado sem acento nem maiúscula, contra todas as Operações (também as inativas); no pacote, o nome repetido ganha " (2)", " (3)" | `operationFiscalDemo.ts` (`nameTaken`, `freeName`) | dono |
@@ -195,7 +217,7 @@ flag, valem as regras de 02/12 abaixo.**
 
 | Id | Premissa | Onde | Quem decide |
 |---|---|---|---|
-| PF5-1 | ~~A tributação do item segue uma ordem única, campo a campo: exceção fiscal ativa que vale para o item → regra da Operação para a UF do emissor → tributação do produto.~~ Substituída em 04/12/2026, decisão do dono (presunção 6): regra da Operação para a UF do emissor → tributação do produto no emissor; a exceção não entra até o especialista fiscal dizer onde (pergunta em [regras-fiscais.md](regras-fiscais.md)). O CFOP vem sempre da Operação, pelo destino (D-02, Q-01) | `utils/taxPrecedence.ts`, prévia, [regras-fiscais.md](regras-fiscais.md) | Decidida em 04/12/2026 (onde a exceção entra: especialista fiscal) |
+| PF5-1 | ~~A tributação do item segue uma ordem única, campo a campo: exceção fiscal ativa que vale para o item → regra da Operação para a UF do emissor → tributação do produto.~~ Substituída em 04/12/2026, decisão do dono (presunção 6): ~~regra da Operação para a UF do emissor → tributação do produto no emissor; a exceção não entra até o especialista fiscal dizer onde.~~ Substituída em 07/12/2026, decisão do dono: exceção fiscal em vigor → regra da Operação para a UF do emissor → produto → grupo do produto. O CFOP vem sempre da Operação, pelo destino (D-02, Q-01) | `utils/taxPrecedence.ts`, prévia, [regras-fiscais.md](regras-fiscais.md) | Decidida em 07/12/2026 |
 | PF5-2 | Ligar a regra de uma UF sem valores faz a regra nascer do padrão do regime do modelo (só os campos do regime) | `utils/taxPrecedence.ts` (`ruleFromPackage`), `OperacaoDetail.tsx` | especialista fiscal |
 | PF5-4 | No simulador, a regra de cada UF nasce do padrão do regime do modelo; regime sem padrão deixa a UF sem regra, e vale a tributação do produto | `operationFiscalDemo.ts` (`packageRule`) | especialista fiscal |
 | PF5-13 | A prontidão por regime só aparece em modelo que o Cerne emite; "Incompleto" é explicado na dica; modelo sem validação mostra "Sem validação registrada" | `OperationPackageDialog.tsx` | especialista fiscal |
@@ -750,8 +772,13 @@ Decisões de 04/12/2026 sobre as presunções (com `FISCAL_PROTOTYPE`, exceto o 
   publicar uma versão nova atualiza os tipos Padrão Cerne (com registro no histórico) e marca o aviso nos
   Personalizados; rotas de criar, editar, usar o modelo e excluir, com as mesmas recusas da tela; histórico na área
   `operation_type`. Hoje só no simulador.
-- [ ] **Produto:** decidir as premissas PT-1 a PT-7 (Padrão Cerne segue sozinho; "Usar o modelo" mantém nome e
-  descrição; o que se exclui; sem segunda checagem; criar sem motivo; nomes das origens).
+- [ ] **Produto:** decidir as premissas PT-2 a PT-7 ("Usar o modelo" mantém nome e descrição; o que se exclui; sem
+  segunda checagem; criar sem motivo; nomes das origens). ~~PT-1 (Padrão Cerne segue sozinho)~~ aceita em 07/12/2026,
+  com o aviso na lista.
+- [x] **Front (07/12/2026):** ficha da Operação com cabeçalho e abas; completude "Recomendado"; exceção na prévia;
+  aviso "Atualizado pelo Padrão Cerne em …" na lista de Tipos.
+- [ ] **Front (navegador):** conferir a ficha da Operação em abas (cada aba com conteúdo, contador de erros ao salvar
+  sem nome) e o aviso do tipo atualizado ("Bonificação recebida", que está na versão 2 do modelo).
 - [ ] **Produto:** decidir se o aviso de modelo atualizado vale também para as Operações (hoje elas têm modelo,
   "Comparar com o modelo" e restaurar, mas não sabem que o modelo mudou) e para os outros catálogos do Padrão Cerne.
 - [x] ~~**Front:** "Exportar" dos Tipos sem a origem e o modelo; acrescentar as colunas quando a regra for confirmada.~~
@@ -794,6 +821,19 @@ Decisões de 04/12/2026 sobre as presunções (com `FISCAL_PROTOTYPE`, exceto o 
 **Pendências de decisão:** ~~as duas primeiras caixas acima~~ decididas em 02/12/2026. PT-8 (especialista fiscal) e
 PT-9 (estoque e especialista fiscal), de 04/12/2026; D-01 (o nome da Operação, que fica "Nome" até lá).
 
+Registradas em 07/12/2026 (análise do protótipo fiscal), **sem implementar**:
+
+- **Especialista fiscal (não vira regra sem ele):** ICMS por destino — a regra por UF precisa de dois blocos, dentro ×
+  fora do estado, como o CFOP já tem, com percentual do diferimento (CST 51) e redução de base (CST 20); PIS e COFINS
+  do produtor pessoa física × jurídica; Funrural e Senar na Operação de venda; reforma tributária (IBS e CBS na
+  Operação, selo "Ainda não obrigatório", Q-07, PF5-14); o pacote de Operações (5915 e 5910 com CST 41, energia com
+  CFOP 1949, fim específico de exportação 5501/6501, grão em armazém geral com retorno simbólico, nota complementar).
+- **Dono, itens que ficaram só registrados:** tipos 11 e 25 (compra e venda de mercadoria) só entram no pacote se a
+  atividade "revende" for marcada (item 13, PT-8); consumo da própria produção sem NF-e e barter na fase 2 (item 7,
+  D-17, Q-13); "Natureza de Operação" nos repasses, a renomear numa UT só de vocabulário junto com o porte (item 17);
+  D-08 opcional, D-01 cortada nesta fase e Q-29 (mapa tarefa → permissão) antes do porte (item 20); Central de
+  configurações (D-14, item 2).
+
 ## Registro de edições
 
 | Data | Commit | O que mudou |
@@ -815,3 +855,4 @@ PT-9 (estoque e especialista fiscal), de 04/12/2026; D-01 (o nome da Operação,
 | 04/12/2026 | (commit das presunções) | Decisões do dono sobre as presunções: sem o tipo de produto "Mercadoria para revenda" (presunção 5; a Operação diz que é revenda, os tipos 8 e 25 aceitam insumo e uso e consumo; premissa PT-8); armazém geral e parceria rural como estoque com terceiro (presunção 3; `stock_with_third_party`, rótulos, frases da Operação e da NF-e de remessa; premissa PT-9); "Nome" na Operação (presunção 7); sem "Exportar" nos Tipos (presunção 22); tipo 24, 25 tipos e conserto mantidos (presunções 1, 2 e 4) |
 | 04/12/2026 | (commit das presunções) | Presunção 6 (frente fiscal): PF5-1 decidida — a tributação do item é a da Operação para a UF do emissor ou a do produto; a prévia perde "Da exceção" e a seção das exceções diz que elas não mudam a nota |
 | 07/12/2026 | — | Pedido do dono: coluna "Última alteração" (data e quem alterou) nas tabelas de Tipos de operação e de Operações, com a peça `LastChange` do kit e a última alteração vinda do histórico do simulador (`demoLastChange`, `markDemoCreated`) |
+| 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: ficha da Operação com cabeçalho e abas (Dados, CFOP do cenário, Tributação, Mensagens da nota, Onde é usada, Histórico) e contador de erros; completude "Recomendado" na Operação; a exceção fiscal volta à ordem da tributação e à prévia (PF5-1 e presunção 6 riscadas); seção "Exceções fiscais desta Operação"; aviso "Atualizado pelo Padrão Cerne em …" na lista de Tipos (PT-1 aceita; `standardUpdateDate`); gravação sem "Vale a partir de"; pendências do especialista e itens só registrados (13, 7, 17, 20, 2) |

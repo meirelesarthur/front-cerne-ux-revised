@@ -1,6 +1,6 @@
 # Emissores NFe
 
-Atualizado em 03/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peça C-09 do kit (portável)
+Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peça C-09 do kit (portável)
 
 Relacionados: [produtos.md](produtos.md) (onda F4, mesma entrega), [kit-fiscal.md](kit-fiscal.md) (C-05, C-09, C-03,
 C-15, C-16, C-04), [nfe-emissao.md](nfe-emissao.md) (onda F6: nota de teste, inutilização de numeração),
@@ -14,6 +14,23 @@ na F6), [implantacao-fiscal.md](implantacao-fiscal.md) (onda F9: assistente de i
 
 **Protótipo, onda F4 (03/12/2026; ESP-12).** Sem a flag, lista, cadastro, certificado e Parametrizações continuam os de
 produção.
+
+**Decisões do dono de 07/12/2026 ("aplicar todas as melhorias avaliadas"; análise do protótipo, seções 2.1 a 2.3 e
+item 12):**
+
+- **Ficha com cabeçalho e abas** (`RecordHeader` + `RecordTabList`, o padrão do Produto; o cabeçalho rola com a
+  página): no cabeçalho o CPF ou CNPJ, o nome, a situação, município e UF, regime, ambiente, validade do certificado,
+  a completude ("Pronto para nota" ou "Falta para emitir · N": regime, inscrição estadual, certificado e série padrão
+  ativa; PF4-21) e a última alteração, com as ações (Voltar e Editar; na edição, Cancelar e Salvar). Abas **Dados ·
+  Ambiente e numeração · Inscrições e fazendas · Padrões · Histórico**, com contador de erros por aba; salvar com erro
+  abre a primeira aba com erro. Emissor que não emite nota não mostra "Ambiente e numeração" nem "Padrões" (aba que
+  não se aplica fica escondida). A faixa de homologação (C-09) continua visível em todas as abas.
+- **Lista vazia guiada:** sem emissor e sem filtro, a lista mostra o estado vazio guiado (`GuidedEmptyState`) com
+  "Configurar emissor", que abre o assistente; quem não pode criar vê a ação desabilitada com o motivo na dica.
+- **Gravação sem "Vale a partir de":** no emissor a mudança vale na hora; o diálogo de gravação mostra o impacto (com a
+  frase padrão "Afeta X notas em digitação e Y cadastros; notas emitidas não mudam") e o motivo, sem a data.
+- **Fazenda no assistente:** o passo do emissor do assistente de implantação pede a fazenda junto da inscrição
+  estadual (no produtor a inscrição é da propriedade); ver [implantacao-fiscal.md](implantacao-fiscal.md).
 
 - A lista mostra, sem abrir o registro, ambiente, certificado e validade (vencido ou perto de vencer em destaque, com a
   data), série padrão e situação, com os filtros "Todos", "Em homologação" e "Certificado a vencer" (regra 1; aceite 1).
@@ -92,7 +109,7 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
 | Tela | O que a pessoa vê |
 |---|---|
 | Lista | `PageHeader`, `ListToolbar` com busca e `SegmentedControl` (Todos, Em homologação, Certificado a vencer); colunas emissor, UF, regime, ambiente (badge), certificado (validade em destaque), série padrão e situação; a linha abre o detalhe; "Editar" só com `issue_edit` |
-| Detalhe — leitura | Faixa C-09 em homologação; cabeçalho com ambiente e situação; abas Dados e Histórico; seções Ambiente e certificado (com ativar ou voltar e o bloqueio C-16), Dados gerais, Séries da NF-e, Inscrições estaduais, Fazendas vinculadas, Contador, Captura de documentos recebidos, ICMS desonerado (interruptor) e Emissor padrão |
+| Detalhe — leitura | Faixa C-09 em homologação; ~~cabeçalho com ambiente e situação; abas Dados e Histórico~~ (substituída em 07/12/2026: cabeçalho com abas e as cinco abas da regra acima); seções Ambiente e certificado (com ativar ou voltar e o bloqueio C-16), Dados gerais, Séries da NF-e, Inscrições estaduais, Fazendas vinculadas, Contador, Captura de documentos recebidos, ICMS desonerado (interruptor) e Emissor padrão |
 | Detalhe — edição | Os mesmos blocos editáveis (sem ambiente nem certificado); troca de regime com a confirmação reforçada e o impacto; Salvar abre o `ChangeSaveDialog` |
 | Parametrizações do sistema | Abre o emissor padrão na seção do ICMS desonerado |
 
@@ -133,6 +150,11 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
   (`demoSetSetupCertificate`), contador do passo 5 (`demoSetIssuerAccountant`, `demoInviteAccountant`) e leituras para o
   checklist (`demoIssuerDetail`, `demoVisibleIssuers`, `demoIssuerVisible`, `demoIssuerAccountants`). O assistente e o
   checklist estão em [implantacao-fiscal.md](implantacao-fiscal.md).
+- **Melhorias de 07/12/2026 (não portar):** `EmissorDetail.tsx` no padrão de ficha (`RecordHeader`, `RecordTabList`,
+  `CompletenessIndicator`, última alteração por `src/pages/Fiscal/prototype/recordSheet.tsx`); `IssuerEditFields.tsx`
+  com a prop `part` (uma aba por vez; sem ela, tudo); `EmissoresList.tsx` com `GuidedEmptyState`; textos
+  `detail.tabs.numbering`, `registrations` e `defaults`, `list.emptyAction` e `list.emptyNoPermission` (3 idiomas +
+  tipo). `?secao=icms-desonerado` abre a aba Padrões.
 
 ## Como validar
 
@@ -159,6 +181,13 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
 10. (F9) Na lista, "Ver checklist" abre o checklist; "Novo" abre o assistente de implantação no passo 1, com um emissor
     novo. Com `implantacao@cerne-demo.test` (Fazenda Nova Esperança, sem emissor), a lista vazia oferece o mesmo
     caminho. O passo a passo do assistente está em [implantacao-fiscal.md](implantacao-fiscal.md).
+11. (07/12/2026) Abrir o de GO: cabeçalho com CNPJ, nome, situação, "Goiás", regime, ambiente "Homologação", validade do
+    certificado, completude e última alteração; abas Dados, Ambiente e numeração, Inscrições e fazendas, Padrões e
+    Histórico, todas com conteúdo. Abrir o Pedro Ferreira Lima (não emite nota): só Dados, Inscrições e fazendas e
+    Histórico. Na edição do de TO, apagar o nome e tirar a série padrão e salvar: contadores nas abas Dados e Ambiente
+    e numeração, e a ficha abre em Dados. Salvar uma mudança: o diálogo não mostra "Vale a partir de".
+12. (07/12/2026) Com `implantacao@cerne-demo.test`, a lista vazia mostra "Configure seu primeiro emissor" com o botão
+    "Configurar emissor".
 
 Testes: `npx vitest run src/utils/issuerActivation.test.ts src/utils/documentNumberRules.test.ts
 src/mocks/dev-api/handlers/issuersDemo.test.ts src/components/ui/fiscalKitPieces.test.tsx` (41 testes) e
@@ -177,6 +206,8 @@ em 1366 px o estado vazio da Fazenda Nova Esperança, o "Novo" com o perfil Resp
 - [x] **Front (F9):** "Novo emissor" abrindo o assistente de implantação, com o certificado e a nota de teste
   (03/12/2026; [implantacao-fiscal.md](implantacao-fiscal.md)).
 - [ ] **Front (protótipo):** conferir no navegador a recusa da série em uso.
+- [x] **Front (07/12/2026):** ficha com cabeçalho e abas, completude no cabeçalho, lista vazia guiada.
+- [ ] **Front (navegador):** conferir os passos 11 e 12.
 - [ ] **Backend:** emissor com ambiente por emissor, ativação com as travas e motivo, impacto da troca de regime,
   ICMS desonerado no emissor, emissor padrão único por fazenda e por pessoa, histórico com motivo e vigência; leitura
   do certificado real (envio e validade).
@@ -185,7 +216,13 @@ em 1366 px o estado vazio da Fazenda Nova Esperança, o "Novo" com o perfil Resp
 
 **Pendências de decisão:** PF4-9, PF4-13 e PF4-14 (dono); PF4-7 e PF4-17 (especialista); D-14 (lugar no menu de
 Parametrizações do sistema, aceite 4 completo); as demais premissas PF4-8, PF4-10 a PF4-12, PF4-15 e PF4-16 são
-revisáveis.
+revisáveis. PF4-21 (07/12/2026, revisável): a completude do emissor no cabeçalho olha regime, inscrição estadual,
+certificado e série padrão ativa.
+
+- **Especialista fiscal (não vira regra sem ele):** inscrição estadual só numérica (a de produtor rural de SP começa
+  com "P"; validar por UF, PF4-7); distinguir produtor pessoa física × jurídica no emissor (muda PIS/COFINS, Funrural
+  e reforma; análise, item 3.1.3).
+- **Dono (registrado, não implementado):** Central de configurações (D-14, item 2 da análise).
 
 ## Registro de edições
 
@@ -196,3 +233,4 @@ revisáveis.
 | 03/12/2026 | (commit da onda F9 fiscal) | Regra do "Novo emissor" riscada e substituída: "Novo" e o estado vazio abrem o assistente de implantação; "Ver checklist" na lista; `onIssueTest` no painel de ativação; simulador por contratante de demonstração; passo 10 em "Como validar"; caixa da F9 marcada |
 | 03/12/2026 | (commit da rodada final fiscal) | Painel de ativação sem o aviso de HTML inválido no console (`validateDOMNesting`): o motivo e o próximo passo do bloqueio viram `span` em bloco (`IssuerActivationPanel.tsx`); a tela não muda |
 | 04/12/2026 | (commit da DFe sem CT-e e com emissor) | Simulador: terceiro emissor, Pedro Ferreira Lima (segundo produtor da Santa Rita, só recebe documentos), para o filtro por emissor da DFe Recebidas (ver `documentos-recebidos.md`); passo 1 com os três emissores |
+| 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: ficha com cabeçalho e abas (Dados, Ambiente e numeração, Inscrições e fazendas, Padrões, Histórico) com contador de erros e completude; lista vazia guiada; gravação sem "Vale a partir de" e com a frase padrão do impacto; fazenda no passo do emissor do assistente; premissa PF4-21; pendências do especialista |

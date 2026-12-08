@@ -11,6 +11,7 @@
 //   - O saldo nunca fica negativo (regra 7): aplicar a remessa confere de novo; acima do saldo, não aplica.
 //   - Saldo zero conclui a entrega futura (regra 5). Encerrar o saldo à mão exige permissão e motivo (regra 6).
 //   - A safra é a escolhida na nota de entrega futura (decisão do dono, 04/12/2026, presunção 16); sem cálculo aqui.
+//     Na entrega futura de INSUMO ela é obrigatória (decisão do dono, 07/12/2026; `futureDeliveryHarvestProblem`).
 // -----------------------------------------------------------------------------
 
 export type FutureDeliveryStatus = 'open' | 'concluded' | 'closed';
@@ -198,9 +199,28 @@ export function closeDeliveryProblem(input: {
   return null;
 }
 
+// ---- safra da entrega futura de insumo -------------------------------------------------------------------------
+
+/** Tipo de produto fiscal que vai a custo de safra (o mesmo `insumo` de `FiscalProductType`). */
+export const HARVEST_REQUIRED_PRODUCT_TYPE = 'insumo';
+
+/**
+ * A entrega futura de INSUMO exige safra (decisão do dono, 07/12/2026; substitui "safra opcional" da presunção 16):
+ * a compra antecipada de adubo, semente ou defensivo é custo da safra seguinte e, sem safra, cairia na errada. Os
+ * outros tipos seguem com a safra opcional, e a entrega futura sem ordem de compra continua permitida. Devolve os
+ * itens de insumo sem safra (vazio = nada impede).
+ */
+export function futureDeliveryHarvestProblem<T extends { product_type?: string | null }>(
+  items: readonly T[],
+  harvest: string | null | undefined
+): T[] {
+  if (harvest && harvest.trim()) return [];
+  return items.filter((item) => item.product_type === HARVEST_REQUIRED_PRODUCT_TYPE);
+}
+
 // ---- textos ----------------------------------------------------------------------------------------------------
 // A safra não é mais calculada pela data de emissão: é a pessoa quem escolhe, na nota de entrega futura (decisão do
-// dono, 04/12/2026, presunção 16; substitui PF8-7).
+// dono, 04/12/2026, presunção 16; substitui PF8-7). Desde 07/12/2026 ela é obrigatória na entrega futura de insumo.
 
 export interface FutureDeliveryBlockText {
   reason: string;
@@ -210,6 +230,8 @@ export interface FutureDeliveryBlockText {
 export interface FutureDeliveryProblemTexts {
   noDelivery: FutureDeliveryBlockText;
   overBalance: FutureDeliveryBlockText;
+  /** Entrega futura de insumo sem safra (07/12/2026): "{product}". */
+  harvestRequired?: FutureDeliveryBlockText;
   close: Record<CloseDeliveryProblem, string>;
 }
 
@@ -234,6 +256,14 @@ export function shipmentProblemText(
     }),
     nextStep: texts.overBalance.nextStep,
   };
+}
+
+/**
+ * Motivo e próximo passo da entrega futura de insumo sem safra (C-16), a mesma frase na tela e no simulador.
+ * `products` são os nomes dos itens de insumo (o primeiro vai na frase).
+ */
+export function harvestRequiredText(products: readonly string[], text: FutureDeliveryBlockText): FutureDeliveryBlockText {
+  return { reason: fill(text.reason, { product: products[0] ?? '' }), nextStep: text.nextStep };
 }
 
 /** A frase da recusa do encerramento. */

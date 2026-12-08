@@ -1,8 +1,8 @@
 // src/@types/language/module-tax-exceptions/index.ts
 // -----------------------------------------------------------------------------
 // Textos das Regras Fiscais como CAMADA DE EXCEÇÃO (T-07 alternativa A, ESP-10; D-03). Onda F5 da fila fiscal
-// (03/12/2026; protótipo, não portar enquanto a API não existir). O título e o item de menu seguem "Regras Fiscais"
-// até a decisão D-03. As recusas são as mesmas do simulador (critério geral 11).
+// (03/12/2026; protótipo, não portar enquanto a API não existir). Desde 07/12/2026 (decisão do dono) o título e o
+// item de menu são "Exceções fiscais", um nome só. As recusas são as mesmas do simulador (critério geral 11).
 // -----------------------------------------------------------------------------
 
 export type TaxExceptionStatusKey = 'active' | 'scheduled' | 'ended' | 'inactive';
@@ -36,6 +36,8 @@ export interface ModuleTaxExceptions {
   /** Resumos de escopo e de vigência (lista e leitura). */
   summary: {
     allProducts: string;
+    /** Escopo por grupo de produto (07/12/2026). */
+    allProductGroups: string;
     allProductTypes: string;
     allOperations: string;
     allUfs: string;
@@ -64,6 +66,7 @@ export interface ModuleTaxExceptions {
       status: string;
       enabled: string;
       products: string;
+      productGroups: string;
       productTypes: string;
       operations: string;
       ufs: string;
@@ -75,6 +78,7 @@ export interface ModuleTaxExceptions {
       general: string;
       scope: string;
       products: string;
+      productGroups: string;
       productTypes: string;
       operations: string;
       ufs: string;

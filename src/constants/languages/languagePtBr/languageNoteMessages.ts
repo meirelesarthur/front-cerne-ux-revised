@@ -52,6 +52,7 @@ export const languageNoteMessages: ModuleNoteMessages = {
     title: 'Usar modelos',
     description: 'Escolha os modelos que viram mensagens da sua empresa.',
     standard: 'Padrão Cerne',
+    blank: 'Em branco',
     validatedBy: 'Validado por {name} em {date}',
     inUse: 'Já em uso',
     confirm: 'Criar mensagens',
@@ -86,7 +87,7 @@ export const languageNoteMessages: ModuleNoteMessages = {
       status: 'Ativa',
     },
     hints: {
-      template: 'A mensagem nasce do texto-base do modelo; depois você ajusta o texto.',
+      template: 'A mensagem nasce do texto-base do modelo; depois você ajusta o texto. "Em branco" começa sem texto-base.',
       text: 'Textos com fundamento legal devem ser conferidos pelo seu contador.',
       uf: 'A mensagem só sai nas notas de emissores desta UF.',
       destination: 'Dentro do estado, para outro estado ou as duas. Nota para o exterior conta como outro estado.',
@@ -151,7 +152,7 @@ export const languageNoteMessages: ModuleNoteMessages = {
     farmRequired: 'Escolha a fazenda.',
     issuerRequired: 'Escolha o emissor.',
     issuerUf: 'Este emissor é de {issuerUf}; a mensagem vale só para {uf}.',
-    templateRequired: 'Escolha o modelo.',
+    templateRequired: 'Escolha um modelo ou "Em branco".',
     fixBefore: 'Corrija os campos destacados antes de salvar.',
   },
   historyFields: {

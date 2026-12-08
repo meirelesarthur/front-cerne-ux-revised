@@ -10,7 +10,10 @@
 //     ("Ir para o campo"; produto incompleto abre o painel lateral; Operação abre o cadastro);
 //   - confere tudo o que a transmissão confere: cenário que o Cerne não emite, CFOP coerente com a direção e o
 //     destino, produto aceito pela Operação, classificação fiscal do produto, tributação, limite das mensagens
-//     por item e o fechamento do financeiro.
+//     por item e o fechamento do financeiro;
+//   - rateio sem categoria financeira é AVISO, não impede a emissão (decisão do dono, 07/12/2026; substitui a
+//     presunção 12 de 04/12/2026, em que bloqueava): `apportionment_category`. O resto do rateio (soma, centro,
+//     linha repetida) continua impedindo.
 // As frases moram no i18n da tela (`languageGB.nfeEmission.issues`); o simulador usa as de PT-BR.
 // -----------------------------------------------------------------------------
 
@@ -60,7 +63,8 @@ export type NfeIssueCode =
   | 'message_over_limit'
   | 'installments_sum'
   | 'installment_due'
-  | 'apportionment';
+  | 'apportionment'
+  | 'apportionment_category';
 
 /** Campos do cabeçalho e do financeiro para onde o "Ir para o campo" leva. */
 export type NfeField =
@@ -150,6 +154,8 @@ export interface NfePreValidationInput {
     installments: { due_date: string | null; value: number }[];
     /** Recusa do rateio (C-18), já em frase; `null` = fecha. */
     apportionment_problem: string | null;
+    /** Linha do rateio sem categoria financeira (aviso, 07/12/2026), já em frase; ausente ou `null` = nenhuma. */
+    apportionment_category_warning?: string | null;
   };
 }
 
@@ -424,6 +430,17 @@ export function nfePreValidation(input: NfePreValidationInput): NfeIssue[] {
           'financial',
           { kind: 'field', field: 'apportionment' },
           { problem: input.financial.apportionment_problem }
+        )
+      );
+    }
+    if (input.financial.apportionment_category_warning) {
+      issues.push(
+        issue(
+          'apportionment_category',
+          'financial',
+          { kind: 'field', field: 'apportionment' },
+          { problem: input.financial.apportionment_category_warning },
+          false
         )
       );
     }

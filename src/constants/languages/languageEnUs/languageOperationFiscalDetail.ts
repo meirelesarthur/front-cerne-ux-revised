@@ -102,8 +102,8 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usesProduct: "In {uf}, the product's taxation applies.",
     useRuleHint: "When off, items issued in this state use each product's taxation.",
     noUfs: 'No active issuer issues invoices.',
-    exceptionsTitle: 'Exceptions registered for this Operation',
-    exceptionsHint: "Registered in Tax Rules. They don't change the invoice's taxation.",
+    exceptionsTitle: 'Tax exceptions of this Operation',
+    exceptionsHint: "Registered in Tax exceptions. The active one applies to the invoice before this Operation's rule.",
     exceptionStatus: { active: 'Active', scheduled: 'Scheduled', ended: 'Ended', inactive: 'Deactivated' },
   },
   preview: {

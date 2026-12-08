@@ -227,3 +227,36 @@ describe('edição', () => {
     expect(result.message).toContain('Ração em Goiás');
   });
 });
+
+describe('decisões de 07/12/2026: escopo por grupo e conflito só no mesmo campo', () => {
+  // Com a Operação de venda no escopo, a direção é saída e os campos de PIS e COFINS valem.
+  const SOJA_TO = { product_uuids: [SOJA], product_types: [], operation_uuids: ['demo-op-017'], ufs: ['TO'] };
+
+  it('exceção de PIS e COFINS convive com a de ICMS no mesmo produto, Operação e UF', () => {
+    const result = create(draft({ name: 'Isenção de PIS e COFINS — soja (TO)', scope: SOJA_TO, values: { pis_cst: '07', cofins_cst: '07' } }));
+    expect(result.status).toBe(201);
+    const item = { product_uuid: SOJA, product_type: 'producao_propria' as const, operation_uuid: 'demo-op-017', uf: 'TO' };
+    // Na nota valem as duas, cada qual nos seus campos.
+    const active = demoTaxExceptions().filter((e) => e.is_enabled && e.scope.product_uuids.includes(SOJA) && e.valid_from <= todayYmd());
+    expect(active.map((e) => Object.keys(e.values).sort().join('+')).sort()).toEqual(['cofins_cst+pis_cst', 'icms_cst']);
+    expect(exceptionFor(demoTaxExceptions(), item, todayYmd())).not.toBeNull();
+  });
+
+  it('a prévia com os valores do rascunho só acusa conflito quando o campo é o mesmo', () => {
+    const preview = (values: Record<string, string>) =>
+      (call('post', '/prototype/tax-exceptions/preview', { scope: SOJA_TO, values, is_enabled: true, valid_from: todayYmd(), valid_until: null })
+        .body as TaxExceptionPreview).conflicts;
+    expect(preview({ pis_cst: '07' })).toEqual([]);
+    expect(preview({ icms_cst: '40' }).map((c) => c.exception_uuid)).toEqual([DEMO_TAX_EXCEPTION.sojaTo]);
+    expect(preview({ icms_cst: '40' })[0].fields).toEqual(['icms_cst']);
+  });
+
+  it('o escopo aceita grupo de produto: as opções trazem os grupos e a exceção do grupo alcança os produtos dele', () => {
+    expect(options().product_groups.length).toBeGreaterThan(0);
+    const byGroup = detail(DEMO_TAX_EXCEPTION.insumosGroup);
+    expect(byGroup.status).toBe('scheduled');
+    expect(byGroup.scope.product_group_uuids).toHaveLength(1);
+    expect(byGroup.affected.products.length).toBeGreaterThan(0);
+    expect(byGroup.affected.products.some((p) => p.uuid === SOJA)).toBe(false);
+  });
+});

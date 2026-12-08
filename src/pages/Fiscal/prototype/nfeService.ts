@@ -168,10 +168,10 @@ export interface NfeOptions {
 // ---- nota resolvida ---------------------------------------------------------------------------------------------
 
 /**
- * Origem de um valor fiscal do item (C-01). Sem "Da exceção" desde 04/12/2026 (decisão do dono, presunção 6): as
- * exceções de Regras Fiscais não mudam a nota.
+ * Origem de um valor fiscal do item (C-01). Desde 07/12/2026 (decisão do dono; substitui a presunção 6 de
+ * 04/12/2026) a exceção fiscal vale na nota e vence a Operação por UF, que vence o produto, que vence o grupo.
  */
-export type NfeValueOrigin = 'operation' | 'product' | 'changed';
+export type NfeValueOrigin = 'exception' | 'operation' | 'product' | 'group' | 'changed';
 
 export interface NfeResolvedValue {
   field: OverridableField;
@@ -184,6 +184,8 @@ export interface NfeResolvedValue {
   resolved_origin: Exclude<NfeValueOrigin, 'changed'>;
   /** UF da regra da Operação (etiqueta "Da Operação · TO"). */
   uf: string | null;
+  /** A exceção fiscal que deu o valor (origem `exception`): o nome vai na dica da etiqueta "Da exceção". */
+  exception?: { uuid: string; name: string } | null;
   /** Quem alterou na Operação (regra por UF) ou na nota. */
   changed_by: { name: string; at: string } | null;
   override: FiscalValueOverride | null;

@@ -2,8 +2,8 @@
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F6, 03/12/2026; não portar enquanto a API não existir) — "Ver detalhes fiscais" do item
 // da NF-e (T-10, ESP-15 regras 3, 4 e 6): cada valor com a origem (C-01: da Operação e UF, da exceção, do
-// produto, alterado), a classificação do produto e o ICMS desonerado do emissor. Quem pode (D-02, premissa
-// PF6-2: `natop_edit`) altera um valor com motivo; o valor ganha "Alterado" com quem e quando, e "Restaurar"
+// produto, do grupo, alterado), a classificação do produto e o ICMS desonerado do emissor. Quem pode (permissão
+// própria "Alterar tributação na nota", `nfe_tax_edit`, desde 07/12/2026; antes `natop_edit`) altera um valor com motivo; o valor ganha "Alterado" com quem e quando, e "Restaurar"
 // volta ao da ordem da tributação. A regra é a pura `fiscalValueOverride`, a mesma do simulador.
 // -----------------------------------------------------------------------------
 
@@ -87,8 +87,11 @@ export function fiscalValueText(
 export function ResolvedOrigin({ value }: { value: NfeResolvedValue }) {
   if (value.origin === 'changed')
     return <ValueOrigin origin="changed" changedBy={value.override?.by ?? null} />;
+  // 07/12/2026: a exceção fiscal vale na nota (com o nome dela na dica) e o que o produto não guarda vem do grupo.
+  if (value.origin === 'exception') return <ValueOrigin origin="exception" name={value.exception?.name ?? null} />;
   if (value.origin === 'operation')
     return <ValueOrigin origin="operation" uf={value.uf} changedBy={value.changed_by} />;
+  if (value.origin === 'group') return <ValueOrigin origin="group" />;
   return <ValueOrigin origin="product" />;
 }
 

@@ -133,7 +133,8 @@ export function OperationPreviewPanel({ detail, options, optionsLoading, entries
               value: (
                 <Flex align="center" gap={2} wrap="wrap">
                   <Text as="span">{taxValueText(tax.field, tax.value, entries, text.empty.value)}</Text>
-                  {filled(tax.value) && <ValueOrigin origin={tax.origin} uf={tax.uf} />}
+                  {/* "Da exceção" traz o nome da exceção na dica (07/12/2026: a exceção vale na nota). */}
+                  {filled(tax.value) && <ValueOrigin origin={tax.origin} uf={tax.uf} name={tax.exception?.name} />}
                 </Flex>
               ),
             }))}

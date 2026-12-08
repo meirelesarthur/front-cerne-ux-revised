@@ -554,6 +554,8 @@ export interface DemoSetupIssuerInput {
   regime: IssuerRegime | null;
   uf: string | null;
   city: string | null;
+  /** A fazenda do emissor (07/12/2026): vira a fazenda vinculada e a padrão de emissão. */
+  farm_uuid?: string | null;
   state_registration: string;
 }
 
@@ -573,6 +575,7 @@ export function demoSaveSetupIssuer(uuid: string | null, input: DemoSetupIssuerI
       current.regime = input.regime;
       current.state_registrations = registrations;
       if (!current.series.length) current.series = [series(1, 0, { is_default: true, in_use: false })];
+      if (input.farm_uuid && !current.farm_uuids.includes(input.farm_uuid)) current.farm_uuids = [input.farm_uuid, ...current.farm_uuids];
     }
     current.uf = input.uf;
     current.city = input.city;
@@ -593,7 +596,7 @@ export function demoSaveSetupIssuer(uuid: string | null, input: DemoSetupIssuerI
     test_invoice: null,
     series: input.issues_invoice ? [series(1, 0, { is_default: true, in_use: false })] : [],
     state_registrations: registrations,
-    farm_uuids: [],
+    farm_uuids: input.issues_invoice && input.farm_uuid ? [input.farm_uuid] : [],
     accountant_uuid: null,
     capture_time: '06:00',
     icms_relief: false,

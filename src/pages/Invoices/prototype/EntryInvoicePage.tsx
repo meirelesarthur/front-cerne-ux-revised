@@ -5,7 +5,15 @@
 //   - `?documento=<uuid>` abre a conferência do documento recebido (T-12); `?ordem=<uuid>` vem do "Vincular nota"
 //     da Ordem: a mesma conferência, já com a ordem escolhida (um motor só; D-26: só a nota casada baixa o saldo);
 //   - sem documento, a pessoa escolhe o documento recebido (ou envia o XML); com `?ordem=`, só os do fornecedor
-//     da ordem. Digitar a nota à mão sai da tela (premissa PF7-7 em `nota-de-entrada-por-conferencia.md`);
+//     da ordem. Desde 07/12/2026 (decisão do dono; substitui a PF7-7) existe o caminho secundário "Nota sem XML":
+//     os dados digitados e o motivo, obrigatório (`ManualEntryDialog`, regra pura `manualEntryRules.ts`); o
+//     documento criado abre nesta mesma ficha, com a origem "Digitada" no cabeçalho;
+//   - 07/12/2026 (decisão do dono): a ficha segue o padrão do Produto — cabeçalho com abas (`RecordHeader`: número e
+//     série, fornecedor, situação, emissor e fazenda, Operação, origem do documento, emissão, total, pendências e
+//     última alteração, com as ações) e abas (`RecordTabList`, com contador de erros por aba): Conferência por item
+//     (a inicial) · Pagamento · Rateio · Dados da nota · Histórico. Aba sem conteúdo não aparece (nota sem valor a
+//     pagar não tem Pagamento; sem item que entra no custo agora não tem Rateio). Ao confirmar com impedimento, a
+//     ficha abre a primeira aba com erro;
 //   - cabeçalho do documento só leitura; ordem sugerida e casada por linha (C-12 + C-17); ordem exigida quando a
 //     Operação pede (C-16 com atalho); divergência com decisão obrigatória ("Aceitar" ou "Pedir ajuste"; a nota
 //     nunca vai à alçada, decisões do dono de 04/12/2026); memória do produto por fornecedor e, sem ela, a descrição
@@ -34,15 +42,19 @@ import { Select } from '@/components/Form/Select';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
-import { AdvancedSection } from '@/components/ui/AdvancedSection';
 import { Badge } from '@/components/ui/Badge';
 import { BlockNotice, type BlockNoticeAction } from '@/components/ui/BlockNotice';
+import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
 import { EventTimeline } from '@/components/ui/EventTimeline';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { ItemBalance } from '@/components/ui/ItemBalance';
 import { ItemConference, type ItemConferenceRow } from '@/components/ui/ItemConference';
+import { LastChange } from '@/components/ui/LastChange';
 import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
+import { RecordHeader } from '@/components/ui/RecordHeader';
+import { type RecordTab, RecordTabList } from '@/components/ui/RecordTabList';
 import { SimpleTable } from '@/components/ui/SimpleTable';
+import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -51,7 +63,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { round2 } from '@/utils/apportionmentRules';
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import { formatDocument } from '@/utils/format-document';
-import { deliveriesFor, deliveryItemBalance } from '@/utils/futureDeliveryBalance';
+import { deliveriesFor, deliveryItemBalance, futureDeliveryHarvestProblem, harvestRequiredText } from '@/utils/futureDeliveryBalance';
 
 import type { Option } from '@/@types/option';
 
@@ -64,11 +76,12 @@ import {
 import type { EntryDecision } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving';
 import { OPERATIONS_ROUTE } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 import { payablePath } from '@/pages/Financeiro/ContasAPagar/prototype/payablesService';
-import { UploadXmlDialog } from '@/pages/Fiscal/Dfe/prototype/ReceivedDocumentsDialogs';
-import { documentLabel, LaunchStateTag } from '@/pages/Fiscal/Dfe/prototype/receivedDocumentsView';
+import { ManualEntryDialog, UploadXmlDialog } from '@/pages/Fiscal/Dfe/prototype/ReceivedDocumentsDialogs';
+import { documentLabel, LAUNCH_STATE_COLOR, LaunchStateTag } from '@/pages/Fiscal/Dfe/prototype/receivedDocumentsView';
 import { NfeProductPanel } from '@/pages/Fiscal/NfeEmitidas/prototype/NfeProductPanel';
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import { FUTURE_DELIVERY_ROUTE, futureDeliveryQueryKey } from '@/pages/Fiscal/prototype/futureDeliveryService';
+import { type EntryTab, entryTabErrors, firstEntryTabWithError } from '@/pages/Fiscal/prototype/manualEntryRules';
 import {
   entryCheck,
   type EntryProblem,
@@ -160,6 +173,7 @@ const UPFRONT: EntryProblem['code'][] = ['supplier', 'orderCancelled', 'duplicat
 const HISTORY_COLOR: Record<EntryHistoryEntry['kind'], string> = {
   captured: 'semanticNeutral.400',
   uploaded: 'semanticNeutral.400',
+  typed: 'semanticNeutral.400',
   manifested: 'blue.600',
   draft: 'semanticNeutral.500',
   launched: 'green.600',
@@ -176,7 +190,11 @@ const HISTORY_COLOR: Record<EntryHistoryEntry['kind'], string> = {
 /** Quantidade como a frase do simulador (até 3 casas). */
 const quantityText = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
-type Tab = 'data' | 'history';
+/** Um impedimento com contagem (ex.: 3 itens sem produto) pesa a contagem no contador da aba. */
+const problemCodes = (problems: EntryProblem[]): string[] =>
+  problems.flatMap((problem) =>
+    Array<string>('count' in problem && problem.count > 0 ? problem.count : 1).fill(problem.code)
+  );
 
 // ---- entrada da rota ---------------------------------------------------------------------------------------------
 
@@ -210,6 +228,7 @@ function EntryDocumentPicker({ orderUuid }: { orderUuid: string | null }) {
   const L = text.list;
   const canUpload = can('dfe_create') || can('dfe_fiscal_create') || can('nfse_create');
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
 
   const orderQuery = useQuery({
     queryKey: purchaseOrderEntityQueryKey.detail(orderUuid ?? ''),
@@ -237,7 +256,11 @@ function EntryDocumentPicker({ orderUuid }: { orderUuid: string | null }) {
       subtitle={subtitle}
       headerActions={
         canUpload ? (
-          <Button title={E.actions.uploadXml} variant="secondary" type="button" onClick={() => setUploadOpen(true)} />
+          <Flex gap={2} wrap="wrap">
+            {/* O XML é o caminho principal; a nota sem XML é o secundário, com motivo (07/12/2026). */}
+            <Button title={L.manual} variant="ghost" type="button" onClick={() => setManualOpen(true)} />
+            <Button title={E.actions.uploadXml} variant="secondary" type="button" onClick={() => setUploadOpen(true)} />
+          </Flex>
         ) : undefined
       }
       footer={<Button title={E.actions.back} variant="secondary" type="button" onClick={() => navigate(-1)} />}
@@ -301,6 +324,17 @@ function EntryDocumentPicker({ orderUuid }: { orderUuid: string | null }) {
           navigate(entryInvoicePath({ document: row.uuid, order: orderUuid }));
         }}
       />
+      <ManualEntryDialog
+        isOpen={manualOpen}
+        onClose={() => setManualOpen(false)}
+        issuers={listQuery.data?.issuers ?? []}
+        supplierUuid={order?.provider.uuid ?? null}
+        author={author}
+        onCreated={async (row) => {
+          await queryClient.invalidateQueries({ queryKey: [receivedDocumentsQueryKey.list] });
+          navigate(entryInvoicePath({ document: row.uuid, order: orderUuid }));
+        }}
+      />
     </FormContainer>
   );
 }
@@ -338,7 +372,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const options = optionsQuery.data;
 
   const [draft, setDraft] = useState<EntryDraft | null>(null);
-  const [tab, setTab] = useState<Tab>('data');
+  const [tab, setTab] = useState<EntryTab>('conference');
   const [attempted, setAttempted] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState<'draft' | 'confirm' | null>(null);
@@ -447,7 +481,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const candidates = productCandidates(options.products, order);
   const farmWarehouses = options.warehouses.filter((warehouse) => !farmUuid || warehouse.farm_uuid === farmUuid);
   const title = documentLabel(doc, text);
-  const subtitle = fill(E.subtitle, { supplier: doc.supplier.name, date: dateBr(doc.issued_at) });
+  const kit = languageGB.fiscalKit;
 
   // ---- mudanças no rascunho ----
   const update = (fn: (current: EntryDraft) => EntryDraft) => setDraft((current) => (current ? fn(current) : current));
@@ -653,11 +687,33 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     }
   };
 
+  // Insumo em entrega futura sem safra (regra pura `futureDeliveryHarvestProblem`, a mesma do simulador).
+  const harvestMissing = futureDeliveryHarvestProblem(
+    check.future_items.map((item) => ({
+      product: item.draft.product?.name ?? item.doc.description,
+      product_type: item.product?.product_type ?? null,
+    })),
+    draft?.harvest ?? null
+  );
+
   const askConfirm = () => {
     if (check.blocked) {
-      // O aviso (C-16) aparece no topo com o motivo e o próximo passo; a tela vai até ele.
+      // O aviso (C-16) aparece no topo com o motivo e o próximo passo; a ficha abre a primeira aba com erro e vai
+      // até o aviso.
       setAttempted(true);
+      setTab(firstEntryTabWithError(check.problems.map((problem) => problem.code)) ?? 'conference');
       window.setTimeout(() => noticeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+      return;
+    }
+    // 07/12/2026 (decisão do dono): entrega futura de insumo pede a safra (vai a custo de safra).
+    if (harvestMissing.length > 0) {
+      setAttempted(true);
+      setTab('conference');
+      const block = harvestRequiredText(
+        harvestMissing.map((item) => item.product),
+        languageGB.futureDelivery.blocks.harvestRequired
+      );
+      toaster.error({ title: block.reason, description: block.nextStep });
       return;
     }
     setConfirmOpen(true);
@@ -730,6 +786,13 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     if (entry.kind === 'manifested' && params.event) {
       params.event = text.manifest.events[params.event as keyof typeof text.manifest.events] ?? params.event;
     }
+    // Nota sem XML: o motivo da lista (ou o texto do "Outro").
+    if (entry.kind === 'typed' && params.reason) {
+      params.reason =
+        params.reason === 'other' && params.text
+          ? params.text
+          : (text.manual.reasons[params.reason as keyof typeof text.manual.reasons] ?? params.reason);
+    }
     return {
       key: `${entry.kind}-${entry.at}-${index}`,
       color: HISTORY_COLOR[entry.kind],
@@ -761,6 +824,15 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
                   label={D.harvest}
                   placeholder={D.harvestPlaceholder}
                   options={harvestOptions}
+                  isRequired={harvestMissing.length > 0}
+                  error={
+                    attempted && harvestMissing.length > 0
+                      ? harvestRequiredText(
+                          harvestMissing.map((item) => item.product),
+                          languageGB.futureDelivery.blocks.harvestRequired
+                        ).reason
+                      : undefined
+                  }
                   value={harvestOptions.find((option) => option.value === (viewDraft.harvest ?? '')) ?? null}
                   onChange={(selected) =>
                     update((current) => ({
@@ -849,7 +921,9 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     ) : null;
 
   // ---- a tela ----
-  const dataView = (
+  // Avisos (C-16): ficam acima do conteúdo de qualquer aba, para o motivo e o próximo passo estarem sempre à vista.
+  const hasNotices = !!launchNotice || (editable && !!detail.band_rejected_at) || !!firstProblem;
+  const notices = (
     <Stack gap={2}>
       {launchNotice && (
         <BlockNotice
@@ -881,8 +955,13 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
           />
         </Box>
       )}
+    </Stack>
+  );
 
-      <Box pt={2}>
+  // Aba "Dados da nota": o documento como veio (ou como foi digitado) e os impostos dele.
+  const documentView = (
+    <Stack gap={2}>
+      <Box>
         <FormSection title={S.document} columns={1}>
           <Stack gap={4}>
             <DetailGrid
@@ -923,6 +1002,46 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
         </FormSection>
       </Box>
 
+      <FormSection title={S.taxes} hint={E.taxes.hint} columns={1}>
+        <SimpleTable
+          ariaLabel={S.taxes}
+          columns={[
+            { key: 'item', header: E.taxes.columns.item, minWidth: '200px' },
+            { key: 'icms', header: E.taxes.columns.icms, align: 'right' },
+            { key: 'ipi', header: E.taxes.columns.ipi, align: 'right' },
+            { key: 'pis', header: E.taxes.columns.pis, align: 'right' },
+            { key: 'cofins', header: E.taxes.columns.cofins, align: 'right' },
+          ]}
+          rows={[
+            ...doc.items.map((item) => ({
+              key: item.key,
+              cells: {
+                item: item.description,
+                icms: money(item.taxes.icms),
+                ipi: money(item.taxes.ipi),
+                pis: money(item.taxes.pis),
+                cofins: money(item.taxes.cofins),
+              },
+            })),
+            {
+              key: 'total',
+              cells: {
+                item: <Text fontWeight="semibold">{E.taxes.total}</Text>,
+                icms: <Text fontWeight="semibold">{money(taxTotals.icms)}</Text>,
+                ipi: <Text fontWeight="semibold">{money(taxTotals.ipi)}</Text>,
+                pis: <Text fontWeight="semibold">{money(taxTotals.pis)}</Text>,
+                cofins: <Text fontWeight="semibold">{money(taxTotals.cofins)}</Text>,
+              },
+            },
+          ]}
+        />
+      </FormSection>
+    </Stack>
+  );
+
+  // Aba "Conferência por item" (a inicial): a ordem, a entrega futura e os itens com a decisão de cada divergência.
+  const conferenceView = (
+    <Stack gap={2}>
       <FormSection title={S.order} columns={1}>
         <Stack gap={4}>
           {editable ? (
@@ -1003,59 +1122,60 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
           onDecision={(key, decision) => patchItem(key, { decision: decision as EntryDecision })}
         />
       </FormSection>
-
-      <AdvancedSection title={S.taxes} hint={E.taxes.hint} storageKey="nota-entrada.impostos">
-        <SimpleTable
-          ariaLabel={S.taxes}
-          columns={[
-            { key: 'item', header: E.taxes.columns.item, minWidth: '200px' },
-            { key: 'icms', header: E.taxes.columns.icms, align: 'right' },
-            { key: 'ipi', header: E.taxes.columns.ipi, align: 'right' },
-            { key: 'pis', header: E.taxes.columns.pis, align: 'right' },
-            { key: 'cofins', header: E.taxes.columns.cofins, align: 'right' },
-          ]}
-          rows={[
-            ...doc.items.map((item) => ({
-              key: item.key,
-              cells: {
-                item: item.description,
-                icms: money(item.taxes.icms),
-                ipi: money(item.taxes.ipi),
-                pis: money(item.taxes.pis),
-                cofins: money(item.taxes.cofins),
-              },
-            })),
-            {
-              key: 'total',
-              cells: {
-                item: <Text fontWeight="semibold">{E.taxes.total}</Text>,
-                icms: <Text fontWeight="semibold">{money(taxTotals.icms)}</Text>,
-                ipi: <Text fontWeight="semibold">{money(taxTotals.ipi)}</Text>,
-                pis: <Text fontWeight="semibold">{money(taxTotals.pis)}</Text>,
-                cofins: <Text fontWeight="semibold">{money(taxTotals.cofins)}</Text>,
-              },
-            },
-          ]}
-        />
-      </AdvancedSection>
-
-      <Box pt={4}>
-        <FormSection title={S.payment} columns={1}>
-          <EntryPaymentSection
-            check={check}
-            draft={viewDraft}
-            farmUuid={farmUuid}
-            editable={editable}
-            author={author}
-            onChange={(patch) => update((current) => ({ ...current, ...patch }))}
-            text={text}
-          />
-        </FormSection>
-      </Box>
     </Stack>
   );
 
-  const footer = (
+  // Abas "Pagamento" e "Rateio": a mesma seção, uma parte em cada aba.
+  const paymentPart = (part: 'payment' | 'apportionment') => (
+    <EntryPaymentSection
+      part={part}
+      check={check}
+      draft={viewDraft}
+      farmUuid={farmUuid}
+      editable={editable}
+      author={author}
+      onChange={(patch) => update((current) => ({ ...current, ...patch }))}
+      text={text}
+    />
+  );
+
+  // ---- abas (aba sem conteúdo não aparece) e erros por aba ----
+  const tabErrors = entryTabErrors(problemCodes(visibleProblems));
+  const tabLabels: Record<EntryTab, string> = {
+    conference: E.tabs.conference,
+    payment: E.tabs.payment,
+    apportionment: E.tabs.apportionment,
+    document: E.tabs.document,
+    history: E.tabs.history,
+  };
+  const shownTabs: EntryTab[] = [
+    'conference',
+    ...(check.value > 0 ? (['payment'] as EntryTab[]) : []),
+    ...(check.totals.apportioned > 0 ? (['apportionment'] as EntryTab[]) : []),
+    'document',
+    ...(historyItems.length > 0 ? (['history'] as EntryTab[]) : []),
+  ];
+  const tabs: RecordTab[] = shownTabs.map((value) => ({
+    value,
+    label: tabLabels[value],
+    errorCount: tabErrors[value],
+  }));
+  const activeTab: EntryTab = shownTabs.includes(tab) ? tab : 'conference';
+
+  // ---- cabeçalho com abas ----
+  const source = doc.source ?? 'xml';
+  const operationNames = [
+    ...new Set(check.items.map((item) => item.operation?.name).filter((name): name is string => !!name)),
+  ];
+  const pending = check.problems.map((problem) => entryProblemText(problem, problemTexts).reason);
+  const manualReason =
+    source === 'manual' && doc.manual_reason
+      ? doc.manual_reason === 'other' && doc.manual_reason_text
+        ? doc.manual_reason_text
+        : text.manual.reasons[doc.manual_reason]
+      : null;
+
+  const actions = (
     <>
       <Button
         title={E.actions.back}
@@ -1090,35 +1210,109 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
 
   const createItem = createFor ? (doc.items.find((item) => item.key === createFor) ?? null) : null;
 
-  return (
-    <FormContainer
-      title={title}
-      subtitle={subtitle}
-      headerActions={<LaunchStateTag state={detail.launch} text={text} />}
-      footer={footer}
+  const header = (
+    <RecordHeader
+      eyebrow={title}
+      title={doc.supplier.name}
+      status={<StatusTag size="sm" label={text.launchStates[detail.launch]} color={LAUNCH_STATE_COLOR[detail.launch]} />}
+      items={[
+        {
+          key: 'issuer',
+          label: E.header.issuer,
+          value: [doc.issuer?.name, doc.farm?.name].filter(Boolean).join(' · ') || '—',
+        },
+        {
+          key: 'operation',
+          label: E.header.operation,
+          value:
+            operationNames.length === 0
+              ? '—'
+              : operationNames.length === 1
+                ? operationNames[0]
+                : E.header.severalOperations,
+        },
+        {
+          key: 'source',
+          label: E.header.source,
+          value: (
+            <Flex align="center" gap={1}>
+              <Text>{text.manual.sources[source]}</Text>
+              {manualReason && <HintIcon label={fill(text.manual.sourceReason, { reason: manualReason })} />}
+            </Flex>
+          ),
+        },
+        { key: 'issued', label: F.issuedAt, value: dateBr(doc.issued_at) },
+        {
+          key: 'total',
+          label: E.header.total,
+          value: <Text css={{ fontVariantNumeric: 'tabular-nums' }}>{money(doc.value)}</Text>,
+        },
+      ]}
+      aside={
+        <>
+          <Stack gap={1}>
+            <Text fontSize="xs" color="fg.muted">
+              {kit.record.completeness}
+            </Text>
+            <CompletenessIndicator
+              missingLabel={E.header.missingToLaunch}
+              missing={launched ? [] : pending}
+              readyLabel={E.header.ready}
+              notApplicableLabel={launched ? E.header.checked : undefined}
+            />
+          </Stack>
+          <Stack gap={1}>
+            <Text fontSize="xs" color="fg.muted">
+              {kit.record.lastChange}
+            </Text>
+            <LastChange at={detail.updated_at} by={detail.updated_by} />
+          </Stack>
+        </>
+      }
+      actions={actions}
     >
-      <Tabs.Root
-        value={tab}
-        onValueChange={(details: { value: string }) => setTab(details.value as Tab)}
-        variant="outline"
-      >
-        <Tabs.List>
-          <Tabs.Trigger value="data">{E.tabs.data}</Tabs.Trigger>
-          <Tabs.Trigger value="history">{E.tabs.history}</Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content value="data">
-          <Box pt={4}>{dataView}</Box>
-        </Tabs.Content>
-        <Tabs.Content value="history">
-          <Box pt={4}>
-            {historyItems.length === 0 ? (
-              <Text color="fg.muted">{E.history.empty}</Text>
-            ) : (
-              <EventTimeline items={historyItems} ariaLabel={E.history.ariaLabel} />
-            )}
-          </Box>
-        </Tabs.Content>
-      </Tabs.Root>
+      <RecordTabList
+        tabs={tabs}
+        errorLabel={(count) => countLabel(count, kit.record.tabErrorsOne, kit.record.tabErrorsMany)}
+      />
+    </RecordHeader>
+  );
+
+  return (
+    <FormContainer title={E.pageTitle} fullBleed>
+      <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="entry-invoice-record">
+        <Tabs.Root
+          value={activeTab}
+          onValueChange={(details: { value: string }) => setTab(details.value as EntryTab)}
+          variant="outline"
+        >
+          {header}
+          {hasNotices && activeTab !== 'history' && <Box pt={4}>{notices}</Box>}
+          <Tabs.Content value="conference">
+            <Box pt={4}>{conferenceView}</Box>
+          </Tabs.Content>
+          {shownTabs.includes('payment') && (
+            <Tabs.Content value="payment">
+              <Box pt={4}>{paymentPart('payment')}</Box>
+            </Tabs.Content>
+          )}
+          {shownTabs.includes('apportionment') && (
+            <Tabs.Content value="apportionment">
+              <Box pt={4}>{paymentPart('apportionment')}</Box>
+            </Tabs.Content>
+          )}
+          <Tabs.Content value="document">
+            <Box pt={4}>{documentView}</Box>
+          </Tabs.Content>
+          {shownTabs.includes('history') && (
+            <Tabs.Content value="history">
+              <Box pt={4}>
+                <EventTimeline items={historyItems} ariaLabel={E.history.ariaLabel} />
+              </Box>
+            </Tabs.Content>
+          )}
+        </Tabs.Root>
+      </Box>
 
       <ProportionalConfirmDialog
         isOpen={confirmOpen}
@@ -1146,7 +1340,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
           isOpen
           onClose={() => setCreateFor(null)}
           initial={(options) => productSuggestionFromItem(createItem, doc.supplier, options)}
-          onCreated={async (product) => {
+          onSaved={async (product) => {
             const key = createItem.key;
             setCreateFor(null);
             // O produto novo já entra nas opções (tipo e armazém padrão) antes de ir para o item.

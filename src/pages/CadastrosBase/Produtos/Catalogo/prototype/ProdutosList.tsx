@@ -21,6 +21,7 @@ import { ContainerGrid } from '@/components/ContainerGrid';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
 import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
+import { GuidedEmptyState } from '@/components/ui/GuidedEmptyState';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -196,6 +197,15 @@ export default function ProdutosList() {
           }
         />
 
+        {/* 07/12/2026: lista vazia sem filtro = estado vazio guiado, com a próxima ação (C-08). */}
+        {isEmpty && !filtered && !rows.isError ? (
+          <GuidedEmptyState
+            title={list.emptyTitle}
+            description={list.emptyDescription}
+            action={{ label: list.newProduct, onClick: () => navigate(`${PRODUCTS_ROUTE}/novo`) }}
+            disabledReason={canCreate ? undefined : list.emptyNoPermission}
+          />
+        ) : (
         <Box>
           <Table
             isLoading={isLoading}
@@ -212,6 +222,7 @@ export default function ProdutosList() {
             onCreate={() => navigate(`${PRODUCTS_ROUTE}/novo`)}
           />
         </Box>
+        )}
       </TableProvider>
     </ContainerGrid>
   );

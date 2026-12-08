@@ -1,11 +1,11 @@
 // src/pages/CadastrosBase/Produtos/Catalogo/prototype/ProdutoFicha.tsx
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (07/12/2026; não portar enquanto a API não existir) — a FICHA do produto com cabeçalho fixo e abas, a
+// PROTÓTIPO (07/12/2026; não portar enquanto a API não existir) — a FICHA do produto com cabeçalho e abas, a
 // mesma para detalhe (`/cadastros-base/produtos/:uuid/detalhe`), edição (`/:uuid`) e criação (`/novo`; duplicar abre
 // `/novo?de=<uuid>`). Substitui, com `FISCAL_PROTOTYPE`, o formulário em 3 etapas e a página longa de detalhe
 // (decisão do dono de 07/12/2026).
 //
-// Cabeçalho fixo (`RecordHeader` do kit): código, descrição, grupo, tipo de produto com a origem (Do grupo / Do
+// Cabeçalho (`RecordHeader` do kit; rola com a página desde 07/12/2026, decisão do dono): código, descrição, grupo, tipo de produto com a origem (Do grupo / Do
 // produto), unidade de estoque, situação, completude para nota e última alteração; ações Editar, Duplicar e
 // Desativar (detalhe) ou Cancelar e Salvar (edição e criação).
 // Abas (`RecordTabList` do kit): Geral · Unidades e embalagens · Estoque e rastreio · Fornecedores (D-50) · Fiscal ·

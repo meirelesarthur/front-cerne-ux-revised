@@ -51,7 +51,9 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     description: 'Entered future delivery invoices show up here with the balance to receive.',
     filteredTitle: 'No future delivery found',
     filteredDescription: 'Change the status or the filters to see other invoices.',
+    action: 'Enter a future delivery invoice',
   },
+  searchPlaceholder: 'Search by invoice, supplier or product',
   closeDialog: {
     title: 'Close the balance',
     description: 'The balance still to be received from this invoice is no longer expected. Shipments already received stay.',
@@ -70,6 +72,10 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     overBalance: {
       reason: 'The shipment of {quantity} {unit} of {product} exceeds the balance of {balance} {unit} of {delivery}.',
       nextStep: 'Check the quantity with the supplier; the balance cannot go negative.',
+    },
+    harvestRequired: {
+      reason: 'The harvest of the future delivery of {product} is missing.',
+      nextStep: 'Choose the harvest: an input purchase with future delivery goes to the harvest cost.',
     },
   },
   close: {

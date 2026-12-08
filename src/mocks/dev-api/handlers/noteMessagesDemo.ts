@@ -28,6 +28,7 @@ import type { MockRoute } from '../index';
 import { languageNoteMessages } from '@/constants/languages/languagePtBr/languageNoteMessages';
 
 import {
+  BLANK_TEMPLATE,
   firstNoteMessageError,
   type NoteMessageFormErrors,
   noteMessageFormErrors,
@@ -802,9 +803,11 @@ export const noteMessagesDemoRoutes: MockRoute[] = [
     pattern: /^\/prototype\/note-messages$/,
     handler: ({ body }) => {
       const input = parseBody(body);
-      const base = template(input.template_uuid);
+      // 07/12/2026: "Em branco" vale no lugar do modelo (a mensagem nasce sem modelo de origem).
+      const blank = input.template_uuid === BLANK_TEMPLATE;
+      const base = blank ? null : template(input.template_uuid);
       const next = readEditable(input.message);
-      const refused = check(next, null, { template_uuid: base?.uuid ?? null });
+      const refused = check(next, null, { template_uuid: blank ? BLANK_TEMPLATE : (base?.uuid ?? null) });
       if (refused) return refused;
       const uuid = messageUuid(counter + 1);
       const recorded = recordDemoChange({

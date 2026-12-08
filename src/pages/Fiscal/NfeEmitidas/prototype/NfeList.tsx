@@ -24,6 +24,7 @@ import { ContainerGrid } from '@/components/ContainerGrid';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
 import { Badge } from '@/components/ui/Badge';
+import { GuidedEmptyState } from '@/components/ui/GuidedEmptyState';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -297,20 +298,28 @@ export default function NfeList() {
         />
 
         <Box>
-          <Table
-            isLoading={isLoading}
-            isError={rows.isError}
-            error={rows.error}
-            isEmpty={isEmpty}
-            onRetry={() => rows.refetch()}
-            isRetrying={rows.isFetching}
-            emptyIcon={FiFileText}
-            emptyTitle={filtered ? list.emptyFilteredTitle : list.emptyTitle}
-            emptyDescription={filtered ? list.emptyFilteredDescription : list.emptyDescription}
-            canCreate={!filtered && canCreate}
-            createLabel={list.newNote}
-            onCreate={() => navigate(`${NFE_ROUTE}/novo`)}
-          />
+          {/* 07/12/2026: lista vazia sem filtro = estado vazio guiado, com a próxima ação (C-08). */}
+          {isEmpty && !filtered && !rows.isError ? (
+            <GuidedEmptyState
+              icon="document"
+              title={list.emptyTitle}
+              description={list.emptyDescription}
+              action={{ label: list.emptyAction, onClick: () => navigate(`${NFE_ROUTE}/novo`) }}
+              disabledReason={canCreate ? undefined : list.emptyNoPermission}
+            />
+          ) : (
+            <Table
+              isLoading={isLoading}
+              isError={rows.isError}
+              error={rows.error}
+              isEmpty={isEmpty}
+              onRetry={() => rows.refetch()}
+              isRetrying={rows.isFetching}
+              emptyIcon={FiFileText}
+              emptyTitle={list.emptyFilteredTitle}
+              emptyDescription={list.emptyFilteredDescription}
+            />
+          )}
         </Box>
       </TableProvider>
 

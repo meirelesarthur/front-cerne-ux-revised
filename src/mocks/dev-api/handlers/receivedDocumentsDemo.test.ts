@@ -200,6 +200,88 @@ describe('lista (ESP-18)', () => {
     const created = call('post', `${BASE}/upload`, { file_name: 'nfse.xml', xml: fresh, author }).body as ReceivedDocumentRow;
     expect(created).toMatchObject({ kind: 'nfse', number: '1199', manifest: null, issuer: { name: 'Pedro Ferreira Lima' } });
   });
+
+  it('"Todos os emissores": sem emissor (ou vazio) a lista traz a fila inteira (07/12/2026)', () => {
+    expect(list({ view: 'all' }).rows).toHaveLength(19);
+    expect(list({ view: 'all', issuer: '' }).rows).toHaveLength(19);
+    expect(list({ issuer: '' }).counts).toMatchObject({ pending: 14, all: 19 });
+    // Os documentos do XML dizem a origem.
+    expect(rowOf('demo-rd-001').source).toBe('xml');
+    expect(detail('demo-rd-001').document).toMatchObject({ source: 'xml', issuer: { name: 'Joaquim Ferreira Lima' } });
+  });
+});
+
+describe('nota sem XML (decisão do dono, 07/12/2026; substitui a PF7-7)', () => {
+  const issuerOf = (name: string) => list({ view: 'all' }).issuers.find((issuer) => issuer.name === name)!.uuid;
+  const manual = (over: Record<string, unknown> = {}) => ({
+    reason: 'producerNote',
+    reason_text: null,
+    supplier_uuid: 'demo-prov-posto',
+    issuer_uuid: issuerOf('Joaquim Ferreira Lima'),
+    number: '418',
+    series: null,
+    issued_at: '2026-12-01',
+    items: [{ description: 'Óleo diesel S10', unit: 'L', quantity: 500, unit_price: 6.2 }],
+    author,
+    ...over,
+  });
+
+  it('exige o motivo e os dados, com a mesma frase da tela', () => {
+    expect(call('post', `${BASE}/manual`, manual({ reason: null })).message).toBe(PT.manual.errors.reason);
+    expect(call('post', `${BASE}/manual`, manual({ reason: 'other', reason_text: 'curto' })).message).toBe(
+      PT.manual.errors.reasonText.replace('{min}', '10').replace('{max}', '255')
+    );
+    expect(call('post', `${BASE}/manual`, manual({ supplier_uuid: null })).message).toBe(PT.manual.errors.supplier);
+    expect(call('post', `${BASE}/manual`, manual({ number: '' })).message).toBe(PT.manual.errors.number);
+    expect(call('post', `${BASE}/manual`, manual({ issued_at: '2999-01-01' })).message).toBe(PT.manual.errors.issuedFuture);
+    expect(call('post', `${BASE}/manual`, manual({ items: [] })).message).toBe(PT.manual.errors.items);
+    expect(
+      call('post', `${BASE}/manual`, manual({ items: [{ description: 'Bezerros', unit: 'CB', quantity: 0, unit_price: 10 }] })).message
+    ).toBe(PT.manual.errors.itemQuantity.replace('{row}', '1'));
+    expect(list({ view: 'all' }).rows).toHaveLength(19);
+  });
+
+  it('cria o documento digitado, com a origem e o motivo, na fila a lançar; sem XML e sem manifestação', () => {
+    const created = call('post', `${BASE}/manual`, manual()).body as ReceivedDocumentRow;
+    expect(created).toMatchObject({
+      kind: 'nfe',
+      number: '418',
+      source: 'manual',
+      manifest: null,
+      access_key: null,
+      value: 3100,
+      supplier: { uuid: 'demo-prov-posto' },
+      issuer: { name: 'Joaquim Ferreira Lima' },
+    });
+    expect(list().rows.map((row) => row.uuid)).toContain(created.uuid);
+    const opened = detail(created.uuid);
+    expect(opened.document).toMatchObject({ source: 'manual', manual_reason: 'producerNote', manual_reason_text: null });
+    expect(opened.history[0]).toMatchObject({ kind: 'typed', by: 'Helena Prado', params: { reason: 'producerNote' } });
+    expect(opened).toMatchObject({ updated_by: 'Helena Prado' });
+    // A mesma conferência de sempre recebe o documento digitado.
+    const draft = initialEntryDraft(opened, options());
+    expect(draft.items).toHaveLength(1);
+    expect(call('get', `${BASE}/${created.uuid}/xml`).message).toBe(PT.manual.notXml);
+    expect(call('post', `${BASE}/manifest`, { uuids: [created.uuid], event: 'awareness', author }).message).toBe(PT.manual.notXml);
+    // A mesma nota do mesmo fornecedor não entra duas vezes.
+    expect(call('post', `${BASE}/manual`, manual()).message).toBe(
+      PT.manual.errors.duplicate.replace('{document}', 'NF-e 418').replace('{supplier}', 'Posto Estrada Real')
+    );
+  });
+
+  it('o motivo "Outro" guarda o texto; as opções trazem fornecedores e unidades', () => {
+    const created = call(
+      'post',
+      `${BASE}/manual`,
+      manual({ reason: 'other', reason_text: 'Nota em papel emitida pela prefeitura', number: '77' })
+    ).body as ReceivedDocumentRow;
+    expect(detail(created.uuid).document).toMatchObject({
+      manual_reason: 'other',
+      manual_reason_text: 'Nota em papel emitida pela prefeitura',
+    });
+    expect(options().suppliers?.some((supplier) => supplier.uuid === 'demo-prov-posto')).toBe(true);
+    expect(options().units).toContain('CB');
+  });
 });
 
 describe('nota de entrada (ESP-19)', () => {

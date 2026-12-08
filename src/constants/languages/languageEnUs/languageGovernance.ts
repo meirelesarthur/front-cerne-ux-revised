@@ -202,6 +202,7 @@ export const languageGovernance: ModuleGovernance = {
     tasks: {
       'fiscal.view': 'Read invoices, Operations, tax rules and the history',
       'fiscal.issue': 'Issue, fix and cancel invoices',
+      'fiscal.tax_adjust': 'Change taxation on the invoice',
       'fiscal.receive': 'Post received invoices and respond to them',
       'fiscal.configure': 'Change Operations, tax rules, messages and issuers',
       'purchases.view': 'Read requests, quotations and purchase orders',

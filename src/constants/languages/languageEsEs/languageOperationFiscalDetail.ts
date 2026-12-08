@@ -102,8 +102,8 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usesProduct: 'En {uf}, vale la tributación del producto.',
     useRuleHint: 'Desactivado, los ítems emitidos en este estado usan la tributación de cada producto.',
     noUfs: 'Ningún emisor activo emite facturas.',
-    exceptionsTitle: 'Excepciones registradas para esta Operación',
-    exceptionsHint: 'Registradas en Reglas Fiscales. No cambian la tributación de la nota.',
+    exceptionsTitle: 'Excepciones fiscales de esta Operación',
+    exceptionsHint: 'Registradas en Excepciones fiscales. La que está activa vale en la factura antes de la regla de esta Operación.',
     exceptionStatus: { active: 'Activa', scheduled: 'Programada', ended: 'Finalizada', inactive: 'Desactivada' },
   },
   preview: {

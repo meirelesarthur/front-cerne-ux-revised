@@ -72,6 +72,7 @@ import {
 import {
   EMPTY_AGRONOMIC,
   EMPTY_STOCK,
+  effectiveTracking,
   normalizeRecord,
   type ProductAgroKind,
   type ProductRecordData,
@@ -348,6 +349,20 @@ function seedHistory() {
       effective_from: '2026-11-28',
       reason: 'A fazenda parou de vender ração.',
     },
+    // Regra do dono (07/12/2026): nenhuma aba da ficha fica vazia. Os demais produtos têm ao menos a conferência da
+    // classificação no cadastro (o NCM, ou se sai com nota quando não tem NCM).
+    ...DEMO_PRODUCT_SEEDS.filter((seed) => ![1, 3, 9].includes(seed.n)).map((seed) => ({
+      area: 'product_fiscal' as const,
+      record_uuid: productUuid(seed.n),
+      record_label: `${seed.code} · ${seed.description}`,
+      changes: seed.fiscal.ncm
+        ? [{ field: 'ncm', before: null, after: readableValue('ncm', seed.fiscal.ncm) }]
+        : [{ field: 'issues_invoice', before: null, after: readableValue('issues_invoice', !!seed.fiscal.issues_invoice) }],
+      author: { uuid: 'demo-user-fiscal', name: seed.updated?.[1] ?? 'Helena Prado' },
+      at: seed.updated?.[0] ?? '2026-11-20T12:00:00.000Z',
+      effective_from: (seed.updated?.[0] ?? '2026-11-20').slice(0, 10),
+      reason: 'Classificação conferida no cadastro do produto.',
+    })),
   ]);
 }
 
@@ -527,7 +542,8 @@ function toProductData(p: DemoProduct): ProductData {
       : { uuid: CATEGORY_LIST[0].uuid, description: CATEGORY_LIST[0].name },
     kind: type ? KIND_BY_TYPE[type] : null,
     min_stock: null,
-    has_lot: p.data.stock.requires_lot,
+    // PR-13: imobilizado não pede lote na entrada (a marcação gravada fica guardada).
+    has_lot: effectiveTracking(p.data.stock, type).requires_lot,
     is_equipment: false,
     is_enabled: p.data.is_enabled,
     requires_coffee_fields: false,
@@ -887,6 +903,9 @@ export interface DemoFiscalProduct {
   product_type: FiscalProductType | null;
   issues_invoice: boolean;
   fiscal: ProductFiscalClassification;
+  /** 07/12/2026: o grupo do produto (escopo da exceção por grupo) e o que o produto guarda de próprio (C-01). */
+  group_uuid?: string | null;
+  own_fiscal?: ProductFiscalClassification;
 }
 
 /** Onda F5: os produtos ativos, em ordem de descrição (nome = descrição do cadastro). */
@@ -902,6 +921,8 @@ export function demoFiscalProducts(): DemoFiscalProduct[] {
         product_type: effective.product_type,
         issues_invoice: p.data.fiscal.issues_invoice,
         fiscal: effective,
+        group_uuid: currentGroup(p).uuid,
+        own_fiscal: { ...p.data.fiscal },
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));

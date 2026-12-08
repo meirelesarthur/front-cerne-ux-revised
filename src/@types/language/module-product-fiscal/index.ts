@@ -92,6 +92,8 @@ export interface ModuleProductFiscal {
     emptyDescription: string;
     emptyFilteredTitle: string;
     emptyFilteredDescription: string;
+    /** Estado vazio guiado (07/12/2026): o motivo para quem não pode cadastrar. */
+    emptyNoPermission: string;
   };
   /** "Sim" → "Não" (ESP-11, regra 2). */
   stop: {

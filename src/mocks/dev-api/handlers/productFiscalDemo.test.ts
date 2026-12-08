@@ -55,6 +55,16 @@ describe('produtos de exemplo', () => {
   });
 });
 
+describe('rastreio que vale na entrada (07/12/2026)', () => {
+  it('imobilizado com lote gravado não pede lote na entrada; a marcação fica guardada (PR-13)', () => {
+    const uuid = byCode('000303').uuid;
+    const record = call('get', `/prototype/products/${uuid}/record`).body as ProductRecordDetail;
+    expect(record.data.stock.requires_lot).toBe(true);
+    expect((call('get', `/products/${uuid}`).body as { has_lot: boolean }).has_lot).toBe(false);
+    expect((call('get', `/products/${byCode('000510').uuid}`).body as { has_lot: boolean }).has_lot).toBe(true);
+  });
+});
+
 describe('ficha com abas (07/12/2026)', () => {
   const recordOf = (uuid: string) => call('get', `/prototype/products/${uuid}/record`).body as ProductRecordDetail;
   const saveRecord = (uuid: string, change: (data: ProductRecordData) => ProductRecordData, reason: string | null = null) =>

@@ -65,12 +65,15 @@ export const languageFiscalSetup: ModuleFiscalSetup = {
     stateRegistration: 'State registration',
     stateRegistrationHint:
       'The registration of the farmer or the company in the issuing state, as recorded at SEFAZ.',
+    farm: 'Farm',
+    farmHint: 'The farm this state registration belongs to. For farmers, each property has its own registration.',
     selectPlaceholder: 'Select',
     errors: {
       name: 'Enter the name or legal name.',
       issuesInvoice: 'Answer whether you will issue invoices through Cerne.',
       regime: 'Choose the tax regime.',
       uf: 'Choose the issuing state.',
+      farm: 'Choose the farm of the state registration.',
     },
   },
   certificate: {
@@ -213,6 +216,12 @@ export const languageFiscalSetup: ModuleFiscalSetup = {
     notIssuingTitle: 'Setup recorded',
     notIssuingDescription:
       'Cerne keeps capturing the invoices received by {name}. When you want to issue, open the issuer here again.',
+  },
+  homeCard: {
+    title: 'Tax setup incomplete',
+    missingOne: '1 item is missing to issue invoices safely.',
+    missingMany: '{count} items are missing to issue invoices safely.',
+    action: 'See what is missing',
   },
   checklist: {
     pageTitle: 'Fiscal setup checklist',

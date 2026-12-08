@@ -36,7 +36,9 @@ import {
   closeDeliveryProblem,
   closeDeliveryProblemText,
   deliveryItemBalance,
+  futureDeliveryHarvestProblem,
   type FutureDeliveryProblemTexts,
+  harvestRequiredText,
   type ShipmentReceive,
   shipmentProblemText,
 } from '@/utils/futureDeliveryBalance';
@@ -102,10 +104,28 @@ export interface OpenFutureDeliveryInput {
   supplier: { uuid: string | null; name: string; document: string };
   farm: { uuid: string; name: string } | null;
   issued_at: string;
-  /** A safra escolhida na nota de entrega futura (presunção 16, 04/12/2026); opcional, como na NF-e. */
+  /**
+   * A safra escolhida na nota de entrega futura (presunção 16, 04/12/2026). Obrigatória quando há item de insumo
+   * (decisão do dono, 07/12/2026; `demoFutureDeliveryHarvestRefusal`); opcional nos demais.
+   */
   harvest: string | null;
   value: number;
-  items: { key: string; product: string; unit: string; purchased: number }[];
+  /** `product_type`: o tipo de produto fiscal do item (só `insumo` pede a safra). */
+  items: { key: string; product: string; unit: string; purchased: number; product_type?: string | null }[];
+}
+
+/**
+ * A recusa da entrega futura de INSUMO sem safra (decisão do dono, 07/12/2026), com a mesma frase da tela; `null` =
+ * nada impede. Quem confirma a nota de entrada chama antes de `demoOpenFutureDelivery` (a regra é a pura,
+ * `futureDeliveryHarvestProblem`). Sem ordem de compra continua permitido.
+ */
+export function demoFutureDeliveryHarvestRefusal(input: Pick<OpenFutureDeliveryInput, 'harvest' | 'items'>): string | null {
+  const missing = futureDeliveryHarvestProblem(input.items, input.harvest);
+  if (!missing.length) return null;
+  return harvestRequiredText(
+    missing.map((item) => item.product),
+    PT.blocks.harvestRequired
+  ).reason;
 }
 
 /** A nota de entrega futura confirmada abre o saldo (ESP-20, regra 1). Uma por documento. */
@@ -123,7 +143,13 @@ export function demoOpenFutureDelivery(input: OpenFutureDeliveryInput): FutureDe
     harvest: input.harvest?.trim() || null,
     value: input.value,
     status: 'open',
-    items: input.items.map((item) => ({ ...item, purchased: round3(item.purchased), received: 0 })),
+    items: input.items.map((item) => ({
+      key: item.key,
+      product: item.product,
+      unit: item.unit,
+      purchased: round3(item.purchased),
+      received: 0,
+    })),
     shipments: [],
     concluded_at: null,
     closed: null,

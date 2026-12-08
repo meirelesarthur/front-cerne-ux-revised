@@ -17,8 +17,8 @@ describe('C-05 confirmação proporcional (ESP-01, regra 4)', () => {
 });
 
 describe('C-01 origem do valor (ESP-01, regra 5)', () => {
-  it('tem só as seis etiquetas, na ordem da especificação', () => {
-    expect(VALUE_ORIGINS).toEqual(['package', 'operation', 'product', 'exception', 'document', 'changed']);
+  it('tem as seis etiquetas da especificação mais "Do grupo" (oficial desde 07/12/2026), do mais geral ao mais específico', () => {
+    expect(VALUE_ORIGINS).toEqual(['package', 'operation', 'group', 'product', 'exception', 'document', 'changed']);
   });
 });
 

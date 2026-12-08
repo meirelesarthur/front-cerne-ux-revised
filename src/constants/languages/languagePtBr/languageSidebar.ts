@@ -58,7 +58,7 @@ export const languageSidebar: Sidebar = {
     'cad-fis-ope': 'Operações',
     'cad-fis-tpo': 'Tipos de operação',
     'cad-fis-inf': 'Informações Complementares',
-    'cad-fis-exc': 'Regras Fiscais',
+    'cad-fis-exc': 'Exceções fiscais',
     'cad-fis-msg': 'Mensagens da nota',
     'cad-fis-pla': 'Plano de Contas',
     'cad-agricolas': 'Agrícolas',

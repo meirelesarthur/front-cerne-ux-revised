@@ -8,6 +8,9 @@
 //   - a remessa que não achou entrega futura com saldo aparece em destaque (C-16) com "Vincular" (abre a remessa
 //     na nota de entrada, onde a pessoa escolhe a entrega futura);
 //   - "Encerrar saldo" com motivo (ESP-20, regra 6; premissa PF8-9: `invoices_edit`). Quem só consulta lê tudo.
+// 07/12/2026: lista no padrão (`PageHeader` + `ListToolbar`): busca por nota, fornecedor ou produto, o botão
+// "Filtros" abre fornecedor, produto e safra (com a contagem dos aplicados) e a situação fica no seletor de visão da
+// mesma linha; sem nenhuma entrega futura e sem filtro, estado vazio guiado (C-08) com a próxima ação.
 // A regra do saldo é a de `utils/futureDeliveryBalance.ts`, a mesma do simulador e da nota de entrada.
 // -----------------------------------------------------------------------------
 
@@ -26,7 +29,9 @@ import { FormSection } from '@/components/FormSection';
 import { QueryErrorState } from '@/components/QueryErrorState';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { fitColumns } from '@/components/ui/fitColumns';
+import { GuidedEmptyState } from '@/components/ui/GuidedEmptyState';
 import { ItemBalance } from '@/components/ui/ItemBalance';
+import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
 import { SimpleTable } from '@/components/ui/SimpleTable';
@@ -57,7 +62,11 @@ import {
   futureDeliveryQueryKey,
   listFutureDeliveries,
 } from '@/pages/Fiscal/prototype/futureDeliveryService';
+import { RECEIVED_DOCUMENTS_ROUTE } from '@/pages/Fiscal/prototype/receivedDocumentsRules';
 import { entryInvoicePath, receivedDocumentsQueryKey } from '@/pages/Fiscal/prototype/receivedDocumentsService';
+
+/** Busca sem acento e sem caixa (nota, fornecedor, produto e safra). */
+const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
 const quantityText = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
@@ -88,6 +97,8 @@ export default function FutureDeliveryPage() {
   const [supplier, setSupplier] = useState<string | null>(null);
   const [product, setProduct] = useState<string | null>(null);
   const [harvest, setHarvest] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const listQuery = useQuery({
     queryKey: [futureDeliveryQueryKey.list, view, supplier, product, harvest],
@@ -96,7 +107,14 @@ export default function FutureDeliveryPage() {
     refetchOnWindowFocus: false,
   });
   const data = listQuery.data;
-  const deliveries = data?.deliveries ?? [];
+  const term = fold(search);
+  const deliveries = (data?.deliveries ?? []).filter(
+    (delivery) =>
+      !term ||
+      [delivery.label, delivery.supplier.name, delivery.harvest ?? '', ...delivery.items.map((item) => item.product)].some((text) =>
+        fold(text).includes(term)
+      )
+  );
   const pending = data?.pending ?? [];
   const suppliers = data?.suppliers ?? [];
 
@@ -139,7 +157,10 @@ export default function FutureDeliveryPage() {
   const productOptions: Option[] = (data?.filters.products ?? []).map((item) => ({ value: item, label: item }));
   const harvestOptions: Option[] = (data?.filters.harvests ?? []).map((item) => ({ value: item, label: item }));
   const pick = (options: Option[], value: string | null) => options.find((option) => option.value === value) ?? null;
-  const filtered = view !== 'open' || !!supplier || !!product || !!harvest;
+  const filtersApplied = [supplier, product, harvest].filter(Boolean).length;
+  const filtered = view !== 'open' || filtersApplied > 0 || !!term;
+  /** Nada lançado ainda (nenhuma entrega futura em nenhuma situação): o vazio guiado, com a próxima ação. */
+  const nothingYet = !filtered && deliveries.length === 0 && pending.length === 0 && (data?.counts.all ?? 0) === 0;
 
   // ---- partes ----
   const pendingNotice = pending.length > 0 && (
@@ -287,17 +308,25 @@ export default function FutureDeliveryPage() {
         <PageHeader title={T.pageTitle} description={T.pageSubtitle} count={data ? deliveries.length : undefined} />
       </Box>
 
-      <Box overflowY="auto" mt={2}>
+      <ListToolbar
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder={T.searchPlaceholder}
+        onOpenFilter={() => setFiltersOpen((open) => !open)}
+        filtersApplied={filtersApplied}
+        actions={
+          <ViewSelect<FutureDeliveryFilterView>
+            ariaLabel={T.viewsLabel}
+            options={FUTURE_DELIVERY_VIEWS.map((key) => ({ key, label: T.views[key], count: data?.counts[key] }))}
+            value={view}
+            onChange={setView}
+          />
+        }
+      />
+
+      <Box overflowY="auto">
         <Stack gap={4}>
-          <Flex gap={3} wrap="wrap" align="flex-end">
-            <ViewSelect<FutureDeliveryFilterView>
-              ariaLabel={T.viewsLabel}
-              options={FUTURE_DELIVERY_VIEWS.map((key) => ({ key, label: T.views[key], count: data?.counts[key] }))}
-              value={view}
-              onChange={setView}
-            />
-          </Flex>
-          <SimpleGrid templateColumns={FILTER_COLUMNS} gap={4}>
+          <SimpleGrid templateColumns={FILTER_COLUMNS} gap={4} display={filtersOpen || filtersApplied > 0 ? 'grid' : 'none'}>
             <Select
               name="supplier"
               label={T.filters.supplier}
@@ -336,6 +365,13 @@ export default function FutureDeliveryPage() {
               {view !== 'concluded' && view !== 'closed' && summary}
               {deliveries.length > 0 ? (
                 deliveries.map(deliveryCard)
+              ) : nothingYet ? (
+                <GuidedEmptyState
+                  icon="document"
+                  title={T.empty.title}
+                  description={T.empty.description}
+                  action={{ label: T.empty.action, onClick: () => navigate(RECEIVED_DOCUMENTS_ROUTE) }}
+                />
               ) : (
                 <Stack align="center" gap={1} py={10} textAlign="center">
                   <Text fontWeight="semibold">{filtered ? T.empty.filteredTitle : T.empty.title}</Text>

@@ -494,9 +494,10 @@ export const menuModules: NavModule[] = [
           },
           // Protótipo fiscal (onda F5, 03/12/2026; não portar): as Regras Fiscais viram a camada de exceção (D-03
           // alternativa A). Mesmo lugar, mesmo nome e mesmo caminho; muda só a descrição do cartão (ESP-10, aceite 1),
-          // que vem pelo id `cad-fis-exc`.
+          // que vem pelo id `cad-fis-exc`. 07/12/2026 (decisão do dono): com o protótipo, o nome é um só, "Exceções
+          // fiscais" (título da tela, item de menu e seção na Operação); o lugar e o caminho não mudam (D-14).
           FISCAL_PROTOTYPE
-            ? { id: 'cad-fis-exc', label: 'Regras Fiscais', path: '/cadastros-base/regras-fiscais', icon: 'scale' as IconName }
+            ? { id: 'cad-fis-exc', label: 'Exceções fiscais', path: '/cadastros-base/regras-fiscais', icon: 'scale' as IconName }
             : { id: 'cad-fis-reg', label: 'Regras Fiscais', path: '/cadastros-base/regras-fiscais', icon: 'scale' as IconName },
           {
             id: 'cad-fis-cnt',
