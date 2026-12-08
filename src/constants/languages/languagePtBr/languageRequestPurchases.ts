@@ -1015,6 +1015,9 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             supervisesSearch: 'Buscar pessoa',
             selectedCount: 'Selecionadas',
             noneFound: 'Nada encontrado.',
+            selectAll: 'Marcar todos',
+            clearSelection: 'Limpar',
+            selectedOfTotal: '{count} de {total} selecionadas',
             orphanWarning:
               'Ao salvar, {names} fica(m) sem encarregado: nas cotações do perfil Completo dessas pessoas, a ciência é pulada.',
             supervisedBy: 'Encarregado(s) desta pessoa: {names}.',

@@ -1015,6 +1015,9 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
             supervisesSearch: 'Search person',
             selectedCount: 'Selected',
             noneFound: 'Nothing found.',
+            selectAll: 'Select all',
+            clearSelection: 'Clear',
+            selectedOfTotal: '{count} of {total} selected',
             orphanWarning:
               'On save, {names} will have no supervisor: in their Complete-profile quotations, the acknowledgment is skipped.',
             supervisedBy: 'Supervisor(s) of this person: {names}.',
