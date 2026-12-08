@@ -20,13 +20,14 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { Box, Flex, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { DetailGrid, type DetailItem } from '@/components/Form/DetailGrid';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Badge } from '@/components/ui/Badge';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
 import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
@@ -55,7 +56,6 @@ import {
   type IssuerEditable,
   issuerQueryKey,
   type IssuerRegime,
-  ISSUERS_ROUTE,
   saveIssuer,
 } from '@/pages/Fiscal/prototype/issuerService';
 import { IssuerNumberingVoids } from '@/pages/Fiscal/NfeEmitidas/prototype/IssuerNumberingVoids';
@@ -110,7 +110,6 @@ function editableOf(issuer: IssuerDetailView): IssuerEditable {
 export default function EmissorDetail() {
   const { issuerUuid } = useParams<{ issuerUuid: string }>();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { can } = usePermissions();
   const { languageGB } = useLanguage();
@@ -460,26 +459,29 @@ export default function EmissorDetail() {
           <RecordLastChange area="issuer" recordUuid={detail.uuid} />
         </>
       }
-      actions={
-        editing ? (
-          <>
-            <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} />
-            <Button title={text.actions.save} type="button" onClick={startSave} />
-          </>
-        ) : (
-          <>
-            <Button title={text.actions.back} variant="secondary" type="button" onClick={() => navigate(ISSUERS_ROUTE)} />
-            {canEdit && <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />}
-          </>
-        )
-      }
     >
       <RecordTabList tabs={tabs} errorLabel={tabErrorLabel} />
     </RecordHeader>
   );
 
+  // Rodapé fixo (08/12/2026, dono): ações da ficha no rodapé, juntas à direita, a principal na ponta. "Voltar" é o
+  // X do `FormContainer`; em leitura sem permissão de editar, não há rodapé.
+  const footer =
+    detail && (editing || canEdit) ? (
+      <ActionFooter>
+        {editing ? (
+          <>
+            <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} />
+            <Button title={text.actions.save} type="button" onClick={startSave} />
+          </>
+        ) : (
+          <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />
+        )}
+      </ActionFooter>
+    ) : undefined;
+
   return (
-    <FormContainer title={text.list.pageTitle} fullBleed>
+    <FormContainer title={text.list.pageTitle} fullBleed footer={footer}>
       <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="issuer-record">
         {detailQuery.isLoading && (
           <Flex justify="center" py={16}>

@@ -80,6 +80,13 @@ export interface ModuleProductRecord {
     emptyPackagings: string;
     /** "1 {unit} = {qty} {stock}" */
     equivalence: string;
+    /** Cadastro em linha + tabela das embalagens (08/12/2026). `{name}` = a embalagem da linha. */
+    savePackaging: string;
+    editPackaging: string;
+    removePackaging: string;
+    editingRow: string;
+    columns: { status: string; actions: string };
+    statuses: { active: string; inactive: string };
   };
   stock: {
     sections: { control: string; tracking: string; farms: string; finance: string };

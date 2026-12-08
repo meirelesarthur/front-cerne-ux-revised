@@ -178,3 +178,4 @@ teste das regras e do simulador, não foram conferidos no navegador.
 | Data | Commit | O que mudou |
 |---|---|---|
 | 08/12/2026 | (branch `cotacao-por-proposta`, 2ª leva) | Doc criado. Decisões do dono: cadastro único de fornecedores no simulador; lista e ficha do fornecedor com cabeçalho e abas (Geral, Endereços e contatos, Condições comerciais, Produtos fornecidos, Cotações e ordens, Dados bancários, Histórico), nenhuma aba visível vazia, 15 fornecedores de demonstração; premissas PFO-1 a PFO-7 |
+| 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha no rodapé fixo (`ActionFooter`), não no cabeçalho: Desativar (perigo) ou Ativar · Editar; edição Cancelar · Salvar. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |

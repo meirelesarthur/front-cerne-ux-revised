@@ -25,6 +25,8 @@ export interface DetailItem {
   /** Ajuda do campo (C-07), opcional (onda F2 fiscal, 02/12/2026). */
   hint?: string;
   value?: ReactNode;
+  /** Só na variante `field` (08/12/2026): peça curta à direita do rótulo (ex.: etiqueta de origem). */
+  aside?: ReactNode;
 }
 
 interface DetailGridProps {
@@ -34,6 +36,8 @@ interface DetailGridProps {
    *  de colunas em cada degrau; com pouco espaço na peça, a grade usa menos. */
   columns?: SimpleGridProps['columns'];
   gap?: SimpleGridProps['gap'];
+  /** Aditivo (08/12/2026): `field` = campos de leitura na altura do formulário (ver `ViewField`). Padrão `card`. */
+  variant?: 'card' | 'field';
 }
 
 /** O espaço entre colunas, para a conta da largura (token de espaçamento inteiro; fora disso, o padrão 6). */
@@ -61,7 +65,7 @@ function templateColumnsFor(
   return undefined;
 }
 
-export function DetailGrid({ items, columns = columnsForm.default, gap = 6 }: DetailGridProps) {
+export function DetailGrid({ items, columns = columnsForm.default, gap = 6, variant = 'card' }: DetailGridProps) {
   const templateColumns = templateColumnsFor(columns, gap);
   return (
     <SimpleGrid {...(templateColumns ? { templateColumns } : { columns })} gap={gap}>
@@ -71,6 +75,8 @@ export function DetailGrid({ items, columns = columnsForm.default, gap = 6 }: De
           label={item.label}
           hint={item.hint}
           value={item.value}
+          variant={variant}
+          aside={item.aside}
         />
       ))}
     </SimpleGrid>

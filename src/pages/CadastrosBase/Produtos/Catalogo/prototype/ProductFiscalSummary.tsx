@@ -39,9 +39,20 @@ export interface ProductFiscalSummaryProps {
   /** A ficha com abas (07/12/2026) mostra as Operações e o histórico em abas próprias. */
   showOperations?: boolean;
   showHistory?: boolean;
+  /**
+   * 08/12/2026 (dono): na ficha, a classificação em campos de leitura na altura do formulário (`DetailGrid` variante
+   * `field`, 4 colunas no desktop), valor em uma linha com o texto inteiro no tooltip e a etiqueta de origem ao lado do
+   * rótulo. ~~Um cartão alto por campo~~ (continua no detalhe antigo, sem esta prop).
+   */
+  compact?: boolean;
 }
 
-export function ProductFiscalSummary({ productUuid, showOperations = true, showHistory = true }: ProductFiscalSummaryProps) {
+export function ProductFiscalSummary({
+  productUuid,
+  showOperations = true,
+  showHistory = true,
+  compact = false,
+}: ProductFiscalSummaryProps) {
   const { text, fieldLabel, valueLabel } = useProductFiscalLabels();
   const { entries, loading: entriesLoading } = useFiscalCatalogs(PRODUCT_FISCAL_CATALOG_KINDS);
   const query = useQuery({
@@ -74,13 +85,19 @@ export function ProductFiscalSummary({ productUuid, showOperations = true, showH
     const groupDefines =
       field === 'product_type' ? !!group?.product_type : isGroupTaxationField(field) && !!group?.taxation && group.taxation[field] != null;
     if (!groupDefines || !saved) return { itemKey: field, label: fieldLabel(field), value };
+    const origin = valueFromGroup(field, saved, defaults) ? (
+      <ValueOrigin origin="group" name={group?.description} />
+    ) : (
+      <ValueOrigin origin="product" />
+    );
+    if (compact) return { itemKey: field, label: fieldLabel(field), value, aside: origin };
     return {
       itemKey: field,
       label: fieldLabel(field),
       value: (
         <Flex align="center" gap={2} wrap="wrap">
           {value}
-          {valueFromGroup(field, saved, defaults) ? <ValueOrigin origin="group" name={group?.description} /> : <ValueOrigin origin="product" />}
+          {origin}
         </Flex>
       ),
     };
@@ -88,16 +105,24 @@ export function ProductFiscalSummary({ productUuid, showOperations = true, showH
 
   return (
     <Stack gap={6} data-testid="product-fiscal-summary">
-      <FormSection title={text.summary.title}>
+      <FormSection
+        title={text.summary.title}
+        // 08/12/2026 (dono): a completude fica no extremo direito do título, sem ocupar uma linha própria.
+        titleAside={
+          <CompletenessIndicator
+            loading={loading}
+            missing={(completeness?.missing ?? []).map(fieldLabel)}
+            notApplicableLabel={completeness?.status === 'not_applicable' ? text.list.notIssuing : undefined}
+          />
+        }
+      >
         <Stack gap={4}>
-          <Flex>
-            <CompletenessIndicator
-              loading={loading}
-              missing={(completeness?.missing ?? []).map(fieldLabel)}
-              notApplicableLabel={completeness?.status === 'not_applicable' ? text.list.notIssuing : undefined}
-            />
-          </Flex>
-          {!loading && <DetailGrid items={items} />}
+          {!loading &&
+            (compact ? (
+              <DetailGrid items={items} variant="field" gap={4} columns={{ base: 1, md: 2, lg: 4 }} />
+            ) : (
+              <DetailGrid items={items} />
+            ))}
         </Stack>
       </FormSection>
 

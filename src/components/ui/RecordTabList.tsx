@@ -20,9 +20,18 @@ export interface RecordTabListProps {
 
 export function RecordTabList({ tabs, errorLabel }: RecordTabListProps) {
   return (
-    <Tabs.List borderBottomWidth={0} overflowX="auto">
+    <Tabs.List>
       {tabs.map((tab) => (
-        <Tabs.Trigger key={tab.value} value={tab.value} whiteSpace="nowrap">
+        // Aba ativa "vazada" (08/12/2026): fica acima da linha da lista (desenhada por um pseudo-elemento
+        // posicionado, que passava por cima dela) e com o fundo da ficha (`cardBG`), não o de formulário.
+        <Tabs.Trigger
+          key={tab.value}
+          value={tab.value}
+          whiteSpace="nowrap"
+          position="relative"
+          zIndex={1}
+          _selected={{ bg: 'cardBG' }}
+        >
           <Flex align="center" gap={2}>
             {tab.label}
             {!!tab.errorCount && tab.errorCount > 0 && (

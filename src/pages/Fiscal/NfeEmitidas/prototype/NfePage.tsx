@@ -14,8 +14,8 @@
 //     comprovantes a um clique, histórico;
 //   - onda F8: a nota autorizada com saldo oferece "Devolver" (devolução a partir do documento, ESP-16);
 //   - 07/12/2026 (decisão do dono): padrão de ficha do kit — cabeçalho com abas (`RecordHeader`: número e série,
-//     destinatário, situação, emissor, Operação, ambiente, total, ICMS, última alteração e as ações, com "Conferir
-//     e emitir" sempre à vista) e abas (`RecordTabList`): Itens · Destinatário e transporte · Financeiro ·
+//     destinatário, situação, emissor, Operação, ambiente, total, ICMS e última alteração; desde 08/12/2026 as ações
+//     ficam no rodapé fixo, `ActionFooter`, com "Conferir e emitir" sempre à vista na ponta direita) e abas (`RecordTabList`): Itens · Destinatário e transporte · Financeiro ·
 //     Mensagens · Eventos · Histórico. Cada aba mostra quantas pendências que impedem a emissão ela tem; a
 //     conferência que falha abre a primeira aba com pendência. Aba que não se aplica não aparece (Eventos sem
 //     evento e sem nota autorizada; Histórico e Eventos na nota nova; Financeiro na nota lida que não gera título).
@@ -42,6 +42,7 @@ import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
 import { RequirePermission } from '@/components/RequirePermission';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Badge } from '@/components/ui/Badge';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { EnvironmentBanner } from '@/components/ui/EnvironmentBanner';
@@ -1239,15 +1240,13 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
     ? [...detail.history].sort((a, b) => a.at.localeCompare(b.at))[detail.history.length - 1]
     : null;
 
-  const headerActions = (
+  // Ações no RODAPÉ fixo (08/12/2026, dono: nunca no cabeçalho da ficha), juntas à direita, "Conferir e emitir"
+  // (principal) na ponta. "Voltar" é o X do `FormContainer`.
+  const showDuplicate = !isNew && canDuplicate && detail?.status !== 'processing';
+  const showReturn = detail?.status === 'authorized' && detail.returnable && canReturn;
+  const footerActions = (
     <>
-      <Button
-        title={A.back}
-        variant="secondary"
-        type="button"
-        onClick={() => navigate(NFE_ROUTE)}
-      />
-      {!isNew && canDuplicate && detail?.status !== 'processing' && (
+      {showDuplicate && (
         <Button
           title={A.duplicate}
           variant="secondary"
@@ -1255,7 +1254,7 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
           onClick={() => void duplicate()}
         />
       )}
-      {detail?.status === 'authorized' && detail.returnable && canReturn && (
+      {showReturn && detail && (
         <Button
           title={A.returnNote}
           variant="secondary"
@@ -1288,9 +1287,14 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   const loading = (!isNew && !detail) || (editable && !resolved) || optionsQuery.isLoading;
   const detailsItem = resolved?.items.find((i) => i.key === detailsKey) ?? null;
   const fieldLabel = (field: string) => (field === 'cfop' ? F.cfop : (taxLabels[field] ?? field));
+  const hasFooter = !loading && (showDuplicate || showReturn || editable);
 
   return (
-    <FormContainer title={text.pageTitle} fullBleed>
+    <FormContainer
+      title={text.pageTitle}
+      fullBleed
+      footer={hasFooter ? <ActionFooter>{footerActions}</ActionFooter> : undefined}
+    >
       <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="nfe-record">
         {optionsQuery.isError && (
           <Box pt={4}>
@@ -1367,7 +1371,6 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
                   </Stack>
                 ) : undefined
               }
-              actions={headerActions}
             >
               <RecordTabList
                 tabs={recordTabs}

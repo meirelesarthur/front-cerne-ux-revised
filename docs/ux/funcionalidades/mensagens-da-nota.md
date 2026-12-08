@@ -25,7 +25,8 @@ item 19):**
   ou "Em branco"."
 - **Ficha com cabeçalho e abas** (`RecordHeader` + `RecordTabList`, o padrão do Produto; o cabeçalho rola com a
   página): no cabeçalho o título, a situação, onde vale, a origem (modelo "Padrão Cerne" × "Em branco"), as Operações
-  ligadas, o texto agendado (quando há) e a última alteração, com as ações. Abas **Dados · Operações ligadas ·
+  ligadas, o texto agendado (quando há) e a última alteração; ~~com as ações~~ (substituída em 08/12/2026: as ações
+  ficam no rodapé, ver [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md)). Abas **Dados · Operações ligadas ·
   Pré-visualização · Histórico**, com contador de erros na aba Dados; na leitura, "Operações ligadas" só aparece
   quando há Operação ligada (nenhuma aba vazia).
 - **A data continua agendando de verdade:** o texto novo com data futura fica agendado, então o diálogo de gravação
@@ -204,3 +205,4 @@ fiscal); D-11 (quem valida o pacote). ~~PF5-23~~ decidida em 07/12/2026.
 | 03/12/2026 | (commit da onda F5 fiscal) | Doc novo: Mensagens da nota no lugar de "Informações Complementares" (T-08, ESP-09), mensagens-modelo e "Usar modelos" (ESP-13), vínculo dos dois lados com a Operação, pré-visualização por item, texto agendado com vigência, simulador e premissas PF5-20 a PF5-29; na conferência da onda, a prévia passou a abrir num emissor do escopo da mensagem (`farm_uuid` na opção de emissor) |
 | 03/12/2026 | (commit da onda F9 fiscal) | Nota no simulador: mensagens por contratante de demonstração e criação das mensagens-modelo pelo assistente de implantação, já ligadas às Operações aceitas |
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: criação "Em branco" além dos modelos (PF5-23 riscada); ficha com cabeçalho e abas (Dados, Operações ligadas, Pré-visualização, Histórico) e contador de erros; frase padrão do impacto, mantendo "Vale a partir de" (aqui a data agenda de verdade); limite e destino das mensagens em pendências do especialista |
+| 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha no rodapé fixo (`ActionFooter`), não no cabeçalho: Editar; edição Cancelar · Salvar/Criar; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |

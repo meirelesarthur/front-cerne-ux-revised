@@ -5,17 +5,24 @@
 // `RepeaterList`, `ToggleRow`, `Select`, `Input`, `NumberInput`, `ValueOrigin`, `FiscalCodeSelect`). Cada aba recebe a
 // ficha, devolve a ficha mudada e mostra a frase de cada campo recusado (as mesmas do simulador). Em leitura
 // (`readOnly`), os mesmos campos ficam desabilitados: o detalhe, a edição e a criação usam a mesma ficha.
+// 08/12/2026 (dono): as embalagens usam o cadastro em linha + tabela (`EntryTable`); em leitura, só a tabela.
 // -----------------------------------------------------------------------------
 
-import { Flex, SimpleGrid, Stack, Text } from '@chakra-ui/react';
+import { useEffect, useState } from 'react';
+
+import { Box, Flex, SimpleGrid, Stack, Text } from '@chakra-ui/react';
 
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Form/Input';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { FormSection } from '@/components/FormSection';
+import { EntryTable, type EntryTableRow } from '@/components/ui/EntryTable';
 import { FiscalCodeSelect } from '@/components/ui/FiscalCodeSelect';
 import { RepeaterList } from '@/components/ui/RepeaterList';
+import type { SimpleTableColumn } from '@/components/ui/SimpleTable';
+import { StatusTag } from '@/components/ui/StatusTag';
+import { Switch } from '@/components/ui/switch';
 import { ToggleRow } from '@/components/ui/ToggleRow';
 import { ValueOrigin } from '@/components/ui/ValueOrigin';
 
@@ -33,6 +40,7 @@ import {
   type ProductFarmStock,
   type ProductPackaging,
   type ProductRecordData,
+  productRecordProblems,
   type ProductSupplierLink,
 } from '@/utils/productRecordRules';
 
@@ -194,6 +202,15 @@ const EMPTY_PACKAGING = (): ProductPackaging => ({
   is_active: true,
 });
 
+/** A linha de cadastro das embalagens: o rascunho, a linha em edição (`null` = adicionando) e se já tentou gravar. */
+interface PackagingEntry {
+  draft: ProductPackaging;
+  editing: number | null;
+  tried: boolean;
+}
+
+const NEW_PACKAGING_ENTRY = (): PackagingEntry => ({ draft: EMPTY_PACKAGING(), editing: null, tried: false });
+
 const formatQty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 
 export function UnitsSection({
@@ -236,13 +253,124 @@ export function UnitsSection({
       fiscal: { ...data.fiscal, tax_unit: code && code === groupTaxUnit ? null : code },
     });
 
-  const setPackaging = (index: number, patch: Partial<ProductPackaging>) =>
+  const stockName = options?.units.find((u) => u.code === data.stock_unit)?.code ?? '';
+  const equivalence = (packaging: ProductPackaging) => {
+    const qty = packagingInStockUnit(packaging);
+    if (!qty || !packaging.unit) return null;
+    return text.units.equivalence
+      .replace('{unit}', packaging.unit)
+      .replace('{qty}', formatQty(qty))
+      .replace('{stock}', stockName)
+      .trim();
+  };
+
+  // Linha de cadastro das embalagens (08/12/2026): rascunho local; "Adicionar" confere com as mesmas regras e frases
+  // da ficha (`productRecordProblems`) e só então joga a linha na tabela.
+  const [entry, setEntry] = useState<PackagingEntry>(NEW_PACKAGING_ENTRY);
+  const { draft } = entry;
+  useEffect(() => {
+    if (readOnly) setEntry(NEW_PACKAGING_ENTRY());
+  }, [readOnly]);
+  const setDraft = (patch: Partial<ProductPackaging>) => setEntry((current) => ({ ...current, draft: { ...current.draft, ...patch } }));
+
+  // A linha em edição sai da lista e o rascunho entra no fim: a repetição sempre acusa no rascunho.
+  const others = data.packagings.filter((_, i) => i !== entry.editing);
+  const draftProblems = Object.entries(
+    productRecordProblems({ ...data, packagings: [...others, draft] }, { agroKind: null, warehouseFarm: () => null })
+  )
+    .filter(([key]) => key.startsWith(`packagings.${others.length}.`))
+    .map(([key, problem]) => [key.slice(`packagings.${others.length}.`.length), text.problems[problem]] as const);
+  const draftErrors: Partial<Record<keyof ProductPackaging, string>> = entry.tried ? Object.fromEntries(draftProblems) : {};
+
+  function submitDraft() {
+    if (draftProblems.length > 0) {
+      setEntry((current) => ({ ...current, tried: true }));
+      return;
+    }
+    const packagings =
+      entry.editing === null
+        ? [...data.packagings, draft]
+        : data.packagings.map((p, i) => (i === entry.editing ? draft : p));
+    onChange({ ...data, packagings });
+    setEntry(NEW_PACKAGING_ENTRY());
+  }
+
+  // Situação direto na linha: não abre a edição; se a linha está em edição, o rascunho acompanha.
+  function setActive(index: number, is_active: boolean) {
     onChange({
       ...data,
-      packagings: data.packagings.map((p, i) => (i === index ? { ...p, ...patch } : p)),
+      packagings: data.packagings.map((p, i) => (i === index ? { ...p, is_active } : p)),
     });
+    if (entry.editing === index) setDraft({ is_active });
+  }
 
-  const stockName = options?.units.find((u) => u.code === data.stock_unit)?.code ?? '';
+  function removePackaging(index: number) {
+    onChange({ ...data, packagings: data.packagings.filter((_, i) => i !== index) });
+    if (entry.editing === index) setEntry(NEW_PACKAGING_ENTRY());
+    else if (entry.editing !== null && entry.editing > index) setEntry({ ...entry, editing: entry.editing - 1 });
+  }
+
+  const packagingColumns: SimpleTableColumn[] = [
+    // Mínimos somando ~850px com as ações: cabe na ficha em 1440px; abaixo, a tabela rola.
+    { key: 'unit', header: F.unit, sticky: true, minWidth: '100px' },
+    { key: 'use', header: F.use, minWidth: '110px' },
+    { key: 'conversion', header: F.conversion, minWidth: '130px' },
+    { key: 'gross', header: F.grossWeight, align: 'right', minWidth: '100px' },
+    { key: 'net', header: F.netWeight, align: 'right', minWidth: '100px' },
+    { key: 'gtin', header: F.gtinMode, minWidth: '130px' },
+    { key: 'status', header: text.units.columns.status, minWidth: '90px' },
+  ];
+  const weight = (value: number | null) =>
+    value === null ? '—' : value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+  const packagingRows: EntryTableRow[] = data.packagings.map((packaging, index) => {
+    // Erro de uma linha já gravada (dado antigo, unidade de estoque trocada): aparece na própria linha e conta na aba.
+    const rowErrors = Object.entries(errors).filter(([key]) => key.startsWith(`packagings.${index}.`));
+    const name = packaging.unit ?? String(index + 1);
+    return {
+      key: packaging.key,
+      name,
+      cells: {
+        unit: (
+          <Box data-testid={`packaging-${index}`}>
+            <Text fontWeight="semibold">{packaging.unit ?? '—'}</Text>
+            {rowErrors.map(([key, message]) => (
+              <Text key={key} fontSize="sm" color="feedBack.errorMain">
+                {message}
+              </Text>
+            ))}
+          </Box>
+        ),
+        use: text.units.uses[packaging.use],
+        conversion: equivalence(packaging) ?? '—',
+        gross: weight(packaging.gross_weight),
+        net: weight(packaging.net_weight),
+        gtin:
+          packaging.gtin_mode === 'none'
+            ? text.units.gtinModes.none
+            : packaging.gtin_mode === 'gtin'
+              ? (packaging.gtin ?? '—')
+              : '—',
+        // Na edição, interruptor na própria linha (ativa/inativa direto, sem abrir a linha); no detalhe, a etiqueta de
+        // situação, como no resto das fichas em leitura (08/12/2026).
+        status: readOnly ? (
+          <StatusTag
+            size="sm"
+            label={packaging.is_active ? text.units.statuses.active : text.units.statuses.inactive}
+            color={packaging.is_active ? 'green.600' : 'semanticNeutral.400'}
+          />
+        ) : (
+          <Switch
+            size="sm"
+            checked={packaging.is_active}
+            aria-label={`${F.isActive} ${name}`}
+            onCheckedChange={(details: { checked: boolean }) => setActive(index, details.checked)}
+          >
+            {packaging.is_active ? text.units.statuses.active : text.units.statuses.inactive}
+          </Switch>
+        ),
+      },
+    };
+  });
 
   return (
     <Stack gap={6}>
@@ -299,142 +427,124 @@ export function UnitsSection({
       </FormSection>
 
       <FormSection title={text.units.sections.packagings} hint={text.units.hints.conversion}>
-        <RepeaterList
-          count={data.packagings.length}
-          rowKey={(index) => data.packagings[index].key}
-          align="start"
-          addLabel={text.units.addPackaging}
-          emptyText={text.units.emptyPackagings}
-          disabled={readOnly}
-          onAdd={() => onChange({ ...data, packagings: [...data.packagings, EMPTY_PACKAGING()] })}
-          onRemove={(index) => onChange({ ...data, packagings: data.packagings.filter((_, i) => i !== index) })}
-          renderRow={(index) => {
-            const packaging = data.packagings[index];
-            const at = `packagings.${index}`;
-            const qty = packagingInStockUnit(packaging);
-            return (
-              <Stack
-                gap={3}
-                pb={2}
-                borderBottomWidth="1px"
-                borderColor="semanticNeutral.200"
-                data-testid={`packaging-${index}`}
-              >
-                <SimpleGrid columns={{ base: 1, md: 4 }} gap={4}>
-                  <Select
-                    name={`${at}.unit`}
-                    label={F.unit}
-                    placeholder={text.selectPlaceholder}
-                    options={units}
-                    value={pick(units, packaging.unit)}
-                    onChange={(option: Option<string> | null) => setPackaging(index, { unit: option?.value ?? null })}
-                    error={errors[`${at}.unit`]}
-                    isRequired
-                    isDisabled={readOnly}
-                  />
-                  <Select
-                    name={`${at}.use`}
-                    label={F.use}
-                    options={uses}
-                    value={pick(uses, packaging.use)}
-                    onChange={(option: Option<string> | null) =>
-                      setPackaging(index, { use: (option?.value as PackagingUse) ?? 'purchase' })
-                    }
-                    noClearable
-                    isDisabled={readOnly}
-                  />
-                  <Select
-                    name={`${at}.conversion`}
-                    label={F.conversion}
-                    options={conversions}
-                    value={pick(conversions, packaging.conversion)}
-                    onChange={(option: Option<string> | null) =>
-                      setPackaging(index, {
-                        conversion: (option?.value as ConversionKind) ?? 'multiply',
-                      })
-                    }
-                    noClearable
-                    isDisabled={readOnly}
-                  />
-                  <NumberInput
-                    name={`${at}.factor`}
-                    label={F.factor}
-                    allowDot
-                    decimalPlaces={4}
-                    value={packaging.factor}
-                    onValueChange={(factor) => setPackaging(index, { factor })}
-                    error={errors[`${at}.factor`]}
-                    helperText={
-                      qty && packaging.unit && !errors[`${at}.factor`]
-                        ? text.units.equivalence
-                            .replace('{unit}', packaging.unit)
-                            .replace('{qty}', formatQty(qty))
-                            .replace('{stock}', stockName)
-                        : undefined
-                    }
-                    isRequired
-                    disabled={readOnly}
-                  />
-                  <NumberInput
-                    name={`${at}.gross_weight`}
-                    label={F.grossWeight}
-                    allowDot
-                    decimalPlaces={3}
-                    value={packaging.gross_weight}
-                    onValueChange={(gross_weight) => setPackaging(index, { gross_weight })}
-                    error={errors[`${at}.gross_weight`]}
-                    disabled={readOnly}
-                  />
-                  <NumberInput
-                    name={`${at}.net_weight`}
-                    label={F.netWeight}
-                    allowDot
-                    decimalPlaces={3}
-                    value={packaging.net_weight}
-                    onValueChange={(net_weight) => setPackaging(index, { net_weight })}
-                    error={errors[`${at}.net_weight`]}
-                    disabled={readOnly}
-                  />
-                  <Select
-                    name={`${at}.gtin_mode`}
-                    label={F.gtinMode}
-                    tooltip={text.units.hints.gtin}
-                    placeholder={text.selectPlaceholder}
-                    options={gtinModes}
-                    value={pick(gtinModes, packaging.gtin_mode)}
-                    onChange={(option: Option<string> | null) =>
-                      setPackaging(index, {
-                        gtin_mode: (option?.value as GtinMode) ?? null,
-                        gtin: option?.value === 'gtin' ? packaging.gtin : null,
-                      })
-                    }
-                    error={errors[`${at}.gtin_mode`]}
-                    isRequired
-                    isDisabled={readOnly}
-                  />
-                  {packaging.gtin_mode === 'gtin' && (
-                    <Input
-                      name={`${at}.gtin`}
-                      label={F.gtin}
-                      inputMode="numeric"
-                      maxLength={14}
-                      value={packaging.gtin ?? ''}
-                      onChange={(event) => setPackaging(index, { gtin: event.target.value.replace(/\D/g, '') || null })}
-                      error={errors[`${at}.gtin`]}
-                      isRequired
-                      disabled={readOnly}
-                    />
-                  )}
-                </SimpleGrid>
-                <ToggleRow
-                  label={F.isActive}
-                  checked={packaging.is_active}
-                  onChange={(is_active) => setPackaging(index, { is_active })}
-                  disabled={readOnly}
-                />
-              </Stack>
-            );
+        {/* 08/12/2026 (dono): campos acima + tabela que acumula, no padrão das Alçadas (`EntryTable` do kit).
+            ~~Um bloco grande de campos por embalagem (`RepeaterList`)~~. */}
+        <EntryTable
+          readOnly={readOnly}
+          actionsPlacement="below"
+          editingIndex={entry.editing}
+          onSubmit={submitDraft}
+          onCancel={() => setEntry(NEW_PACKAGING_ENTRY())}
+          onEdit={(index) =>
+            setEntry({ draft: { ...data.packagings[index] }, editing: index, tried: false })
+          }
+          onRemove={removePackaging}
+          labels={{
+            add: text.units.addPackaging,
+            save: text.units.savePackaging,
+            cancel: text.actions.cancel,
+            actions: text.units.columns.actions,
+            editing: text.units.editingRow,
+            edit: text.units.editPackaging,
+            remove: text.units.removePackaging,
           }}
+          columns={packagingColumns}
+          rows={packagingRows}
+          ariaLabel={text.units.sections.packagings}
+          emptyText={text.units.emptyPackagings}
+          fields={
+            <SimpleGrid columns={{ base: 1, md: 4 }} gap={4} data-testid="packaging-entry">
+              <Select
+                name="packaging_entry.unit"
+                label={F.unit}
+                placeholder={text.selectPlaceholder}
+                options={units}
+                value={pick(units, draft.unit)}
+                onChange={(option: Option<string> | null) => setDraft({ unit: option?.value ?? null })}
+                error={draftErrors.unit}
+                isRequired
+              />
+              <Select
+                name="packaging_entry.use"
+                label={F.use}
+                options={uses}
+                value={pick(uses, draft.use)}
+                onChange={(option: Option<string> | null) =>
+                  setDraft({ use: (option?.value as PackagingUse) ?? 'purchase' })
+                }
+                noClearable
+              />
+              <Select
+                name="packaging_entry.conversion"
+                label={F.conversion}
+                options={conversions}
+                value={pick(conversions, draft.conversion)}
+                onChange={(option: Option<string> | null) =>
+                  setDraft({ conversion: (option?.value as ConversionKind) ?? 'multiply' })
+                }
+                noClearable
+              />
+              <NumberInput
+                name="packaging_entry.factor"
+                label={F.factor}
+                allowDot
+                decimalPlaces={4}
+                value={draft.factor}
+                onValueChange={(factor) => setDraft({ factor })}
+                error={draftErrors.factor}
+                helperText={draftErrors.factor ? undefined : (equivalence(draft) ?? undefined)}
+                isRequired
+              />
+              <NumberInput
+                name="packaging_entry.gross_weight"
+                label={F.grossWeight}
+                allowDot
+                decimalPlaces={3}
+                value={draft.gross_weight}
+                onValueChange={(gross_weight) => setDraft({ gross_weight })}
+                error={draftErrors.gross_weight}
+              />
+              <NumberInput
+                name="packaging_entry.net_weight"
+                label={F.netWeight}
+                allowDot
+                decimalPlaces={3}
+                value={draft.net_weight}
+                onValueChange={(net_weight) => setDraft({ net_weight })}
+                error={draftErrors.net_weight}
+              />
+              <Select
+                name="packaging_entry.gtin_mode"
+                label={F.gtinMode}
+                tooltip={text.units.hints.gtin}
+                placeholder={text.selectPlaceholder}
+                options={gtinModes}
+                value={pick(gtinModes, draft.gtin_mode)}
+                onChange={(option: Option<string> | null) =>
+                  setDraft({
+                    gtin_mode: (option?.value as GtinMode) ?? null,
+                    gtin: option?.value === 'gtin' ? draft.gtin : null,
+                  })
+                }
+                error={draftErrors.gtin_mode}
+                isRequired
+              />
+              {draft.gtin_mode === 'gtin' && (
+                <Input
+                  name="packaging_entry.gtin"
+                  label={F.gtin}
+                  inputMode="numeric"
+                  maxLength={14}
+                  value={draft.gtin ?? ''}
+                  onChange={(event) => setDraft({ gtin: event.target.value.replace(/\D/g, '') || null })}
+                  error={draftErrors.gtin}
+                  isRequired
+                />
+              )}
+              {/* 08/12/2026 (dono): ~~"Embalagem ativa" na linha de entrada~~ — a embalagem nasce ativa; a situação muda
+                  pelo interruptor da própria linha da tabela. */}
+            </SimpleGrid>
+          }
         />
       </FormSection>
     </Stack>

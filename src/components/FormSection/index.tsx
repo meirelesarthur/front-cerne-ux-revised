@@ -36,6 +36,8 @@ export interface FormSectionProps {
   divider?: boolean;
   /** Alinhamento vertical dos itens do grid. Default `stretch`. */
   alignItems?: CSSProperties['alignItems'];
+  /** Conteúdo curto no extremo direito da linha do título (ex.: etiqueta de completude), 08/12/2026. */
+  titleAside?: ReactNode;
   children: ReactNode;
 }
 
@@ -52,6 +54,7 @@ export function FormSection({
   responsive = false,
   divider = true,
   alignItems = 'stretch',
+  titleAside,
   children,
 }: FormSectionProps) {
   const isGrid = columns > 1;
@@ -65,18 +68,21 @@ export function FormSection({
         borderBottom={divider ? '1px solid' : 'none'}
         borderColor="cardBorder"
       >
-        <Flex as="span" display="inline-flex" align="center" gap="6px">
-          <Box
-            as="span"
-            fontSize="16px"
-            fontWeight="600"
-            color="cardTextPrimary"
-            lineHeight="1.4"
-            fontFamily="heading"
-          >
-            {title}
-          </Box>
-          {hint && <HintIcon label={hint} size={14} />}
+        <Flex align="center" justify="space-between" gap={3}>
+          <Flex as="span" display="inline-flex" align="center" gap="6px">
+            <Box
+              as="span"
+              fontSize="16px"
+              fontWeight="600"
+              color="cardTextPrimary"
+              lineHeight="1.4"
+              fontFamily="heading"
+            >
+              {title}
+            </Box>
+            {hint && <HintIcon label={hint} size={14} />}
+          </Flex>
+          {titleAside}
         </Flex>
       </Box>
 
