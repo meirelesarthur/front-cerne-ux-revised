@@ -86,6 +86,12 @@ export const languageProductRecord: ModuleProductRecord = {
     addPackaging: 'Adicionar embalagem',
     emptyPackagings: 'Nenhuma embalagem. O produto é comprado e vendido na unidade de estoque.',
     equivalence: '1 {unit} = {qty} {stock}',
+    savePackaging: 'Salvar alteração',
+    editPackaging: 'Editar embalagem {name}',
+    removePackaging: 'Remover embalagem {name}',
+    editingRow: 'Em edição',
+    columns: { status: 'Situação', actions: 'Ações' },
+    statuses: { active: 'Ativa', inactive: 'Inativa' },
   },
   stock: {
     sections: {

@@ -7,7 +7,7 @@ de `FISCAL_PROTOTYPE`)
 Relacionados: [emissores.md](emissores.md) (onda F4, mesma entrega), [kit-fiscal.md](kit-fiscal.md) (peças C-02, C-03,
 C-04, C-05, C-10, C-14, C-15), [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (tipos de produto
 aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [../componentes-ds.md](../componentes-ds.md)
-(`RecordHeader` e `RecordTabList`, novos no kit)
+(`RecordHeader` e `RecordTabList`, novos no kit; `EntryTable`, novo em 08/12/2026)
 
 > Fontes (fora deste repositório): Doc. 2 v1.6, T-09 e ESP-11 (regras 1 a 9, aceites 1 a 5), ESP-02 (aceite 2),
 > premissas D-02, Q-07 e Q-16. O texto deles não é repetido aqui.
@@ -18,7 +18,8 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
 
 - Uma ficha só para detalhe, edição e criação, com **cabeçalho com abas** ~~cabeçalho fixo (fica no topo ao rolar)~~
   (substituída em 07/12/2026, decisão do dono: o cabeçalho fixo ficou ruim no produto; o cabeçalho rola com a página,
-  `RecordHeader` com `sticky` desligado por padrão): código, descrição,
+  `RecordHeader` com `sticky` desligado por padrão; desde 08/12/2026 em uma linha só, ver "Cabeçalho da ficha em uma
+  linha" abaixo): código, descrição,
   grupo, tipo de produto com a origem ("Do grupo" / "Do produto"), unidade de estoque, situação, completude para nota
   ("Pronto para nota", "Falta para emitir · N" ~~"Faltam N informações"~~ — substituída em 07/12/2026 pelos dois
   estados da completude, ver [kit-fiscal.md](kit-fiscal.md) —, "Não sai com nota") e última alteração. Ações: no detalhe, Editar,
@@ -60,6 +61,30 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
   Caixa 4×5 kg), cada uma com unidade, uso, conversão (multiplicar ou dividir), fator maior que zero, peso bruto e
   líquido (líquido até o bruto), GTIN conferido pelo dígito verificador ou "Sem GTIN" (nunca vazio nem texto livre) e
   situação; a unidade tributável fica nesta aba, vinda do grupo quando o produto não define a própria.
+- **Embalagens em "campos acima + tabela que acumula" (decisão do dono, 08/12/2026):** ~~um bloco grande de campos por
+  embalagem, com "Adicionar embalagem" no fim e a lixeira ao lado~~ (substituída em 08/12/2026). Na edição e na
+  criação, uma linha de campos (Embalagem, Uso, Conversão, Fator, Peso bruto, Peso líquido, GTIN ou "Sem GTIN") com
+  **Adicionar embalagem**; ~~"Embalagem ativa" na linha de campos~~ (substituído no mesmo dia, ajuste do dono): a
+  embalagem sempre nasce ativa. Adicionar confere com as mesmas regras e frases de sempre (fator maior que zero, GTIN
+  com dígito verificador ou "Sem GTIN", líquido até o bruto, sem linha repetida) e só então joga a linha na tabela,
+  limpando os campos. A tabela mostra Embalagem · Uso · Conversão ("1 SC = 60 KG") · Peso bruto · Peso líquido · GTIN
+  · Situação · ações (editar e remover). **Situação** é um interruptor na própria linha (Ativa / Inativa), que muda
+  a embalagem direto, sem entrar na edição da linha e sem aumentar a altura dela (se a linha está em edição, os campos
+  acompanham). Editar devolve a linha para os campos (o botão vira **Salvar alteração** + **Cancelar**, a linha fica
+  marcada "Em edição"); remover tira a linha na hora, sem confirmação (como antes). No detalhe, só a tabela, e a
+  situação aparece como **etiqueta** (Ativa / Inativa), não como interruptor desabilitado — é como as outras fichas
+  mostram situação em leitura (decisão registrada em 08/12/2026). Erro de uma embalagem já na tabela aparece na
+  própria linha e continua contando na aba Unidades e embalagens.
+- **Aba Fiscal do detalhe compacta (decisão do dono, 08/12/2026):** ~~cada campo num cartão alto (rótulo em caixa
+  alta, valor e etiqueta de origem embaixo)~~ (substituída em 08/12/2026). Cada campo é um campo de leitura na altura
+  do formulário (38 px, como os campos desabilitados das outras abas): rótulo normal acima, valor em uma linha com
+  reticências e o texto inteiro no tooltip, etiqueta de origem ("Do grupo" / "Do produto") à direita do rótulo; grade
+  de 4 colunas no desktop. A completude ("Pronto para nota") continua no topo e o histórico na aba Histórico.
+- **Cabeçalho da ficha em uma linha (decisão do dono, 08/12/2026):** ~~linha pequena com o código, título com a
+  situação e o resumo em pares rótulo/valor embaixo~~ (substituída em 08/12/2026). O cabeçalho (`RecordHeader`) fica
+  em uma linha só: código e nome, depois o resumo (grupo, tipo, unidade…) separado por divisórias e, à direita, o
+  `aside` (completude, última alteração) e as ações. Em tela estreita a linha quebra, com o grupo da direita alinhado
+  à direita.
 - **Estoque e rastreio:** controla estoque; o que a entrada exige (lote, validade, data de fabricação; germinação e
   pureza só para semente); **por fazenda** (o produto é da empresa toda): estoque mínimo, armazém padrão e centro de
   custo padrão, sempre da fazenda da linha, sem fazenda repetida; categoria financeira padrão da empresa.
@@ -378,6 +403,33 @@ Tudo atrás de `FISCAL_PROTOTYPE`; sem a flag, as rotas abrem as telas de produ�
   os 38. Teste novo `src/mocks/dev-api/handlers/productCatalogDemoTabs.test.ts` (com a flag ligada) percorre os 38 e
   confere que toda aba visível tem conteúdo; `productFiscalDemo.test.ts` ganhou o teste do `has_lot` do imobilizado.
 
+**Embalagens em tabela, aba Fiscal compacta e cabeçalho em uma linha — 08/12/2026 (protótipo, não portar; peças do kit
+portáveis)**
+
+- Aba Unidades e embalagens (`prototype/ProductRecordSections.tsx`, `UnitsSection`): a lista de blocos
+  (`RepeaterList`) deu lugar à peça nova do kit **`EntryTable`** (`src/components/ui/EntryTable.tsx`): linha de campos
+  em cima (os mesmos `Select`, `NumberInput` e `Input` de antes; sem o `ToggleRow` de "Embalagem ativa"), botões
+  embaixo à direita (`actionsPlacement="below"`) Adicionar / Salvar alteração +
+  Cancelar, tabela `SimpleTable` embaixo com a coluna de ações (`IconButtonTable` editar e remover) e o estado vazio
+  tracejado. O rascunho fica na aba; Adicionar confere o rascunho por `productRecordProblems` (mesma regra e frase da
+  ficha; a linha em edição sai da conta para a repetição acusar no rascunho). Situação na edição com o `Switch` do kit
+  (`ui/switch.tsx`, `size="sm"`, rótulo Ativa / Inativa, leitura "Embalagem ativa {embalagem}") dentro da célula; no
+  detalhe, `StatusTag`. Os erros `packagings.N.*` da ficha seguem iguais (contador da aba e Salvar), agora mostrados sob o nome da
+  embalagem na linha da tabela.
+- Aba Fiscal do detalhe (`prototype/ProductFiscalSummary.tsx`, prop nova `compact`, ligada por
+  `prototype/ProductRecordForm.tsx`): `DetailGrid` com a variante nova **`field`** (aditiva em
+  `src/components/Form/DetailGrid.tsx` e `src/components/Form/ViewField.tsx`; o padrão `card` não muda) — rótulo de
+  13 px acima, caixa de 38 px com contorno 1,5 px e o fundo do campo desabilitado, valor em uma linha com reticências e
+  tooltip, e `aside` (o `ValueOrigin`) à direita do rótulo; 4 colunas no desktop, 2 no tablet. O detalhe antigo
+  (`ProdutoDetalhe.tsx`) continua com os cartões.
+- Cabeçalho (`src/components/ui/RecordHeader.tsx`, alterado à parte pelo coordenador): uma linha com código e nome,
+  resumo com divisórias e, à direita, `aside` e ações; quebra em tela estreita com o grupo da direita alinhado à
+  direita.
+- Textos novos em PT/EN/ES e no tipo (`productRecord.units`): `savePackaging`, `editPackaging`, `removePackaging`,
+  `editingRow`, `columns.status`, `columns.actions`, `statuses.active` / `statuses.inactive`.
+- As Alçadas de compra (`ApprovalRuleLevels.tsx`) **não** migraram para o `EntryTable`: têm a junção de nível repetido
+  com aviso, a faixa aberta e os avisos por aprovador; ficam como estão (registrado em `componentes-ds.md`).
+
 ## Como validar
 
 Ficha com abas (07/12/2026; com a flag, login `responsavel.fiscal@cerne-demo.test`; navegar pelo menu, porque
@@ -389,8 +441,10 @@ B. Abrir o herbicida glifosato (000510): cabeçalho com código, grupo "Insumos 
    unidade KG, "Ativo", "Pronto para nota" e a última alteração; rolar a aba: o cabeçalho e as abas ficam no topo. Abas
    Unidades (Saco 5 kg e Caixa 4×5 kg com GTIN), Estoque (Santa Rita 200 e Boa Vista 40), Fornecedores (2, um padrão),
    Agronômico (glifosato 720 g/kg, MAPA, classe 5, receituário).
-C. Editar › Unidades: trocar o GTIN da primeira embalagem por `7891000315508` e Salvar: abre a aba Unidades com "1" no
-   contador e a frase "GTIN inválido: confira os dígitos."; com `7891000315507`, salva.
+C. Editar › Unidades: ~~trocar o GTIN da primeira embalagem por `7891000315508` e Salvar: abre a aba Unidades com "1"
+   no contador e a frase "GTIN inválido: confira os dígitos."~~ (substituído em 08/12/2026 pelo passo P) — lápis da
+   primeira embalagem, GTIN `7891000315508` e "Salvar alteração": a frase "GTIN inválido: confira os dígitos." aparece
+   no campo e a linha não muda; com `7891000315507`, a tabela atualiza e Salvar grava.
 D. Editar a Ureia (000501) › Fiscal: "Situação do ICMS (regime normal)" com "Do produto" e "Usar o do grupo"; o botão
    volta a "Isenta · Do grupo". Salvar: pede o motivo (classificação mudada).
 E. Estrutura › Grupos de produto › Insumos agrícolas: "Tributação padrão"; trocar a situação do ICMS e salvar: o
@@ -486,6 +540,20 @@ O. (08/12/2026, catálogo único) Solicitação 0026 em edição → lápis do 1
    25 de [cotacao-de-compra.md](cotacao-de-compra.md)) e o produto aparece em "Produtos fornecidos" na ficha do Posto.
    Testes: `npx vitest run src/mocks/dev-api/handlers/suppliersDemo.test.ts src/mocks/dev-api/handlers/productCatalogDemoTabs.test.ts`.
    A abertura da ficha pela Solicitação foi conferida no navegador em 08/12/2026; a troca do padrão, por teste.
+P. (08/12/2026, embalagens em tabela e Fiscal compacta) Produtos → "Soja em grão" (000101): aba Unidades e embalagens
+   mostra só a tabela (SC "1 SC = 60 KG", 60,15 / 60, Sem GTIN, Ativa; T "1 T = 1.000 KG"), sem campos nem ações. Aba
+   Fiscal: campos de 38 px em 4 colunas, "Do grupo" ao lado do rótulo, NCM com reticências e o texto todo no tooltip,
+   "Pronto para nota" no topo. Editar → Unidades: "Adicionar embalagem" com tudo vazio mostra "Informe este campo." na
+   Embalagem e no GTIN e "Informe um número maior que zero." no Fator; lápis do SC devolve os valores aos campos, a
+   linha fica "Em edição" e os botões viram "Cancelar" + "Salvar alteração". Repetir SC × 60 em outra linha acusa
+   "Já existe uma linha igual.". A linha de campos não tem "Embalagem ativa"; o interruptor da linha T passa para
+   "Inativa" sem abrir a edição e sem mudar a altura da linha; no detalhe a situação é etiqueta.
+
+Automáticos (08/12/2026): `npx tsc --noEmit -p .` sem erros; pelo guarda, `npx vitest run src/pages/CadastrosBase/Produtos
+src/utils/productRecordRules.test.ts src/mocks/dev-api/handlers/productCatalogDemoTabs.test.ts
+src/components/ui/fiscalKitPieces.test.tsx` (5 arquivos, 61 testes), todos passando. Passo P conferido no navegador em
+1440×900 (leitura das duas abas, erro do Adicionar, edição da linha e interruptor da situação); a repetição, pela regra
+(`productRecordProblems`).
 
 Automáticos (07/12/2026): `npx tsc --noEmit -p .` sem erros; `npx vitest run --pool=forks
 --poolOptions.forks.maxForks=2 src/mocks/dev-api/handlers src/pages/CadastrosBase/Produtos
@@ -570,3 +638,4 @@ e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos
 | 07/12/2026 | (branch `produto-abas`) | Decisões do dono: editar pelo `ProductFormModal` também é a ficha em abas (regra anterior riscada), `ProdutoFormPrototype.tsx` removido; imobilizado sem rastreio na entrada (PR-13, `effectiveTracking`); nenhuma aba vazia nos 38 produtos de exemplo (dados completados e teste) |
 | 07/12/2026 | (a commitar) | Decisão do dono: o cabeçalho da ficha não fica mais fixo ao rolar (regra riscada; `RecordHeader` com `sticky` desligado por padrão). Melhorias da análise do protótipo: lista vazia sem filtro com o estado vazio guiado (`GuidedEmptyState`, "Novo produto"; sem permissão, o motivo na dica); completude com o rótulo "Falta para emitir · N" (dois estados do kit); frase padrão do impacto e gravação sem "Vale a partir de" no diálogo (a classificação vale na hora) |
 | 08/12/2026 | (branch `cotacao-por-proposta`, 2ª leva) | Decisão do dono: catálogo único de produtos e cadastro único de fornecedores no simulador; a compra lê o vínculo D-50 da ficha na hora (~~espelho PP-7~~); 15 produtos dos exemplos de compra entraram no cadastro (53 no total) com 3 categorias e 2 unidades novas; `GET /products/options` servido pelo cadastro; os fornecedores da aba vêm de `suppliersDemoStore.ts`; `demoCatalogProduct`, `demoCatalogProducts` e `demoProductsOfSupplier` em `productFiscalDemo.ts`; roteiro O |
+| 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Decisões do dono: embalagens em "campos acima + tabela que acumula" (peça nova `EntryTable` do kit; ~~blocos `RepeaterList`~~), aba Fiscal do detalhe compacta (variante `field` aditiva do `DetailGrid`/`ViewField`; ~~cartões altos~~) e cabeçalho da ficha em uma linha (`RecordHeader`, alterado à parte); ajuste do mesmo dia: sem "Embalagem ativa" na linha de campos (nasce ativa) e situação por interruptor na linha da tabela (etiqueta no detalhe); Alçadas não migradas; passo C ajustado e roteiro P |

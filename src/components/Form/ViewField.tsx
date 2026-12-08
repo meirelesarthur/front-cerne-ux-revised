@@ -29,6 +29,7 @@ import type { ReactNode } from 'react';
 
 import { Box, Flex, Text } from '@chakra-ui/react';
 
+import { Tooltip } from '@/components/TooLtip';
 import { HintIcon } from '@/components/ui/HintIcon';
 
 export interface ViewFieldProps {
@@ -38,13 +39,63 @@ export interface ViewFieldProps {
   hint?: string;
   /** Valor a exibir. `undefined`/`null`/`''` viram `—` automaticamente. */
   value?: ReactNode;
+  /**
+   * Aditivo (08/12/2026): `field` desenha o campo de leitura do formulário — rótulo normal acima, caixa de 38px igual à
+   * do campo desabilitado, valor em uma linha com reticências e o texto inteiro no tooltip. Padrão `card` (o de sempre).
+   */
+  variant?: 'card' | 'field';
+  /** Só no `field`: peça curta à direita do rótulo (ex.: etiqueta de origem), sem aumentar a altura. */
+  aside?: ReactNode;
 }
 
 function hasValue(value: ReactNode): boolean {
   return value !== undefined && value !== null && value !== '';
 }
 
-export function ViewField({ label, hint, value }: ViewFieldProps) {
+/** Campo de leitura na altura do campo do formulário (variante `field`). */
+function ViewFieldLine({ label, hint, value, aside }: Omit<ViewFieldProps, 'variant'>) {
+  const shown = hasValue(value) ? value : '—';
+  const full = typeof shown === 'string' || typeof shown === 'number' ? String(shown) : undefined;
+  return (
+    <Flex direction="column" gap="6px" minW={0}>
+      <Flex align="center" gap="6px" h="20px" minW={0}>
+        {label && (
+          <Text fontSize="base" fontWeight="medium" color="strongText" lineHeight="20px" truncate>
+            {label}
+          </Text>
+        )}
+        {hint && <HintIcon label={hint} size={12} />}
+        {aside && (
+          <Box ml="auto" flexShrink={0}>
+            {aside}
+          </Box>
+        )}
+      </Flex>
+      <Tooltip label={full}>
+        <Flex
+          align="center"
+          h="38px"
+          px={3}
+          minW={0}
+          borderWidth="1.5px"
+          borderColor="border1"
+          borderRadius="8px"
+          bg="semanticNeutral.200"
+          color="semanticNeutral.700"
+          {...(full ? { tabIndex: 0, 'aria-label': label ? `${label}: ${full}` : full } : {})}
+          _focusVisible={{ outline: '2px solid', outlineColor: 'focusGlow' }}
+        >
+          <Text as={full ? 'p' : 'div'} fontSize="xl" truncate minW={0}>
+            {shown}
+          </Text>
+        </Flex>
+      </Tooltip>
+    </Flex>
+  );
+}
+
+export function ViewField({ label, hint, value, variant = 'card', aside }: ViewFieldProps) {
+  if (variant === 'field') return <ViewFieldLine label={label} hint={hint} value={value} aside={aside} />;
   return (
     <Box
       bg="bg.muted"
