@@ -152,8 +152,11 @@ export async function getReturn(uuid: string): Promise<ReturnView> {
   return data.data;
 }
 
-/** Cancela a devolução autorizada (motivo com os limites da NF-e); o saldo volta para a nota de origem. */
-export async function cancelReturn(uuid: string, reason: string, author: ReturnAuthor): Promise<ReturnView> {
-  const { data } = await api.V2.post<Response<ReturnView>>(`${BASE}/${uuid}/cancel`, { reason, author });
+/**
+ * Cancela a devolução autorizada (motivo com os limites da NF-e); o saldo volta para a nota de origem. `canCancel` é
+ * a permissão `nfe_edit` de quem pede (07/12/2026: a mesma do cancelamento da NF-e); sem ela, o simulador recusa.
+ */
+export async function cancelReturn(uuid: string, reason: string, author: ReturnAuthor, canCancel: boolean): Promise<ReturnView> {
+  const { data } = await api.V2.post<Response<ReturnView>>(`${BASE}/${uuid}/cancel`, { reason, author, can_cancel: canCancel });
   return data.data;
 }

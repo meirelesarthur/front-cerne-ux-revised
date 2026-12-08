@@ -40,6 +40,7 @@ export type GovernanceTaskLevel = 'view' | 'operate' | 'configure' | 'approve';
 export type GovernanceTaskKey =
   | 'fiscal.view'
   | 'fiscal.issue'
+  | 'fiscal.tax_adjust'
   | 'fiscal.receive'
   | 'fiscal.configure'
   | 'purchases.view'

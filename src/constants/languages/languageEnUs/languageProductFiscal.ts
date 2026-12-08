@@ -82,6 +82,7 @@ export const languageProductFiscal: ModuleProductFiscal = {
     emptyDescription: 'Register the first product of the farm.',
     emptyFilteredTitle: 'No products found',
     emptyFilteredDescription: 'Change the search or the filter.',
+    emptyNoPermission: 'Your profile cannot register products. Ask whoever handles the records.',
   },
   stop: {
     title: 'Will this product stop leaving with an invoice?',

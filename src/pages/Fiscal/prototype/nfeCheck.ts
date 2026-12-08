@@ -46,8 +46,26 @@ export function nfeCheckInput(
     value: row.value,
     percent: row.percent,
   }));
-  const apportionment = resolved.financial.generates
-    ? apportionmentProblem(checkApportionment(lines, resolved.totals.total), labels.apportionment)
+  // Decisão do dono, 07/12/2026: a linha sem categoria financeira é aviso (não impede a emissão). O resto do rateio é
+  // conferido como se a categoria estivesse escolhida (um marcador por linha, para não acusar linha repetida).
+  const firstCheck = resolved.financial.generates ? checkApportionment(lines, resolved.totals.total) : null;
+  const missingCategory = lines.some((line) => !line.category);
+  const categoryWarning =
+    firstCheck && missingCategory
+      ? labels.apportionment.category.replace('{row}', String(lines.findIndex((line) => !line.category) + 1))
+      : null;
+  const apportionment = firstCheck
+    ? apportionmentProblem(
+        missingCategory
+          ? checkApportionment(
+              lines.map((line, index) =>
+                line.category ? line : { ...line, category: { uuid: `sem-categoria-${index}`, name: '', classification: null } }
+              ),
+              resolved.totals.total
+            )
+          : firstCheck,
+        labels.apportionment
+      )
     : null;
   return {
     today: resolved.on,
@@ -103,6 +121,7 @@ export function nfeCheckInput(
       total: resolved.totals.total,
       installments: resolved.financial.installments,
       apportionment_problem: apportionment,
+      apportionment_category_warning: categoryWarning,
     },
   };
 }

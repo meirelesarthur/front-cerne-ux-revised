@@ -23,6 +23,8 @@ export const languageProductRecord: ModuleProductRecord = {
     stockUnit: 'Unidade de estoque',
     lastChange: 'Última alteração',
     invoice: 'Nota fiscal',
+    editProduct: 'Editar produto',
+    notFound: 'Produto não encontrado no cadastro de produtos.',
   },
   actions: {
     edit: 'Editar',

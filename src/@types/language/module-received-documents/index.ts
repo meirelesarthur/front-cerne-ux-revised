@@ -16,6 +16,8 @@ export type EntryCostTimingKey = 'now' | 'onExit' | 'asset';
 export type EntryHistoryKind =
   | 'captured'
   | 'uploaded'
+  /** 07/12/2026: nota sem XML, digitada por quem lança (`{reason}`). */
+  | 'typed'
   | 'manifested'
   | 'draft'
   | 'launched'
@@ -88,7 +90,10 @@ export interface ModuleReceivedDocuments {
     selectionLimit: string;
     actionsLabel: string;
     upload: string;
-    empty: { title: string; description: string; filteredTitle: string; filteredDescription: string };
+    /** 07/12/2026: caminho secundário, "Nota sem XML". */
+    manual: string;
+    /** `noPermission`: dica da ação desabilitada no vazio guiado (07/12/2026). */
+    empty: { title: string; description: string; filteredTitle: string; filteredDescription: string; noPermission: string };
     actions: {
       launch: string;
       viewLaunch: string;
@@ -145,6 +150,53 @@ export interface ModuleReceivedDocuments {
     errors: { file: string; type: string; invalid: string; cte: string; duplicate: string };
   };
 
+  /**
+   * Nota de entrada sem XML (decisão do dono, 07/12/2026): caminho secundário, com motivo obrigatório. `errors` são
+   * as recusas do simulador, com a mesma frase (`manualEntryProblemText`: `{row}`, `{min}`, `{max}`).
+   */
+  manual: {
+    title: string;
+    reasonLabel: string;
+    reasonPlaceholder: string;
+    reasons: Record<'producerNote' | 'animalsGta' | 'supplierWithoutNfe' | 'other', string>;
+    reasonTextLabel: string;
+    reasonTextPlaceholder: string;
+    supplier: string;
+    supplierPlaceholder: string;
+    issuer: string;
+    issuerPlaceholder: string;
+    number: string;
+    series: string;
+    issuedAt: string;
+    items: string;
+    item: { description: string; unit: string; quantity: string; unitPrice: string };
+    addItem: string;
+    removeItem: string;
+    confirm: string;
+    /** "{document}", "{supplier}". */
+    done: string;
+    /** Origem do documento, no cabeçalho da ficha e na lista. */
+    sources: Record<'xml' | 'manual', string>;
+    /** Dica da origem digitada: "{reason}". */
+    sourceReason: string;
+    notXml: string;
+    errors: Record<
+      | 'reason'
+      | 'reasonText'
+      | 'supplier'
+      | 'issuer'
+      | 'number'
+      | 'issuedAt'
+      | 'issuedFuture'
+      | 'items'
+      | 'itemDescription'
+      | 'itemUnit'
+      | 'itemQuantity'
+      | 'itemPrice',
+      string
+    > & { duplicate: string };
+  };
+
   entry: {
     pageTitle: string;
     title: string;
@@ -154,7 +206,22 @@ export interface ModuleReceivedDocuments {
     pickOrderSubtitle: string;
     pickEmpty: string;
     pickOrderEmpty: string;
-    tabs: { data: string; history: string };
+    /** 07/12/2026: ficha em abas; a conferência por item abre primeiro (`data` ficou só para o rótulo antigo). */
+    tabs: { data: string; history: string; conference: string; payment: string; apportionment: string; document: string };
+    /** Cabeçalho fixo da ficha (`RecordHeader`, 07/12/2026). */
+    header: {
+      issuer: string;
+      operation: string;
+      severalOperations: string;
+      source: string;
+      total: string;
+      /** Rótulo do estado pronto da completude. */
+      ready: string;
+      /** O que falta barra o lançamento, não a emissão: "Falta para lançar · {count}". */
+      missingToLaunch: string;
+      /** A nota já lançada (estado neutro da completude). */
+      checked: string;
+    };
     sections: { document: string; order: string; items: string; taxes: string; payment: string; delivery: string };
     fields: {
       supplier: string;

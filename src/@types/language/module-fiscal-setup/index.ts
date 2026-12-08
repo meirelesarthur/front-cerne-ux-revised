@@ -101,12 +101,16 @@ export interface ModuleFiscalSetup {
     city: string;
     stateRegistration: string;
     stateRegistrationHint: string;
+    /** Fazenda do emissor (07/12/2026): a inscrição estadual é daquela propriedade. */
+    farm: string;
+    farmHint: string;
     selectPlaceholder: string;
     errors: {
       name: string;
       issuesInvoice: string;
       regime: string;
       uf: string;
+      farm: string;
     };
   };
   certificate: {
@@ -238,6 +242,14 @@ export interface ModuleFiscalSetup {
     notIssuingTitle: string;
     /** "O Cerne continua capturando as notas recebidas por {name}." */
     notIssuingDescription: string;
+  };
+  /** Cartão "Configuração fiscal incompleta" do Início (07/12/2026). */
+  homeCard: {
+    title: string;
+    missingOne: string;
+    /** "{count}". */
+    missingMany: string;
+    action: string;
   };
   checklist: {
     pageTitle: string;

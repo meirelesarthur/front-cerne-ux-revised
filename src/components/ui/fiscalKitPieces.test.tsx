@@ -139,12 +139,24 @@ describe('C-03 ImpactPanel', () => {
     expect(screen.queryByText('Notas já emitidas não mudam.')).toBeNull();
   });
 
-  it('com impacto, lista o que muda, com link, e lembra que nota emitida não muda', () => {
-    wrap(<ImpactPanel items={[{ key: 'drafts', label: '3 notas em digitação', count: 3, to: '/fiscal/nfe-emitidas' }]} notify={['Helena Prado']} />);
-    expect(screen.getByText('3 notas em digitação')).toBeTruthy();
+  it('com impacto, abre com a frase padrão (07/12/2026), lista o que muda com link e lembra que nota emitida não muda', () => {
+    wrap(
+      <ImpactPanel
+        items={[
+          { key: 'drafts', label: '3 notas em digitação dos emissores no escopo', count: 3, to: '/fiscal/nfe-emitidas' },
+          { key: 'products', label: '2 produtos no escopo', count: 2 },
+          { key: 'operations', label: '1 Operação no escopo', count: 1 },
+        ]}
+        notify={['Helena Prado']}
+      />
+    );
+    // A mesma frase em toda tela: notas em digitação e cadastros (produtos + Operações).
+    expect(screen.getByTestId('impact-sentence').textContent).toBe('Afeta 3 notas em digitação e 3 cadastros; notas emitidas não mudam.');
+    expect(screen.getByText('2 produtos no escopo')).toBeTruthy();
     expect(screen.getByText('Ver lista').closest('a')?.getAttribute('href')).toBe('/fiscal/nfe-emitidas');
     expect(screen.getByText('Serão avisados: Helena Prado')).toBeTruthy();
-    expect(screen.getByText('Notas já emitidas não mudam.')).toBeTruthy();
+    // A frase padrão já diz que nota emitida não muda: a linha final não repete.
+    expect(screen.queryByText('Notas já emitidas não mudam.')).toBeNull();
   });
 
   it('fora do fiscal (F10), a linha final troca ou sai', () => {
@@ -201,7 +213,20 @@ describe('C-10 CompletenessIndicator', () => {
       </>
     );
     expect(screen.getByText('Pronto para nota')).toBeTruthy();
-    expect(screen.getByText('Faltam 2 informações')).toBeTruthy();
+    expect(screen.getByText('Falta para emitir · 2')).toBeTruthy();
+  });
+
+  it('dois estados (07/12/2026): "Falta para emitir" barra a nota; "Recomendado" só indica', () => {
+    wrap(
+      <>
+        <CompletenessIndicator missing={['NCM']} />
+        <CompletenessIndicator level="recommended" missing={['Regra da UF TO', 'Mensagem']} />
+        <CompletenessIndicator missing={['Produto']} missingLabel="Falta para lançar · {count}" />
+      </>
+    );
+    expect(screen.getByLabelText('Falta para emitir · 1. Falta: NCM')).toBeTruthy();
+    expect(screen.getByLabelText('Recomendado · 2. Recomendado preencher: Regra da UF TO, Mensagem')).toBeTruthy();
+    expect(screen.getByText('Falta para lançar · 1')).toBeTruthy();
   });
 
   it('estado neutro quando o registro não precisa de nota (F4)', () => {

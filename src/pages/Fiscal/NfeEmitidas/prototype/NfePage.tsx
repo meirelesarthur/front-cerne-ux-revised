@@ -12,7 +12,14 @@
 //   - rascunho e duplicar (regra 11); valor fiscal alterado com permissão e motivo (regra 6); C-09 em homologação;
 //   - nota autorizada: leitura congelada, eventos (cancelar com C-05 reforçada, carta de correção), DANFE, XML e
 //     comprovantes a um clique, histórico;
-//   - onda F8: a nota autorizada com saldo oferece "Devolver" (devolução a partir do documento, ESP-16).
+//   - onda F8: a nota autorizada com saldo oferece "Devolver" (devolução a partir do documento, ESP-16);
+//   - 07/12/2026 (decisão do dono): padrão de ficha do kit — cabeçalho com abas (`RecordHeader`: número e série,
+//     destinatário, situação, emissor, Operação, ambiente, total, ICMS, última alteração e as ações, com "Conferir
+//     e emitir" sempre à vista) e abas (`RecordTabList`): Itens · Destinatário e transporte · Financeiro ·
+//     Mensagens · Eventos · Histórico. Cada aba mostra quantas pendências que impedem a emissão ela tem; a
+//     conferência que falha abre a primeira aba com pendência. Aba que não se aplica não aparece (Eventos sem
+//     evento e sem nota autorizada; Histórico e Eventos na nota nova; Financeiro na nota lida que não gera título).
+//     Alterar tributação ou o financeiro na nota pede a permissão própria `nfe_tax_edit` (antes `natop_edit`).
 // As outras telas que abrem a nota com dados prontos (venda, venda de animais, baixa de estoque, pesagem) e as
 // notas que não são do protótipo continuam na nota de produção (`../CreateOrUpdateNfe.tsx`). Sem a flag, a rota
 // é a de produção (nada muda).
@@ -39,11 +46,14 @@ import { Badge } from '@/components/ui/Badge';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { EnvironmentBanner } from '@/components/ui/EnvironmentBanner';
 import { IntentSelect, type IntentSelectItem } from '@/components/ui/IntentSelect';
+import { LastChange } from '@/components/ui/LastChange';
 import {
   type PreValidationEntry,
   type PreValidationGroup,
   PreValidationPanel,
 } from '@/components/ui/PreValidationPanel';
+import { RecordHeader } from '@/components/ui/RecordHeader';
+import { type RecordTab, RecordTabList } from '@/components/ui/RecordTabList';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -119,7 +129,23 @@ const hasHandoff = (state: unknown) =>
       (state as Record<string, unknown>)[key] !== null
   );
 
-type Tab = 'data' | 'events' | 'history';
+type Tab = 'items' | 'recipient' | 'financial' | 'messages' | 'events' | 'history';
+
+const TAB_ORDER: readonly Tab[] = ['items', 'recipient', 'financial', 'messages', 'events', 'history'];
+
+/** A aba em que mora o campo de cada pendência (para o contador da aba e para "Ir para o campo"). */
+function issueTab(issue: NfeIssue): Tab {
+  if (issue.group === 'recipient') return 'recipient';
+  if (issue.group === 'financial') return 'financial';
+  return 'items';
+}
+
+/** A aba do elemento para onde "Ir para o campo" leva. */
+function tabOfElement(id: string): Tab {
+  if (id === 'nfe-field-recipient') return 'recipient';
+  if (id === 'nfe-field-installments' || id === 'nfe-field-apportionment') return 'financial';
+  return 'items';
+}
 
 let itemSeq = 0;
 const newItemKey = () => {
@@ -247,7 +273,9 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   const statusEditable = isNew || detail?.status === 'draft' || detail?.status === 'rejected';
   const canWrite = isNew ? can('nfe_create') : can('nfe_edit');
   const editable = statusEditable && canWrite;
-  const canOverride = can('natop_edit');
+  // Decisão do dono, 07/12/2026 (substitui a PF6-2, `natop_edit`): permissão própria "Alterar tributação na nota",
+  // só no perfil Responsável fiscal. Quem ajusta um item não precisa poder editar a Operação.
+  const canOverride = can('nfe_tax_edit');
   // Decisão do dono, 04/12/2026 (presunção 14): cancelar e carta de correção também para a Faturista — quem emite
   // (`nfe_edit`, da tarefa "Emitir, corrigir e cancelar notas"). A inutilização segue com `issue_edit` (PF6-1).
   const canEvents = can('nfe_edit');
@@ -360,7 +388,9 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   const [saving, setSaving] = useState(false);
 
   // ---- diálogos e painéis ----
-  const [tab, setTab] = useState<Tab>('data');
+  const [tab, setTab] = useState<Tab>('items');
+  // O contador de erros das abas aparece depois da primeira conferência (como na ficha do produto).
+  const [checked, setChecked] = useState(false);
   const [detailsKey, setDetailsKey] = useState<string | null>(null);
   const [productPanel, setProductPanel] = useState<{ uuid: string; name: string } | null>(null);
   const [emitOpen, setEmitOpen] = useState(false);
@@ -374,7 +404,8 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   } | null>(null);
 
   const goTo = (id: string, selector?: string) => {
-    setTab('data');
+    // O painel da conferência fica acima das abas; os demais destinos moram numa aba.
+    if (id !== 'nfe-check') setTab(tabOfElement(id));
     window.setTimeout(() => {
       const element = document.getElementById(id);
       if (!element) return;
@@ -492,8 +523,13 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
     try {
       const fresh = await resolveNfe(draft, nfeId);
       const found = nfeCheck(fresh, checkLabels);
+      setChecked(true);
       if (!canTransmit(found)) {
         setCheckOpen(true);
+        // Abre a primeira aba com pendência que impede (na ordem das abas).
+        const blockingTabs = found.filter((i) => i.blocking).map(issueTab);
+        const firstTab = TAB_ORDER.find((candidate) => blockingTabs.includes(candidate));
+        if (firstTab) setTab(firstTab);
         goTo('nfe-check');
         toaster.error({ title: text.check.title, description: text.errors.fixBefore });
         return;
@@ -710,10 +746,27 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
     ? (recipient.state_registration ?? (recipient.foreign ? F.foreign : F.notContributor))
     : '—';
 
+  // Aba Itens: a Operação e o que ela decide (CFOP pelo destino, finalidade) e a safra.
+  const operationItems: DetailItem[] = [
+    ...(!editable
+      ? [{ itemKey: 'operation', label: F.operation, value: resolved?.operation?.name ?? '—' }]
+      : []),
+    {
+      itemKey: 'cfop',
+      label: F.cfop,
+      hint: H.cfop,
+      value: resolved?.operation_cfop
+        ? codeText(entries, 'cfop', resolved.operation_cfop, '—')
+        : '—',
+    },
+    { itemKey: 'finality', label: F.finality, value: finalityLabel(resolved?.operation?.finality) },
+    ...(!editable ? [{ itemKey: 'harvest', label: F.harvest, value: draft.harvest ?? '—' }] : []),
+  ];
+
+  // Aba Destinatário e transporte: quem recebe, o destino e a saída.
   const factItems: DetailItem[] = [
     ...(!editable
       ? [
-          { itemKey: 'operation', label: F.operation, value: resolved?.operation?.name ?? '—' },
           {
             itemKey: 'recipient',
             label: F.recipient,
@@ -732,23 +785,14 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
         ? `${text.scope[resolved.scope]}${recipient?.uf && !recipient.foreign ? ` · ${recipient.uf}` : ''}`
         : '—',
     },
-    {
-      itemKey: 'cfop',
-      label: F.cfop,
-      hint: H.cfop,
-      value: resolved?.operation_cfop
-        ? codeText(entries, 'cfop', resolved.operation_cfop, '—')
-        : '—',
-    },
-    { itemKey: 'finality', label: F.finality, value: finalityLabel(resolved?.operation?.finality) },
     ...(!editable
       ? [
-          { itemKey: 'harvest', label: F.harvest, value: draft.harvest ?? '—' },
           {
             itemKey: 'departure',
             label: F.departureDate,
             value: draft.departure_date ? dateBr(draft.departure_date) : '—',
           },
+          { itemKey: 'freight', label: F.freight, value: text.freight[draft.freight] },
         ]
       : []),
   ];
@@ -842,8 +886,8 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
       : 'summary';
 
   // ---- seções ----
-  const headerSection = (
-    <FormSection title={S.header} hint={H.operation}>
+  const operationSection = (
+    <FormSection title={S.operation} hint={H.operation}>
       <Stack gap={4}>
         {editable && (
           <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} alignItems="start">
@@ -861,6 +905,28 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
                 loading={optionsQuery.isLoading}
               />
             </Box>
+            <Select
+              name="harvest"
+              label={F.harvest}
+              placeholder={F.harvestPlaceholder}
+              options={harvestOptions}
+              value={harvestOptions.find((o) => o.value === draft.harvest) ?? null}
+              onChange={(selected) =>
+                patch({ harvest: (selected as Option | null)?.value ?? null })
+              }
+            />
+          </SimpleGrid>
+        )}
+        <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={operationItems} />
+      </Stack>
+    </FormSection>
+  );
+
+  const recipientSection = (
+    <FormSection title={S.recipient} hint={H.destination}>
+      <Stack gap={4}>
+        {editable && (
+          <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} alignItems="start">
             <Box id="nfe-field-recipient" minW={0}>
               <Select
                 name="recipient_uuid"
@@ -875,22 +941,22 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
                 }
               />
             </Box>
-            <Select
-              name="harvest"
-              label={F.harvest}
-              placeholder={F.harvestPlaceholder}
-              options={harvestOptions}
-              value={harvestOptions.find((o) => o.value === draft.harvest) ?? null}
-              onChange={(selected) =>
-                patch({ harvest: (selected as Option | null)?.value ?? null })
-              }
-            />
             <Input
               name="departure_date"
               type="date"
               label={F.departureDate}
               value={draft.departure_date ?? ''}
               onChange={(event) => patch({ departure_date: event.target.value || null })}
+            />
+            <Select
+              name="freight"
+              label={F.freight}
+              options={freightOptions}
+              noClearable
+              value={freightOptions.find((o) => o.value === draft.freight) ?? null}
+              onChange={(selected) =>
+                patch({ freight: ((selected as Option | null)?.value as NfeFreight) ?? 'none' })
+              }
             />
           </SimpleGrid>
         )}
@@ -995,6 +1061,27 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
     </FormSection>
   );
 
+  // Mensagens que a nota leva em cada item (da Operação, da UF, do destino e do produto; ESP-09).
+  const itemsWithMessages = (resolved?.items ?? []).filter((item) => item.messages.length > 0);
+  const itemMessagesSection = itemsWithMessages.length > 0 && (
+    <FormSection title={S.itemMessages} hint={H.messages}>
+      <DetailGrid
+        columns={{ base: 1 }}
+        items={itemsWithMessages.map((item) => ({
+          itemKey: item.key,
+          label: `${item.position}. ${item.product_name}`,
+          value: (
+            <Stack gap={1}>
+              {item.messages.map((message, index) => (
+                <Text key={`${item.key}-${index}`}>{message}</Text>
+              ))}
+            </Stack>
+          ),
+        }))}
+      />
+    </FormSection>
+  );
+
   const messagesSection = (
     <FormSection title={S.messages} hint={H.messages}>
       {editable ? (
@@ -1032,29 +1119,6 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
     </FormSection>
   );
 
-  const transportSection = (
-    <FormSection title={S.transport}>
-      {editable ? (
-        <Box maxW={{ base: 'full', md: '360px' }}>
-          <Select
-            name="freight"
-            label={F.freight}
-            options={freightOptions}
-            noClearable
-            value={freightOptions.find((o) => o.value === draft.freight) ?? null}
-            onChange={(selected) =>
-              patch({ freight: ((selected as Option | null)?.value as NfeFreight) ?? 'none' })
-            }
-          />
-        </Box>
-      ) : (
-        <DetailGrid
-          items={[{ itemKey: 'freight', label: F.freight, value: text.freight[draft.freight] }]}
-        />
-      )}
-    </FormSection>
-  );
-
   const authorizedSection = authorization && (
     <FormSection title={S.note}>
       <DetailGrid
@@ -1086,7 +1150,8 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
     </FormSection>
   );
 
-  const dataView = (
+  // Avisos e conferência: acima das abas, à vista em qualquer uma.
+  const notices = (
     <Stack gap={2}>
       {rejection && (
         <Box>
@@ -1135,33 +1200,46 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
           />
         </Box>
       )}
-      {authorizedSection}
-      {headerSection}
-      {issuerSection}
-      {itemsSection}
-      {messagesSection}
-      {financialSection}
-      {transportSection}
     </Stack>
   );
 
-  // ---- cabeçalho ----
+  // ---- abas (07/12/2026): só as que se aplicam; nenhuma aba à vista fica vazia ----
+  const kit = languageGB.fiscalKit;
+  const hasEvents = !!detail && (detail.events.length > 0 || detail.status === 'authorized');
+  const hasHistory = !!detail && detail.history.length > 0;
+  const hasFinancial = !!resolved && (editable || resolved.financial.generates);
+  const hasMessages = editable || itemsWithMessages.length > 0 || !!draft.complement.trim();
+  const visibleTabs: Tab[] = TAB_ORDER.filter(
+    (candidate) =>
+      (candidate !== 'financial' || hasFinancial) &&
+      (candidate !== 'messages' || hasMessages) &&
+      (candidate !== 'events' || hasEvents) &&
+      (candidate !== 'history' || hasHistory)
+  );
+  const activeTab: Tab = visibleTabs.includes(tab) ? tab : 'items';
+  const tabErrors = (candidate: Tab) =>
+    editable && checked ? issues.filter((i) => i.blocking && issueTab(i) === candidate).length : 0;
+  const recordTabs: RecordTab[] = visibleTabs.map((candidate) => ({
+    value: candidate,
+    label: text.page.tabs[candidate],
+    errorCount: tabErrors(candidate),
+  }));
+
+  // ---- cabeçalho com abas ----
   const number = authorization?.number ?? detail?.number ?? null;
-  const title = isNew
+  const series = authorization?.series ?? detail?.series ?? issuer?.series ?? null;
+  const eyebrow = isNew
     ? text.page.newTitle
     : number !== null
-      ? fill(text.page.title, { number })
+      ? `${fill(text.page.title, { number })}${series !== null ? ` · ${fill(text.void.seriesOption, { number: series })}` : ''}`
       : text.page.draftTitle;
-  const subtitle =
-    number !== null && recipient
-      ? fill(text.page.subtitle, {
-          series: authorization?.series ?? detail?.series ?? '',
-          recipient: recipient.name,
-        })
-      : (recipient?.name ?? undefined);
+  const title = recipient?.name ?? resolved?.operation?.name ?? text.page.newTitle;
+  const lastEntry = detail?.history.length
+    ? [...detail.history].sort((a, b) => a.at.localeCompare(b.at))[detail.history.length - 1]
+    : null;
 
-  const footer = (
-    <Flex gap={3} wrap="wrap" justify="flex-end">
+  const headerActions = (
+    <>
       <Button
         title={A.back}
         variant="secondary"
@@ -1203,7 +1281,7 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
           disabled={saving || !resolved}
         />
       )}
-    </Flex>
+    </>
   );
 
   const loading = (!isNew && !detail) || (editable && !resolved) || optionsQuery.isLoading;
@@ -1211,44 +1289,125 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   const fieldLabel = (field: string) => (field === 'cfop' ? F.cfop : (taxLabels[field] ?? field));
 
   return (
-    <FormContainer
-      title={title}
-      subtitle={subtitle}
-      headerActions={detail ? <NfeStatusTag status={detail.status} text={text} /> : undefined}
-      footer={footer}
-    >
-      {optionsQuery.isError && (
-        <QueryErrorState
-          error={optionsQuery.error}
-          onRetry={() => optionsQuery.refetch()}
-          isRetrying={optionsQuery.isFetching}
-        />
-      )}
-      {loading ? (
-        <Flex justify="center" py={16}>
-          <Spinner />
-        </Flex>
-      ) : (
-        <>
-          <EnvironmentBanner
-            environment={authorization?.environment ?? issuer?.environment ?? null}
-          />
-          {isNew || !detail ? (
-            <Box pt={2}>{dataView}</Box>
-          ) : (
-            <Tabs.Root
-              value={tab}
-              onValueChange={(details: { value: string }) => setTab(details.value as Tab)}
-              variant="outline"
+    <FormContainer title={text.pageTitle} fullBleed>
+      <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="nfe-record">
+        {optionsQuery.isError && (
+          <Box pt={4}>
+            <QueryErrorState
+              error={optionsQuery.error}
+              onRetry={() => optionsQuery.refetch()}
+              isRetrying={optionsQuery.isFetching}
+            />
+          </Box>
+        )}
+        {loading ? (
+          <Flex justify="center" py={16}>
+            <Spinner />
+          </Flex>
+        ) : (
+          <Tabs.Root
+            value={activeTab}
+            onValueChange={(details: { value: string }) => setTab(details.value as Tab)}
+            variant="outline"
+          >
+            <RecordHeader
+              eyebrow={eyebrow}
+              title={title}
+              status={detail ? <NfeStatusTag status={detail.status} text={text} /> : undefined}
+              items={[
+                { key: 'issuer', label: F.issuer, value: issuer?.name ?? '—' },
+                { key: 'operation', label: F.operation, value: resolved?.operation?.name ?? '—' },
+                {
+                  key: 'environment',
+                  label: F.environment,
+                  value: issuer ? (
+                    <Badge
+                      label={text.environment[authorization?.environment ?? issuer.environment]}
+                      variant={
+                        (authorization?.environment ?? issuer.environment) === 'homologacao'
+                          ? 'warning'
+                          : 'success'
+                      }
+                    />
+                  ) : (
+                    '—'
+                  ),
+                },
+                {
+                  key: 'total',
+                  label: F.total,
+                  value: (
+                    <Text
+                      fontSize="inherit"
+                      fontWeight="semibold"
+                      css={{ fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      {money(resolved?.totals.total)}
+                    </Text>
+                  ),
+                },
+                {
+                  key: 'icms',
+                  label: text.page.icms,
+                  value: (
+                    <Text fontSize="inherit" css={{ fontVariantNumeric: 'tabular-nums' }}>
+                      {money(resolved?.totals.icms)}
+                    </Text>
+                  ),
+                },
+              ]}
+              aside={
+                detail ? (
+                  <Stack gap={1}>
+                    <Text fontSize="xs" color="fg.muted">
+                      {kit.record.lastChange}
+                    </Text>
+                    <LastChange at={lastEntry?.at ?? detail.updated_at} by={lastEntry?.author} />
+                  </Stack>
+                ) : undefined
+              }
+              actions={headerActions}
             >
-              <Tabs.List>
-                <Tabs.Trigger value="data">{text.page.tabs.data}</Tabs.Trigger>
-                <Tabs.Trigger value="events">{text.page.tabs.events}</Tabs.Trigger>
-                <Tabs.Trigger value="history">{text.page.tabs.history}</Tabs.Trigger>
-              </Tabs.List>
-              <Tabs.Content value="data">
-                <Box pt={4}>{dataView}</Box>
+              <RecordTabList
+                tabs={recordTabs}
+                errorLabel={(count) =>
+                  countLabel(count, kit.record.tabErrorsOne, kit.record.tabErrorsMany)
+                }
+              />
+            </RecordHeader>
+
+            <Box pt={4}>
+              <EnvironmentBanner
+                environment={authorization?.environment ?? issuer?.environment ?? null}
+              />
+              {notices}
+            </Box>
+
+            <Tabs.Content value="items">
+              <Stack gap={2} pt={2}>
+                {authorizedSection}
+                {operationSection}
+                {issuerSection}
+                {itemsSection}
+              </Stack>
+            </Tabs.Content>
+            <Tabs.Content value="recipient">
+              <Box pt={2}>{recipientSection}</Box>
+            </Tabs.Content>
+            {hasFinancial && (
+              <Tabs.Content value="financial">
+                <Box pt={2}>{financialSection}</Box>
               </Tabs.Content>
+            )}
+            {hasMessages && (
+              <Tabs.Content value="messages">
+                <Stack gap={2} pt={2}>
+                  {itemMessagesSection}
+                  {(editable || !!draft.complement.trim()) && messagesSection}
+                </Stack>
+              </Tabs.Content>
+            )}
+            {detail && hasEvents && (
               <Tabs.Content value="events">
                 <Box pt={4}>
                   <NfeEventsPanel
@@ -1259,15 +1418,17 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
                   />
                 </Box>
               </Tabs.Content>
+            )}
+            {detail && hasHistory && (
               <Tabs.Content value="history">
                 <Box pt={4}>
                   <NfeHistoryPanel detail={detail} fieldLabel={fieldLabel} />
                 </Box>
               </Tabs.Content>
-            </Tabs.Root>
-          )}
-        </>
-      )}
+            )}
+          </Tabs.Root>
+        )}
+      </Box>
 
       <NfeItemFiscalDialog
         isOpen={!!detailsItem}

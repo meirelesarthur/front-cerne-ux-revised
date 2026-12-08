@@ -644,6 +644,7 @@
     "nfe_edit",
     "nfe_product_report",
     "nfe_report",
+    "nfe_tax_edit",
     "nfe_view",
     "nfse_create",
     "nfse_danfe",

@@ -43,8 +43,8 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     noStock: 'No mueve el stock.',
   },
   precedence:
-    'En esta Operación, el CFOP viene de la Operación; la tributación viene de la regla de la Operación para el estado del emisor y, a falta de ella, del producto.',
-  precedenceHint: 'Las excepciones registradas en Reglas Fiscales no cambian la tributación de la nota.',
+    'En esta Operación, el CFOP viene de la Operación; la tributación viene de la excepción fiscal que cubre el ítem, después de la regla de la Operación para el estado del emisor y, a falta de ellas, del producto o del grupo.',
+  precedenceHint: 'Gana lo más específico: excepción fiscal, regla de la Operación para el estado, producto y grupo del producto.',
   unsupported: {
     title: 'Cerne todavía no emite este escenario',
     reasons: {

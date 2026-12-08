@@ -23,6 +23,8 @@ export const languageProductRecord: ModuleProductRecord = {
     stockUnit: 'Stock unit',
     lastChange: 'Last change',
     invoice: 'Invoice',
+    editProduct: 'Edit product',
+    notFound: 'Product not found in the product register.',
   },
   actions: {
     edit: 'Edit',

@@ -127,6 +127,12 @@ describe('recusas com a mesma frase da tela', () => {
     expect(result).toMatchObject({ status: 422, message: PT.errors.templateRequired });
   });
 
+  it('"Em branco" vale no lugar do modelo: a mensagem nasce sem modelo de origem (07/12/2026)', () => {
+    const result = create(draft({ title: 'Texto exigido pela SEFAZ local', text: 'Operação amparada por regime especial.' }), REASON, 'blank');
+    expect(result.status).toBe(201);
+    expect((result.body as NoteMessageDetail).template).toBeNull();
+  });
+
   it('variável fora da lista impede salvar e vai para o campo do texto (ESP-09, aceite 4)', () => {
     const result = create(draft({ text: 'Safra {safra} da {fazenda}.' }));
     const message = PT.errors.invalidVariables.replace('{names}', '{safra}');

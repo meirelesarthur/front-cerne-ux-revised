@@ -12,9 +12,15 @@
 //     partir de" é o início da exceção (premissa PF5-30); na edição, a mudança vale na hora e a data fica no
 //     histórico (PF5-31);
 //   - aba Histórico (C-04) com antes e depois de cada campo, autor, data, vigência e motivo (ESP-04, aceite 2).
+//   - 07/12/2026 (decisões do dono): ficha no padrão do kit — cabeçalho com abas (`RecordHeader` + `RecordTabList`):
+//     nome, situação, vigência, a quem se aplica, alcance e última alteração, com as ações; abas Dados · A quem se
+//     aplica · Tributação · Histórico, com contador de erros por aba (o conflito conta em "A quem se aplica").
+//     A tela se chama "Exceções fiscais"; o escopo aceita grupo de produto; o conflito só existe quando os campos
+//     se sobrepõem (a prévia recebe os valores do rascunho); "Vale a partir de" só aparece na criação, quando é o
+//     início da exceção (na edição a mudança vale na hora).
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { Box, Flex, Spinner, Stack, Tabs } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +34,8 @@ import { QueryErrorState } from '@/components/QueryErrorState';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
 import type { ImpactItem } from '@/components/ui/ImpactPanel';
+import { RecordHeader } from '@/components/ui/RecordHeader';
+import { type RecordTab, RecordTabList } from '@/components/ui/RecordTabList';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -35,11 +43,12 @@ import { usePermissions } from '@/hooks/usePermissions';
 
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import { todayYmd } from '@/utils/fiscalCodeRules';
-import { EMPTY_EXCEPTION_SCOPE } from '@/utils/taxExceptionScope';
+import { EMPTY_EXCEPTION_SCOPE, scopeGroups } from '@/utils/taxExceptionScope';
 
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import { useFiscalCatalogs } from '@/pages/Fiscal/prototype/productFiscalService';
 import { RecordHistory } from '@/pages/Fiscal/prototype/RecordHistory';
+import { RecordLastChange, useTabErrorLabel } from '@/pages/Fiscal/prototype/recordSheet';
 import {
   createTaxException,
   getTaxException,
@@ -53,7 +62,7 @@ import {
 } from '@/pages/Fiscal/prototype/taxExceptionService';
 
 import { TaxExceptionAffected, TaxExceptionConflictNotice } from './TaxExceptionAffected';
-import { TaxExceptionEditFields } from './TaxExceptionEditFields';
+import { TaxExceptionEditFields, type TaxExceptionPart } from './TaxExceptionEditFields';
 import {
   conflictMessage,
   exceptionTaxFields,
@@ -64,9 +73,12 @@ import {
   taxExceptionFormErrors,
   type TaxExceptionFormErrors,
 } from './taxExceptionForm';
-import { ExceptionStatusTag, filledTaxFields, scopeTexts, taxValueText, ymdToBr } from './taxExceptionView';
+import { ExceptionStatusTag, filledTaxFields, scopeSummary, scopeTexts, taxValueText, validityText, ymdToBr } from './taxExceptionView';
 
-type Tab = 'data' | 'history';
+type Tab = 'data' | 'scope' | 'taxation' | 'history';
+
+/** A aba de cada campo com erro (o conflito conta em "A quem se aplica"). */
+const errorTab = (field: string): Tab => (field === 'name' || field === 'valid_until' ? 'data' : 'taxation');
 
 const CODE_KINDS = ['cst_icms', 'csosn', 'cst_pis_cofins', 'cst_ipi'] as const;
 
@@ -86,6 +98,7 @@ function editableOf(detail: TaxExceptionDetailView): TaxExceptionEditable {
     scope: {
       product_uuids: [...detail.scope.product_uuids],
       product_types: [...detail.scope.product_types],
+      product_group_uuids: [...scopeGroups(detail.scope)],
       operation_uuids: [...detail.scope.operation_uuids],
       ufs: [...detail.scope.ufs],
     },
@@ -109,6 +122,7 @@ export default function TaxExceptionDetail() {
   const F = text.detail.fields;
   const H = text.detail.hints;
   const today = todayYmd();
+  const tabErrorLabel = useTabErrorLabel();
 
   const isNew = !taxRuleId || taxRuleId === 'novo';
   const canEdit = can('tax-rules_edit');
@@ -152,7 +166,15 @@ export default function TaxExceptionDetail() {
   // Prévia dos itens afetados e dos conflitos, antes de salvar (ESP-10, regras 3 e 4). Também ao ativar ou
   // desativar pela leitura (diálogo aberto).
   const previewInput = draft
-    ? { uuid: detail?.uuid ?? null, scope: draft.scope, is_enabled: draft.is_enabled, valid_from: validFrom ?? today, valid_until: draft.valid_until }
+    ? {
+        uuid: detail?.uuid ?? null,
+        scope: draft.scope,
+        // Com os valores: duas exceções só conflitam quando mexem no mesmo campo (07/12/2026).
+        values: draft.values,
+        is_enabled: draft.is_enabled,
+        valid_from: validFrom ?? today,
+        valid_until: draft.valid_until,
+      }
     : null;
   const previewQuery = useQuery({
     queryKey: [taxExceptionQueryKey.preview, JSON.stringify(previewInput)],
@@ -188,10 +210,14 @@ export default function TaxExceptionDetail() {
     );
     if (hasTaxExceptionFormErrors(found)) {
       setErrors(found);
+      // Abre a primeira aba com erro (Dados antes de Tributação).
+      const tabsWithError = Object.keys(found).map(errorTab);
+      setTab(tabsWithError.includes('data') ? 'data' : 'taxation');
       toaster.error({ title: isNew ? text.save.titleNew : text.save.title, description: text.errors.fixBefore });
       return;
     }
     if (conflicts.length) {
+      setTab('scope');
       toaster.error({ title: isNew ? text.save.titleNew : text.save.title, description: conflictMessage(conflicts[0], text.errors.conflict) });
       return;
     }
@@ -298,7 +324,9 @@ export default function TaxExceptionDetail() {
   const scope = detail ? scopeTexts(detail.scope, options, text, typeLabels) : null;
   const taxFields = detail ? filledTaxFields(detail.values) : [];
 
-  const dataView = detail && scope && (
+  const readViews: Record<Exclude<Tab, 'history'>, ReactNode> | null = detail && scope
+    ? {
+        data: (
     <Stack gap={6}>
       <FormSection title={S.general} hint={H.general}>
         <DetailGrid
@@ -311,11 +339,25 @@ export default function TaxExceptionDetail() {
         />
       </FormSection>
 
+      <FormSection title={S.validity}>
+        <DetailGrid
+          columns={{ base: 1, md: 2 }}
+          items={[
+            { label: F.validFrom, value: ymdToBr(detail.valid_from) },
+            { label: F.validUntil, hint: H.validUntil, value: detail.valid_until ? ymdToBr(detail.valid_until) : text.detail.noEnd },
+          ]}
+        />
+      </FormSection>
+    </Stack>
+        ),
+        scope: (
+    <Stack gap={6}>
       <FormSection title={S.scope} hint={H.scope}>
         <DetailGrid
           columns={{ base: 1, md: 2 }}
           items={[
             { label: F.products, hint: H.products, value: scope.products },
+            { label: F.productGroups, hint: H.productGroups, value: scope.productGroups },
             { label: F.productTypes, hint: H.productTypes, value: scope.productTypes },
             { label: F.operations, hint: H.operations, value: scope.operations },
             { label: F.ufs, hint: H.ufs, value: scope.ufs },
@@ -323,6 +365,12 @@ export default function TaxExceptionDetail() {
         />
       </FormSection>
 
+      <FormSection title={S.affected} hint={H.affected}>
+        <TaxExceptionAffected affected={detail.affected} text={text} />
+      </FormSection>
+    </Stack>
+        ),
+        taxation: (
       <FormSection title={S.taxation} hint={H.taxation}>
         {taxFields.length ? (
           <DetailGrid
@@ -336,25 +384,13 @@ export default function TaxExceptionDetail() {
           <DetailGrid items={[{ value: text.summary.noValues }]} />
         )}
       </FormSection>
+        ),
+      }
+    : null;
 
-      <FormSection title={S.validity}>
-        <DetailGrid
-          columns={{ base: 1, md: 2 }}
-          items={[
-            { label: F.validFrom, value: ymdToBr(detail.valid_from) },
-            { label: F.validUntil, hint: H.validUntil, value: detail.valid_until ? ymdToBr(detail.valid_until) : text.detail.noEnd },
-          ]}
-        />
-      </FormSection>
-
-      <FormSection title={S.affected} hint={H.affected}>
-        <TaxExceptionAffected affected={detail.affected} text={text} />
-      </FormSection>
-    </Stack>
-  );
-
-  const editView = draft && (
+  const editView = (part: TaxExceptionPart) => draft && (
     <TaxExceptionEditFields
+      part={part}
       draft={draft}
       onChange={patch}
       errors={errors}
@@ -377,19 +413,66 @@ export default function TaxExceptionDetail() {
     />
   );
 
-  const headerActions = detail && (
-    <Flex align="center" gap={3}>
-      <ExceptionStatusTag status={detail.status} label={text.status[detail.status]} />
-      {mode === 'view' && canEdit && (
-        <Button
-          title={detail.is_enabled ? text.actions.deactivate : text.actions.activate}
-          variant="secondary"
-          type="button"
-          onClick={toggleEnabled}
-        />
-      )}
-      {mode === 'view' && canEdit && <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />}
-    </Flex>
+  // ---- cabeçalho com abas (padrão de ficha do kit, 07/12/2026) ----
+  const count = (wanted: Tab) => Object.keys(errors).filter((field) => errorTab(field) === wanted).length;
+  const tabs: RecordTab[] = [
+    { value: 'data', label: text.detail.tabs.data, errorCount: editing ? count('data') : 0 },
+    { value: 'scope', label: S.scope, errorCount: editing ? conflicts.length : 0 },
+    { value: 'taxation', label: S.taxation, errorCount: editing ? count('taxation') : 0 },
+    // Histórico só existe depois de gravada (nenhuma aba vazia).
+    ...(detail ? [{ value: 'history', label: text.detail.tabs.history }] : []),
+  ];
+  // Na leitura, o cabeçalho mostra o gravado; na edição e na criação, o rascunho.
+  const shown = (editing ? draft : detail) ?? draft ?? null;
+  const affectedNow = preview?.affected ?? detail?.affected;
+  const header = (
+    <RecordHeader
+      title={shown?.name.trim() || text.detail.newTitle}
+      status={detail && <ExceptionStatusTag status={detail.status} label={text.status[detail.status]} />}
+      items={[
+        {
+          key: 'validity',
+          label: S.validity,
+          value: validFrom ? validityText(validFrom, shown?.valid_until ?? null, today, text) : text.detail.startsOnSave,
+        },
+        { key: 'scope', label: S.scope, value: shown ? scopeSummary(shown.scope, options, text, typeLabels) : text.detail.none },
+        {
+          key: 'affected',
+          label: S.affected,
+          value: affectedNow
+            ? [
+                countLabel(affectedNow.products.length, text.summary.productsOne, text.summary.productsMany),
+                countLabel(affectedNow.operations.length, text.summary.operationsOne, text.summary.operationsMany),
+                countLabel(affectedNow.ufs.length, text.summary.ufsOne, text.summary.ufsMany),
+              ].join(' · ')
+            : text.detail.none,
+        },
+      ]}
+      aside={detail ? <RecordLastChange area="tax_rule" recordUuid={detail.uuid} /> : undefined}
+      actions={
+        editing ? (
+          <>
+            <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} />
+            <Button title={isNew ? text.actions.create : text.actions.save} type="button" onClick={startSave} />
+          </>
+        ) : (
+          <>
+            <Button title={text.actions.back} variant="secondary" type="button" onClick={() => navigate(TAX_RULES_ROUTE)} />
+            {detail && canEdit && (
+              <Button
+                title={detail.is_enabled ? text.actions.deactivate : text.actions.activate}
+                variant="secondary"
+                type="button"
+                onClick={toggleEnabled}
+              />
+            )}
+            {detail && canEdit && <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />}
+          </>
+        )
+      }
+    >
+      <RecordTabList tabs={tabs} errorLabel={tabErrorLabel} />
+    </RecordHeader>
   );
 
   // "Nova exceção" sem permissão de criar: motivo e caminho (C-16), nunca só um botão desabilitado.
@@ -407,50 +490,44 @@ export default function TaxExceptionDetail() {
   }
 
   return (
-    <FormContainer
-      title={isNew ? text.detail.newTitle : (detail?.name ?? text.pageTitle)}
-      headerActions={headerActions}
-      footer={
-        editing ? (
-          <Flex gap={3}>
-            <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} />
-            <Button title={isNew ? text.actions.create : text.actions.save} type="button" onClick={startSave} />
+    <FormContainer title={text.pageTitle} fullBleed>
+      <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="tax-exception-record">
+        {detailQuery.isLoading && (
+          <Flex justify="center" py={16}>
+            <Spinner />
           </Flex>
-        ) : (
-          <Button title={text.actions.back} variant="secondary" type="button" onClick={() => navigate(TAX_RULES_ROUTE)} />
-        )
-      }
-    >
-      {detailQuery.isLoading && (
-        <Flex justify="center" py={16}>
-          <Spinner />
-        </Flex>
-      )}
-      {detailQuery.isError && <QueryErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />}
+        )}
+        {detailQuery.isError && (
+          <Box pt={4}>
+            <QueryErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />
+          </Box>
+        )}
 
-      {isNew && editView}
-
-      {detail && (
-        <Tabs.Root value={tab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
-          <Tabs.List>
-            <Tabs.Trigger value="data">{text.detail.tabs.data}</Tabs.Trigger>
-            <Tabs.Trigger value="history">{text.detail.tabs.history}</Tabs.Trigger>
-          </Tabs.List>
-          <Tabs.Content value="data">
-            <Box pt={4}>{editing ? editView : dataView}</Box>
-          </Tabs.Content>
-          <Tabs.Content value="history">
-            <Box pt={4}>
-              <RecordHistory area="tax_rule" recordUuid={detail.uuid} fieldLabels={text.historyFields} />
-            </Box>
-          </Tabs.Content>
-        </Tabs.Root>
-      )}
+        {(isNew || detail) && (
+          <Tabs.Root value={tab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
+            {header}
+            {(['data', 'scope', 'taxation'] as const).map((part) => (
+              <Tabs.Content key={part} value={part}>
+                <Box pt={4}>{editing ? editView(part) : readViews?.[part]}</Box>
+              </Tabs.Content>
+            ))}
+            {detail && (
+              <Tabs.Content value="history">
+                <Box pt={4}>
+                  <RecordHistory area="tax_rule" recordUuid={detail.uuid} fieldLabels={text.historyFields} />
+                </Box>
+              </Tabs.Content>
+            )}
+          </Tabs.Root>
+        )}
+      </Box>
 
       <ChangeSaveDialog
         isOpen={saveOpen}
         onClose={closeSave}
         area="tax_rule"
+        // "Vale a partir de" só na criação, quando é o início da exceção; na edição a mudança vale na hora.
+        effectiveDate={isNew}
         title={saveTitle}
         confirmLabel={isNew ? text.save.confirmNew : text.save.confirm}
         cancelLabel={text.actions.cancel}

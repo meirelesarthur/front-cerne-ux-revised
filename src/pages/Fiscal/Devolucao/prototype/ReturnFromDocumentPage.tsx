@@ -6,7 +6,12 @@
 // `FISCAL_PROTOTYPE` e sem item de menu (entra pela ação "Devolver" da nota de origem):
 //   - a nota de origem em leitura, com o caminho para abri-la; origem cancelada, não lançada ou sem saldo → C-16;
 //   - só as Operações que desfazem a da origem (ESP-03, aceite 4), com o CFOP do destino;
-//   - parceiro da origem; trocar só com a permissão (premissa PF8-2: `issue_edit`) e o motivo (ESP-16, regra 4);
+//   - ficha com cabeçalho e abas (o cabeçalho rola com a página; 07/12/2026; `RecordHeader` + `RecordTabList`, o padrão do Produto): no
+//     cabeçalho a nota de origem, o parceiro, a Operação, o total da devolução, a situação da origem e a última
+//     devolução, com "Conferir e emitir" sempre visível; abas Itens · Dados da nota · Devoluções emitidas (só
+//     quando há) · Nota de origem, com o contador de erros por aba;
+//   - parceiro da origem; trocar só com a permissão (`issue_edit`) e o motivo (ESP-16, regra 4); cancelar a
+//     devolução pede `nfe_edit`, como o cancelamento da NF-e (decisão do dono, 07/12/2026; substitui a PF8-2);
 //   - por item, o saldo (C-17: comprado ou vendido, já devolvido, saldo) com a quantidade a devolver na coluna de
 //     entrada; nada passa do saldo (a recusa é a de `utils/returnBalance.ts`, a mesma do simulador);
 //   - impostos na proporção, em leitura (C-01 "Do documento"); sem nota complementar (Q-14);
@@ -17,7 +22,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { Box, Flex, SimpleGrid, Spinner, Stack, Text } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
@@ -29,13 +34,15 @@ import { Textarea } from '@/components/Form/Textarea';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
-import { Badge } from '@/components/ui/Badge';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { EnvironmentBanner } from '@/components/ui/EnvironmentBanner';
 import { fitColumns } from '@/components/ui/fitColumns';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { ItemBalance } from '@/components/ui/ItemBalance';
+import { LastChange } from '@/components/ui/LastChange';
 import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
+import { RecordHeader } from '@/components/ui/RecordHeader';
+import { type RecordTab, RecordTabList } from '@/components/ui/RecordTabList';
 import { SimpleTable } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
@@ -56,6 +63,7 @@ import {
 
 import type { Option } from '@/@types/option';
 
+import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import { NFE_CANCEL_MOTIVO_MAX, NFE_EVENT_MOTIVO_MIN } from '@/pages/Fiscal/NfeEmitidas/nfe-event-limits';
 import { NfeEmitDialog, type NfeEmitPhase } from '@/pages/Fiscal/NfeEmitidas/prototype/NfeEmitDialog';
 import {
@@ -86,6 +94,13 @@ const TWO_FIELDS = { base: 'minmax(0, 1fr)', md: fitColumns(2, { minWidth: '14re
 /** Problemas que aparecem enquanto a pessoa digita; os outros, só depois de "Conferir e emitir". */
 const LIVE_PROBLEMS: ReturnProblem['code'][] = ['overBalance', 'invalid'];
 
+type ReturnTab = 'items' | 'invoice' | 'returns' | 'source';
+
+/** A aba de cada problema: o motivo da devolução fica em "Dados da nota"; o resto, em "Itens". */
+const problemTab = (problem: ReturnProblem): ReturnTab => (problem.code === 'reasonLength' ? 'invoice' : 'items');
+
+const SOURCE_STATE_COLOR = { active: 'green.600', cancelled: 'semanticNeutral.400', notLaunched: 'semanticNeutral.500' } as const;
+
 export default function ReturnFromDocumentPage() {
   const { invoiceId, nfeId } = useParams<{ invoiceId?: string; nfeId?: string }>();
   const location = useLocation();
@@ -103,11 +118,13 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   const R = languageGB.fiscalReturn;
   const nfeText = languageGB.nfeEmission;
   const E = nfeText.events;
+  const kit = languageGB.fiscalKit;
 
-  // ---- permissões (premissas PF8-1 e PF8-2) ----
+  // ---- permissões (premissa PF8-1; cancelar com `nfe_edit` desde 07/12/2026, como a NF-e) ----
   const canEmit = can('nfe_create');
   const canChangePartner = can('issue_edit');
-  const canCancel = can('issue_edit');
+  const canCancel = can('nfe_edit');
+  const [tab, setTab] = useState<ReturnTab>('items');
 
   // ---- dados ----
   const sourceQuery = useQuery({
@@ -223,6 +240,9 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   const checkAndEmit = () => {
     setAttempted(true);
     if (check.problems.length > 0) {
+      // Abre a primeira aba com erro (a ordem das abas: Itens, depois Dados da nota).
+      const pending = check.problems.filter((problem) => problem.code !== 'source');
+      setTab(pending.some((problem) => problemTab(problem) === 'items') || !pending.length ? 'items' : 'invoice');
       window.setTimeout(() => document.getElementById('return-check')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
       return;
     }
@@ -275,7 +295,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
     }
     setCancelling(true);
     try {
-      await cancelReturn(cancelTarget.uuid, cancelReason.trim(), author);
+      await cancelReturn(cancelTarget.uuid, cancelReason.trim(), author, canCancel);
       toaster.success({ title: R.toasts.cancelled });
       setCancelTarget(null);
       await refreshAll();
@@ -288,24 +308,21 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
 
   // ---- cabeçalho ----
   const title = source ? fill(R.title, { document: source.label }) : R.pageTitle;
-  const subtitle = source
-    ? fill(kind === 'entry' ? R.subtitleEntry : R.subtitleSale, {
-        partner: source.partner.name,
-        date: dateBr(source.issued_at),
-      })
-    : undefined;
   const sourcePath = returnSourcePath(kind, sourceUuid);
 
-  const footer = (
-    <Flex gap={3} wrap="wrap" justify="flex-end">
+  const headerActions = (
+    <>
       <Button title={R.actions.back} variant="secondary" type="button" onClick={() => navigate(sourcePath)} />
       {editable && <Button title={R.actions.check} type="button" onClick={checkAndEmit} disabled={transmitting} />}
-    </Flex>
+    </>
   );
 
   if (!data) {
     return (
-      <FormContainer title={R.pageTitle} footer={footer}>
+      <FormContainer
+        title={R.pageTitle}
+        headerActions={<Button title={R.actions.back} variant="secondary" type="button" onClick={() => navigate(sourcePath)} />}
+      >
         {sourceQuery.isError ? (
           <QueryErrorState error={sourceQuery.error} onRetry={() => sourceQuery.refetch()} isRetrying={sourceQuery.isFetching} />
         ) : (
@@ -638,48 +655,113 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
 
   const blockText = block ? R.blocks[block] : null;
 
-  return (
-    <FormContainer
-      title={title}
-      subtitle={subtitle}
-      headerActions={<Badge label={R.kinds[kind]} variant="info" />}
-      footer={footer}
-    >
-      <EnvironmentBanner environment={editable ? (data.issuer?.environment ?? null) : null} />
-      <Stack gap={2}>
-        {blockText && (
-          <BlockNotice
-            mt={0}
-            reason={blockText.reason}
-            nextStep={blockText.nextStep}
-            action={{ label: R.actions.openSource, to: sourcePath }}
-          />
-        )}
-        {sourceSection}
-        {operationSection}
-        {itemsSection}
-        {taxesSection}
-        {transportSection}
-        {editable && problemText && (
-          <Box id="return-check">
-            <BlockNotice
-              mt={0}
-              reason={problemText.reason}
-              nextStep={problemText.nextStep}
-              action={
-                visibleProblem?.code === 'noOperation' || visibleProblem?.code === 'operation'
-                  ? {
-                      label: R.fields.operation,
-                      onClick: () =>
-                        document.getElementById('return-field-operation')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
-                    }
-                  : undefined
+  // ---- ficha: abas (só as que têm conteúdo) e erros por aba ----
+  const shownProblems = editable
+    ? (attempted ? check.problems : check.problems.filter((problem) => LIVE_PROBLEMS.includes(problem.code))).filter(
+        (problem) => problem.code !== 'source'
+      )
+    : [];
+  const errorsOf = (value: ReturnTab) => shownProblems.filter((problem) => problemTab(problem) === value).length;
+  const tabs: RecordTab[] = [
+    { value: 'items', label: R.tabs.items, errorCount: errorsOf('items') },
+    ...(editable ? [{ value: 'invoice', label: R.tabs.invoice, errorCount: errorsOf('invoice') }] : []),
+    ...(data.returns.length > 0 ? [{ value: 'returns', label: R.tabs.returns }] : []),
+    { value: 'source', label: R.tabs.source },
+  ];
+  const activeTab = tabs.some((candidate) => candidate.value === tab) ? tab : 'items';
+  const lastReturn = [...data.returns].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+  const problemNotice = editable && problemText && visibleProblem && problemTab(visibleProblem) === activeTab && (
+    <Box id="return-check">
+      <BlockNotice
+        mt={0}
+        reason={problemText.reason}
+        nextStep={problemText.nextStep}
+        action={
+          visibleProblem.code === 'noOperation' || visibleProblem.code === 'operation'
+            ? {
+                label: R.fields.operation,
+                onClick: () =>
+                  document.getElementById('return-field-operation')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
               }
+            : undefined
+        }
+      />
+    </Box>
+  );
+
+  return (
+    <FormContainer title={R.pageTitle} fullBleed>
+      <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="return-record">
+        <Tabs.Root value={activeTab} onValueChange={(details: { value: string }) => setTab(details.value as ReturnTab)} variant="outline">
+          <RecordHeader
+            eyebrow={R.kinds[kind]}
+            title={title}
+            status={
+              source && (
+                <StatusTag size="sm" label={R.header.sourceStates[source.state]} color={SOURCE_STATE_COLOR[source.state]} />
+              )
+            }
+            items={[
+              { key: 'partner', label: partnerLabel, value: source?.partner.name ?? '—' },
+              { key: 'issuedAt', label: R.fields.issuedAt, value: dateBr(source?.issued_at) || '—' },
+              ...(editable ? [{ key: 'operation', label: R.fields.operation, value: selectedOperation?.name ?? '—' }] : []),
+              {
+                key: 'total',
+                label: editable ? R.header.returnTotal : R.fields.value,
+                value: (
+                  <Text css={{ fontVariantNumeric: 'tabular-nums' }}>{money(editable ? check.totals.total : source?.value)}</Text>
+                ),
+              },
+            ]}
+            aside={
+              lastReturn && (
+                <Stack gap={1}>
+                  <Text fontSize="xs" color="fg.muted">
+                    {R.header.lastReturn}
+                  </Text>
+                  <LastChange at={lastReturn.created_at} by={lastReturn.created_by} />
+                </Stack>
+              )
+            }
+            actions={headerActions}
+          >
+            <RecordTabList
+              tabs={tabs}
+              errorLabel={(count) => countLabel(count, kit.record.tabErrorsOne, kit.record.tabErrorsMany)}
             />
+          </RecordHeader>
+
+          <Box pt={4}>
+            <EnvironmentBanner environment={editable ? (data.issuer?.environment ?? null) : null} />
+            {blockText && (
+              <BlockNotice
+                mt={0}
+                reason={blockText.reason}
+                nextStep={blockText.nextStep}
+                action={{ label: R.actions.openSource, to: sourcePath }}
+              />
+            )}
           </Box>
-        )}
-        {returnsSection}
-      </Stack>
+          <Tabs.Content value="items">
+            <Stack gap={2}>
+              {operationSection}
+              {itemsSection}
+              {taxesSection}
+              {problemNotice}
+            </Stack>
+          </Tabs.Content>
+          {editable && (
+            <Tabs.Content value="invoice">
+              <Stack gap={2}>
+                {transportSection}
+                {problemNotice}
+              </Stack>
+            </Tabs.Content>
+          )}
+          {data.returns.length > 0 && <Tabs.Content value="returns">{returnsSection}</Tabs.Content>}
+          <Tabs.Content value="source">{sourceSection}</Tabs.Content>
+        </Tabs.Root>
+      </Box>
 
       <NfeEmitDialog
         isOpen={emitOpen}

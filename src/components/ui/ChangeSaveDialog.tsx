@@ -23,7 +23,7 @@ import { Textarea } from '@/components/Form/Textarea';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
-import { type ChangeArea, effectiveFromProblem, reasonRequired } from '@/utils/changeLogRules';
+import { type ChangeArea, effectiveFromProblem, reasonRequired, schedulesEffectiveDate } from '@/utils/changeLogRules';
 import { todayYmd } from '@/utils/fiscalCodeRules';
 
 import { BlockNotice } from './BlockNotice';
@@ -44,8 +44,9 @@ export interface ChangeSaveDialogProps {
   /** Aviso antes de gravar (ex.: a conta deixa de receber as atualizações do catálogo; ESP-32, regra 5). */
   warning?: string;
   /**
-   * Mostra "Vale a partir de" (padrão). `false` = vale agora, sem o campo (onda F10: perfis de acesso, que não têm
-   * vigência futura).
+   * Mostra "Vale a partir de". Padrão (07/12/2026): só nas áreas em que a data agenda de verdade
+   * (`schedulesEffectiveDate`: mensagem da nota, faixas e alçadas de compra); nas demais a gravação vale agora, sem
+   * o campo. A tela passa `true` quando a data é o início do registro (ex.: criar uma exceção fiscal).
    */
   effectiveDate?: boolean;
   /** Dica de "Vale a partir de" (padrão: a das notas). Onda F10: faixas e alçadas de compra. */
@@ -67,7 +68,7 @@ export function ChangeSaveDialog({
   impactLoading,
   notify,
   warning,
-  effectiveDate = true,
+  effectiveDate: effectiveDateProp,
   effectiveHint,
   impactFootnote,
   onConfirm,
@@ -75,6 +76,7 @@ export function ChangeSaveDialog({
   const { languageGB } = useLanguage();
   const kit = languageGB.fiscalKit;
   const today = todayYmd();
+  const effectiveDate = effectiveDateProp ?? schedulesEffectiveDate(area);
   const [effectiveFrom, setEffectiveFrom] = useState(today);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -95,14 +97,14 @@ export function ChangeSaveDialog({
   const required = reasonRequired(area);
 
   async function confirm() {
-    const dateProblem = effectiveFromProblem(effectiveFrom, today);
+    const dateProblem = effectiveDate ? effectiveFromProblem(effectiveFrom, today) : null;
     const missingReason = required && !reason.trim();
     setDateError(dateProblem ? kit.effectiveDate.errors[dateProblem] : undefined);
     setReasonError(missingReason ? kit.changeLog.errors.reason : undefined);
     if (dateProblem || missingReason) return;
     setBusy(true);
     try {
-      const problem = await onConfirm({ reason: reason.trim() || null, effective_from: effectiveFrom });
+      const problem = await onConfirm({ reason: reason.trim() || null, effective_from: effectiveDate ? effectiveFrom : today });
       if (!problem) return;
       // A recusa do servidor vai para o campo dela; o resto aparece no rodapé do diálogo.
       if (problem === kit.changeLog.errors.reason) setReasonError(problem);

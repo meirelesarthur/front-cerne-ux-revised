@@ -29,6 +29,10 @@ export interface ModuleProductRecord {
     stockUnit: string;
     lastChange: string;
     invoice: string;
+    /** Título do modal ao editar o produto sem sair da tela. */
+    editProduct: string;
+    /** O produto aberto para editar não está no cadastro de produtos. */
+    notFound: string;
   };
   actions: {
     edit: string;

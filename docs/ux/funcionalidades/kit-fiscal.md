@@ -1,6 +1,6 @@
 # Kit fiscal, catálogos, registro de alterações, glossário e usuários por perfil (onda F1)
 
-Atualizado em 04/12/2026 · Status: feito (peças do kit, portáveis) + protótipo (não portar: flag, mocks, serviços e
+Atualizado em 07/12/2026 · Status: feito (peças do kit, portáveis) + protótipo (não portar: flag, mocks, serviços e
 usuários de demonstração)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
@@ -32,24 +32,54 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   `VITE_FISCAL_PROTOTYPE !== 'false'`. Liga junto com Suprimentos e desliga sozinha. Tudo o que as ondas fiscais criam ou
   mudam nas telas fica atrás dela; sem ela, as telas ficam como antes da F1. Registrada no `CLAUDE.md` (não portar).
 
+**Decisões do dono de 07/12/2026 ("aplicar todas as melhorias avaliadas"; análise do protótipo fiscal, seções 2.1 e
+2.3)**
+
+- **Padrão de ficha:** toda ficha do fiscal usa `RecordHeader` + `RecordTabList` (cabeçalho com abas): código ou
+  linha de apoio, nome, situação, resumo em pares rótulo e valor (origem incluída), completude e última alteração à
+  direita, as ações e, embaixo, as abas com **contador de erros por aba**. Vale para Produto, Operação, Emissor,
+  Exceção fiscal, Mensagem da nota, NF-e, Nota de entrada, Devolução e Perfil de acesso. O cabeçalho **rola com a
+  página** (decisão do dono de 07/12/2026: fixo ficou ruim no produto; `sticky` existe na peça, desligado por padrão,
+  e nenhuma ficha o liga). Aba que não se aplica fica escondida; nenhuma aba visível fica vazia nos dados de
+  demonstração. Rótulos comuns em `fiscalKit.record` (código, situação, origem, completude, última alteração, "1
+  erro"/"N erros", voltar).
+- **C-03, frase padrão do impacto:** com algo afetado, o painel abre com a mesma frase em toda tela — "Afeta X notas
+  em digitação e Y cadastros; notas emitidas não mudam." — e as linhas da tela ficam embaixo, como detalhe. A linha de
+  chave `drafts` (ou `kind: 'draft'`) conta notas; as demais contam cadastros (`impactTotals`). Fora do fiscal
+  (`footnote` trocado ou `null`: faixas e alçadas de compra) o painel segue com o título e a linha final da tela.
+- **C-15 no `ChangeSaveDialog`, data só onde agenda:** "Vale a partir de" aparece por padrão só nas áreas em que a
+  data futura agenda de verdade — mensagem da nota, faixas e alçadas de compra (`schedulesEffectiveDate`). Nas demais
+  (Operação, Tipo de operação, emissor, produto, exceção na edição, categorias, centros, plano de contas, perfis) a
+  gravação vale na hora e o diálogo não oferece a data, para a pessoa não achar que agendou. A tela pode pedir a data
+  com `effectiveDate` quando ela é o início do registro (criar uma exceção fiscal).
+- **C-10, dois estados:** o que falta aparece como **"Falta para emitir · N"** (barra a nota; padrão; ex.: produto,
+  emissor) ou **"Recomendado · N"** (indicado, não barra; `level="recommended"`; ex.: Operação). `missingLabel` troca o
+  rótulo quando o que se barra não é a emissão (a nota de entrada diz "Falta para lançar · N").
+- **C-01, "Do grupo" é origem oficial:** entra na lista da ESP-01, regra 5, entre "Da Operação" e "Do produto"
+  (`VALUE_ORIGINS`), e passa a valer também na tributação (o campo que o produto não guarda vem do grupo). "Da
+  exceção" volta a ser usada na NF-e e na prévia da Operação, com o nome da exceção na dica.
+
 **Peças do kit (ESP-01, regras 1 a 6; portáveis, em `src/components/ui/`)**
 
 - Cada peça tem um único comportamento; de uma tela para outra muda só o conteúdo (regra 1). Nenhuma tela cria versão
   própria (aceite 2): quem precisar, usa estas.
-- **C-01 `ValueOrigin`:** nos valores fiscais, só as etiquetas "Padrão do pacote", "Da Operação", "Do produto", "Da
+- **C-01 `ValueOrigin`:** nos valores fiscais, só as etiquetas "Padrão do pacote", "Da Operação", "Do grupo" (oficial
+  desde 07/12/2026), "Do produto", "Da
   exceção", "Do documento" e "Alterado por você" (no rateio, também as da F2, abaixo); com UF quando o valor vem de regra por UF; quem e quando na dica (regra 5).
   Desde a F5, aceita o nome do registro que deu o valor (`name`; ex.: a exceção na etiqueta "Da exceção"), na dica,
   antes de quem e quando; a etiqueta continua curta. Desde 04/12/2026 há também "Do grupo" (o tipo de produto fiscal
-  que o produto segue do Grupo de produto, com o nome do grupo; premissa PG-1 em [produtos.md](produtos.md)). A peça
+  que o produto segue do Grupo de produto, com o nome do grupo; premissa PG-1 em [produtos.md](produtos.md)). ~~A peça
   continua com "Da exceção", mas desde 04/12/2026 a NF-e e a prévia da Operação não a usam: a exceção fiscal não muda a
-  nota até o especialista dizer onde ela entra (presunção 6, em [regras-fiscais.md](regras-fiscais.md)).
+  nota até o especialista dizer onde ela entra (presunção 6).~~ Substituída em 07/12/2026: a exceção vale na nota e a
+  etiqueta "Da exceção" aparece na NF-e e na prévia da Operação ([regras-fiscais.md](regras-fiscais.md)).
 - **C-02 `FiscalCodeSelect`:** busca por código ou descrição; mostra só o que vale para o contexto (direção e destino no
   CFOP, regime na situação tributária) e está em vigência; código sempre com descrição; nunca texto livre; código já
   gravado fora de vigência continua legível e o campo diz por que trocar (ESP-02, regras 2 a 4). Desde a F5, aceita os
   códigos de cenário que o Cerne não emite (`unavailableCodes`): continuam na lista com o selo (`unavailableLabel`) e,
   escolhidos, o campo mostra o erro (`unavailableError`); a tela explica e bloqueia pela C-16. Sem a prop, como antes.
-- **C-03 `ImpactPanel`:** o que a mudança afeta, com link para a lista, quem será avisado e "Notas já emitidas não
-  mudam."; sem nada afetado, uma linha só: "Sem documentos afetados" (Doc. 2, §7.6). Desde a F10, a linha final é
+- **C-03 `ImpactPanel`:** o que a mudança afeta, com link para a lista, quem será avisado e ~~a linha "Notas já emitidas
+  não mudam."~~ (substituída em 07/12/2026 pela frase padrão, que já diz isso; a linha continua só fora do fiscal);
+  sem nada afetado, uma linha só: "Sem documentos afetados" (Doc. 2, §7.6). Desde a F10, a linha final é
   trocável (`footnote`: outro texto, ou `null` para tirar), para telas fora do fiscal (faixas e alçadas de compra);
   sem a prop, como antes.
 - **C-04 `ChangeHistory`** (sobre o `EventTimeline`): por gravação, antes e depois de cada campo, autor, data e hora,
@@ -77,7 +107,8 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
 - **C-09 `EnvironmentBanner`** (onda F4, 03/12/2026): em homologação, a faixa "Homologação — notas sem validade
   fiscal" fica sempre visível no topo do conteúdo, fixa ao rolar, com a explicação na dica (C-07); em produção, não
   aparece (critério geral 9). Usada no emissor (F4) e na NF-e, da digitação aos eventos (F6).
-- **C-10 `CompletenessIndicator`:** "Pronto para nota" ou "Falta 1 informação" / "Faltam N informações", com o que falta
+- **C-10 `CompletenessIndicator`:** "Pronto para nota" ou ~~"Falta 1 informação" / "Faltam N informações"~~ (substituída
+  em 07/12/2026 por "Falta para emitir · N" × "Recomendado · N", acima), com o que falta
   na dica. Desde a F4, com `notApplicableLabel`, mostra o estado neutro (ex.: "Não sai com nota" no produto).
 - **C-11 `IntentSelect`** (onda F5, 03/12/2026): escolhe uma Operação (ou o modelo de onde ela nasce) pelo que a pessoa
   quer fazer: itens agrupados pela intenção ("Vender", "Comprar e receber", "Remessas e retornos"…), cada um com a
@@ -122,9 +153,10 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   outro), conta e "Custeio / Investimento" da categoria em leitura, centros ligados primeiro, origem por linha (C-01),
   total e diferença à vista, a mesma regra de fechamento em todas as telas (`utils/apportionmentRules.ts`); leitura para
   quem só consulta. Detalhe em [rateio-unico.md](rateio-unico.md).
-- **C-01 no rateio** (onda F2, premissa PF2-1): além das seis etiquetas fiscais, "Do Serviço", "Do fornecedor",
+- **C-01 no rateio** (onda F2, premissa PF2-1): além das etiquetas fiscais, "Do Serviço", "Do fornecedor",
   "Rateio padrão da categoria" e "Ajustado" (`APPORTIONMENT_VALUE_ORIGINS`), só nas linhas da C-18.
-- **Gravação de configuração `ChangeSaveDialog`** (onda F2): impacto (C-03), vigência (C-15) e motivo num diálogo só,
+- **Gravação de configuração `ChangeSaveDialog`** (onda F2): impacto (C-03), vigência (C-15; desde 07/12/2026 só nas
+  áreas que agendam, regra acima) e motivo num diálogo só,
   com o motivo obrigatório em parâmetro fiscal (`reasonRequired`) e a recusa do servidor no campo certo. Usado por
   categorias e centros (F2), pelo plano de contas (F3), pela classificação fiscal do produto e o emissor (F4) e pela
   Operação, a mensagem da nota e a exceção fiscal (F5). Desde a F3, mostra um aviso antes do impacto (`warning`, pela C-16; ex.: a conta do catálogo deixa de
@@ -328,6 +360,17 @@ perfis recusarem o mesmo que a tela). Telas que usam: [historico-de-alteracoes.m
 (também C-04, `SidePanel` e `ToggleRow`), [perfis-de-acesso.md](perfis-de-acesso.md) (também C-04 e `SummaryPanel`)
 e [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (também C-04, C-15 e C-16).
 
+**Melhorias de 07/12/2026 (portáveis):** `fiscalKit.ts` (`impactTotals`, `CompletenessLevel`, "Do grupo" em
+`FiscalValueOrigin` e `VALUE_ORIGINS`); `ImpactPanel.tsx` (frase padrão; `kind` na linha); `ChangeSaveDialog.tsx`
+(`effectiveDate` pelo padrão da área); `CompletenessIndicator.tsx` (`level`, `missingLabel`); `ValueOrigin.tsx` (só o
+comentário); `RecordHeader.tsx` (`sticky` desligado por padrão) e `RecordTabList.tsx` usados por todas as fichas;
+`src/utils/changeLogRules.ts` (`SCHEDULING_AREAS`, `schedulesEffectiveDate`). Textos `fiscalKit.impact.standard`,
+`draftsOne`/`draftsMany`, `recordsOne`/`recordsMany`, `fiscalKit.completeness.blocking`/`recommended`/
+`recommendedList` e `fiscalKit.record.*` (3 idiomas + tipo). Testes: `fiscalKit.test.ts`, `fiscalKitPieces.test.tsx`
+(frase padrão, dois estados da C-10) e `src/utils/fiscalDecisions0712.test.ts` (novo). Apoio das fichas do protótipo
+(não portar): `src/pages/Fiscal/prototype/recordSheet.tsx` (última alteração pelo registro de alterações, indicador
+do cabeçalho e texto do contador).
+
 **Telas** (detalhe em cada doc): Tipos de operação (exportar, glossário, ficha), Operações (glossário, modo leitura),
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
@@ -414,8 +457,18 @@ flag desligada foi conferida só pelo código (o servidor de revisão roda com e
   (ESP-04, regra 10).
 - [ ] **Produto (UT-05, F10):** mapa tarefa → permissões dos perfis-modelo (os de demonstração são provisórios, PF1-2).
 - [ ] **Especialista fiscal:** conferir os CEST e as descrições resumidas; a lista inicial de tipos de produto aceitos.
+- [x] **Front (07/12/2026):** padrão de ficha em todas as fichas fiscais; frase padrão do impacto; data só onde
+  agenda; completude em dois estados; "Do grupo" oficial.
+- [ ] **Front (navegador):** conferir, em uma ficha de cada tipo, o cabeçalho com abas, o contador de erros e o
+  diálogo de gravação (com e sem "Vale a partir de"); conferir Categorias, Centros de custo e Plano de contas, que
+  também deixaram de mostrar a data (PF1-11).
+- [ ] **Produto:** atualizar a ESP-01 "No protótipo" (o kit já tem `RecordHeader`, `RecordTabList` e `FieldNote`; o
+  padrão de ficha e "Do grupo" viram regra) e a ESP-03, aceite 3 (produto não aceito aparece desabilitado com o
+  motivo, não "some da busca").
 
-**Pendências de decisão:** as premissas PF1-1 a PF1-10 acima (revisáveis); PF3-7 (a importação na lista fechada da C-05
+**Pendências de decisão:** PF1-11 (07/12/2026, dono): a data some também de Categorias, Centros de custo e Plano de
+contas, porque só mensagem da nota, faixas e alçadas agendam de verdade; se alguma dessas três passar a agendar,
+entra em `SCHEDULING_AREAS`. As premissas PF1-1 a PF1-10 acima (revisáveis); PF3-7 (a importação na lista fechada da C-05
 reforçada, em [plano-de-contas.md](plano-de-contas.md)); PF6-11 (rótulos que sobram, em
 [nfe-emissao.md](nfe-emissao.md)); D-14 (lugar do glossário numa central de configurações).
 
@@ -437,3 +490,4 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); PF6-11 (rótulos que s
 | 04/12/2026 | (commit do tipo pelo grupo) | `ValueOrigin` (C-01) com a origem nova `group` ("Do grupo"; `RegistrationValueOrigin` em `fiscalKit.ts`) e `fiscalKit.valueOrigin.group` nos 3 idiomas e no tipo; premissa PG-1 em [produtos.md](produtos.md) |
 | 04/12/2026 | (commit das presunções) | Presunção 22: o "Exportar" dos Tipos de operação saiu e a premissa PF1-1 foi decidida; o glossário diz que quem define a revenda é a Operação (o tipo de produto "Mercadoria para revenda" saiu, presunção 5) |
 | 04/12/2026 | (commit das presunções) | Peça nova `FieldNote` (`src/components/ui/FieldNote.tsx`, portável): o texto discreto de um campo vai embaixo dele, com a explicação na dica, e pode ocupar o lugar de um campo sem controle; usada no destino do item da nota de entrada (presunção 20, alinhamento pedido pelo dono). C-12 (`ItemConference`) mantém as três ações, mas a nota de entrada não oferece mais "Recusar o item" (presunções 9 e 10) |
+| 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: padrão de ficha (`RecordHeader` + `RecordTabList`, cabeçalho que rola com a página) em todas as fichas fiscais; C-03 com a frase padrão (`impactTotals`); `ChangeSaveDialog` com "Vale a partir de" só nas áreas que agendam (`schedulesEffectiveDate`); C-10 com dois estados (`level`) e `missingLabel`; "Do grupo" oficial na C-01 e "Da exceção" de volta na nota; premissa PF1-11 |

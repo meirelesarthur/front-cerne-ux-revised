@@ -3,13 +3,14 @@
 // PROTÓTIPO FISCAL (onda F9, 03/12/2026; não portar enquanto a API não existir) — passo 1 do assistente de
 // implantação fiscal (ESP-14, regras 2 e 3; T-02): quem emite, "Vai emitir nota fiscal pelo Cerne?" (com "Não vou
 // emitir nota agora", que encerra a implantação deste emissor), nome, CPF ou CNPJ com dígito, regime, UF, município e
-// inscrição estadual. Contratante sem emissor já começa com os dados do titular. A conferência é a regra pura
+// inscrição estadual e, desde 07/12/2026 (decisão do dono), a fazenda daquela inscrição. Contratante sem emissor já começa com os dados do titular. A conferência é a regra pura
 // `setupIssuerErrors` (a mesma do simulador).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
 
 import { Grid, Stack } from '@chakra-ui/react';
+import { useQuery } from '@tanstack/react-query';
 
 import { Field } from '@/components/Form/Field';
 import { Input } from '@/components/Form/Input';
@@ -34,6 +35,7 @@ import {
   type SetupIssuerPayload,
 } from '@/pages/Fiscal/prototype/fiscalSetupService';
 import { setupIssuerTexts } from '@/pages/Fiscal/prototype/fiscalSetupTexts';
+import { getIssuerOptions, issuerQueryKey } from '@/pages/Fiscal/prototype/issuerService';
 
 import { apiRefusal, type SetupStepProps } from './setupShared';
 
@@ -59,6 +61,7 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
         regime: issuer.regime,
         uf: issuer.uf,
         city: issuer.city ?? '',
+        farm_uuid: issuer.farm_uuids[0] ?? null,
         state_registration: issuer.state_registrations[0] ?? '',
       };
     }
@@ -71,6 +74,7 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
       regime: null,
       uf: holder?.uf ?? null,
       city: holder?.city ?? '',
+      farm_uuid: null,
       state_registration: '',
     };
   });
@@ -85,7 +89,16 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
     });
   };
 
-  const regimeOptions: Option[] = (['normal', 'simples'] as SetupRegime[]).map((r) => ({
+  // As fazendas do cliente (as mesmas da ficha do emissor).
+  const optionsQuery = useQuery({
+    queryKey: [issuerQueryKey.options],
+    queryFn: getIssuerOptions,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+  const farmOptions: Option[] = (optionsQuery.data?.farms ?? []).map((farm) => ({ value: farm.uuid, label: farm.name }));
+
+  const regimeOptions: Option[] =(['normal', 'simples'] as SetupRegime[]).map((r) => ({
     value: r,
     label: languageGB.fiscalIssuers.regime[r],
   }));
@@ -206,6 +219,22 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
           value={draft.city}
           onChange={(e) => change({ city: e.target.value })}
         />
+        {/* 07/12/2026 (decisão do dono): a fazenda junto da inscrição — no produtor a IE é da propriedade. */}
+        {issues && (
+          <Select
+            name="farm_uuid"
+            label={T.farm}
+            tooltip={T.farmHint}
+            placeholder={T.selectPlaceholder}
+            options={farmOptions}
+            loading={optionsQuery.isLoading}
+            value={farmOptions.find((o) => o.value === draft.farm_uuid) ?? null}
+            onChange={(option) => change({ farm_uuid: (option as Option | null)?.value ?? null })}
+            error={errors.farm_uuid}
+            noClearable
+            isRequired
+          />
+        )}
         {issues && (
           <MaskedInput
             kind="digits"

@@ -79,6 +79,19 @@ describe('modelos e perfis da empresa (T-19; regra 1)', () => {
     expect(list.find((p) => p.uuid === roles.standardProfileUuid('gerente'))?.users_count).toBe(2);
   });
 
+  it('"Alterar tributação na nota" (`nfe_tax_edit`) está no catálogo e, dos modelos, só no Responsável fiscal e no Administrador (07/12/2026)', () => {
+    const catalog = (call('get', `${BASE}/catalog`).body as { catalog: string[] }).catalog;
+    expect(catalog).toContain('nfe_tax_edit');
+    const has = (uuid: string) => !!profileOf(uuid)?.permissions.includes('nfe_tax_edit');
+    expect(has(roles.standardProfileUuid('responsavel_fiscal'))).toBe(true);
+    expect(has(roles.standardProfileUuid('administrador'))).toBe(true);
+    expect(has(roles.standardProfileUuid('faturista'))).toBe(false);
+    expect(has(roles.standardProfileUuid('contador'))).toBe(false);
+    // Os perfis da empresa copiados do Faturista e do Comprador também não têm.
+    expect(has('profile-faturista-bv')).toBe(false);
+    expect(has('profile-comprador-senior')).toBe(false);
+  });
+
   it('o modelo Padrão Cerne não é alterado: a recusa pede uma cópia', () => {
     const uuid = roles.standardProfileUuid('faturista');
     const refused = call('put', `${BASE}/${uuid}`, {

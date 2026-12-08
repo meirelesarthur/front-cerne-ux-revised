@@ -90,6 +90,10 @@ export const PROFILE_TASKS: readonly ProfileTask[] = [
     ['nfe', 'nfse', 'cte', 'mdfe', 'invoices', 'invoicedocument'],
     [...WRITE, 'launch', 'manifest']
   ),
+  // Alterar a tributação de um item na nota (07/12/2026, decisão do dono; substitui a premissa PF6-2, que pedia
+  // `natop_edit`): permissão própria `nfe_tax_edit` (recurso `nfe_tax`), fora de "Emitir…" e de "Alterar Operações…".
+  // Dos modelos Padrão Cerne, só o Responsável fiscal tem (o Administrador tem tudo).
+  task('fiscal.tax_adjust', 'operate', ['nfe_tax'], ['edit']),
   task('fiscal.receive', 'operate', ['dfe', 'dfe_fiscal'], [...WRITE, 'launch', 'manifest']),
   task(
     'fiscal.configure',
@@ -440,6 +444,7 @@ export const PROFILE_TEMPLATES: Record<ProfileTemplateKey, readonly string[]> = 
   responsavel_fiscal: [
     ...VIEW_ALL,
     'fiscal.issue',
+    'fiscal.tax_adjust',
     'fiscal.receive',
     'fiscal.configure',
     'registers.configure',

@@ -3,7 +3,7 @@
 import type { ModuleTaxExceptions } from '@/@types/language/module-tax-exceptions';
 
 export const languageTaxExceptions: ModuleTaxExceptions = {
-  pageTitle: 'Tax Rules',
+  pageTitle: 'Tax exceptions',
   list: {
     pageSubtitle: 'Tax exceptions by product, Operation and state.',
     newException: 'New exception',
@@ -19,6 +19,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
   status: { active: 'Active', scheduled: 'Scheduled', ended: 'Ended', inactive: 'Inactive' },
   summary: {
     allProducts: 'All products',
+    allProductGroups: 'All groups',
     allProductTypes: 'All types',
     allOperations: 'All Operations',
     allUfs: 'All states',
@@ -49,6 +50,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
       status: 'Status',
       enabled: 'Exception active',
       products: 'Products',
+      productGroups: 'Product groups',
       productTypes: 'Product types',
       operations: 'Operations',
       ufs: 'Issuing states',
@@ -66,8 +68,9 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
     hints: {
       general: 'The name appears on the invoice next to the value that came from the exception.',
       scope:
-        'Products and types add up: the chosen product and every product of the chosen types are included. An empty field applies to all.',
-      products: 'Empty, together with types, applies to all products.',
+        'Products, groups and types add up: the chosen product and every product of the chosen groups and types are included. An empty field applies to all.',
+      products: 'Empty, together with groups and types, applies to all products.',
+      productGroups: 'Every product of the group is included, even those registered later.',
       productTypes: 'Every product of the type is included, even those registered later.',
       operations: 'Empty applies to all Operations, even those created later.',
       ufs: 'State of the invoice issuer. Empty applies to all.',
@@ -98,7 +101,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
     },
   },
   conflict: {
-    reason: 'Another active exception already applies to the same product, Operation and state in this period.',
+    reason: 'Another active exception already sets the same tax field for the same product, Operation and state in this period.',
     nextStep: 'Change the scope or the validity of this exception, or end the other one before saving.',
     open: 'Open {name}',
   },
@@ -141,6 +144,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
     name: 'Name',
     description: 'Description',
     products: 'Products',
+    product_groups: 'Product groups',
     product_types: 'Product types',
     operations: 'Operations',
     ufs: 'Issuing states',

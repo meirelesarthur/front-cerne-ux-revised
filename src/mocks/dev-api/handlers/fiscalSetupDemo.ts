@@ -461,6 +461,8 @@ export const fiscalSetupDemoRoutes: MockRoute[] = [
           issues_invoice: issuesInvoice,
           regime: regimeOf(raw.regime),
           uf: text(raw.uf) || null,
+          // 07/12/2026: a tela manda a fazenda (`null` = não escolheu); chamada antiga, sem a chave, não é recusada.
+          ...('farm_uuid' in raw ? { farm_uuid: text(raw.farm_uuid) || null } : {}),
           state_registration: text(raw.state_registration),
         };
         const message = firstSetupIssuerMessage(input, ISSUER_TEXTS);
@@ -481,6 +483,7 @@ export const fiscalSetupDemoRoutes: MockRoute[] = [
           regime: input.regime,
           uf: input.uf,
           city: text(raw.city) || null,
+          farm_uuid: input.farm_uuid ?? null,
           state_registration: input.state_registration,
         });
         if (issuesInvoice === false)

@@ -47,6 +47,14 @@ export interface ModuleFiscalKit {
   /** C-03: painel de impacto. */
   impact: {
     title: string;
+    /** Frase padrão (07/12/2026): "{drafts}" e "{records}", já no plural certo. */
+    standard: string;
+    draftsOne: string;
+    /** "{count}". */
+    draftsMany: string;
+    recordsOne: string;
+    /** "{count}". */
+    recordsMany: string;
     none: string;
     issuedUnchanged: string;
     /** "{names}". */
@@ -78,6 +86,24 @@ export interface ModuleFiscalKit {
     missingMany: string;
     /** Dica: "Falta: {items}". */
     missingList: string;
+    /** Barra a nota (07/12/2026): "Falta para emitir · {count}". */
+    blocking: string;
+    /** Não barra: "Recomendado · {count}". */
+    recommended: string;
+    /** Dica do recomendado: "{items}". */
+    recommendedList: string;
+  };
+  /** Cabeçalho e abas de ficha (`RecordHeader` + `RecordTabList`; 07/12/2026): rótulos iguais em toda ficha. */
+  record: {
+    code: string;
+    status: string;
+    origin: string;
+    completeness: string;
+    lastChange: string;
+    tabErrorsOne: string;
+    /** "{count}". */
+    tabErrorsMany: string;
+    back: string;
   };
   /** C-09: faixa de ambiente (onda F4, 03/12/2026): sempre visível em homologação. */
   environment: {

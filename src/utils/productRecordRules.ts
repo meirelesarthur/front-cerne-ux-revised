@@ -402,6 +402,40 @@ export function productRecordProblems(data: ProductRecordData, context: ProductR
   return problems;
 }
 
+/** As marcações de rastreio que a entrada pede (lote, validade, fabricação e, para semente, germinação e pureza). */
+export type ProductTracking = Pick<
+  ProductStock,
+  'requires_lot' | 'requires_expiry' | 'requires_manufacture_date' | 'requires_germination' | 'requires_purity'
+>;
+
+const NO_TRACKING: ProductTracking = {
+  requires_lot: false,
+  requires_expiry: false,
+  requires_manufacture_date: false,
+  requires_germination: false,
+  requires_purity: false,
+};
+
+/**
+ * O rastreio que vale na entrada pelo tipo de produto fiscal que vale (o do grupo ou a exceção do produto). Decisão do
+ * dono de 07/12/2026 (PR-13): lote, validade e fabricação não se aplicam a imobilizado (o bem é controlado como
+ * patrimônio); a nota de entrada e o simulador ignoram as marcações gravadas, sem apagá-las (voltam a valer se o tipo
+ * mudar).
+ */
+export function effectiveTracking(
+  stock: ProductTracking,
+  productType: FiscalProductType | null | undefined
+): ProductTracking {
+  if (productType === 'imobilizado') return { ...NO_TRACKING };
+  return {
+    requires_lot: stock.requires_lot,
+    requires_expiry: stock.requires_expiry,
+    requires_manufacture_date: stock.requires_manufacture_date,
+    requires_germination: stock.requires_germination,
+    requires_purity: stock.requires_purity,
+  };
+}
+
 /**
  * O que a categoria tira da ficha ao gravar: sem tipo agronômico, os dados agronômicos não se aplicam; germinação e
  * pureza só valem para semente.

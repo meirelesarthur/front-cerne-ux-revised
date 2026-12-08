@@ -244,7 +244,8 @@ describe('detalhe e gravação (T-06)', () => {
 
   it('impacto: notas em digitação, exceções ativas ou agendadas e mensagens ligadas', () => {
     const impact = call('get', `${BASE}/${op(17)}/impact`).body as OperationImpact;
-    expect(impact).toEqual({ drafts: 2, exceptions: 2, messages: 2, draft_link: '/fiscal/nfe-emitidas' });
+    // 3 exceções: a ativa da soja, a agendada do NPK e a agendada do grupo Insumos agrícolas (07/12/2026).
+    expect(impact).toEqual({ drafts: 2, exceptions: 3, messages: 2, draft_link: '/fiscal/nfe-emitidas' });
     const none = call('get', `${BASE}/${op(20)}/impact`).body as OperationImpact;
     expect(none.drafts).toBe(0);
     expect(none.draft_link).toBeNull();
@@ -381,13 +382,14 @@ describe('prévia de um item', () => {
     expect(p.product_not_accepted).toBe(false);
   });
 
-  it('a exceção de soja em TO não muda o item: vale a regra da Operação (presunção 6, 04/12/2026); o CFOP segue o destino', () => {
+  it('a exceção de soja em TO vence a regra da Operação no campo que ela define (decisão de 07/12/2026); o CFOP segue o destino', () => {
     const p = preview(op(17), TO_ISSUER, SOJA, 'GO');
     expect(p.scope).toBe('fora');
     expect(p.cfop).toBe('6101');
-    expect(taxOf(p, 'icms_cst')).toMatchObject({ origin: 'operation', uf: 'TO' });
-    expect(taxOf(p, 'icms_cst')?.value).not.toBe('51');
-    expect(p.taxes.every((tax) => tax.origin === 'operation' || tax.origin === 'product')).toBe(true);
+    // CST do ICMS: da exceção "Diferimento do ICMS — soja em grão (TO)", com o nome dela para a etiqueta.
+    expect(taxOf(p, 'icms_cst')).toMatchObject({ origin: 'exception', value: '51' });
+    expect(taxOf(p, 'icms_cst')?.exception?.name).toContain('soja em grão');
+    // Os campos que a exceção não define seguem a regra da Operação para a UF.
     expect(taxOf(p, 'icms_rate')).toMatchObject({ origin: 'operation', uf: 'TO', value: 7 });
     expect(p.messages.length).toBeGreaterThan(0);
     expect(p.message_length).toBeGreaterThan(0);

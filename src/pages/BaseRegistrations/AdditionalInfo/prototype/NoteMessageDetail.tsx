@@ -11,6 +11,11 @@
 //   - salvar passa pelo `ChangeSaveDialog`: impacto (C-03: Operações ligadas e notas em digitação), vigência (C-15)
 //     e motivo obrigatório (ESP-04, regras 2 a 5); texto novo com data futura fica agendado;
 //   - aba "Histórico" (C-04) com antes, depois, autor, vigência e motivo.
+//   - 07/12/2026 (decisões do dono): ficha no padrão do kit — cabeçalho com abas (`RecordHeader` + `RecordTabList`):
+//     título, situação, onde vale, origem (modelo Padrão Cerne × criada em branco), texto agendado e última
+//     alteração, com as ações; abas Dados · Operações ligadas · Pré-visualização · Histórico, com contador de erros
+//     (a aba Operações ligadas some na leitura quando não há Operação ligada). A criação aceita "Em branco" além dos
+//     modelos (`BLANK_TEMPLATE`). A vigência futura continua agendando de verdade o texto novo.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
@@ -28,6 +33,8 @@ import { Badge } from '@/components/ui/Badge';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
 import type { ImpactItem } from '@/components/ui/ImpactPanel';
+import { RecordHeader } from '@/components/ui/RecordHeader';
+import { type RecordTab, RecordTabList } from '@/components/ui/RecordTabList';
 import { SimpleTable } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
@@ -54,13 +61,14 @@ import {
   saveNoteMessage,
 } from '@/pages/Fiscal/prototype/noteMessageService';
 import { RecordHistory } from '@/pages/Fiscal/prototype/RecordHistory';
+import { RecordLastChange, useTabErrorLabel } from '@/pages/Fiscal/prototype/recordSheet';
 
 import { NoteMessageEditFields } from './NoteMessageEditFields';
-import { hasNoteMessageFormErrors, type NoteMessageFormErrors, noteMessageFormErrors } from './noteMessageFormCheck';
+import { BLANK_TEMPLATE, hasNoteMessageFormErrors, type NoteMessageFormErrors, noteMessageFormErrors } from './noteMessageFormCheck';
 import { NoteMessagePreviewPanel } from './NoteMessagePreviewPanel';
 import { appliesToLabel, scopeLabel, VariableText, ymdToBr } from './noteMessageView';
 
-type Tab = 'data' | 'history';
+type Tab = 'data' | 'operations' | 'preview' | 'history';
 
 const EMPTY: NoteMessageEditable = {
   title: '',
@@ -103,6 +111,8 @@ export default function NoteMessageDetail() {
   const S = text.detail.sections;
   const F = text.detail.fields;
   const H = text.detail.hints;
+  const kit = languageGB.fiscalKit;
+  const tabErrorLabel = useTabErrorLabel();
 
   const canEdit = can('additional-info_edit');
   const canCreate = can('additional-info_create');
@@ -141,6 +151,9 @@ export default function NoteMessageDetail() {
     isNew ? { ...EMPTY, operation_uuids: searchParams.get('operacao') ? [searchParams.get('operacao') as string] : [] } : null
   );
   const [template, setTemplate] = useState<NoteMessageTemplate | null>(null);
+  /** "Em branco" escolhido no lugar de um modelo (07/12/2026). */
+  const [blank, setBlank] = useState(false);
+  const templateChoice = blank ? BLANK_TEMPLATE : (template?.uuid ?? null);
   const [errors, setErrors] = useState<NoteMessageFormErrors>({});
   const [saveOpen, setSaveOpen] = useState(false);
 
@@ -155,8 +168,17 @@ export default function NoteMessageDetail() {
     if (hasNoteMessageFormErrors(errors)) setErrors({});
   };
 
-  function chooseTemplate(next: NoteMessageTemplate | null) {
+  function chooseTemplate(next: NoteMessageTemplate | null, isBlank = false) {
     setTemplate(next);
+    setBlank(isBlank);
+    if (isBlank && draft) {
+      // Em branco: sai o texto-base e o título que vieram do modelo; o que a pessoa já escreveu fica.
+      patch({
+        title: draft.title === template?.title ? '' : draft.title,
+        text: draft.text === template?.text ? '' : draft.text,
+      });
+      return;
+    }
     if (!next || !draft) return;
     const keepTitle = draft.title.trim() && draft.title !== template?.title;
     patch({ title: keepTitle ? draft.title : next.title, text: next.text, destination: next.destination });
@@ -170,9 +192,10 @@ export default function NoteMessageDetail() {
 
   function startSave() {
     if (!draft) return;
-    const found = noteMessageFormErrors(draft, { otherTitles, issuerUf, creating: isNew ? { template_uuid: template?.uuid ?? null } : undefined }, text.errors);
+    const found = noteMessageFormErrors(draft, { otherTitles, issuerUf, creating: isNew ? { template_uuid: templateChoice } : undefined }, text.errors);
     if (hasNoteMessageFormErrors(found)) {
       setErrors(found);
+      setTab('data');
       toaster.error({ title: isNew ? text.save.createTitle : text.save.title, description: text.errors.fixBefore });
       return;
     }
@@ -195,7 +218,7 @@ export default function NoteMessageDetail() {
     if (!draft) return null;
     try {
       if (isNew) {
-        const created = await createNoteMessage({ template_uuid: template?.uuid ?? '', message: draft, reason: input.reason, effective_from: input.effective_from });
+        const created = await createNoteMessage({ template_uuid: templateChoice ?? '', message: draft, reason: input.reason, effective_from: input.effective_from });
         await refresh();
         toaster.success({ title: text.save.createdToast });
         setSaveOpen(false);
@@ -312,52 +335,107 @@ export default function NoteMessageDetail() {
           ]}
         />
       </FormSection>
-
-      <FormSection title={S.operations} hint={H.operations}>
-        {operationRows.length ? (
-          <SimpleTable
-            ariaLabel={S.operations}
-            columns={[
-              { key: 'operation', header: text.detail.operationsTable.operation },
-              { key: 'direction', header: text.detail.operationsTable.direction },
-              { key: 'status', header: text.detail.operationsTable.status },
-            ]}
-            rows={operationRows}
-          />
-        ) : (
-          <Text fontSize="md" color="fg.muted">
-            {text.detail.noOperations}
-          </Text>
-        )}
-      </FormSection>
-
-      <NoteMessagePreviewPanel message={editableOf(detail)} messageUuid={detail.uuid} options={options} />
     </Stack>
   );
 
-  const editView = draft && (
-    <Stack gap={6}>
+  const operationsView = (
+    <FormSection title={S.operations} hint={H.operations}>
+      <SimpleTable
+        ariaLabel={S.operations}
+        columns={[
+          { key: 'operation', header: text.detail.operationsTable.operation },
+          { key: 'direction', header: text.detail.operationsTable.direction },
+          { key: 'status', header: text.detail.operationsTable.status },
+        ]}
+        rows={operationRows}
+      />
+    </FormSection>
+  );
+
+  const editView = (part: 'data' | 'operations') =>
+    draft && (
       <NoteMessageEditFields
+        part={part}
         draft={draft}
         onChange={patch}
         errors={errors}
         options={options}
-        creating={isNew ? { templates: templatesQuery.data ?? [], templateUuid: template?.uuid ?? null, onTemplate: chooseTemplate } : undefined}
+        creating={isNew ? { templates: templatesQuery.data ?? [], templateUuid: templateChoice, onTemplate: chooseTemplate } : undefined}
       />
-      <NoteMessagePreviewPanel message={draft} messageUuid={detail?.uuid ?? null} options={options} />
-    </Stack>
-  );
+    );
 
-  const headerActions = detail && (
-    <Flex align="center" gap={3}>
-      {detail.scheduled && <Badge label={text.list.scheduledBadge.replace('{date}', ymdToBr(detail.scheduled.effective_from))} variant="info" />}
-      <StatusTag
-        size="sm"
-        label={detail.is_enabled ? text.status.active : text.status.inactive}
-        color={detail.is_enabled ? 'green.600' : 'semanticNeutral.400'}
-      />
-      {mode === 'view' && canEdit && <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />}
-    </Flex>
+  // ---- cabeçalho com abas (padrão de ficha do kit, 07/12/2026) ----
+  // Na leitura, o cabeçalho mostra o gravado; na edição e na criação, o rascunho.
+  const shown = (editing ? draft : detail) ?? draft ?? null;
+  // Na leitura, a aba das Operações ligadas só aparece quando há Operação ligada (nenhuma aba vazia).
+  const showOperations = editing || operationRows.length > 0;
+  const tabs: RecordTab[] = [
+    { value: 'data', label: text.detail.tabs.data, errorCount: editing ? Object.values(errors).filter(Boolean).length : 0 },
+    ...(showOperations ? [{ value: 'operations', label: S.operations }] : []),
+    { value: 'preview', label: S.preview },
+    ...(detail ? [{ value: 'history', label: text.detail.tabs.history }] : []),
+  ];
+  const activeTab: Tab = tabs.some((t) => t.value === tab) ? tab : 'data';
+  const header = (
+    <RecordHeader
+      title={shown?.title.trim() || text.detail.newTitle}
+      status={
+        detail && (
+          <StatusTag
+            size="sm"
+            label={detail.is_enabled ? text.status.active : text.status.inactive}
+            color={detail.is_enabled ? 'green.600' : 'semanticNeutral.400'}
+          />
+        )
+      }
+      items={[
+        { key: 'where', label: S.where, value: shown ? appliesToLabel(text, shown.uf, shown.destination) : text.detail.none },
+        {
+          key: 'origin',
+          label: kit.record.origin,
+          value: detail ? (
+            detail.template ? (
+              <Flex align="center" gap={2} wrap="wrap">
+                <Text>{detail.template.name}</Text>
+                <Badge label={text.detail.standard} variant="info" />
+              </Flex>
+            ) : (
+              text.templates.blank
+            )
+          ) : blank ? (
+            text.templates.blank
+          ) : (
+            (template?.title ?? text.detail.none)
+          ),
+        },
+        { key: 'operations', label: S.operations, value: countLabel(shown?.operation_uuids.length ?? 0, text.save.operationsOne, text.save.operationsMany) },
+        ...(detail?.scheduled
+          ? [
+              {
+                key: 'scheduled',
+                label: F.scheduledText,
+                value: <Badge label={text.list.scheduledBadge.replace('{date}', ymdToBr(detail.scheduled.effective_from))} variant="info" />,
+              },
+            ]
+          : []),
+      ]}
+      aside={detail ? <RecordLastChange area="note_message" recordUuid={detail.uuid} /> : undefined}
+      actions={
+        editing ? (
+          <>
+            <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} />
+            <Button title={isNew ? text.actions.create : text.actions.save} type="button" onClick={startSave} />
+          </>
+        ) : (
+          <>
+            <Button title={text.actions.back} variant="secondary" type="button" onClick={() => navigate(NOTE_MESSAGES_ROUTE)} />
+            {detail && canEdit && <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />}
+          </>
+        )
+      }
+    >
+      <RecordTabList tabs={tabs} errorLabel={tabErrorLabel} />
+    </RecordHeader>
   );
 
   // Criação sem permissão (o link direto para /novo): o motivo e o caminho certo (C-16).
@@ -373,48 +451,45 @@ export default function NoteMessageDetail() {
   }
 
   return (
-    <FormContainer
-      title={isNew ? text.detail.newTitle : (detail?.title ?? text.pageTitle)}
-      subtitle={detail ? appliesToLabel(text, detail.uf, detail.destination) : undefined}
-      headerActions={headerActions}
-      footer={
-        editing ? (
-          <Flex gap={3}>
-            <Button title={text.actions.cancel} variant="secondary" type="button" onClick={cancel} />
-            <Button title={isNew ? text.actions.create : text.actions.save} type="button" onClick={startSave} />
+    <FormContainer title={text.pageTitle} fullBleed>
+      <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="note-message-record">
+        {!isNew && detailQuery.isLoading && (
+          <Flex justify="center" py={16}>
+            <Spinner />
           </Flex>
-        ) : (
-          <Button title={text.actions.back} variant="secondary" type="button" onClick={() => navigate(NOTE_MESSAGES_ROUTE)} />
-        )
-      }
-    >
-      {!isNew && detailQuery.isLoading && (
-        <Flex justify="center" py={16}>
-          <Spinner />
-        </Flex>
-      )}
-      {!isNew && detailQuery.isError && (
-        <QueryErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />
-      )}
+        )}
+        {!isNew && detailQuery.isError && (
+          <Box pt={4}>
+            <QueryErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />
+          </Box>
+        )}
 
-      {isNew && editView}
-
-      {detail && (
-        <Tabs.Root value={tab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
-          <Tabs.List>
-            <Tabs.Trigger value="data">{text.detail.tabs.data}</Tabs.Trigger>
-            <Tabs.Trigger value="history">{text.detail.tabs.history}</Tabs.Trigger>
-          </Tabs.List>
-          <Tabs.Content value="data">
-            <Box pt={4}>{editing ? editView : dataView}</Box>
-          </Tabs.Content>
-          <Tabs.Content value="history">
-            <Box pt={4}>
-              <RecordHistory area="note_message" recordUuid={detail.uuid} fieldLabels={text.historyFields as unknown as Record<string, string>} />
-            </Box>
-          </Tabs.Content>
-        </Tabs.Root>
-      )}
+        {(isNew || detail) && draft && (
+          <Tabs.Root value={activeTab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
+            {header}
+            <Tabs.Content value="data">
+              <Box pt={4}>{editing ? editView('data') : dataView}</Box>
+            </Tabs.Content>
+            {showOperations && (
+              <Tabs.Content value="operations">
+                <Box pt={4}>{editing ? editView('operations') : operationsView}</Box>
+              </Tabs.Content>
+            )}
+            <Tabs.Content value="preview">
+              <Box pt={4}>
+                <NoteMessagePreviewPanel message={editing || !detail ? draft : editableOf(detail)} messageUuid={detail?.uuid ?? null} options={options} />
+              </Box>
+            </Tabs.Content>
+            {detail && (
+              <Tabs.Content value="history">
+                <Box pt={4}>
+                  <RecordHistory area="note_message" recordUuid={detail.uuid} fieldLabels={text.historyFields as unknown as Record<string, string>} />
+                </Box>
+              </Tabs.Content>
+            )}
+          </Tabs.Root>
+        )}
+      </Box>
 
       <ChangeSaveDialog
         isOpen={saveOpen}

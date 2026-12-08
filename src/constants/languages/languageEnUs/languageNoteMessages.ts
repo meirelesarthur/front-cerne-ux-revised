@@ -51,6 +51,7 @@ export const languageNoteMessages: ModuleNoteMessages = {
     title: 'Use templates',
     description: 'Choose the templates that become your company messages.',
     standard: 'Cerne standard',
+    blank: 'Blank',
     validatedBy: 'Validated by {name} on {date}',
     inUse: 'Already in use',
     confirm: 'Create messages',
@@ -85,7 +86,7 @@ export const languageNoteMessages: ModuleNoteMessages = {
       status: 'Active',
     },
     hints: {
-      template: 'The message starts from the template base text; then you adjust the text.',
+      template: 'The message starts from the template base text; then you adjust the text. "Blank" starts with no base text.',
       text: 'Texts with a legal basis must be checked by your accountant.',
       uf: 'The message is only printed on invoices from issuers in this state.',
       destination: 'Within the state, to another state or both. An invoice abroad counts as another state.',
@@ -150,7 +151,7 @@ export const languageNoteMessages: ModuleNoteMessages = {
     farmRequired: 'Choose the farm.',
     issuerRequired: 'Choose the issuer.',
     issuerUf: 'This issuer is from {issuerUf}; the message only applies to {uf}.',
-    templateRequired: 'Choose the template.',
+    templateRequired: 'Choose a template or "Blank".',
     fixBefore: 'Fix the highlighted fields before saving.',
   },
   historyFields: {

@@ -1,11 +1,11 @@
 // src/pages/Fiscal/prototype/taxExceptionService.ts
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F5, 03/12/2026; não portar enquanto a API não existir) — Regras Fiscais como CAMADA DE
-// EXCEÇÃO (T-07 alternativa A, ESP-10; D-03): nome, a quem se aplica (produtos, tipos de produto, Operações, UFs de
-// emissão), tributação, vigência (início pelo diálogo de gravação, fim opcional), situação; prévia dos itens afetados
-// e conflito de escopo bloqueado antes de salvar. Só existe no simulador
-// (`mocks/dev-api/handlers/taxExceptionsDemo.ts`), com `FISCAL_PROTOTYPE`. O item de menu e o título seguem "Regras
-// Fiscais" até a decisão (D-03).
+// EXCEÇÃO (T-07 alternativa A, ESP-10; D-03): nome, a quem se aplica (produtos, grupos de produto, tipos de produto,
+// Operações, UFs de emissão), tributação, vigência (início pelo diálogo de gravação, fim opcional), situação; prévia
+// dos itens afetados e conflito bloqueado antes de salvar (só quando os campos se sobrepõem). Só existe no simulador
+// (`mocks/dev-api/handlers/taxExceptionsDemo.ts`), com `FISCAL_PROTOTYPE`. Desde 07/12/2026 (decisão do dono) a
+// exceção vale na nota e a tela se chama "Exceções fiscais" (a rota segue `/cadastros-base/regras-fiscais`).
 // -----------------------------------------------------------------------------
 
 import api from '@/services/api';
@@ -74,6 +74,8 @@ export interface TaxExceptionDetail extends TaxExceptionEditable {
 
 export interface TaxExceptionOptions {
   products: (TaxExceptionRef & { product_type: FiscalProductType | null })[];
+  /** Grupos de produto (escopo por grupo, 07/12/2026). */
+  product_groups: TaxExceptionRef[];
   operations: (TaxExceptionRef & { direction: 'entrada' | 'saida' | null })[];
   /** UFs dos emissores do cliente. */
   ufs: string[];
@@ -86,6 +88,8 @@ export interface TaxExceptionOptions {
 export interface TaxExceptionPreviewInput {
   uuid?: string | null;
   scope: TaxExceptionScope;
+  /** Os valores do rascunho: o conflito só existe quando os campos se sobrepõem (07/12/2026). */
+  values?: TaxValues;
   is_enabled: boolean;
   valid_from: string;
   valid_until: string | null;

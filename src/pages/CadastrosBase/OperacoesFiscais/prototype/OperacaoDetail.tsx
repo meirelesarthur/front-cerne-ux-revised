@@ -21,7 +21,7 @@
 //     Operação não muda até a aprovação; "Restaurar o padrão" grava direto (premissa PF10-2).
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { Box, Flex, SimpleGrid, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -44,6 +44,8 @@ import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
 import { FiscalCodeSelect } from '@/components/ui/FiscalCodeSelect';
 import type { ImpactItem } from '@/components/ui/ImpactPanel';
 import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
+import { RecordHeader } from '@/components/ui/RecordHeader';
+import { type RecordTab, RecordTabList } from '@/components/ui/RecordTabList';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
 import { ToggleRow } from '@/components/ui/ToggleRow';
@@ -58,6 +60,7 @@ import type { FiscalCodeKind, TaxRegime } from '@/utils/fiscalCodeRules';
 import { pickRegimeFields, type TaxValues } from '@/utils/taxPrecedence';
 
 import { changeLogF10QueryKey, getChangeLogSettings } from '@/pages/Fiscal/prototype/changeLogService';
+import { HeaderStat, RecordLastChange, useTabErrorLabel } from '@/pages/Fiscal/prototype/recordSheet';
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import { NOTE_MESSAGES_ROUTE } from '@/pages/Fiscal/prototype/noteMessageService';
 import {
@@ -105,7 +108,13 @@ import { joinNames, missingLabels, similarCandidateOf } from './OperationListRul
 import { OperationPreviewPanel } from './OperationPreviewPanel';
 import { OperationTaxationSection, type OperationTaxationRuleDraft, type OperationTaxationTab } from './OperationTaxationSection';
 
-type Tab = 'data' | 'history';
+/**
+ * Abas da ficha (07/12/2026; padrão do kit, `RecordHeader` + `RecordTabList`): Dados (identificação, o que faz,
+ * produtos e compra) · CFOP do cenário · Tributação · Mensagens da nota · Onde é usada · Histórico.
+ */
+type Tab = 'data' | 'cfop' | 'taxation' | 'messages' | 'usage' | 'history';
+/** A aba do campo com erro (chaves de `operationFiscalForm.ts`: `tax.<UF>.<campo>`, `cfop.<campo>`, o resto em Dados). */
+const errorTab = (key: string): Tab => (key.startsWith('tax.') ? 'taxation' : key.startsWith('cfop.') ? 'cfop' : 'data');
 type SaveKind = 'save' | 'activate' | 'deactivate' | 'restore';
 
 const CODE_KINDS: readonly FiscalCodeKind[] = ['cfop', 'finalidade_nfe', 'cst_icms', 'csosn', 'cst_pis_cofins', 'cst_ipi'];
@@ -201,6 +210,7 @@ export default function OperacaoDetail() {
 
   const canEdit = can('natop_edit');
   const canDelete = can('natop_delete');
+  const tabErrorLabel = useTabErrorLabel();
 
   const detailQuery = useQuery({
     queryKey: [operationFiscalQueryKey.detail, uuid],
@@ -322,7 +332,8 @@ export default function OperacaoDetail() {
   function startEdit() {
     if (detail) setDraft(draftOf(detail));
     setErrors({});
-    setTab('data');
+    // Edita na aba em que está (Histórico e Onde é usada não têm campo: volta para Dados).
+    if (tab === 'history' || tab === 'usage') setTab('data');
     // Na edição, o que se muda são as regras por UF (o padrão por regime é do modelo).
     setTaxTab('ufRules');
     setMode('edit');
@@ -359,6 +370,9 @@ export default function OperacaoDetail() {
     if (hasOperationFormErrors(found)) {
       setErrors(found);
       if (Object.keys(found).some((key) => key.startsWith('tax.'))) setTaxTab('ufRules');
+      // Abre a primeira aba com erro, na ordem das abas.
+      const withError = Object.keys(found).map(errorTab);
+      setTab((['data', 'cfop', 'taxation'] as Tab[]).find((candidate) => withError.includes(candidate)) ?? 'data');
       toaster.error({ title: D.save.title, description: shared.errors.fixBefore });
       return;
     }
@@ -530,7 +544,12 @@ export default function OperacaoDetail() {
     return list;
   }, [optionsQuery.data, detail, D.messages.inactive]);
 
-  const sections = detail && draft && (
+  const dataRest = detail && draft ? dataRestOf(detail, draft) : null;
+  const messagesSection = detail && draft ? messagesSectionOf(detail, draft) : null;
+  const usageSection = detail ? usageSectionOf(detail) : null;
+
+  const sections: Record<Exclude<Tab, 'history'>, ReactNode> | null = detail && draft ? {
+    data: (
     <Stack gap={2}>
       {/* 1. Identificação */}
       <FormSection title={S.identification} hint={D.sectionHints.identification}>
@@ -575,8 +594,11 @@ export default function OperacaoDetail() {
           <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={identificationItems(detail)} />
         </Stack>
       </FormSection>
-
-      {/* 2. CFOP do cenário */}
+      {dataRest}
+    </Stack>
+    ),
+    cfop: (
+      /* 2. CFOP do cenário */
       <FormSection title={S.cfop} hint={D.sectionHints.cfop}>
         <OperationCfopFields
           mode={editing ? 'edit' : 'view'}
@@ -591,7 +613,45 @@ export default function OperacaoDetail() {
           yesNo={yesNo}
         />
       </FormSection>
+    ),
+    taxation: (
+      /* 5. Tributação (C-14) */
+      <OperationTaxationSection
+        mode={editing ? 'edit' : 'view'}
+        detail={detail}
+        direction={direction}
+        rules={draft.rules}
+        onRuleChange={setRule}
+        errors={errors}
+        unsupported={unsupported}
+        entries={entries}
+        entriesLoading={catalogs.loading}
+        tab={taxTab}
+        onTabChange={setTaxTab}
+        preview={
+          editing ? undefined : (
+            <OperationPreviewPanel
+              detail={detail}
+              options={optionsQuery.data}
+              optionsLoading={optionsQuery.isLoading}
+              entries={entries}
+              shared={shared}
+              text={D}
+            />
+          )
+        }
+        shared={shared}
+        text={D}
+      />
+    ),
+    messages: messagesSection,
+    usage: usageSection,
+  } : null;
 
+  // As seções 3 e 4 ficam na aba Dados, depois da identificação.
+  function dataRestOf(detail: OperationFiscalDetail, draft: OperationDraft) {
+    return (
+    <>
       {/* 3. O que esta Operação faz */}
       <FormSection title={S.effects} hint={D.sectionHints.effects}>
         <Stack gap={4}>
@@ -659,37 +719,13 @@ export default function OperacaoDetail() {
           )}
         </Stack>
       </FormSection>
+    </>
+    );
+  }
 
-      {/* 5. Tributação (C-14) */}
-      <OperationTaxationSection
-        mode={editing ? 'edit' : 'view'}
-        detail={detail}
-        direction={direction}
-        rules={draft.rules}
-        onRuleChange={setRule}
-        errors={errors}
-        unsupported={unsupported}
-        entries={entries}
-        entriesLoading={catalogs.loading}
-        tab={taxTab}
-        onTabChange={setTaxTab}
-        preview={
-          editing ? undefined : (
-            <OperationPreviewPanel
-              detail={detail}
-              options={optionsQuery.data}
-              optionsLoading={optionsQuery.isLoading}
-              entries={entries}
-              shared={shared}
-              text={D}
-            />
-          )
-        }
-        shared={shared}
-        text={D}
-      />
-
-      {/* 6. Mensagens da nota (sempre à vista) */}
+  function messagesSectionOf(detail: OperationFiscalDetail, draft: OperationDraft) {
+    return (
+      /* 6. Mensagens da nota */
       <FormSection title={S.messages} hint={D.sectionHints.messages}>
         <Stack gap={3}>
           {editing ? (
@@ -738,8 +774,12 @@ export default function OperacaoDetail() {
           )}
         </Stack>
       </FormSection>
+    );
+  }
 
-      {/* 7. Onde é usada */}
+  function usageSectionOf(detail: OperationFiscalDetail) {
+    return (
+      /* 7. Onde é usada */
       <FormSection title={S.usage} hint={D.sectionHints.usage}>
         <DetailGrid
           columns={{ base: 1, md: 3 }}
@@ -773,8 +813,8 @@ export default function OperacaoDetail() {
           ]}
         />
       </FormSection>
-    </Stack>
-  );
+    );
+  }
 
   function identificationItems(current: OperationFiscalDetail): DetailItem[] {
     const template = current.template;
@@ -810,78 +850,114 @@ export default function OperacaoDetail() {
     ];
   }
 
-  const headerActions = detail && (
-    <Flex align="center" gap={3} wrap="wrap" justify="flex-end">
-      <OperationStatusTag enabled={detail.is_enabled} text={shared} />
-      <CompletenessIndicator missing={missingTexts} loading={catalogs.loading && editing} />
-      {!editing && detail.template && (
-        <Button title={D.actions.compare} variant="ghost" type="button" onClick={() => setCompareOpen(true)} />
-      )}
-      {!editing && canEdit && (
-        <Button title={detail.is_enabled ? D.actions.deactivate : D.actions.activate} variant="secondary" type="button" onClick={toggleEnabled} />
-      )}
-      {!editing && canDelete && <Button title={D.actions.delete} variant="outline_danger" type="button" onClick={startDelete} />}
-      {!editing && canEdit && <Button title={D.actions.edit} type="button" onClick={startEdit} />}
-    </Flex>
+  // ---- cabeçalho com abas (padrão de ficha do kit, 07/12/2026) ----
+  const errorCount = (wanted: Tab) => (editing ? Object.keys(errors).filter((key) => errorTab(key) === wanted).length : 0);
+  // Na leitura, a aba das mensagens só aparece quando há mensagem ligada ou a pessoa pode criar uma (nenhuma aba vazia).
+  const showMessages = editing || (detail?.messages.length ?? 0) > 0 || canEdit;
+  const tabs: RecordTab[] = [
+    { value: 'data', label: D.tabs.data, errorCount: errorCount('data') },
+    { value: 'cfop', label: S.cfop, errorCount: errorCount('cfop') },
+    { value: 'taxation', label: S.taxation, errorCount: errorCount('taxation') },
+    ...(showMessages ? [{ value: 'messages', label: S.messages }] : []),
+    { value: 'usage', label: S.usage },
+    { value: 'history', label: D.tabs.history },
+  ];
+  const activeTab: Tab = tabs.some((candidate) => candidate.value === tab) ? tab : 'data';
+
+  const header = detail && (
+    <RecordHeader
+      eyebrow={detail.template ? `${F.template} ${detail.template.name}` : undefined}
+      title={(editing ? draft?.name.trim() : '') || detail.name}
+      status={<OperationStatusTag enabled={detail.is_enabled} text={shared} />}
+      items={[
+        { key: 'origin', label: F.origin, value: <Badge label={shared.originKind[detail.origin_kind]} variant="neutral" /> },
+        { key: 'type', label: F.operationType, value: detail.operation_type?.name ?? D.empty.value },
+        { key: 'direction', label: F.direction, value: detail.direction ? shared.directions[detail.direction] : D.empty.value },
+        { key: 'cfop', label: S.cfop, value: (detail.direction && mainCfop(sanitizeCfopScenario(detail.cfop, detail.direction))) || D.empty.value },
+      ]}
+      aside={
+        <>
+          <HeaderStat label={kit.record.completeness}>
+            {/* Na Operação a completude é indicativa: "Recomendado", não barra a nota (PF5-3). */}
+            <CompletenessIndicator level="recommended" missing={missingTexts} loading={catalogs.loading && editing} />
+          </HeaderStat>
+          <RecordLastChange area="operation" recordUuid={detail.uuid} />
+        </>
+      }
+      actions={
+        editing ? (
+          <>
+            <Button title={D.actions.cancel} variant="secondary" type="button" onClick={cancel} />
+            <Button title={D.actions.save} type="button" onClick={startSave} />
+          </>
+        ) : (
+          <>
+            <Button title={D.actions.back} variant="secondary" type="button" onClick={() => navigate(OPERATIONS_ROUTE)} />
+            {detail.template && <Button title={D.actions.compare} variant="ghost" type="button" onClick={() => setCompareOpen(true)} />}
+            {canEdit && (
+              <Button title={detail.is_enabled ? D.actions.deactivate : D.actions.activate} variant="secondary" type="button" onClick={toggleEnabled} />
+            )}
+            {canDelete && <Button title={D.actions.delete} variant="outline_danger" type="button" onClick={startDelete} />}
+            {canEdit && <Button title={D.actions.edit} type="button" onClick={startEdit} />}
+          </>
+        )
+      }
+    >
+      <RecordTabList tabs={tabs} errorLabel={tabErrorLabel} />
+    </RecordHeader>
   );
 
   const notFound = detailQuery.isError && isNotFound(detailQuery.error);
 
   return (
-    <FormContainer
-      title={detail?.name ?? shared.pageTitle}
-      headerActions={headerActions}
-      footer={
-        editing ? (
-          <Flex gap={3}>
-            <Button title={D.actions.cancel} variant="secondary" type="button" onClick={cancel} />
-            <Button title={D.actions.save} type="button" onClick={startSave} />
+    <FormContainer title={shared.pageTitle} fullBleed>
+      <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="operation-record">
+        {detailQuery.isLoading && (
+          <Flex justify="center" py={16}>
+            <Spinner />
           </Flex>
-        ) : (
-          <Button title={D.actions.back} variant="secondary" type="button" onClick={() => navigate(OPERATIONS_ROUTE)} />
-        )
-      }
-    >
-      {detailQuery.isLoading && (
-        <Flex justify="center" py={16}>
-          <Spinner />
-        </Flex>
-      )}
-      {notFound && (
-        <BlockNotice
-          reason={shared.errors.notFound}
-          nextStep={D.errors.notFoundNextStep}
-          action={{ label: D.actions.back, to: OPERATIONS_ROUTE }}
-          mt={0}
-        />
-      )}
-      {detailQuery.isError && !notFound && (
-        <QueryErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />
-      )}
+        )}
+        {notFound && (
+          <Box pt={4}>
+            <BlockNotice
+              reason={shared.errors.notFound}
+              nextStep={D.errors.notFoundNextStep}
+              action={{ label: D.actions.back, to: OPERATIONS_ROUTE }}
+              mt={0}
+            />
+          </Box>
+        )}
+        {detailQuery.isError && !notFound && (
+          <Box pt={4}>
+            <QueryErrorState error={detailQuery.error} onRetry={() => detailQuery.refetch()} isRetrying={detailQuery.isFetching} />
+          </Box>
+        )}
 
-      {detail && (
-        <Tabs.Root value={tab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
-          <Tabs.List>
-            <Tabs.Trigger value="data">{D.tabs.data}</Tabs.Trigger>
-            <Tabs.Trigger value="history">{D.tabs.history}</Tabs.Trigger>
-          </Tabs.List>
-          <Tabs.Content value="data">
-            <Box pt={4}>{sections}</Box>
-          </Tabs.Content>
-          <Tabs.Content value="history">
-            <Box pt={4}>
-              <RecordHistory
-                area="operation"
-                recordUuid={detail.uuid}
-                fieldLabels={operationHistoryLabels(
-                  detail.uf_rules.map((rule) => rule.uf),
-                  shared
-                )}
-              />
-            </Box>
-          </Tabs.Content>
-        </Tabs.Root>
-      )}
+        {detail && (
+          <Tabs.Root value={activeTab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
+            {header}
+            {(['data', 'cfop', 'taxation', 'messages', 'usage'] as const)
+              .filter((part) => part !== 'messages' || showMessages)
+              .map((part) => (
+                <Tabs.Content key={part} value={part}>
+                  <Box pt={4}>{sections?.[part]}</Box>
+                </Tabs.Content>
+              ))}
+            <Tabs.Content value="history">
+              <Box pt={4}>
+                <RecordHistory
+                  area="operation"
+                  recordUuid={detail.uuid}
+                  fieldLabels={operationHistoryLabels(
+                    detail.uf_rules.map((rule) => rule.uf),
+                    shared
+                  )}
+                />
+              </Box>
+            </Tabs.Content>
+          </Tabs.Root>
+        )}
+      </Box>
 
       <ChangeSaveDialog
         isOpen={saveOpen}

@@ -90,6 +90,7 @@ export const languageFiscalOperations: ModuleFiscalOperations = {
     },
     modelUpdated: 'Template updated',
     modelUpdatedHint: 'The Cerne default published a new version of this type’s template.',
+    standardUpdated: 'Updated by the Cerne default on {date}',
     create: {
       title: 'New operation type',
       fromModel: 'From a template',

@@ -3,7 +3,7 @@
 import type { ModuleTaxExceptions } from '@/@types/language/module-tax-exceptions';
 
 export const languageTaxExceptions: ModuleTaxExceptions = {
-  pageTitle: 'Reglas Fiscales',
+  pageTitle: 'Excepciones fiscales',
   list: {
     pageSubtitle: 'Excepciones de tributación por producto, Operación y estado.',
     newException: 'Nueva excepción',
@@ -19,6 +19,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
   status: { active: 'Activa', scheduled: 'Programada', ended: 'Finalizada', inactive: 'Desactivada' },
   summary: {
     allProducts: 'Todos los productos',
+    allProductGroups: 'Todos los grupos',
     allProductTypes: 'Todos los tipos',
     allOperations: 'Todas las Operaciones',
     allUfs: 'Todos los estados',
@@ -49,6 +50,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
       status: 'Situación',
       enabled: 'Excepción activa',
       products: 'Productos',
+      productGroups: 'Grupos de producto',
       productTypes: 'Tipos de producto',
       operations: 'Operaciones',
       ufs: 'Estados de emisión',
@@ -66,8 +68,9 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
     hints: {
       general: 'El nombre aparece en la factura, junto al valor que vino de la excepción.',
       scope:
-        'Productos y tipos se suman: entra el producto elegido y todo producto de los tipos elegidos. Campo vacío vale para todos.',
-      products: 'Vacío, junto con los tipos, vale para todos los productos.',
+        'Productos, grupos y tipos se suman: entra el producto elegido y todo producto de los grupos y tipos elegidos. Campo vacío vale para todos.',
+      products: 'Vacío, junto con los grupos y los tipos, vale para todos los productos.',
+      productGroups: 'Todo producto del grupo entra, incluso los registrados después.',
       productTypes: 'Todo producto del tipo entra, incluso los registrados después.',
       operations: 'Vacío vale para todas las Operaciones, incluso las creadas después.',
       ufs: 'Estado del emisor de la factura. Vacío vale para todos.',
@@ -98,7 +101,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
     },
   },
   conflict: {
-    reason: 'Otra excepción activa ya vale para el mismo producto, la misma Operación y el mismo estado en ese período.',
+    reason: 'Otra excepción activa ya define el mismo campo de tributación para el mismo producto, la misma Operación y el mismo estado en ese período.',
     nextStep: 'Cambie el alcance o la vigencia de esta excepción, o finalice la otra antes de guardar.',
     open: 'Abrir {name}',
   },
@@ -141,6 +144,7 @@ export const languageTaxExceptions: ModuleTaxExceptions = {
     name: 'Nombre',
     description: 'Descripción',
     products: 'Productos',
+    product_groups: 'Grupos de producto',
     product_types: 'Tipos de producto',
     operations: 'Operaciones',
     ufs: 'Estados de emisión',

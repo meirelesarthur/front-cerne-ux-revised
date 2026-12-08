@@ -24,6 +24,8 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
     emptyDescription: 'O emissor é quem assina as notas: CPF ou CNPJ com inscrição estadual.',
     emptyFilteredTitle: 'Nenhum emissor encontrado',
     emptyFilteredDescription: 'Mude a busca ou o filtro.',
+    emptyAction: 'Configurar emissor',
+    emptyNoPermission: 'Seu perfil não cadastra emissores. Peça a quem cuida do fiscal.',
   },
   environment: { producao: 'Produção', homologacao: 'Homologação' },
   regime: { simples: 'Simples Nacional', normal: 'Regime normal' },
@@ -37,7 +39,13 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
     expiredOn: 'Venceu em {date}',
   },
   detail: {
-    tabs: { data: 'Dados', history: 'Histórico' },
+    tabs: {
+      data: 'Dados',
+      numbering: 'Ambiente e numeração',
+      registrations: 'Inscrições e fazendas',
+      defaults: 'Padrões',
+      history: 'Histórico',
+    },
     sections: {
       general: 'Dados gerais',
       environment: 'Ambiente e certificado',

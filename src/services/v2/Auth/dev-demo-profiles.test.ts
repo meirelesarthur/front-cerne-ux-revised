@@ -28,6 +28,12 @@ describe('usuários de demonstração por perfil (base da ESP-05)', () => {
     expect(perms).not.toContain('natop_edit');
     expect(perms).not.toContain('natop_create');
     expect(perms).not.toContain('tax-rules_edit');
+    // 07/12/2026: "Alterar tributação na nota" é permissão própria, só do Responsável fiscal.
+    expect(perms).toContain('nfe_edit');
+    expect(perms).not.toContain('nfe_tax_edit');
+    expect(permissionsForProfile('contador', catalog)).not.toContain('nfe_tax_edit');
+    expect(permissionsForProfile('gerente', catalog)).not.toContain('nfe_tax_edit');
+    expect(permissionsForProfile('responsavel_fiscal', catalog)).toContain('nfe_tax_edit');
   });
 
   it('Responsável fiscal: o catálogo inteiro', () => {

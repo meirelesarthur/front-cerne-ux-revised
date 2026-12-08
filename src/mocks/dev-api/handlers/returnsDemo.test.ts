@@ -38,8 +38,8 @@ const source = (kind: 'entry' | 'sale', uuid: string) =>
   callOn(returns.returnsDemoRoutes, 'get', '/prototype/returns/source', null, { kind, uuid }).body as ReturnSource;
 const emit = (body: Record<string, unknown>) => callOn(returns.returnsDemoRoutes, 'post', '/prototype/returns', { author, ...body });
 const view = (uuid: string) => callOn(returns.returnsDemoRoutes, 'get', `/prototype/returns/${uuid}`).body as ReturnView;
-const cancel = (uuid: string, reason: string) =>
-  callOn(returns.returnsDemoRoutes, 'post', `/prototype/returns/${uuid}/cancel`, { reason, author });
+const cancel = (uuid: string, reason: string, canCancel = true) =>
+  callOn(returns.returnsDemoRoutes, 'post', `/prototype/returns/${uuid}/cancel`, { reason, author, can_cancel: canCancel });
 const docRow = (uuid: string) =>
   (callOn(docs.receivedDocumentsDemoRoutes, 'get', '/prototype/received-documents', null, { view: 'all' }).body as ReceivedList).rows.find(
     (row) => row.uuid === uuid
@@ -108,6 +108,9 @@ describe('devolução de compra (ESP-16)', () => {
     returns.finishReturnsDemoTransmissions();
     expect(docRow('demo-rd-012').returnable).toBe(false);
     expect(entryReturn(1).message).toBe(PT.blocks.exhausted.reason);
+    // Sem `nfe_edit` (07/12/2026), o cancelamento é recusado e o saldo fica como está.
+    expect(cancel(created.uuid, 'Devolução registrada em duplicidade.', false).message).toBe(PT.errors.cancelPermission);
+    expect(view(created.uuid).status).toBe('authorized');
     expect(cancel(created.uuid, 'curto').message).toBe(languageNfeEmission.events.errors.reasonMin.replace('{min}', '15'));
     const cancelled = cancel(created.uuid, 'Devolução registrada em duplicidade.').body as ReturnView;
     expect(cancelled).toMatchObject({ status: 'cancelled', cancellation: { by: author.name } });

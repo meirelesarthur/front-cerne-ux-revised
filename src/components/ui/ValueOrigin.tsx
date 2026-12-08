@@ -1,8 +1,8 @@
 // src/components/ui/ValueOrigin.tsx
 // C-01 — Origem do valor (ESP-01; onda F1 da fila fiscal, 02/12/2026). Etiqueta discreta ao lado de um valor
-// que diz de onde ele veio. Só as seis etiquetas da ESP-01, regra 5 ("Padrão do pacote", "Da Operação", "Do
-// produto", "Da exceção", "Do documento", "Alterado por você"); quando o valor vem de regra por UF, a etiqueta
-// diz a UF. Ao passar o mouse (ou focar), quem alterou e quando. Portável.
+// que diz de onde ele veio. Só as etiquetas da ESP-01, regra 5 ("Padrão do pacote", "Da Operação", "Do
+// grupo", "Do produto", "Da exceção", "Do documento", "Alterado por você"; "Do grupo" é oficial desde 07/12/2026);
+// quando o valor vem de regra por UF, a etiqueta diz a UF. Ao passar o mouse (ou focar), quem alterou e quando. Portável.
 //
 // Estados: normal; alterado (tom de destaque); com UF; foco (tabulável quando tem dica); carregando.
 

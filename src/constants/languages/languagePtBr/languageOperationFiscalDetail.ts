@@ -103,8 +103,8 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
     usesProduct: 'Em {uf}, vale a tributação do produto.',
     useRuleHint: 'Desligado, os itens emitidos nesta UF usam a tributação de cada produto.',
     noUfs: 'Nenhum emissor ativo emite nota.',
-    exceptionsTitle: 'Exceções cadastradas para esta Operação',
-    exceptionsHint: 'Cadastradas em Regras Fiscais. Não mudam a tributação da nota.',
+    exceptionsTitle: 'Exceções fiscais desta Operação',
+    exceptionsHint: 'Cadastradas em Exceções fiscais. A que está ativa vale na nota antes da regra desta Operação.',
     exceptionStatus: { active: 'Ativa', scheduled: 'Agendada', ended: 'Encerrada', inactive: 'Desativada' },
   },
   preview: {

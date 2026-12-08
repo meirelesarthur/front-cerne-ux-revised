@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F6, 03/12/2026; não portar enquanto a API não existir) — o financeiro da NF-e (T-10,
 // ESP-15 regra 7; ESP-30 aceite 1): "Gerar financeiro" segue a Operação, com a origem (C-01); mudar só com
-// permissão (D-02, premissa PF6-2: `natop_edit`) e motivo, pela regra pura `nfeFinancialEffect`. Quando gera,
+// permissão (`nfe_tax_edit`, "Alterar tributação na nota", desde 07/12/2026; antes `natop_edit`) e motivo, pela regra pura `nfeFinancialEffect`. Quando gera,
 // as parcelas (fecham o total da nota) e o rateio da receita (C-18, `CostApportionment`, categorias de receita e
 // centros da fazenda do emissor) que vão para o título a receber na autorização. Na nota autorizada, o título que
 // nasceu dela.

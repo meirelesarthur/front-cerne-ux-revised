@@ -10,7 +10,8 @@
 //     Operação que desfaz a da origem, troca de parceiro com permissão e motivo, motivo obrigatório (critério geral
 //     11: mesma recusa, mesma frase);
 //   - a devolução emitida entra na lista de NF-e (`registerExtraNfeRows`) e abre de volta na tela da devolução;
-//   - cancelar a devolução autorizada devolve o saldo à origem (ESP-16, regra 6).
+//   - cancelar a devolução autorizada devolve o saldo à origem (ESP-16, regra 6) e pede a permissão `nfe_edit`
+//     (`can_cancel`; 07/12/2026, a mesma do cancelamento da NF-e).
 // Sem simular SEFAZ fora do ar nem rejeição na devolução (premissa em `devolucao-a-partir-do-documento.md`). Sem
 // nota complementar (Q-14).
 //
@@ -414,8 +415,10 @@ export const returnsDemoRoutes: MockRoute[] = [
       const stored = returns.find((candidate) => candidate.uuid === match[1]);
       if (!stored) return notFound();
       settle(stored);
-      if (stored.status !== 'authorized') return refuse(PT.errors.notAuthorized);
       const input = parseBody(body);
+      // 07/12/2026 (decisão do dono): cancelar a devolução pede `nfe_edit`, como o cancelamento da NF-e (D-42).
+      if (input.can_cancel !== true) return refuse(PT.errors.cancelPermission);
+      if (stored.status !== 'authorized') return refuse(PT.errors.notAuthorized);
       const reason = String(input.reason ?? '');
       const problem = demoNfeEventTextProblem(reason, NFE_CANCEL_MOTIVO_MAX);
       if (problem) return refuse(problem);

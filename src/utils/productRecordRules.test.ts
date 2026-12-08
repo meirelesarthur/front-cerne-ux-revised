@@ -6,6 +6,7 @@ import { EMPTY_PRODUCT_FISCAL } from './productFiscalCompleteness';
 import {
   EMPTY_AGRONOMIC,
   EMPTY_STOCK,
+  effectiveTracking,
   firstTabWithProblem,
   isValidGtin,
   normalizeRecord,
@@ -259,5 +260,34 @@ describe('abas conforme o tipo de produto fiscal (PR-12)', () => {
     ).toBeGreaterThan(0);
     expect(normalizeRecord(data, 'defensivo').agronomic.mapa_registry).toBe('MG-1');
     expect(normalizeRecord(data, 'defensivo').suppliers).toHaveLength(1);
+  });
+});
+
+describe('rastreio que vale na entrada (PR-13)', () => {
+  const tracked = {
+    ...EMPTY_STOCK,
+    requires_lot: true,
+    requires_expiry: true,
+    requires_manufacture_date: true,
+    requires_germination: true,
+    requires_purity: true,
+  };
+
+  it('imobilizado ignora lote, validade e fabricação gravados', () => {
+    expect(effectiveTracking(tracked, 'imobilizado')).toEqual({
+      requires_lot: false,
+      requires_expiry: false,
+      requires_manufacture_date: false,
+      requires_germination: false,
+      requires_purity: false,
+    });
+  });
+
+  it('os outros tipos (e sem tipo) usam as marcações gravadas, que não são apagadas', () => {
+    expect(effectiveTracking(tracked, 'insumo').requires_lot).toBe(true);
+    expect(effectiveTracking(tracked, null).requires_expiry).toBe(true);
+    expect(effectiveTracking({ ...tracked, requires_lot: false }, 'uso_consumo').requires_lot).toBe(false);
+    effectiveTracking(tracked, 'imobilizado');
+    expect(tracked.requires_lot).toBe(true);
   });
 });

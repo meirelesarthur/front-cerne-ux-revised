@@ -18,7 +18,10 @@ import type { EntryDecision } from '@/pages/Administrativo/OrdensCompra/prototyp
 import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import type { PayableRef } from '@/pages/Financeiro/ContasAPagar/prototype/payablesService';
 
+import type { EntrySource, ManualEntryInput, ManualEntryReason } from './manualEntryRules';
 import type { LaunchState, ManifestEvent, ManifestState, ReceivedKind, ReceivedView } from './receivedDocumentsRules';
+
+export type { EntrySource, ManualEntryInput, ManualEntryReason } from './manualEntryRules';
 
 export {
   ENTRY_INVOICE_ROUTE,
@@ -85,6 +88,8 @@ export interface ReceivedDocumentRow {
    * devolução). O saldo de cada item é conferido na própria devolução.
    */
   returnable?: boolean;
+  /** 07/12/2026: de onde veio o documento (ausente = XML). O digitado não tem XML nem manifestação. */
+  source?: EntrySource;
 }
 
 export interface ReceivedListFilter {
@@ -138,6 +143,13 @@ export interface EntryDocument {
   items: EntryDocItem[];
   /** Duplicatas do documento (as parcelas quando não há ordem). */
   duplicates: EntryInstallment[];
+  /** O emissor da fazenda que recebeu o documento (destinatário); vai no cabeçalho da ficha. */
+  issuer?: ReceivedIssuer | null;
+  /** 07/12/2026: XML (capturado ou enviado; ausente = XML) ou digitado ("Nota sem XML"), com o motivo. */
+  source?: EntrySource;
+  manual_reason?: ManualEntryReason | null;
+  /** O texto do motivo "Outro". */
+  manual_reason_text?: string | null;
 }
 
 /** Linha da ordem como a nota lê (C-12 e C-17), com o rateio herdado. */
@@ -239,6 +251,7 @@ export interface EntryHistoryEntry {
   kind:
     | 'captured'
     | 'uploaded'
+    | 'typed'
     | 'manifested'
     | 'draft'
     | 'launched'
@@ -288,6 +301,9 @@ export interface EntryDocumentDetail {
   future_deliveries?: EntryFutureDelivery[];
   /** Onda F8 (ESP-16): a nota lançada oferece "Devolver". */
   returnable?: boolean;
+  /** 07/12/2026: a última alteração do documento (o último registro do histórico), para o cabeçalho da ficha. */
+  updated_at?: string | null;
+  updated_by?: string | null;
 }
 
 /** Entrega futura como a nota de entrada lê (ESP-20). */
@@ -339,6 +355,9 @@ export interface EntryOptions {
   warehouses: EntryWarehouseOption[];
   /** Safras para a nota de entrega futura (presunção 16, 04/12/2026); as mesmas da NF-e. */
   harvests?: string[];
+  /** 07/12/2026: fornecedores e unidades para a nota sem XML. */
+  suppliers?: { uuid: string; name: string; document: string }[];
+  units?: string[];
 }
 
 export interface EntryAuthor {
@@ -385,6 +404,12 @@ export async function manifestDocuments(
 
 export async function uploadDocumentXml(fileName: string, xml: string, author: EntryAuthor): Promise<ReceivedDocumentRow> {
   const { data } = await api.V2.post<Response<ReceivedDocumentRow>>(`${BASE}/upload`, { file_name: fileName, xml, author });
+  return data.data;
+}
+
+/** 07/12/2026: cria o documento digitado ("Nota sem XML"), com o motivo; ele entra na fila a lançar. */
+export async function createManualDocument(input: ManualEntryInput, author: EntryAuthor): Promise<ReceivedDocumentRow> {
+  const { data } = await api.V2.post<Response<ReceivedDocumentRow>>(`${BASE}/manual`, { ...input, author });
   return data.data;
 }
 

@@ -3,11 +3,14 @@
 // Regras PURAS da ordem da tributação (ESP-08, regras 3 a 5 e aceites 4 e 5; ESP-10, regras 2 e 5; D-02
 // alternativa a, Q-01; D-03 alternativa A). Onda F5 da fila fiscal (03/12/2026). Portável.
 //
-// Ordem única, campo a campo (decisão do dono, 04/12/2026, presunção 6: segue a D-02 e o ERP; substitui a PF5-1):
-//   1. a regra da Operação para a UF do emissor → "Da Operação · UF";
-//   2. na falta dela, o produto no emissor → "Do produto".
-// A exceção fiscal (Regras Fiscais) não entra na ordem: onde ela entra é pergunta ao especialista fiscal e, até a
-// resposta, as exceções não mudam a nota.
+// Ordem única, campo a campo, do mais específico ao mais geral (decisão do dono, 07/12/2026; substitui a ordem de
+// 04/12/2026, em que a exceção fiscal não mudava a nota):
+//   1. a exceção fiscal em vigor que cobre o item → "Da exceção" (com o nome dela);
+//   2. a regra da Operação para a UF do emissor → "Da Operação · UF";
+//   3. o produto no emissor → "Do produto";
+//   4. o grupo do produto → "Do grupo".
+// Mais de uma exceção pode cobrir o mesmo item quando mexem em campos diferentes (o conflito só existe quando os
+// campos se sobrepõem; `taxExceptionScope.ts`): cada campo fica com a exceção que o preenche.
 // O CFOP não entra aqui: vem sempre da Operação (`cfopScenario`). Uma Operação serve aos emissores de várias UFs
 // (uma regra por UF; aceite 4); a UF sem regra usa o produto (aceite 5).
 // -----------------------------------------------------------------------------
@@ -67,7 +70,7 @@ export interface OperationUfRule {
   values: TaxValues;
 }
 
-export type TaxOrigin = 'operation' | 'product';
+export type TaxOrigin = 'exception' | 'operation' | 'product' | 'group';
 
 export interface ResolvedTaxField {
   field: TaxField;
@@ -75,6 +78,15 @@ export interface ResolvedTaxField {
   origin: TaxOrigin;
   /** UF da regra da Operação (origem `operation`). */
   uf: string | null;
+  /** A exceção que deu o valor (origem `exception`): nome para a dica da etiqueta e o caminho até ela. */
+  exception?: { uuid: string; name: string } | null;
+}
+
+/** A exceção fiscal em vigor que cobre o item (quem chama filtra por data e escopo: `exceptionsFor`). */
+export interface TaxExceptionValues {
+  uuid: string;
+  name: string;
+  values: TaxValues;
 }
 
 export interface TaxResolutionInput {
@@ -82,7 +94,12 @@ export interface TaxResolutionInput {
   /** UF do emissor da nota. */
   issuer_uf: string | null;
   rules: OperationUfRule[];
+  /** O que o produto guarda (a exceção dele ao grupo, ou tudo, quando o grupo não é informado). */
   product: TaxValues | null;
+  /** A tributação padrão do grupo do produto (D-51); sem ela, o produto responde sozinho. */
+  group?: TaxValues | null;
+  /** As exceções em vigor que cobrem o item, na ordem em que valem (sem campos sobrepostos entre elas). */
+  exceptions?: readonly TaxExceptionValues[];
 }
 
 /** A regra da Operação para a UF do emissor (`null` quando a UF não tem regra). */
@@ -97,13 +114,33 @@ export function ruleForUf(rules: OperationUfRule[], uf: string | null): Operatio
 export function resolveTaxation(input: TaxResolutionInput): ResolvedTaxField[] {
   const rule = ruleForUf(input.rules, input.issuer_uf);
   const product = input.product ?? {};
-  return taxFieldsFor(input.regime).map((field) => {
+  const group = input.group ?? {};
+  const exceptions = input.exceptions ?? [];
+  return taxFieldsFor(input.regime).map((field): ResolvedTaxField => {
+    const exception = exceptions.find((candidate) => filled(candidate.values[field]));
+    if (exception) {
+      return {
+        field,
+        value: exception.values[field] as TaxValue,
+        origin: 'exception',
+        uf: null,
+        exception: { uuid: exception.uuid, name: exception.name },
+      };
+    }
     const fromRule = rule?.values[field];
     if (rule && filled(fromRule)) {
       return { field, value: fromRule as TaxValue, origin: 'operation', uf: rule.uf };
     }
+    if (!filled(product[field]) && filled(group[field])) {
+      return { field, value: group[field] as TaxValue, origin: 'group', uf: null };
+    }
     return { field, value: product[field] ?? null, origin: 'product', uf: null };
   });
+}
+
+/** Os campos de tributação que as duas listas de valores preenchem (base do conflito entre exceções). */
+export function overlappingTaxFields(a: TaxValues | null | undefined, b: TaxValues | null | undefined): TaxField[] {
+  return TAX_FIELDS.filter((field) => filled((a ?? {})[field]) && filled((b ?? {})[field]));
 }
 
 /**

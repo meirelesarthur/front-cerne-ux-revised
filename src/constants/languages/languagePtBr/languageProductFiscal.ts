@@ -82,6 +82,7 @@ export const languageProductFiscal: ModuleProductFiscal = {
     emptyDescription: 'Cadastre o primeiro produto da fazenda.',
     emptyFilteredTitle: 'Nenhum produto encontrado',
     emptyFilteredDescription: 'Mude a busca ou o filtro.',
+    emptyNoPermission: 'Seu perfil não cadastra produtos. Peça a quem cuida do cadastro.',
   },
   stop: {
     title: 'Este produto deixa de sair com nota?',

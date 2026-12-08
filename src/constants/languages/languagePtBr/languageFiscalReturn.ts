@@ -14,6 +14,12 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
     transport: 'Transporte e motivo',
     returns: 'Devoluções desta nota',
   },
+  tabs: { items: 'Itens', invoice: 'Dados da nota', returns: 'Devoluções emitidas', source: 'Nota de origem' },
+  header: {
+    returnTotal: 'Total da devolução',
+    lastReturn: 'Última devolução',
+    sourceStates: { active: 'Origem lançada', cancelled: 'Origem cancelada', notLaunched: 'Origem não lançada' },
+  },
   fields: {
     document: 'Número e série',
     supplier: 'Fornecedor',
@@ -139,5 +145,6 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
   errors: {
     notFound: 'Nota de origem não encontrada.',
     notAuthorized: 'Só a devolução autorizada pode ser cancelada.',
+    cancelPermission: 'Você não tem permissão para cancelar a devolução.',
   },
 };

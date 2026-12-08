@@ -23,7 +23,7 @@ import { ToggleRow } from '@/components/ui/ToggleRow';
 import { FISCAL_PRODUCT_TYPES, type FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import type { TaxExceptionEditable, TaxExceptionOptions } from '@/pages/Fiscal/prototype/taxExceptionService';
 import type { FiscalCodeEntry, FiscalDirection } from '@/utils/fiscalCodeRules';
-import type { TaxExceptionScope } from '@/utils/taxExceptionScope';
+import { scopeGroups, type TaxExceptionScope } from '@/utils/taxExceptionScope';
 import type { TaxField, TaxValues } from '@/utils/taxPrecedence';
 
 import type { Option } from '@/@types/option';
@@ -53,7 +53,12 @@ export interface TaxExceptionEditFieldsProps {
   typeLabels: Record<FiscalProductType, string>;
   /** Itens afetados e conflito (montados pela tela). */
   affected: ReactNode;
+  /** Só a parte de uma aba da ficha (07/12/2026); sem ela, tudo. */
+  part?: TaxExceptionPart;
 }
+
+/** As abas de edição da ficha: Dados (identificação e vigência), A quem se aplica (com os itens afetados), Tributação. */
+export type TaxExceptionPart = 'data' | 'scope' | 'taxation';
 
 export function TaxExceptionEditFields({
   draft,
@@ -70,12 +75,14 @@ export function TaxExceptionEditFields({
   text,
   typeLabels,
   affected,
+  part,
 }: TaxExceptionEditFieldsProps) {
   const S = text.detail.sections;
   const F = text.detail.fields;
   const H = text.detail.hints;
 
   const productOptions: Option[] = (options?.products ?? []).map((p) => ({ value: p.uuid, label: p.name }));
+  const groupOptions: Option[] = (options?.product_groups ?? []).map((g) => ({ value: g.uuid, label: g.name }));
   const typeOptions: Option[] = FISCAL_PRODUCT_TYPES.map((t) => ({ value: t, label: typeLabels[t] }));
   const operationOptions: Option[] = (options?.operations ?? []).map((o) => ({ value: o.uuid, label: o.name }));
   const ufOptions: Option[] = (options?.ufs ?? []).map((uf) => ({ value: uf, label: uf }));
@@ -108,8 +115,11 @@ export function TaxExceptionEditFields({
 
   const taxationHint = direction ? H.taxation : `${H.taxation} ${H.pisCofinsIpi}`;
 
+  const show = (wanted: TaxExceptionPart) => !part || part === wanted;
+
   return (
     <Stack gap={6}>
+      {show('data') && (
       <FormSection title={S.general} hint={H.general}>
         <Stack gap={4}>
           <Input
@@ -134,7 +144,9 @@ export function TaxExceptionEditFields({
           <ToggleRow label={F.enabled} hint={H.enabled} checked={draft.is_enabled} onChange={(checked) => onChange({ is_enabled: checked })} />
         </Stack>
       </FormSection>
+      )}
 
+      {show('scope') && (
       <FormSection title={S.scope} hint={H.scope}>
         <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
           <Select
@@ -147,6 +159,17 @@ export function TaxExceptionEditFields({
             loading={optionsLoading}
             value={pick(productOptions, draft.scope.product_uuids)}
             onChange={(selected) => setScope({ product_uuids: values(selected as Option[] | null) })}
+          />
+          <Select
+            name="scope.product_group_uuids"
+            label={F.productGroups}
+            tooltip={H.productGroups}
+            placeholder={text.summary.allProductGroups}
+            options={groupOptions}
+            multiple
+            loading={optionsLoading}
+            value={pick(groupOptions, scopeGroups(draft.scope))}
+            onChange={(selected) => setScope({ product_group_uuids: values(selected as Option[] | null) })}
           />
           <Select
             name="scope.product_types"
@@ -182,7 +205,9 @@ export function TaxExceptionEditFields({
           />
         </SimpleGrid>
       </FormSection>
+      )}
 
+      {show('taxation') && (
       <FormSection title={S.taxation} hint={taxationHint}>
         <Stack gap={3}>
           <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
@@ -210,7 +235,9 @@ export function TaxExceptionEditFields({
           )}
         </Stack>
       </FormSection>
+      )}
 
+      {show('data') && (
       <FormSection title={S.validity}>
         <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} alignItems="start">
           <DetailGrid
@@ -229,10 +256,13 @@ export function TaxExceptionEditFields({
           />
         </SimpleGrid>
       </FormSection>
+      )}
 
+      {show('scope') && (
       <FormSection title={S.affected} hint={H.affected}>
         {affected}
       </FormSection>
+      )}
     </Stack>
   );
 }

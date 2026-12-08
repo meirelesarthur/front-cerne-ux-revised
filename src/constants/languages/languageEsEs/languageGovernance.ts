@@ -198,6 +198,7 @@ export const languageGovernance: ModuleGovernance = {
     tasks: {
       'fiscal.view': 'Consultar facturas, Operaciones, reglas fiscales y el historial',
       'fiscal.issue': 'Emitir, corregir y cancelar facturas',
+      'fiscal.tax_adjust': 'Cambiar la tributación en la factura',
       'fiscal.receive': 'Registrar facturas recibidas y manifestarse',
       'fiscal.configure': 'Cambiar Operaciones, reglas fiscales, mensajes y emisores',
       'purchases.view': 'Consultar solicitudes, cotizaciones y órdenes de compra',

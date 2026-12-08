@@ -4,6 +4,10 @@
 // simulada em memória (envio, espera e resposta em menos de 2 segundos), com os códigos e textos oficiais da SEFAZ
 // só no "detalhes". DANFE, XML e comprovantes são gerados na tela, sem conteúdo real.
 //
+// 07/12/2026 (decisões do dono): a exceção fiscal em vigor vale na nota e vence a regra da Operação por UF, que vence
+// o produto, que vence o grupo (`resolveTaxation` com `exceptionsFor`); o rateio da receita nasce com a categoria
+// financeira da Operação e a linha sem categoria é aviso, não impede a emissão.
+//
 // Fonte única: o CFOP, a tributação e as mensagens vêm da Operação (`operationFiscalDemo.ts`), do produto
 // (`productFiscalDemo.ts`), das exceções (`taxExceptionsDemo.ts`) e das mensagens (`noteMessagesDemo.ts`); o
 // emissor e a série vêm de `issuersDemo.ts`. A pré-validação é a MESMA da tela (`nfeCheck` + `nfePreValidation`):
@@ -85,6 +89,7 @@ import {
 import { blockingIssues } from '@/utils/nfePreValidation';
 import { assembleItemMessages, type NoteMessageValues } from '@/utils/noteMessages';
 import { productFiscalCompleteness } from '@/utils/productFiscalCompleteness';
+import { exceptionsFor } from '@/utils/taxExceptionScope';
 import {
   missingTaxFields,
   resolveTaxation,
@@ -122,6 +127,7 @@ import { demoNoteMessageRules } from './noteMessagesDemo';
 import { demoAddOperationDrafts, demoNfeOperation, demoNfeOperations } from './operationFiscalDemo';
 import { demoFiscalProducts, demoSetProductDraftInvoices } from './productFiscalDemo';
 import { DEMO_FARMS } from './purchaseParametersDemo';
+import { demoTaxExceptions } from './taxExceptionsDemo';
 
 const ENTRIES: FiscalCodeEntry[] = Object.values(DEMO_FISCAL_CATALOGS).flat();
 
@@ -483,20 +489,36 @@ export function resolveNfeDraft(
     const quantity = Number(item.quantity) || 0;
     const unitPrice = Number(item.unit_price) || 0;
     const total = round2(quantity * unitPrice);
-    // Decisão do dono, 04/12/2026 (presunção 6): a regra da Operação para a UF do emissor e, na falta, o produto. As
-    // exceções de Regras Fiscais não mudam a nota até o especialista fiscal dizer onde elas entram.
+    // Decisão do dono, 07/12/2026 (substitui a presunção 6 de 04/12/2026): a exceção fiscal em vigor que cobre o item
+    // vence a regra da Operação para a UF do emissor, que vence o produto, que vence o grupo do produto.
+    const taxValuesOf = (fiscal: typeof product.fiscal) => ({
+      icms_cst: fiscal.icms_cst,
+      icms_csosn: fiscal.icms_csosn,
+      icms_rate: fiscal.icms_rate,
+      pis_cst: fiscal.pis_cst,
+      cofins_cst: fiscal.cofins_cst,
+      ipi_cst: fiscal.ipi_cst,
+    });
     const resolvedTaxes = resolveTaxation({
       regime,
       issuer_uf: issuer?.uf ?? null,
       rules: op?.rules ?? [],
-      product: {
-        icms_cst: product.fiscal.icms_cst,
-        icms_csosn: product.fiscal.icms_csosn,
-        icms_rate: product.fiscal.icms_rate,
-        pis_cst: product.fiscal.pis_cst,
-        cofins_cst: product.fiscal.cofins_cst,
-        ipi_cst: product.fiscal.ipi_cst,
-      },
+      // O que o produto guarda de próprio; o que ele não guarda vem do grupo (D-51), com a origem "Do grupo".
+      product: taxValuesOf(product.own_fiscal ?? product.fiscal),
+      group: product.own_fiscal ? taxValuesOf(product.fiscal) : null,
+      exceptions: op
+        ? exceptionsFor(
+            demoTaxExceptions(),
+            {
+              product_uuid: product.uuid,
+              product_type: product.product_type,
+              product_group_uuid: product.group_uuid ?? null,
+              operation_uuid: op.uuid,
+              uf: issuer?.uf ?? null,
+            },
+            on
+          ).map((exception) => ({ uuid: exception.uuid, name: exception.name, values: exception.values }))
+        : [],
     });
     const overrides: FiscalOverrides = item.overrides ?? {};
     const taxes: NfeResolvedValue[] = resolvedTaxes.map((tax) => {
@@ -508,6 +530,7 @@ export function resolveNfeDraft(
         origin: effective.changed ? 'changed' : tax.origin,
         resolved_origin: tax.origin,
         uf: tax.uf,
+        exception: tax.exception ?? null,
         changed_by: effective.override?.by ?? null,
         override: effective.override,
       };
@@ -618,10 +641,14 @@ export function resolveNfeDraft(
   const installments = effect.generates
     ? (draft.financial?.installments ?? defaultInstallments(totals.total, addDaysYmd(on, 30)))
     : [];
-  // Decisão do dono, 04/12/2026 (presunção 12): na venda, a pessoa escolhe a categoria; o rateio que nasce vem sem ela
-  // (sai o automático "Venda de grãos" para itens de produção própria).
+  // Decisão do dono, 07/12/2026 (substitui a presunção 12 de 04/12/2026): o rateio nasce com a categoria financeira
+  // da Operação (ex.: "Venda de soja" → "Venda de grãos"), com a origem "Da Operação"; a Operação sem categoria deixa
+  // a linha sem ela, e isso é aviso na conferência, não impede a emissão.
   const apportionment = effect.generates
-    ? (draft.financial?.apportionment ?? demoIncomeApportionment(issuer?.farm_uuid ?? null, totals.total, null))
+    ? (draft.financial?.apportionment ??
+      demoIncomeApportionment(issuer?.farm_uuid ?? null, totals.total, op?.financial_category_uuid ?? null).map(
+        (row) => (row.category ? { ...row, origin: 'operation' as const } : row)
+      ))
     : [];
 
   const series = issuer?.default_series ?? null;
@@ -1170,7 +1197,8 @@ function draftOf(
     harvest: 'Safra 2025/2026',
     departure_date: null,
     freight: 'recipient',
-    complement: '',
+    // 07/12/2026: toda nota da semente leva um complemento, para a aba Mensagens nunca abrir vazia.
+    complement: 'Peso conferido na balança da fazenda. Carga acompanhada do romaneio.',
     financial: {
       override: null,
       installments: null,

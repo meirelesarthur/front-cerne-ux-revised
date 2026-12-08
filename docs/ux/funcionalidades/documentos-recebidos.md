@@ -1,6 +1,6 @@
 # Documentos recebidos (DFe Recebidas)
 
-Atualizado em 04/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`)
+Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`)
 
 Relacionados: [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) ("Lançar" abre a conferência),
 [kit-fiscal.md](kit-fiscal.md) (C-05, C-16, usuários de demonstração),
@@ -14,6 +14,19 @@ lançado), [entrega-futura.md](entrega-futura.md) (remessa e saldo), [fiscal-fil
 
 ## Regras vigentes
 
+**Decisões do dono de 07/12/2026.**
+
+- **"Todos os emissores"** é a primeira opção do filtro por emissor e o padrão: a lista e as contagens das visões
+  trazem a fila inteira (grupo familiar com vários CPFs vê tudo de uma vez). Escolher um emissor continua filtrando
+  por ele. Fecha a PF7-32.
+- **Nota sem XML:** caminho secundário, ao lado de "Enviar XML" (que continua o principal). A pessoa digita os dados
+  do documento e o motivo, obrigatório; o documento entra na fila a lançar com a etiqueta "Digitada", sem "Baixar XML"
+  e sem manifestação (não entra na seleção do lote), e abre na conferência. Detalhe em
+  [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
+- **Fila vazia:** sem filtro (visão "A lançar" ou "Todos", sem busca, tipo nem emissor), a lista vazia mostra o estado
+  vazio guiado: "Fila vazia", o que a lista guarda e as ações "Enviar XML" e "Nota sem XML". Quem não pode enviar vê
+  as ações desabilitadas com o motivo na dica. Com filtro, continua a frase "Nenhum documento neste filtro".
+
 **Decisões do dono de 04/12/2026.**
 
 - O CT-e recebido não entra nesta lista: fica em Gestão Fiscal › CT-e › Manifestar CTe, como no Cerne de hoje (lá
@@ -23,7 +36,8 @@ lançado), [entrega-futura.md](entrega-futura.md) (remessa e saldo), [fiscal-fil
   emissor que recebeu o documento (o destinatário da NF-e ou o tomador da NFS-e). Um emissor por vez, como hoje; o
   padrão é "Todos os emissores". A coluna Emissor mostra o nome e a IE. O filtro salvo guarda o emissor.
 - Diferença com o Cerne de hoje: lá a lista só abre depois de escolher o emissor (RN-1 da tela de DF-e). Aqui o filtro
-  é opcional, para as visões ("A lançar" e as outras) contarem a fila inteira (PF7-32, a decidir pelo dono).
+  é opcional, para as visões ("A lançar" e as outras) contarem a fila inteira (~~PF7-32, a decidir pelo dono~~;
+  aceita em 07/12/2026, ver acima).
 - Sem "Ignorar" (decisão do dono, 04/12/2026 (presunção 13)): todo documento fica na fila até ser lançado. Saem a
   ação "Ignorar" com motivo, "Voltar para a fila", a situação "Ignorado" e a visão "Ignorados" (substitui a regra 6 da
   ESP-18 e a PF7-23, riscadas abaixo). Nenhuma marca "pessoal".
@@ -92,9 +106,19 @@ As premissas PF7-1 a PF7-17 estão em [nota-de-entrada-por-conferencia.md](nota-
 | PF7-19 | Revisável | "Com divergência" junta o item com divergência (decidida ou não), o bloqueio da conferência (fornecedor, ordem cancelada, nota repetida, ordem exigida) e a recusa da alçada | `receivedDocumentsDemo.ts` (`launchStateOf`) |
 | PF7-20 | Revisável | Filtros salvos por pessoa (pelo nome de quem entra); no protótipo, guardados no navegador | `receivedDocumentsDemo.ts` (`/filters`) |
 | PF7-22 | Revisável | "Lançar retorno" abre o retorno de hoje (`/fiscal/dfes/:id/retorno`) e "Lançar animal", a compra de animais; os dois só na NF-e a lançar | `ReceivedDocumentsList.tsx` (`actionsFor`) |
-| PF7-32 | **Dono** | Filtro por emissor opcional ("Todos os emissores"), para as visões contarem a fila inteira; no Cerne de hoje a lista só abre com o emissor escolhido (04/12/2026) | `ReceivedDocumentsList.tsx` (`issuer`), `receivedDocumentsDemo.ts` (`listDocuments`) |
+| ~~PF7-32~~ | **Dono** | ~~Filtro por emissor opcional ("Todos os emissores"), para as visões contarem a fila inteira; no Cerne de hoje a lista só abre com o emissor escolhido (04/12/2026)~~ Decidida em 07/12/2026: "Todos os emissores" aceito, como opção explícita e padrão | `ReceivedDocumentsList.tsx` (`issuer`), `receivedDocumentsDemo.ts` (`listDocuments`) |
 
 ## O que mudou
+
+**07/12/2026 (não portar): "Todos os emissores", nota sem XML e vazio guiado.** Em
+`src/pages/Fiscal/Dfe/prototype/ReceivedDocumentsList.tsx`: o `Select` do emissor ganhou a opção "Todos os emissores"
+(valor vazio, sem botão de limpar); o cabeçalho tem "Nota sem XML" (discreto) ao lado de "Enviar XML"; a linha do
+documento digitado mostra a etiqueta "Digitada" (`Badge`) e não oferece "Baixar XML", "Manifestar" nem a caixa de
+seleção; a fila vazia sem filtro usa `GuidedEmptyState` do kit (ícone `inbox`). O diálogo é o `ManualEntryDialog`
+(`ReceivedDocumentsDialogs.tsx`), com a regra pura `src/pages/Fiscal/prototype/manualEntryRules.ts`. No simulador
+(`receivedDocumentsDemo.ts`): `POST /manual`, `source` na linha e no detalhe, recusa de XML e de manifestação do
+documento digitado, fornecedores e unidades nas opções. Textos em `receivedDocuments.list.manual`,
+`list.empty.noPermission` e `receivedDocuments.manual` (3 idiomas e tipo).
 
 **Presunção 13 (04/12/2026; não portar): sem "Ignorar".**
 
@@ -183,6 +207,13 @@ falha fica até recarregar a página.
 `yarn dev` com `VITE_DEV_MOCKS=true`; login `faturista@cerne-demo.test`, `responsavel.fiscal@cerne-demo.test` ou
 `contador@cerne-demo.test` (qualquer senha). O simulador volta ao começo quando a página é recarregada.
 
+**07/12/2026:** o filtro de emissor abre em "Todos os emissores" (19 documentos em "Todos"); escolher "Pedro Ferreira
+Lima" deixa 3 e voltar a "Todos os emissores" traz a fila inteira. "Nota sem XML" sem motivo recusa com "Escolha o
+motivo da nota sem XML."; criada, a nota abre na conferência e aparece na lista com "Digitada", sem "Baixar XML" nem
+"Manifestar". Para ver o vazio guiado, busque algo que não existe e limpe os filtros numa visão sem documentos
+(ex.: lance tudo de um emissor): "Fila vazia" com "Enviar XML" e "Nota sem XML". Testes:
+`npx vitest run src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts src/pages/Fiscal/prototype/manualEntryRules.test.ts`.
+
 1. Gestão Fiscal › NF-e › DFe Recebidas: visão "A lançar" com as contagens; a 5612 com a 0031 "Sugerida", a 77310 em
    "Lançados" com a 0012 "Vinculada", a 11873 em "A lançar"; não há visão "Ignorados".
 2. Filtro por tipo NFS-e e busca por "AgroNutri"; "Salvar filtro" com um nome; recarregar a página: o filtro continua
@@ -240,8 +271,15 @@ passos 1, 4 e 11 não conferidos no navegador.
   da próxima tentativa.
 
 - [ ] **Front (navegador):** conferir os passos 1, 4 e 11 sem "Ignorar".
+- [x] **Front (07/12/2026):** "Todos os emissores" explícito, "Nota sem XML" e vazio guiado da fila.
+- [ ] **Front (navegador):** conferir o vazio guiado (a semente nunca fica com a fila vazia sem filtro) e o diálogo
+  "Nota sem XML".
+- [ ] **Backend:** documento digitado (origem e motivo), sem XML e sem manifestação; a fila inteira sem emissor.
 
-**Pendências de decisão:** PF7-18 e PF7-32 (dono; PF7-23 decidida em 04/12/2026, presunção 13); o que fazer com o
+**Pendências de decisão:** do especialista fiscal [ESP], sem virar regra até a resposta: prazo restante de
+manifestação e de cancelamento mostrado na lista, com aviso antes de vencer (PF7-21); nota de entrada própria na compra
+de pessoa física sem nota; GTA na nota de animais (Q-34 ampliada); energia elétrica com CFOP 1.256/2.256; PF7-2/Q-31,
+PF7-9/Q-06 e PF7-10/Q-27 (na nota de entrada). Do dono: PF7-18 (PF7-32 decidida em 07/12/2026; PF7-23 decidida em 04/12/2026, presunção 13); o que fazer com o
 documento que nunca será lançado (nota pessoal ou recebida por engano) agora que ele não sai da fila (dono); PF7-21 (especialista fiscal); as demais (PF7-19, PF7-20 e
 PF7-22) são revisáveis. Aberta e fora desta tela: o frete pago pela fazenda que chega por CT-e não vira despesa pelo
 XML (no Cerne de hoje o CT-e recebido só tem desacordo).
@@ -257,3 +295,4 @@ XML (no Cerne de hoje o CT-e recebido só tem desacordo).
 | 04/12/2026 | (commit do termo fornecedor) | Texto: "a segunda revenda" vira "o segundo fornecedor" nas sementes da entrega futura (decisão do dono; ver `entrega-futura.md`) |
 | 04/12/2026 | (commit da DFe sem CT-e e com emissor) | Decisões do dono: o CT-e recebido sai da lista (fica na Manifestar CTe; envio de CT-e recusado) e a lista filtra pelo emissor, com a coluna Emissor; semente 008 vira NFS-e de frete; segundo emissor da Santa Rita; PF7-32; passos 11 e 12 |
 | 04/12/2026 | (commit das presunções) | Presunção 13: sem "Ignorar", "Voltar para a fila", situação "Ignorado" e visão "Ignorados" (regra 6 da ESP-18 riscada, PF7-23 decidida); a 11873 fica a lançar; marca "pessoal" fora do "A fazer"; passos 1, 4 e 11 |
+| 07/12/2026 | (a commitar) | Decisões do dono ("aplicar todas as melhorias avaliadas"): "Todos os emissores" como opção explícita e padrão (PF7-32 decidida); "Nota sem XML" como caminho secundário com motivo (documento "Digitada", sem XML e sem manifestação); estado vazio guiado da fila com "Enviar XML" e "Nota sem XML"; pendências do especialista fiscal listadas |

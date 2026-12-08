@@ -98,6 +98,18 @@ describe('semente (ESP-20)', () => {
     expect(list({ supplier: 'demo-prov-agrovale' }).pending).toHaveLength(1);
     expect(list({ supplier: 'demo-prov-campoforte' }).pending).toHaveLength(0);
   });
+
+  it('entrega futura de insumo exige safra, com a frase da tela; os outros tipos e a nota sem ordem seguem (07/12/2026)', () => {
+    const insumo = { key: 'i1', product: 'Soja TMG 7063', unit: 'SC', purchased: 100, product_type: 'insumo' };
+    const trator = { key: 'i2', product: 'Trator 110 cv', unit: 'UN', purchased: 1, product_type: 'imobilizado' };
+    expect(deliveries.demoFutureDeliveryHarvestRefusal({ harvest: null, items: [trator, insumo] })).toBe(
+      FD.blocks.harvestRequired.reason.replace('{product}', 'Soja TMG 7063')
+    );
+    expect(deliveries.demoFutureDeliveryHarvestRefusal({ harvest: 'Safra 2026/2027', items: [insumo] })).toBeNull();
+    expect(deliveries.demoFutureDeliveryHarvestRefusal({ harvest: null, items: [trator] })).toBeNull();
+    // Os dados de demonstração são coerentes: toda entrega futura da semente tem safra.
+    expect(list({ view: 'all' }).deliveries.every((delivery) => !!delivery.harvest)).toBe(true);
+  });
 });
 
 describe('simples remessa pela nota de entrada', () => {
@@ -124,7 +136,11 @@ describe('simples remessa pela nota de entrada', () => {
 
   it('sem entrega futura é recusada; lançada a entrega futura de milho, a remessa casa pela proposta', () => {
     expect(confirm('demo-rd-017').message).toBe(FD.blocks.noDelivery.reason.replace('{product}', 'Milho híbrido'));
-    expect(confirm('demo-rd-018').body).toMatchObject({ result: 'launched' });
+    // 07/12/2026: entrega futura de insumo sem safra não confirma; com a safra escolhida, lança.
+    expect(confirm('demo-rd-018').message).toBe(FD.blocks.harvestRequired.reason.replace('{product}', 'Milho híbrido'));
+    expect(confirm('demo-rd-018', { ...draftOf('demo-rd-018'), harvest: options().harvests?.[0] ?? '2026/2027' }).body).toMatchObject({
+      result: 'launched',
+    });
     expect(list().pending).toHaveLength(0);
     expect(confirm('demo-rd-017').body).toMatchObject({ result: 'launched' });
     const corn = list().deliveries.find((delivery) => delivery.label.includes('8890')) as FutureDeliveryDetail;
