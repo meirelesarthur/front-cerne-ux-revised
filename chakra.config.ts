@@ -6,6 +6,7 @@ import {
   breadcrumbRecipe,
   buttonRecipe,
   checkboxRecipe,
+  dialogSlotRecipe,
   inputRecipe,
   menuRecipe,
   modalSlotRecipe,
@@ -145,6 +146,8 @@ const rawTheme = {
   },
   slotRecipes: {
     modal: modalSlotRecipe,
+    // Rodapé de todo `Dialog.Footer`: botões juntos à direita, 8px (padrão de 08/12/2026).
+    dialog: dialogSlotRecipe,
     tabs: tabsRecipe,
   },
   // Nota: bloco `components.*.defaultProps` (API do Chakra v2 / extendTheme) foi

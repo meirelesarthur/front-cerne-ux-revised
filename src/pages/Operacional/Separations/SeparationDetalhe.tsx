@@ -198,23 +198,24 @@ export default function SeparationDetalhe() {
       title={item ? detailText.pageTitleTemplate.replace('{code}', item.code) : text.singularLabel}
       footer={
         <>
-          <Button
-            title={detailText.backButton}
-            variant="outline"
-            type="button"
-            onClick={() => navigate(-1)}
-          />
+          {/* Padrão de rodapé (08/12/2026): a ação de perigo é a mais à esquerda do grupo. */}
           {canDelete && !isFinishedProcessing && (
             <Button
               title={text.list.actions.delete}
               icon={FiTrash2 as ElementType}
               type="button"
-              variant="outline"
-              colorPalette="red"
+              variant="outline_danger"
               disabled={isDeleting}
               onClick={onOpenDeleteDialog}
             />
           )}
+          <Button
+            title={detailText.backButton}
+            action="back"
+            variant="outline"
+            type="button"
+            onClick={() => navigate(-1)}
+          />
           {canEdit && !isFinishedProcessing && (
             <Button
               title={text.list.actions.edit}

@@ -69,6 +69,7 @@ import {
   changeQuotationOperation,
   fetchQuotation,
   QUOTATION_ENTITY_PATH,
+  quotationEntityPath,
   quotationEntityQueryKey,
   requestViewPath,
 } from './quotationEntity';
@@ -209,16 +210,30 @@ export default function QuotationEntityDetail() {
       headerActions={<StatusTag label={text.statuses[data.status]} color={quotationStatusColor(data.status)} />}
       footer={
         <>
-          <Button title={text.back} variant="secondary" type="button" onClick={() => navigate(QUOTATION_ENTITY_PATH)} />
+          {/* 08/12/2026 (padrão de rodapé): perigo à esquerda do grupo, principal na ponta direita. */}
           {canCancelQuotation(data) && (
-            <Button title={text.cancelButton} variant="outline" type="button" onClick={() => setCancelOpen(true)} />
+            <Button
+              title={text.cancelButton}
+              action="cancel"
+              variant="outline_danger"
+              type="button"
+              onClick={() => setCancelOpen(true)}
+            />
           )}
+          <Button
+            title={text.back}
+            action="back"
+            variant="secondary"
+            type="button"
+            onClick={() => navigate(QUOTATION_ENTITY_PATH)}
+          />
           {/* Regra vigente de 02/12: o mínimo de cotações é o da faixa do TOTAL ESCOLHIDO, então o
               diálogo é quem decide (e bloqueia); o bloco "Faixa de cotação e alçada" só estima.
               ~~Desabilitado pelo mínimo da faixa do melhor preço de cada item (Onda 6).~~ */}
           {awaitingFinish && (
             <Button
               title={text.finishButton}
+              action="finish"
               type="button"
               onClick={() => setFinishOpen(true)}
               disabled={!canFinishQuotation(data)}
@@ -278,7 +293,13 @@ export default function QuotationEntityDetail() {
           (02/12/2026: mesmo código; o link abre a Solicitação para leitura, com o aviso da etapa atual). */}
       <Box mt={8}>
         <RequestTabHeader title={text.originTitle} />
-        {data.origin ? (
+        {data.round_of ? (
+          // 08/12/2026: nova rodada de cotação — os itens que nenhuma proposta aprovada do pai cobriu.
+          <Flex gap={2} align="baseline" wrap="wrap">
+            <Text>{text.proposals.roundOf}</Text>
+            <CodeLink to={quotationEntityPath(data.round_of.uuid)}>{data.round_of.code}</CodeLink>
+          </Flex>
+        ) : data.origin ? (
           <Flex gap={2} align="baseline" wrap="wrap">
             <Text>{text.originFrom}</Text>
             <CodeLink to={requestViewPath(data.origin.uuid)}>{data.origin.code}</CodeLink>
@@ -338,6 +359,18 @@ export default function QuotationEntityDetail() {
               {data.orders.length ? (
                 <>
                   <SimpleTable columns={orderColumns} rows={orderRows} ariaLabel={text.ordersTitle} />
+                  {/* 08/12/2026: o que nenhuma proposta aprovada cobriu seguiu para uma nova rodada de cotação. */}
+                  {(data.next_rounds ?? [])
+                    .filter((round) => round.stage === 'cotacao')
+                    .map((round) => (
+                      <Flex key={round.uuid} gap={2} align="baseline" wrap="wrap" mt={4}>
+                        <Text fontWeight="medium">{text.proposals.nextRound}</Text>
+                        <CodeLink to={quotationEntityPath(round.uuid)}>{round.code}</CodeLink>
+                        <Text color="fg.muted">
+                          — {text.proposals.nextRoundItems.replace('{count}', String(round.items_count))}
+                        </Text>
+                      </Flex>
+                    ))}
                   <Box mt={6}>
                     <RequestTabHeader title={text.coverageTitle} />
                     <SimpleTable columns={coverageColumns} rows={coverageRows} ariaLabel={text.coverageTitle} />

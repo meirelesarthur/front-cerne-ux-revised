@@ -1,6 +1,9 @@
 import { DefaltStrings } from "@/@types/language/defalt-string";
 
+import { languageActionWords } from "./languageActionWords";
+
 export const languageDefaltStrings: DefaltStrings = {
+  actionWords: languageActionWords,
   user: "User",
   welcome: "Welcome!",
   loading: "Loading...",
@@ -48,6 +51,7 @@ export const languageDefaltStrings: DefaltStrings = {
   pageNotFound: "Sorry, but the page was not found!",
   performNewSearch: "Perform a new search to find what you are looking for!",
   toGoBack: "To go back",
+  stepCounter: "Step {current} of {total}",
   redirected: "You will be redirected soon",
   loginBody: "Enter your credentials to log into the system",
   loginHeader: "Login",

@@ -259,37 +259,45 @@ export default function AppropriationDetalhe() {
       }
       footer={
         <>
-          <Button
-            title={detailText.actions.back}
-            variant="secondary"
-            type="button"
-            onClick={() => navigate(APPROPRIATIONS_LIST_ROUTE)}
-          />
+          {/* Padrão de rodapé (08/12/2026): perigo · Voltar · secundárias · principal, tudo junto à direita. */}
           {showDelete && (
             <Button
               title={detailText.actions.delete}
-              variant="outline"
+              action="delete"
+              variant="outline_danger"
               type="button"
               onClick={() => setIsDeleteDialogOpen(true)}
             />
           )}
+          <Button
+            title={detailText.actions.back}
+            action="back"
+            variant="secondary"
+            type="button"
+            onClick={() => navigate(APPROPRIATIONS_LIST_ROUTE)}
+          />
           {actions.includes('reject') && (
-            <Button title={detailText.actions.reject} variant="outline" type="button" onClick={() => setReviewMode('reject')} />
+            <Button
+              title={detailText.actions.reject}
+              action="reject"
+              variant="outline"
+              type="button"
+              onClick={() => setReviewMode('reject')}
+            />
           )}
           {actions.includes('requestCorrection') && (
             <Button
               title={detailText.actions.requestCorrection}
+              action="reopen"
               variant="outline"
               type="button"
               onClick={() => setReviewMode('correction')}
             />
           )}
-          {actions.includes('validate') && (
-            <Button title={detailText.actions.validate} type="button" onClick={() => setReviewMode('validate')} />
-          )}
           {showRevertStatus && (
             <Button
               title={detailText.actions.revertStatus}
+              action="undo"
               variant="outline"
               type="button"
               onClick={() => setIsRevertModalOpen(true)}
@@ -298,14 +306,24 @@ export default function AppropriationDetalhe() {
           {showAppropriate && (
             <Button
               title={detailText.actions.appropriate}
+              action="confirm"
               variant="outline"
               type="button"
               onClick={() => navigate(`${APPROPRIATIONS_LIST_ROUTE}/${appropriationId}/apropriar`)}
             />
           )}
+          {actions.includes('validate') && (
+            <Button
+              title={detailText.actions.validate}
+              action="approve"
+              type="button"
+              onClick={() => setReviewMode('validate')}
+            />
+          )}
           {showEdit && (
             <Button
               title={detailText.actions.edit}
+              action="edit"
               type="button"
               onClick={() => navigate(`${APPROPRIATIONS_LIST_ROUTE}/${appropriationId}`)}
             />

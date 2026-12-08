@@ -135,9 +135,17 @@ export function QuotationParametersBlock({ quotation }: { quotation: QuotationEn
     <Box mt={8}>
       <RequestTabHeader title={text.parametersTitle}>
         <Flex gap={2} wrap="wrap">
-          <Button title={text.openQuoteBands} variant="outline" size="sm" type="button" onClick={() => navigate(QUOTE_BANDS_PATH)} />
+          <Button
+            title={text.openQuoteBands}
+            action="open"
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={() => navigate(QUOTE_BANDS_PATH)}
+          />
           <Button
             title={text.openApprovalTiers}
+            action="open"
             variant="outline"
             size="sm"
             type="button"

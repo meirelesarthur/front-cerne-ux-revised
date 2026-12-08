@@ -71,6 +71,7 @@ export function NfeEventsPanel({ detail, canEvents, onCancel, onCorrection }: Nf
           <Text as="span">{`${fill(E.protocol, { protocol: event.protocol })} · ${event.author}`}</Text>
           <Button
             title={text.actions.receipt}
+            action="download"
             variant="ghost"
             size="sm"
             type="button"
@@ -87,6 +88,7 @@ export function NfeEventsPanel({ detail, canEvents, onCancel, onCorrection }: Nf
         {hasFiles && (
           <Button
             title={text.actions.danfe}
+            action="download"
             variant="secondary"
             type="button"
             onClick={() => downloadDanfe(detail, text, fileLabels)}
@@ -95,6 +97,7 @@ export function NfeEventsPanel({ detail, canEvents, onCancel, onCorrection }: Nf
         {hasFiles && (
           <Button
             title={text.actions.xml}
+            action="download"
             variant="secondary"
             type="button"
             onClick={() => downloadXml(detail)}

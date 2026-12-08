@@ -257,21 +257,22 @@ export default function CreateOrUpdateFinancialFreeze() {
         title={formTitle}
         footer={
           <>
+            {/* Padrão de rodapé (08/12/2026): a ação de perigo é a mais à esquerda do grupo. */}
+            {canDelete && (
+              <Button
+                title={languageGB.defaltStrings.delete}
+                action="delete"
+                variant="outline_danger"
+                type="button"
+                onClick={deleteDisclosure.onOpen}
+              />
+            )}
             <Button
               title={languageGB.defaltStrings.cancel}
               variant="secondary"
               type="button"
               onClick={() => navigate(-1)}
             />
-            {canDelete && (
-              <Button
-                title={languageGB.defaltStrings.delete}
-                variant="outline"
-                colorPalette="red"
-                type="button"
-                onClick={deleteDisclosure.onOpen}
-              />
-            )}
             {canSave && (
               <ButtonSaveAndNext
                 type="submit"

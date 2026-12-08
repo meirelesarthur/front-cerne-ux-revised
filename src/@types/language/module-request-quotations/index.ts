@@ -538,6 +538,9 @@ export interface ModuleRequestQuotations {
         reponsible: string;
         expirationDate: string;
         deliveryDate: string;
+        /** 08/12/2026: "Aceita fornecimento parcial" (campo da proposta) e a dica. */
+        acceptsPartial: string;
+        acceptsPartialHint: string;
         file: string;
       };
       /** Alerta quando `requires_file`. */

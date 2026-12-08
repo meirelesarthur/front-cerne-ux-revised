@@ -199,8 +199,20 @@ export default function BullSeedSeasonDetalhe() {
       subtitle={item ? `${item.code} — ${item.description}` : undefined}
       footer={
         <>
+          {/* Padrão de rodapé (08/12/2026): perigo · Voltar · principal, tudo junto à direita. */}
+          {canDelete && (
+            <Button
+              title={detailText.deleteButton}
+              action="delete"
+              variant="outline_danger"
+              type="button"
+              onClick={() => setIsOpenDeleteDialog(true)}
+              disabled={!item}
+            />
+          )}
           <Button
             title={detailText.backButton}
+            action="back"
             variant="outline"
             type="button"
             onClick={() => navigate(BULL_SEED_SEASON_LIST_ROUTE)}
@@ -211,16 +223,6 @@ export default function BullSeedSeasonDetalhe() {
               icon={FiEdit as ElementType}
               type="button"
               onClick={() => navigate(`${BULL_SEED_SEASON_LIST_ROUTE}/${item.uuid}/editar`)}
-            />
-          )}
-          {canDelete && (
-            <Button
-              title={detailText.deleteButton}
-              variant="outline"
-              colorPalette="red"
-              type="button"
-              onClick={() => setIsOpenDeleteDialog(true)}
-              disabled={!item}
             />
           )}
         </>

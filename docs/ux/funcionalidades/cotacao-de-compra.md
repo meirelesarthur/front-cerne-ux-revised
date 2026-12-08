@@ -1,6 +1,6 @@
 # Cotação de compra (tela própria)
 
-Atualizado em 02/12/2026 (leva 2 da Ordem: rateio na aprovação; onda F1 da fila fiscal: busca do item) · Status: protótipo (não portar) + proposta para a API
+Atualizado em 08/12/2026 (aprovação por proposta, nova rodada de cotação e "Aceitar e cotar" por fornecedor no perfil Simples; premissas confirmadas e fornecedor padrão lido da ficha do produto) · Status: protótipo (não portar) + proposta para a API
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano; esta é a Onda 4),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (Solicitação e Ordem),
@@ -13,6 +13,66 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ## Regras vigentes
 
+- **08/12/2026 (dono) — Aprova-se a PROPOSTA, não o item.** A unidade de aprovação é a proposta do fornecedor (a
+  cotação respondida). O "Finalizar e gerar ordens" mostra as propostas lado a lado (fornecedor, itens cotados "15 de
+  30", total dos itens, frete, desconto, total, prazo de entrega, condição de pagamento, validade e "Aceita
+  fornecimento parcial") e a pessoa marca as que aprova. Aprovar leva **todos os itens da proposta para a mesma
+  Ordem**, com o preço, o frete e a condição cotados. "Ver itens" abre os itens da proposta, com busca, sem editar
+  linha a linha. ~~Vencedor por item: o comprador escolhia o fornecedor de cada item.~~ Substituída em 08/12/2026.
+- **08/12/2026 (dono) — Barra de cobertura sempre visível:** "N de M itens cobertos · K ordem(ns) de compra · total R$
+  X". O total é a soma das propostas aprovadas (itens + frete − desconto).
+- **08/12/2026 (dono) — Conflito:** item cotado por mais de uma proposta aprovada aparece em "Itens em mais de uma
+  proposta aprovada". A pessoa escolhe com qual proposta o item fica; ele **só sai de uma proposta que aceita
+  fornecimento parcial**. Se duas propostas cotaram o mesmo item e nenhuma aceita, **não dá para aprovar as duas
+  juntas**: ao marcar a segunda, a tela diz por quê e não marca.
+- **08/12/2026 (dono) — "Aceita fornecimento parcial" é campo da proposta:** o fornecedor responde no link público ou o
+  comprador marca na própria tela de finalizar. Padrão: **não**.
+- **08/12/2026 (dono) — Item sem cobertura vai para uma nova rodada:** o que nenhuma proposta aprovada cobre fica
+  pendente e vira uma **nova rodada de cotação** só com o que sobrou — um pedido-filho na etapa Cotação, com vínculo
+  com o pai ("0025-4"). As Ordens das propostas aprovadas **não esperam** por ela.
+- **08/12/2026 (dono) — Sugestão do sistema:** "Usar a sugestão de menor custo" marca a combinação de propostas inteiras
+  de menor custo total (itens + frete − desconto) que cobre o maior número de itens. É ponto de partida: a pessoa
+  pode trocar.
+- **08/12/2026 (dono) — Uma Ordem por proposta aprovada.** A numeração segue a premissa de 02/12 (a de maior valor
+  mantém o código; as outras viram filhas "-2", "-3"…). Mínimo de cotações, ciência e alçada continuam como estão,
+  agora sobre o total das propostas aprovadas.
+- **08/12/2026 (dono) — Perfil Simples, "Aceitar e cotar" por fornecedor:** o sistema agrupa os itens pelo **fornecedor
+  padrão de cada produto** e mostra só os grupos (ordem prevista, fornecedor, nº de itens, total) e o grupo "Sem
+  fornecedor definido". Cada grupo abre com busca, seleção múltipla e "Mover para outro fornecedor"; o grupo sem
+  fornecedor tem "Atribuir todos a um fornecedor"; há o atalho "Mesmo fornecedor para todos". "Aceitar e gerar N
+  ordens" só libera sem item pendente. A Operação é **uma** para a Solicitação; se ela não aceita algum item, a tela
+  pede a Operação de cada Ordem. Com um fornecedor e poucos itens continua o diálogo pequeno; a partir de 8 itens ou
+  de 2 grupos abre o painel lateral largo. Depois de aceitar, abre a Ordem principal com o aviso "Esta solicitação
+  gerou N ordens de compra" e o link de cada uma.
+- **08/12/2026 (dono, confirmadas) — as premissas PP-1 a PP-5 e PP-8 viraram regra:**
+  - **Valor que vale (era PP-1):** a faixa de cotação, a alçada e a aprovação automática usam o **valor total da
+    proposta** — itens + frete − desconto — somado nas propostas aprovadas (antes, só os itens).
+  - **Sugestão (era PP-2):** cobre o **máximo de itens possível** e, no empate, o **menor custo**; depois, menos
+    Ordens. Quando não dá para cobrir tudo, ela não deixa de sugerir.
+  - **Conflito com uma única saída (era PP-3):** quando só uma proposta pode ficar com o item (a outra aceita parcial e
+    ela não), a tela já mostra a escolha feita, sem pedir nada.
+  - **Nova rodada (era PP-4):** nasce **junto com as Ordens** (direto, ou depois da ciência e da aprovação), com os
+    **mesmos fornecedores convidados** em "Aguardando", a mesma Operação, comprador e perfil, e recebe o número
+    seguinte ao das Ordens filhas. A rodada pode gerar outra rodada.
+  - **Desconto (era PP-5):** a Ordem leva da proposta a previsão de entrega (prazo cotado), a condição de pagamento
+    com as parcelas (ex.: "30/60/90 dias") e o frete; o desconto da proposta entra **negativo em "Outras despesas"**.
+  - **Perfil Simples (era PP-8):** as Ordens saem **ao preço da Solicitação** (não há cotação de verdade) e nascem
+    direto, **sem alçada**.
+- **08/12/2026 (dono) — O fornecedor padrão vem do cadastro de verdade:** o agrupamento do perfil Simples, o diálogo
+  pequeno e qualquer sugestão de fornecedor leem o **vínculo produto ↔ fornecedor da ficha do produto** (D-50:
+  fornecedor padrão, código do produto no fornecedor, embalagem e fator), na hora. Editar o fornecedor padrão na ficha
+  do produto muda o agrupamento da próxima Solicitação. Produto sem fornecedor padrão, fornecedor padrão inativo ou
+  item sem produto do cadastro caem em "Sem fornecedor definido". ~~PP-7: espelho do vínculo guardado nos produtos de
+  demonstração da compra.~~ Substituída em 08/12/2026. Detalhe em [produtos.md](produtos.md) e
+  [fornecedores.md](fornecedores.md).
+- **08/12/2026 (dono) — Um cadastro só de fornecedores e um catálogo só de produtos** para Produtos, Solicitação,
+  Cotação, Ordem de compra, Nota de entrada e NF-e. Os fornecedores convidados, o "Adicionar fornecedor" e a Ordem
+  avulsa oferecem só os **ativos** do cadastro. O "Aceita fornecimento parcial" de um fornecedor convidado nasce do
+  padrão das Condições comerciais da ficha dele (o fornecedor ou o comprador ainda trocam na proposta).
+- **Premissas revisáveis de 08/12/2026** (ainda assumidas):
+  - **PP-6** — Proposta que perde todos os itens num conflito não gera Ordem. O frete e o desconto da proposta não
+    mudam quando um item sai dela.
+  - **PP-9** — O comprador pode marcar "Aceita fornecimento parcial" enquanto a Cotação está Aberta ou Em análise.
 - **02/12/2026 — Onda F1 da fila fiscal (só com `FISCAL_PROTOTYPE`):** na Nova cotação, o item é buscado no catálogo e
   só traz os produtos cujo tipo o Tipo da Operação da cotação aceita (ESP-08, aceite 11), com a mensagem de bloqueio
   (C-16) e o atalho para a ficha do tipo; produto recusado não grava, e o simulador recusa com a mesma frase. Detalhe em
@@ -31,8 +91,9 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - ~~**01/12 — "Aceitar e cotar" encerra a Solicitação:** ela fica "**Convertida em cotação**", com link para a
   Cotação.~~ **Substituída em 02/12/2026:** o pedido não termina, muda de etapa (some da lista de Solicitações e aparece
   em Cotações); a situação "Convertida em cotação" sumiu.
-- **01/12 — A Cotação gera as Ordens:** "**Finalizar e gerar ordens**" escolhe o fornecedor de cada item a partir do
-  mapa de cotações (sugestão: o menor preço), com o **preço cotado**. ~~Nasce uma Ordem por fornecedor e a Cotação fica
+- **01/12 — A Cotação gera as Ordens:** "**Finalizar e gerar ordens**" ~~escolhe o fornecedor de cada item a partir do
+  mapa de cotações (sugestão: o menor preço)~~ (**Substituída em 08/12/2026:** aprova propostas inteiras; ver o topo
+  desta lista), com o **preço cotado**. ~~Nasce uma Ordem por fornecedor e a Cotação fica
   Finalizada~~ — **02/12/2026:** o pedido muda para a etapa Ordem com o fornecedor de **maior valor** (mesmo código) e
   cada outro fornecedor vira um **pedido-filho** já na etapa Ordem ("0022-2", "0022-3"…, premissa PO-1). A etapa
   Cotação fica "Finalizada" para leitura.
@@ -50,10 +111,11 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   de cotações **respondidas** não atinge o mínimo da **faixa de cotação** ~~do valor da Cotação~~ **do total escolhido ao
   finalizar** (regra vigente de 02/12; o diálogo "Finalizar e gerar ordens" bloqueia e diz quantas faltam). Perfil
   Simples: sem mínimo (cotação automática).
-- **02/12 — O valor que vale é o total escolhido ao finalizar:** o total das escolhas (o fornecedor de cada item, o que
-  vira Ordem) define a faixa de cotação, a alçada e a aprovação automática, recalculados a cada troca no diálogo.
-  ~~O melhor preço de cada item~~ fica só como **estimativa** no bloco do detalhe ("estimativa; vale o total escolhido
-  ao finalizar").
+- **02/12 — O valor que vale é o total escolhido ao finalizar:** o total das escolhas (~~o fornecedor de cada item~~
+  desde 08/12/2026, as propostas aprovadas, com frete e desconto — regra confirmada pelo dono) define a faixa de cotação, a alçada e a
+  aprovação automática, recalculados a cada marcação no diálogo. ~~O melhor preço de cada item~~ A **sugestão de menor
+  custo por propostas** (08/12/2026) fica só como **estimativa** no bloco do detalhe ("estimativa; vale o total
+  escolhido ao finalizar").
 - **01/12 (Onda 6, 02/12) — Aprovação por alçada:** ao finalizar, dentro da **aprovação automática** (valor + prazo +
   contagem, Fluxo de compra) as Ordens nascem direto; acima dela a Cotação fica **"Aguardando aprovação"** com os
   aprovadores da **alçada** do tipo da Operação e da faixa do valor — **só os que controlam a fazenda da Cotação**
@@ -80,13 +142,76 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   (situação 10; visão "Canceladas").
 - **01/12 — Envio e mapa ficam na Cotação:** "Enviar" por fornecedor (WhatsApp ou e-mail, Onda 3), o link público com
   senha e o mapa de cotações.
-- **Premissa (pendência 1) — Perfil Simples:** a Cotação existe e é automática — um fornecedor, sem link e sem mínimo,
-  com o valor da Solicitação — e já gera a Ordem no "Aceitar e cotar" (02/12: o pedido passa pela Cotação e vai direto
-  para a Ordem, que a tela abre).
+- **Premissa (pendência 1) — Perfil Simples:** a Cotação existe e é automática — ~~um fornecedor~~ (**Substituída em
+  08/12/2026:** um fornecedor por grupo de itens, pelo fornecedor padrão do produto; ver o topo desta lista), sem link
+  e sem mínimo, com o valor da Solicitação — e já gera ~~a Ordem~~ as Ordens no "Aceitar e cotar" (02/12: o pedido
+  passa pela Cotação e vai direto para a Ordem, que a tela abre).
 - **Premissa — Completo:** dupla ciência **depois** da cotação: Pedido → Cotação → Ciência → Aprovação → Ordem. (02/12:
   confirmada — a Ciência é do encarregado do solicitante e é a etapa de verdade entre Cotação e Aprovação.)
 
 ## O que mudou
+
+### Fornecedor padrão da ficha, cadastros únicos e texto da estimativa (protótipo, não portar, 08/12/2026)
+
+- **Fonte única no simulador** (`src/mocks/dev-api/handlers/purchaseOrdersDemo.ts`): `DEMO_PRODUCTS` virou só a
+  **tabela de correspondência** entre o nome usado nos exemplos de compra e o produto do cadastro (campo `ficha`), mais
+  o que ainda é próprio da compra (armazém, categoria e centro do rateio); ~~`default_provider` e `product_type` na
+  tabela~~ saíram. O tipo de produto e o fornecedor padrão são lidos da ficha na hora (`demoCatalogProduct`, em
+  `productFiscalDemo.ts`). `PROVIDERS` virou uma visão do cadastro único (`suppliersDemoStore.ts`), com os mesmos
+  uuids e nomes.
+- **Solicitação:** o produto de cada item é o do cadastro (uuid, código e descrição da ficha); o lápis "Editar
+  produto" abre a ficha dele (antes: "Produto não encontrado no cadastro de produtos."). A busca de produto do item
+  (`GET /products/options`) lê o mesmo cadastro. O detalhe traz em `default_provider` também `supplier_code`, `unit` e
+  `factor`. Item que não é produto do cadastro (a lona da 0026) fica sem produto, com "Cadastrar produto".
+- **Busca de itens da Ordem e da Cotação** (`GET /prototype/purchase-products`, agora servida por
+  `purchaseOrdersDemo.ts`): os produtos ativos do cadastro, com o uuid da ficha.
+- **Detalhe da Cotação** (`QuotationApprovalPanel.tsx`, texto `quotationEntity.valueHint` nos 3 idiomas): a dica do
+  "Valor da cotação (estimativa)" passou a dizer "Pela sugestão de menor custo, com propostas inteiras: itens + frete −
+  desconto…" (~~"Pelo melhor preço de cada item…"~~).
+- Telas sem mudança de marcação: `AcceptBySupplierPanel.tsx` e `AcceptAndQuoteDialog.tsx` já liam `default_provider`
+  do detalhe da Solicitação; a regra pura `src/utils/supplierGroups.ts` não mudou.
+
+### Aprovação por proposta e "Aceitar e cotar" por fornecedor (protótipo, não portar, 08/12/2026)
+
+- **Finalizar e gerar ordens** (`Cotacoes/prototype/FinishQuotationDialog.tsx`, reescrito): barra de cobertura presa no
+  topo, com "Usar a sugestão de menor custo"; tabela com uma coluna por proposta (caixa "Aprovar" no cabeçalho) e as
+  linhas Itens cotados, Total dos itens, Frete, Desconto, Total, Prazo de entrega, Condição de pagamento, Validade,
+  "Aceita fornecimento parcial" (caixa que o comprador marca, com hint) e "Ver itens"; seção "Itens em mais de uma
+  proposta aprovada" (o item, "Fica na proposta de" e "Sai da proposta de"); "Itens da proposta de <fornecedor>" com
+  busca e a coluna Destino ("Vai na ordem" ou "Sai desta proposta"); linha dos itens sem cobertura que vão para a nova
+  rodada; e o aviso da faixa de cotação e do caminho (o de sempre). Abre sem nada marcado. Kit: `CustomDialog`,
+  `SimpleTable`, `Checkbox`, `HintIcon`, `ListToolbar`, `Select`, `BlockNotice` (pelo `ParameterNotice`).
+- **Regras puras** em `src/utils/quotationProposals.ts` (com teste): total da proposta, cobertura, conflito e
+  fornecimento parcial (`proposalConflicts`, `blockingProposal`), plano de Ordens (`buildProposalPlan`,
+  `validateProposalPlan`), sugestão de menor custo (`suggestLowestCost`, força bruta), conferência do servidor
+  (`validateProposalOrders`) e numeração (`numberProposalOrders`, `nextRoundSeq`). `Cotacoes/prototype/quotationAward.ts`
+  ficou só com a ponte mapa → propostas (`proposalsFromMap`); ~~`awardOptions`, `suggestAward`, `buildAwardOrders`,
+  `validateAward`~~ saíram.
+- **Mapa de cotações** (`Solicitacao/prototype/QuotationMapDialog.tsx`): o cartão ~~"Melhor de cada item"~~ virou
+  "Sugestão de menor custo" (total, quantas propostas e quantos itens cobre) e a tabela ganhou as linhas Validade e
+  "Aceita fornecimento parcial".
+- **Detalhe da Cotação** (`QuotationEntityDetail.tsx`): a aba das Ordens mostra "Nova rodada de cotação 0025-4 — 2
+  item(ns) sem cobertura" (link); a rodada mostra em Origem "Nova rodada da cotação 0025" (link).
+- **Link público do fornecedor** (`Public/RequestQuotation/RequestQuotationPublicForm.tsx`): interruptor "Aceita
+  fornecimento parcial" (`ToggleRow`, com hint), depois da previsão de entrega; vai no envio como `accepts_partial`.
+- **Perfil Simples** (`Solicitacao/prototype/AcceptBySupplierPanel.tsx`, novo; a escolha entre painel e diálogo fica em
+  `PrototypeOrderActions.tsx`): painel lateral largo (`SidePanel` com o tamanho novo `xl`, 960px) com a Operação, o
+  atalho "Mesmo fornecedor para todos", a tabela dos grupos e, no grupo aberto, busca (`ListToolbar`), seleção múltipla
+  (`Checkbox`), `BulkActionBar` com "Mover para outro fornecedor" e, no grupo sem fornecedor, "Atribuir todos a um
+  fornecedor". Quando a Operação não aceita algum item, `BlockNotice` e um seletor de Operação por Ordem. O diálogo
+  pequeno (`AcceptAndQuoteDialog.tsx`) já vem com o fornecedor padrão. Regras puras em `src/utils/supplierGroups.ts`
+  (com teste).
+- **Ordem de compra** (`OrdensCompra/prototype/PurchaseOrderEntityDetail.tsx`): aviso "Esta solicitação gerou N ordens
+  de compra" (ou "Esta cotação gerou…") com o link de cada Ordem, quando o pedido gerou mais de uma.
+- **Simulador** (`src/mocks/dev-api/handlers/purchaseOrdersDemo.ts`): a proposta guarda `acceptsPartial` e `validUntil`;
+  o `finish` confere as Ordens pela regra pura, leva frete, desconto, condição e prazo para a Ordem e cria a nova
+  rodada; `accept-and-quote` aceita `groups`; rota nova `POST /request-purchases/{uuid}/prototype/quotation-partial`
+  (`{ quotation_uuid, accepts_partial }`); o detalhe da Solicitação traz `default_provider` e `product_type` por item;
+  o da Cotação, `round_of` e `next_rounds`; o da Ordem, `sibling_orders`.
+- **Textos** nos 3 idiomas e no tipo: `quotationEntity.proposals`, `quotationEntity.acceptGroups`,
+  `quotationEntity.generatedOrders`, `quotationMap.suggestion*`, `validUntil`, `acceptsPartial` e, no link público,
+  `publicForm.fields.acceptsPartial`. Saíram `finishDescription`, `finishPrice`, `finishNoOne`, `finishNone`,
+  `finishSummary`, `finishWithout`, `finishErrors`, `bestByItem`, `bestByItemDetail` e `someItemMissing`.
 
 ### Onda F1 da fila fiscal (protótipo, não portar, 02/12/2026)
 
@@ -144,9 +269,11 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ### Finalizar e gerar ordens
 
-- Diálogo com cada item, a quantidade e um seletor do fornecedor: só quem respondeu e cotou o item, do menor para o
-  maior preço ("Sementes Brasil Central — R$ 880,00/un."), mais "Sem ordem". Vem com o menor preço de cada item.
-- Embaixo: "N ordem(ns) de compra — total R$ X" e quantos itens ficam sem ordem. "Gerar N ordem(ns)" ~~grava as Ordens
+- ~~Diálogo com cada item, a quantidade e um seletor do fornecedor: só quem respondeu e cotou o item, do menor para o
+  maior preço ("Sementes Brasil Central — R$ 880,00/un."), mais "Sem ordem". Vem com o menor preço de cada item.~~
+  **Substituída em 08/12/2026:** propostas lado a lado, aprovadas inteiras (seção "Aprovação por proposta…" acima).
+- ~~Embaixo: "N ordem(ns) de compra — total R$ X" e quantos itens ficam sem ordem.~~ 08/12/2026: a barra de cobertura
+  no topo e a linha dos itens que vão para a nova rodada. "Gerar N ordem(ns)" ~~grava as Ordens
   (numeração das avulsas: OC-0032, OC-0033…)~~ — 02/12/2026: o pedido vira a Ordem do fornecedor de maior valor (mesmo
   código) e os outros fornecedores viram filhos ("0022-2"…); a Cotação fica Finalizada e abre a aba das Ordens.
 
@@ -232,7 +359,8 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 |---|---|
 | Regras puras (situação, filtros, contagem, Cotação direta; Onda 6: "Aguardando aprovação" e o mínimo no `canFinishQuotation`) | `src/pages/Administrativo/Cotacoes/prototype/quotationEntityRules.ts` (com teste) |
 | Faixa de cotação, alçada e aprovação (Onda 6; 02/12: ciência, vez de aprovar, total escolhido) | `Cotacoes/prototype/QuotationApprovalPanel.tsx` (`QuotationParametersBlock`, `QuotationScienceStage`, `QuotationApprovalRound`); painel comum da rodada e aviso (02/12, também da Ordem avulsa) `OrdensCompra/parametrizacoes/ApprovalRoundPanel.tsx` (`ApprovalRoundPanel`, `ParameterNotice`, `ExcludedApprovers`); regras `OrdensCompra/parametrizacoes/purchaseParameters.ts` e `approvers.ts` (com teste) |
-| Escolha do vencedor por item e Ordens com o preço cotado | `Cotacoes/prototype/quotationAward.ts` (com teste; reaproveita `buildGenerateOrdersPayload`) |
+| ~~Escolha do vencedor por item e Ordens com o preço cotado~~ (08/12/2026) Aprovação por proposta: cobertura, conflito, sugestão e divisão em Ordens | `src/utils/quotationProposals.ts` (com teste); ponte com o mapa em `Cotacoes/prototype/quotationAward.ts` (com teste) |
+| Agrupamento pelo fornecedor padrão (perfil Simples, 08/12/2026) | `src/utils/supplierGroups.ts` (com teste); tela `Solicitacao/prototype/AcceptBySupplierPanel.tsx` |
 | Tipos, caminhos e chamadas | `Cotacoes/prototype/quotationEntity.ts` |
 | Telas | `Cotacoes/prototype/QuotationEntityList.tsx`, `QuotationNewForm.tsx`, `QuotationEntityDetail.tsx` (+ "Cancelar cotação", Onda 5), `FinishQuotationDialog.tsx` |
 | Adicionar fornecedor no protótipo (Onda 5) | `Solicitacao/prototype/AddQuotationProviderDialog.tsx`, `prototypeActions.ts` (`addPrototypeQuotationProvider`), `RequestQuotationTab.tsx` |
@@ -257,7 +385,15 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - **0012** — já passou pela Cotação (Finalizada, aprovada por João e Marina) e é a Ordem 0012 (AgroNutri), com o filho
   0012-2 (Campo Forte); a Cotação dela abre para leitura com o aviso da etapa atual.
 - A **0022** continua na Solicitação (com as respostas que o comprador já pediu) para o roteiro; a **0015** (perfil
-  Simples) mostra a Cotação automática.
+  Simples) mostra a Cotação automática com um fornecedor só (TratorMaq, o fornecedor padrão dos dois itens).
+- **0025** (08/12/2026) — veio da Solicitação, Em análise, 3 de 3: 30 itens de insumos da safra de soja da Santa Rita
+  e 3 propostas. **AgroNutri** cota os itens 1 a 15 (não aceita parcial; R$ 825.940,00 com frete e desconto);
+  **Cerrado Agro** cota os itens 16 a 26 (aceita parcial; R$ 257.080,00); **AgroVale** cota os itens 22 a 28 (não
+  aceita; R$ 76.460,00). Os itens 22 a 26 ficam em conflito entre Cerrado e AgroVale; os itens 29 (grafite para
+  sementes) e 30 (regulador de crescimento) ninguém cotou.
+- **0026** (08/12/2026) — Solicitação do perfil Simples na Boa Vista, 9 itens: 5 com fornecedor padrão TratorMaq (R$
+  6.820,00), 3 com Posto Estrada Real (R$ 23.364,00) e 1 sem fornecedor padrão (lona de cobertura, R$ 780,00).
+- 08/12/2026: na 0022, Cerrado e AgroNutri aceitam fornecimento parcial; na 0023, a TratorMaq aceita.
 - ~~Por baixo, itens e respostas ficam num registro de apoio com uuid de Solicitação (a própria Solicitação, ou um
   registro oculto na Cotação direta)~~ — 02/12: itens e respostas são do próprio pedido; a aba de cotações, o mapa, o
   envio e o link público trabalham pelo uuid dele. Recarregar a página volta tudo ao inicial.
@@ -270,15 +406,20 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
    02/12/2026.
 1. Menu Suprimentos: Solicitações de compra, **Cotações**, Ordens de compra e Parametrizações (Onda 6).
 2. **Cotações** (02/12: só a etapa Cotação, códigos do pedido): em "Em andamento" aparecem ~~0023, 0014 e 0013~~
-   0024, 0023, 0014 e 0013 (leva 2, 02/12);
+   ~~0024, 0023, 0014 e 0013 (leva 2, 02/12)~~ 0025, 0024, 0023, 0014 e 0013 (08/12/2026);
    "Canceladas" vazia (~~"Finalizadas" mostra a COT-0001~~ — a finalizada já é Ordem); origem "Diretas" só a 0023; a
    busca "lubrificantes" acha a 0023.
 3. **Fluxo 1:** Solicitação **0022** → "Aceitar e cotar" (5 fornecedores já marcados; a Operação "Compra de sementes"
    vem da Solicitação) → abre a **Cotação 0022** (o mesmo pedido) "Em análise", 4 de 5, com a origem "Veio da etapa
    Solicitação do mesmo pedido" → a 0022 sai da lista de Solicitações e aparece em Cotações → "Finalizar e gerar
-   ordens": a sugestão dá 3 ordens (total R$ 82.270,50); trocar o milho para a AgroNutri dá 2 → enviar (Completo:
-   ciência e aprovação, passo 14) → a Cotação fica Finalizada com o aviso "Este pedido agora está em Ordem de compra" e
-   a aba das Ordens com **0022** (AgroNutri) e **0022-2** (Campo Forte) e os itens em ordem. ~~3 Ordens OC-xxxx~~.
+   ordens": ~~a sugestão dá 3 ordens (total R$ 82.270,50); trocar o milho para a AgroNutri dá 2~~ (08/12/2026, por
+   proposta) "Usar a sugestão de menor custo" marca Sementes Brasil Central e Campo Forte: "5 de 5 itens cobertos · 2
+   ordem(ns) de compra · total R$ 82.767,50" (valor calculado pela regra; não conferido no navegador) → enviar
+   (Completo: ciência e aprovação, passo 14) → a Cotação fica Finalizada com o aviso "Este pedido agora está em Ordem
+   de compra" e a aba das Ordens com **0022** (Sementes Brasil Central) e **0022-2** (Campo Forte) e os itens em
+   ordem. ~~0022 (AgroNutri) e 0022-2 (Campo Forte)~~ ~~3 Ordens OC-xxxx~~. Variante do conflito com escolha: marcar
+   Cerrado e AgroNutri (as duas aceitam parcial) mostra os 5 itens em "Itens em mais de uma proposta aprovada" e pede
+   com qual proposta cada um fica.
 4. Abrir uma das Ordens: a aba Origem ("Veio da etapa Cotação do mesmo pedido"; no filho, "Pedido-filho de 0022") e o
    **preço cotado** (ex.: inoculante a R$ 16,90, não os R$ 18,00 da Solicitação).
 5. Abrir a Solicitação 0022 sem recarregar: o aviso "Este pedido agora está em Ordem de compra" no topo e na aba
@@ -287,8 +428,9 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 6. **Fluxo 2:** Cotações → "Nova cotação": criar vazio acusa a fazenda; preencher fazenda, Operação, um item e dois
    fornecedores → abre a Cotação "Aberta" com o **próximo número da sequência comum** (ex.: 0032), origem "Cotação
    direta", 0 de 2; a Operação troca no detalhe ("Operação da cotação trocada.").
-7. **Perfil Simples:** Solicitação **0015** → "Aceitar e cotar" pede Operação e um fornecedor → abre direto a **Ordem
-   0015** ao preço da Solicitação (a Cotação automática fica Finalizada, para leitura).
+7. **Perfil Simples:** Solicitação **0015** → "Aceitar e cotar" pede Operação e um fornecedor (08/12/2026: já vem a
+   TratorMaq, o fornecedor padrão dos produtos) → abre direto a **Ordem 0015** ao preço da Solicitação (a Cotação
+   automática fica Finalizada, para leitura). Conferido no navegador em 08/12/2026.
 8. Tela única de Solicitações: o seletor de visões não tem "Em compra" nem "Recebimento".
 9. **Adicionar fornecedor (Onda 5):** Cotação **0014** (~~COT-0003~~) → "Adicionar Fornecedor": a lista não traz
    Posto, Cerrado nem AgroNutri (já estão); escolher Campo Forte → a aba passa a "(4)", "1 de 4" e Campo Forte
@@ -299,17 +441,20 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
     (Finalizada, já é Ordem) não tem o botão.
 11. **Coluna Tipo (Onda 5; 02/12: Operação):** tela única → Rejeitadas: a 0018 aparece com a Operação "Compra de
     defensivos" (~~"Produto"~~).
-12. **Mínimo de cotações (Onda 6):** Cotação **0013** (~~COT-0002~~; R$ 108.800,00, 2 de 2): "Acima de R$ 50.000,00: exige 3", aviso "Pela
+12. **Mínimo de cotações (Onda 6):** Cotação **0013** (~~COT-0002~~; ~~R$ 108.800,00~~ 08/12/2026: R$ 105.536,00, a proposta da Sementes Brasil Central com o desconto; 2 de 2): "Acima de R$ 50.000,00: exige 3", aviso "Pela
     estimativa, faltam 1" ~~e "Finalizar e gerar ordens" desabilitado~~; 02/12: "Finalizar e gerar ordens" abre e o
     diálogo diz "Faltam 1 cotação(ões) respondida(s) para a faixa do total escolhido…", com o envio desabilitado.
-13. **Gera direto (Onda 6):** Cotação **0023** (~~COT-0004~~; R$ 11.112,00, faixa "De R$ 10.000 a R$ 50.000: exige 2",
-    2 respondidas) → "Finalizar" diz "Dentro da aprovação automática" (até R$ 15.000 no mês) → "Gerar 2 ordem(ns)" →
+13. **Gera direto (Onda 6):** Cotação **0023** (~~COT-0004~~; ~~R$ 11.112,00~~ 08/12/2026: R$ 11.138,00, Posto com os
+    dois óleos e TratorMaq, que aceita parcial, só com a graxa; faixa "De R$ 10.000 a R$ 50.000: exige 2", 2
+    respondidas) → "Finalizar" → "Usar a sugestão de menor custo" → "Dentro da aprovação automática" (até R$ 15.000 no
+    mês) → "Gerar 2 ordem(ns)" →
     Finalizada; o pedido vira a Ordem **0023** (Posto, o maior valor) e nasce o filho **0023-2** (TratorMaq) — conferido
     no navegador em 02/12/2026.
 14. **Aprovação por alçada (Onda 6; 02/12 com a fusão):** 0022 (perfil Completo desde 02/12) → "Aceitar e cotar" com
-    "Compra de sementes" → a Cotação 0022 (~~COT-0005~~; R$ 82.270,50, exige 3, 4 respondidas; ciência do João; aprovadores João e Carlos;
-    Beatriz fora da fazenda) → "Finalizar": trocar o adubo para "Sem ordem" recalcula (R$ 46.030,50, outra faixa, 1
-    aprovação); voltar → "Enviar para aprovação" → **"Aguardando ciência"** (etapa Ciência) → "Dar ciência como João
+    "Compra de sementes" → a Cotação 0022 (~~COT-0005~~; ~~R$ 82.270,50~~ 08/12/2026: estimativa de R$ 82.767,50, calculada pela regra; exige 3, 4 respondidas; ciência do João; aprovadores João e Carlos;
+    Beatriz fora da fazenda) → "Finalizar": ~~trocar o adubo para "Sem ordem" recalcula (R$ 46.030,50, outra faixa, 1
+    aprovação); voltar~~ (08/12/2026, por proposta: marcar só a Sementes Brasil Central recalcula o total e a faixa;
+    "Usar a sugestão de menor custo" volta às duas propostas) → "Enviar para aprovação" → **"Aguardando ciência"** (etapa Ciência) → "Dar ciência como João
     Batista Lima" → "Aguardando aprovação" 0 de 2 → "Aprovar como João Batista Lima" → "Agora: 2ª aprovação, de Marina
     Duarte (encarregado de João Batista Lima)" → "Aprovar como Marina Duarte" → Finalizada; o pedido vira a Ordem 0022
     com os filhos 0022-2 e 0022-3 (~~3 Ordens~~); o histórico mostra a ciência e as duas aprovações. (02/12/2026,
@@ -324,8 +469,76 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
     rateio" (só essa linha fica "Ajustado por Ana Paula Ribeiro…") → "Aprovar como Ana Paula Ribeiro" → Finalizada →
     "Abrir em Ordem de compra" → a Ordem 0024 com o rateio ajustado. Na 0022 (insumos, só itens de armazém), o painel não
     oferece o ajuste e a seção diz que nenhum item vira custo na compra. Conferido no navegador em 02/12/2026 (0024).
+17. **Aprovação por proposta (08/12/2026):** Cotação **0025** → "Finalizar e gerar ordens": abre com "0 de 30 itens
+    cobertos · 0 ordem(ns) de compra · total R$ 0,00" e as três propostas lado a lado (AgroVale "7 de 30", Cerrado "11
+    de 30", AgroNutri "15 de 30"; só a Cerrado com "Aceita fornecimento parcial: Sim") → "Usar a sugestão de menor
+    custo" marca as três: "28 de 30 itens cobertos · 3 ordem(ns) de compra · total R$ 1.104.580,00".
+18. **Conflito (08/12/2026):** ainda na 0025, "Itens em mais de uma proposta aprovada (5)": inseticida para percevejo,
+    inseticida para lagarta, adjuvante, óleo mineral e espalhante ficam na AgroVale e saem da Cerrado (a única que
+    aceita parcial; a escolha já vem feita). "Ver itens" da Cerrado → os 5 aparecem como "Sai desta proposta" e os
+    outros 6 como "Vai na ordem"; a busca filtra pelo nome.
+19. **Não dá para aprovar juntas (08/12/2026):** Cotação **0013** → "Finalizar" → marcar Sementes Brasil Central e
+    depois Cerrado Agro: a segunda não marca e aparece "Não é possível aprovar Cerrado Agro Comércio e Sementes Brasil
+    Central juntas: as duas cotaram 1 item(ns) em comum e nenhuma aceita fornecimento parcial."
+20. **Nova rodada (08/12/2026):** na 0025, com a sugestão aplicada, a linha "2 item(ns) sem cobertura vão para uma nova
+    rodada de cotação: Grafite para sementes, Regulador de crescimento." → "Enviar para aprovação" → "Aprovar como João
+    Batista Lima" → "Aprovar como Marina Duarte" → Finalizada; a aba das Ordens mostra **0025** (AgroNutri, 15 itens),
+    **0025-2** (Cerrado, 6 itens) e **0025-3** (AgroVale, 7 itens) e "Nova rodada de cotação **0025-4** — 2 item(ns) sem
+    cobertura". Abrir a 0025-4: Aberta, 0 de 3, origem "Nova rodada da cotação 0025". Abrir a Ordem 0025: aviso "Esta
+    solicitação gerou 3 ordens de compra" com os links e, na aba Pagamento, "30/60/90 dias", frete R$ 6.400,00, outras
+    despesas −R$ 8.200,00 (o desconto) e 3 parcelas que conferem com o total.
+21. **Perfil Simples por fornecedor (08/12/2026):** Solicitação **0026** → "Aceitar e cotar" abre o painel "Aceitar e
+    gerar ordens": 0026 · Posto Estrada Real · 3 itens · R$ 23.364,00; 0026-2 · TratorMaq · 5 itens · R$ 6.820,00; "Sem
+    fornecedor definido" · 1 item · R$ 780,00; embaixo "1 item(ns) sem fornecedor definido." e o botão desabilitado →
+    "Ver itens" do grupo sem fornecedor → marcar a lona → "Mover para outro fornecedor": TratorMaq → "Mover" (ou
+    "Atribuir todos a um fornecedor") → TratorMaq passa a 6 itens, R$ 7.600,00 → "Aceitar e gerar 2 ordem(ns)" → abre a
+    **Ordem 0026** (Posto) com "Esta solicitação gerou 2 ordens de compra" e o link da **0026-2** (TratorMaq).
+    Variante: trocar a Operação para "Compra de fertilizantes" mostra "A operação Compra de fertilizantes não aceita 8
+    item(ns) desta solicitação. Escolha a operação de cada ordem." e um seletor de Operação por Ordem (só com
+    `FISCAL_PROTOTYPE`).
+22. **Link público (08/12/2026):** `/orcamento/demo-22-4` (senha de demonstração) mostra "Aceita fornecimento parcial"
+    depois da previsão de entrega, desligado.
+23. **Mapa de cotações (08/12/2026):** Cotação **0023** → "Mapa de Cotações": "Sugestão de menor custo R$ 11.138,00 — 2
+    proposta(s) · cobre 3 de 3 itens" e as linhas Validade e "Aceita fornecimento parcial".
+    Passos 17 a 23 conferidos no navegador em 08/12/2026 (recarregar a página volta os dados ao inicial).
+24. Testes novos: `npx vitest run src/utils/quotationProposals.test.ts src/utils/supplierGroups.test.ts
+    src/pages/Administrativo/Cotacoes`.
+25. **Fornecedor padrão da ficha (08/12/2026):** Solicitação **0026** → "Aceitar e cotar": 0026 · Posto Estrada Real ·
+    3 itens · R$ 23.364,00; 0026-2 · TratorMaq · 5 itens · R$ 6.820,00; "Sem fornecedor definido" · 1 item · R$ 780,00
+    (os mesmos números, agora lidos da ficha do produto). Fechar; Produtos → **000701 Filtro de óleo do motor** →
+    Editar → aba Fornecedores → adicionar o Posto Estrada Real com um código e marcar como padrão → Salvar → voltar à
+    0026 → "Aceitar e cotar": Posto 4 itens (R$ 23.880,00) e TratorMaq 4 itens (R$ 6.304,00).
+26. **Editar produto pela Solicitação (08/12/2026):** Solicitação 0026 em edição
+    (`/administrativo/solicitacao/0000d3e0-0000-4000-8000-000000000026`) → lápis do 1º item: abre a ficha "Código
+    000701 · Filtro de óleo do motor" com as abas, sem "Produto não encontrado". O 9º item (lona) mostra "Cadastrar
+    produto".
+27. **Texto da estimativa (08/12/2026):** Cotação **0013** → bloco "Faixa de cotação e alçada" → dica do "Valor da
+    cotação (estimativa)": "Pela sugestão de menor custo, com propostas inteiras…".
+    Passos 25 (primeira parte) e 26 conferidos no navegador em 08/12/2026; a troca do fornecedor padrão e o passo 27
+    estão cobertos por teste (`suppliersDemo.test.ts`) e pela leitura do texto, não conferidos no navegador.
+28. Testes: `npx vitest run src/mocks/dev-api/handlers/suppliersDemo.test.ts`.
 
 ## A fazer
+
+- [x] **Front (protótipo, 08/12/2026):** aprovação por proposta (cobertura, conflito e fornecimento parcial, sugestão de
+      menor custo, nova rodada) e "Aceitar e cotar" por fornecedor no perfil Simples.
+- [ ] **Backend:** campo "Aceita fornecimento parcial" e validade na resposta do fornecedor (link público e edição pelo
+      comprador), devolvidos no mapa de cotações.
+- [ ] **Backend:** "finalizar" por proposta — uma Ordem por proposta aprovada, com frete, desconto, condição de
+      pagamento e prazo cotados; recusar item em duas Ordens e proposta que não aceita parcial sem todos os itens.
+- [ ] **Backend:** nova rodada de cotação (filho na etapa Cotação com vínculo com o pai e os itens sem cobertura).
+- [ ] **Backend:** "aceitar e cotar" do perfil Simples por grupos (fornecedor, itens e Operação por Ordem) e o
+      fornecedor padrão do produto no detalhe da Solicitação.
+- [ ] **Backend:** campo de desconto na Ordem (hoje o desconto da proposta entra negativo em "Outras despesas").
+- [x] **Front (protótipo, 08/12/2026):** ler o fornecedor padrão da ficha do produto (D-50) — feito, com o catálogo
+      único de produtos e o cadastro único de fornecedores. ~~No protótipo é um espelho nos produtos de demonstração
+      da compra.~~
+- [ ] **Backend:** o detalhe da Solicitação devolver, por item, o produto do cadastro e o vínculo padrão (fornecedor,
+      código no fornecedor, embalagem e fator), lidos do cadastro de produtos na hora.
+- [ ] **Front (protótipo):** os exemplos de compra ainda chamam 12 produtos por um nome curto próprio (ex.: "Diesel
+      S10" para "Óleo diesel S10"), pela tabela de correspondência; armazém, categoria e centro do rateio desses
+      produtos também seguem na tabela da compra. Passar a usar a descrição e os padrões da ficha.
+- [ ] **Front:** escolher os fornecedores da nova rodada (hoje, os mesmos convidados).
 
 - [ ] **Backend:** ~~entidade Cotação~~ — 02/12/2026 (objeto único): a etapa Cotação do mesmo registro (situação,
       origem, fazenda, comprador, Operação herdada e trocável, prazo, itens, fornecedores convidados e respostas por
@@ -363,6 +576,10 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   existe na etapa Solicitação; voltar de etapa (Cotação → Solicitação) não existe no protótipo.
 - 02/12/2026 (objeto único): confirmar a premissa PO-1 (o pai fica com o fornecedor de maior valor; filhos do maior para
   o menor) e PO-5 (Operação trocável também "Em análise"). Ver o doc da Ordem.
+- ~~08/12/2026: confirmar as premissas PP-1 a PP-9.~~ Decidida em 08/12/2026: PP-1 a PP-5 e PP-8 confirmadas pelo
+  dono; PP-7 substituída (fornecedor padrão lido da ficha do produto). Seguem abertas a PP-6 (proposta que perde todos
+  os itens não gera Ordem; frete e desconto não mudam) e a PP-9 (até quando o comprador marca "Aceita fornecimento
+  parcial").
 
 ## Registro de edições
 
@@ -377,3 +594,5 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 02/12/2026 | (commit da leva 2 da Ordem) | Decisões do dono: rateio do custo dos itens escolhidos (só sem armazém e serviço) na Cotação que aguarda a alçada, ajustado pelo ordenador de despesas na vez ("Ajustar rateio" no painel comum) e herdado pela Ordem; Cotação 0024 de demonstração (serviço tomado, aguardando a Ana); roteiro 16 |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 02/12/2026 | (commit da onda F1 fiscal) | Onda F1 da fila fiscal (`FISCAL_PROTOTYPE`): busca do item da Nova cotação pelo tipo de produto aceito pela Operação, com mensagem de bloqueio e recusa igual no simulador |
+| 08/12/2026 | (branch `cotacao-por-proposta`) | Decisões do dono: aprovação por proposta (~~vencedor por item~~), barra de cobertura, conflito e "Aceita fornecimento parcial" (campo da proposta, também no link público), sugestão de menor custo por propostas inteiras, nova rodada de cotação para os itens sem cobertura, uma Ordem por proposta com frete, condição e prazo cotados; perfil Simples com "Aceitar e cotar" agrupado pelo fornecedor padrão (painel largo, mover e atribuir, Operação por Ordem) e aviso das Ordens geradas; regras puras em `src/utils/quotationProposals.ts` e `supplierGroups.ts`; exemplos 0025 e 0026; premissas PP-1 a PP-9 |
+| 08/12/2026 | (branch `cotacao-por-proposta`, 2ª leva) | Decisões do dono: PP-1 a PP-5 e PP-8 confirmadas (valor total da proposta na faixa e na alçada, sugestão, conflito com uma saída, nova rodada com as Ordens, desconto em "Outras despesas", Simples ao preço da Solicitação e sem alçada); fornecedor padrão lido da ficha do produto (~~PP-7~~), catálogo único de produtos e cadastro único de fornecedores no simulador (tabela de correspondência), produto do item da Solicitação = produto do cadastro; texto "Pelo melhor preço de cada item…" trocado nos 3 idiomas; roteiros 25 a 28 |

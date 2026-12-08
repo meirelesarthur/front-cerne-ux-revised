@@ -111,6 +111,7 @@ import {
   demoProductGroup,
   demoProductGroups,
 } from './productGroupsDemoStore';
+import { demoSupplierName, demoSupplierOptions } from './suppliersDemoStore';
 
 const PROBLEM_TEXTS = productFiscalProblemTexts(languageProductFiscal, languageFiscalKit);
 
@@ -263,7 +264,7 @@ function fromSeed(seed: DemoProductSeed): DemoProduct {
       },
       suppliers: (seed.suppliers ?? []).map(([supplier, code, unit, factor, isDefault], index) => ({
         key: `sp-${seed.n}-${index}`,
-        supplier_uuid: DEMO_SUPPLIERS[supplier].uuid,
+        supplier_uuid: DEMO_SUPPLIERS[supplier],
         supplier_code: code,
         unit,
         conversion: 'multiply',
@@ -807,11 +808,9 @@ function recordOptions(): ProductRecordOptions {
     warehouses: WAREHOUSE_LIST,
     cost_centers: DEMO_COST_CENTER_LIST,
     financial_categories: DEMO_FINANCIAL_CATEGORIES.map((c) => ({ uuid: c.uuid, name: c.name })),
-    suppliers: Object.values(DEMO_SUPPLIERS).map((s) => ({
-      uuid: s.uuid,
-      name: s.name,
-      document: s.document,
-    })),
+    // 08/12/2026: o cadastro único de fornecedores (`suppliersDemoStore.ts`); o inativo segue na lista para o
+    // vínculo que já existe continuar com nome.
+    suppliers: demoSupplierOptions(),
     ingredients: Object.values(DEMO_INGREDIENTS),
     concentration_units: DEMO_CONCENTRATION_UNITS,
     toxicological_classes: DEMO_TOXICOLOGICAL_CLASSES,
@@ -970,6 +969,95 @@ export function demoProductBySupplierCode(
     }
   }
   return null;
+}
+
+// ---- catálogo único com a compra e com a ficha do fornecedor (decisão do dono de 08/12/2026) ---------------------
+
+/** O vínculo produto ↔ fornecedor como a compra e a ficha do fornecedor leem (D-50). */
+export interface DemoProductSupplierLink {
+  supplier_uuid: string;
+  supplier_name: string | null;
+  supplier_code: string | null;
+  /** Embalagem do fornecedor e o fator para a unidade de estoque. */
+  unit: string | null;
+  conversion: 'multiply' | 'divide';
+  factor: number | null;
+  is_default: boolean;
+}
+
+const toSupplierLink = (link: ProductRecordData['suppliers'][number]): DemoProductSupplierLink => ({
+  supplier_uuid: link.supplier_uuid as string,
+  supplier_name: demoSupplierName(link.supplier_uuid),
+  supplier_code: link.supplier_code,
+  unit: link.unit,
+  conversion: link.conversion,
+  factor: link.factor,
+  is_default: link.is_default,
+});
+
+/** O produto do cadastro como a compra lê: identificação, tipo fiscal que vale e o fornecedor padrão da ficha. */
+export interface DemoCatalogProduct {
+  uuid: string;
+  code: string;
+  description: string;
+  is_enabled: boolean;
+  stock_unit: string | null;
+  product_type: FiscalProductType | null;
+  controls_stock: boolean;
+  financial_category_uuid: string | null;
+  /** O vínculo padrão da aba Fornecedores (D-50); `null` = o produto não tem fornecedor padrão. */
+  default_supplier: DemoProductSupplierLink | null;
+}
+
+const toCatalogProduct = (p: DemoProduct): DemoCatalogProduct => {
+  const link = p.data.suppliers.find((s) => s.is_default && !!s.supplier_uuid);
+  return {
+    uuid: p.uuid,
+    code: p.code,
+    description: p.data.description,
+    is_enabled: p.data.is_enabled,
+    stock_unit: p.data.stock_unit,
+    product_type: effectiveFiscal(p).product_type,
+    controls_stock: p.data.stock.controls_stock,
+    financial_category_uuid: p.data.stock.financial_category_uuid,
+    default_supplier: link ? toSupplierLink(link) : null,
+  };
+};
+
+/**
+ * O produto do cadastro pelo uuid, lido NA HORA (quem edita o fornecedor padrão na ficha muda o agrupamento da
+ * próxima Solicitação). `null` fora do cadastro.
+ */
+export function demoCatalogProduct(uuid: string | null | undefined): DemoCatalogProduct | null {
+  const product = uuid ? find(uuid) : undefined;
+  return product ? toCatalogProduct(product) : null;
+}
+
+/** Todos os produtos do cadastro (ativos e inativos), em ordem de descrição. */
+export function demoCatalogProducts(): DemoCatalogProduct[] {
+  return products.map(toCatalogProduct).sort((a, b) => a.description.localeCompare(b.description, 'pt-BR'));
+}
+
+/** Visão inversa do D-50: os produtos que um fornecedor fornece (aba "Produtos fornecidos" da ficha dele). */
+export function demoProductsOfSupplier(supplierUuid: string): (DemoProductSupplierLink & {
+  product_uuid: string;
+  product_code: string;
+  product_description: string;
+  product_enabled: boolean;
+})[] {
+  return products
+    .flatMap((p) =>
+      p.data.suppliers
+        .filter((link) => link.supplier_uuid === supplierUuid)
+        .map((link) => ({
+          ...toSupplierLink(link),
+          product_uuid: p.uuid,
+          product_code: p.code,
+          product_description: p.data.description,
+          product_enabled: p.data.is_enabled,
+        }))
+    )
+    .sort((a, b) => a.product_code.localeCompare(b.product_code));
 }
 
 /** Produtos com tributação de ICMS (própria ou do grupo), para o impacto da troca de regime do emissor. */
@@ -1210,6 +1298,28 @@ export const productFiscalDemoRoutes: MockRoute[] = [
         }))
         .sort((a, b) => a.code.localeCompare(b.code));
       return { body: sources };
+    },
+  },
+  // 08/12/2026 (decisão do dono, catálogo único): a busca de produto das telas (`GET /products/options` — itens da
+  // Solicitação, da Cotação, do Orçamento, da Ordem e da NF-e) lê o MESMO cadastro da ficha. Antes vinha do mock
+  // sintético, com produtos que a ficha não conhecia ("Produto não encontrado no cadastro de produtos").
+  {
+    method: 'get',
+    pattern: /^\/products\/options$/,
+    handler: ({ params }) => {
+      const search = norm(params.search);
+      const rows = products
+        .filter((p) => p.data.is_enabled && (!search || norm(`${p.code} ${p.data.description}`).includes(search)))
+        .sort((a, b) => a.code.localeCompare(b.code))
+        .map((p) => ({
+          uuid: p.uuid,
+          code: p.code,
+          description: p.data.description,
+          requires_coffee_fields: false,
+          measurement: DEMO_MEASUREMENTS[p.data.stock_unit ?? 'UN'] ?? DEMO_MEASUREMENTS.UN,
+          measurement_second: null,
+        }));
+      return paginate(rows, params);
     },
   },
   // Cadastro de produção, só para os produtos de demonstração (os demais seguem para o mock sintético).

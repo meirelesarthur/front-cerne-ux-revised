@@ -148,6 +148,7 @@ export function WeightCaptureStepForm({
             type="button"
             variant="outline"
             title={text.scaleConnection.captureButton}
+            iconName="scale"
             onClick={scale.captureWeight}
             loading={scale.status === 'connecting'}
           />

@@ -1,3 +1,4 @@
+import { ActionWords } from "./action-words";
 import { Masks } from "./masks";
 import { Validations } from "./validations";
 
@@ -43,6 +44,10 @@ export interface DefaltStrings {
   previous: string;
   finish: string;
   toGoBack: string;
+  /** Contador do rodapé de etapas (`StepFooter`): "Etapa {current} de {total}". */
+  stepCounter: string;
+  /** Palavras que abrem o rótulo de um botão → ação (ícone automático do `Button`). */
+  actionWords: ActionWords;
   noFavorites: string;
   noRecentAccess: string;
   addFavorite: string;

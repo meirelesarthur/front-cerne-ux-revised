@@ -1,15 +1,24 @@
 // src/components/ui/StepFooter.tsx
 // Rodapé padrão de formulário multi-etapas — porte fiel de `StepFooter.tsx` do
-// design system `cerne`: contador "Etapa X de N" à esquerda; à direita, Voltar
-// (secundário) e Próximo/Salvar (primário), ambos com largura mínima de 190px
+// design system `cerne`: contador "Etapa X de N" à esquerda; à direita, juntos,
+// Voltar (secundário) e Próximo/Salvar (primário), ambos com largura mínima de 190px
 // (`t.size.stepBtn`). Vai no slot `footer` do `FormContainer`.
+//
+// É o modelo do padrão único de rodapé (decisão do dono, 08/12/2026): montado sobre
+// `ActionFooter`. Todo wizard usa este componente — nada de rodapé de etapas à mão.
+//
+// Ícones: saem do mapa central (`design/actionIcons.ts`). O rótulo genérico já resolve
+// ("Voltar"/"Anterior"/"Cancelar" à esquerda; "Próximo" com a seta à direita; "Salvar"
+// com o disquete). Rótulo próprio ("Sair", "Emitir nota") → informe `backAction`/`nextAction`.
 //
 // Textos chegam por props (i18n é responsabilidade de quem chama — `languageGB`
 // com caminho completo); o componente não tem string própria.
 
-import { Box, Flex, Text } from '@chakra-ui/react';
+import { actionFromLabel, Button } from '@/components/Button';
 
-import { Button } from '@/components/Button';
+import type { ActionName } from '@/design/actionIcons';
+
+import { ActionFooter } from './ActionFooter';
 
 const STEP_BUTTON_MIN_WIDTH = '190px'; // DS: t.size.stepBtn
 
@@ -19,7 +28,10 @@ export interface StepFooterProps {
   backLabel: string;
   nextLabel: string;
   onBack: () => void;
-  onNext: () => void;
+  /** Clique do botão principal. Dispensável quando `nextFormId` envia um formulário. */
+  onNext?: () => void;
+  /** `id` do `<form>` que o botão principal envia (`type="submit"`), quando o formulário mora no corpo. */
+  nextFormId?: string;
   /** Desabilita o Voltar (ex.: durante o envio). */
   backDisabled?: boolean;
   /** Spinner + desabilitado no botão principal (evita double-submit). */
@@ -27,6 +39,15 @@ export interface StepFooterProps {
   nextDisabled?: boolean;
   /** Esconde o botão principal (ex.: sem permissão de salvar). */
   hideNext?: boolean;
+  /** Ação do botão da esquerda, quando o rótulo não é genérico. Default: pelo rótulo, senão `back`. */
+  backAction?: ActionName;
+  /** Ação do botão principal, quando o rótulo não é genérico. Default: pelo rótulo, senão `next`. */
+  nextAction?: ActionName;
+}
+
+/** Monta o contador a partir do texto genérico `languageGB.defaltStrings.stepCounter`. */
+export function stepCounterLabel(template: string, current: number, total: number): string {
+  return template.replace('{current}', String(current)).replace('{total}', String(total));
 }
 
 export function StepFooter({
@@ -35,38 +56,38 @@ export function StepFooter({
   nextLabel,
   onBack,
   onNext,
+  nextFormId,
   backDisabled,
   nextLoading = false,
   nextDisabled,
   hideNext = false,
+  backAction,
+  nextAction,
 }: StepFooterProps) {
   return (
-    <Box width="full" display="flex" alignItems="center" justifyContent="space-between" gap={4}>
-      <Text fontSize="base" color="fg.muted">
-        {stepLabel}
-      </Text>
-
-      <Flex gap="8px">
+    <ActionFooter info={stepLabel}>
+      <Button
+        title={backLabel}
+        action={backAction ?? actionFromLabel(backLabel) ?? 'back'}
+        variant="secondary"
+        type="button"
+        minW={STEP_BUTTON_MIN_WIDTH}
+        onClick={onBack}
+        disabled={backDisabled}
+      />
+      {!hideNext && (
         <Button
-          title={backLabel}
-          variant="secondary"
-          type="button"
+          title={nextLabel}
+          action={nextAction ?? actionFromLabel(nextLabel) ?? 'next'}
+          type={nextFormId ? 'submit' : 'button'}
+          form={nextFormId}
           minW={STEP_BUTTON_MIN_WIDTH}
-          onClick={onBack}
-          disabled={backDisabled}
+          onClick={onNext}
+          loading={nextLoading}
+          disabled={nextDisabled ?? nextLoading}
         />
-        {!hideNext && (
-          <Button
-            title={nextLabel}
-            type="button"
-            minW={STEP_BUTTON_MIN_WIDTH}
-            onClick={onNext}
-            loading={nextLoading}
-            disabled={nextDisabled ?? nextLoading}
-          />
-        )}
-      </Flex>
-    </Box>
+      )}
+    </ActionFooter>
   );
 }
 

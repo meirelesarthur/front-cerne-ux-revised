@@ -6,7 +6,10 @@ import {
 } from "@chakra-ui/react";
 import { FieldNamesMarkedBoolean } from "react-hook-form";
 
+import { Icon } from "@/components/ui/Icon";
+
 import { LanguageDate } from "@/@types/language";
+import { getActionIcon } from "@/design/actionIcons";
 
 interface ButtonSaveAndNextProps extends ChakraButtonProps {
   dirtyFields: Partial<Readonly<FieldNamesMarkedBoolean<any>>>;
@@ -29,8 +32,13 @@ export const ButtonSaveAndNext = forwardRef<
     void dirtyFields;
     void create;
 
+    // Ícone da ação pelo mapa central (decisão do dono, 08/12/2026). `minWidth` no lugar
+    // de `width` fixo: com o ícone, "Salvar"/"Guardar" não pode ser cortado.
+    const saveIcon = getActionIcon('save');
+
     return (
-      <ChakraButton {...rest} ref={ref} width={24}>
+      <ChakraButton {...rest} ref={ref} minWidth={24}>
+        {saveIcon && <Icon name={saveIcon.icon} size="sm" />}
         {languageGB.defaltStrings.save}
       </ChakraButton>
     );

@@ -144,6 +144,8 @@ export function NotificationQueue() {
       >
         <Button
           title={languageGB.defaltStrings.clearAllNotifications}
+          // Painel de notificações fica como está (decisão do dono, 08/12/2026): link sem ícone.
+          action="none"
           tooltip={languageGB.defaltStrings.clearAllNotificationsToolTip}
           variant="ghost"
           p="0"
@@ -154,6 +156,7 @@ export function NotificationQueue() {
         />
         <Button
           title={languageGB.defaltStrings.markAsRead}
+          action="none"
           tooltip={languageGB.defaltStrings.markAsReadToolTip}
           variant="ghost"
           p="0"

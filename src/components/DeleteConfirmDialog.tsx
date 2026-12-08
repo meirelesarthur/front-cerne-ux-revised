@@ -117,6 +117,9 @@ export function DeleteConfirmDialog({
           />
           <Button
             title={confirmButtonText || defaultConfirmButton}
+            // Ícone pelo mapa central (08/12/2026): o "Excluir" padrão leva a lixeira; rótulo próprio
+            // ("Descartar", "Confirmar"…) resolve pelo texto ou fica sem ícone.
+            action={!confirmButtonText && isDestructive ? "delete" : undefined}
             variant={isDestructive ? "destructive" : "solid"}
             onClick={onConfirm}
             loading={isLoading}

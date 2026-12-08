@@ -1,9 +1,11 @@
 // src/pages/Administrativo/Solicitacao/prototype/QuotationMapDialog.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (27/11/2026) — "Mapa de cotações" em pop-up, no lugar do Excel.
-//   - Resumo: melhor total (quem cotou todos os itens), "melhor de cada item"
-//     (total, quantos fornecedores — uma Ordem por fornecedor — e a economia) e
-//     quantas cotações chegaram.
+//   - Resumo: melhor total (quem cotou todos os itens), ~~"melhor de cada item"
+//     (total, quantos fornecedores — uma Ordem por fornecedor — e a economia)~~
+//     desde 08/12/2026 a SUGESTÃO DE MENOR CUSTO por propostas inteiras
+//     (`suggestLowestCost`: a aprovação é por proposta, não por item) e quantas
+//     cotações chegaram. Embaixo, também a validade e "Aceita fornecimento parcial".
 //   - Tabela item × fornecedor: preço unitário e total da linha; o menor preço
 //     do item em verde com a marca "Menor"; "—" quando o fornecedor não cotou.
 //     Fornecedores do mais barato no geral para o mais caro (`buildQuotationMap`).
@@ -23,6 +25,10 @@ import { useLanguage } from '@/hooks/useLanguage';
 import api from '@/services/api';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
+import formatDate from '@/utils/formatDate';
+import { suggestLowestCost } from '@/utils/quotationProposals';
+
+import { mapItemUuids, proposalsFromMap } from '../../Cotacoes/prototype/quotationAward';
 
 import { buildQuotationMap, type QuotationMapData, type QuotationMapSupplier } from './quotationMap';
 
@@ -172,10 +178,13 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
     line('total', text.total, (s) => formatCurrencyBRL(s.total), true);
     line('delivery', text.delivery, (s) => (s.delivery_days !== null ? text.days.replace('{value}', String(s.delivery_days)) : '—'));
     line('payment', text.payment, (s) => s.payment_condition ?? '—');
+    // 08/12/2026 (aprovação por proposta): validade e "Aceita fornecimento parcial" de cada proposta.
+    line('validUntil', text.validUntil, (s) => (s.valid_until ? formatDate(s.valid_until) : '—'));
+    line('acceptsPartial', text.acceptsPartial, (s) => (s.accepts_partial ? text.yes : text.no));
   }
 
   const best = map?.bestComplete;
-  const byItem = map?.bestByItem;
+  const suggestion = map ? suggestLowestCost(mapItemUuids(map), proposalsFromMap(map)) : null;
 
   return (
     <CustomDialog
@@ -184,7 +193,7 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
       title={requestCode ? `${text.title} · ${requestCode}` : text.title}
       subtitle={text.subtitle}
       size="form"
-      footer={<Button title={text.close} variant="secondary" type="button" onClick={onClose} />}
+      footer={<Button title={text.close} action="close" variant="secondary" type="button" onClick={onClose} />}
     >
       {isLoading || !map ? (
         <Flex justify="center" py={10}>
@@ -199,15 +208,18 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
               detail={best ? `${best.name}${best.delivery_days !== null ? ` · ${text.days.replace('{value}', String(best.delivery_days))}` : ''}${best.payment_condition ? ` · ${best.payment_condition}` : ''}` : text.noneComplete}
               highlight
             />
+            {/* 08/12/2026 (decisão do dono): ~~"Melhor de cada item"~~ — a aprovação é por PROPOSTA; o resumo
+                mostra a combinação de propostas inteiras de menor custo (itens + frete − desconto). */}
             <SummaryCard
-              label={text.bestByItem}
-              value={byItem && byItem.complete ? formatCurrencyBRL(byItem.total) : '—'}
+              label={text.suggestion}
+              value={suggestion ? formatCurrencyBRL(suggestion.total) : '—'}
               detail={
-                byItem && byItem.complete
-                  ? text.bestByItemDetail
-                      .replace('{count}', String(byItem.suppliers))
-                      .replace('{saving}', formatCurrencyBRL(Math.max(0, byItem.saving ?? 0)))
-                  : text.someItemMissing
+                suggestion
+                  ? text.suggestionDetail
+                      .replace('{count}', String(suggestion.approved.length))
+                      .replace('{covered}', String(suggestion.covered))
+                      .replace('{total}', String(map.items.length))
+                  : text.noSuggestion
               }
             />
             <SummaryCard

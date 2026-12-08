@@ -19,8 +19,11 @@ export interface SidePanelProps {
   subtitle?: ReactNode;
   /** Ações fixas embaixo (ex.: "Cancelar" e "Salvar"). */
   footer?: ReactNode;
-  /** `md` (padrão, 480px) ou `lg` (640px). */
-  size?: 'md' | 'lg';
+  /**
+   * `md` (padrão, 480px), `lg` (640px) ou `xl` (960px, aditivo de 08/12/2026: painel largo para tabela com
+   * seleção, como o "Aceitar e gerar ordens" por fornecedor).
+   */
+  size?: 'md' | 'lg' | 'xl';
   children: ReactNode;
 }
 
@@ -62,7 +65,7 @@ export function SidePanel({
             overflow="hidden"
             boxShadow="overlay"
             width="100%"
-            maxWidth={size === 'lg' ? '640px' : '480px'}
+            maxWidth={size === 'xl' ? '960px' : size === 'lg' ? '640px' : '480px'}
           >
             <Drawer.Header borderBottom="1px solid" borderColor="border2" pr="12">
               <Box minW={0}>

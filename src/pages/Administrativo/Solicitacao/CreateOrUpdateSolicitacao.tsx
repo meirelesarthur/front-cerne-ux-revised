@@ -740,12 +740,14 @@ export default function CreateOrUpdateSolicitacao() {
           </Flex>
         ) : undefined
       }
-      // Rodapé no padrão dos formulários: Cancelar à esquerda; à direita as
-      // ações de trâmite (quando a pessoa pode executá-las) e Salvar.
+      // Rodapé no padrão de 08/12/2026: tudo junto à direita, por importância —
+      // Cancelar, as ações de trâmite (quando a pessoa pode executá-las) e, na
+      // ponta direita, a principal (Salvar). Cada botão informa a sua ação (ícone).
       footer={
         <>
           <Button
             title={languageGB.defaltStrings.cancel}
+            action="cancel"
             variant="secondary"
             type="button"
             onClick={() => navigate(-1)}
@@ -756,6 +758,7 @@ export default function CreateOrUpdateSolicitacao() {
             {PURCHASE_ORDER_PROTOTYPE && isEditing && requestPurchaseData && canCreate && (
               <Button
                 title={text.form.prototype.duplicate.button}
+                action="duplicate"
                 variant="outline"
                 type="button"
                 onClick={() => setDuplicateOpen(true)}
@@ -769,6 +772,7 @@ export default function CreateOrUpdateSolicitacao() {
             {showTramiteBar && canReceive && !PURCHASE_ORDER_PROTOTYPE && (
               <Button
                 title={text.actions.receiveButton}
+                action="receive"
                 variant="outline"
                 type="button"
                 onClick={() => receiveMutation.mutate(undefined)}
@@ -779,6 +783,7 @@ export default function CreateOrUpdateSolicitacao() {
             {showTramiteBar && canTransfer && (
               <Button
                 title={text.actions.transferButton}
+                action="transfer"
                 variant="outline"
                 type="button"
                 onClick={transferDisclosure.onOpen}
@@ -788,6 +793,7 @@ export default function CreateOrUpdateSolicitacao() {
             {showTramiteBar && canStepBackAction && (
               <Button
                 title={text.actions.changeStatusButton}
+                action="reopen"
                 variant="outline"
                 type="button"
                 onClick={changeStatusDisclosure.onOpen}
@@ -797,6 +803,7 @@ export default function CreateOrUpdateSolicitacao() {
             {showTramiteBar && canQuotationJustification && (
               <Button
                 title={text.actions.quotationJustificationButton}
+                action="justify"
                 variant="outline"
                 type="button"
                 onClick={quotationJustificationDisclosure.onOpen}
@@ -806,6 +813,7 @@ export default function CreateOrUpdateSolicitacao() {
             {showTramiteBar && canEdit && (
               <Button
                 title={text.actions.finishButton}
+                action="finish"
                 variant="outline"
                 type="button"
                 onClick={() => finishMutation.mutate(undefined)}
@@ -816,6 +824,7 @@ export default function CreateOrUpdateSolicitacao() {
             {canSave && (
               <Button
                 title={languageGB.defaltStrings.save}
+                action="save"
                 type="submit"
                 form="request-purchase-form"
                 loading={isSubmitting}
@@ -1194,9 +1203,10 @@ export default function CreateOrUpdateSolicitacao() {
         onClose={quotationJustificationDisclosure.onClose}
         title={text.actions.quotationJustificationDialogTitle}
         footer={
-          <Flex gap={3}>
+          <Flex gap={2}>
             <Button
               title={languageGB.defaltStrings.cancel}
+              action="cancel"
               variant="secondary"
               type="button"
               onClick={quotationJustificationDisclosure.onClose}
@@ -1204,6 +1214,7 @@ export default function CreateOrUpdateSolicitacao() {
             />
             <Button
               title={languageGB.defaltStrings.confirm}
+              action="confirm"
               type="button"
               onClick={handleQuotationJustificationConfirm}
               loading={quotationJustificationMutation.isPending}

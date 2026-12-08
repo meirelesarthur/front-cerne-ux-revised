@@ -490,6 +490,7 @@ export default function CreateOrUpdateEmissor() {
         isEditing && canManageCertificate ? (
           <Button
             title={text.certificate.title}
+            action="open"
             variant="outline"
             onClick={() => navigate(`/cadastros-base/emissores/${issuerUuid}/certificado`)}
           />

@@ -22,6 +22,7 @@ import { Input } from '@/components/Form/Input';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RepeaterList } from '@/components/ui/RepeaterList';
 import { toaster } from '@/components/ui/toaster';
@@ -132,15 +133,24 @@ export default function QuotationNewForm() {
       title={text.newTitle}
       subtitle={text.newSubtitle}
       footer={
-        <>
-          {tried && (error === 'suppliers' || error === 'items') && (
-            <Text fontSize="sm" color="fg.error" mr="auto">
-              {text.newErrors[error]}
-            </Text>
-          )}
-          <Button title={text.finishCancel} variant="secondary" type="button" onClick={() => navigate(QUOTATION_ENTITY_PATH)} />
-          <Button title={text.create} type="button" onClick={save} loading={busy} disabled={busy} />
-        </>
+        <ActionFooter
+          info={
+            tried && (error === 'suppliers' || error === 'items') ? (
+              <Text fontSize="sm" color="fg.error">
+                {text.newErrors[error]}
+              </Text>
+            ) : null
+          }
+        >
+          <Button
+            title={text.finishCancel}
+            action="cancel"
+            variant="secondary"
+            type="button"
+            onClick={() => navigate(QUOTATION_ENTITY_PATH)}
+          />
+          <Button title={text.create} action="save" type="button" onClick={save} loading={busy} disabled={busy} />
+        </ActionFooter>
       }
     >
       <RequestTabHeader title={text.generalTitle} />
