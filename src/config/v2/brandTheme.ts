@@ -103,10 +103,12 @@ export const DEFAULT_BRAND_THEME: BrandTheme = {
 export const MAX_LOGO_BYTES = 300 * 1024;
 
 const STORAGE_KEY = 'gb-brand-theme';
+/** Com parceiro pelo endereço (`brandPartners.ts`), cada parceiro guarda a sua personalização à parte. */
+const storageKey = (partner?: string | null) => (partner ? `${STORAGE_KEY}:${partner}` : STORAGE_KEY);
 
-export function loadBrandTheme(): BrandTheme | null {
+export function loadBrandTheme(partner?: string | null): BrandTheme | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey(partner));
     if (!raw) return null;
     return { ...DEFAULT_BRAND_THEME, ...(JSON.parse(raw) as Partial<BrandTheme>) };
   } catch {
@@ -114,10 +116,10 @@ export function loadBrandTheme(): BrandTheme | null {
   }
 }
 
-export function saveBrandTheme(theme: BrandTheme | null): void {
+export function saveBrandTheme(theme: BrandTheme | null, partner?: string | null): void {
   try {
-    if (theme) localStorage.setItem(STORAGE_KEY, JSON.stringify(theme));
-    else localStorage.removeItem(STORAGE_KEY);
+    if (theme) localStorage.setItem(storageKey(partner), JSON.stringify(theme));
+    else localStorage.removeItem(storageKey(partner));
   } catch {
     // Cota do navegador estourada (logos grandes): a marca vale só nesta aba.
   }
@@ -207,6 +209,12 @@ export function brandColorTokens(theme: BrandTheme) {
 
 export function fontStack(font: BrandFont): string {
   return `'${font}', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`;
+}
+
+/** `rgba(r, g, b, a)` de uma cor em hex (para sobreposições e brilhos com a cor da marca). */
+export function rgbaString(hex: string, alpha: number): string {
+  const [r, g, b] = toRgb(hex);
+  return `rgba(${r},${g},${b},${alpha})`;
 }
 
 const rgba = (hex: string, alpha: number) => {
