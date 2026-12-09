@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `b0525d2` · 1740 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `4ab0b25` · 1740 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -1563,3 +1563,7 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 81a5191 feat(ui): menu por processo em 3 niveis (arranjo em menuLayout sobre o catalogo de telas)
 - b90a456 docs(ux): mapa de mudancas regenerado com o menu por processo
 - b0525d2 feat(ui): nomes de tela curtos no menu e busca global sem acento, plural e ordem, com apelidos
+- 2ed0072 docs(ux): mapa de mudancas regenerado com nomes e busca global
+- 65662ee fix(ui): descricao do cartao Cotacoes na central de Compras
+- 509da1a style(ui): espaco na chave adm-sup-oc das descricoes do menu
+- 4ab0b25 feat(ui): icone proprio por tela nas centrais do menu por processo
