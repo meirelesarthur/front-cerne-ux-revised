@@ -34,7 +34,9 @@ Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), 
 - **Pré-visualização** `src/pages/Configuracoes/IdentidadeVisual/BrandPreview.tsx`: miniatura do Cerne (menu, lista de
   Ordens de compra, campo em foco) e do login com as cores do rascunho.
 - **Kit (novos, portáveis):** `src/components/ui/ColorSwatchPicker.tsx` (escolha de cor por amostras, `radiogroup`) e
-  `src/components/ui/LogoUploadField.tsx` (envio de imagem com pré-visualização no fundo certo).
+  `src/components/ui/LogoUploadField.tsx` (envio de imagem com pré-visualização no fundo certo; uma linha por logo:
+  caixa de 128×82 px à esquerda, nome, legenda e botões à direita, na mesma altura da caixa; "Remover" só com ícone
+  e dica, para caber na coluna de 400 px).
 - **Tema em tempo de execução** (`src/contexts/ThemeContext/index.tsx` + `src/config/v2/brandTheme.ts`): com marca
   aplicada, o `createSystem` recebe as escalas `green`, `blue` e `brand` geradas da cor escolhida (mesmo deslocamento
   de `blue` de `color-tokens.ts`), a fonte em `fonts.body`/`fonts.heading` e os tokens semânticos que guardam o verde
@@ -84,3 +86,4 @@ Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), 
 | Data | Commit | O que mudou |
 |---|---|---|
 | 08/12/2026 | — | Tela, pré-visualização, tema em tempo de execução, logos no menu e textos nos 3 idiomas. |
+| 09/12/2026 | — | Logos em linhas (caixa à esquerda, textos e botões à direita) para alinhar no pixel; "Remover" vira botão só com ícone. |

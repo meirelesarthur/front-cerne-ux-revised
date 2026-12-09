@@ -136,7 +136,7 @@ export default function IdentidadeVisual() {
         <Flex direction="column" gap={4} minW={0}>
           <SettingsPanel title={text.logos.title} hint={text.logos.hint}>
             <SettingsPanelCard>
-              <Flex gap={3} wrap={{ base: 'wrap', md: 'nowrap' }}>
+              <Flex direction="column" gap={4}>
                 <LogoUploadField
                   label={text.logos.full}
                   help={text.logos.fullHelp}

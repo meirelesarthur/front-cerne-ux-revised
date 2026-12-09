@@ -5,11 +5,12 @@
 
 import { useRef } from 'react';
 
-import { Box, Flex, Image, Text, VisuallyHidden } from '@chakra-ui/react';
+import { Box, Flex, IconButton, Image, Text, VisuallyHidden } from '@chakra-ui/react';
 
 import { Button } from '@/components/Button';
 
 import { Icon } from './Icon';
+import { Tooltip } from './tooltip';
 
 export interface LogoUploadFieldProps {
   label: string;
@@ -40,51 +41,71 @@ export function LogoUploadField({
   const dark = surface === 'dark';
 
   return (
-    <Flex direction="column" gap="6px" minW={0} flex="1 1 0">
-      <Text fontSize="md" fontWeight="semibold" color="strongText">
-        {label}
-      </Text>
+    <Flex align="center" gap={4} minW={0} w="full">
       <Flex
-        h="76px"
+        flexShrink={0}
+        w="128px"
+        h="82px"
         align="center"
         justify="center"
         borderRadius="lg"
         borderWidth="1px"
-        borderStyle={value ? 'solid' : 'dashed'}
-        borderColor="cardBorder"
+        borderStyle={value || dark ? 'solid' : 'dashed'}
+        borderColor={dark ? 'gray.900' : 'cardBorder'}
         bg={dark ? 'gray.900' : 'cardBG'}
         px={3}
         overflow="hidden"
       >
         {value ? (
-          <Image src={value} alt={label} maxH="44px" maxW="100%" objectFit="contain" />
+          <Image src={value} alt={label} maxH="40px" maxW="100%" objectFit="contain" />
         ) : (
-          <Box color={dark ? 'gray.400' : 'fg.muted'}>
+          <Box color={dark ? 'gray.400' : 'fg.muted'} lineHeight={0}>
             <Icon name="image-add" size={22} />
           </Box>
         )}
       </Flex>
-      {help && (
-        <Text fontSize="sm" color="fg.muted">
-          {help}
+      <Flex direction="column" gap="2px" minW={0} flex="1">
+        <Text fontSize="md" fontWeight="semibold" color="strongText" lineHeight="20px" truncate>
+          {label}
         </Text>
-      )}
-      <Flex gap="6px">
-        <VisuallyHidden>
-          <input
-            ref={inputRef}
-            type="file"
-            accept={accept}
-            aria-label={`${uploadLabel}: ${label}`}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) onSelect(file);
-              e.target.value = '';
-            }}
-          />
-        </VisuallyHidden>
-        <Button title={uploadLabel} variant="secondary" size="sm" type="button" iconName="upload" onClick={() => inputRef.current?.click()} />
-        {value && <Button title={removeLabel} variant="secondary" size="sm" type="button" iconName="delete" onClick={onRemove} />}
+        {help && (
+          <Text fontSize="sm" color="fg.muted" lineHeight="18px" truncate>
+            {help}
+          </Text>
+        )}
+        <Flex gap="6px" mt="6px">
+          <VisuallyHidden>
+            <input
+              ref={inputRef}
+              type="file"
+              accept={accept}
+              aria-label={`${uploadLabel}: ${label}`}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onSelect(file);
+                e.target.value = '';
+              }}
+            />
+          </VisuallyHidden>
+          <Button title={uploadLabel} variant="secondary" size="sm" type="button" iconName="upload" onClick={() => inputRef.current?.click()} />
+          {value && (
+            // Só ícone: com "Enviar" e "Remover" escritos, a linha não cabe na coluna de 400px.
+            <Tooltip content={removeLabel}>
+              <IconButton
+                {...({ variant: 'secondary' } as Record<string, string>)}
+                size="sm"
+                w="34px"
+                minW="34px"
+                px={0}
+                type="button"
+                aria-label={`${removeLabel}: ${label}`}
+                onClick={onRemove}
+              >
+                <Icon name="delete" size="sm" />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Flex>
       </Flex>
     </Flex>
   );
