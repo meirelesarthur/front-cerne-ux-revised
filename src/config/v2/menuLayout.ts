@@ -390,6 +390,47 @@ export const menuLayout: MenuLayoutModule[] = [
 ];
 
 /**
+ * Ícone da tela dentro do menu por processo, quando o do catálogo repetiria o de outra tela do mesmo grupo.
+ * A central do grupo mostra as telas lado a lado: cada cartão precisa de um ícone só dele (`menuLayout.test.ts` cobra).
+ */
+export const MENU_ICON_OVERRIDES: Record<string, IconName> = {
+  // Comercial › Estoque
+  'adm-est-eis': 'package-check',
+  // Agricultura › Carregamento
+  'ope-agr-car-cbi': 'arrow-down-circle',
+  'ope-agr-car-cbe': 'arrow-up-circle',
+  // Pecuária › Rebanho
+  'cad-pec-reb': 'fence',
+  // Pecuária › Transferências
+  'ope-pec-tra-abc': 'chart-column',
+  'ope-pec-tra-lf': 'truck',
+  'ope-pec-tra-af': 'arrow-left-right',
+  'ope-pec-tra-lma': 'move',
+  // Pecuária › Reprodução
+  'ope-pec-rep-adv': 'settings-sliders',
+  // Pecuária › Confinamento
+  'ope-pec-die-set': 'grid',
+  'ope-pec-die-cur': 'fence',
+  // Pecuária › Cadastros
+  'cad-pec-obn': 'message',
+  'cad-pec-tid': 'hash',
+  'cad-pec-dtc': 'document-search',
+  'cad-pec-dia': 'check-circle',
+  'cad-pec-pan': 'settings-sliders',
+  // Financeiro › Cadastros
+  'cad-fin-bnk': 'building',
+  'cad-fin-cty': 'layers',
+  'cad-fin-agr': 'folder',
+  'cad-fin-acg': 'calculator',
+  // Fiscal › Documentos
+  'fis-mdf-lis': 'manifest',
+  // Configurações › Empresa e acesso
+  'cfg-cnf': 'settings-sliders',
+  // Configurações › Auditoria
+  'adm-atv-rec': 'activity',
+};
+
+/**
  * Ids do catálogo que não aparecem no menu, com o motivo. A tela continua existindo no endereço dela.
  * Item que virou grupo: o nome dele agora é o rótulo do grupo e os filhos são as telas do grupo.
  */

@@ -27,6 +27,8 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 - **Entradas repetidas saem do menu** (a tela continua no endereço): Rateio (redireciona para Categorias Financeiras),
   NFS-e recebidas (redireciona para os documentos recebidos), segunda entrada de DF-e no Estoque, Novo CT-e, Novo MDF-e
   e Contratar plano. Lista e motivo em `MENU_DROPPED_IDS`.
+- **Nenhuma central repete ícone** (09/12/2026): dentro de um grupo, cada tela tem um ícone só dela. Quando o ícone
+  do catálogo repetiria o de outra tela do grupo, o do menu vem de `MENU_ICON_OVERRIDES`; o catálogo não muda.
 
 ## O que mudou
 
@@ -95,3 +97,4 @@ Pendências de decisão:
 | 08/12/2026 | 81a5191 | Arranjo por processo aplicado: 8 módulos, 37 grupos, sem 4º nível. |
 | 08/12/2026 | (este commit) | 80 nomes de tela curtos nos 3 idiomas; nome antigo vira apelido da busca. |
 | 09/12/2026 | (este commit) | Conferência das 37 centrais de grupo na tela; descrição que faltava no cartão Cotações (3 idiomas). |
+| 09/12/2026 | (este commit) | Ícone próprio para 23 telas que repetiam o ícone de outra na mesma central (`MENU_ICON_OVERRIDES` em `src/config/v2/menuLayout.ts`); o teste do arranjo cobra que nenhuma central repita ícone. |

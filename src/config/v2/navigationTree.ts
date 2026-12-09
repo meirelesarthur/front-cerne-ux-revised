@@ -20,7 +20,7 @@
 import type { IconName } from '@/components/ui/Icon';
 
 import { FISCAL_PROTOTYPE } from './fiscalPrototype';
-import { MENU_LEADING_MODULE_IDS, MENU_TRAILING_MODULE_IDS, menuLayout } from './menuLayout';
+import { MENU_ICON_OVERRIDES, MENU_LEADING_MODULE_IDS, MENU_TRAILING_MODULE_IDS, menuLayout } from './menuLayout';
 import { PURCHASE_ORDER_PROTOTYPE } from './purchaseOrderPrototype';
 import { UNIFIED_PURCHASE_ORDERS_ENABLED } from './purchaseOrdersFeature';
 import { SERVICE_ORDERS_ENABLED } from './serviceOrdersFeature';
@@ -4289,7 +4289,10 @@ export function buildMenu(catalog: NavModule[]): NavModule[] {
       groups: groups
         .map(({ items, ...group }): NavGroup => ({
           ...group,
-          items: items.map((id) => screens.get(id)).filter((s): s is NavSubItem => !!s),
+          items: items
+            .map((id) => screens.get(id))
+            .filter((s): s is NavSubItem => !!s)
+            .map((s) => (MENU_ICON_OVERRIDES[s.id] ? { ...s, icon: MENU_ICON_OVERRIDES[s.id] } : s)),
         }))
         .filter((group) => group.items.length > 0),
     }))

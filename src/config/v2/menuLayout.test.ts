@@ -38,6 +38,17 @@ describe('arranjo do menu por processo', () => {
     expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
   });
 
+  it('nenhuma central mostra dois cartões com o mesmo ícone', () => {
+    const repeated = menuModules
+      .filter((m) => !KEPT.includes(m.id))
+      .flatMap((m) => m.groups ?? [])
+      .flatMap((g) => {
+        const icons = g.items.map((i) => i.icon);
+        return g.items.filter((i, index) => i.icon && icons.indexOf(i.icon) !== index).map((i) => `${g.id}: ${i.id}`);
+      });
+    expect(repeated).toEqual([]);
+  });
+
   it('o trilho segue a ordem combinada', () => {
     expect(menuModules.map((m) => m.id)).toEqual([
       'painel',
