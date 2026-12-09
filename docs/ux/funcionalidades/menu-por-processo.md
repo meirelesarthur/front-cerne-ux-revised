@@ -98,3 +98,4 @@ Pendências de decisão:
 | 08/12/2026 | (este commit) | 80 nomes de tela curtos nos 3 idiomas; nome antigo vira apelido da busca. |
 | 09/12/2026 | (este commit) | Conferência das 37 centrais de grupo na tela; descrição que faltava no cartão Cotações (3 idiomas). |
 | 09/12/2026 | (este commit) | Ícone próprio para 23 telas que repetiam o ícone de outra na mesma central (`MENU_ICON_OVERRIDES` em `src/config/v2/menuLayout.ts`); o teste do arranjo cobra que nenhuma central repita ícone. |
+| 09/12/2026 | (este commit) | Identidade visual (`cfg-idv`) entra em Configurações › Empresa e acesso, com descrição e apelidos de busca. |

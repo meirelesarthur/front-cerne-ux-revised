@@ -239,6 +239,7 @@ export const navDescriptions: Record<string, string> = {
   'cfg-per': 'What each profile can see and do.',
   'cfg-par': 'General system parameters.',
   'cfg-cnf': 'Company preferences.',
+  'cfg-idv': 'Company logo, colors and font across the system.',
   'cfg-pln': 'Current plan and plan options.',
   'fin-mp': 'Mercado Pago account linked to the system.',
   'cfg-app': 'Apps linked to your account.',

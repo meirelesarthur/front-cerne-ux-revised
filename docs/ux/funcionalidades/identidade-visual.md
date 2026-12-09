@@ -11,7 +11,7 @@ Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), 
 
 ## Regras vigentes
 
-- **08/12/2026 — Onde fica:** menu **Configurações › Identidade visual** (`cfg-idv`), rota
+- **08/12/2026 — Onde fica:** menu **Configurações › Empresa e acesso › Identidade visual** (`cfg-idv`; grupo do menu por processo desde 09/12/2026), rota
   `/configuracoes/identidade-visual`, mesma permissão da Configuração (`config_view`).
 - **08/12/2026 — O que o cliente escolhe:** três logos (completo para fundo claro, para fundo escuro e símbolo do
   menu recolhido; SVG, PNG ou WebP até 300 KB), **cor de marca** (5 paletas prontas ou um código de cor próprio),
@@ -47,11 +47,11 @@ Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), 
   existem; sem arquivo, vale o da Cerne.
 - **Textos:** módulo `identidadeVisual` em `src/constants/languages/language{PtBr,EnUs,EsEs}/languageIdentidadeVisual.ts`
   e tipo em `src/@types/language/module-identidade-visual/`.
-- **Menu e rota:** `src/config/v2/navigationTree.ts`, `src/config/v2/navigationPermissions.ts`, `src/router/index.tsx`.
+- **Menu e rota:** `src/config/v2/navigationTree.ts`, `src/config/v2/menuLayout.ts` (lugar no menu por processo), `src/config/v2/navigationPermissions.ts`, `src/router/index.tsx`.
 
 ## Como validar
 
-1. Abra `/configuracoes/identidade-visual` (menu Configurações › Identidade visual).
+1. Abra `/configuracoes/identidade-visual` (menu Configurações › Empresa e acesso › Identidade visual).
 2. Escolha **Azul**, fundo **Frio** e fonte **Inter**: a pré-visualização muda e o selo vira "Alterações não aplicadas".
 3. Confira o aviso de contraste: Verde Cerne mostra 3,8:1 em vermelho; Azul mostra 6,7:1 em verde.
 4. **Aplicar ao sistema**: o menu ativo, os botões, a paginação, a fonte e o fundo mudam em todas as telas (ex.:
@@ -87,3 +87,4 @@ Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), 
 |---|---|---|
 | 08/12/2026 | — | Tela, pré-visualização, tema em tempo de execução, logos no menu e textos nos 3 idiomas. |
 | 09/12/2026 | — | Logos em linhas (caixa à esquerda, textos e botões à direita) para alinhar no pixel; "Remover" vira botão só com ícone. |
+| 09/12/2026 | (este commit) | Tela entra no menu por processo, em Configurações › Empresa e acesso, com descrição e apelidos de busca nos 3 idiomas. |

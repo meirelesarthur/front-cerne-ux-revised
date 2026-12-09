@@ -240,6 +240,7 @@ export const navDescriptions: Record<string, string> = {
   'cfg-per': 'Lo que cada perfil puede ver y hacer.',
   'cfg-par': 'Parámetros generales del sistema.',
   'cfg-cnf': 'Preferencias de la empresa.',
+  'cfg-idv': 'Logo, colores y fuente de la empresa en todo el sistema.',
   'cfg-pln': 'Plan contratado y opciones de plan.',
   'fin-mp': 'Cuenta de Mercado Pago vinculada al sistema.',
   'cfg-app': 'Aplicaciones vinculadas a su cuenta.',

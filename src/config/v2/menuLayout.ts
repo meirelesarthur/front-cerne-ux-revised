@@ -359,7 +359,7 @@ export const menuLayout: MenuLayoutModule[] = [
         id: 'cfg-empresa',
         label: 'Empresa e acesso',
         icon: 'building',
-        items: ['cad-pes-usr', 'cad-pes-per', 'cfg-per', 'cfg-par', 'cad-ger-par', 'cfg-cnf', 'cfg-pln'],
+        items: ['cad-pes-usr', 'cad-pes-per', 'cfg-per', 'cfg-par', 'cad-ger-par', 'cfg-cnf', 'cfg-idv', 'cfg-pln'],
       },
       {
         id: 'cfg-integracoes',

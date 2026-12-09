@@ -32,6 +32,7 @@ export const navAliases: Record<string, string[]> = {
   'cad-pes-fun': ['colaborador', 'empregado'],
   'cad-pes-usr': ['login', 'acesso', 'senha'],
   'cfg-per': ['permissão', 'acesso'],
+  'cfg-idv': ['white-label', 'marca', 'logo', 'cores', 'tema'],
   'cad-ben-inv': ['patrimônio', 'imobilizado', 'bem'],
   'adm-gp-adi': ['Adiantamento Salarial', 'vale'],
   'cad-fis-pla': ['contábil', 'contabilidade'],
