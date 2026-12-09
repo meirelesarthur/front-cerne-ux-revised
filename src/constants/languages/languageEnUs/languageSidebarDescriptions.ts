@@ -95,7 +95,7 @@ export const navDescriptions: Record<string, string> = {
   // Administrative › Supplies
   'adm-sup-sla': 'Expected time for each purchase step.',
   'adm-sup-cota': 'Supplier proposals side by side, to pick the best one.',
-  'adm-sup-oc':'One order per supplier, from a request or standalone, with a delivery forecast.',
+  'adm-sup-oc': 'One order per supplier, from a request or standalone, with a delivery forecast.',
   'adm-sup-par': 'Purchase flow, quotation ranges and approval levels.',
   'adm-sup-flx': 'Flow profile and automatic approval.',
   'adm-sup-fxc': 'How many quotes each value range requires.',

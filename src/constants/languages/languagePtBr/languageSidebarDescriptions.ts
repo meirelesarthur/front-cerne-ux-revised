@@ -96,7 +96,7 @@ export const navDescriptions: Record<string, string> = {
   // Administrativo › Suprimentos
   'adm-sup-sla': 'Prazo esperado de cada etapa da compra.',
   'adm-sup-cota': 'Propostas dos fornecedores lado a lado, para escolher a melhor.',
-  'adm-sup-oc':'Uma ordem por fornecedor, da solicitação ou avulsa, com previsão de entrega.',
+  'adm-sup-oc': 'Uma ordem por fornecedor, da solicitação ou avulsa, com previsão de entrega.',
   'adm-sup-par': 'Fluxo de compra, faixas de cotação e alçadas de aprovação.',
   'adm-sup-flx': 'Perfil do fluxo e aprovação automática.',
   'adm-sup-fxc': 'Quantas cotações cada faixa de valor exige.',
