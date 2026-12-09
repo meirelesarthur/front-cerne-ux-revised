@@ -18,53 +18,48 @@ import { FiArrowRight, FiHash } from "react-icons/fi";
 import { useLanguage } from "@/hooks/useLanguage";
 import type { SearchItem } from "@/hooks/useHeaderSearchIndex";
 
-/** Corte de resultados exibidos — idêntico ao cerne (`SearchBar.tsx`), sem fuzzy. */
+import { matchesSearchQuery, rankMenuSearch } from "./menuSearch";
+
+/** Corte de resultados exibidos. */
 export const HEADER_SEARCH_RESULTS_LIMIT = 8;
 
 /**
- * Match case-insensitive por label/moduleLabel/groupLabel, cortado em
- * `HEADER_SEARCH_RESULTS_LIMIT` — pura, exportada para ser reaproveitada pelo
- * `HeaderSearch` (TASK-FE-903) no cálculo do wrap-clamp de teclado (precisa da
- * MESMA contagem de resultados que é renderizada aqui).
+ * Resultados da busca, na ordem de `rankMenuSearch` (sem acento, singular ou plural, palavras em
+ * qualquer ordem, apelidos), cortados em `HEADER_SEARCH_RESULTS_LIMIT`. Pura, exportada para o
+ * `HeaderSearch` usar a MESMA contagem no teclado.
  */
 export function filterHeaderSearchResults(
   items: SearchItem[],
   query: string
 ): SearchItem[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-
-  return items
-    .filter(
-      (item) =>
-        item.label.toLowerCase().includes(q) ||
-        item.moduleLabel.toLowerCase().includes(q) ||
-        (item.groupLabel?.toLowerCase().includes(q) ?? false)
-    )
-    .slice(0, HEADER_SEARCH_RESULTS_LIMIT);
+  return rankMenuSearch(items, query).slice(0, HEADER_SEARCH_RESULTS_LIMIT);
 }
 
+/** Realça as palavras do nome que casam com a consulta (comparação sem acento e sem plural). */
 function HighlightedLabel({ text, query }: { text: string; query: string }) {
-  const q = query.trim();
-  if (!q) return <>{text}</>;
+  if (!query.trim()) return <>{text}</>;
 
-  const idx = text.toLowerCase().indexOf(q.toLowerCase());
-  if (idx === -1) return <>{text}</>;
-
+  const parts = text.split(/([\p{L}\p{N}-]+)/u);
   return (
     <>
-      {text.slice(0, idx)}
-      <Text
-        as="mark"
-        bg="yellow.100"
-        _dark={{ bg: "yellow.700" }}
-        color="inherit"
-        borderRadius="sm"
-        px="1px"
-      >
-        {text.slice(idx, idx + q.length)}
-      </Text>
-      {text.slice(idx + q.length)}
+      {parts.map((part, index) =>
+        index % 2 === 1 && matchesSearchQuery(part, query) ? (
+          <Text
+            // eslint-disable-next-line react/no-array-index-key
+            key={index}
+            as="mark"
+            bg="yellow.100"
+            _dark={{ bg: "yellow.700" }}
+            color="inherit"
+            borderRadius="sm"
+            px="1px"
+          >
+            {part}
+          </Text>
+        ) : (
+          part
+        )
+      )}
     </>
   );
 }

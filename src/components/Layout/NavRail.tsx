@@ -86,8 +86,13 @@ function NavRailContent({
   const { languageGB } = useLanguage();
   // `theme` só alimenta a troca de logo (claro/escuro) — o toggle de tema em
   // si mudou para o menu da conta (TASK-071-FE-05/06).
-  const { theme } = useTheme();
+  const { theme, brand } = useTheme();
   const isDark = theme === "dark";
+  // Logos do cliente (white-label, protótipo de 08/12/2026) — sem arquivo, vale o da Cerne.
+  const brandLogos = brand?.logos;
+  const fullLogo = isDark ? (brandLogos?.fullDark ?? brandLogos?.full ?? logoFullWhite) : (brandLogos?.full ?? logoFull);
+  const minLogo = brandLogos?.symbol ?? (isDark ? logoMinWhite : logoMin);
+  const logoAlt = brand?.displayName || "GB Cerne";
   // Árvore de módulos já podada pelas permissões do usuário (F4 do plano de
   // permissionamento) — item sem permissão não aparece em nenhuma superfície.
   const visibleModules = useMenuModules();
@@ -134,8 +139,10 @@ function NavRailContent({
       >
         <Image
           // DS: logo horizontal completo (CERNE) com a sidebar aberta; só o "C" quando colapsada.
-          src={collapsed ? (isDark ? logoMinWhite : logoMin) : (isDark ? logoFullWhite : logoFull)}
-          alt="GB Cerne"
+          src={collapsed ? minLogo : fullLogo}
+          alt={logoAlt}
+          maxW={collapsed ? "32px" : "150px"}
+          objectFit="contain"
           h="28px"
           w="auto"
           userSelect="none"

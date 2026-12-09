@@ -2773,6 +2773,8 @@ const CreateOrUpdateHelp = lazy(() => import('@/pages/Configuracoes/Help/CreateO
 // aqui, `RequirePermission`). `Config` é catálogo GLOBAL (contrato de tela
 // §1.2/§5) — sem `farm.context`.
 const Config = lazy(() => import('@/pages/Configuracoes/Config'));
+// Identidade visual (white-label, protótipo de 08/12/2026 — não portar como está).
+const IdentidadeVisual = lazy(() => import('@/pages/Configuracoes/IdentidadeVisual'));
 
 // ---- Privado: Configurações — Aplicativos (App, TASK-APP-FE-01) ----
 // Mesmo padrão de Tutoriais/Help acima: rotas registradas diretamente aqui
@@ -5002,6 +5004,14 @@ export function AppRoutes() {
           path="/configuracoes/config"
           element={
             <RequirePermission permission="config_view">{lazyRoute(Config)}</RequirePermission>
+          }
+        />
+        {/* Configurações — Identidade visual (white-label, protótipo de 08/12/2026, não portar como
+            está): tela única; mesmo gate `config_view` da Configuração. */}
+        <Route
+          path="/configuracoes/identidade-visual"
+          element={
+            <RequirePermission permission="config_view">{lazyRoute(IdentidadeVisual)}</RequirePermission>
           }
         />
         {/* Site (Site, esteira 97-Esteiras/061): tela ÚNICA de configuração

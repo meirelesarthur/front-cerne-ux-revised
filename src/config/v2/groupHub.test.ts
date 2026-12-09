@@ -30,10 +30,10 @@ describe('central de agrupador', () => {
     expect(getGroupHubPath(group({ hubPath: '/x/central' }))).toBe('/x/central');
   });
 
-  it('Trabalho e compras abre a Central da ordem de compra', () => {
-    const operacional = menuModules.find((m) => m.groups?.some((g) => g.id === 'ope-apontamento'));
-    const trabalho = operacional!.groups!.find((g) => g.id === 'ope-apontamento')!;
-    expect(getGroupHubPath(trabalho)).toBe('/operacional/central');
+  it('grupo do menu por processo abre a central genérica', () => {
+    const pecuaria = menuModules.find((m) => m.groups?.some((g) => g.id === 'pec-manejo'));
+    const manejo = pecuaria!.groups!.find((g) => g.id === 'pec-manejo')!;
+    expect(getGroupHubPath(manejo)).toBe(`${GROUP_HUB_BASE}/pec-manejo`);
   });
 
   it('acha módulo e grupo pela rota da central genérica', () => {

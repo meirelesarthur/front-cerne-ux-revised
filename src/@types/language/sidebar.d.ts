@@ -6,6 +6,8 @@ export interface Sidebar {
   navigation: Record<string, string>;
   /** Descrição curta por id de item (cards da central de agrupador). Opcional por item. */
   descriptions: Record<string, string>;
+  /** Apelidos da busca global por id de tela: sinônimos e nome antigo de tela renomeada. Opcional por tela. */
+  aliases: Record<string, string[]>;
   expandSidebar: string;
   collapseSidebar: string;
   /** Texto default do ModulePlaceholder quando nenhuma `description` é passada. */
