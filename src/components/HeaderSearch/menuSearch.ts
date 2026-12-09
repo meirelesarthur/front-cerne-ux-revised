@@ -241,7 +241,11 @@ export function buildMenuSearchIndex(
       moduleLabel: module.label,
       secondary: module.secondary,
     });
-    for (const item of group.items) addNode(item, module, label);
+    // Tela sob linha-título do grupo leva o título na trilha (ex.: Compras › Parametrizações).
+    for (const item of group.items) {
+      const section = item.section ? `${BREADCRUMB_SEP}${nav[item.section.id] ?? item.section.label}` : '';
+      addNode(item, module, `${label}${section}`);
+    }
   };
 
   for (const mod of modules) {

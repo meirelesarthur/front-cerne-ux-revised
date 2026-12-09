@@ -46,7 +46,17 @@ export default function GroupHub() {
   }
 
   const { module, group } = found;
-  const leaves = group.items.filter((item) => !item.children?.length);
+  const allLeaves = group.items.filter((item) => !item.children?.length);
+  const leaves = allLeaves.filter((item) => !item.section);
+  // Telas sob uma linha-título do grupo (ex.: "Parametrizações" em Compras), na ordem do menu.
+  const titled = allLeaves
+    .filter((item) => item.section)
+    .reduce<{ id: string; label: string; items: NavSubItem[] }[]>((list, item) => {
+      const last = list[list.length - 1];
+      if (last && last.id === item.section!.id) last.items.push(item);
+      else list.push({ id: item.section!.id, label: item.section!.label, items: [item] });
+      return list;
+    }, []);
   const sections = group.items.filter((item) => item.children?.length);
   const count = countGroupLeaves(group.items);
   const moduleLabel = label(module.id, module.label);
@@ -73,6 +83,33 @@ export default function GroupHub() {
               ))}
             </Grid>
           )}
+
+          {titled.map((part) => (
+            <Box key={part.id} mt={leaves.length > 0 ? '32px' : 0} _notFirst={{ mt: '32px' }}>
+              <Text
+                as="h2"
+                mb="12px"
+                fontSize="sm"
+                fontWeight="semibold"
+                textTransform="uppercase"
+                letterSpacing="0.5px"
+                color="fg.muted"
+              >
+                {label(part.id, part.label)}
+              </Text>
+              <Grid gap="16px" templateColumns={CARD_COLUMNS}>
+                {part.items.map((item) => (
+                  <ModuleLinkCard
+                    key={item.id}
+                    icon={item.icon ?? group.icon}
+                    title={label(item.id, item.label)}
+                    description={describe(item.id)}
+                    onClick={() => navigate(item.path)}
+                  />
+                ))}
+              </Grid>
+            </Box>
+          ))}
 
           {sections.map((item) => (
             <Box key={item.id} mt={leaves.length > 0 ? '32px' : 0} _notFirst={{ mt: '32px' }}>

@@ -36,6 +36,11 @@ export interface NavSubItem {
    */
   icon?: IconName;
   children?: Omit<NavSubItem, 'children'>[];
+  /**
+   * Linha-título que vem antes desta tela dentro do grupo (menu por processo, `sections` do arranjo).
+   * Telas seguidas com a mesma `section.id` ficam sob a mesma linha-título. Não é nível de menu.
+   */
+  section?: { id: string; label: string };
 }
 
 export interface NavGroup {
@@ -4290,11 +4295,15 @@ export function buildMenu(catalog: NavModule[]): NavModule[] {
     .map(({ groups, ...module }): NavModule => ({
       ...module,
       groups: groups
-        .map(({ items, ...group }): NavGroup => ({
+        .map(({ items, sections = [], ...group }): NavGroup => ({
           ...group,
-          items: items
-            .map((id) => screens.get(id))
-            .filter((s): s is NavSubItem => !!s)
+          items: [{ items, section: undefined }, ...sections.map((s) => ({ items: s.items, section: { id: s.id, label: s.label } }))]
+            .flatMap((part) =>
+              part.items
+                .map((id) => screens.get(id))
+                .filter((s): s is NavSubItem => !!s)
+                .map((s): NavSubItem => (part.section ? { ...s, section: part.section } : s)),
+            )
             .map((s) => (MENU_ICON_OVERRIDES[s.id] ? { ...s, icon: MENU_ICON_OVERRIDES[s.id] } : s)),
         }))
         .filter((group) => group.items.length > 0),
