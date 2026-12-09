@@ -1248,6 +1248,9 @@ export const catalogModules: NavModule[] = [
       // navigationPermissions.ts (`cfg-cnf` → `config_view`, mesmo padrão de
       // `cfg-tst`/`cfg-mrc`/`cfg-hlp` acima).
       { id: 'cfg-cnf', label: 'Configuração', path: '/configuracoes/config', icon: 'wrench' },
+      // Identidade visual (white-label, frente de pesquisa de 08/12/2026) — PROTÓTIPO, não portar
+      // como está: logos, cores e fonte do cliente aplicados ao tema inteiro. Gate `config_view`.
+      { id: 'cfg-idv', label: 'Identidade visual', path: '/configuracoes/identidade-visual', icon: 'image-add' },
       // Aplicativos (App, TASK-APP-FE-01) — tela e rota NOVAS nesta Tarefa
       // (item de menu incluído desde o início, não em correção posterior —
       // ver histórico do grupo acima). Rótulo fiel ao legado (texto literal

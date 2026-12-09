@@ -1,0 +1,89 @@
+# Identidade visual (white-label: marca do cliente no Cerne)
+
+Atualizado em 08/12/2026 · Status: protótipo (não portar)
+
+Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), [contratacao-plano.md](contratacao-plano.md)
+(a marca própria pode virar adicional de plano — pendente de decisão)
+
+> Frente de pesquisa aberta em 08/12/2026: a diretoria cogita deixar cada cliente rodar o Cerne com a própria marca
+> (logos, cores e fonte), possivelmente com domínio e servidor próprios. Esta tela existe para **ver e lapidar a
+> ideia** dentro do sistema real. Não há API: a marca fica gravada só no navegador.
+
+## Regras vigentes
+
+- **08/12/2026 — Onde fica:** menu **Configurações › Identidade visual** (`cfg-idv`), rota
+  `/configuracoes/identidade-visual`, mesma permissão da Configuração (`config_view`).
+- **08/12/2026 — O que o cliente escolhe:** três logos (completo para fundo claro, para fundo escuro e símbolo do
+  menu recolhido; SVG, PNG ou WebP até 300 KB), **cor de marca** (5 paletas prontas ou um código de cor próprio),
+  **cor de destaque** (4 opções), **tom do fundo** (Neutro, Quente ou Frio), **fonte** (Outfit, Inter, Nunito Sans,
+  IBM Plex Sans ou Lato) e **nome exibido**.
+- **08/12/2026 — O que fica travado:** as cores de situação (aprovada, pendente, cancelada, erro), o layout, os
+  tamanhos e os espaçamentos. O fundo só aceita tons neutros: cor livre no fundo prejudica tabelas e campos.
+- **08/12/2026 — Contraste:** a tela calcula o contraste do texto branco sobre a cor de marca e avisa abaixo de
+  4,5:1. O próprio verde da Cerne (#059669) dá 3,8:1 e recebe o aviso.
+- **08/12/2026 — Rascunho e aplicação:** as escolhas ficam num rascunho com pré-visualização (Sistema e Login).
+  **Aplicar ao sistema** troca o tema do app inteiro na hora, sem recarregar. **Descartar alterações** volta ao que
+  está aplicado; **Restaurar padrão Cerne** apaga a marca.
+
+## O que mudou
+
+- **Tela nova** `src/pages/Configuracoes/IdentidadeVisual/index.tsx`: `FormContainer` com o selo de situação no topo
+  (`StatusTag`: Padrão Cerne, Marca própria ou Alterações não aplicadas) e rodapé com as três ações; áreas em
+  `SettingsPanel`/`SettingsPanelCard`; tom do fundo e abas da pré-visualização em `SegmentedControl`; explicações em
+  `HintIcon`.
+- **Pré-visualização** `src/pages/Configuracoes/IdentidadeVisual/BrandPreview.tsx`: miniatura do Cerne (menu, lista de
+  Ordens de compra, campo em foco) e do login com as cores do rascunho.
+- **Kit (novos, portáveis):** `src/components/ui/ColorSwatchPicker.tsx` (escolha de cor por amostras, `radiogroup`) e
+  `src/components/ui/LogoUploadField.tsx` (envio de imagem com pré-visualização no fundo certo; uma linha por logo:
+  caixa de 128×82 px à esquerda, nome, legenda e botões à direita, na mesma altura da caixa; "Remover" só com ícone
+  e dica, para caber na coluna de 400 px).
+- **Tema em tempo de execução** (`src/contexts/ThemeContext/index.tsx` + `src/config/v2/brandTheme.ts`): com marca
+  aplicada, o `createSystem` recebe as escalas `green`, `blue` e `brand` geradas da cor escolhida (mesmo deslocamento
+  de `blue` de `color-tokens.ts`), a fonte em `fonts.body`/`fonts.heading` e os tokens semânticos que guardam o verde
+  fixo (`focusGlow`, `sidebarItemActiveBG`, `sidebarItemActiveText` e, no escuro, `selectedBG`, `selectedChipBG`,
+  `summaryNoteBG`, `loginButtonPrimary`, `headerModuleActiveColor`). O tom do fundo troca `bodyBackground` e
+  `contentOuterBG` só no tema claro. Fonte que não é a Outfit é carregada do Google Fonts sob demanda.
+- **Logos:** `src/components/Layout/NavRail.tsx` e `src/hooks/useBrandLogo.ts` usam os logos do cliente quando
+  existem; sem arquivo, vale o da Cerne.
+- **Textos:** módulo `identidadeVisual` em `src/constants/languages/language{PtBr,EnUs,EsEs}/languageIdentidadeVisual.ts`
+  e tipo em `src/@types/language/module-identidade-visual/`.
+- **Menu e rota:** `src/config/v2/navigationTree.ts`, `src/config/v2/navigationPermissions.ts`, `src/router/index.tsx`.
+
+## Como validar
+
+1. Abra `/configuracoes/identidade-visual` (menu Configurações › Identidade visual).
+2. Escolha **Azul**, fundo **Frio** e fonte **Inter**: a pré-visualização muda e o selo vira "Alterações não aplicadas".
+3. Confira o aviso de contraste: Verde Cerne mostra 3,8:1 em vermelho; Azul mostra 6,7:1 em verde.
+4. **Aplicar ao sistema**: o menu ativo, os botões, a paginação, a fonte e o fundo mudam em todas as telas (ex.:
+   Configurações › Aplicativos). Recarregue a página: a marca continua.
+5. Envie um logo (SVG ou PNG até 300 KB) e aplique: ele aparece no menu lateral; recolha o menu para ver o símbolo.
+6. **Restaurar padrão Cerne** volta tudo ao verde e à Outfit.
+7. Tipos: `npx tsc --noEmit -p .` sem erros.
+
+## A fazer
+
+- [ ] (backend) Guardar a marca por cliente na API — candidato: `TenantParameter` do GB.Cerne.Api (chave/valor por
+  tenant), com os logos num armazenamento de arquivos, não em base64.
+- [ ] (front) Ler a marca da API no carregamento e, se houver domínio próprio, antes do login (tela de login, título da
+  aba e favicon com o nome e o símbolo do cliente).
+- [ ] (front) Tirar o verde fixo que sobrou: sombra `brand` em `chakra.config.ts`, `chart.series.0`, `planPro`,
+  `SplashScreen` (texto "GB CERNE") e login.
+- [ ] (front) Separar "sucesso" de "marca": hoje parte da UI usa `green.*` para situação de sucesso, e essa escala
+  vira a cor do cliente (um cliente vinho teria "Aprovada" vinho).
+- [ ] (front) Decidir onde a **cor de destaque** entra no app (hoje só aparece na pré-visualização).
+- [ ] (produto) Levar a marca para e-mails, PDFs (pedido, ordem de compra) e app mobile.
+
+**Pendências de decisão**
+
+- Quem edita a marca: só a equipe GB (console interno) ou também o administrador do cliente.
+- Um servidor por cliente é exigência de contrato ou só a forma atual de pensar.
+- Domínio: subdomínio da Cerne ou domínio do cliente.
+- Marca própria é adicional pago ou faz parte de um plano.
+- Aparece "Tecnologia Cerne" no login do cliente.
+
+## Registro de edições
+
+| Data | Commit | O que mudou |
+|---|---|---|
+| 08/12/2026 | — | Tela, pré-visualização, tema em tempo de execução, logos no menu e textos nos 3 idiomas. |
+| 09/12/2026 | — | Logos em linhas (caixa à esquerda, textos e botões à direita) para alinhar no pixel; "Remover" vira botão só com ícone. |

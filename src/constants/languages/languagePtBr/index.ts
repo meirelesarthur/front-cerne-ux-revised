@@ -76,6 +76,7 @@ import { languageSaleEmployeeReport } from './languageSaleEmployeeReport';
 import { languageTransferDifferenceReport } from './languageTransferDifferenceReport';
 import { languageAdvances } from './languageAdvances';
 import { languageAfiliados } from './languageAfiliados';
+import { languageIdentidadeVisual } from './languageIdentidadeVisual';
 import { languageAnimalFazenda } from './languageAnimalFazenda';
 import { languageAnimals } from './languageAnimals';
 import { languageAppropriations } from './languageAppropriations';
@@ -515,6 +516,9 @@ export const languagePtBr: Pick<LanguagesDate, 'BR'> = {
     },
     kinds: {
       ...languageClasses,
+    },
+    identidadeVisual: {
+      ...languageIdentidadeVisual,
     },
     afiliados: {
       ...languageAfiliados,
