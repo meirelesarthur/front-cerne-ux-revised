@@ -9,7 +9,11 @@ import { ThemeContext } from '@/contexts/ThemeContext';
 import logoDark from '@/assets/Logo-white.svg';
 import logoLight from '@/assets/Logo.svg';
 
+// Com marca do cliente (white-label, protótipo de 08/12/2026), usa os logos que ele enviou e cai no da
+// Cerne só quando falta o arquivo daquele fundo.
 export function useBrandLogo(): string {
-  const theme = useContext(ThemeContext)?.theme;
-  return theme === 'dark' ? logoDark : logoLight;
+  const ctx = useContext(ThemeContext);
+  const logos = ctx?.brand?.logos;
+  if (ctx?.theme === 'dark') return logos?.fullDark ?? logos?.full ?? logoDark;
+  return logos?.full ?? logoLight;
 }

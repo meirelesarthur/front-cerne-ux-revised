@@ -264,6 +264,8 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   // `config_view` já catalogado em permissionsCatalog.json:213 (junto com
   // `config_edit`, adicionado nesta mesma Tarefa), nenhum slug novo cunhado.
   'cfg-cnf': { permission: 'config_view' },
+  // Identidade visual (white-label, protótipo de 08/12/2026): reusa `config_view`, nenhum slug novo.
+  'cfg-idv': { permission: 'config_view' },
   // Aplicativos (App, TASK-APP-FE-01) — item de menu incluído desde o
   // início da Tarefa (não em correção posterior). Permissão já reservada em
   // App-contrato.md Seção 3 (`apps_view`/`apps_create`/`apps_edit`/

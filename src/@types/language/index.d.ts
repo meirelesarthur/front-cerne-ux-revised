@@ -138,6 +138,7 @@ import { ModuleAdmin } from './module-admin';
 import { ModuleAdvancedReproductive } from './module-advanced-reproductive';
 import { ModuleAdvances } from './module-advances';
 import { ModuleAfiliados } from './module-afiliados';
+import { ModuleIdentidadeVisual } from './module-identidade-visual';
 import { ModuleOfxImports } from './module-ofx-imports';
 import { ModuleXmlDocuments } from './module-xml-documents';
 import { ModuleOpenMovements } from './module-open-movements';
@@ -479,6 +480,8 @@ export interface LanguageDate {
   kinds: ModuleKinds;
   /** Módulo de Afiliados (Partner — Cadastros Base / Pessoas, execução 024) */
   afiliados: ModuleAfiliados;
+  /** Configurações › Identidade visual (white-label, protótipo de 08/12/2026) */
+  identidadeVisual: ModuleIdentidadeVisual;
   appropriations: ModuleAppropriations;
   pastures: ModulePastures;
   /** Módulo "Áreas" (Area — subdivisão geoespacial da Fazenda, Cadastros Base
