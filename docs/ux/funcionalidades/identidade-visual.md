@@ -1,8 +1,8 @@
 # Identidade visual (white-label: marca do cliente no Cerne)
 
-Atualizado em 08/12/2026 · Status: protótipo (não portar)
+Atualizado em 09/12/2026 · Status: protótipo (não portar)
 
-Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), [contratacao-plano.md](contratacao-plano.md)
+Relacionados: [login.md](login.md) (o login usa a marca só em endereço de parceiro, desde 09/12/2026), [contratacao-plano.md](contratacao-plano.md)
 (a marca própria pode virar adicional de plano — pendente de decisão)
 
 > Frente de pesquisa aberta em 08/12/2026: a diretoria cogita deixar cada cliente rodar o Cerne com a própria marca
@@ -24,6 +24,16 @@ Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), 
 - **08/12/2026 — Rascunho e aplicação:** as escolhas ficam num rascunho com pré-visualização (Sistema e Login).
   **Aplicar ao sistema** troca o tema do app inteiro na hora, sem recarregar. **Descartar alterações** volta ao que
   está aplicado; **Restaurar padrão Cerne** apaga a marca.
+- **09/12/2026 — Parceiro pelo endereço (simulação):** o mesmo front abre com a marca de cada parceiro conforme o
+  endereço, **já na tela de login**. Ordem de leitura: (1) primeiro pedaço do endereço (`parceiro1.localhost`,
+  `parceiro1.cerne.test`); (2) `?parceiro=parceiro1` no endereço, para o deploy de revisão, que tem um endereço só
+  (a escolha vale para a aba inteira; `?parceiro=cerne` volta ao padrão); (3) nada disso: marca da Cerne.
+- **09/12/2026 — Três parceiros fictícios** (`parceiro1`, `parceiro2`, `parceiro3`), com nome, cor, tom de fundo,
+  fonte e logos gerados no próprio arquivo de configuração. Nenhum é cliente real.
+- **09/12/2026 — Marca do parceiro é o ponto de partida do endereço:** o que for personalizado em Identidade visual
+  fica guardado à parte por parceiro, e **Restaurar padrão** volta para a marca do parceiro (não para a da Cerne).
+- **09/12/2026 — No login de parceiro mudam:** o logo, a cor do painel da esquerda, a cor de destaque do texto, o
+  nome em "Novo no ...?" e nos termos, e o título da aba do navegador. Fotos, frases e números do painel não mudam.
 
 ## O que mudou
 
@@ -48,6 +58,12 @@ Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), 
 - **Textos:** módulo `identidadeVisual` em `src/constants/languages/language{PtBr,EnUs,EsEs}/languageIdentidadeVisual.ts`
   e tipo em `src/@types/language/module-identidade-visual/`.
 - **Menu e rota:** `src/config/v2/navigationTree.ts`, `src/config/v2/menuLayout.ts` (lugar no menu por processo), `src/config/v2/navigationPermissions.ts`, `src/router/index.tsx`.
+- **Parceiro pelo endereço** `src/config/v2/brandPartners.ts` (novo): mapa dos parceiros fictícios, logos em SVG
+  gerados no código e `resolvePartnerSlug` (endereço, depois `?parceiro=`, depois a aba). `src/contexts/ThemeContext/index.tsx`
+  parte da marca do parceiro e expõe `partnerBrand`; `src/config/v2/brandTheme.ts` guarda a personalização por parceiro
+  e ganhou `rgbaString`; `src/pages/Login/index.tsx` usa logo, nome e cor do parceiro no painel.
+  Não precisou mexer no `vite.config.ts`: o Vite 5.2.6 deste projeto não bloqueia endereços (a opção `allowedHosts`
+  só existe a partir do 5.4.12) e o servidor já sobe com `host: true`.
 
 ## Como validar
 
@@ -59,6 +75,17 @@ Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), 
 5. Envie um logo (SVG ou PNG até 300 KB) e aplique: ele aparece no menu lateral; recolha o menu para ver o símbolo.
 6. **Restaurar padrão Cerne** volta tudo ao verde e à Outfit.
 7. Tipos: `npx tsc --noEmit -p .` sem erros.
+
+Parceiro pelo endereço (com `yarn dev`, porta 5173):
+
+1. Abra `http://parceiro1.localhost:5173/login`, depois `parceiro2` e `parceiro3`: cada um mostra logo, cor e nome
+   próprios no login. Os navegadores resolvem `*.localhost` sozinhos; não precisa editar o arquivo `hosts`.
+2. Entre no sistema: menu, botões, fonte e fundo seguem a marca do parceiro; o título da aba é o nome dele.
+3. Abra `http://localhost:5173/login`: marca da Cerne. Com `?parceiro=parceiro3` no fim, marca do parceiro 3; com
+   `?parceiro=cerne`, volta ao padrão.
+4. Para usar `parceiro1.cerne.test` (ou abrir de outro aparelho da rede), aí sim é preciso o arquivo `hosts`
+   apontando o nome para a máquina que roda o front.
+5. Teste automático: `npx vitest run src/config/v2/brandPartners.test.ts`.
 
 ## A fazer
 
@@ -80,6 +107,11 @@ Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), 
 - Domínio: subdomínio da Cerne ou domínio do cliente.
 - Marca própria é adicional pago ou faz parte de um plano.
 - Aparece "Tecnologia Cerne" no login do cliente.
+- [ ] (backend) Descobrir o tenant pelo endereço e devolver a marca **antes do login** (rota pública).
+- [ ] (backend) Aceitar os endereços dos parceiros no CORS e nos domínios de sessão (cookie).
+- [ ] (infra) Domínio por parceiro no deploy (certificado e DNS); hoje o deploy de revisão só simula com `?parceiro=`.
+- [ ] (front) Ícone da aba (favicon) e nome do aplicativo instalado (PWA) por parceiro.
+- [ ] (front) Telas de recuperar senha, nova senha e verificação em duas etapas com a marca do parceiro.
 
 ## Registro de edições
 
@@ -88,3 +120,4 @@ Relacionados: [login.md](login.md) (o login ainda não usa a marca do cliente), 
 | 08/12/2026 | — | Tela, pré-visualização, tema em tempo de execução, logos no menu e textos nos 3 idiomas. |
 | 09/12/2026 | — | Logos em linhas (caixa à esquerda, textos e botões à direita) para alinhar no pixel; "Remover" vira botão só com ícone. |
 | 09/12/2026 | (este commit) | Tela entra no menu por processo, em Configurações › Empresa e acesso, com descrição e apelidos de busca nos 3 idiomas. |
+| 09/12/2026 | (este commit) | Parceiro pelo endereço: três parceiros fictícios, marca no login e no sistema por `parceiroN.localhost` ou `?parceiro=`. |

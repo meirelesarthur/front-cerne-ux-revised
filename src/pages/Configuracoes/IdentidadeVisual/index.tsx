@@ -64,7 +64,7 @@ function SectionTitle({ title, hint }: { title: string; hint?: string }) {
 export default function IdentidadeVisual() {
   const { languageGB } = useLanguage();
   const text = languageGB.identidadeVisual;
-  const { brand: applied, updateBrand } = useTheme();
+  const { brand: applied, updateBrand, partnerBrand } = useTheme();
 
   const [draft, setDraft] = useState<BrandTheme>(() => applied ?? DEFAULT_BRAND_THEME);
   const [previewMode, setPreviewMode] = useState<'system' | 'login'>('system');
@@ -108,7 +108,8 @@ export default function IdentidadeVisual() {
 
   const restore = () => {
     updateBrand(null);
-    setDraft(DEFAULT_BRAND_THEME);
+    // Em endereço de parceiro, o padrão a restaurar é a marca dele.
+    setDraft(partnerBrand ?? DEFAULT_BRAND_THEME);
     setCustomHex('#');
     toaster.create({ type: 'success', title: text.toasts.restored });
   };

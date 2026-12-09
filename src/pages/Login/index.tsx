@@ -1,5 +1,6 @@
 import { AuthContext } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { rampOf, rgbaString } from '@/config/v2/brandTheme';
 import { useLanguage } from '@/hooks/useLanguage';
 import {
   Box,
@@ -42,7 +43,23 @@ const validateEmail = (value: string) =>
 
 export function Login() {
   const { languageGB } = useLanguage();
-  const { theme } = useTheme();
+  const { theme, brand, partnerBrand } = useTheme();
+  // Endereço de parceiro (white-label, protótipo de 09/12/2026): logo, nome e cor do painel são os dele.
+  const partner = partnerBrand && brand ? brand : null;
+  const partnerRamp = partner ? rampOf(partner) : null;
+  const heroLogo = partner?.logos.fullDark ?? partner?.logos.full ?? logoWhite;
+  const heroName = partner?.displayName || 'GB Cerne';
+  const heroAccent = partnerRamp ? partnerRamp[300] : '#4ade80';
+  const heroAccentSoft = partnerRamp ? partnerRamp[300] : 'rgba(74,222,128,0.9)';
+  const heroOverlay = partnerRamp
+    ? `radial-gradient(ellipse 80% 60% at 20% 80%, ${rgbaString(partnerRamp[600], 0.2)} 0%, transparent 60%),
+            radial-gradient(ellipse 60% 50% at 80% 20%, ${rgbaString(partnerRamp[700], 0.14)} 0%, transparent 55%),
+            linear-gradient(160deg, ${rgbaString(partnerRamp[900], 0.88)} 0%, ${rgbaString(partnerRamp[700], 0.62)} 55%, ${rgbaString(partnerRamp[900], 0.92)} 100%)`
+    : `
+            radial-gradient(ellipse 80% 60% at 20% 80%, rgba(5,150,105,.20) 0%, transparent 60%),
+            radial-gradient(ellipse 60% 50% at 80% 20%, rgba(4,120,87,.14) 0%, transparent 55%),
+            linear-gradient(160deg, rgba(8,26,18,.85) 0%, rgba(4,120,87,.60) 55%, rgba(8,26,18,.90) 100%)
+          `;
   const isDark = theme === 'dark';
   const navigate = useNavigate();
 
@@ -215,11 +232,7 @@ export function Login() {
           position="absolute"
           inset={0}
           zIndex={0}
-          background="
-            radial-gradient(ellipse 80% 60% at 20% 80%, rgba(5,150,105,.20) 0%, transparent 60%),
-            radial-gradient(ellipse 60% 50% at 80% 20%, rgba(4,120,87,.14) 0%, transparent 55%),
-            linear-gradient(160deg, rgba(8,26,18,.85) 0%, rgba(4,120,87,.60) 55%, rgba(8,26,18,.90) 100%)
-          "
+          background={heroOverlay}
         />
 
         {/* Linhas/anéis decorativos (SVG, aria-hidden) */}
@@ -244,7 +257,7 @@ export function Login() {
 
         {/* Logo oficial (horizontal, versão branca) */}
         <Box position="relative" zIndex={1}>
-          <img src={logoWhite} alt="GB Cerne" style={{ height: 40, width: "auto" }} />
+          <img src={heroLogo} alt={heroName} style={{ height: 40, width: "auto" }} />
         </Box>
 
         {/* Copy do slide */}
@@ -258,13 +271,13 @@ export function Login() {
           transition="opacity 0.4s cubic-bezier(0.4,0,0.2,1), transform 0.4s cubic-bezier(0.4,0,0.2,1)"
         >
           <Flex align="center" gap="10px" mb="16px">
-            <Box w="28px" h="1px" bg="rgba(74,222,128,0.9)" flexShrink={0} />
+            <Box w="28px" h="1px" bg={heroAccentSoft} flexShrink={0} />
             <Text
               fontSize="13px"
               fontWeight="semibold"
               textTransform="uppercase"
               letterSpacing="0.16em"
-              color="rgba(74,222,128,0.9)"
+              color={heroAccentSoft}
             >
               {slide.eyebrow}
             </Text>
@@ -272,7 +285,7 @@ export function Login() {
           <Text fontSize="44px" fontWeight="extrabold" lineHeight="1.1">
             {slide.h1a}
             <br />
-            <Text as="em" fontSize="inherit" fontWeight="inherit" lineHeight="inherit" fontStyle="normal" color="#4ade80">
+            <Text as="em" fontSize="inherit" fontWeight="inherit" lineHeight="inherit" fontStyle="normal" color={heroAccent}>
               {slide.h1em}
             </Text>
             <br />
@@ -303,7 +316,7 @@ export function Login() {
                 h="4px"
                 w={i === slideIdx ? '28px' : '10px'}
                 borderRadius="full"
-                bg={i === slideIdx ? '#4ade80' : 'rgba(255,255,255,0.28)'}
+                bg={i === slideIdx ? heroAccent : 'rgba(255,255,255,0.28)'}
                 transition="width 0.25s ease, background 0.25s ease"
                 cursor="pointer"
               />
@@ -374,7 +387,7 @@ export function Login() {
               color={isDark ? 'rgba(255,255,255,0.6)' : 'gray.500'}
               mt="6px"
             >
-              {languageGB.common.login.platformSubtitle}{' '}
+              {partner ? languageGB.common.login.platformSubtitle.replace('GB Cerne', heroName) : languageGB.common.login.platformSubtitle}{' '}
               <ChakraAnchor
                 href="/criar-conta"
                 onClick={(e: React.MouseEvent) => {
@@ -674,7 +687,7 @@ export function Login() {
             color={isDark ? 'rgba(255,255,255,0.45)' : 'gray.400'}
           >
             Ao acessar, você concorda com os Termos de Uso e a Política de
-            Privacidade do CERNE.
+            Privacidade do {partner ? heroName : 'CERNE'}.
           </Text>
         </Box>
       </Flex>
