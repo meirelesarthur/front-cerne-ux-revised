@@ -1,0 +1,412 @@
+// src/config/v2/menuLayout.ts
+// Arranjo do menu por processo: QUAL item aparece em QUAL módulo e grupo.
+//
+// As telas (id, rótulo, endereço, ícone e flags de protótipo) continuam declaradas no catálogo de
+// `navigationTree.ts`. Este arquivo só diz onde cada uma aparece. Mover uma tela de lugar é mover o id
+// dela aqui; endereço, permissão (por id) e favorito (por endereço) não mudam.
+//
+// Regras do arranjo:
+// - no máximo 3 níveis: módulo → grupo → tela (nenhum item tem filhos);
+// - todo id do catálogo está num grupo daqui ou em `MENU_DROPPED_IDS` (`menuLayout.test.ts` cobra);
+// - id que só existe com uma flag ligada ou desligada pode ficar listado: o que não existir é ignorado.
+
+import type { IconName } from '@/components/ui/Icon';
+
+export interface MenuLayoutGroup {
+  id: string;
+  label: string;
+  icon: IconName;
+  /** Página própria do grupo. Sem ela, vale a central genérica `/central/<id>`. */
+  hubPath?: string;
+  items: string[];
+}
+
+export interface MenuLayoutModule {
+  id: string;
+  label: string;
+  emoji: string;
+  icon: IconName;
+  groups: MenuLayoutGroup[];
+}
+
+/** Módulos que seguem como estão no catálogo, antes dos módulos por processo. */
+export const MENU_LEADING_MODULE_IDS = ['painel', 'favoritos', 'dashboards'];
+
+/** Módulos que seguem como estão no catálogo, depois dos módulos por processo. */
+export const MENU_TRAILING_MODULE_IDS = ['relatorios'];
+
+export const menuLayout: MenuLayoutModule[] = [
+  {
+    id: 'cadastros',
+    label: 'Cadastros',
+    emoji: '🗂️',
+    icon: 'layers',
+    groups: [
+      {
+        id: 'cad-estrutura',
+        label: 'Estrutura',
+        icon: 'layers',
+        items: ['cad-est-faz', 'cad-est-cc', 'cad-est-saf', 'cad-est-arm', 'cad-est-end', 'cfg-mrc'],
+      },
+      {
+        id: 'cad-produtos',
+        label: 'Produtos',
+        icon: 'package',
+        items: ['cad-est-pro-lista', 'cad-est-pro-gru', 'cad-est-pro-cat', 'cad-est-pro-cla', 'cad-est-med', 'cad-est-emb'],
+      },
+      {
+        id: 'cad-pessoas',
+        label: 'Pessoas',
+        icon: 'users',
+        items: ['cad-pes-uni', 'cad-pes-cli', 'cad-for-lis', 'cad-pes-fun', 'cad-pes-prp'],
+      },
+      { id: 'cad-gerais', label: 'Gerais', icon: 'filter-advanced', items: ['cad-ger-cid', 'cad-ger-est'] },
+    ],
+  },
+  {
+    id: 'comercial',
+    label: 'Comercial',
+    emoji: '🛒',
+    icon: 'cart',
+    groups: [
+      {
+        id: 'adm-suprimentos',
+        label: 'Compras',
+        icon: 'cart',
+        // `ope-central` (Central de trabalho e compras) fica aqui até o dono decidir o destino dela.
+        items: ['ope-central', 'adm-sup-sol', 'adm-sup-cota', 'adm-sup-oc'],
+      },
+      {
+        id: 'com-regras-compra',
+        label: 'Regras de compra',
+        icon: 'settings-sliders',
+        // `adm-sup-sla` e `cad-pes-aut` só existem sem o protótipo da ordem de compra.
+        items: ['adm-sup-flx', 'adm-sup-fxc', 'adm-sup-apr', 'adm-sup-alc', 'adm-sup-sla', 'cad-pes-aut'],
+      },
+      {
+        id: 'ope-vendas',
+        label: 'Vendas',
+        icon: 'shopping-bag',
+        items: ['ope-ven-orc', 'ope-ven-ped', 'ope-ven-ven', 'cad-fin-cnd'],
+      },
+      {
+        id: 'adm-estoque',
+        label: 'Estoque',
+        icon: 'warehouse',
+        items: [
+          'adm-est-sal',
+          'cad-est-sal-ini',
+          'adm-est-dfe',
+          'adm-est-ent',
+          'adm-est-eis',
+          'adm-est-req',
+          'adm-est-dev',
+          'adm-est-bai',
+          'adm-est-cor',
+          'adm-est-trm',
+          'adm-est-trf',
+        ],
+      },
+      {
+        id: 'com-fabrica',
+        label: 'Fábrica de ração',
+        icon: 'factory',
+        items: ['adm-est-fab-for', 'adm-est-fab-bat'],
+      },
+    ],
+  },
+  {
+    id: 'agricultura',
+    label: 'Agricultura',
+    emoji: '🌾',
+    icon: 'grain',
+    groups: [
+      {
+        id: 'agr-campo',
+        label: 'Campo',
+        icon: 'grain',
+        items: ['ope-agr-pla', 'ope-agr-apo', 'ope-agr-mar', 'ope-agr-col', 'ope-plu'],
+      },
+      // Ordens de Serviço: só com `SERVICE_ORDERS_ENABLED`.
+      {
+        id: 'ope-ordens',
+        label: 'Ordens de Serviço',
+        icon: 'clipboard-check',
+        items: ['ope-os-min', 'ope-os-lis', 'ope-os-mon', 'ope-os-ava'],
+      },
+      {
+        id: 'agr-expedicao',
+        label: 'Expedição',
+        icon: 'truck',
+        items: ['ope-agr-pes', 'ope-agr-rom', 'ope-agr-con', 'ope-agr-des'],
+      },
+      {
+        id: 'agr-carregamento',
+        label: 'Carregamento',
+        icon: 'truck',
+        items: ['ope-agr-car-car', 'ope-agr-car-fec', 'ope-agr-car-cbi', 'ope-agr-car-cbe', 'cad-ger-svc', 'cad-ger-rev'],
+      },
+      {
+        id: 'agr-rastreabilidade',
+        label: 'Rastreabilidade',
+        icon: 'route',
+        items: ['ope-agr-ras-pro', 'ope-agr-ras-cfg', 'ope-agr-ras-site'],
+      },
+      {
+        id: 'agr-cadastros',
+        label: 'Cadastros',
+        icon: 'layers',
+        // `cad-agr-ope` e `cad-agr-ati` só existem sem o protótipo da ordem de compra.
+        items: ['cad-agr-tpserv', 'cad-agr-serv', 'cad-agr-ope', 'cad-agr-ati', 'cad-agr-cul', 'cad-agr-cic'],
+      },
+    ],
+  },
+  {
+    id: 'pecuaria',
+    label: 'Pecuária',
+    emoji: '🐂',
+    icon: 'cattle',
+    groups: [
+      {
+        id: 'pec-rebanho',
+        label: 'Rebanho',
+        icon: 'cattle',
+        items: ['ope-pec-ges', 'cad-pec-reb', 'cad-pec-lot', 'ope-pec-man-loc', 'ope-pec-inv', 'ope-pec-apa', 'ope-pec-pla'],
+      },
+      {
+        id: 'pec-movimentacoes',
+        label: 'Movimentações',
+        icon: 'repeat',
+        items: ['ope-pec-nas', 'ope-pec-com', 'ope-pec-ven', 'ope-pec-mor', 'ope-pec-per', 'ope-pec-pro'],
+      },
+      {
+        id: 'pec-transferencias',
+        label: 'Transferências',
+        icon: 'arrow-left-right',
+        items: [
+          'ope-pec-tra-abc',
+          'ope-pec-tra-evo',
+          'ope-pec-tra-anl',
+          'ope-pec-tra-lf',
+          'ope-pec-tra-ag',
+          'ope-pec-tra-af',
+          'ope-pec-tra-lma',
+        ],
+      },
+      {
+        id: 'pec-manejo',
+        label: 'Manejo',
+        icon: 'settings-sliders',
+        items: [
+          'ope-pec-man-pes',
+          'ope-pec-man-san',
+          'ope-pec-man-nut',
+          'ope-pec-man-pas',
+          'ope-pec-man-des',
+          'cad-pec-lmo',
+          'cad-pec-lar',
+        ],
+      },
+      {
+        id: 'pec-reproducao',
+        label: 'Reprodução',
+        icon: 'heart',
+        items: ['ope-pec-rep-bs', 'ope-pec-rep-bss', 'ope-pec-rep-lb', 'ope-pec-rep-pse', 'ope-pec-rep-bm', 'ope-pec-rep-adv'],
+      },
+      {
+        id: 'pec-confinamento',
+        label: 'Confinamento',
+        icon: 'warehouse',
+        items: [
+          'ope-pec-die-die',
+          'ope-pec-die-bat',
+          'ope-pec-die-pat',
+          'ope-pec-die-set',
+          'ope-pec-die-cur',
+          'ope-pec-mapa',
+          'ope-pec-die-fas',
+          'cad-pec-coc',
+          'cad-pec-beb',
+        ],
+      },
+      {
+        id: 'pec-cadastros',
+        label: 'Cadastros',
+        icon: 'layers',
+        items: [
+          'cad-pec-esp',
+          'cad-pec-rac',
+          'cad-pec-cat',
+          'cad-pec-vac',
+          'cad-pec-cmp',
+          'cad-pec-est',
+          'cad-pec-dtc',
+          'cad-pec-dia',
+          'cad-pec-esc',
+          'cad-pec-obn',
+          'cad-pec-tid',
+          'cad-pec-par',
+          'cad-pec-for',
+          'cad-pec-mod',
+          // Aguarda decisão do dono: nenhuma outra tabela usa este cadastro.
+          'cad-pec-pan',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'financeiro',
+    label: 'Financeiro',
+    emoji: '💰',
+    icon: 'wallet',
+    groups: [
+      {
+        id: 'fin-movimento',
+        label: 'Movimento',
+        icon: 'wallet',
+        items: ['fin-pag', 'fin-rec', 'fin-cai', 'fin-flu', 'fin-con', 'fin-imp'],
+      },
+      { id: 'fin-conciliacao', label: 'Conciliação', icon: 'git-merge', items: ['fin-cnc-ofx', 'fin-cnc-mes'] },
+      {
+        id: 'fin-planejamento',
+        label: 'Planejamento',
+        icon: 'calendar-clock',
+        items: ['fin-pre', 'fin-cng', 'cad-fin-sal'],
+      },
+      {
+        id: 'fin-cadastros',
+        label: 'Cadastros',
+        icon: 'layers',
+        items: [
+          'cad-fin-bco',
+          'cad-fin-cat',
+          'cad-fis-pla',
+          'cad-fin-agr',
+          'cad-fin-acg',
+          'cad-fin-cty',
+          'cad-fin-tt',
+          'cad-fin-bnk',
+          'cad-fin-mba',
+          // Aguarda decisão do dono: nenhuma outra tabela usa este cadastro.
+          'cad-fin-idx',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'fiscal',
+    label: 'Fiscal',
+    emoji: '📄',
+    icon: 'receipt',
+    groups: [
+      {
+        id: 'fis-documentos',
+        label: 'Documentos',
+        icon: 'document',
+        items: ['fis-nfe-emi', 'fis-cte-lis', 'fis-mdf-lis', 'fis-nfe-dfe', 'fis-cte-man', 'fis-nfe-xml'],
+      },
+      { id: 'fis-obrigacoes', label: 'Obrigações', icon: 'scale', items: ['fis-lcd', 'fis-par'] },
+      {
+        id: 'fis-configuracao',
+        label: 'Configuração',
+        icon: 'settings-sliders',
+        // Sem o protótipo fiscal entram `cad-fis-reg`, `cad-fis-nat` e `cad-fis-inf` no lugar dos equivalentes.
+        items: [
+          'cad-fis-emi',
+          'cad-fis-sin',
+          'cad-fis-ope',
+          'cad-fis-nat',
+          'cad-fis-tpo',
+          'cad-fis-exc',
+          'cad-fis-reg',
+          'cad-fis-msg',
+          'cad-fis-inf',
+          'cad-fis-cnt',
+          'cfg-ibp',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'administrativo',
+    label: 'Administrativo',
+    emoji: '🏢',
+    icon: 'building',
+    groups: [
+      {
+        id: 'adm-pessoal',
+        label: 'Pessoal',
+        icon: 'user-check',
+        items: ['adm-gp-fal', 'adm-gp-adi', 'adm-gp-reg', 'adm-gp-apu', 'adm-gp-fxe', 'adm-gp-eve', 'adm-gp-fun', 'adm-gp-equ'],
+      },
+      { id: 'adm-frota', label: 'Frota', icon: 'truck', items: ['fro-man', 'fro-pre', 'fro-rev', 'fro-aba', 'fro-tra'] },
+      {
+        id: 'adm-patrimonio',
+        label: 'Patrimônio',
+        icon: 'package',
+        items: ['cad-ben-inv', 'cad-ben-fam', 'cad-ben-dep', 'cad-ben-dep-ani', 'cad-ben-pre'],
+      },
+      { id: 'adm-documentos', label: 'Documentos', icon: 'documents', items: ['adm-gd-doc', 'adm-gd-tip'] },
+    ],
+  },
+  {
+    id: 'configuracoes',
+    label: 'Configurações',
+    emoji: '🔧',
+    icon: 'wrench',
+    groups: [
+      {
+        id: 'cfg-empresa',
+        label: 'Empresa e acesso',
+        icon: 'building',
+        items: ['cad-pes-usr', 'cad-pes-per', 'cfg-per', 'cfg-par', 'cad-ger-par', 'cfg-cnf', 'cfg-pln'],
+      },
+      {
+        id: 'cfg-integracoes',
+        label: 'Integrações',
+        icon: 'network',
+        items: ['int-dom-soft', 'int-csv', 'int-compartilhamento', 'fin-mp', 'cfg-app'],
+      },
+      {
+        id: 'cfg-exportacao',
+        label: 'Exportação Domínio',
+        icon: 'upload',
+        items: ['int-exp-bco', 'int-exp-fol', 'int-exp-cp', 'int-exp-nfse'],
+      },
+      {
+        id: 'cfg-auditoria',
+        label: 'Auditoria',
+        icon: 'clock',
+        items: ['adm-sis-log', 'adm-sis-his', 'adm-atv-rec', 'cad-est-sis'],
+      },
+      {
+        id: 'cfg-plataforma',
+        label: 'Plataforma',
+        icon: 'blocks',
+        items: ['cad-pes-contr', 'cad-pes-afi', 'cfg-tst', 'cfg-hlp', 'cfg-trm', 'cfg-cpc'],
+      },
+    ],
+  },
+];
+
+/**
+ * Ids do catálogo que não aparecem no menu, com o motivo. A tela continua existindo no endereço dela.
+ * Item que virou grupo: o nome dele agora é o rótulo do grupo e os filhos são as telas do grupo.
+ */
+export const MENU_DROPPED_IDS: Record<string, string> = {
+  'cad-est-rat': 'Redireciona para Categorias Financeiras, que já está no menu.',
+  'cad-fis-nfse': 'Redireciona para os documentos recebidos, que já estão no menu.',
+  'adm-est-dfe2': 'Segunda entrada da mesma tela (/fiscal/dfes).',
+  'fis-cte-nov': 'Repete o botão Novo da lista de CT-e.',
+  'fis-mdf-nov': 'Repete o botão Novo da lista de MDF-e.',
+  'cfg-contratar': 'Repete o botão da tela Planos.',
+  'adm-sup-par': 'Virou o grupo Regras de compra.',
+  'adm-est-fab': 'Virou o grupo Fábrica de ração.',
+  'ope-agr-car': 'Virou o grupo Carregamento.',
+  'ope-agr-ras': 'Virou o grupo Rastreabilidade.',
+  'ope-pec-tra': 'Virou o grupo Transferências.',
+  'ope-pec-mov': 'Virou o grupo Movimentações.',
+  'ope-pec-man': 'Virou o grupo Manejo.',
+  'ope-pec-rep': 'Virou o grupo Reprodução.',
+  'ope-pec-conf': 'Virou o grupo Confinamento.',
+};

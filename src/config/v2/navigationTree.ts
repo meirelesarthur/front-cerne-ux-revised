@@ -20,6 +20,7 @@
 import type { IconName } from '@/components/ui/Icon';
 
 import { FISCAL_PROTOTYPE } from './fiscalPrototype';
+import { MENU_LEADING_MODULE_IDS, MENU_TRAILING_MODULE_IDS, menuLayout } from './menuLayout';
 import { PURCHASE_ORDER_PROTOTYPE } from './purchaseOrderPrototype';
 import { UNIFIED_PURCHASE_ORDERS_ENABLED } from './purchaseOrdersFeature';
 import { SERVICE_ORDERS_ENABLED } from './serviceOrdersFeature';
@@ -105,7 +106,13 @@ const SERVICE_ORDERS_GROUP: NavGroup = {
   ],
 };
 
-export const menuModules: NavModule[] = [
+/**
+ * Catálogo das telas: id, rótulo, endereço, ícone e flags de protótipo de cada uma. A organização em
+ * módulos e grupos deste array é a antiga (por tipo de tela) e NÃO é a que o menu mostra: o menu é
+ * montado por `buildMenu` a partir de `menuLayout.ts` (arranjo por processo). Exceções: Home, Favoritos,
+ * Dashboards e Relatórios seguem exatamente como estão aqui.
+ */
+export const catalogModules: NavModule[] = [
   { id: 'painel', label: 'Home', emoji: '🏠', icon: 'dashboard', path: '/home' },
   {
     id: 'favoritos',
@@ -4235,7 +4242,7 @@ export const menuModules: NavModule[] = [
 // caixa do português). Nenhum outro módulo é reordenado e nenhuma outra
 // propriedade é alterada — mudança puramente de exibição do menu Relatórios.
 (() => {
-  const relatorios = menuModules.find((module) => module.id === 'relatorios');
+  const relatorios = catalogModules.find((module) => module.id === 'relatorios');
   if (!relatorios?.flatItems) return;
 
   const byLabel = (a: { label: string }, b: { label: string }): number =>
@@ -4244,6 +4251,55 @@ export const menuModules: NavModule[] = [
   relatorios.flatItems.sort(byLabel);
   relatorios.flatItems.forEach((item) => item.children?.sort(byLabel));
 })();
+
+/**
+ * Telas do catálogo por id, fora dos módulos que seguem como estão. Filho de item entra como tela
+ * própria (sem `children`): no menu por processo nenhum item tem filhos.
+ * @param {NavModule[]} catalog Catálogo de telas.
+ * @param {string[]} keptModuleIds Módulos que não entram no arranjo.
+ * @return {Map<string, NavSubItem>} Tela por id.
+ */
+function indexCatalogScreens(catalog: NavModule[], keptModuleIds: string[]): Map<string, NavSubItem> {
+  const byId = new Map<string, NavSubItem>();
+  for (const module of catalog) {
+    if (keptModuleIds.includes(module.id)) continue;
+    for (const item of getAllModuleItems(module)) {
+      const { children, ...screen } = item;
+      byId.set(screen.id, screen);
+      for (const child of children ?? []) byId.set(child.id, child);
+    }
+  }
+  return byId;
+}
+
+/**
+ * Monta o menu por processo: módulos e grupos de `menuLayout.ts`, telas do catálogo. Id do arranjo que
+ * não existe no catálogo (flag desligada) é ignorado; grupo e módulo sem tela somem.
+ * @param {NavModule[]} catalog Catálogo de telas.
+ * @return {NavModule[]} Módulos do menu, na ordem do trilho.
+ */
+export function buildMenu(catalog: NavModule[]): NavModule[] {
+  const kept = (ids: string[]) =>
+    ids.map((id) => catalog.find((m) => m.id === id)).filter((m): m is NavModule => !!m);
+  const screens = indexCatalogScreens(catalog, [...MENU_LEADING_MODULE_IDS, ...MENU_TRAILING_MODULE_IDS]);
+
+  const byProcess = menuLayout
+    .map(({ groups, ...module }): NavModule => ({
+      ...module,
+      groups: groups
+        .map(({ items, ...group }): NavGroup => ({
+          ...group,
+          items: items.map((id) => screens.get(id)).filter((s): s is NavSubItem => !!s),
+        }))
+        .filter((group) => group.items.length > 0),
+    }))
+    .filter((module) => (module.groups?.length ?? 0) > 0);
+
+  return [...kept(MENU_LEADING_MODULE_IDS), ...byProcess, ...kept(MENU_TRAILING_MODULE_IDS)];
+}
+
+/** Menu que a aplicação mostra: arranjo por processo sobre o catálogo de telas. */
+export const menuModules: NavModule[] = buildMenu(catalogModules);
 
 /**
  * Junta flatItems + itens de todos os groups de um módulo, num array só.
