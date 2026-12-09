@@ -95,7 +95,8 @@ export const navDescriptions: Record<string, string> = {
   'cad-ger-par': 'Ajustes generales del sistema.',
   // Administrativo › Suministros
   'adm-sup-sla': 'Plazo esperado de cada etapa de la compra.',
-  'adm-sup-oc': 'Una orden por proveedor, de la solicitud o suelta, con previsión de entrega.',
+  'adm-sup-cota': 'Propuestas de los proveedores lado a lado, para elegir la mejor.',
+  'adm-sup-oc':'Una orden por proveedor, de la solicitud o suelta, con previsión de entrega.',
   'adm-sup-par': 'Flujo de compra, rangos de cotización y niveles de aprobación.',
   'adm-sup-flx': 'Perfil del flujo y aprobación automática.',
   'adm-sup-fxc': 'Cuántas cotizaciones exige cada rango de valor.',

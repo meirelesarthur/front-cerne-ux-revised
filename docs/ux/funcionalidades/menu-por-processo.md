@@ -94,3 +94,4 @@ Pendências de decisão:
 | --- | --- | --- |
 | 08/12/2026 | 81a5191 | Arranjo por processo aplicado: 8 módulos, 37 grupos, sem 4º nível. |
 | 08/12/2026 | (este commit) | 80 nomes de tela curtos nos 3 idiomas; nome antigo vira apelido da busca. |
+| 09/12/2026 | (este commit) | Conferência das 37 centrais de grupo na tela; descrição que faltava no cartão Cotações (3 idiomas). |
