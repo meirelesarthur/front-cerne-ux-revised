@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `81a5191` · 1732 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `b0525d2` · 1740 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -11,13 +11,13 @@
 | `src/pages/Operacional` | 12 | 210 | 1 |
 | `src/pages/Administrativo` | 98 | 102 | 1 |
 | `src/pages/BaseRegistrations` | 15 | 137 | 0 |
-| `src/constants` | 74 | 61 | 0 |
+| `src/constants` | 77 | 61 | 0 |
 | `src/components/ui` | 92 | 3 | 0 |
 | `src/pages/Fiscal` | 45 | 35 | 0 |
 | `src/utils` | 75 | 2 | 0 |
 | `src/mocks` | 68 | 0 | 0 |
+| `docs/ux` | 56 | 0 | 0 |
 | `src/@types` | 28 | 28 | 0 |
-| `docs/ux` | 55 | 0 | 0 |
 | `src/pages/Onboarding` | 45 | 0 | 0 |
 | `src/pages/Financeiro` | 7 | 27 | 0 |
 | `src/pages/Planos` | 28 | 3 | 0 |
@@ -34,11 +34,12 @@
 | `src/pages/Invoices` | 3 | 5 | 0 |
 | `src/components/GuidedTour` | 7 | 0 | 0 |
 | `src/components/Suprimentos` | 1 | 5 | 0 |
-| `src/hooks` | 3 | 2 | 0 |
+| `src/hooks` | 3 | 3 | 0 |
 | `src/pages/Integracoes` | 0 | 5 | 0 |
 | `scripts/ux-docs` | 4 | 0 | 0 |
 | `src/pages/Incomes` | 1 | 3 | 0 |
 | `src/validations` | 0 | 4 | 0 |
+| `src/components/HeaderSearch` | 2 | 1 | 0 |
 | `src/components/Layout` | 0 | 3 | 0 |
 | `src/design` | 3 | 0 | 0 |
 | `scripts/dev-mocks` | 2 | 0 | 0 |
@@ -113,6 +114,8 @@
 - `src/components/GuidedTour/index.ts`
 - `src/components/GuidedTour/storage.ts`
 - `src/components/GuidedTour/types.ts`
+- `src/components/HeaderSearch/menuSearch.test.ts`
+- `src/components/HeaderSearch/menuSearch.ts`
 - `src/components/Suprimentos/RequestTypeBadge.tsx`
 - `src/components/ui/ActionFooter.tsx`
 - `src/components/ui/AdvancedSection.tsx`
@@ -235,6 +238,7 @@
 - `src/constants/languages/languageEnUs/languageProductRecord.ts`
 - `src/constants/languages/languageEnUs/languageReceivedDocuments.ts`
 - `src/constants/languages/languageEnUs/languageServiceTypes.ts`
+- `src/constants/languages/languageEnUs/languageSidebarAliases.ts`
 - `src/constants/languages/languageEnUs/languageSidebarDescriptions.ts`
 - `src/constants/languages/languageEnUs/languageSubscription.ts`
 - `src/constants/languages/languageEnUs/languageSupplierRecord.ts`
@@ -259,6 +263,7 @@
 - `src/constants/languages/languageEsEs/languageProductRecord.ts`
 - `src/constants/languages/languageEsEs/languageReceivedDocuments.ts`
 - `src/constants/languages/languageEsEs/languageServiceTypes.ts`
+- `src/constants/languages/languageEsEs/languageSidebarAliases.ts`
 - `src/constants/languages/languageEsEs/languageSidebarDescriptions.ts`
 - `src/constants/languages/languageEsEs/languageSubscription.ts`
 - `src/constants/languages/languageEsEs/languageSupplierRecord.ts`
@@ -283,6 +288,7 @@
 - `src/constants/languages/languagePtBr/languageProductRecord.ts`
 - `src/constants/languages/languagePtBr/languageReceivedDocuments.ts`
 - `src/constants/languages/languagePtBr/languageServiceTypes.ts`
+- `src/constants/languages/languagePtBr/languageSidebarAliases.ts`
 - `src/constants/languages/languagePtBr/languageSidebarDescriptions.ts`
 - `src/constants/languages/languagePtBr/languageSubscription.ts`
 - `src/constants/languages/languagePtBr/languageSupplierRecord.ts`
@@ -1555,3 +1561,5 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - c04446c feat(compras): propostas recebidas lado a lado e preco por item enquanto se cota
 - aaf9131 Merge remote-tracking branch 'origin/main' into checkout
 - 81a5191 feat(ui): menu por processo em 3 niveis (arranjo em menuLayout sobre o catalogo de telas)
+- b90a456 docs(ux): mapa de mudancas regenerado com o menu por processo
+- b0525d2 feat(ui): nomes de tela curtos no menu e busca global sem acento, plural e ordem, com apelidos
