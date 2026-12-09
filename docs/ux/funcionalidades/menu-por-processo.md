@@ -2,7 +2,8 @@
 
 Atualizado em 08/12/2026 · Status: proposta (aplicada na branch `feat/menu-por-processo`, aguardando análise do dev e decisões do dono)
 
-Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome do grupo)
+Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome do grupo),
+[busca-global.md](busca-global.md) (busca e apelidos)
 
 ## Regras vigentes
 
@@ -15,8 +16,11 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
   para os módulos acima).
 - **Dashboards e Relatórios não mudam** (fora de escopo). Home e Favoritos também seguem como estavam.
 - **Endereços, permissões e favoritos não mudam.** A tela mantém o id e o endereço; só muda onde ela aparece.
-- **Nomes das telas não mudam neste passo.** Mudam só os nomes de módulo e de grupo. As sugestões de nome de tela e a
-  melhoria da busca global ficam para um passo seguinte.
+- ~~Nomes das telas não mudam neste passo.~~ Substituída em 08/12/2026 (mesmo dia, pedido do dono): os nomes
+  sugeridos foram aplicados.
+- **08/12/2026 — nomes de tela curtos:** 80 telas mudam de nome no menu, as outras ficam como estavam. O nome não
+  repete o que o grupo já diz (em Estoque: Saldo, Baixas, Correções), não usa barra nem abreviação com ponto. O
+  nome antigo vira apelido na busca. O título dentro de cada tela não mudou.
 - **Item que tinha filhos virou grupo** (Parametrizações de compra, Fábrica, Carregamento, Rastreabilidade,
   Transferências, Movimentações, Manejo, Reprodução, Confinamento). O clique no nome do grupo abre a central genérica
   com os cartões das telas.
@@ -31,6 +35,8 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 - **Catálogo:** `src/config/v2/navigationTree.ts` passa a exportar `catalogModules` (as telas, com as flags de
   protótipo, na organização antiga) e monta `menuModules` com `buildMenu`. Quem consome `menuModules` não mudou
   (trilho, menu lateral, trilha de navegação, busca, Home, permissões).
+- **Nomes de tela:** 80 rótulos em `languageSidebar.ts` nos 3 idiomas (inglês e espanhol são tradução inicial). O
+  rótulo `label` do catálogo segue com o nome antigo: o que a tela mostra é sempre o do idioma.
 - **Rótulos:** módulos e grupos novos em `languageSidebar.ts` nos 3 idiomas; "Cadastros Base" vira "Cadastros" e
   "Gestão Fiscal" vira "Fiscal".
 - **Descrições dos cartões:** 17 telas de Frota e Configurações ganharam descrição em `languageSidebarDescriptions.ts`
@@ -61,8 +67,11 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 
 ## A fazer
 
-- [ ] Front: sugestões de nome de tela (nomes curtos, sem barra e sem abreviação).
-- [ ] Front: busca global sem depender de acento, plural e ordem das palavras, com apelidos.
+- [x] Front: nomes de tela curtos, sem barra e sem abreviação (08/12/2026).
+- [x] Front: busca global sem depender de acento, plural e ordem das palavras, com apelidos (08/12/2026,
+      [busca-global.md](busca-global.md)).
+- [ ] Front: alinhar o título de cada tela ao nome novo do menu, onde fizer sentido.
+- [ ] Front: revisar os nomes em inglês e espanhol.
 - [ ] Front: decidir se o catálogo passa a ser escrito já na ordem do arranjo (hoje são duas camadas).
 - [ ] Front oficial: avaliar o impacto antes de portar.
 - [ ] Front: `findModuleByBaseSegment` resolve o módulo pelo começo do endereço; com telas de `/cadastros-base/*`
@@ -75,9 +84,13 @@ Pendências de decisão:
 - Central de trabalho e compras: segue como a tela "Central" de Comercial › Compras até o dono decidir o destino.
 - Frota como grupo de Administrativo (3 níveis) ou como módulo próprio (2 níveis, 13 no trilho).
 - Nome do módulo Comercial; Vendas dentro de Comercial; Apontamentos em Agricultura › Campo.
+- 14 nomes em que o sentido foi deduzido e o dono precisa confirmar: Entrada por nota (era Doc. Fiscal / Entrada, no
+  Estoque), Classificação, Inventário, ABC, Animais entre lotes, Lote entre fazendas, Animal entre fazendas, Lote
+  entre áreas, Lotes no módulo, Lotes na área, Material genético, Fases, Orçamento, Lançar eventos.
 
 ## Registro de edições
 
 | Data | Commit | O que mudou |
 | --- | --- | --- |
-| 08/12/2026 | (este commit) | Arranjo por processo aplicado: 8 módulos, 37 grupos, sem 4º nível. |
+| 08/12/2026 | 81a5191 | Arranjo por processo aplicado: 8 módulos, 37 grupos, sem 4º nível. |
+| 08/12/2026 | (este commit) | 80 nomes de tela curtos nos 3 idiomas; nome antigo vira apelido da busca. |

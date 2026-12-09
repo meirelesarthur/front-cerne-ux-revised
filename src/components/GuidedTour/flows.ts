@@ -39,7 +39,7 @@ const FISCAL_SETUP_FLOW: TourFlow = {
   steps: [
     { id: 'intro', title: 'Implantação fiscal', description: 'O assistente leva do cadastro do emissor até a primeira nota com validade fiscal. O progresso fica guardado: dá para parar e continuar depois.' },
     TAX,
-    { id: 'open-issuers', element: '[data-tour="nav-cad-fis-emi"]', side: 'right', advanceOn: 'click', optional: true, title: 'Emissores', description: 'Em <b>Configuração</b>, clique em <b>Emissores NFe</b>.' },
+    { id: 'open-issuers', element: '[data-tour="nav-cad-fis-emi"]', side: 'right', advanceOn: 'click', optional: true, title: 'Emissores', description: 'Em <b>Configuração</b>, clique em <b>Emissores</b>.' },
     { id: 'add-issuer', route: '/cadastros-base/emissores', element: '[data-tour="btn-add"]', side: 'bottom', advanceOn: 'click', optional: true, title: 'Comece pelo Novo', description: 'Clique em <b>Novo</b> para abrir o assistente de implantação.' },
     { id: 'setup-issuer', route: SETUP_ROUTE, element: '[data-tour="fiscal-setup-issues-invoice"]', showWhen: setupStep('issuer'), advanceWhen: setupStep('certificate'), side: 'bottom', title: '1. Quem emite', description: 'Responda se vai emitir nota pelo Cerne e confira os dados do emissor. Quem ainda não emite escolhe <b>Não vou emitir nota agora</b>.' },
     { id: 'setup-certificate', route: SETUP_ROUTE, element: '[data-tour="fiscal-setup-certificate"]', showWhen: setupStep('certificate'), advanceWhen: setupStep('activities'), side: 'bottom', title: '2. Certificado', description: 'Envie o certificado A1 com a senha e clique em <b>Verificar certificado</b>. Depois confira a série das notas.' },
@@ -88,7 +88,7 @@ export const TOUR_FLOWS: TourFlow[] = [
     steps: [
       { id: 'intro', title: 'Perfis de acesso', description: 'Antes de convidar a equipe, crie um <b>perfil</b>: um conjunto de permissões que você reaproveita em todas as suas fazendas.' },
       SETTINGS,
-      { id: 'open-profiles', element: '[data-tour="nav-cad-pes-per"]', side: 'right', advanceOn: 'click', optional: true, title: 'Perfil de Usuário', description: 'Em <b>Empresa e acesso</b>, clique em <b>Perfil de Usuário</b>.' },
+      { id: 'open-profiles', element: '[data-tour="nav-cad-pes-per"]', side: 'right', advanceOn: 'click', optional: true, title: 'Perfis', description: 'Em <b>Empresa e acesso</b>, clique em <b>Perfis</b>.' },
       { id: 'add-profile', route: '/cadastros-base/perfil', element: '[data-tour="btn-add"]', side: 'bottom', advanceOn: 'click', optional: true, title: 'Crie o perfil', description: 'Clique em <b>Novo</b>.' },
       { id: 'profile-general', route: '/cadastros-base/perfil/novo', title: 'Dados gerais', description: 'Dê um <b>nome</b> (mínimo 2 letras) e uma <b>descrição</b>, como "Operador de estoque".' },
       { id: 'profile-permissions', route: '/cadastros-base/perfil/novo', title: 'Permissões', description: 'Na aba <b>Permissões</b>, marque só o que essa pessoa precisa. Você só vê as permissões que você mesmo tem. Depois clique em <b>Salvar</b>.' },
