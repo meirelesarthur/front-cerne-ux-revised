@@ -1,7 +1,7 @@
 # Mapa de mudanças desde o baseline (gerado)
 
 > **Gerado por `scripts/ux-docs/gen-change-map.mjs`** — não edite à mão; rode o script.
-> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `7551e81` · 1751 arquivos alterados.
+> Baseline: tag `ux-baseline` (`a61fdffc20`) · HEAD: `da04407` · 1751 arquivos alterados.
 > Para ver qualquer mudança: `git diff ux-baseline HEAD -- <arquivo>`. Guia de aplicação: [PORTING.md](PORTING.md).
 
 ## 1. Diff por área
@@ -1582,3 +1582,5 @@ Ordenado por nº de consumidores. Antes de criar componente novo, procure aqui (
 - 4ab0b25 feat(ui): icone proprio por tela nas centrais do menu por processo
 - a8470d4 docs(ux): mapa de mudancas regenerado com os icones das centrais
 - 7551e81 Merge de feat/identidade-visual no menu por processo
+- 7880b3a feat(ui): identidade visual no menu por processo, em Empresa e acesso
+- da04407 Merge pull request #21 from meirelesarthur/feat/menu-por-processo

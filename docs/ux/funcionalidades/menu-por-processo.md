@@ -27,6 +27,12 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 - **Entradas repetidas saem do menu** (a tela continua no endereço): Rateio (redireciona para Categorias Financeiras),
   NFS-e recebidas (redireciona para os documentos recebidos), segunda entrada de DF-e no Estoque, Novo CT-e, Novo MDF-e
   e Contratar plano. Lista e motivo em `MENU_DROPPED_IDS`.
+- ~~Regras de compra é um grupo à parte, logo abaixo de Compras.~~ Substituída em 09/12/2026 pela regra abaixo.
+- **Parametrizações ficam dentro de Compras** (decisão do dono, 09/12/2026): o grupo Compras traz Central,
+  Solicitações, Cotações e Ordens de compra; depois uma linha-título "Parametrizações" e, abaixo dela, Fluxo, Faixas de
+  cotação, Aprovadores e Alçadas. A linha-título só separa (não abre nem fecha) e não conta como nível: o menu segue
+  com no máximo 3 níveis. No arranjo, é o campo `sections` do grupo; a central do grupo mostra a mesma divisão e a
+  busca mostra a trilha "Comercial › Compras › Parametrizações".
 - **Nenhuma central repete ícone** (09/12/2026): dentro de um grupo, cada tela tem um ícone só dela. Quando o ícone
   do catálogo repetiria o de outra tela do grupo, o do menu vem de `MENU_ICON_OVERRIDES`; o catálogo não muda.
 
@@ -49,7 +55,7 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 | Módulo | Grupos |
 | --- | --- |
 | Cadastros | Estrutura, Produtos, Pessoas, Gerais |
-| Comercial | Compras, Regras de compra, Vendas, Estoque, Fábrica de ração |
+| Comercial | Compras (com a linha-título Parametrizações), Vendas, Estoque, Fábrica de ração |
 | Agricultura | Campo, Expedição, Carregamento, Rastreabilidade, Cadastros |
 | Pecuária | Rebanho, Movimentações, Transferências, Manejo, Reprodução, Confinamento, Cadastros |
 | Financeiro | Movimento, Conciliação, Planejamento, Cadastros |
@@ -99,3 +105,4 @@ Pendências de decisão:
 | 09/12/2026 | (este commit) | Conferência das 37 centrais de grupo na tela; descrição que faltava no cartão Cotações (3 idiomas). |
 | 09/12/2026 | (este commit) | Ícone próprio para 23 telas que repetiam o ícone de outra na mesma central (`MENU_ICON_OVERRIDES` em `src/config/v2/menuLayout.ts`); o teste do arranjo cobra que nenhuma central repita ícone. |
 | 09/12/2026 | (este commit) | Identidade visual (`cfg-idv`) entra em Configurações › Empresa e acesso, com descrição e apelidos de busca. |
+| 09/12/2026 | (este commit) | Parametrizações de compra passam para dentro do grupo Compras, sob linha-título (`sections` em `menuLayout.ts`, `section` no item, `SecondaryNav.tsx`, `pages/GroupHub/index.tsx`, `menuSearch.ts`); o grupo Regras de compra deixa de existir (36 grupos). |

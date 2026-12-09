@@ -10,7 +10,9 @@ const catalogItems = catalogModules
   .filter((m) => !KEPT.includes(m.id))
   .flatMap((m) => [...(m.flatItems ?? []), ...(m.groups?.flatMap((g) => g.items) ?? [])]);
 const catalogIds = catalogItems.flatMap((i) => [i.id, ...(i.children ?? []).map((c) => c.id)]);
-const placedIds = menuLayout.flatMap((m) => m.groups.flatMap((g) => g.items));
+const placedIds = menuLayout.flatMap((m) =>
+  m.groups.flatMap((g) => [...g.items, ...(g.sections ?? []).flatMap((s) => s.items)]),
+);
 
 describe('arranjo do menu por processo', () => {
   it('toda tela do catálogo tem lugar no arranjo ou motivo para sair', () => {
@@ -47,6 +49,17 @@ describe('arranjo do menu por processo', () => {
         return g.items.filter((i, index) => i.icon && icons.indexOf(i.icon) !== index).map((i) => `${g.id}: ${i.id}`);
       });
     expect(repeated).toEqual([]);
+  });
+
+  it('linha-título separa telas dentro do grupo sem criar nível', () => {
+    const compras = menuModules.find((m) => m.id === 'comercial')?.groups?.find((g) => g.id === 'adm-suprimentos');
+    const withSection = compras?.items.filter((i) => i.section) ?? [];
+    expect(withSection.length).toBeGreaterThan(0);
+    expect(withSection.every((i) => i.section?.id === 'com-compras-param' && !i.children)).toBe(true);
+    // As telas com linha-título vêm todas depois das telas sem ela.
+    const firstWithSection = compras!.items.findIndex((i) => i.section);
+    expect(compras!.items.slice(firstWithSection).every((i) => i.section)).toBe(true);
+    expect(menuModules.some((m) => m.groups?.some((g) => g.id === 'com-regras-compra'))).toBe(false);
   });
 
   it('o trilho segue a ordem combinada', () => {

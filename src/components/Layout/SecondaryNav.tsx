@@ -7,7 +7,7 @@
 // (activeItemId); aqui navegamos de verdade via React Router — o "ativo" é
 // derivado comparando `item.path` com `location.pathname`.
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
 
 import { Icon as GbIcon } from "@/components/ui/Icon";
@@ -325,15 +325,37 @@ function NavGroupSection({
         // 2º nível colado à lateral (sem padding-left); itens de 36px sem folga entre si — passo de 36px,
         // igual ao menu do DS (pedido do dono).
         <Flex direction="column" gap={0} pb={2}>
-          {group.items.map((item) => (
-            <NavItemButton
-              key={item.id}
-              item={item}
-              active={isItemActive(item, activePath)}
-              activePath={activePath}
-              onNavigate={onNavigate}
-            />
-          ))}
+          {group.items.map((item, index) => {
+            // Linha-título dentro do grupo (ex.: "Parametrizações" em Compras): só separa, não abre nem fecha.
+            const startsSection = !!item.section && item.section.id !== group.items[index - 1]?.section?.id;
+            return (
+              <Fragment key={item.id}>
+                {startsSection && (
+                  <Text
+                    as="h4"
+                    mt="6px"
+                    pt="10px"
+                    pb="4px"
+                    pl={1}
+                    borderTopWidth="1px"
+                    borderColor="sidebarBorder"
+                    fontSize="11px"
+                    fontWeight="medium"
+                    color="sidebarSubtitleColor"
+                    lineClamp="1"
+                  >
+                    {languageGB.sidebar.navigation[item.section!.id] ?? item.section!.label}
+                  </Text>
+                )}
+                <NavItemButton
+                  item={item}
+                  active={isItemActive(item, activePath)}
+                  activePath={activePath}
+                  onNavigate={onNavigate}
+                />
+              </Fragment>
+            );
+          })}
         </Flex>
       )}
     </Box>

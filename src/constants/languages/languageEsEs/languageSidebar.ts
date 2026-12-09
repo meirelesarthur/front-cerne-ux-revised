@@ -244,7 +244,7 @@ export const languageSidebar: Sidebar = {
     agricultura: 'Agricultura',
     pecuaria: 'Ganadería',
     'cad-produtos': 'Productos',
-    'com-regras-compra': 'Reglas de compra',
+    'com-compras-param': 'Parametrizaciones',
     'com-fabrica': 'Fábrica de ración',
     'agr-campo': 'Campo',
     'agr-expedicao': 'Expedición',

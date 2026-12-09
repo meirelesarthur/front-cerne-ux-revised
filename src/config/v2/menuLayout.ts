@@ -6,7 +6,8 @@
 // dela aqui; endereço, permissão (por id) e favorito (por endereço) não mudam.
 //
 // Regras do arranjo:
-// - no máximo 3 níveis: módulo → grupo → tela (nenhum item tem filhos);
+// - no máximo 3 níveis: módulo → grupo → tela (nenhum item tem filhos); linha-título (`sections`) separa telas
+//   dentro do grupo e não conta como nível;
 // - todo id do catálogo está num grupo daqui ou em `MENU_DROPPED_IDS` (`menuLayout.test.ts` cobra);
 // - id que só existe com uma flag ligada ou desligada pode ficar listado: o que não existir é ignorado.
 
@@ -18,6 +19,17 @@ export interface MenuLayoutGroup {
   icon: IconName;
   /** Página própria do grupo. Sem ela, vale a central genérica `/central/<id>`. */
   hubPath?: string;
+  items: string[];
+  /**
+   * Telas do mesmo grupo que vêm depois de uma linha-título (ex.: "Parametrizações" dentro de Compras).
+   * Não é nível novo: a linha-título não abre nem fecha, só separa. As telas contam como telas do grupo.
+   */
+  sections?: MenuLayoutSection[];
+}
+
+export interface MenuLayoutSection {
+  id: string;
+  label: string;
   items: string[];
 }
 
@@ -75,13 +87,15 @@ export const menuLayout: MenuLayoutModule[] = [
         icon: 'cart',
         // `ope-central` (Central de trabalho e compras) fica aqui até o dono decidir o destino dela.
         items: ['ope-central', 'adm-sup-sol', 'adm-sup-cota', 'adm-sup-oc'],
-      },
-      {
-        id: 'com-regras-compra',
-        label: 'Regras de compra',
-        icon: 'settings-sliders',
-        // `adm-sup-sla` e `cad-pes-aut` só existem sem o protótipo da ordem de compra.
-        items: ['adm-sup-flx', 'adm-sup-fxc', 'adm-sup-apr', 'adm-sup-alc', 'adm-sup-sla', 'cad-pes-aut'],
+        // Decisão do dono (09/12/2026): as parametrizações ficam DENTRO de Compras, depois de uma linha-título.
+        sections: [
+          {
+            id: 'com-compras-param',
+            label: 'Parametrizações',
+            // `adm-sup-sla` e `cad-pes-aut` só existem sem o protótipo da ordem de compra.
+            items: ['adm-sup-flx', 'adm-sup-fxc', 'adm-sup-apr', 'adm-sup-alc', 'adm-sup-sla', 'cad-pes-aut'],
+          },
+        ],
       },
       {
         id: 'ope-vendas',
