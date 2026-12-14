@@ -12,8 +12,8 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 - **24/11 — Os cards trazem uma descrição curta** de cada funcionalidade, nos 3 idiomas, para todas as telas dos
   módulos com agrupador. Tela nova nesses módulos entra com descrição (o teste de guarda falha sem ela).
 - ~~**24/11 — "Trabalho e compras" tem central própria** (`/operacional/central`), em vez da central genérica.~~ Substituída em 08/12/2026: o grupo "Trabalho e compras" saiu do menu
-  ([menu-por-processo.md](menu-por-processo.md)). A Central continua em `/operacional/central` e aparece como
-  a tela "Central" do grupo Compras, no módulo Comercial. Nenhum grupo do menu tem central própria hoje.
+  ([menu-por-processo.md](menu-por-processo.md)). A Central continua em `/operacional/central`; desde
+  14/12/2026 não aparece mais no menu (saiu de Comercial › Compras por decisão do dono). Nenhum grupo do menu tem central própria hoje.
 - **26/11 — Suprimentos (Compras desde 07/12):** "Solicitações de compra" (tela única com o combo de status) e, com o protótipo ligado,
   **"Ordens de compra"** (entidade nova, uma por fornecedor) e "Fluxo da ordem de compra", cada um com sua descrição.
 - **07/12 — O agrupador "Suprimentos" do Administrativo passa a se chamar "Compras"** (PT e ES "Compras", EN
@@ -68,7 +68,7 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 
 1. Operacional › clicar em "Agricultura": abre `/central/ope-agricultura` com os cards; Carregamento e Rastreabilidade
    aparecem como seções; a seta de "Pecuária" só abre a lista.
-2. Comercial › Compras › Central abre `/operacional/central`.
+2. Comercial › Compras não tem a tela "Central"; a central do grupo começa por Solicitações.
 3. Administrativo › "Estoque" mostra 12 funcionalidades; Administrativo › "Compras" (antes "Suprimentos") mostra "Solicitações de compra"
    (e, no protótipo, "Ordens de compra" e "Fluxo da ordem de compra"), cada uma com descrição.
 4. Abrir uma Ordem de compra (protótipo): a trilha diz Início › Administrativo › Ordens de compra.
@@ -98,4 +98,5 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 | 26/11/2026 | `91bd88c` | Doc reescrito pela lei 6 |
 | 07/12/2026 | — | Agrupador "Suprimentos" passa a "Compras" (EN "Purchasing") |
 | 08/12/2026 | (este commit) | Menu por processo: "Trabalho e compras" deixa de ser grupo; a Central vira tela do grupo Compras. |
-| 14/12/2026 | — | Grade balanceada (`ModuleLinkGrid`) e linha-título do menu sem traço divisor. |
+| 14/12/2026 | (este commit) | A tela "Central" sai do menu de Compras. |
+| 14/12/2026 | `30a5cf7` | Grade balanceada (`ModuleLinkGrid`) e linha-título do menu sem traço divisor. |

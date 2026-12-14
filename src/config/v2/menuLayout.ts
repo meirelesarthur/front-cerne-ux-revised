@@ -85,8 +85,7 @@ export const menuLayout: MenuLayoutModule[] = [
         id: 'adm-suprimentos',
         label: 'Compras',
         icon: 'cart',
-        // `ope-central` (Central de trabalho e compras) fica aqui até o dono decidir o destino dela.
-        items: ['ope-central', 'adm-sup-sol', 'adm-sup-cota', 'adm-sup-oc'],
+        items: ['adm-sup-sol', 'adm-sup-cota', 'adm-sup-oc'],
         // Decisão do dono (09/12/2026): as parametrizações ficam DENTRO de Compras, depois de uma linha-título.
         sections: [
           {
@@ -455,6 +454,7 @@ export const MENU_DROPPED_IDS: Record<string, string> = {
   'fis-cte-nov': 'Repete o botão Novo da lista de CT-e.',
   'fis-mdf-nov': 'Repete o botão Novo da lista de MDF-e.',
   'cfg-contratar': 'Repete o botão da tela Planos.',
+  'ope-central': 'Saiu do menu por decisão do dono (14/12/2026): Apontamentos e Ordens de compra já têm entrada própria.',
   'adm-sup-par': 'Virou o grupo Regras de compra.',
   'adm-est-fab': 'Virou o grupo Fábrica de ração.',
   'ope-agr-car': 'Virou o grupo Carregamento.',

@@ -28,11 +28,14 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
   NFS-e recebidas (redireciona para os documentos recebidos), segunda entrada de DF-e no Estoque, Novo CT-e, Novo MDF-e
   e Contratar plano. Lista e motivo em `MENU_DROPPED_IDS`.
 - ~~Regras de compra é um grupo à parte, logo abaixo de Compras.~~ Substituída em 09/12/2026 pela regra abaixo.
-- **Parametrizações ficam dentro de Compras** (decisão do dono, 09/12/2026): o grupo Compras traz Central,
+- **Parametrizações ficam dentro de Compras** (decisão do dono, 09/12/2026): o grupo Compras traz
   Solicitações, Cotações e Ordens de compra; depois uma linha-título "Parametrizações" e, abaixo dela, Fluxo, Faixas de
   cotação, Aprovadores e Alçadas. A linha-título só separa (não abre nem fecha) e não conta como nível: o menu segue
   com no máximo 3 níveis. No arranjo, é o campo `sections` do grupo; a central do grupo mostra a mesma divisão e a
   busca mostra a trilha "Comercial › Compras › Parametrizações".
+- **A Central de trabalho e compras sai do menu** (decisão do dono, 14/12/2026): Comercial › Compras deixa de ter a
+  tela "Central" (`ope-central` em `MENU_DROPPED_IDS`). Apontamentos e Ordens de compra já têm entrada própria; o
+  endereço `/operacional/central` continua existindo.
 - **Nenhuma central repete ícone** (09/12/2026): dentro de um grupo, cada tela tem um ícone só dela. Quando o ícone
   do catálogo repetiria o de outra tela do grupo, o do menu vem de `MENU_ICON_OVERRIDES`; o catálogo não muda.
 
@@ -89,7 +92,8 @@ Pendências de decisão:
 
 - Indexadores e Parâmetros Animais: nenhum outro cadastro usa. Seguem no menu (Financeiro › Cadastros e
   Pecuária › Cadastros) até o dono decidir se saem.
-- Central de trabalho e compras: segue como a tela "Central" de Comercial › Compras até o dono decidir o destino.
+- ~~Central de trabalho e compras: segue como a tela "Central" de Comercial › Compras até o dono decidir o destino.~~
+  Decidida em 14/12/2026: sai do menu.
 - Frota como grupo de Administrativo (3 níveis) ou como módulo próprio (2 níveis, 13 no trilho).
 - Nome do módulo Comercial; Vendas dentro de Comercial; Apontamentos em Agricultura › Campo.
 - 14 nomes em que o sentido foi deduzido e o dono precisa confirmar: Entrada por nota (era Doc. Fiscal / Entrada, no
@@ -106,3 +110,4 @@ Pendências de decisão:
 | 09/12/2026 | (este commit) | Ícone próprio para 23 telas que repetiam o ícone de outra na mesma central (`MENU_ICON_OVERRIDES` em `src/config/v2/menuLayout.ts`); o teste do arranjo cobra que nenhuma central repita ícone. |
 | 09/12/2026 | (este commit) | Identidade visual (`cfg-idv`) entra em Configurações › Empresa e acesso, com descrição e apelidos de busca. |
 | 09/12/2026 | (este commit) | Parametrizações de compra passam para dentro do grupo Compras, sob linha-título (`sections` em `menuLayout.ts`, `section` no item, `SecondaryNav.tsx`, `pages/GroupHub/index.tsx`, `menuSearch.ts`); o grupo Regras de compra deixa de existir (36 grupos). |
+| 14/12/2026 | (este commit) | A tela "Central" (`ope-central`) sai de Comercial › Compras; vai para `MENU_DROPPED_IDS`. |
