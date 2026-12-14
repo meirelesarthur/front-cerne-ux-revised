@@ -9,17 +9,16 @@
 // Grupo com central própria declara `hubPath` na árvore e não passa por aqui.
 // -----------------------------------------------------------------------------
 
-import { Box, Grid, Text } from '@chakra-ui/react';
+import { Box, Text } from '@chakra-ui/react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { ModuleLinkCard } from '@/components/ui/ModuleLinkCard';
+import { ModuleLinkGrid } from '@/components/ui/ModuleLinkGrid';
 import { HubPage } from '@/components/ui/HubPage';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { GROUP_HUB_BASE, findGroupByHubPath, type NavSubItem } from '@/config/v2/navigationTree';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useMenuModules } from '@/hooks/useMenuModules';
-
-const CARD_COLUMNS = { base: '1fr', sm: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(3, minmax(0, 1fr))' };
 
 /** Nº de telas que abrem a partir do grupo (folhas + filhos). */
 export function countGroupLeaves(items: NavSubItem[]): number {
@@ -71,7 +70,7 @@ export default function GroupHub() {
 
         <Box as="nav" aria-label={text.cardsAriaLabel} mt={{ base: '24px', md: '32px' }}>
           {leaves.length > 0 && (
-            <Grid gap="16px" templateColumns={CARD_COLUMNS}>
+            <ModuleLinkGrid>
               {leaves.map((item) => (
                 <ModuleLinkCard
                   key={item.id}
@@ -81,7 +80,7 @@ export default function GroupHub() {
                   onClick={() => navigate(item.path)}
                 />
               ))}
-            </Grid>
+            </ModuleLinkGrid>
           )}
 
           {titled.map((part) => (
@@ -97,7 +96,7 @@ export default function GroupHub() {
               >
                 {label(part.id, part.label)}
               </Text>
-              <Grid gap="16px" templateColumns={CARD_COLUMNS}>
+              <ModuleLinkGrid>
                 {part.items.map((item) => (
                   <ModuleLinkCard
                     key={item.id}
@@ -107,7 +106,7 @@ export default function GroupHub() {
                     onClick={() => navigate(item.path)}
                   />
                 ))}
-              </Grid>
+              </ModuleLinkGrid>
             </Box>
           ))}
 
@@ -124,7 +123,7 @@ export default function GroupHub() {
               >
                 {label(item.id, item.label)}
               </Text>
-              <Grid gap="16px" templateColumns={CARD_COLUMNS}>
+              <ModuleLinkGrid>
                 {item.children!.map((child) => (
                   <ModuleLinkCard
                     key={child.id}
@@ -134,7 +133,7 @@ export default function GroupHub() {
                     onClick={() => navigate(child.path)}
                   />
                 ))}
-              </Grid>
+              </ModuleLinkGrid>
             </Box>
           ))}
         </Box>

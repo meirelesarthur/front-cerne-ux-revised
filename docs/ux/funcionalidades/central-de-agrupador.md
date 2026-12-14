@@ -1,6 +1,6 @@
 # Central de agrupador
 
-Atualizado em 08/12/2026 · Status: feito
+Atualizado em 14/12/2026 · Status: feito
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (Central "Trabalho e compras"),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (itens de Suprimentos)
@@ -20,6 +20,11 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
   "Purchasing"), porque é o nome que faz mais sentido hoje. Muda só o nome visto no menu, na central e na trilha: o id
   `adm-suprimentos`, a rota `/central/adm-suprimentos`, os itens e as permissões ficam. O Dashboard e o Relatório de
   "Suprimentos" ficam como estão (fora do escopo deste repositório).
+- **14/12 — Os cards se distribuem pela quantidade**, sem vazio à direita: 1 card fica centralizado; 2 ou 4 ficam em
+  2 colunas (4 vira 2×2 na largura toda); 3 ou mais ficam em 3 colunas, e a última linha incompleta fica centralizada.
+  Vale para cada bloco da central (cards soltos, linha-título e seções).
+- **14/12 — No menu, a linha-título do grupo (ex.: "Parametrizações") não tem traço divisor**: o próprio subtítulo
+  separa os blocos.
 - **26/11 — A trilha do topo usa o item de menu mais específico** quando a rota não é exata (ex.: o detalhe de uma
   Ordem mostra "Ordens de compra", não "Solicitações de compra").
 
@@ -52,6 +57,13 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 - `findItemByPath` (`config/v2/navigationTree.ts`): sem caminho exato, vale o **prefixo mais longo**; antes valia o
   primeiro da lista.
 
+### Grade balanceada e linha-título sem divisor (feito, 14/12)
+
+- **Kit:** `components/ui/ModuleLinkGrid.tsx` (novo) — grade de `ModuleLinkCard` em flex com quebra e centralização;
+  colunas por `balancedColumns(qtd)`; teto de 2 colunas em `sm` e 1 em `base`.
+- **Tela** `pages/GroupHub/index.tsx`: as três grades trocam `Grid` de colunas fixas por `ModuleLinkGrid`.
+- **Menu** `components/Layout/SecondaryNav.tsx`: a linha-título perde a borda de cima; fica só o espaço acima.
+
 ## Como validar
 
 1. Operacional › clicar em "Agricultura": abre `/central/ope-agricultura` com os cards; Carregamento e Rastreabilidade
@@ -61,6 +73,8 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
    (e, no protótipo, "Ordens de compra" e "Fluxo da ordem de compra"), cada uma com descrição.
 4. Abrir uma Ordem de compra (protótipo): a trilha diz Início › Administrativo › Ordens de compra.
 5. Usuário sem permissão não vê o card.
+5a. Em tela larga: Comercial › Compras mostra 2×2 nos dois blocos; Comercial › Estoque (11) mostra 3 por linha e a
+   última linha (2) centralizada; o menu não tem traço acima de "Parametrizações".
 6. Testes: `npx vitest run src/pages/GroupHub src/config` (inclui `groupHub.test.ts`, que falha se faltar descrição em
    algum idioma ou se as chaves divergirem).
 
@@ -84,3 +98,4 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 | 26/11/2026 | `91bd88c` | Doc reescrito pela lei 6 |
 | 07/12/2026 | — | Agrupador "Suprimentos" passa a "Compras" (EN "Purchasing") |
 | 08/12/2026 | (este commit) | Menu por processo: "Trabalho e compras" deixa de ser grupo; a Central vira tela do grupo Compras. |
+| 14/12/2026 | — | Grade balanceada (`ModuleLinkGrid`) e linha-título do menu sem traço divisor. |

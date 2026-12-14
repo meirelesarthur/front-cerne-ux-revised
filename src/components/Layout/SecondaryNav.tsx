@@ -333,12 +333,9 @@ function NavGroupSection({
                 {startsSection && (
                   <Text
                     as="h4"
-                    mt="6px"
-                    pt="10px"
+                    mt="12px"
                     pb="4px"
                     pl={1}
-                    borderTopWidth="1px"
-                    borderColor="sidebarBorder"
                     fontSize="11px"
                     fontWeight="medium"
                     color="sidebarSubtitleColor"
