@@ -16,9 +16,11 @@ export function PublicRoute({ children }: PublicRouteProps) {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
 
-  // Se autenticado, redireciona para a página que tentou acessar ou para /home
+  // Se autenticado, redireciona para a página que tentou acessar (com a query e o
+  // hash do link, que o `PrivateRoute` guardou em `state.from`) ou para /home.
   if (isAuthenticated) {
-    const from = location.state?.from?.pathname || "/home";
+    const f = location.state?.from;
+    const from = f?.pathname ? `${f.pathname}${f.search ?? ""}${f.hash ?? ""}` : "/home";
     return <Navigate to={from} replace />;
   }
 
