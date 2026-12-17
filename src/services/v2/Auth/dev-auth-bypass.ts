@@ -12,6 +12,10 @@
 //
 // A tela de login continua visível: a "sessão" só existe após o submit do login
 // (flag em localStorage) e some no logout.
+//
+// Exceção do deploy de revisão (`DEMO_MODE`, decisão do dono em 17/12/2026): quem
+// abre um link direto de tela entra sem passar pelo login, com o usuário de
+// demonstração padrão. Quem clicou em Sair volta a ver o login até entrar de novo.
 // -----------------------------------------------------------------------------
 
 import { DEMO_MODE } from '@/config/demoMode';
@@ -26,6 +30,8 @@ export const DEV_AUTH_BYPASS =
   DEMO_MODE;
 
 const SESSION_KEY = 'dev-auth-bypass-session';
+// Marca de quem saiu de propósito: no `DEMO_MODE` impede a entrada automática.
+const LOGGED_OUT_KEY = 'dev-auth-bypass-logged-out';
 const DEV_FARM_UUID = '00000000-0000-4000-8000-000000000001';
 
 // Papéis do usuário de dev: `Administrador` por padrão. Para testar fluxos de outro papel (ex.:
@@ -105,6 +111,7 @@ export const devHasSession = () => localStorage.getItem(SESSION_KEY) === '1';
 
 export function devLogin(email?: string) {
   localStorage.setItem(SESSION_KEY, '1');
+  localStorage.removeItem(LOGGED_OUT_KEY);
   const profile = FISCAL_PROTOTYPE ? demoProfileByEmail(email) : null;
   leaveProfileTenant();
   if (profile) {
@@ -121,6 +128,10 @@ export function devLogin(email?: string) {
 }
 
 export function devProfile() {
+  // Deploy de revisão: link direto abre a tela, sem login (ver cabeçalho).
+  if (DEMO_MODE && !devHasSession() && localStorage.getItem(LOGGED_OUT_KEY) !== '1') {
+    devLogin();
+  }
   if (!devHasSession()) {
     // Mesmo contrato de "sem sessão": o AuthContext trata como deslogado.
     return Promise.reject(Object.assign(new Error('Unauthenticated (dev-bypass)'), { response: { status: 401 } }));
@@ -133,4 +144,5 @@ export function devLogout() {
   leaveProfileTenant();
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(PROFILE_KEY);
+  localStorage.setItem(LOGGED_OUT_KEY, '1');
 }

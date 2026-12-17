@@ -125,9 +125,9 @@ export function Login() {
   const slide = SLIDES[slideIdx];
 
   // ── Login (usa o mock via AuthContext) ───────────────────────────────────────
-  // NOTA: `signIn` (AuthContext) já dispara `navigate('/home', { replace: true })`
-  // internamente assim que o usuário é setado, e mantém `loading=true` do início
-  // ao fim da chamada (só reseta no `finally`, DEPOIS do navigate).
+  // NOTA: `signIn` (AuthContext) não navega. Assim que o usuário é setado, o
+  // `PublicRoute` leva à rota que a pessoa tentou abrir (`state.from`, guardado
+  // pelo `PrivateRoute`) ou a /home. `loading` fica true do início ao fim da chamada.
   //
   // ★ A splash oficial é GLOBAL (`useSplashStore` + `<GlobalSplash/>` em
   // `App.tsx`), renderizada FORA do `AuthProvider` — de propósito. Ela cobre a
@@ -172,7 +172,7 @@ export function Login() {
       showSplash();
       setSuppressLoadingOverlay(true);
       await signIn(creds);
-      // Sucesso: signIn já navegou pra /home — desmonta o Login sozinho.
+      // Sucesso: o PublicRoute leva à rota pedida (ou /home) e desmonta o Login.
       // A splash (global, fora do Login) continua até seu próprio timer
       // interno terminar, revelando a Home já pronta por baixo.
     } catch (err) {

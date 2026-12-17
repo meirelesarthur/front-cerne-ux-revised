@@ -1,6 +1,6 @@
 # Login
 
-Atualizado em 26/10/2026 · Status: feito
+Atualizado em 17/12/2026 · Status: feito
 Relacionados: [onboarding-criar-conta.md](onboarding-criar-conta.md)
 
 ## Regras vigentes
@@ -11,6 +11,8 @@ Relacionados: [onboarding-criar-conta.md](onboarding-criar-conta.md)
 - A logo é a oficial horizontal (`Logo-white.svg`).
 - "Entrar com Google" fica desabilitado, com "Em breve", até existir a integração (antes entrava com usuário de demonstração, sugerindo um login que não existe).
 - Título do slide em 3 linhas, com o destaque no mesmo tamanho do texto.
+- Quem abre um link de tela sem estar logado vê o login e, ao entrar, vai para a tela do link, com os parâmetros da URL (17/12/2026). Sem link, vai para a Home.
+- Deploy de revisão (modo demo, não portar), decisão do dono em 17/12/2026: link direto abre a tela sem passar pelo login, com o usuário de demonstração padrão. Quem clicou em Sair volta a ver o login até entrar de novo.
 
 ## O que mudou
 
@@ -23,11 +25,19 @@ Relacionados: [onboarding-criar-conta.md](onboarding-criar-conta.md)
 - Entrar com Google desabilitado ("Em breve"): antes entrava com usuário de demonstração, sugerindo um login que não existe.
 - Título do slide em 3 linhas, com o destaque no mesmo tamanho do texto.
 
+**Volta para a tela do link e entrada direta no modo demo (17/12/2026)**
+- `PublicRoute` leva à rota guardada pelo `PrivateRoute` com a query e o hash, não só o caminho (`src/components/PublicRoute.tsx`).
+- No modo demo, a verificação de sessão cria a sessão de demonstração quando não há uma e a pessoa não saiu de propósito. Sair grava essa marca (`src/services/v2/Auth/dev-auth-bypass.ts`, não portar).
+- Comentário do Login corrigido: o `signIn` não navega, quem leva à tela é o `PublicRoute` (`src/pages/Login/index.tsx`).
+
 ## Como validar
 
 1. Abrir `/login`.
 2. Conferir os 5 slides (café, gado, confinamento, plantation, soja) trocando a cada 8 s, a logo horizontal e o título do slide em 3 linhas.
 3. Conferir que "Entrar com Google" aparece desabilitado com "Em breve".
+
+4. Sem sessão, abrir `/administrativo/ordens-de-compra/parametros/alcadas?aba=x`, entrar e conferir que a tela abre com a mesma URL.
+5. No build de revisão (`vite build`, modo demo), com o navegador limpo, abrir um link de tela e conferir que abre sem login. Clicar em Sair, abrir o link de novo e conferir que pede o login.
 
 Testes automáticos: —
 
@@ -46,3 +56,4 @@ Itens do DS não portados:
 |---|---|---|
 | 26/10/2026 | c882b7e | UX-login-001 · Carrossel, vídeos e marca do DS; Google desabilitado até existir integração. |
 | 26/11/2026 | — | Doc reorganizado na estrutura da lei 6 (sem mudança de conteúdo). |
+| 17/12/2026 | — | Login volta para a tela do link com a URL inteira; no modo demo o link abre direto, sem login. |
