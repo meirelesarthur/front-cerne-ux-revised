@@ -522,7 +522,9 @@ export function BudgetItemsEditor({
     { key: 'discount_percent', header: itemText.discountPercent, align: 'right', minWidth: '82px' },
     { key: 'discount', header: itemText.discount, align: 'right', minWidth: '134px' },
     { key: 'total', header: itemText.total, align: 'right', minWidth: '96px' },
-    { key: 'actions', header: '', align: 'right' },
+    // R3 (22/12/2026): em 1280px com o menu secundário aberto a linha ainda rola um pouco (os campos de número
+    // precisam das larguras acima); a lixeira fica presa à direita (`stickyEnd`), como o Produto à esquerda.
+    { key: 'actions', header: '', align: 'right', stickyEnd: true },
   ];
 
   const rows: SimpleTableRow[] = fields.flatMap((field, index): SimpleTableRow[] => {

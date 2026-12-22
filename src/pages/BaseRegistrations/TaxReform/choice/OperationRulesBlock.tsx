@@ -63,7 +63,7 @@ export function OperationRulesBlock({ rules, isLoading, isError, onRetry, texts 
   }
 
   return (
-    <FormSection title={texts.title} subtitle={texts.note} columns={1}>
+    <FormSection title={texts.title} hint={texts.note} columns={1}>
       <div data-testid="operation-rules">{body}</div>
     </FormSection>
   );

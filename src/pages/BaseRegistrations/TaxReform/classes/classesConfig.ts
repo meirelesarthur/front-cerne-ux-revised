@@ -32,7 +32,8 @@ export function buildClassesConfig(t: ModuleTaxReformBase['classes']): TaxReform
         kind: 'text',
         required: true,
         maxLength: 500,
-        minWidth: '240px',
+        // Refino de 22/12/2026 (R3): 200px; o nome longo quebra linha (texto completo no title).
+        minWidth: '200px',
         wide: true,
       },
       {

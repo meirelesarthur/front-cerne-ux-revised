@@ -201,7 +201,9 @@ export function TaxReformListPanel({
     })),
     ...(showStatus ? [{ key: '__status', header: text.columns.status }] : []),
     { key: '__origin', header: text.columns.origin },
-    { key: '__actions', header: '', align: 'right' as const },
+    // Refino de 22/12/2026 (R3): as tabelas largas (Classe tributária, Classificação do destinatário) ainda rolam em
+    // 1280px com o menu secundário aberto; o menu da linha fica preso à direita (`stickyEnd`), sempre à mão.
+    { key: '__actions', header: '', align: 'right' as const, stickyEnd: true },
   ];
 
   function rowActions(row: TaxReformRow) {
@@ -516,7 +518,8 @@ export function TaxReformListPanel({
 
   if (!heading) return content;
   return (
-    <FormSection title={heading} subtitle={note} columns={1}>
+    // 22/12/2026 (varredura de interface): a nota do bloco é dica do título, não subtítulo (alta fidelidade).
+    <FormSection title={heading} hint={note} columns={1}>
       {content}
     </FormSection>
   );

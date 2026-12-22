@@ -80,3 +80,4 @@ Relacionados: [tabelas-da-reforma.md](tabelas-da-reforma.md), [kit-fiscal.md](ki
 | --- | --- | --- |
 | 22/12/2026 | (commit do pacote P1) | Doc novo: tela portada do front oficial com o kit do ux-revised, menu, busca e simulador. |
 | 22/12/2026 | (refino R1, a commitar) | Ações da linha no menu "⋮" e larguras revistas: a tabela cabe em 1280px; texto do subtítulo conferido com o oficial (mantido). |
+| 22/12/2026 | (varredura de interface, a commitar) | O texto de ajuda ("…como no ERP. Ainda não entra no cálculo do ICMS…") saiu da descrição do `PageHeader` (alta fidelidade); a chave `help` continua no idioma, sem uso na tela. |

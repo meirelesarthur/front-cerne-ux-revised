@@ -283,6 +283,8 @@ const SEED_CHARACTERISTICS: Record<number, OperationTypeCharacteristicKey[]> = {
   23: ['is_held_by_third_party'],
   24: ['is_bonus'],
   28: ['is_service'],
+  // 22/12/2026 (refino R3): prestação de serviço de transporte (frete de saída do CT-e).
+  29: ['is_freight'],
 };
 
 const typeNumber = (uuid: string) => Number(uuid.replace(/^demo-ot-/, '')) || 0;

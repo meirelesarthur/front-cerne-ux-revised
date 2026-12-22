@@ -36,7 +36,7 @@
 // -----------------------------------------------------------------------------
 
 import { Icon } from '@chakra-ui/react';
-import { FiEdit, FiEye, FiFileText, FiPrinter, FiRepeat, FiTrash2 } from 'react-icons/fi';
+import { FiEdit, FiEye, FiFileText, FiRepeat, FiTrash2 } from 'react-icons/fi';
 
 import { Actions } from '@/components/Action';
 import { Tooltip } from '@/components/TooLtip';
@@ -135,13 +135,7 @@ export function ChargeActionsMenu({
         </>
       )}
 
-      {canView && (
-        <Tooltip content={labels.comingSoonTooltip} positioning={{ placement: 'left' }}>
-          <Actions.Item icon={<Icon as={FiPrinter} />} disabled>
-            {labels.print}
-          </Actions.Item>
-        </Tooltip>
-      )}
+      {/* 22/12/2026 (varredura de interface): "Imprimir" desligado com "em breve" saiu do menu; volta quando existir. */}
 
       {canDelete && (
         <>

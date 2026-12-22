@@ -331,11 +331,15 @@ export default function OperacoesIntentList() {
             ariaLabel={shared.pageTitle}
             columns={[
               // 22/12/2026 (refino R1): em 1280px as 7 colunas não cabem; o nome fica fixo ao rolar na horizontal.
-              { key: 'operation', header: text.table.operation, minWidth: '240px', sticky: true },
+              // 22/12/2026 (R3): tabela compacta e larguras menores (nome em até 2 linhas, CFOP com a descrição em 1
+              // linha) — cabe em 1280px com o menu secundário aberto; o nome segue fixo se ainda rolar.
+              { key: 'operation', header: text.table.operation, minWidth: '144px', sticky: true },
               { key: 'direction', header: text.table.direction },
-              { key: 'cfop', header: text.table.cfop, minWidth: '160px' },
+              { key: 'cfop', header: text.table.cfop, minWidth: '88px' },
               {
                 key: 'usage',
+                // Largura mínima para o rótulo "Uso em 90 dias" ficar em 2 linhas (sem ela, 4 linhas de uma palavra).
+                minWidth: '80px',
                 header: (
                   <Flex as="span" align="center" gap={1}>
                     {text.table.usage}
@@ -345,8 +349,9 @@ export default function OperacoesIntentList() {
               },
               { key: 'status', header: text.table.status },
               { key: 'completeness', header: text.table.completeness },
-              { key: 'updated', header: text.table.updated, minWidth: '130px' },
+              { key: 'updated', header: text.table.updated, minWidth: '90px' },
             ]}
+            density="compact"
             rows={tableRows}
             onRowClick={(uuid) => navigate(`${OPERATIONS_ROUTE}/${uuid}`)}
           />

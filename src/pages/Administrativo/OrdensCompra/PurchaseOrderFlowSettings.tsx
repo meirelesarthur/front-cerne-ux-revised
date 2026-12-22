@@ -155,12 +155,14 @@ export default function PurchaseOrderFlowSettings() {
     })),
   }));
 
-  const exceptions: { icon: IconName; text: string }[] = [
-    { icon: 'close', text: text.exceptions.rejected },
-    { icon: 'package-check', text: text.exceptions.partial },
-    { icon: 'error', text: text.exceptions.cancel },
-    { icon: 'rotate-back', text: text.exceptions.reopen },
-  ];
+  // 22/12/2026 (varredura de interface): o que vale "em qualquer perfil" (recusa, recebimento parcial, cancelamento,
+  // reabertura) saiu do corpo da tela e fica na dica do título do fluxo (alta fidelidade).
+  const exceptionsHint = [
+    text.exceptions.rejected,
+    text.exceptions.partial,
+    text.exceptions.cancel,
+    text.exceptions.reopen,
+  ].join(' ');
 
   // ---- 3. "Quem aprova" (Onda 6): lido das Alçadas de aprovação, nível por nível.
   const money = (value: number) => formatCurrencyBRL(value);
@@ -225,7 +227,7 @@ export default function PurchaseOrderFlowSettings() {
     >
       {/* 08/12/2026 (decisão do dono): o próprio fluxo é clicável — os cartões com a linha de etapas são a escolha
           do perfil (~~seção separada "Perfil do fluxo"~~). Caixa cinza (`SettingsPanel`) com os cartões brancos. */}
-      <SettingsPanel title={text.flowTitle} subtitle={text.flowSubtitle} hint={`${text.flowHint} ${text.profileHint}`}>
+      <SettingsPanel title={text.flowTitle} subtitle={text.flowSubtitle} hint={`${text.flowHint} ${text.profileHint} ${text.exceptionsTitle}: ${exceptionsHint}`}>
         <RadioCardGroup
           ariaLabel={text.flowTitle}
           value={profile}
@@ -260,19 +262,6 @@ export default function PurchaseOrderFlowSettings() {
             </Text>
           </Flex>
         )}
-        <Text fontSize="sm" fontWeight="semibold" color="strongText" mt={5} mb={2}>
-          {text.exceptionsTitle}
-        </Text>
-        <SimpleGrid columns={{ base: 1, md: 2 }} gap={2}>
-          {exceptions.map((item) => (
-            <Flex key={item.icon} align="flex-start" gap={2} fontSize="sm" color="strongText">
-              <Box color="fg.muted" pt="2px">
-                <Icon name={item.icon} size="xs" />
-              </Box>
-              <Text>{item.text}</Text>
-            </Flex>
-          ))}
-        </SimpleGrid>
       </SettingsPanel>
 
       {/* 08/12/2026: a aprovação automática em caixa cinza própria, com os campos num cartão branco. */}

@@ -329,7 +329,7 @@ export default function GoodsOrigins() {
   return (
     <ContainerGrid>
       <HeaderGrid>
-        <PageHeader title={text.title} description={text.help} count={listQuery.data ? rows.length : undefined} />
+        <PageHeader title={text.title} count={listQuery.data ? rows.length : undefined} />
       </HeaderGrid>
 
       <Stack gap={4}>

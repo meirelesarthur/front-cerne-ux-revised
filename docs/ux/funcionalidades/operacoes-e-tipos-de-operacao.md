@@ -16,6 +16,12 @@ fiscais do kit, glossário, catálogos, registro de alterações e usuários por
 
 ## Regras vigentes
 
+- **22/12/2026 — frete de saída (refino R3, para o dono validar):** "Frete de grãos para terceiros" (`demo-op-903`,
+  modelo 40, Tipo 29 novo "Prestação de serviço de transporte" — nome do CFOP oficial —, saída, característica Frete,
+  CFOP 5356/6356 "Prestação de serviço de transporte a estabelecimento de produtor rural"). É a Operação do CT-e que a
+  fazenda emite quando transporta para terceiros; antes o CT-e só tinha o "8 - Frete de insumos", de entrada. Aparece em
+  Operações (grupo Vender, sem uso). Tributação de demonstração = a de venda (transporte paga ICMS; conferir com o
+  especialista).
 - **22/12/2026 — refino de UX e coerência dos dados (pacote R1, para o dono validar):**
   - **Operações de saída do orçamento no cadastro:** "Venda de mercadoria para revenda" (`demo-op-901`, modelo 37,
     Tipo 25 "Venda de mercadoria", CFOP 5102/6102) e "Prestação de serviço de pulverização" (`demo-op-902`, modelo 39
@@ -23,11 +29,13 @@ fiscais do kit, glossário, catálogos, registro de alterações e usuários por
     tributado pelo ISSQN"). Antes existiam só no lookup do orçamento; agora aparecem em Operações (grupo Vender, sem
     uso em notas) e o orçamento passa a lê-las do cadastro. Tributação de demonstração do modelo 39 = a de remessa sem
     ICMS (conferir com o especialista, como o resto do pacote).
-  - **Lista de Tipos:** larguras revistas (Nome 210, Origem 140, Uso da compra 120, Características 150, Última
+  - ~~**Lista de Tipos:** larguras revistas (Nome 210, Origem 140, Uso da compra 120, Características 150, Última
     alteração 120): cabe em 1440px; em 1280px com o submenu aberto ainda sobra uma rolagem curta (~120px) — o dono
-    decide se alguma coluna sai (Operações ou Última alteração).
+    decide se alguma coluna sai (Operações ou Última alteração).~~ Substituída em 22/12/2026 (refino R3): com o
+    `Table` compacto e o Nome em até 2 linhas, as 6 colunas cabem em 1280px com o menu secundário aberto; nenhuma saiu.
   - **Aba Relacionados:** larguras mínimas menores; a coluna Ações (botão Excluir) cabe em 1280px.
-  - **Lista de Operações:** o nome da Operação fica fixo ao rolar na horizontal (7 colunas não cabem em 1280px).
+  - **Lista de Operações:** o nome da Operação fica fixo ao rolar na horizontal. ~~7 colunas não cabem em 1280px.~~
+    Substituída em 22/12/2026 (refino R3): com a tabela compacta e larguras menores, as 7 colunas cabem em 1280px.
 - **22/12/2026 — ajustes fiscais de 18 a 21/12/2026 (documento do Pietro; front oficial como fonte; decisões 22, 2-B,
   "A" e 19 = A do dono, 19 a 21/12/2026).** Valem com `FISCAL_PROTOTYPE` e substituem o que está riscado abaixo:
   - **Tipo de operação sem direção, sem "Produto ou serviço", sem "Tipos de produto aceitos" e sem "Gera financeiro".**
@@ -714,6 +722,14 @@ ERP"), `fiscalCatalogsDemo.ts` (CFOP 5933/6933); `TiposOperacaoList.tsx` (largur
 (larguras mínimas), `prototype/OperacoesIntentList.tsx` (coluna Operação fixa, `sticky` do `SimpleTable`); teste
 `operationFiscalDemo.test.ts` (39 modelos; 901 e 902 sem uso e no grupo Vender).
 
+**Refino R3 (22/12/2026):** `operationPackageData.ts` (Tipo 29, modelo 40 e Operação 903), `fiscalOperationsDemo.ts`
+(característica Frete do Tipo 29), `fiscalCatalogsDemo.ts` (CFOP 5356/6356); `TiposOperacaoList.tsx` (`Table`
+compacto, Nome 158px em até 2 linhas e `fixed-start`, Origem 134, Uso da compra 104, Características 130, Última
+alteração 104: cabe em 1280px com o menu secundário aberto), `prototype/OperacoesIntentList.tsx` (`density="compact"`,
+Operação 144px, CFOP 88px, Uso em 90 dias 80px, Última alteração 90px: cabe em 1280px); testes
+`operationFiscalDemo.test.ts` (40 modelos) e `budgetsDemo.test.ts` (lookup do CT-e com 8 e 903). O seletor do diálogo
+"Incluir relacionado" mostra a lista inteira (`Select` em diálogo, [kit-fiscal.md](kit-fiscal.md)).
+
 ## Como validar
 
 - (22/12) **Tipos de operação** (`/cadastros-base/tipos-de-operacao`): colunas Nome, Origem, Uso da compra,
@@ -984,3 +1000,4 @@ Registradas em 07/12/2026 (análise do protótipo fiscal), **sem implementar**:
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha da Operação no rodapé fixo (`ActionFooter`), não no cabeçalho: Excluir (perigo) · Comparar com o modelo · Desativar/Ativar · Editar; edição Cancelar · Salvar; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |
 | 22/12/2026 | (pacote P2, branch `feat/ajustes-fiscais-1812`) | Ajustes fiscais de 18–21/12/2026: Tipo sem direção, produto/serviço, tipos de produto e gera financeiro; 14 características (Frete), uso da compra em todo Tipo com característica imposta e travada; lista com Características; aba Relacionados; histórico "Tipo relacionado incluído/excluído"; Operação com Entrada/Saída obrigatória e editável, Tipo sem filtro e aviso de natureza (campo e salvar); prévia com PIS/COFINS "Do emissor" e pendência; Alçadas com todo Tipo de compra; nota de entrada sem Serviço nem Frete |
 | 22/12/2026 | (refino R1, a commitar) | Operações 901 (venda de mercadoria) e 902 (prestação de serviço, Tipo 28 e modelo 39 novos) no cadastro, para o orçamento ler do cadastro; larguras da lista de Tipos e da aba Relacionados; coluna Operação fixa na lista de Operações |
+| 22/12/2026 | (refino R3, a commitar) | Operação 903 "Frete de grãos para terceiros" (saída, CFOP 5356/6356; Tipo 29 "Prestação de serviço de transporte" com a característica Frete; modelo 40), para o CT-e emitido pela fazenda; CFOP 5356/6356 no catálogo. Listas de Tipos (`Table` compacto, Nome em até 2 linhas e fixo à esquerda) e de Operações (`SimpleTable` compacta, larguras menores) cabem em 1280px com o menu secundário aberto; seletor do diálogo "Incluir relacionado" com a lista inteira (`Select` em diálogo) |

@@ -26,14 +26,17 @@ Relacionados: [orcamento-de-venda.md](orcamento-de-venda.md) (mesmo lookup de Op
   `mapCteOperationOption`; saiu `applyNatureRtc`/`getNatureOperation`.
 - i18n `languageCtes` (3 idiomas): `natureza` = "Operação" / "Operation" / "Operación".
 - Teste `CreateOrUpdateCte.rtcNature.test.tsx` atualizado para a regra nova.
-- Demonstração: o lookup devolve as Operações do protótipo cujo Tipo é de frete (ex.: "8 - Frete de insumos").
+- Demonstração: o lookup devolve as Operações do protótipo cujo Tipo é de frete: "8 - Frete de insumos" (entrada) e,
+  desde o refino R3 (22/12/2026), "903 - Frete de grãos para terceiros" (saída, Tipo "Prestação de serviço de
+  transporte", CFOP 5356/6356; detalhe em [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)).
 - Refino de 22/12/2026: `rtcSectionHint` nos 3 idiomas com o texto do oficial; a nota virou `HintIcon` ao lado do
   título da seção.
 
 ## Como validar
 
-1. Fiscal › CT-e › Lista de CTe › novo CT-e: o campo "Operação" lista "8 - Frete de insumos" e nada além de frete
-   (é a única Operação ativa com Tipo de frete na tela de Operações).
+1. Fiscal › CT-e › Lista de CTe › novo CT-e: o campo "Operação" lista "8 - Frete de insumos" (entrada) e
+   "903 - Frete de grãos para terceiros" (saída, o CT-e que a fazenda emite) e nada além de frete — as duas Operações
+   ativas com Tipo de frete na tela de Operações.
 2. O ícone de ajuda ao lado de "Reforma Tributária (IBS/CBS)" mostra "Calculado ao salvar…".
 3. Testes: `npx vitest run src/pages/Fiscal/Cte`.
 
@@ -54,3 +57,4 @@ Relacionados: [orcamento-de-venda.md](orcamento-de-venda.md) (mesmo lookup de Op
 |---|---|---|
 | 22/12/2026 | 651f0e7 | Campo "Operação" só com Operações de frete, "{número} - {nome}", sem cópia do IBS/CBS pela natureza |
 | 22/12/2026 | (a preencher no commit) | Refino: nota da seção IBS/CBS com o texto novo do oficial, em dica |
+| 22/12/2026 | (refino R3, a commitar) | Dados de demonstração: Operação de frete de saída "903 - Frete de grãos para terceiros" no cadastro; o CT-e a lista junto da "8 - Frete de insumos" |

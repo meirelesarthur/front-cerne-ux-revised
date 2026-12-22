@@ -40,11 +40,24 @@ export function NfeItemIbsCbsSection({ ibs, itemKey }: { ibs: NfeItemIbsCbs; ite
     { key: 'ibs_municipal', field: T.ibsMunicipal, value: group(ibs.ibs_municipal) },
   ].map((row) => ({ key: row.key, cells: { field: row.field, value: row.value } }));
 
+  // 22/12/2026 (varredura de interface): de onde a regra veio (nível, fonte, de quem é, ano da alíquota) sai da tabela
+  // e fica na dica do título; o selo "Ainda não obrigatório para você" sai (a seção recolhida já diz).
+  const origin = [
+    ibs.level === null ? null : `${T.level}: ${fill(T.levelValue, { level: ibs.level })}`,
+    ibs.source ? `${T.source}: ${ibsCodeLabel(ibs.source, T.sources as Record<string, string>) ?? empty}` : null,
+    ibs.rule_origin
+      ? `${T.ruleOrigin}: ${ibsCodeLabel(ibs.rule_origin, T.ruleOrigins as Record<string, string>) ?? empty}`
+      : null,
+    ibs.rates_year === null ? null : `${T.ratesYear}: ${ibs.rates_year}`,
+  ].filter(Boolean);
+  const hint = [ibs.mandatory ? null : T.accountantHint, ...(ibs.status === 'calculated' ? origin : [])]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <AdvancedSection
       title={T.title}
-      badge={ibs.mandatory ? undefined : T.notMandatoryBadge}
-      hint={ibs.mandatory ? undefined : T.accountantHint}
+      hint={hint || undefined}
       defaultOpen={ibs.mandatory}
     >
       {ibs.status === 'calculated' ? (

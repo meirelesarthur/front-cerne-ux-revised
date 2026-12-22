@@ -51,8 +51,11 @@ lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [m
   nove colunas não cabem lado a lado em 1280–1440px com campos legíveis. A linha do item fica com Produto, Unidade,
   Quantidade, Valor Unitário, Desconto (%), Desconto e Total (números à direita); logo embaixo, sem divisor, vem
   "Operação ⓘ [campo]" e "Tributos R$ … Ver tributos ▾" (mesmos rótulos do oficial). "Ver tributos" só aparece quando
-  há tributos gravados; item novo mostra "Calculado ao salvar". Produto fica preso à esquerda se a tabela ainda
-  precisar rolar (1280px com o menu secundário aberto).
+  há tributos gravados; item novo mostra "Calculado ao salvar". Produto fica preso à esquerda e, desde o refino R3
+  (22/12/2026), a lixeira fica presa à direita se a tabela ainda precisar rolar (1280px com o menu secundário aberto:
+  os campos de número precisam das larguras atuais para "150.000,0000" e "R$ 1.050,00" não cortarem).
+- **Lista em 1280px** (refino R3, 22/12/2026): `Table` compacto, Cliente com o nome em até duas linhas e Responsável e
+  Vl. total mais estreitos — as 7 colunas cabem com o menu secundário aberto (antes Vl. total ficava fora da tela).
 - Os pagamentos seguem como estavam neste front: o parcelamento novo do oficial (UT-000834) não faz parte destes
   ajustes.
 
@@ -95,6 +98,9 @@ lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [m
     (`demo-op-901` "Venda de mercadoria para revenda" e `demo-op-902` "Prestação de serviço de pulverização", Tipo
     "Prestação de serviço" com a característica Serviço). A unidade do produto nos dados fictícios traz a sigla
     (`measurement.name`: "KG", "HA"), como a API, e a coluna Unidade do item novo mostra a sigla.
+- **Refino R3 (22/12/2026):** `index.tsx` (`density="compact"` do `Table`, Cliente 176px em até 2 linhas, Responsável
+  84px em até 2 linhas, Vl. total 108px), `BudgetItemsEditor.tsx` (coluna da lixeira com `stickyEnd`). Peças em
+  [kit-fiscal.md](kit-fiscal.md).
 
 ## Como validar
 
@@ -114,9 +120,11 @@ lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [m
 - [x] ~~Front (protótipo de Operações): criar as Operações de saída "Venda de mercadoria para revenda" e uma de
       prestação de serviço~~ — feito em 22/12/2026 (refino R1, cadastro de Operações); o lookup do orçamento lê de lá.
 - [ ] Backend: `GET /budgets/defaults` com a Operação do parâmetro da empresa, quando a decisão adiada voltar.
-- [ ] Front (casca): em 1280px com o menu secundário aberto sobram ~730px para o conteúdo; a lista de orçamentos e a
-      tabela de itens ainda rolam um pouco na horizontal (Ações e Produto ficam presos). Com o menu secundário
-      recolhido, cabem. Vale para as listas irmãs (ex.: Solicitações de compra).
+- [x] ~~Front (casca): em 1280px com o menu secundário aberto sobram ~730px para o conteúdo; a lista de orçamentos e a
+      tabela de itens ainda rolam um pouco na horizontal~~ — refino R3 (22/12/2026): a lista cabe; a tabela de itens
+      ainda rola ~140px, com Produto e lixeira presos (os campos de número não encolhem sem cortar o valor).
+- [ ] Produto (casca): recolher sozinha a barra principal quando o menu secundário está aberto em telas até 1366px
+      daria ~180px a todas as listas; muda o comportamento de todas as telas, por isso não foi feito.
 
 **Pendências de decisão**
 
@@ -132,3 +140,4 @@ lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [m
 |---|---|---|
 | 22/12/2026 | 651f0e7 | Operação no cabeçalho e no item, tributos por item, rodapé, abas, tabela de itens no padrão de Compras, visualização e link público (ajustes fiscais de 18–21/12) |
 | 22/12/2026 | (a preencher no commit) | Refino de UI/UX: cabeçalho em duas linhas, Operação/Tributos na linha complementar do item, `TotalsSummary` no formulário, na visualização e no link público, lista com `PageHeader` e Cliente em duas linhas; lookup com as Operações 901/902 do cadastro |
+| 22/12/2026 | (refino R3, a commitar) | Lista cabe em 1280px com o menu secundário aberto (`Table` compacto, Cliente e Responsável em até 2 linhas); lixeira do item presa à direita. Validar: 1280x800, Comercial › Vendas › Orçamentos (Vl. total e "⋮" à vista); editar 000004 (Produto e lixeira à vista ao rolar a tabela de itens) |

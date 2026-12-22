@@ -288,7 +288,7 @@ export default function BudgetsList() {
         // documento e a coluna cabe em 1280px.
         cell: ({ row }) => (
           <Box minW={0}>
-            <Text fontWeight="medium" lineClamp="1" title={row.original.client?.name ?? undefined}>
+            <Text fontWeight="medium" lineClamp="2" whiteSpace="normal" title={row.original.client?.name ?? undefined}>
               {row.original.client?.name || '—'}
             </Text>
             {row.original.client?.nif && (
@@ -298,7 +298,9 @@ export default function BudgetsList() {
             )}
           </Box>
         ),
-        meta: { style: { width: 200 }, gridLabel: text.list.columns.client },
+        // R3 (22/12/2026): `Table` compacto e Cliente em 176px com o nome em até 2 linhas — a lista cabe em 1280px com
+        // o menu secundário aberto (antes Vl. total ficava fora da tela).
+        meta: { style: { width: 176 }, gridLabel: text.list.columns.client },
       }),
       // LM-05 — "responsável": GAP-BG-07 (revalidação, ✅ CONCLUÍDO) —
       // `BudgetListResource` real agora expõe `responsavel` (string FLAT).
@@ -306,8 +308,12 @@ export default function BudgetsList() {
       columnHelper.accessor((row) => row.responsavel ?? '', {
         id: 'user',
         header: text.list.columns.user,
-        cell: ({ row }) => <Text fontSize="sm">{row.original.responsavel ?? '—'}</Text>,
-        meta: { style: { width: 120 }, gridLabel: text.list.columns.user },
+        cell: ({ row }) => (
+          <Text fontSize="sm" lineClamp="2" whiteSpace="normal">
+            {row.original.responsavel ?? '—'}
+          </Text>
+        ),
+        meta: { style: { width: 84 }, gridLabel: text.list.columns.user },
       }),
       columnHelper.accessor('total', {
         header: text.list.columns.total,
@@ -316,7 +322,7 @@ export default function BudgetsList() {
             {formatCurrencyBRL(row.original.total)}
           </Text>
         ),
-        meta: { style: { width: 120 }, gridLabel: text.list.columns.total },
+        meta: { style: { width: 108 }, gridLabel: text.list.columns.total },
       }),
       columnHelper.display({
         id: 'acoes',
@@ -496,6 +502,7 @@ export default function BudgetsList() {
             canCreate={filtersApplied === 0 && canCreate}
             createLabel={text.list.emptyState.cta}
             onCreate={() => navigate('/operacional/orcamentos/novo')}
+            density="compact"
           />
         </Box>
       </TableProvider>

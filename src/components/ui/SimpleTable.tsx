@@ -19,6 +19,11 @@ export interface SimpleTableColumn {
   align?: 'left' | 'right' | 'center';
   /** Coluna fixa à esquerda ao rolar a tabela na horizontal (use só na primeira coluna). */
   sticky?: boolean;
+  /**
+   * Aditivo (22/12/2026, listas em 1280px com o menu secundário aberto): coluna fixa à DIREITA ao rolar na horizontal
+   * (use só na última, a das ações da linha), para o menu da linha ficar sempre visível em tabelas largas.
+   */
+  stickyEnd?: boolean;
   /** Largura mínima (ex.: '160px'): com várias colunas, a tabela rola em vez de espremer. */
   minWidth?: string;
 }
@@ -31,6 +36,16 @@ const stickyCell = (bg: string) => ({
   bg,
   borderRightWidth: '1px',
   borderRightColor: 'semanticNeutral.200',
+});
+
+// Coluna fixa à direita (ações da linha): fica por cima das outras ao rolar e ganha um divisor à esquerda.
+const stickyEndCell = (bg: string) => ({
+  position: 'sticky' as const,
+  right: 0,
+  zIndex: 1,
+  bg,
+  borderLeftWidth: '1px',
+  borderLeftColor: 'semanticNeutral.200',
 });
 
 export type SimpleTableRow =
@@ -88,6 +103,7 @@ export function SimpleTable({
                 color="fg.muted"
                 minW={col.minWidth}
                 {...(col.sticky ? stickyCell('semanticNeutral.100') : {})}
+                {...(col.stickyEnd ? stickyEndCell('semanticNeutral.100') : {})}
                 {...(stickyHeader ? { position: 'sticky' as const, top: 0, zIndex: 2, bg: 'semanticNeutral.100' } : {})}
               >
                 {col.header}
@@ -129,6 +145,7 @@ export function SimpleTable({
                     minW={col.minWidth}
                     {...(row.sub ? { borderBottomWidth: 0, paddingBottom: '4px' } : {})}
                     {...(col.sticky ? stickyCell('cardBG') : {})}
+                    {...(col.stickyEnd ? stickyEndCell('cardBG') : {})}
                   >
                     {row.cells[col.key]}
                   </ChakraTable.Cell>

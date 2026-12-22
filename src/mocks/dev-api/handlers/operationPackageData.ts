@@ -65,6 +65,10 @@ export const PACKAGE_EXTRA_TYPES: PackageOperationType[] = [
   // de Operações. Número 28 (26 e 27 são tipos criados pela empresa); característica "Serviço" em
   // `fiscalOperationsDemo.ts` (SEED_CHARACTERISTICS).
   { uuid: packageTypeUuid(28), name: 'Prestação de serviço', description: 'Serviço que a fazenda presta a terceiros.', direction: 'saida', item_kind: 'servico', purchase_use: null, ...FIN, accepted_product_types: ['servico'] },
+  // 22/12/2026 (refino R3): o frete de SAÍDA do CT-e que a fazenda emite (ela transporta para terceiros). Nome do CFOP
+  // 5356/6356 da tabela oficial; característica "Frete" em `fiscalOperationsDemo.ts` (SEED_CHARACTERISTICS), como o
+  // Tipo 6 "Frete sobre compra" (sem "Serviço", decisão de 16/12).
+  { uuid: packageTypeUuid(29), name: 'Prestação de serviço de transporte', description: 'Frete que a fazenda faz para terceiros, com CT-e.', direction: 'saida', item_kind: 'servico', purchase_use: null, ...FIN, accepted_product_types: ['servico'] },
 ];
 
 /** Vínculos dos tipos novos (só informativos). */
@@ -97,6 +101,8 @@ export const PACKAGE_EXTRA_TEMPLATES: PackageTemplate[] = [
   template(38, 'Devolução de máquina comprada', 13),
   // 22/12/2026 (refino R1): modelo da prestação de serviço do orçamento.
   template(39, 'Prestação de serviço de pulverização', 28),
+  // 22/12/2026 (refino R3): modelo do frete de saída (CT-e emitido pela fazenda).
+  template(40, 'Frete de grãos para terceiros', 29),
 ];
 
 // ---- Conteúdo fiscal dos modelos (ESP-13, regra 3) ------------------------------------------------------------
@@ -214,6 +220,8 @@ export const TEMPLATE_FISCAL: Record<number, TemplateFiscalContent> = {
   37: content('vender', 'Venda de mercadoria comprada para revenda.', 'Ex.: ração vendida na loja da fazenda.', cfop('5102', '6102'), SELL),
   38: content('devolucoes', 'A fazenda devolve uma máquina que comprou.', 'Ex.: implemento entregue com defeito.', cfop('5553', '6553'), GIVE_BACK, { finality: '4' }),
   39: content('vender', 'Serviço de pulverização prestado a terceiros.', 'Ex.: pulverização na lavoura de um vizinho.', cfop('5933', '6933'), SEND),
+  // Transporte é tributado pelo ICMS (prestação), por isso a tributação de venda.
+  40: content('vender', 'Frete que a fazenda faz para terceiros com o próprio caminhão.', 'Ex.: transporte da soja de um vizinho até o armazém.', cfop('5356', '6356'), SELL),
 };
 
 // ---- Operações de demonstração com dados fiscais ----------------------------------------------------------------
@@ -272,6 +280,9 @@ export const PACKAGE_EXTRA_OPERATIONS: { n: number; template: number; name?: str
   // agora no cadastro de Operações; os uuids `demo-op-901` e `demo-op-902` são os que o orçamento já gravava.
   { n: 901, template: 37 },
   { n: 902, template: 39 },
+  // 22/12/2026 (refino R3): frete de saída para o CT-e emitido pela fazenda (antes só havia o "8 - Frete de insumos",
+  // de entrada).
+  { n: 903, template: 40 },
 ];
 
 // ---- Onda F9 (03/12/2026): atividades da fazenda → pacote (assistente de implantação, ESP-14 regra 5) --------------

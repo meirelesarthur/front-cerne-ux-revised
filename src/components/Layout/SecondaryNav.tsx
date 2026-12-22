@@ -7,7 +7,7 @@
 // (activeItemId); aqui navegamos de verdade via React Router — o "ativo" é
 // derivado comparando `item.path` com `location.pathname`.
 
-import { Fragment, useState } from "react";
+import { Fragment, useLayoutEffect, useState } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
 
 import { Icon as GbIcon } from "@/components/ui/Icon";
@@ -27,6 +27,33 @@ import { useLanguage } from "@/hooks/useLanguage";
 // espelha SIDEBAR_W_FULL/SIDEBAR_W_ICON do NavRail).
 export const SECONDARY_W_FULL = "224px";
 export const SECONDARY_W_ICON = "56px";
+
+/**
+ * Rótulo de item do menu (22/12/2026, refino R3): a linha é de 36px sem folga (regra do DS), então o nome continua em
+ * uma linha com "…"; quando ele NÃO cabe (ex.: "Classificação do destinatário"), o nome completo aparece em tooltip à
+ * direita. Nomes que cabem não ganham tooltip. O texto inteiro segue no DOM (leitor de tela lê o nome completo).
+ */
+function NavLabel({ children }: { children: string }) {
+  // Ref por estado: ligar/desligar o tooltip remonta o <span>, e a medição segue o elemento novo.
+  const [el, setEl] = useState<HTMLSpanElement | null>(null);
+  const [truncated, setTruncated] = useState(false);
+  useLayoutEffect(() => {
+    if (!el) return undefined;
+    const measure = () => setTruncated(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el, children]);
+  return (
+    <Tooltip content={children} positioning={{ placement: "right" }} disabled={!truncated} openDelay={300}>
+      <Text ref={setEl} as="span" textAlign="left" lineClamp="1" fontSize="inherit" fontWeight="inherit">
+        {children}
+      </Text>
+    </Tooltip>
+  );
+}
 
 // Resolve, dentre TODAS as folhas do módulo (flatItems + itens de grupo +
 // filhos), o path mais específico que casa com a rota atual.
@@ -134,9 +161,7 @@ function NavItemButton({
               <GbIcon name={item.icon} size={14} />
             </Box>
           )}
-          <Text as="span" textAlign="left" lineClamp="1" fontSize="inherit" fontWeight="inherit">
-            {itemLabel}
-          </Text>
+          <NavLabel>{itemLabel}</NavLabel>
         </Flex>
         <Flex align="center" gap={1} flexShrink={0} ml={1}>
           {/* Favoritar (GAP-BE-023): só itens-folha; visível ao passar o mouse
@@ -218,9 +243,7 @@ function NavItemButton({
                     <GbIcon name={child.icon} size={13} />
                   </Box>
                 )}
-                <Text as="span" textAlign="left" lineClamp="1" fontSize="inherit" fontWeight="inherit">
-                  {childLabel}
-                </Text>
+                <NavLabel>{childLabel}</NavLabel>
               </Flex>
             );
           })}

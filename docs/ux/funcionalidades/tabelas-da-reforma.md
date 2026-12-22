@@ -70,7 +70,14 @@ Relacionados: [origem-da-mercadoria.md](origem-da-mercadoria.md), [kit-fiscal.md
   "0000" / "01". Texto longo continua quebrando com largura máxima de 360px (item 9 do documento).
 - A **primeira coluna** (o código) fica fixa ao rolar na horizontal as tabelas largas (Classe tributária,
   Classificação do destinatário, NCM da 5110): com 8 a 10 colunas elas não cabem em 1280px.
-- **Classe tributária:** Descrição com largura mínima de 300px (com 200px a descrição ocupava até 10 linhas).
+- **O menu da linha ("⋮") fica fixo à direita** ao rolar na horizontal (22/12/2026, refino R3; `stickyEnd` da
+  `SimpleTable`): código à esquerda e ações à direita sempre à vista; nenhuma coluna saiu.
+- **Classe tributária:** Descrição com largura mínima de 300px (com 200px a descrição ocupava até 10 linhas); Nome com
+  200px (era 240px; o nome longo quebra linha) — refino R3.
+- **Classificação do destinatário** (refino R3): Descrição com 240px (era 320px; o texto mais longo quebra em duas
+  linhas) e as cinco colunas Sim/Não com 72px (eram 96px).
+- **Seletor dentro do diálogo** (ex.: "Por Operação" em Nova linha das Regras de escolha) abre a lista inteira por cima
+  do diálogo (refino R3, `Select` do kit; antes mostrava ~4 opções recortadas).
 
 ## O que mudou
 
@@ -99,6 +106,10 @@ Relacionados: [origem-da-mercadoria.md](origem-da-mercadoria.md), [kit-fiscal.md
   créditos, listas da 5110 do par 200 / 200034 e municípios de MT, GO, MS e PR). O par **200 / 200034** está em uso:
   "Desligar" o CST 200 da classe 200034 mostra a recusa com "Operações (2)" e "Parâmetros IBS/CBS (1)". O grupo 3 está
   com "O padrão mudou". Registrado em `src/mocks/dev-api/index.ts` atrás da flag.
+- **Refino R3 (22/12/2026):** `shared/TaxReformListPanel.tsx` (coluna das ações com `stickyEnd`),
+  `recipients/recipientsConfig.ts` e `classes/classesConfig.ts` (larguras mínimas); peças centrais em
+  [kit-fiscal.md](kit-fiscal.md) (`SimpleTable` `stickyEnd`, `Select` em diálogo) e o nome completo em tooltip no menu
+  ([menu-por-processo.md](menu-por-processo.md)).
 
 ## Como validar
 
@@ -137,3 +148,5 @@ lista Sim/Não do oficial.
 | --- | --- | --- |
 | 22/12/2026 | (commit do pacote P1) | Doc novo: as oito telas portadas do front oficial com o kit do ux-revised, já com as mudanças de 18-21/12 (telas 6 a 9), menu, busca e simulador. |
 | 22/12/2026 | (refino R1, a commitar) | Lista comum (`shared/TaxReformListPanel.tsx`): "Ainda não usado pelo Cerne" como hint no cabeçalho, código sem quebra de linha, primeira coluna fixa; Classe tributária com Descrição de 300px (`classes/classesConfig.ts`). |
+| 22/12/2026 | (varredura de interface, a commitar) | Subtítulos das oito telas sem o código do ERP (OBFI), nos 3 idiomas (o código segue só como apelido da busca). Regras de escolha: a frase da ordem de escolha saiu do corpo e virou dica (`HintIcon`) ao lado do título do par (`choice/index.tsx`). As notas de cada bloco e a nota das alíquotas passam de subtítulo a dica do `FormSection` (`shared/TaxReformListPanel.tsx`, `choice/OperationRulesBlock.tsx`). |
+| 22/12/2026 | (refino R3, a commitar) | "⋮" fixo à direita nas listas largas; Classificação do destinatário e Classe tributária com colunas de texto e Sim/Não mais estreitas; seletor do diálogo com a lista inteira; nome "Classificação do destinatário" completo em tooltip no menu. Validar em 1280x800: Classificação do destinatário rola com Id e "⋮" à vista; Regras de escolha › par 200/200034 › Nova linha › Por Operação abre a lista inteira. |

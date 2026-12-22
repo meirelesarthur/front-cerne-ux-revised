@@ -171,6 +171,9 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
   com a prop `part` (uma aba por vez; sem ela, tudo); `EmissoresList.tsx` com `GuidedEmptyState`; textos
   `detail.tabs.numbering`, `registrations` e `defaults`, `list.emptyAction` e `list.emptyNoPermission` (3 idiomas +
   tipo). `?secao=icms-desonerado` abre a aba Padrões.
+- **Refino R3 (22/12/2026, não portar a tela; peças portáveis):** `EmissoresList.tsx` com `density="compact"`,
+  Emissor 220px `fixed-start`, Regime em até 2 linhas (110px) e ações `fixed-end` (48px). Em 1280px com o menu
+  secundário aberto ainda rola (~130px), com Emissor e "⋮" à vista.
 
 ## Como validar
 
@@ -256,3 +259,4 @@ certificado e série padrão ativa.
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: ficha com cabeçalho e abas (Dados, Ambiente e numeração, Inscrições e fazendas, Padrões, Histórico) com contador de erros e completude; lista vazia guiada; gravação sem "Vale a partir de" e com a frase padrão do impacto; fazenda no passo do emissor do assistente; premissa PF4-21; pendências do especialista |
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha do Emissor no rodapé fixo (`ActionFooter`), não no cabeçalho: Editar; edição Cancelar · Salvar; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |
 | 22/12/2026 | (pacote P2, branch `feat/ajustes-fiscais-1812`) | Ajustes fiscais de 18–21/12/2026: alíquotas padrão de PIS e de COFINS no emissor (com "Vai emitir nota?" = Sim), juntas e com ajuda única; leitura, histórico e simulador |
+| 22/12/2026 | (refino R3, a commitar) | Lista (`prototype/EmissoresList.tsx`): `Table` compacto, Emissor com 220px e preso à esquerda (`fixed-start`), Regime quebrando em duas linhas, "⋮" preso à direita (`fixed-end`). Em 1280px com o menu secundário aberto a lista ainda rola (8 colunas, ~860px), mas o nome e o menu da linha ficam à vista; nenhuma coluna saiu. Peças em [kit-fiscal.md](kit-fiscal.md) |

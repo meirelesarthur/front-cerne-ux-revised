@@ -70,7 +70,8 @@ export function buildRecipientsConfig(t: ModuleTaxReformRecipients): TaxReformRe
     label: t.fields[name],
     kind: 'bool' as const,
     align: 'center' as const,
-    minWidth: '96px',
+    // Refino de 22/12/2026 (R3): Sim/Não cabem em 72px; o rótulo do cabeçalho quebra em duas linhas.
+    minWidth: '72px',
   });
 
   return {
@@ -98,7 +99,8 @@ export function buildRecipientsConfig(t: ModuleTaxReformRecipients): TaxReformRe
         kind: 'text',
         required: true,
         maxLength: 100,
-        minWidth: '320px',
+        // Refino de 22/12/2026 (R3): 240px (o texto mais longo quebra em duas linhas) para caber mais colunas em 1280px.
+        minWidth: '240px',
         wide: true,
       },
       ...RECIPIENT_FLAGS.map(flag),

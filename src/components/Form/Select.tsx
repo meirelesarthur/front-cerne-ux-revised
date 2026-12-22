@@ -130,7 +130,10 @@ export function Select({
           disabled={isDisabled || isReadOnly}
           invalid={!!error}
           multiple={multiple}
-          positioning={{ sameWidth: true }}
+          // 22/12/2026 (R3): sem Portal (dentro de diálogo), a lista usa posição `fixed` — com `absolute` ela era recortada
+          // pela rolagem do corpo do diálogo (`overflowY: auto`) e mostrava só ~4 opções. Mesmo princípio do
+          // `menuPosition="fixed"` do `SelectAsyncPaginate` com `disablePortal`.
+          positioning={disablePortal ? { sameWidth: true, strategy: 'fixed' } : { sameWidth: true }}
         >
           <ChakraSelect.HiddenSelect />
           {/* @ts-ignore - Chakra UI v3 type issue */}

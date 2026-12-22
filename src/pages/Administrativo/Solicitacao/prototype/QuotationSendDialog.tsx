@@ -24,6 +24,7 @@ import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { IconButtonTable } from '@/components/IconButtonTable';
 import { Checkbox } from '@/components/ui/checkbox';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 
@@ -243,8 +244,6 @@ export function QuotationSendDialog({ isOpen, onClose, quotation, purchase }: Qu
       isOpen={isOpen}
       onClose={handleClose}
       title={text.title.replace('{provider}', quotation?.provider?.name ?? '—')}
-      subtitle={text.subtitle}
-      callout={{ tone: 'info', children: text.passwordCallout }}
       size="form"
       footer={
         <>
@@ -262,9 +261,13 @@ export function QuotationSendDialog({ isOpen, onClose, quotation, purchase }: Qu
     >
       <VStack align="stretch" gap={6}>
         <Box>
-          <Text fontWeight="semibold" color="strongText" mb={2}>
-            {text.contactsTitle}
-          </Text>
+          {/* 22/12/2026 (varredura de interface): subtítulo e aviso da senha viram dica do título (alta fidelidade). */}
+          <Flex align="center" gap={2} mb={2}>
+            <Text fontWeight="semibold" color="strongText">
+              {text.contactsTitle}
+            </Text>
+            <HintIcon label={`${text.passwordCallout} ${text.subtitle}`} />
+          </Flex>
           {contacts.length === 0 ? (
             <Text color="fg.muted">{text.noContacts}</Text>
           ) : (

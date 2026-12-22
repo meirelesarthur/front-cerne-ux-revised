@@ -107,7 +107,9 @@ export default function EmissoresList() {
             </Text>
           </Stack>
         ),
-        meta: { style: { width: 320, minWidth: 260 } },
+        // 22/12/2026 (R3, 1280px com o menu secundário aberto): `Table` compacto; Emissor mais estreito e preso à esquerda
+        // (`fixed-start`), ações presas à direita (`fixed-end`) — se ainda rolar, nome e menu da linha ficam à vista.
+        meta: { style: { width: 220, minWidth: 200 }, gridOrder: 'fixed-start' },
       }),
       columnHelper.accessor('uf', {
         header: list.table.uf,
@@ -116,8 +118,8 @@ export default function EmissoresList() {
       }),
       columnHelper.accessor('regime', {
         header: list.table.regime,
-        cell: ({ row }) => <Text whiteSpace="nowrap">{row.original.regime ? text.regime[row.original.regime] : '—'}</Text>,
-        meta: styleColumTable.md,
+        cell: ({ row }) => <Text whiteSpace="normal">{row.original.regime ? text.regime[row.original.regime] : '—'}</Text>,
+        meta: { style: { width: 110 } },
       }),
       columnHelper.accessor('environment', {
         header: list.table.environment,
@@ -166,7 +168,7 @@ export default function EmissoresList() {
             </Actions>
           </Flex>
         ),
-        meta: styleColumTable.sm,
+        meta: { style: { width: 48 }, gridOrder: 'fixed-end' },
       }),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -236,6 +238,7 @@ export default function EmissoresList() {
             canCreate={!filtered && canCreate}
             createLabel={list.newIssuer}
             onCreate={openSetup}
+            density="compact"
           />
         </Box>
         )}

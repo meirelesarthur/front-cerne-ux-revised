@@ -120,15 +120,16 @@ describe('lista por intenção (T-05)', () => {
   it('o filtro "sem uso" mostra só as Operações sem notas em 90 dias', () => {
     const unused = list({ unused: 'true' });
     // Onda F8: a devolução de venda (op 23) ainda sem nota.
-    // 22/12/2026: as saídas do orçamento (901 e 902) estão em orçamentos, não em notas.
-    expect(unused.map((r) => r.uuid).sort()).toEqual([op(20), op(5), op(9), op(23), op(901), op(902)].sort());
+    // 22/12/2026: as saídas do orçamento (901 e 902) estão em orçamentos, não em notas; o frete de saída (903, R3)
+    // ainda sem CT-e.
+    expect(unused.map((r) => r.uuid).sort()).toEqual([op(20), op(5), op(9), op(23), op(901), op(902), op(903)].sort());
     expect(unused.every((r) => r.usage_90d === 0)).toBe(true);
   });
 
   it('busca sem acento e filtra por direção, grupo e situação', () => {
     expect(list({ search: 'goias' }).map((r) => r.uuid)).toEqual([op(18)]);
     expect(list({ direction: 'saida' }).every((r) => r.direction === 'saida')).toBe(true);
-    expect(list({ group: 'vender' }).map((r) => r.uuid).sort()).toEqual([op(15), op(17), op(18), op(9), op(901), op(902)].sort());
+    expect(list({ group: 'vender' }).map((r) => r.uuid).sort()).toEqual([op(15), op(17), op(18), op(9), op(901), op(902), op(903)].sort());
     expect(list({ status: 'inactive' }).map((r) => r.uuid)).toEqual([op(9)]);
   });
 
@@ -317,10 +318,11 @@ describe('desativar cópias', () => {
 });
 
 describe('pacote padrão ("Usar modelos", ESP-13)', () => {
-  it('lista os 39 modelos com prontidão por regime, uso e o cenário indisponível', () => {
+  it('lista os 40 modelos com prontidão por regime, uso e o cenário indisponível', () => {
     const items = packageItems();
-    // 22/12/2026: + o 39, prestação de serviço de pulverização (Operação 902 do orçamento).
-    expect(items).toHaveLength(39);
+    // 22/12/2026: + o 39, prestação de serviço de pulverização (Operação 902 do orçamento), e o 40, frete de grãos
+    // para terceiros (Operação 903, frete de saída do CT-e).
+    expect(items).toHaveLength(40);
     const byUuid = new Map(items.map((i) => [i.uuid, i]));
     expect(byUuid.get(template(22))?.in_use).toBe(true);
     expect(byUuid.get(template(29))?.in_use).toBe(false);

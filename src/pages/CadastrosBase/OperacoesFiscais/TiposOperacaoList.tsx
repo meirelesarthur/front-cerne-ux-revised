@@ -125,7 +125,8 @@ export default function TiposOperacaoList() {
         header: text.list.table.name,
         cell: ({ row }) => (
           <Box>
-            <Text fontWeight="medium" lineClamp="1">
+            {/* R3 (22/12/2026): o nome quebra em até 2 linhas em vez de cortar ("Bonificação de sementes"). */}
+            <Text fontWeight="medium" lineClamp="2" whiteSpace="normal">
               {row.original.name}
             </Text>
             {row.original.description && (
@@ -135,9 +136,10 @@ export default function TiposOperacaoList() {
             )}
           </Box>
         ),
-        // 22/12/2026 (refino R1): larguras revistas (somavam ~990px): cabem em 1440px; em 1280px com o submenu aberto
-        // ainda sobra uma rolagem curta (decisão do dono se alguma coluna sai).
-        meta: { style: { width: 210, maxWidth: 210 } },
+        // 22/12/2026 (refino R1): larguras revistas (somavam ~990px): cabem em 1440px.
+        // 22/12/2026 (R3): `Table` compacto (12px nas laterais, cabeçalho em até 2 linhas) e larguras menores — cabe em
+        // 1280px com o menu secundário aberto; o Nome fica preso à esquerda (`fixed-start`) se ainda rolar.
+        meta: { style: { width: 158, maxWidth: 158 }, gridOrder: 'fixed-start' },
       }),
       ...(FISCAL_PROTOTYPE
         ? [
@@ -161,14 +163,14 @@ export default function TiposOperacaoList() {
                   </Flex>
                 );
               },
-              meta: { style: { width: 140, maxWidth: 140 } },
+              meta: { style: { width: 134, maxWidth: 134 } },
             }),
           ]
         : []),
       columnHelper.accessor('purchase_use', {
         header: text.list.table.purchaseUse,
         cell: ({ row }) => <Text color={row.original.purchase_use ? undefined : 'fg.muted'}>{purchaseUseText(row.original, options) || '—'}</Text>,
-        meta: { style: { width: 120, maxWidth: 120 } },
+        meta: { style: { width: 104, maxWidth: 104 } },
       }),
       columnHelper.display({
         id: 'characteristics',
@@ -192,7 +194,7 @@ export default function TiposOperacaoList() {
             </Flex>
           );
         },
-        meta: { style: { width: 150, maxWidth: 150 } },
+        meta: { style: { width: 130, maxWidth: 130 } },
       }),
       columnHelper.accessor('operations_count', {
         header: text.list.table.operations,
@@ -204,7 +206,7 @@ export default function TiposOperacaoList() {
         id: 'updated_at',
         header: text.list.table.updated,
         cell: ({ row }) => <LastChange at={row.original.updated_at} by={row.original.updated_by} />,
-        meta: { style: { width: 120, maxWidth: 120 } },
+        meta: { style: { width: 104, maxWidth: 104 } },
       }),
     ],
     [text, options]
@@ -297,6 +299,7 @@ export default function TiposOperacaoList() {
               searching ? text.list.emptyState.descriptionFiltered : text.list.emptyState.descriptionEmpty
             }
             canCreate={false}
+            density="compact"
           />
         </Box>
       </TableProvider>

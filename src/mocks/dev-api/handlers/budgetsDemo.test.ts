@@ -31,6 +31,9 @@ describe('budgetsDemo', () => {
     const rows = filterOperationOptions({ document: 'cte', is_active: 'true' });
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((o) => o.operation_type?.is_freight)).toBe(true);
+    // 22/12/2026 (R3): o frete de entrada (8) e o de saída do CT-e emitido pela fazenda (903).
+    expect(rows.map((o) => o.code)).toEqual(expect.arrayContaining([8, 903]));
+    expect(rows.find((o) => o.code === 903)?.direction).toBe('saida');
   });
 
   it('IBS/CBS de demonstração: sem Operação não calcula; insumo com redução', () => {
