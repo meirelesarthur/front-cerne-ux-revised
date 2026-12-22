@@ -75,7 +75,7 @@ export const languageCtes: ModuleCtes = {
         outrosDocumentos: 'Otros documentos',
       },
       fields: {
-        natureza: 'Naturaleza de la operación',
+        natureza: 'Operación',
         globalizado: 'Globalizado',
         cst: 'CST',
         percIcms: '% ICMS',
@@ -201,7 +201,7 @@ export const languageCtes: ModuleCtes = {
       },
       fields: {
         dataEmissao: 'Fecha de emisión',
-        natureza: 'Naturaleza de la operación',
+        natureza: 'Operación',
         cst: 'CST',
         percIcms: '% ICMS',
         remetente: 'Remitente',

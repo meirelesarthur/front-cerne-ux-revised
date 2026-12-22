@@ -62,7 +62,7 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 | Agricultura | Campo, Expedição, Carregamento, Rastreabilidade, Cadastros |
 | Pecuária | Rebanho, Movimentações, Transferências, Manejo, Reprodução, Confinamento, Cadastros |
 | Financeiro | Movimento, Conciliação, Planejamento, Cadastros |
-| Fiscal | Documentos, Obrigações, Configuração |
+| Fiscal | Documentos, Obrigações, Configuração, Tabelas da reforma (só com o protótipo fiscal; 22/12/2026) |
 | Administrativo | Pessoal, Frota, Patrimônio, Documentos |
 | Configurações | Empresa e acesso, Integrações, Exportação Domínio, Auditoria, Plataforma |
 
@@ -111,3 +111,4 @@ Pendências de decisão:
 | 09/12/2026 | (este commit) | Identidade visual (`cfg-idv`) entra em Configurações › Empresa e acesso, com descrição e apelidos de busca. |
 | 09/12/2026 | (este commit) | Parametrizações de compra passam para dentro do grupo Compras, sob linha-título (`sections` em `menuLayout.ts`, `section` no item, `SecondaryNav.tsx`, `pages/GroupHub/index.tsx`, `menuSearch.ts`); o grupo Regras de compra deixa de existir (36 grupos). |
 | 14/12/2026 | (este commit) | A tela "Central" (`ope-central`) sai de Comercial › Compras; vai para `MENU_DROPPED_IDS`. |
+| 22/12/2026 | (commit do pacote P1 dos ajustes fiscais) | Com o protótipo fiscal: grupo novo Fiscal › Tabelas da reforma (`fis-reforma`, as oito tabelas OBFI5050 a OBFI5130; `cad-ref` em `MENU_DROPPED_IDS`) e Origem da mercadoria (`cad-fis-ori`) no fim de Fiscal › Configuração. Detalhe em [tabelas-da-reforma.md](tabelas-da-reforma.md) e [origem-da-mercadoria.md](origem-da-mercadoria.md). |

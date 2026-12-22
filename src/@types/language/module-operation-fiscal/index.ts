@@ -107,6 +107,9 @@ export interface ModuleOperationFiscal {
     name: string;
     description: string;
     is_enabled: string;
+    /** 19/12/2026: Tipo e Entrada/Saída se editam na Operação. */
+    operation_type: string;
+    direction: string;
     finality: string;
     cfop_inside: string;
     cfop_outside: string;

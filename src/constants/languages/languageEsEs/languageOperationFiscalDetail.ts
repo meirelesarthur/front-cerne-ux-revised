@@ -128,6 +128,11 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
       nextStep: 'En la factura, el producto no aparece con esta Operación. Use otra Operación o revise el tipo del producto.',
       action: 'Ver tipo de operación',
     },
+    pisRate: 'Alícuota del PIS',
+    cofinsRate: 'Alícuota de la COFINS',
+    pendencies: 'Pendientes',
+    noPendencies: 'Ningún pendiente.',
+    pendencyTexts: { issuer_pis_cofins_rate_missing: 'Registre la alícuota estándar de PIS/COFINS en el emisor.' },
   },
   messages: {
     allUfs: 'Todos los estados',

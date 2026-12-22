@@ -26,6 +26,9 @@ export interface ModuleFiscalKit {
     adjusted: string;
     /** Origem nos cadastros: o valor vem do grupo do produto (decisão do dono de 04/12/2026; premissa PG-1). */
     group: string;
+    /** 22/12/2026: a alíquota de PIS/COFINS vem do emissor; na NF-e de devolução, o CST vem da Operação de devolução. */
+    issuer: string;
+    return_operation: string;
     /** "{origin} · {uf}" — quando o valor vem de regra por UF. */
     withUf: string;
     /** Dica da etiqueta: "{name} em {date}". */

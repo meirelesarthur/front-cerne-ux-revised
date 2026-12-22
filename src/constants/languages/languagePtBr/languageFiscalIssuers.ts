@@ -84,6 +84,8 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
       appliesTo: 'Vale para: este emissor',
       defaultFarms: 'Padrão das fazendas',
       defaultUsers: 'Padrão dos usuários',
+      percPisPadrao: 'Alíquota padrão de PIS (%)',
+      percCofinsPadrao: 'Alíquota padrão de COFINS (%)',
     },
     hints: {
       issuesInvoice: 'Com "Não", os campos de emissão saem da tela e a captura dos documentos recebidos continua.',
@@ -99,6 +101,8 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
       captureTime: 'Hora do dia em que as notas recebidas são buscadas.',
       icmsRelief: 'Mostra na nota o valor do ICMS que deixou de ser cobrado por isenção ou redução.',
       defaults: 'A emissão usa este emissor sem perguntar, para as fazendas e as pessoas escolhidas.',
+      percPisCofins:
+        "Usada no cálculo de PIS/COFINS das notas. CST que não tributa, 'Calcula PIS/COFINS = Não' e linha do Simples zeram.",
     },
     testInvoiceDone: 'Nota {number} autorizada em {date}',
     testInvoiceNone: 'Nenhuma nota de teste autorizada',
@@ -212,6 +216,8 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
     accountant: 'Contador',
     capture_time: 'Horário da captura',
     icms_relief: 'Calcular o ICMS desonerado',
+    perc_pis_padrao: 'Alíquota padrão de PIS (%)',
+    perc_cofins_padrao: 'Alíquota padrão de COFINS (%)',
     default_farms: 'Padrão das fazendas',
     default_users: 'Padrão dos usuários',
     is_enabled: 'Situação',

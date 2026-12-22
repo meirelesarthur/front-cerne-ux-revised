@@ -469,6 +469,74 @@ export const languageNfeEmission: ModuleNfeEmission = {
     messages: 'Additional information',
     generatedAt: 'Generated on {date}',
   },
+  // Pendencias do motor de tributacao (taxEngineWarnings.ts; textos do front oficial, 21/12/2026).
+  taxWarnings: {
+    rule_tie:
+      'Two class-choice rules tied ({rules}): neither applied and the calculation moved on to the next level.',
+    product_group_missing:
+      'NCM {ncm} has a rule that requires the tax product group and the product has no group: the rule did not apply and the tax is charged in full. Choose the group in the product record.',
+    recipient_not_classified:
+      'The customer has no recipient classification: the rules that depend on it did not apply. Classify them in the person record.',
+    recipient_not_classified_supplier:
+      'The supplier has no recipient classification: the rules that depend on it did not apply. Classify them in the person record.',
+    recipient_classification_missing:
+      "The recipient classification matching the company's condition is missing",
+    rates_year_fallback:
+      'The company has no {year} rate in its copy: the GB standard rate was used.',
+    rates_missing:
+      'The company has no {year} rate in its copy: IBS and CBS were not calculated. Register the year rate in the reform parameters.',
+    not_calculated:
+      'This calculation does not yet consider: {groups}. If the invoice has any of them, enter it by hand.',
+    regular_default_invalid:
+      "The tax is suspended and no rule set the regular tax pair. The company's default IBS/CBS pair does not work for it (it is a suspension pair or has no IBS/CBS group), so the regular tax was not calculated. Adjust the default pair in the IBS/CBS Parameters.",
+    issuer_pis_cofins_rate_missing: 'Register the default PIS/COFINS rate on the issuer.',
+    notCalculatedGroups: {
+      presumed_credit: 'presumed credit',
+      monophasic: 'monophasic taxation',
+      linked_return: 'linked return',
+    },
+    groupsJoiner: ', ',
+    rulesJoiner: ' and ',
+  },
+  // Bloco IBS/CBS e pendencias do item (ajustes fiscais de 18 a 21/12/2026; textos do front oficial).
+  ibsCbs: {
+    title: 'IBS/CBS',
+    notMandatoryBadge: 'Not mandatory for you yet',
+    accountantHint: 'As advised by your accountant',
+    cst: 'IBS/CBS CST',
+    classification: 'Tax classification',
+    level: 'Rule level',
+    levelValue: 'Level {level}',
+    source: 'Rule source',
+    ruleOrigin: 'Rule from',
+    ratesYear: 'Rate year',
+    base: 'Tax base',
+    cbs: 'CBS',
+    ibsState: 'State IBS',
+    ibsMunicipal: 'Municipal IBS',
+    notApplicable: 'Does not apply to this document',
+    missingParameter: 'Missing parameter to calculate',
+    pendencies: 'Calculation pending items',
+    pisRate: 'PIS rate',
+    cofinsRate: 'COFINS rate',
+    sources: {
+      cascade: 'Rule cascade',
+      product_reform: 'Product reform',
+      operation_rule: 'Operation parameter',
+      cfop_rule: 'CFOP parameter',
+      tenant_default: 'Company default',
+      operation_default: 'Operation default',
+      issuer_condition: 'Issuer condition',
+      ncm_without_condition: 'NCM without condition',
+    },
+    ruleOrigins: {
+      company: 'Company copy',
+      default: 'GB standard',
+      gb: 'GB standard',
+    },
+  },
+  /** Selo da Operação gravada na nota que hoje está inativa (continua na lista). */
+  operationInactive: 'Inactive',
   errors: {
     notFound: 'Invoice not found.',
     fixBefore: 'Resolve the issues before issuing.',

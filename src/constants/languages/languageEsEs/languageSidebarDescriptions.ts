@@ -51,6 +51,17 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-inf': 'Textos estándar impresos en facturas.',
   'cad-fis-exc': 'Excepciones de tributación por producto, Operación y estado.',
   'cad-fis-msg': 'Textos de la factura por Operación, estado y producto.',
+  'cad-fis-ori': 'Indica si cada origen de la NF-e cuenta como mercadería nacional o importada.',
+  'cad-ref':
+    'Tablas de la ley de la reforma tributaria: grupos, alícuotas, CST, clases, reglas de elección y crédito presumido, en una copia de su empresa.',
+  'cad-ref-gru': 'Grupos que clasifican el producto para la regla de la reforma.',
+  'cad-ref-ali': 'Parámetros de CBS e IBS por año, transición tributaria y alícuotas por estado y municipio.',
+  'cad-ref-cst': 'Códigos de situación tributaria de CBS e IBS y los indicadores de cada uno.',
+  'cad-ref-cla': 'Clases tributarias de la ley y los CST vinculados a cada una.',
+  'cad-ref-par': 'Pares de CST y clase tributaria, con vigencia, reducciones y documentos permitidos.',
+  'cad-ref-esc': 'Cómo se elige el par CST x clase: por CFOP, grupo fiscal, destinatario y NCM.',
+  'cad-ref-des': 'Clasificaciones usadas en las personas para elegir la regla de la reforma.',
+  'cad-ref-cre': 'Crédito presunto de CBS e IBS, con vigencia y configuraciones.',
   'cad-fis-pla': 'Plan de cuentas contable de la empresa.',
   // Registros Base › Agrícolas
   'cad-agr-ope': 'Grupos de servicio del cultivo, como fumigación.',

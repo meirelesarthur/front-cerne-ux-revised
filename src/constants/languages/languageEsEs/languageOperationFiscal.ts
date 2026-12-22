@@ -82,6 +82,8 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     name: 'Nombre',
     description: 'Descripción',
     is_enabled: 'Situación',
+    operation_type: 'Tipo de operación',
+    direction: 'Entrada/Salida',
     finality: 'Finalidad de la NF-e',
     cfop_inside: 'CFOP dentro del estado',
     cfop_outside: 'CFOP para otro estado',

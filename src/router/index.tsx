@@ -2418,6 +2418,19 @@ const CreateOrUpdateInfoComplementar = lazy(
 // ESP-09), no mesmo lugar do menu; a rota antiga redireciona.
 const NoteMessagesList = lazy(() => import('@/pages/BaseRegistrations/AdditionalInfo/prototype/NoteMessagesList'));
 const NoteMessageDetail = lazy(() => import('@/pages/BaseRegistrations/AdditionalInfo/prototype/NoteMessageDetail'));
+// Ajustes fiscais 18-21/12/2026 (porte do front oficial; só com o protótipo fiscal): Origem da mercadoria e as oito
+// Tabelas da reforma (caminhos de `TaxReform/shared/taxReformRoutes.ts`).
+const GoodsOrigins = lazy(() => import('@/pages/BaseRegistrations/GoodsOrigins'));
+const TAX_REFORM_PAGES = [
+  { path: '/cadastros-base/tabelas-da-reforma/grupos-fiscais', page: lazy(() => import('@/pages/BaseRegistrations/TaxReform/groups')) },
+  { path: '/cadastros-base/tabelas-da-reforma/aliquotas', page: lazy(() => import('@/pages/BaseRegistrations/TaxReform/rates')) },
+  { path: '/cadastros-base/tabelas-da-reforma/cst', page: lazy(() => import('@/pages/BaseRegistrations/TaxReform/csts')) },
+  { path: '/cadastros-base/tabelas-da-reforma/classes-tributarias', page: lazy(() => import('@/pages/BaseRegistrations/TaxReform/classes')) },
+  { path: '/cadastros-base/tabelas-da-reforma/cst-x-classe', page: lazy(() => import('@/pages/BaseRegistrations/TaxReform/rules')) },
+  { path: '/cadastros-base/tabelas-da-reforma/regras-de-escolha', page: lazy(() => import('@/pages/BaseRegistrations/TaxReform/choice')) },
+  { path: '/cadastros-base/tabelas-da-reforma/classificacao-destinatario', page: lazy(() => import('@/pages/BaseRegistrations/TaxReform/recipients')) },
+  { path: '/cadastros-base/tabelas-da-reforma/credito-presumido', page: lazy(() => import('@/pages/BaseRegistrations/TaxReform/credits')) },
+];
 
 // ---- Privado: Cadastros Base — Condições de Pagamento (PaymentTerm) ----
 // Listagem real (TASK-FE-046) + formulário create/edit (TASK-FE-047).
@@ -5214,6 +5227,25 @@ export function AppRoutes() {
             (navigationPermissions.ts) JA EXISTEM -- esta Tarefa so conecta a
             rota real. Formulario create/edit (rotas /novo e /:additionalInfoId)
             entram em TASK-AI-04. */}
+        {/* Ajustes fiscais 18-21/12/2026 (só com o protótipo fiscal): Origem da mercadoria (`tax-rules_view`) e as
+            oito Tabelas da reforma (`tax-reform_view`); a raiz das tabelas leva à central do grupo no menu. */}
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path="/cadastros-base/origem-da-mercadoria"
+            element={<RequirePermission permission="tax-rules_view">{lazyRoute(GoodsOrigins)}</RequirePermission>}
+          />
+        )}
+        {FISCAL_PROTOTYPE &&
+          TAX_REFORM_PAGES.map(({ path, page }) => (
+            <Route
+              key={path}
+              path={path}
+              element={<RequirePermission permission="tax-reform_view">{lazyRoute(page)}</RequirePermission>}
+            />
+          ))}
+        {FISCAL_PROTOTYPE && (
+          <Route path="/cadastros-base/tabelas-da-reforma" element={<Navigate to="/central/fis-reforma" replace />} />
+        )}
         {/* Protótipo fiscal (onda F5, 03/12/2026; não portar): "Mensagens da nota" no lugar e no item das
             Informações Complementares, com a mesma permissão. As rotas antigas redirecionam (o id antigo não é
             uma mensagem: vai para a lista). `/novo` vem ANTES de `/:messageUuid`. */}

@@ -477,6 +477,74 @@ export const languageNfeEmission: ModuleNfeEmission = {
     messages: 'Información complementaria',
     generatedAt: 'Generado el {date}',
   },
+  // Pendencias do motor de tributacao (taxEngineWarnings.ts; textos do front oficial, 21/12/2026).
+  taxWarnings: {
+    rule_tie:
+      'Dos reglas de elección de la clase empataron ({rules}): ninguna valió y el cálculo siguió al próximo nivel.',
+    product_group_missing:
+      'El NCM {ncm} tiene una regla que exige el grupo fiscal de producto y el producto no tiene grupo: la regla no valió y el impuesto sale completo. Elija el grupo en el registro del producto.',
+    recipient_not_classified:
+      'El cliente no tiene clasificación del destinatario: las reglas que dependen de ella no valieron. Clasifíquelo en el registro de la persona.',
+    recipient_not_classified_supplier:
+      'El proveedor no tiene clasificación del destinatario: las reglas que dependen de ella no valieron. Clasifíquelo en el registro de la persona.',
+    recipient_classification_missing:
+      'Falta la clasificación de destinatario correspondiente a la condición de la empresa',
+    rates_year_fallback:
+      'La empresa no tiene la alícuota de {year} en su copia: se usó la del estándar de GB.',
+    rates_missing:
+      'La empresa no tiene la alícuota de {year} en su copia: el IBS y la CBS no se calcularon. Registre la alícuota del año en los parámetros de la reforma.',
+    not_calculated:
+      'Este cálculo aún no considera: {groups}. Si la factura tiene alguno, infórmelo a mano.',
+    regular_default_invalid:
+      'El impuesto está suspendido y ninguna regla definió el par del impuesto regular. El par estándar de IBS/CBS de la empresa no sirve para eso (es de suspensión o no tiene el grupo IBS/CBS), así que el impuesto regular no se calculó. Ajuste el par estándar en los Parámetros IBS/CBS.',
+    issuer_pis_cofins_rate_missing: 'Registre la alícuota estándar de PIS/COFINS en el emisor.',
+    notCalculatedGroups: {
+      presumed_credit: 'crédito presunto',
+      monophasic: 'régimen monofásico',
+      linked_return: 'devolución vinculada',
+    },
+    groupsJoiner: ', ',
+    rulesJoiner: ' y ',
+  },
+  // Bloco IBS/CBS e pendencias do item (ajustes fiscais de 18 a 21/12/2026; textos do front oficial).
+  ibsCbs: {
+    title: 'IBS/CBS',
+    notMandatoryBadge: 'Todavía no es obligatorio para usted',
+    accountantHint: 'Según la orientación de su contador',
+    cst: 'CST IBS/CBS',
+    classification: 'Clasificación tributaria',
+    level: 'Nivel de la regla',
+    levelValue: 'Nivel {level}',
+    source: 'Fuente de la regla',
+    ruleOrigin: 'Regla de la',
+    ratesYear: 'Año de la alícuota',
+    base: 'Base imponible',
+    cbs: 'CBS',
+    ibsState: 'IBS estatal',
+    ibsMunicipal: 'IBS municipal',
+    notApplicable: 'No se aplica a este documento',
+    missingParameter: 'Falta un parámetro para calcular',
+    pendencies: 'Pendientes del cálculo',
+    pisRate: 'Alícuota del PIS',
+    cofinsRate: 'Alícuota de la COFINS',
+    sources: {
+      cascade: 'Cascada de reglas',
+      product_reform: 'Reforma del producto',
+      operation_rule: 'Parámetro de la Operación',
+      cfop_rule: 'Parámetro del CFOP',
+      tenant_default: 'Estándar de la empresa',
+      operation_default: 'Estándar de la Operación',
+      issuer_condition: 'Condición del emisor',
+      ncm_without_condition: 'NCM sin condición',
+    },
+    ruleOrigins: {
+      company: 'Copia de la empresa',
+      default: 'Estándar de GB',
+      gb: 'Estándar de GB',
+    },
+  },
+  /** Selo da Operação gravada na nota que hoje está inativa (continua na lista). */
+  operationInactive: 'Inactiva',
   errors: {
     notFound: 'Factura no encontrada.',
     fixBefore: 'Resuelva los pendientes antes de emitir.',

@@ -34,6 +34,7 @@ import { fiscalSetupDemoRoutes } from './handlers/fiscalSetupDemo';
 import { futureDeliveryDemoRoutes } from './handlers/futureDeliveryDemo';
 import { issuersDemoRoutes } from './handlers/issuersDemo';
 import { nfeDemoRoutes } from './handlers/nfeDemo';
+import { budgetsDemoRoutes } from './handlers/budgetsDemo';
 import { noteMessagesDemoRoutes } from './handlers/noteMessagesDemo';
 import { notificationsDemoRoutes } from './handlers/notificationsDemo';
 import { operationFiscalDemoRoutes } from './handlers/operationFiscalDemo';
@@ -46,6 +47,8 @@ import { returnsDemoRoutes } from './handlers/returnsDemo';
 import { rolesDemoRoutes } from './handlers/rolesDemo';
 import { suppliersDemoRoutes } from './handlers/suppliersDemo';
 import { taxExceptionsDemoRoutes } from './handlers/taxExceptionsDemo';
+import { goodsOriginsDemoRoutes } from './handlers/goodsOriginsDemo';
+import { taxReformDemoRoutes } from './handlers/taxReformDemo';
 import { loadSynthetic, syntheticHandle } from './synthetic';
 
 export const DEV_MOCKS =
@@ -73,6 +76,10 @@ export interface MockResult {
   asError?: boolean;
   message?: string;
   errors?: Record<string, string[]> | null;
+  /** Código estável da recusa (`body.code`), como a API manda nas exceções de regra (ex.: `tax_reform.pair_in_use`). */
+  code?: string;
+  /** Contexto da recusa que não é lista de mensagens (ex.: `errors.usages` do Desligar CST); vai junto de `errors`. */
+  errorContext?: Record<string, unknown>;
 }
 
 export interface MockRoute {
@@ -130,8 +137,14 @@ const routes: MockRoute[] = [
   // Protótipo fiscal (onda F5, 03/12/2026): Mensagens da nota (T-08) e Regras Fiscais como camada de exceção (T-07).
   ...(FISCAL_PROTOTYPE ? noteMessagesDemoRoutes : []),
   ...(FISCAL_PROTOTYPE ? taxExceptionsDemoRoutes : []),
+  // Ajustes fiscais 18-21/12/2026 (não portar): Origem da mercadoria e Tabelas da reforma, com o contrato do oficial.
+  ...(FISCAL_PROTOTYPE ? goodsOriginsDemoRoutes : []),
+  ...(FISCAL_PROTOTYPE ? taxReformDemoRoutes : []),
   // Protótipo fiscal (onda F6, 03/12/2026): NFe Emitidas — emissão (T-10) e eventos fiscais (T-11), sem SEFAZ.
   ...(FISCAL_PROTOTYPE ? nfeDemoRoutes : []),
+  // Ajustes fiscais de 18–21/12/2026 (telas 17 a 20; não portar): Orçamentos de venda com Operação e IBS/CBS, o link
+  // público do orçamento e o lookup `/fiscal-operations/options` (Orçamento e CT-e), lendo as Operações do protótipo.
+  ...(FISCAL_PROTOTYPE ? budgetsDemoRoutes : []),
   // Protótipo fiscal (onda F7a, 03/12/2026): documentos recebidos (T-12) e nota de entrada por conferência (T-13),
   // com a Ordem de compra como fonte única do saldo.
   ...(FISCAL_PROTOTYPE ? receivedDocumentsDemoRoutes : []),
@@ -214,7 +227,14 @@ export function installDevMocks(instance: AxiosInstance) {
       const status = out.status ?? 200;
       if (out.asError && status >= 400) {
         const response = {
-          data: { success: false, message: out.message ?? 'dev-mock error', data: null, errors: out.errors ?? null, meta: out.meta ?? null },
+          data: {
+            success: false,
+            message: out.message ?? 'dev-mock error',
+            data: null,
+            errors: out.errors || out.errorContext ? { ...(out.errors ?? {}), ...(out.errorContext ?? {}) } : null,
+            meta: out.meta ?? null,
+            ...(out.code ? { code: out.code } : {}),
+          },
           status,
           statusText: 'Error (dev-mock)',
           headers: {},

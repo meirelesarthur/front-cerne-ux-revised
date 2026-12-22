@@ -128,6 +128,11 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
       nextStep: "On the invoice, the product does not show up with this Operation. Use another Operation or check the product's type.",
       action: 'View operation type',
     },
+    pisRate: 'PIS rate',
+    cofinsRate: 'COFINS rate',
+    pendencies: 'Pending items',
+    noPendencies: 'No pending items.',
+    pendencyTexts: { issuer_pis_cofins_rate_missing: 'Register the default PIS/COFINS rate on the issuer.' },
   },
   messages: {
     allUfs: 'All states',

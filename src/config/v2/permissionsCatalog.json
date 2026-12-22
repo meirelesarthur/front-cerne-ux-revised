@@ -911,6 +911,8 @@
     "system_updates_edit",
     "system_updates_view",
     "tax_accounts_report",
+    "tax-reform_edit",
+    "tax-reform_view",
     "tax-rules_create",
     "tax-rules_delete",
     "tax-rules_edit",

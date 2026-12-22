@@ -51,6 +51,18 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-inf': 'Textos padrão que saem nas notas fiscais.',
   'cad-fis-exc': 'Exceções de tributação por produto, Operação e UF.',
   'cad-fis-msg': 'Textos da nota por Operação, UF e produto.',
+  // Ajustes fiscais 18-21/12/2026: textos do front oficial (descrição do menu e subtítulo de cada tabela, sem o OBFI).
+  'cad-fis-ori': 'Diz se cada origem da NF-e conta como mercadoria nacional ou importada.',
+  'cad-ref':
+    'Tabelas da lei da reforma tributária: grupos, alíquotas, CST, classes, regras de escolha e crédito presumido, numa cópia da sua empresa.',
+  'cad-ref-gru': 'Grupos que classificam o produto para a regra da reforma.',
+  'cad-ref-ali': 'Parâmetros da CBS e do IBS por ano, transição tributária e alíquotas por estado e município.',
+  'cad-ref-cst': 'Códigos de situação tributária da CBS e do IBS e os indicadores de cada um.',
+  'cad-ref-cla': 'Classes tributárias da lei e os CST ligados a cada uma.',
+  'cad-ref-par': 'Pares de CST e classe tributária, com vigência, reduções e documentos permitidos.',
+  'cad-ref-esc': 'Como o par CST x classe é escolhido: por CFOP, grupo fiscal, destinatário e NCM.',
+  'cad-ref-des': 'Classificações usadas nas pessoas para escolher a regra da reforma.',
+  'cad-ref-cre': 'Crédito presumido da CBS e do IBS, com vigência e configurações.',
   'cad-fis-pla': 'Plano de contas contábil da empresa.',
   // Cadastros Base › Agrícolas
   'cad-agr-ope': 'Grupos de serviço da lavoura, como pulverização.',

@@ -89,6 +89,9 @@ export interface ModuleFiscalIssuers {
       appliesTo: string;
       defaultFarms: string;
       defaultUsers: string;
+      /** 21/12/2026 (front oficial): alíquotas padrão de PIS e de COFINS (%), só quando emite nota. */
+      percPisPadrao: string;
+      percCofinsPadrao: string;
     };
     hints: {
       issuesInvoice: string;
@@ -104,6 +107,8 @@ export interface ModuleFiscalIssuers {
       captureTime: string;
       icmsRelief: string;
       defaults: string;
+      /** Ajuda única do par PIS/COFINS (21/12/2026). */
+      percPisCofins: string;
     };
     /** "Nota {number} autorizada em {date}". */
     testInvoiceDone: string;

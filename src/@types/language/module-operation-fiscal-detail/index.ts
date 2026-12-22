@@ -139,6 +139,12 @@ export interface ModuleOperationFiscalDetail {
     length: string;
     overLimit: string;
     productNotAccepted: { reason: string; nextStep: string; action: string };
+    /** Ajustes fiscais de 18–21/12/2026: alíquotas de PIS/COFINS "Do emissor" e as pendências do item. */
+    pisRate: string;
+    cofinsRate: string;
+    pendencies: string;
+    noPendencies: string;
+    pendencyTexts: { issuer_pis_cofins_rate_missing: string };
   };
   messages: {
     allUfs: string;
