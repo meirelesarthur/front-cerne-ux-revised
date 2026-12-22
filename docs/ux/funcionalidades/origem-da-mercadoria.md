@@ -14,6 +14,12 @@ Relacionados: [tabelas-da-reforma.md](tabelas-da-reforma.md), [kit-fiscal.md](ki
   {marca}"**.
 - **Alterar** abre o diálogo com a Marca (Nacional | Importado) e o **Motivo** (obrigatório); "Salvar" fica desligado
   enquanto a marca não muda. **Restaurar padrão** só aparece em linha alterada e pede só o Motivo.
+- **22/12/2026 (refino de UX, decisão para o dono validar):** Alterar e Restaurar padrão ficam no menu "⋮" da linha
+  (`Actions`), como nas Tabelas da reforma. ~~Dois botões soltos na coluna Ações~~ (substituído em 22/12/2026: em
+  1280px a coluna Ações ficava fora da tela, com rolagem horizontal, e a Descrição espremida em 4 a 5 linhas).
+- O texto da descrição do título ("Diz se cada origem da NF-e conta como mercadoria nacional ou importada, como no ERP.
+  Ainda não entra no cálculo do ICMS…") é o `help` do `languageGoodsOrigins.ts` do oficial, palavra por palavra, e o
+  oficial o mostra na tela: fica como está (conferido em 22/12/2026).
 - A frase **"Ainda não entra no cálculo do ICMS (o ICMS está por item)."** aparece na descrição do título, como no
   oficial (o oficial mostra o texto ao usuário).
 - Entra com `tax-rules_view`; `tax-rules_edit` libera Alterar e Restaurar padrão. Sem `tax-rules_edit`: a mesma lista,
@@ -45,12 +51,15 @@ Relacionados: [tabelas-da-reforma.md](tabelas-da-reforma.md), [kit-fiscal.md](ki
 - **Simulador (não portar):** `src/mocks/dev-api/handlers/goodsOriginsDemo.ts` com a tabela oficial de origem (0 a 8)
   e a origem 8 já alterada pela empresa (Nacional → Importado); recusa motivo vazio e marca inválida como a API.
   `MockResult` ganhou `code` e `errorContext` (aditivos) para devolver `code` e `errors.fields` como a API.
+- **Refino de 22/12/2026:** ações da linha no menu `Actions` ("⋮", itens Alterar e Restaurar padrão com ícone);
+  Descrição com largura mínima de 320px e sem limite de largura; Marca com 160px. Chave nova `actions.rowActions`
+  ("Ações da origem {code}", rótulo do botão "⋮") nos 3 idiomas. Cabe em 1280px sem rolagem horizontal.
 
 ## Como validar
 
 1. `yarn dev` com os mocks. Fiscal › Configuração › Origem da mercadoria (ou buscar "importado" ou
    "ORIGEM_MERCADORIA"): nove linhas; a 8 com "Importado", o selo "Alterado pela empresa" e "Padrão: Nacional".
-2. Alterar a origem 1: "Salvar" desligado até trocar a marca; sem motivo, o campo pede "Informe o motivo da
+2. Em 1280px a coluna Ações aparece sem rolar. "⋮" da origem 1 › Alterar: "Salvar" desligado até trocar a marca; sem motivo, o campo pede "Informe o motivo da
    alteração."; com motivo, a lista atualiza e a linha ganha o selo.
 3. Restaurar padrão na 8: diálogo com "A origem volta à marca padrão: Nacional." e o motivo; o selo some.
 4. Entrar com `contador@cerne-demo.test`: a lista sem a coluna Ações e com a linha de só leitura.
@@ -70,3 +79,4 @@ Relacionados: [tabelas-da-reforma.md](tabelas-da-reforma.md), [kit-fiscal.md](ki
 | Data | Commit | O que mudou |
 | --- | --- | --- |
 | 22/12/2026 | (commit do pacote P1) | Doc novo: tela portada do front oficial com o kit do ux-revised, menu, busca e simulador. |
+| 22/12/2026 | (refino R1, a commitar) | Ações da linha no menu "⋮" e larguras revistas: a tabela cabe em 1280px; texto do subtítulo conferido com o oficial (mantido). |

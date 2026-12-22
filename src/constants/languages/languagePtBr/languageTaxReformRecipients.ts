@@ -5,7 +5,7 @@
 export const languageTaxReformRecipients = {
   title: 'Classificação do destinatário',
   subtitle:
-    'Classificações usadas nas pessoas para escolher a regra da reforma (OBFI5120). A classificação é escolhida em cada pessoa.',
+    'Classificações usadas nas pessoas para escolher a regra da reforma. A classificação é escolhida em cada pessoa.',
   tableName: 'Classificação do destinatário',
   fields: {
     code: 'Id',

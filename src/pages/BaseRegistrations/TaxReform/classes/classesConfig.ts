@@ -39,7 +39,8 @@ export function buildClassesConfig(t: ModuleTaxReformBase['classes']): TaxReform
         name: 'description',
         label: t.fields.description,
         kind: 'textarea',
-        minWidth: '200px',
+        // Refino de 22/12/2026: com 200px a descrição da classe ocupava até 10 linhas por classe.
+        minWidth: '300px',
         wide: true,
       },
       {

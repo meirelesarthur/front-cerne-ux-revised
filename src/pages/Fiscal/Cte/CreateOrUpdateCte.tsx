@@ -16,7 +16,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { Box, SimpleGrid, Skeleton, Tabs, Text } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid, Skeleton, Tabs, Text } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
@@ -35,6 +35,7 @@ import { Select } from '@/components/Form/Select';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { toaster } from '@/components/ui/toaster';
 
 import { useCustomFormQueryById } from '@/hooks/useCustomFormQueryById';
@@ -680,14 +681,13 @@ export default function CreateOrUpdateCte() {
 
           {/* ---- UT-000776 (M5) — IBS/CBS pela natureza, editáveis (UX-GAP-776-02:
               mesma seção de cst/perc_icms, componentes já usados na tela) ---- */}
-          <Box gridColumn="1 / -1">
+          {/* Refino de 22/12/2026: nota do oficial (texto novo dos ajustes fiscais) como hint ao lado do título. */}
+          <Flex gridColumn="1 / -1" align="center" gap={1.5}>
             <Text fontSize="sm" fontWeight="semibold">
               {text.form.rtcSectionTitle}
             </Text>
-            <Text fontSize="xs" color="fg.muted">
-              {text.form.rtcSectionHint}
-            </Text>
-          </Box>
+            <HintIcon label={text.form.rtcSectionHint} size={14} />
+          </Flex>
 
           <Controller
             name="cClassTrib"

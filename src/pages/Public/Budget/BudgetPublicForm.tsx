@@ -34,13 +34,18 @@
 
 import { useState } from 'react';
 
-import { Box, Flex, SimpleGrid, Table, Text } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react';
 import { useMutation } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 
+import { formatBudgetQuantity } from '@/pages/Operacional/Budget/budget-format';
+
 import { Button } from '@/components/Button';
 import { Select } from '@/components/Form/Select';
+import { ViewField } from '@/components/Form/ViewField';
+import { SimpleTable } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
+import { TotalsSummary } from '@/components/ui/TotalsSummary';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -48,7 +53,6 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import formatDate from '@/utils/formatDate';
 
 import { budgetPaymentMethodOptions } from '@/constants/Budgets/options';
-import { columnsForm } from '@/constants/coluns-form';
 
 import { answerPublicBudget } from '@/services/v2/Budgets/budget-public-service';
 
@@ -178,98 +182,99 @@ export function BudgetPublicForm({
     <Flex direction="column" gap={6}>
       {/* ---- Cabeçalho — cliente/código/data (mirror farmLabel/purchaseCodeLabel
           de `RequestQuotationPublicPage`) ---- */}
-      <Flex direction="column" gap={1} fontSize="sm" color="fg.muted">
-        <Text>
-          {publicText.clientLabel}: {formatClientLabel(budget.client)}
-        </Text>
-        <Text>
-          {text.list.columns.code}: {budget.code}
-        </Text>
-        <Text>
-          {text.list.columns.date}: {formatDate(budget.date, 'dd/MM/yyyy')}
-        </Text>
-      </Flex>
-
-      {/* ---- Itens — somente leitura (reaproveita a formatação de
-          `BudgetItemsEditor`/`BudgetDetalhe.tsx`, sem RHF mutável) ---- */}
-      <Box>
-        <Text fontSize="sm" fontWeight="semibold" mb={3}>
-          {itemText.sectionTitle}
-        </Text>
-        <Box overflowX="auto">
-          <Table.Root size="sm">
-            <Table.Header>
-              <Table.Row>
-                <Table.ColumnHeader>{itemText.product}</Table.ColumnHeader>
-                <Table.ColumnHeader>{itemText.unit}</Table.ColumnHeader>
-                <Table.ColumnHeader>{itemText.quantity}</Table.ColumnHeader>
-                <Table.ColumnHeader>{itemText.amount}</Table.ColumnHeader>
-                <Table.ColumnHeader>{itemText.discount}</Table.ColumnHeader>
-                <Table.ColumnHeader>{itemText.total}</Table.ColumnHeader>
-                {hasTaxes && <Table.ColumnHeader>{taxText.itemColumn}</Table.ColumnHeader>}
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {budget.items.map((row) => (
-                <Table.Row key={row.uuid}>
-                  <Table.Cell>{row.product?.description ?? noData}</Table.Cell>
-                  <Table.Cell>{row.product?.unit ?? noData}</Table.Cell>
-                  <Table.Cell>{row.quantity}</Table.Cell>
-                  <Table.Cell>{formatCurrencyBRL(row.amount)}</Table.Cell>
-                  <Table.Cell>{formatCurrencyBRL(row.discount ?? 0)}</Table.Cell>
-                  <Table.Cell>{formatCurrencyBRL(row.total)}</Table.Cell>
-                  {hasTaxes && (
-                    <Table.Cell data-testid={`public-item-taxes-${row.uuid}`}>
-                      {typeof row.taxes_total === 'number' ? formatCurrencyBRL(row.taxes_total) : noData}
-                    </Table.Cell>
-                  )}
-                </Table.Row>
-              ))}
-            </Table.Body>
-          </Table.Root>
-        </Box>
-      </Box>
-
-      {/* ---- Totais — SEMPRE valores persistidos do servidor (sem
-          recalcular no cliente, CV-02/03/04). ---- */}
-      <SimpleGrid columns={columnsForm.default} gap={4}>
-        <Text fontSize="sm">
-          {footerText.subtotal}: {formatCurrencyBRL(budget.subtotal)}
-        </Text>
-        <Text fontSize="sm">
-          {footerText.freight}: {formatCurrencyBRL(budget.freight)}
-        </Text>
-        <Text fontSize="sm">
-          {footerText.discount}: {formatCurrencyBRL(budget.discount)}
-        </Text>
-        <Text fontSize="sm" fontWeight="semibold">
-          {footerText.total}: {formatCurrencyBRL(budget.total)}
-        </Text>
+      {/* Refino de 22/12/2026 (cliente final leigo): dados do orçamento em `ViewField`, itens na `SimpleTable` do
+          kit com números à direita e formatados, e o resumo em `TotalsSummary` — Total em destaque e os tributos só
+          como estimativa, num bloco à parte. Sem CST, classe nem Operação. */}
+      <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
+        <ViewField label={publicText.clientLabel} value={formatClientLabel(budget.client)} />
+        <ViewField label={text.list.columns.code} value={budget.code} />
+        <ViewField label={text.list.columns.date} value={formatDate(budget.date, 'dd/MM/yyyy')} />
       </SimpleGrid>
 
-      {/* ---- Tributos estimados — abaixo do resumo; o Total não muda (decisão "A", 19/12/2026). Sem CST, classe
-          nem Operação. ---- */}
-      {hasTaxes && (
-        <Box data-testid="public-budget-taxes">
-          <SimpleGrid columns={columnsForm.default} gap={4}>
-            <Text fontSize="sm" data-testid="public-budget-taxes-total">
-              {taxText.taxesTotal}: {formatCurrencyBRL(budget.taxes_total ?? 0)}
-            </Text>
-            <Text fontSize="sm" data-testid="public-budget-total-with-taxes">
-              {taxText.totalWithTaxes}: {formatCurrencyBRL(totalWithTaxes)}
-            </Text>
-          </SimpleGrid>
-          <Text fontSize="xs" color="fg.muted" mt={1}>
-            {taxText.notIncludedHint}
-          </Text>
-        </Box>
-      )}
+      {/* ---- Itens — somente leitura ---- */}
+      <Box>
+        <Text fontSize="md" fontWeight="semibold" mb={3}>
+          {itemText.sectionTitle}
+        </Text>
+        <SimpleTable
+          ariaLabel={itemText.sectionTitle}
+          columns={[
+            { key: 'product', header: itemText.product, minWidth: '200px' },
+            { key: 'unit', header: itemText.unit },
+            { key: 'quantity', header: itemText.quantity, align: 'right' },
+            { key: 'amount', header: itemText.amount, align: 'right' },
+            { key: 'discount', header: itemText.discount, align: 'right' },
+            { key: 'total', header: itemText.total, align: 'right' },
+            ...(hasTaxes ? [{ key: 'taxes', header: taxText.itemColumn, align: 'right' as const }] : []),
+          ]}
+          rows={budget.items.map((row) => ({
+            key: row.uuid,
+            cells: {
+              product: (
+                <Text as="span" fontSize="inherit" fontWeight="medium">
+                  {row.product?.description ?? noData}
+                </Text>
+              ),
+              unit: row.product?.unit ?? noData,
+              quantity: formatBudgetQuantity(row.quantity),
+              amount: formatCurrencyBRL(row.amount),
+              discount: formatCurrencyBRL(row.discount ?? 0),
+              total: (
+                <Text as="span" fontSize="inherit" fontWeight="semibold">
+                  {formatCurrencyBRL(row.total)}
+                </Text>
+              ),
+              taxes: (
+                <Text as="span" fontSize="inherit" color="fg.muted" data-testid={`public-item-taxes-${row.uuid}`}>
+                  {typeof row.taxes_total === 'number' ? formatCurrencyBRL(row.taxes_total) : noData}
+                </Text>
+              ),
+            },
+          }))}
+        />
+      </Box>
+
+      {/* ---- Totais — SEMPRE valores persistidos do servidor (sem recalcular no cliente, CV-02/03/04). Tributos
+          estimados no bloco informativo; o Total não muda (decisão "A", 19/12/2026). ---- */}
+      <Flex justify="flex-end">
+        <TotalsSummary
+          testId="public-budget-totals"
+          lines={[
+            { key: 'subtotal', label: footerText.subtotal, value: formatCurrencyBRL(budget.subtotal) },
+            { key: 'discount', label: footerText.discount, value: formatCurrencyBRL(budget.discount) },
+            { key: 'freight', label: footerText.freight, value: formatCurrencyBRL(budget.freight) },
+          ]}
+          total={{ key: 'total', label: footerText.total, value: formatCurrencyBRL(budget.total) }}
+          info={
+            hasTaxes
+              ? {
+                  testId: 'public-budget-taxes',
+                  lines: [
+                    {
+                      key: 'taxes',
+                      label: taxText.taxesTotal,
+                      value: formatCurrencyBRL(budget.taxes_total ?? 0),
+                      testId: 'public-budget-taxes-total',
+                    },
+                    {
+                      key: 'total-with-taxes',
+                      label: taxText.totalWithTaxes,
+                      value: formatCurrencyBRL(totalWithTaxes),
+                      testId: 'public-budget-total-with-taxes',
+                    },
+                  ],
+                  note: taxText.notIncludedHint,
+                }
+              : undefined
+          }
+        />
+      </Flex>
 
       {/* ---- Seção de resposta — escolha de UM pagamento já cadastrado
           (mirror SV-02, `Rule::exists` payment pertence ao budget — NUNCA
           cria pagamento novo) + Aprovar/Negar. ---- */}
-      <Box pt={2} borderTop="1px solid" borderColor="border.subtle">
-        <Text fontSize="sm" fontWeight="semibold" mb={3}>
+      <Box pt={4} borderTop="1px solid" borderColor="border.subtle">
+        <Text fontSize="md" fontWeight="semibold" mb={3}>
           {publicText.paymentSelection.title}
         </Text>
         <Select

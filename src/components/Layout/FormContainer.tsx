@@ -73,7 +73,9 @@ export const FormContainer: React.FC<FormContainerProps> = ({
             {title}
           </Heading>
           {subtitle && (
-            <Text fontSize="sm" color="fg.muted" mt="4px" lineClamp="1">
+            // 22/12/2026 (refino fiscal): até 2 linhas — com ações no cabeçalho, 1 linha cortava o subtítulo no meio
+            // (ex.: Alçadas de aprovação em 1280px); o texto inteiro fica no title.
+            <Text fontSize="sm" color="fg.muted" mt="4px" lineClamp="2" title={subtitle}>
               {subtitle}
             </Text>
           )}

@@ -33,6 +33,7 @@ export const languageGoodsOrigins: ModuleGoodsOrigins = {
     editAria: 'Modificar la marca del origen {code}',
     restore: 'Restaurar estándar',
     restoreAria: 'Restaurar el estándar del origen {code}',
+    rowActions: 'Acciones del origen {code}',
   },
   dialog: {
     editTitle: 'Modificar la marca del origen {code}',

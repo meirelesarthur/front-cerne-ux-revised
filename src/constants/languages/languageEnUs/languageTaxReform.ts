@@ -211,7 +211,7 @@ export const languageTaxReform: ModuleTaxReformBase = {
   groups: {
     title: 'Product tax group',
     subtitle:
-      'Groups that classify the product for the tax reform rule (OBFI5050). The group is chosen on each product.',
+      'Groups that classify the product for the tax reform rule. The group is chosen on each product.',
     tableName: 'Product tax group',
     fields: { code: 'Id', description: 'Description' },
     codeHint: 'Left blank, the system uses the next number.',
@@ -220,7 +220,7 @@ export const languageTaxReform: ModuleTaxReformBase = {
   rates: {
     title: 'Rates and transition',
     subtitle:
-      'CBS and IBS parameters by year, tax transition and rates by state and city (OBFI5060).',
+      'CBS and IBS parameters by year, tax transition and rates by state and city.',
     sections: {
       general: 'General parameters (CBS/IS/IBS)',
       transitions: 'Tax transition',
@@ -258,7 +258,7 @@ export const languageTaxReform: ModuleTaxReformBase = {
   },
   csts: {
     title: 'CBS/IBS CST',
-    subtitle: 'CBS and IBS tax situation codes and the indicators of each one (OBFI5070).',
+    subtitle: 'CBS and IBS tax situation codes and the indicators of each one.',
     tableName: 'CBS/IBS CST',
     fields: {
       code: 'Id',
@@ -276,7 +276,7 @@ export const languageTaxReform: ModuleTaxReformBase = {
   },
   classes: {
     title: 'Tax class',
-    subtitle: 'Tax classes from the law and the CST linked to each one (OBFI5080).',
+    subtitle: 'Tax classes from the law and the CST linked to each one.',
     tableName: 'Tax class',
     fields: {
       code: 'Id',

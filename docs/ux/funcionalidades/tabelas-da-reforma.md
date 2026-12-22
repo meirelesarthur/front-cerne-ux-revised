@@ -60,6 +60,18 @@ Relacionados: [origem-da-mercadoria.md](origem-da-mercadoria.md), [kit-fiscal.md
 - **Operações da 5110:** vêm do cadastro de Operações do protótipo fiscal (`/prototype/fiscal-operations/options`),
   mostradas pelo nome (o protótipo não tem código de Operação).
 
+**Refino de UX de 22/12/2026 (para o dono validar)**
+
+- No **cabeçalho da lista**, "Ainda não usado pelo Cerne" vira **hint** (ícone "i" ao lado do rótulo, com o texto no
+  tooltip); ~~a nota escrita embaixo do rótulo de cada coluna~~ (substituído em 22/12/2026: na Classe tributária ela
+  se repetia em quase todas as colunas e deixava o cabeçalho com 3 a 4 linhas). "Dado da lei" continua como etiqueta
+  visível (pede aviso e motivo ao alterar). No diálogo de alterar, a nota continua escrita.
+- **Código não quebra linha** (campo-chave ou texto de até 20 caracteres): o Id da classe "000001" aparecia partido em
+  "0000" / "01". Texto longo continua quebrando com largura máxima de 360px (item 9 do documento).
+- A **primeira coluna** (o código) fica fixa ao rolar na horizontal as tabelas largas (Classe tributária,
+  Classificação do destinatário, NCM da 5110): com 8 a 10 colunas elas não cabem em 1280px.
+- **Classe tributária:** Descrição com largura mínima de 300px (com 200px a descrição ocupava até 10 linhas).
+
 ## O que mudou
 
 - **Casca e lista comuns** (`src/pages/BaseRegistrations/TaxReform/shared/`): `TaxReformScreenFrame.tsx`
@@ -124,3 +136,4 @@ lista Sim/Não do oficial.
 | Data | Commit | O que mudou |
 | --- | --- | --- |
 | 22/12/2026 | (commit do pacote P1) | Doc novo: as oito telas portadas do front oficial com o kit do ux-revised, já com as mudanças de 18-21/12 (telas 6 a 9), menu, busca e simulador. |
+| 22/12/2026 | (refino R1, a commitar) | Lista comum (`shared/TaxReformListPanel.tsx`): "Ainda não usado pelo Cerne" como hint no cabeçalho, código sem quebra de linha, primeira coluna fixa; Classe tributária com Descrição de 300px (`classes/classesConfig.ts`). |

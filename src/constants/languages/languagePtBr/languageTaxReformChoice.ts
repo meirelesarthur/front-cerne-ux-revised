@@ -8,7 +8,7 @@
 export const languageTaxReformChoice = {
   title: 'Regras de escolha',
   subtitle:
-    'Como o par CST x classe é escolhido: por CFOP, grupo fiscal, destinatário e NCM (OBFI5110).',
+    'Como o par CST x classe é escolhido: por CFOP, grupo fiscal, destinatário e NCM.',
   tableName: 'Regras de escolha',
   openRules: 'Abrir CST x classe',
   picker: {

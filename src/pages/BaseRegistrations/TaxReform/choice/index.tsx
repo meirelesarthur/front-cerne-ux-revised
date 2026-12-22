@@ -18,12 +18,13 @@
 
 import { useMemo } from 'react';
 
-import { Box, Stack, Text } from '@chakra-ui/react';
+import { Box, Flex, Stack, Text } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { BlockNotice } from '@/components/ui/BlockNotice';
+import { HintIcon } from '@/components/ui/HintIcon';
 
 import { queryKey } from '@/constants/query-key';
 
@@ -85,17 +86,18 @@ function ChoiceBlocks({ pair }: { pair: ChoicePair }) {
   return (
     <Stack gap={8} data-testid="choice-blocks">
       <Stack gap={1} data-testid="choice-pair">
-        <Text fontSize="xl" fontWeight="semibold" color="strongText">
-          {pairTitle}
-        </Text>
+        {/* 22/12/2026 (varredura de interface): a ordem de escolha é dica no título (alta fidelidade), não parágrafo. */}
+        <Flex align="center" gap={2}>
+          <Text fontSize="xl" fontWeight="semibold" color="strongText">
+            {pairTitle}
+          </Text>
+          <HintIcon label={t.order} />
+        </Flex>
         {pairNames && (
           <Text fontSize="md" color="fg.muted" data-testid="choice-pair-names">
             {pairNames}
           </Text>
         )}
-        <Text fontSize="sm" color="fg.muted">
-          {t.order}
-        </Text>
       </Stack>
 
       <TaxReformListPanel

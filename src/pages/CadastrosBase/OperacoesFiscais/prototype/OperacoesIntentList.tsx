@@ -330,9 +330,10 @@ export default function OperacoesIntentList() {
           <SimpleTable
             ariaLabel={shared.pageTitle}
             columns={[
-              { key: 'operation', header: text.table.operation, minWidth: '280px' },
+              // 22/12/2026 (refino R1): em 1280px as 7 colunas não cabem; o nome fica fixo ao rolar na horizontal.
+              { key: 'operation', header: text.table.operation, minWidth: '240px', sticky: true },
               { key: 'direction', header: text.table.direction },
-              { key: 'cfop', header: text.table.cfop, minWidth: '180px' },
+              { key: 'cfop', header: text.table.cfop, minWidth: '160px' },
               {
                 key: 'usage',
                 header: (

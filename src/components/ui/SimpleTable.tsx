@@ -4,8 +4,12 @@
 // faixa, limites de IA, módulos por plano). A tabela de listagens continua sendo o `Table`.
 // Aditivo (08/12/2026): `stickyHeader` deixa o cabeçalho fixo ao rolar o contêiner de fora (ex.: painel lateral),
 // para os nomes das colunas não sumirem numa tabela longa. Sem rolagem horizontal nesse modo.
+// Aditivo (22/12/2026, refino do orçamento): `density="compact"` (8px nas laterais da célula, para tabela de itens com
+// muitos campos) e `sub` na linha de dados — uma LINHA COMPLEMENTAR logo abaixo, sem divisor entre as duas, para
+// informação secundária do mesmo registro (ex.: Operação e Tributos do item do orçamento). O conteúdo da linha
+// complementar fica preso à esquerda ao rolar a tabela na horizontal.
 
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { Box, Table as ChakraTable } from '@chakra-ui/react';
 
@@ -30,7 +34,13 @@ const stickyCell = (bg: string) => ({
 });
 
 export type SimpleTableRow =
-  | { key: string; kind?: 'row' | 'total'; cells: Record<string, ReactNode> }
+  | {
+      key: string;
+      kind?: 'row' | 'total';
+      cells: Record<string, ReactNode>;
+      /** Linha complementar do mesmo registro, embaixo, ocupando todas as colunas e sem divisor entre as duas. */
+      sub?: ReactNode;
+    }
   | { key: string; kind: 'group'; label: ReactNode }
   /**
    * Aditivo (22/12/2026): linha de DETALHE embaixo de uma linha de dados, ocupando todas as colunas, com o fundo
@@ -49,12 +59,22 @@ export interface SimpleTableProps {
   onRowClick?: (rowKey: string) => void;
   /** Cabeçalho fixo ao rolar o contêiner de fora (a tabela não rola na horizontal nesse modo). */
   stickyHeader?: boolean;
+  /** `compact`: 8px nas laterais das células (tabela de edição com muitas colunas). Padrão 12px. */
+  density?: 'default' | 'compact';
 }
 
-export function SimpleTable({ columns, rows, ariaLabel, onRowClick, stickyHeader = false }: SimpleTableProps) {
+export function SimpleTable({
+  columns,
+  rows,
+  ariaLabel,
+  onRowClick,
+  stickyHeader = false,
+  density = 'default',
+}: SimpleTableProps) {
+  const paddingInline = density === 'compact' ? '8px' : '12px';
   return (
     <Box overflowX={stickyHeader ? 'visible' : 'auto'} borderWidth="1px" borderColor="semanticNeutral.200" borderRadius="xl" bg="cardBG" boxShadow="cardShadow">
-      <ChakraTable.Root size="sm" aria-label={ariaLabel} css={{ '& th, & td': { paddingInline: '12px', paddingBlock: '9px' } }}>
+      <ChakraTable.Root size="sm" aria-label={ariaLabel} css={{ '& th, & td': { paddingInline, paddingBlock: '9px' } }}>
         <ChakraTable.Header>
           <ChakraTable.Row bg="semanticNeutral.100">
             {columns.map((col) => (
@@ -90,8 +110,8 @@ export function SimpleTable({ columns, rows, ariaLabel, onRowClick, stickyHeader
                 </ChakraTable.Cell>
               </ChakraTable.Row>
             ) : (
+              <Fragment key={row.key}>
               <ChakraTable.Row
-                key={row.key}
                 fontWeight={row.kind === 'total' ? 'semibold' : undefined}
                 borderTopWidth={row.kind === 'total' ? '2px' : undefined}
                 {...(onRowClick && row.kind !== 'total'
@@ -107,12 +127,23 @@ export function SimpleTable({ columns, rows, ariaLabel, onRowClick, stickyHeader
                     borderColor="semanticNeutral.200"
                     css={{ fontVariantNumeric: 'tabular-nums' }}
                     minW={col.minWidth}
+                    {...(row.sub ? { borderBottomWidth: 0, paddingBottom: '4px' } : {})}
                     {...(col.sticky ? stickyCell('cardBG') : {})}
                   >
                     {row.cells[col.key]}
                   </ChakraTable.Cell>
                 ))}
               </ChakraTable.Row>
+              {row.sub && (
+                <ChakraTable.Row>
+                  <ChakraTable.Cell colSpan={columns.length} borderColor="semanticNeutral.200" fontSize="base" paddingTop="0">
+                    <Box position="sticky" left={paddingInline} width="fit-content" maxW="100%">
+                      {row.sub}
+                    </Box>
+                  </ChakraTable.Cell>
+                </ChakraTable.Row>
+              )}
+              </Fragment>
             )
           )}
         </ChakraTable.Body>

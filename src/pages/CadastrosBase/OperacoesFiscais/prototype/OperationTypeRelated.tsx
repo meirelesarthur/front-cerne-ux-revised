@@ -348,11 +348,12 @@ export function OperationTypeRelated({ operationTypeUuid, typeCanEdit }: Operati
         ariaLabel={text.tableLabel}
         columns={[
           // Ao rolar na horizontal, o tipo fica fixo à esquerda.
-          { key: 'type', header: text.columns.type, minWidth: '220px', sticky: true },
-          { key: 'status', header: text.columns.status, minWidth: '100px' },
-          { key: 'reason', header: text.columns.reason, minWidth: '220px' },
-          { key: 'createdAt', header: text.columns.createdAt, minWidth: '110px' },
-          { key: 'createdBy', header: text.columns.createdBy, minWidth: '140px' },
+          // 22/12/2026 (refino R1): mínimos menores para a coluna Ações caber em 1280px (antes ficava fora da tela).
+          { key: 'type', header: text.columns.type, minWidth: '180px', sticky: true },
+          { key: 'status', header: text.columns.status },
+          { key: 'reason', header: text.columns.reason, minWidth: '160px' },
+          { key: 'createdAt', header: text.columns.createdAt },
+          { key: 'createdBy', header: text.columns.createdBy },
           ...(canChange ? [{ key: 'actions', header: text.columns.actions, align: 'right' as const }] : []),
         ]}
         rows={items.map((item) => {

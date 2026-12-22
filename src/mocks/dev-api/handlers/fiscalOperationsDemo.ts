@@ -282,6 +282,7 @@ const SEED_CHARACTERISTICS: Record<number, OperationTypeCharacteristicKey[]> = {
   22: ['is_held_by_third_party'],
   23: ['is_held_by_third_party'],
   24: ['is_bonus'],
+  28: ['is_service'],
 };
 
 const typeNumber = (uuid: string) => Number(uuid.replace(/^demo-ot-/, '')) || 0;
@@ -1083,7 +1084,7 @@ const initialRelations = (): DemoTypeRelation[] =>
           uuid: 'demo-otr-001',
           type_uuid: typeUuid(2),
           related_uuid: typeUuid(6),
-          reason: 'O frete das compras de insumos é lançado junto, como no ERP.',
+          reason: 'O frete das compras de insumos é lançado junto.',
           created_at: '2026-12-21T10:15:00.000Z',
           created_by: RELATION_AUTHOR,
           removed: false,

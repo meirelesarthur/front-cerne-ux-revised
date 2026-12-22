@@ -33,6 +33,7 @@ export const languageGoodsOrigins: ModuleGoodsOrigins = {
     editAria: 'Change the flag of origin {code}',
     restore: 'Restore default',
     restoreAria: 'Restore the default of origin {code}',
+    rowActions: 'Actions for origin {code}',
   },
   dialog: {
     editTitle: 'Change the flag of origin {code}',

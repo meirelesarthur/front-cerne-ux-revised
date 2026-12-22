@@ -55,6 +55,7 @@ import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { toaster } from '@/components/ui/toaster';
+import { TotalsSummary } from '@/components/ui/TotalsSummary';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useCustomFormQueryById } from '@/hooks/useCustomFormQueryById';
@@ -69,7 +70,6 @@ import { todayLocalIso } from '@/utils/localDate';
 import { regex } from '@/utils/regex-id';
 
 import { budgetPaymentMethodOptions } from '@/constants/Budgets/options';
-import { columnsForm } from '@/constants/coluns-form';
 import { FIELD_LIMITS } from '@/constants/fieldLimits.generated';
 import { queryKey } from '@/constants/query-key';
 
@@ -444,7 +444,9 @@ export default function CreateOrUpdateBudget() {
                 é NAO_APLICAVEL como input) → data → cliente. `note`
                 (FLD-06) vive no rodapé (ordem VISUAL, `budgets-frontend-
                 contract.md §5.2`). */}
-            <SimpleGrid columns={columnsForm.default} gap={6}>
+            {/* Refino de 22/12/2026: duas linhas — dados curtos (Código, Responsável, Data) e, embaixo, os campos de
+                nome longo (Cliente e Operação) com metade da largura cada, para o nome não ser cortado. */}
+            <SimpleGrid columns={{ base: 1, md: 3 }} gap={6}>
               <InputReadOnly
                 name="code"
                 label={header.code}
@@ -480,7 +482,9 @@ export default function CreateOrUpdateBudget() {
                   )}
                 />
               </Box>
+            </SimpleGrid>
 
+            <SimpleGrid columns={{ base: 1, md: 2 }} gap={6} mt={6}>
               <Controller
                 name="client"
                 control={control}
@@ -566,7 +570,9 @@ export default function CreateOrUpdateBudget() {
                 {/* Rodapé — subtotal/desconto/total SEMPRE readonly (recalculados no servidor, CV-02/03/04);
                     `freight` é o ÚNICO campo editável. Ajuste de 18/12: Frete com largura própria. Decisão "A": total
                     dos tributos e total com tributos AO LADO do Total, que não os inclui. */}
-                <Flex mt={6} gap={6} align="flex-start" wrap="wrap">
+                {/* Refino de 22/12/2026: Frete (o único editável) à esquerda e o resumo dos totais à direita
+                    (`TotalsSummary`), com o Total em destaque e os tributos num bloco só informativo. */}
+                <Flex mt={6} gap={6} align="flex-start" justify="space-between" wrap="wrap">
                   <Box w={{ base: '100%', sm: '200px' }} data-testid="budget-freight">
                     <Controller
                       name="freight"
@@ -583,12 +589,12 @@ export default function CreateOrUpdateBudget() {
                       )}
                     />
                   </Box>
+                  <BudgetFooterTotals
+                    control={control}
+                    footerText={footerText}
+                    taxesTotal={isEditing ? budgetQuery.data?.taxes_total : undefined}
+                  />
                 </Flex>
-                <BudgetFooterTotals
-                  control={control}
-                  footerText={footerText}
-                  taxesTotal={isEditing ? budgetQuery.data?.taxes_total : undefined}
-                />
               </Tabs.Content>
 
               <Tabs.Content value="payments" pt={4}>
@@ -688,31 +694,35 @@ function BudgetFooterTotals({ control, footerText, taxesTotal }: BudgetFooterTot
   const freightValue = Number(useWatch({ control, name: 'freight' })) || 0;
   const totals = budgetFooterTotals(items, freightValue, taxesTotal);
 
+  // Refino de 22/12/2026: `TotalsSummary` do kit — parcelas, Total em destaque e o bloco informativo dos tributos com
+  // a nota do oficial (visível, como no oficial; sem repetir a mesma frase em dica).
   return (
-    <Box mt={6} data-testid="budget-footer">
-      <SimpleGrid columns={{ base: 1, sm: 3, lg: 6 }} gap={4}>
-        <InputReadOnly label={footerText.subtotal} value={formatCurrencyBRL(totals.subtotal)} />
-        <InputReadOnly label={footerText.discount} value={formatCurrencyBRL(totals.discount)} />
-        <InputReadOnly label={footerText.freight} value={formatCurrencyBRL(totals.freight)} />
-        <InputReadOnly label={footerText.total} value={formatCurrencyBRL(totals.total)} />
-        <InputReadOnly
-          label={footerText.taxesTotal}
-          tooltip={footerText.taxesHint}
-          value={totals.taxes === null ? footerText.taxesOnSave : formatCurrencyBRL(totals.taxes)}
-        />
-        <InputReadOnly
-          label={footerText.totalWithTaxes}
-          tooltip={footerText.taxesHint}
-          value={
-            totals.totalWithTaxes === null
-              ? footerText.taxesOnSave
-              : formatCurrencyBRL(totals.totalWithTaxes)
-          }
-        />
-      </SimpleGrid>
-      <Text fontSize="xs" color="fg.muted" mt={2}>
-        {footerText.taxesHint}
-      </Text>
-    </Box>
+    <TotalsSummary
+      testId="budget-footer"
+      lines={[
+        { key: 'subtotal', label: footerText.subtotal, value: formatCurrencyBRL(totals.subtotal) },
+        { key: 'discount', label: footerText.discount, value: formatCurrencyBRL(totals.discount) },
+        { key: 'freight', label: footerText.freight, value: formatCurrencyBRL(totals.freight) },
+      ]}
+      total={{ key: 'total', label: footerText.total, value: formatCurrencyBRL(totals.total) }}
+      info={{
+        lines: [
+          {
+            key: 'taxes',
+            label: footerText.taxesTotal,
+            value: totals.taxes === null ? footerText.taxesOnSave : formatCurrencyBRL(totals.taxes),
+          },
+          {
+            key: 'total-with-taxes',
+            label: footerText.totalWithTaxes,
+            value:
+              totals.totalWithTaxes === null
+                ? footerText.taxesOnSave
+                : formatCurrencyBRL(totals.totalWithTaxes),
+          },
+        ],
+        note: footerText.taxesHint,
+      }}
+    />
   );
 }

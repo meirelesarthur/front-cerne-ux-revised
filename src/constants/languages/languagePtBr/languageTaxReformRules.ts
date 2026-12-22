@@ -10,7 +10,7 @@
 export const languageTaxReformRules = {
   title: 'CST x Classe Tributária',
   subtitle:
-    'Pares de CST e classe tributária, com vigência, reduções e documentos permitidos (OBFI5090).',
+    'Pares de CST e classe tributária, com vigência, reduções e documentos permitidos.',
   tableName: 'CST x Classe Tributária',
   note: 'Na nota vale a linha Ativa do par com a maior data de início até a data do documento. Linha em Editando ou Inativa não vale.',
   filters: { cst: 'CST', classification: 'Classe' },

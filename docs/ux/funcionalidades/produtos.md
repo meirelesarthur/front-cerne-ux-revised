@@ -23,7 +23,10 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
   - **Grupo de produto › Tributação padrão em abas "Regime normal" e "Simples Nacional"** (como o oficial). No protótipo
     só o ICMS muda por regime: CST e alíquota do ICMS no normal, CSOSN no Simples; origem, unidade tributável e as
     situações de PIS, COFINS e IPI valem para os dois e ficam fora das abas (decisão de UX do pacote P2: no modelo do
-    protótipo esses campos são um só; repetir nas duas abas faria a mesma mudança aparecer duas vezes). O diálogo de
+    protótipo esses campos são um só; repetir nas duas abas faria a mesma mudança aparecer duas vezes). Refino de
+    22/12/2026 (R1): esses campos comuns ficam todos ANTES das abas, em 2 colunas (origem, unidade, PIS, COFINS, IPI);
+    ~~PIS, COFINS e IPI depois das abas, em 3 colunas~~ (substituído em 22/12/2026: pareciam da aba aberta e o texto do
+    CST era cortado). O diálogo de
     gravação ("N produtos seguem este valor") nunca listou PIS/COFINS. A alíquota de IPI do oficial fica pendente (o
     produto do protótipo não tem esse campo).
 
@@ -658,3 +661,4 @@ e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Decisões do dono: embalagens em "campos acima + tabela que acumula" (peça nova `EntryTable` do kit; ~~blocos `RepeaterList`~~), aba Fiscal do detalhe compacta (variante `field` aditiva do `DetailGrid`/`ViewField`; ~~cartões altos~~) e cabeçalho da ficha em uma linha (`RecordHeader`, alterado à parte); ajuste do mesmo dia: sem "Embalagem ativa" na linha de campos (nasce ativa) e situação por interruptor na linha da tabela (etiqueta no detalhe); Alçadas não migradas; passo C ajustado e roteiro P |
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha saem do cabeçalho para o rodapé fixo (`ActionFooter`): leitura Desativar (perigo) · Duplicar · Editar; edição Cancelar · Salvar; no modal, rodapé do diálogo. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |
 | 22/12/2026 | (pacote P2, branch `feat/ajustes-fiscais-1812`) | Ajustes fiscais de 18–21/12/2026: sem alíquota de PIS/COFINS na etapa Fiscal sem a flag (`ProdutoFiscalTab.tsx`); Tributação padrão do Grupo em abas Regime normal e Simples Nacional (`CreateOrUpdateProductGroups.tsx`) |
+| 22/12/2026 | (refino R1, a commitar) | Grupo de produto: situações de PIS, COFINS e IPI (comuns aos dois regimes) antes das abas, em 2 colunas; `SelectCombobox` (kit) com folga à direita para o "x" e a seta, e reticências no texto longo; subtítulo do `FormContainer` com até 2 linhas |

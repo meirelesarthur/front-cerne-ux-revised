@@ -11,9 +11,9 @@
 //   GET    /public/budgets/{hash} · PUT /public/budgets/{hash}   link do cliente (só `taxes_total` por item)
 //   GET    /fiscal-operations/options  lookup das Operações (`direction`, `is_active`, `document`, `search`)
 // O lookup lê as Operações do protótipo fiscal (`fiscalOperationsDemo.ts`: os mesmos nomes da tela de Operações) e o
-// número de cada uma sai do uuid (`demo-op-017` → 17). Duas Operações de saída que o protótipo ainda não tem entram SÓ
-// aqui (ver `EXTRA_OPERATIONS`): a venda de mercadoria (nome do modelo "Venda de mercadoria para revenda") e uma
-// prestação de serviço (Tipo de serviço), para a regra "item de serviço só aceita Operação de serviço".
+// número de cada uma sai do uuid (`demo-op-017` → 17). A venda de mercadoria (`demo-op-901`, modelo "Venda de
+// mercadoria para revenda") e a prestação de serviço (`demo-op-902`, Tipo "Prestação de serviço" com a característica
+// Serviço) são do cadastro de Operações desde o refino de 22/12/2026 (antes existiam só aqui).
 // O cálculo é de DEMONSTRAÇÃO (o real é do motor da API): ano-teste de 2026 (CBS 0,9%, IBS UF 0,1%, IBS município
 // 0%), insumo agropecuário com redução de 60% (CST 200), demais CST 000; pendências do motor como na NF-e.
 // -----------------------------------------------------------------------------
@@ -48,35 +48,15 @@ export function demoOperationCode(uuid: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
-/** Operações de saída que só existem no lookup (o protótipo de Operações ainda não as tem). */
-const EXTRA_OPERATIONS: OperationOption[] = [
-  {
-    uuid: 'demo-op-901',
-    code: 901,
-    name: 'Venda de mercadoria para revenda',
-    direction: 'saida',
-    is_active: true,
-    operation_type: { uuid: 'demo-ot-025', name: 'Venda de mercadoria', is_service: false, is_freight: false },
-  },
-  {
-    uuid: 'demo-op-902',
-    code: 902,
-    name: 'Prestação de serviço de pulverização',
-    direction: 'saida',
-    is_active: true,
-    operation_type: { uuid: 'demo-ot-901', name: 'Prestação de serviço', is_service: true, is_freight: false },
-  },
-];
-
 const norm = (value: unknown) =>
   String(value ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-/** Todas as Operações do lookup (protótipo + as do orçamento), ativas ou não. */
+/** Todas as Operações do lookup (as do protótipo de Operações), ativas ou não. */
 export function demoOperationOptions(): OperationOption[] {
-  const fromPrototype = demoOperations().map((operation): OperationOption => {
+  return demoOperations().map((operation): OperationOption => {
     const type = demoOperationTypeByUuid(operation.operation_type_uuid);
     const characteristics = (type?.characteristics ?? {}) as Partial<Record<'is_service' | 'is_freight', boolean>>;
     return {
@@ -95,7 +75,6 @@ export function demoOperationOptions(): OperationOption[] {
         : null,
     };
   });
-  return [...fromPrototype, ...EXTRA_OPERATIONS];
 }
 
 /** Filtro do lookup, como a API: direção, ativas, documento (CT-e = Tipo de frete) e busca por número ou nome. */

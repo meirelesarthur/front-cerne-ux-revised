@@ -403,8 +403,11 @@ export default function CreateOrUpdateProductGroups() {
                   normal, CSOSN no Simples); origem, unidade e as situações de PIS, COFINS e IPI valem para os dois e
                   ficam fora das abas, para o mesmo campo não aparecer duas vezes. */}
               <Stack gap={4} data-testid="group-taxation">
+                {/* Refino de 22/12/2026: as situações de PIS, COFINS e IPI (comuns aos dois regimes) vêm ANTES das abas
+                    e em 2 colunas — depois das abas pareciam da aba aberta, e em 3 colunas o texto do CST era cortado. */}
                 <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
                   {GROUP_SHARED_FIELDS.map(taxationField)}
+                  {GROUP_TAX_CST_FIELDS.map(taxationField)}
                 </SimpleGrid>
                 <Tabs.Root defaultValue="normal" variant="outline">
                   <Tabs.List>
@@ -422,9 +425,6 @@ export default function CreateOrUpdateProductGroups() {
                     </SimpleGrid>
                   </Tabs.Content>
                 </Tabs.Root>
-                <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
-                  {GROUP_TAX_CST_FIELDS.map(taxationField)}
-                </SimpleGrid>
               </Stack>
             </FormSection>
           </Stack>

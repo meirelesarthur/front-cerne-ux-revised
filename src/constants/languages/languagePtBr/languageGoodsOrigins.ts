@@ -34,6 +34,7 @@ export const languageGoodsOrigins = {
     editAria: 'Alterar a marca da origem {code}',
     restore: 'Restaurar padrão',
     restoreAria: 'Restaurar o padrão da origem {code}',
+    rowActions: 'Ações da origem {code}',
   },
   dialog: {
     editTitle: 'Alterar a marca da origem {code}',

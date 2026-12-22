@@ -6,7 +6,7 @@ import type { ModuleTaxReformRecipients } from '@/@types/language/module-tax-ref
 export const languageTaxReformRecipients: ModuleTaxReformRecipients = {
   title: 'Clasificación del destinatario',
   subtitle:
-    'Clasificaciones usadas en las personas para elegir la regla de la reforma (OBFI5120). La clasificación se elige en cada persona.',
+    'Clasificaciones usadas en las personas para elegir la regla de la reforma. La clasificación se elige en cada persona.',
   tableName: 'Clasificación del destinatario',
   fields: {
     code: 'Id',

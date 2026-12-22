@@ -135,7 +135,9 @@ export default function TiposOperacaoList() {
             )}
           </Box>
         ),
-        meta: { style: { width: 300, maxWidth: 300 } },
+        // 22/12/2026 (refino R1): larguras revistas (somavam ~990px): cabem em 1440px; em 1280px com o submenu aberto
+        // ainda sobra uma rolagem curta (decisão do dono se alguma coluna sai).
+        meta: { style: { width: 210, maxWidth: 210 } },
       }),
       ...(FISCAL_PROTOTYPE
         ? [
@@ -159,14 +161,14 @@ export default function TiposOperacaoList() {
                   </Flex>
                 );
               },
-              meta: { style: { width: 170, maxWidth: 170 } },
+              meta: { style: { width: 140, maxWidth: 140 } },
             }),
           ]
         : []),
       columnHelper.accessor('purchase_use', {
         header: text.list.table.purchaseUse,
         cell: ({ row }) => <Text color={row.original.purchase_use ? undefined : 'fg.muted'}>{purchaseUseText(row.original, options) || '—'}</Text>,
-        meta: { style: { width: 130, maxWidth: 130 } },
+        meta: { style: { width: 120, maxWidth: 120 } },
       }),
       columnHelper.display({
         id: 'characteristics',
@@ -190,7 +192,7 @@ export default function TiposOperacaoList() {
             </Flex>
           );
         },
-        meta: { style: { width: 300, maxWidth: 300 } },
+        meta: { style: { width: 150, maxWidth: 150 } },
       }),
       columnHelper.accessor('operations_count', {
         header: text.list.table.operations,
@@ -202,7 +204,7 @@ export default function TiposOperacaoList() {
         id: 'updated_at',
         header: text.list.table.updated,
         cell: ({ row }) => <LastChange at={row.original.updated_at} by={row.original.updated_by} />,
-        meta: { style: { width: 150, maxWidth: 150 } },
+        meta: { style: { width: 120, maxWidth: 120 } },
       }),
     ],
     [text, options]

@@ -70,8 +70,12 @@ import { getBudget } from '@/services/v2/Budgets/budget-service';
 import type { BudgetData, BudgetItemData, BudgetPaymentData } from '@/@types/v2/Budgets';
 
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
+import { StatusTag } from '@/components/ui/StatusTag';
+import { TotalsSummary } from '@/components/ui/TotalsSummary';
 
+import { formatBudgetQuantity } from './budget-format';
 import { budgetOperationLabel } from './budget-operation';
+import { BudgetItemSubLine, BudgetItemTaxesInline } from './BudgetItemSubLine';
 import { BudgetItemTaxesDetail } from './BudgetItemTaxesDetail';
 
 const BUDGET_LIST_ROUTE = '/operacional/orcamentos';
@@ -248,17 +252,12 @@ export default function BudgetDetalhe() {
       }
     >
       <Box px={{ base: 4, md: 10 }} pb={8}>
+        {/* Refino de 22/12/2026: situação no mesmo `StatusTag` da listagem. */}
         <Skeleton loading={isLoading} width="fit-content">
-          <Flex align="center" gap={2}>
-            <Box
-              boxSize="2.5"
-              borderRadius="full"
-              bg={budget ? `${budgetStatusColor[budget.status]}.500` : 'gray.500'}
-            />
-            <Text fontSize="sm" color="fg.muted">
-              {budget?.status_label ?? text.singularLabel}
-            </Text>
-          </Flex>
+          <StatusTag
+            label={budget?.status_label ?? text.singularLabel}
+            color={budget ? `${budgetStatusColor[budget.status]}.500` : 'gray.500'}
+          />
         </Skeleton>
 
         <Flex direction="column" gap={6} mt={6}>
@@ -489,44 +488,56 @@ export default function BudgetDetalhe() {
             >
               {detailText.sections.totals}
             </Text>
-            <SimpleGrid columns={columnsForm.default} gap={6}>
-              <InfoField
-                label={text.form.fields.footer.subtotal}
-                value={budget ? formatCurrencyBRL(budget.subtotal) : noData}
+            {/* Decisão "A" (19/12/2026): o Total NÃO inclui os tributos. Refino de 22/12/2026: `TotalsSummary` com o
+                Total em destaque e os tributos no bloco informativo, como no formulário. */}
+            <Flex justify="flex-end">
+              <TotalsSummary
+                testId="budget-detail-totals"
+                lines={[
+                  {
+                    key: 'subtotal',
+                    label: text.form.fields.footer.subtotal,
+                    value: budget ? formatCurrencyBRL(budget.subtotal) : noData,
+                  },
+                  {
+                    key: 'discount',
+                    label: text.form.fields.footer.discount,
+                    value: budget ? formatCurrencyBRL(budget.discount) : noData,
+                  },
+                  {
+                    key: 'freight',
+                    label: text.form.fields.footer.freight,
+                    value: budget ? formatCurrencyBRL(budget.freight) : noData,
+                  },
+                ]}
+                total={{
+                  key: 'total',
+                  label: text.form.fields.footer.total,
+                  value: budget ? formatCurrencyBRL(budget.total) : noData,
+                }}
+                info={{
+                  lines: [
+                    {
+                      key: 'taxes',
+                      label: text.form.fields.footer.taxesTotal,
+                      value:
+                        budget?.taxes_total === undefined || budget?.taxes_total === null
+                          ? noData
+                          : formatCurrencyBRL(budget.taxes_total),
+                    },
+                    {
+                      key: 'total-with-taxes',
+                      label: text.form.fields.footer.totalWithTaxes,
+                      value:
+                        budget?.total_with_taxes === undefined || budget?.total_with_taxes === null
+                          ? noData
+                          : formatCurrencyBRL(budget.total_with_taxes),
+                    },
+                  ],
+                  note: text.form.fields.footer.taxesHint,
+                }}
               />
-              <InfoField
-                label={text.form.fields.footer.freight}
-                value={budget ? formatCurrencyBRL(budget.freight) : noData}
-              />
-              <InfoField
-                label={text.form.fields.footer.discount}
-                value={budget ? formatCurrencyBRL(budget.discount) : noData}
-              />
-              <InfoField
-                label={text.form.fields.footer.total}
-                value={budget ? formatCurrencyBRL(budget.total) : noData}
-              />
-              {/* Decisão "A" (19/12/2026): tributos ao lado do Total, que NÃO os inclui. */}
-              <InfoField
-                label={text.form.fields.footer.taxesTotal}
-                value={
-                  budget?.taxes_total === undefined || budget?.taxes_total === null
-                    ? noData
-                    : formatCurrencyBRL(budget.taxes_total)
-                }
-              />
-              <InfoField
-                label={text.form.fields.footer.totalWithTaxes}
-                value={
-                  budget?.total_with_taxes === undefined || budget?.total_with_taxes === null
-                    ? noData
-                    : formatCurrencyBRL(budget.total_with_taxes)
-                }
-              />
-            </SimpleGrid>
-            <Text fontSize="base" color="fg.muted" mt={3}>
-              {text.form.fields.footer.taxesHint}
-            </Text>
+            </Flex>
           </Box>
         </Flex>
       </Box>
@@ -551,6 +562,8 @@ function BudgetDetailItemsTable({ items, noData }: { items: BudgetItemData[]; no
     });
   }
 
+  // Refino de 22/12/2026: mesma tabela do formulário — números na linha do item e Operação/Tributos na linha
+  // complementar (`BudgetItemSubLine`), sem rolagem lateral.
   const columns: SimpleTableColumn[] = [
     { key: 'product', header: itemText.product, minWidth: '220px' },
     { key: 'unit', header: itemText.unit },
@@ -558,8 +571,6 @@ function BudgetDetailItemsTable({ items, noData }: { items: BudgetItemData[]; no
     { key: 'amount', header: itemText.amount, align: 'right' },
     { key: 'discount', header: itemText.discount, align: 'right' },
     { key: 'total', header: itemText.total, align: 'right' },
-    { key: 'operation', header: itemText.operation, minWidth: '200px' },
-    { key: 'taxes', header: itemText.taxes, align: 'right', minWidth: '140px' },
   ];
 
   const rows: SimpleTableRow[] = items.flatMap((row, index): SimpleTableRow[] => {
@@ -568,39 +579,44 @@ function BudgetDetailItemsTable({ items, noData }: { items: BudgetItemData[]; no
     const dataRow: SimpleTableRow = {
       key: row.uuid,
       cells: {
-        product: row.product?.description ?? noData,
-        unit: row.product?.unit ?? noData,
-        quantity: row.quantity,
-        amount: formatCurrencyBRL(row.amount),
-        discount: formatCurrencyBRL(row.discount ?? 0),
-        total: formatCurrencyBRL(row.total),
-        operation: (
-          <Text as="span" fontSize="inherit" data-testid={`${prefix}-operation`}>
-            {row.operation ? budgetOperationLabel(row.operation) : noData}
+        product: (
+          <Text as="span" fontSize="inherit" fontWeight="medium">
+            {row.product?.description ?? noData}
           </Text>
         ),
-        taxes: (
-          <Flex direction="column" align="flex-end" gap={1}>
-            <Text fontSize="inherit" whiteSpace="nowrap" data-testid={`${prefix}-taxes-total`}>
-              {row.taxes ? formatCurrencyBRL(row.taxes.total) : noData}
-            </Text>
-            {row.taxes && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                action="none"
-                iconName={isOpen ? 'chevron-up' : 'chevron-down'}
-                iconPosition="end"
-                title={isOpen ? itemText.hideTaxes : itemText.showTaxes}
-                onClick={() => toggle(row.uuid)}
-                aria-expanded={isOpen}
-                data-testid={`${prefix}-taxes-toggle`}
-              />
-            )}
-          </Flex>
+        unit: row.product?.unit ?? noData,
+        quantity: formatBudgetQuantity(row.quantity),
+        amount: formatCurrencyBRL(row.amount),
+        discount: formatCurrencyBRL(row.discount ?? 0),
+        total: (
+          <Text as="span" fontSize="inherit" fontWeight="semibold">
+            {formatCurrencyBRL(row.total)}
+          </Text>
         ),
       },
+      sub: (
+        <BudgetItemSubLine
+          operationLabel={itemText.operation}
+          operation={
+            <Text as="span" fontSize="base" data-testid={`${prefix}-operation`}>
+              {row.operation ? budgetOperationLabel(row.operation) : noData}
+            </Text>
+          }
+          taxes={
+            <BudgetItemTaxesInline
+              label={itemText.taxes}
+              value={row.taxes ? formatCurrencyBRL(row.taxes.total) : noData}
+              muted={!row.taxes}
+              canToggle={!!row.taxes}
+              open={isOpen}
+              onToggle={() => toggle(row.uuid)}
+              showLabel={itemText.showTaxes}
+              hideLabel={itemText.hideTaxes}
+              testIdPrefix={prefix}
+            />
+          }
+        />
+      ),
     };
     return isOpen
       ? [
@@ -614,5 +630,12 @@ function BudgetDetailItemsTable({ items, noData }: { items: BudgetItemData[]; no
       : [dataRow];
   });
 
-  return <SimpleTable columns={columns} rows={rows} ariaLabel={languageGB.budgets.budget.detail.sections.items} />;
+  return (
+    <SimpleTable
+      columns={columns}
+      rows={rows}
+      ariaLabel={languageGB.budgets.budget.detail.sections.items}
+      density="compact"
+    />
+  );
 }

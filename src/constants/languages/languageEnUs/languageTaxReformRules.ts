@@ -9,7 +9,7 @@ import type { ModuleTaxReformRules } from '@/@types/language/module-tax-reform';
 export const languageTaxReformRules: ModuleTaxReformRules = {
   title: 'CST x Tax class',
   subtitle:
-    'Pairs of CST and tax class, with validity, reductions and allowed documents (OBFI5090).',
+    'Pairs of CST and tax class, with validity, reductions and allowed documents.',
   tableName: 'CST x Tax class',
   note: 'On an invoice, the Active row of the pair with the latest start date up to the document date applies. A row in Editing or Inactive does not apply.',
   filters: { cst: 'CST', classification: 'Class' },

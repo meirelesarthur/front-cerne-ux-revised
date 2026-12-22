@@ -211,7 +211,7 @@ export const languageTaxReform: ModuleTaxReformBase = {
   groups: {
     title: 'Grupo fiscal de producto',
     subtitle:
-      'Grupos que clasifican el producto para la regla de la reforma (OBFI5050). El grupo se elige en cada producto.',
+      'Grupos que clasifican el producto para la regla de la reforma. El grupo se elige en cada producto.',
     tableName: 'Grupo fiscal de producto',
     fields: { code: 'Id', description: 'Descripción' },
     codeHint: 'En blanco, el sistema usa el próximo número.',
@@ -220,7 +220,7 @@ export const languageTaxReform: ModuleTaxReformBase = {
   rates: {
     title: 'Alícuotas y transición',
     subtitle:
-      'Parámetros de CBS e IBS por año, transición tributaria y alícuotas por estado y municipio (OBFI5060).',
+      'Parámetros de CBS e IBS por año, transición tributaria y alícuotas por estado y municipio.',
     sections: {
       general: 'Parámetros generales (CBS/IS/IBS)',
       transitions: 'Transición tributaria',
@@ -259,7 +259,7 @@ export const languageTaxReform: ModuleTaxReformBase = {
   csts: {
     title: 'CST del CBS/IBS',
     subtitle:
-      'Códigos de situación tributaria de CBS e IBS y los indicadores de cada uno (OBFI5070).',
+      'Códigos de situación tributaria de CBS e IBS y los indicadores de cada uno.',
     tableName: 'CST del CBS/IBS',
     fields: {
       code: 'Id',
@@ -277,7 +277,7 @@ export const languageTaxReform: ModuleTaxReformBase = {
   },
   classes: {
     title: 'Clase tributaria',
-    subtitle: 'Clases tributarias de la ley y los CST vinculados a cada una (OBFI5080).',
+    subtitle: 'Clases tributarias de la ley y los CST vinculados a cada una.',
     tableName: 'Clase tributaria',
     fields: {
       code: 'Id',

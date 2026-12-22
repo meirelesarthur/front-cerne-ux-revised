@@ -113,7 +113,7 @@ import {
 import { DEMO_CHANGE_AUTHOR } from './changeLogDemo';
 import { currentDemoTenant, DEMO_DEFAULT_TENANT } from './demoTenant';
 import { DEMO_FISCAL_CATALOGS } from './fiscalCatalogsDemo';
-import { demoOperationTypeLinks } from './fiscalOperationsDemo';
+import { demoOperationTypeByUuid, demoOperationTypeLinks } from './fiscalOperationsDemo';
 import {
   type DemoNfeIssuer,
   demoDefaultNfeIssuerUuid,
@@ -1253,9 +1253,23 @@ function issuerOption(issuer: DemoNfeIssuer): NfeIssuerOption {
 
 // ---- opções ------------------------------------------------------------------------------------------------------
 
+/**
+ * A Operação é de serviço ou de frete (características do Tipo)? Fica fora da NF-e de saída, como o recorte
+ * `document=nfe_out` do oficial (22/12/2026: a prestação de serviço do orçamento, 902, não aparece na NF-e).
+ * @param {string|null|undefined} typeUuid - uuid do Tipo de operação.
+ * @return {boolean} `true` quando o Tipo tem a característica Serviço ou Frete.
+ */
+function isServiceOrFreightType(typeUuid: string | null | undefined): boolean {
+  const characteristics = (demoOperationTypeByUuid(typeUuid ?? '')?.characteristics ?? {}) as Partial<
+    Record<'is_service' | 'is_freight', boolean>
+  >;
+  return !!characteristics.is_service || !!characteristics.is_freight;
+}
+
 function options(): NfeOptions {
   const operations: NfeOperationOption[] = demoNfeOperations()
     .filter((op) => op.is_enabled && op.direction === 'saida' && op.intent_group !== 'devolucoes')
+    .filter((op) => !isServiceOrFreightType(op.operation_type?.uuid))
     .map((op) => ({
       uuid: op.uuid,
       name: op.name,

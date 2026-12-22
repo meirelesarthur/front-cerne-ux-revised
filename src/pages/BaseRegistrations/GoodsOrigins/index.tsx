@@ -21,6 +21,7 @@ import { Box, Flex, Spinner, Stack, Text } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 
+import { Actions } from '@/components/Action';
 import { Button } from '@/components/Button';
 import { ContainerGrid } from '@/components/ContainerGrid';
 import { CustomDialog } from '@/components/CustomDialog';
@@ -244,7 +245,7 @@ export default function GoodsOrigins() {
             </Text>
           ),
           description: (
-            <Text whiteSpace="normal" wordBreak="break-word" maxW="560px" data-testid="cell-description">
+            <Text whiteSpace="normal" wordBreak="break-word" data-testid="cell-description">
               {row.description}
             </Text>
           ),
@@ -264,29 +265,19 @@ export default function GoodsOrigins() {
             </Stack>
           ),
           actions: (
-            <Flex justify="flex-end" gap={2}>
-              <Button
-                title={text.actions.edit}
-                iconName="edit"
-                variant="outline"
-                size="sm"
-                type="button"
-                aria-label={fill(text.actions.editAria, { code: row.code })}
-                onClick={() => setDialog({ mode: 'edit', row })}
-                data-testid={`goods-origin-edit-${row.code}`}
-              />
-              {row.is_override && (
-                <Button
-                  title={text.actions.restore}
-                  iconName="undo"
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  aria-label={fill(text.actions.restoreAria, { code: row.code })}
-                  onClick={() => setDialog({ mode: 'restore', row })}
-                  data-testid={`goods-origin-restore-${row.code}`}
-                />
-              )}
+            // Ações da linha no menu "⋮" do kit (22/12/2026), como nas Tabelas da reforma: com os dois botões soltos a
+            // coluna empurrava a tabela para fora da tela em 1280px e espremia a Descrição.
+            <Flex justify="flex-end" data-testid={`goods-origin-actions-${row.code}`}>
+              <Actions size="sm" tooltipLabel={fill(text.actions.rowActions, { code: row.code })}>
+                <Actions.Item icon={<Icon name="edit" />} onClick={() => setDialog({ mode: 'edit', row })}>
+                  {text.actions.edit}
+                </Actions.Item>
+                {row.is_override && (
+                  <Actions.Item icon={<Icon name="undo" />} onClick={() => setDialog({ mode: 'restore', row })}>
+                    {text.actions.restore}
+                  </Actions.Item>
+                )}
+              </Actions>
             </Flex>
           ),
         },
@@ -296,8 +287,8 @@ export default function GoodsOrigins() {
 
   const columns = [
     { key: 'code', header: text.columns.code },
-    { key: 'description', header: text.columns.description, minWidth: '280px' },
-    { key: 'flag', header: text.columns.flag, minWidth: '200px' },
+    { key: 'description', header: text.columns.description, minWidth: '320px' },
+    { key: 'flag', header: text.columns.flag, minWidth: '160px' },
     ...(canEdit ? [{ key: 'actions', header: text.columns.actions, align: 'right' as const }] : []),
   ];
 

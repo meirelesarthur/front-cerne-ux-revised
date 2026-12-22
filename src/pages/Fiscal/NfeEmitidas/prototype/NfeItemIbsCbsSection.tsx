@@ -34,18 +34,6 @@ export function NfeItemIbsCbsSection({ ibs, itemKey }: { ibs: NfeItemIbsCbs; ite
   const rows = [
     { key: 'cst', field: T.cst, value: ibs.cst ?? empty },
     { key: 'classification', field: T.classification, value: ibs.classification ?? empty },
-    {
-      key: 'level',
-      field: T.level,
-      value: ibs.level === null ? empty : fill(T.levelValue, { level: ibs.level }),
-    },
-    { key: 'source', field: T.source, value: ibsCodeLabel(ibs.source, T.sources as Record<string, string>) ?? empty },
-    {
-      key: 'rule_origin',
-      field: T.ruleOrigin,
-      value: ibsCodeLabel(ibs.rule_origin, T.ruleOrigins as Record<string, string>) ?? empty,
-    },
-    { key: 'rates_year', field: T.ratesYear, value: ibs.rates_year === null ? empty : String(ibs.rates_year) },
     { key: 'base', field: T.base, value: money(ibs.base) },
     { key: 'cbs', field: T.cbs, value: group(ibs.cbs) },
     { key: 'ibs_state', field: T.ibsState, value: group(ibs.ibs_state) },

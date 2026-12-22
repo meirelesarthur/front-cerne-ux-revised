@@ -5,7 +5,7 @@ import type { ModuleTaxReformCredits } from '@/@types/language/module-tax-reform
 
 export const languageTaxReformCredits: ModuleTaxReformCredits = {
   title: 'Presumed credit',
-  subtitle: 'CBS and IBS presumed credit, with validity and settings (OBFI5130).',
+  subtitle: 'CBS and IBS presumed credit, with validity and settings.',
   tableName: 'Presumed credit',
   fields: {
     code: 'Id',

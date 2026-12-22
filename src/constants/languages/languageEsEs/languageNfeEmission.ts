@@ -480,23 +480,23 @@ export const languageNfeEmission: ModuleNfeEmission = {
   // Pendencias do motor de tributacao (taxEngineWarnings.ts; textos do front oficial, 21/12/2026).
   taxWarnings: {
     rule_tie:
-      'Dos reglas de elección de la clase empataron ({rules}): ninguna valió y el cálculo siguió al próximo nivel.',
+      'Dos reglas de elección de la clase empataron ({rules}) y ninguna valió.',
     product_group_missing:
-      'El NCM {ncm} tiene una regla que exige el grupo fiscal de producto y el producto no tiene grupo: la regla no valió y el impuesto sale completo. Elija el grupo en el registro del producto.',
+      'El producto del NCM {ncm} no tiene grupo fiscal. Elija el grupo en el registro del producto.',
     recipient_not_classified:
-      'El cliente no tiene clasificación del destinatario: las reglas que dependen de ella no valieron. Clasifíquelo en el registro de la persona.',
+      'El cliente no tiene clasificación del destinatario. Clasifíquelo en el registro de la persona.',
     recipient_not_classified_supplier:
-      'El proveedor no tiene clasificación del destinatario: las reglas que dependen de ella no valieron. Clasifíquelo en el registro de la persona.',
+      'El proveedor no tiene clasificación del destinatario. Clasifíquelo en el registro de la persona.',
     recipient_classification_missing:
       'Falta la clasificación de destinatario correspondiente a la condición de la empresa',
     rates_year_fallback:
-      'La empresa no tiene la alícuota de {year} en su copia: se usó la del estándar de GB.',
+      'Falta la alícuota de {year} de la empresa: se usó la estándar.',
     rates_missing:
-      'La empresa no tiene la alícuota de {year} en su copia: el IBS y la CBS no se calcularon. Registre la alícuota del año en los parámetros de la reforma.',
+      'Falta la alícuota de {year}: el IBS y la CBS no se calcularon. Regístrela en los parámetros de la reforma.',
     not_calculated:
       'Este cálculo aún no considera: {groups}. Si la factura tiene alguno, infórmelo a mano.',
     regular_default_invalid:
-      'El impuesto está suspendido y ninguna regla definió el par del impuesto regular. El par estándar de IBS/CBS de la empresa no sirve para eso (es de suspensión o no tiene el grupo IBS/CBS), así que el impuesto regular no se calculó. Ajuste el par estándar en los Parámetros IBS/CBS.',
+      'El impuesto regular no se calculó. Ajuste el par estándar en los Parámetros IBS/CBS.',
     issuer_pis_cofins_rate_missing: 'Registre la alícuota estándar de PIS/COFINS en el emisor.',
     notCalculatedGroups: {
       presumed_credit: 'crédito presunto',

@@ -25,6 +25,7 @@ import { Input } from '@/components/Form/Input';
 import { Select } from '@/components/Form/Select';
 import { QueryErrorState } from '@/components/QueryErrorState';
 import { BlockNotice } from '@/components/ui/BlockNotice';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { Icon } from '@/components/ui/Icon';
 import type { IconName } from '@/components/ui/Icon';
 import { ListToolbar } from '@/components/ui/ListToolbar';
@@ -37,7 +38,7 @@ import { TaxReformAdoptDialog, TaxReformDiffDialog, TaxReformStatusDialog } from
 import { isCopyNotReadyError, isForbiddenError } from './taxReformErrors';
 import { isFieldLaw, isFieldUnused, readFieldValue, type TaxReformField, type TaxReformResourceConfig } from './taxReformFields';
 import { formatFieldValue } from './taxReformFormat';
-import { LawMark, OriginBadge, StatusBadge, UnusedNote } from './TaxReformMarks';
+import { LawMark, OriginBadge, StatusBadge } from './TaxReformMarks';
 import { TaxReformRowDialog, type TaxReformRowDialogProps } from './TaxReformRowDialog';
 import { useTaxReformList } from './useTaxReform';
 import { useTaxReformContext } from './useTaxReformContext';
@@ -166,27 +167,37 @@ export function TaxReformListPanel({
   }
 
   const isNumeric = (field: TaxReformField) => field.kind === 'percent' || field.kind === 'integer';
-  const isLongText = (field: TaxReformField) => field.kind === 'textarea' || field.kind === 'text';
+  // Refino de 22/12/2026: código e texto curto (chave ou até 20 caracteres, ex.: o Id da classe "000001") não quebram
+  // linha; antes a coluna estreita partia o código em duas linhas ("0000" / "01").
+  const isLongText = (field: TaxReformField) =>
+    field.kind === 'textarea' || (field.kind === 'text' && !field.key && (field.maxLength ?? Infinity) > 20);
 
   function header(field: TaxReformField): ReactNode {
     const lawField = isFieldLaw(field, law);
     const unusedField = !hideUnusedInHeader && isFieldUnused(field, unused);
     if (!lawField && !unusedField) return field.label;
+    // Refino de 22/12/2026: no cabeçalho da lista, "Ainda não usado pelo Cerne" vira hint ao lado do rótulo (a nota
+    // em texto repetida em quase todas as colunas deixava o cabeçalho com 3 a 4 linhas e alargava a tabela). No
+    // diálogo de alterar a nota continua escrita (`TaxReformRowDialog`).
     return (
       <Stack gap={1} align={isNumeric(field) ? 'flex-end' : 'flex-start'} data-testid={`col-${field.name}`}>
-        <Box as="span">{field.label}</Box>
+        <Flex as="span" align="center" gap={1}>
+          {field.label}
+          {unusedField && <HintIcon label={text.notUsed} />}
+        </Flex>
         {lawField && <LawMark text={text.lawMark} />}
-        {unusedField && <UnusedNote text={text.notUsed} />}
       </Stack>
     );
   }
 
   const columns: SimpleTableColumn[] = [
-    ...fieldColumns.map((field) => ({
+    ...fieldColumns.map((field, index) => ({
       key: field.name,
       header: header(field),
       align: field.align ?? (isNumeric(field) ? ('right' as const) : ('left' as const)),
       minWidth: field.minWidth,
+      // Refino de 22/12/2026: a primeira coluna (o código) fica fixa ao rolar as tabelas largas na horizontal.
+      sticky: index === 0,
     })),
     ...(showStatus ? [{ key: '__status', header: text.columns.status }] : []),
     { key: '__origin', header: text.columns.origin },

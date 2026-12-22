@@ -217,7 +217,7 @@ export const languageTaxReform = {
   groups: {
     title: 'Grupo fiscal de produto',
     subtitle:
-      'Grupos que classificam o produto para a regra da reforma (OBFI5050). O grupo é escolhido em cada produto.',
+      'Grupos que classificam o produto para a regra da reforma. O grupo é escolhido em cada produto.',
     tableName: 'Grupo fiscal de produto',
     fields: { code: 'Id', description: 'Descrição' },
     codeHint: 'Em branco, o sistema usa o próximo número.',
@@ -226,7 +226,7 @@ export const languageTaxReform = {
   rates: {
     title: 'Alíquotas e transição',
     subtitle:
-      'Parâmetros da CBS e do IBS por ano, transição tributária e alíquotas por estado e município (OBFI5060).',
+      'Parâmetros da CBS e do IBS por ano, transição tributária e alíquotas por estado e município.',
     sections: {
       general: 'Parâmetros gerais (CBS/IS/IBS)',
       transitions: 'Transição tributária',
@@ -265,7 +265,7 @@ export const languageTaxReform = {
   csts: {
     title: 'CST do CBS/IBS',
     subtitle:
-      'Códigos de situação tributária da CBS e do IBS e os indicadores de cada um (OBFI5070).',
+      'Códigos de situação tributária da CBS e do IBS e os indicadores de cada um.',
     tableName: 'CST do CBS/IBS',
     fields: {
       code: 'Id',
@@ -283,7 +283,7 @@ export const languageTaxReform = {
   },
   classes: {
     title: 'Classe tributária',
-    subtitle: 'Classes tributárias da lei e os CST ligados a cada uma (OBFI5080).',
+    subtitle: 'Classes tributárias da lei e os CST ligados a cada uma.',
     tableName: 'Classe tributária',
     fields: {
       code: 'Id',

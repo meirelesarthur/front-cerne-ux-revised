@@ -9,7 +9,7 @@ import type { ModuleTaxReformRules } from '@/@types/language/module-tax-reform';
 export const languageTaxReformRules: ModuleTaxReformRules = {
   title: 'CST x Clase tributaria',
   subtitle:
-    'Pares de CST y clase tributaria, con vigencia, reducciones y documentos permitidos (OBFI5090).',
+    'Pares de CST y clase tributaria, con vigencia, reducciones y documentos permitidos.',
   tableName: 'CST x Clase tributaria',
   note: 'En la factura vale la línea Activa del par con la mayor fecha de inicio hasta la fecha del documento. Una línea en Edición o Inactiva no vale.',
   filters: { cst: 'CST', classification: 'Clase' },

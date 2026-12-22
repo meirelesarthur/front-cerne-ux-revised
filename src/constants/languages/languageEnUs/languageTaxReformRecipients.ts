@@ -6,7 +6,7 @@ import type { ModuleTaxReformRecipients } from '@/@types/language/module-tax-ref
 export const languageTaxReformRecipients: ModuleTaxReformRecipients = {
   title: 'Recipient classification',
   subtitle:
-    'Classifications used on people to choose the tax reform rule (OBFI5120). The classification is chosen on each person.',
+    'Classifications used on people to choose the tax reform rule. The classification is chosen on each person.',
   tableName: 'Recipient classification',
   fields: {
     code: 'Id',

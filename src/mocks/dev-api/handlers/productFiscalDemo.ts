@@ -528,6 +528,17 @@ function toRecord(p: DemoProduct): ProductRecordDetail {
   };
 }
 
+/**
+ * Unidade do produto com a sigla em `name`, como a API manda (22/12/2026, refino do orçamento: a coluna Unidade mostra
+ * a sigla — "KG", "HA" — e não a descrição "Quilograma").
+ * @param {string|null|undefined} unit - sigla da unidade de estoque.
+ * @return {object} unidade com `uuid`, `description` e `name`.
+ */
+function measurementOf(unit: string | null | undefined) {
+  const key = unit && DEMO_MEASUREMENTS[unit] ? unit : 'UN';
+  return { ...DEMO_MEASUREMENTS[key], name: key };
+}
+
 /** O produto no formato do cadastro de produção (`GET /products/:uuid`). */
 function toProductData(p: DemoProduct): ProductData {
   const now = p.updated_at ?? '2026-11-01T12:00:00.000Z';
@@ -552,7 +563,7 @@ function toProductData(p: DemoProduct): ProductData {
     is_equipment: false,
     is_enabled: p.data.is_enabled,
     requires_coffee_fields: false,
-    measurement: DEMO_MEASUREMENTS[p.data.stock_unit ?? 'UN'] ?? DEMO_MEASUREMENTS.UN,
+    measurement: measurementOf(p.data.stock_unit),
     measurement_second: null,
     factor_type: null,
     factor: null,
@@ -1320,7 +1331,7 @@ export const productFiscalDemoRoutes: MockRoute[] = [
           code: p.code,
           description: p.data.description,
           requires_coffee_fields: false,
-          measurement: DEMO_MEASUREMENTS[p.data.stock_unit ?? 'UN'] ?? DEMO_MEASUREMENTS.UN,
+          measurement: measurementOf(p.data.stock_unit),
           measurement_second: null,
         }));
       return paginate(rows, params);

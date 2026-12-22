@@ -4,7 +4,7 @@
 // lista (Id, Descrição, vigências), Lei complementar e Configurações. Os textos comuns ficam em `languageTaxReform.common`.
 export const languageTaxReformCredits = {
   title: 'Crédito presumido',
-  subtitle: 'Crédito presumido da CBS e do IBS, com vigência e configurações (OBFI5130).',
+  subtitle: 'Crédito presumido da CBS e do IBS, com vigência e configurações.',
   tableName: 'Crédito presumido',
   fields: {
     code: 'Id',

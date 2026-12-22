@@ -4,7 +4,7 @@ import type { ModuleFiscalKit } from '@/@types/language/module-fiscal-kit';
 
 export const languageFiscalKit: ModuleFiscalKit = {
   valueOrigin: {
-    package: 'Padrão do pacote',
+    package: 'Padrão',
     operation: 'Da Operação',
     product: 'Do produto',
     exception: 'Da exceção',

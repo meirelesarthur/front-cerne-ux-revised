@@ -233,7 +233,7 @@ export const languageNfes: ModuleNfes = {
         installments: {
           sectionTitle: 'Parcelas',
           sectionHint:
-            'As parcelas arredondam isoladamente — a soma pode divergir levemente do total (comportamento do legado, preservado deliberadamente).',
+            'A soma das parcelas pode diferir do total em centavos.',
           qtdInstallments: 'Quantidade de Parcelas',
           firstDueDate: '1º Vencimento',
           intervalDays: 'Intervalo (dias)',

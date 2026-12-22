@@ -7,7 +7,7 @@ import type { ModuleTaxReformChoice } from '@/@types/language/module-tax-reform'
 
 export const languageTaxReformChoice: ModuleTaxReformChoice = {
   title: 'Choice rules',
-  subtitle: 'How the CST x class pair is chosen: by CFOP, tax group, recipient and NCM (OBFI5110).',
+  subtitle: 'How the CST x class pair is chosen: by CFOP, tax group, recipient and NCM.',
   tableName: 'Choice rules',
   openRules: 'Open CST x class',
   picker: {

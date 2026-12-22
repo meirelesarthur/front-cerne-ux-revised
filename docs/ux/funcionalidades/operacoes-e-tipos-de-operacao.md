@@ -16,6 +16,18 @@ fiscais do kit, glossário, catálogos, registro de alterações e usuários por
 
 ## Regras vigentes
 
+- **22/12/2026 — refino de UX e coerência dos dados (pacote R1, para o dono validar):**
+  - **Operações de saída do orçamento no cadastro:** "Venda de mercadoria para revenda" (`demo-op-901`, modelo 37,
+    Tipo 25 "Venda de mercadoria", CFOP 5102/6102) e "Prestação de serviço de pulverização" (`demo-op-902`, modelo 39
+    novo, Tipo 28 novo "Prestação de serviço", saída, característica Serviço, CFOP 5933/6933 "Prestação de serviço
+    tributado pelo ISSQN"). Antes existiam só no lookup do orçamento; agora aparecem em Operações (grupo Vender, sem
+    uso em notas) e o orçamento passa a lê-las do cadastro. Tributação de demonstração do modelo 39 = a de remessa sem
+    ICMS (conferir com o especialista, como o resto do pacote).
+  - **Lista de Tipos:** larguras revistas (Nome 210, Origem 140, Uso da compra 120, Características 150, Última
+    alteração 120): cabe em 1440px; em 1280px com o submenu aberto ainda sobra uma rolagem curta (~120px) — o dono
+    decide se alguma coluna sai (Operações ou Última alteração).
+  - **Aba Relacionados:** larguras mínimas menores; a coluna Ações (botão Excluir) cabe em 1280px.
+  - **Lista de Operações:** o nome da Operação fica fixo ao rolar na horizontal (7 colunas não cabem em 1280px).
 - **22/12/2026 — ajustes fiscais de 18 a 21/12/2026 (documento do Pietro; front oficial como fonte; decisões 22, 2-B,
   "A" e 19 = A do dono, 19 a 21/12/2026).** Valem com `FISCAL_PROTOTYPE` e substituem o que está riscado abaixo:
   - **Tipo de operação sem direção, sem "Produto ou serviço", sem "Tipos de produto aceitos" e sem "Gera financeiro".**
@@ -696,6 +708,12 @@ Simples remessa recebida ficam de fora da Solicitação, Cotação e Ordem); cad
 (aviso de duplicidade), `purchase_use` e `financial_category_uuid` (rateio da Ordem, próxima leva). Sem `direction`,
 vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidade).
 
+**Refino R1 (22/12/2026):** `src/mocks/dev-api/handlers/operationPackageData.ts` (Tipo 28, modelo 39 e Operações 901 e
+902), `fiscalOperationsDemo.ts` (característica Serviço do Tipo 28; motivo de demonstração do relacionado sem "como no
+ERP"), `fiscalCatalogsDemo.ts` (CFOP 5933/6933); `TiposOperacaoList.tsx` (larguras), `prototype/OperationTypeRelated.tsx`
+(larguras mínimas), `prototype/OperacoesIntentList.tsx` (coluna Operação fixa, `sticky` do `SimpleTable`); teste
+`operationFiscalDemo.test.ts` (39 modelos; 901 e 902 sem uso e no grupo Vender).
+
 ## Como validar
 
 - (22/12) **Tipos de operação** (`/cadastros-base/tipos-de-operacao`): colunas Nome, Origem, Uso da compra,
@@ -965,3 +983,4 @@ Registradas em 07/12/2026 (análise do protótipo fiscal), **sem implementar**:
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: ficha da Operação com cabeçalho e abas (Dados, CFOP do cenário, Tributação, Mensagens da nota, Onde é usada, Histórico) e contador de erros; completude "Recomendado" na Operação; a exceção fiscal volta à ordem da tributação e à prévia (PF5-1 e presunção 6 riscadas); seção "Exceções fiscais desta Operação"; aviso "Atualizado pelo Padrão Cerne em …" na lista de Tipos (PT-1 aceita; `standardUpdateDate`); gravação sem "Vale a partir de"; pendências do especialista e itens só registrados (13, 7, 17, 20, 2) |
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha da Operação no rodapé fixo (`ActionFooter`), não no cabeçalho: Excluir (perigo) · Comparar com o modelo · Desativar/Ativar · Editar; edição Cancelar · Salvar; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |
 | 22/12/2026 | (pacote P2, branch `feat/ajustes-fiscais-1812`) | Ajustes fiscais de 18–21/12/2026: Tipo sem direção, produto/serviço, tipos de produto e gera financeiro; 14 características (Frete), uso da compra em todo Tipo com característica imposta e travada; lista com Características; aba Relacionados; histórico "Tipo relacionado incluído/excluído"; Operação com Entrada/Saída obrigatória e editável, Tipo sem filtro e aviso de natureza (campo e salvar); prévia com PIS/COFINS "Do emissor" e pendência; Alçadas com todo Tipo de compra; nota de entrada sem Serviço nem Frete |
+| 22/12/2026 | (refino R1, a commitar) | Operações 901 (venda de mercadoria) e 902 (prestação de serviço, Tipo 28 e modelo 39 novos) no cadastro, para o orçamento ler do cadastro; larguras da lista de Tipos e da aba Relacionados; coluna Operação fixa na lista de Operações |

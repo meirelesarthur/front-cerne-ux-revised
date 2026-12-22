@@ -61,6 +61,10 @@ export const PACKAGE_EXTRA_TYPES: PackageOperationType[] = [
   { uuid: packageTypeUuid(24), name: 'Bonificação, amostra ou brinde enviado', description: 'Saída sem cobrança: bonificação, amostra ou brinde.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['producao_propria', 'insumo', 'uso_consumo'] },
   // Presunção 5 (04/12/2026): quem diz que é revenda é a Operação; a mercadoria é insumo ou uso e consumo.
   { uuid: packageTypeUuid(25), name: 'Venda de mercadoria', description: 'Venda do que foi comprado para revender.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['insumo', 'uso_consumo'] },
+  // 22/12/2026 (refino R1): a prestação de serviço que o orçamento usa (item de serviço) passa a existir no cadastro
+  // de Operações. Número 28 (26 e 27 são tipos criados pela empresa); característica "Serviço" em
+  // `fiscalOperationsDemo.ts` (SEED_CHARACTERISTICS).
+  { uuid: packageTypeUuid(28), name: 'Prestação de serviço', description: 'Serviço que a fazenda presta a terceiros.', direction: 'saida', item_kind: 'servico', purchase_use: null, ...FIN, accepted_product_types: ['servico'] },
 ];
 
 /** Vínculos dos tipos novos (só informativos). */
@@ -91,6 +95,8 @@ export const PACKAGE_EXTRA_TEMPLATES: PackageTemplate[] = [
   { ...template(36, 'Compra de insumos importados', 2), financial_category_uuid: 'demo-fc-001', requires_purchase_order: true },
   template(37, 'Venda de mercadoria para revenda', 25),
   template(38, 'Devolução de máquina comprada', 13),
+  // 22/12/2026 (refino R1): modelo da prestação de serviço do orçamento.
+  template(39, 'Prestação de serviço de pulverização', 28),
 ];
 
 // ---- Conteúdo fiscal dos modelos (ESP-13, regra 3) ------------------------------------------------------------
@@ -207,6 +213,7 @@ export const TEMPLATE_FISCAL: Record<number, TemplateFiscalContent> = {
   36: content('comprar', 'Compra de insumos vindos do exterior.', 'Ex.: defensivo importado direto do fabricante.', cfop('3101', null), BUY, { unsupported: 'import' }),
   37: content('vender', 'Venda de mercadoria comprada para revenda.', 'Ex.: ração vendida na loja da fazenda.', cfop('5102', '6102'), SELL),
   38: content('devolucoes', 'A fazenda devolve uma máquina que comprou.', 'Ex.: implemento entregue com defeito.', cfop('5553', '6553'), GIVE_BACK, { finality: '4' }),
+  39: content('vender', 'Serviço de pulverização prestado a terceiros.', 'Ex.: pulverização na lavoura de um vizinho.', cfop('5933', '6933'), SEND),
 };
 
 // ---- Operações de demonstração com dados fiscais ----------------------------------------------------------------
@@ -261,6 +268,10 @@ export const PACKAGE_EXTRA_OPERATIONS: { n: number; template: number; name?: str
   { n: 18, template: 22, name: 'Venda de soja — Goiás' },
   { n: 19, template: 28 },
   { n: 20, template: 32 },
+  // 22/12/2026 (refino R1): as Operações de saída que o orçamento usa (venda de mercadoria e prestação de serviço),
+  // agora no cadastro de Operações; os uuids `demo-op-901` e `demo-op-902` são os que o orçamento já gravava.
+  { n: 901, template: 37 },
+  { n: 902, template: 39 },
 ];
 
 // ---- Onda F9 (03/12/2026): atividades da fazenda → pacote (assistente de implantação, ESP-14 regra 5) --------------

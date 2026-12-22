@@ -10,6 +10,8 @@
 //     cabeçalho da aba "título + contador" (`RequestTabHeader`). Cada célula é um componente com o seu
 //     `useController`/`useWatch` (a tabela recebe células prontas);
 //   - colunas Produto, Unidade, Quantidade, Valor, Desconto (%), Desconto, Total, Operação e Tributos (o % ANTES do R$);
+//     refino de 22/12: Operação e Tributos vão na LINHA COMPLEMENTAR do item (`BudgetItemSubLine`), embaixo dos números,
+//     para a tabela caber sem rolagem lateral e Produto/Quantidade/Valor/Total ficarem em primeiro plano;
 //   - coluna Operação: sem Operação própria mostra "Do cabeçalho: {Operação}" e pode ser trocada; com o produto
 //     escolhido, o seletor oferece só Operações compatíveis (produto de tipo fiscal `servico` ↔ Tipo de serviço). A
 //     recusa 422 (`items.N.operation_uuid`) aparece na célula;
@@ -23,7 +25,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { Box, Flex, IconButton, Text, useDisclosure } from '@chakra-ui/react';
+import { Box, IconButton, Text, useDisclosure } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type Control,
@@ -64,6 +66,7 @@ import type { BudgetForm, BudgetItemForm } from '@/@types/v2/Budgets';
 
 import { type BudgetOperationOption, operationFitsProduct } from './budget-operation';
 import { computeBudgetItemDiscountFromPercent, computeBudgetItemDiscountPercent } from './budget-item-discount';
+import { BudgetItemSubLine, BudgetItemTaxesInline } from './BudgetItemSubLine';
 import { BudgetItemTaxesDetail } from './BudgetItemTaxesDetail';
 import { BudgetOperationSelect } from './BudgetOperationSelect';
 
@@ -297,6 +300,7 @@ function NumberCell({
       name={field.name}
       aria-label={itemText[name]}
       allowDot
+      textAlign="right"
       decimalPlaces={4}
       min={0}
       value={Number(field.value) || 0}
@@ -328,6 +332,7 @@ function DiscountPercentCell({ control, index, languageGB, disabled }: CellProps
     <PercentInput
       name={field.name}
       aria-label={T.fields.item.discountPercent}
+      textAlign="right"
       value={Number(field.value) || 0}
       onValueChange={(nextValue) => field.onChange(nextValue)}
       onBlur={handleBlur}
@@ -358,6 +363,7 @@ function DiscountCell({ control, index, languageGB, disabled }: CellProps) {
     <MoneyInput
       name={field.name}
       aria-label={T.fields.item.discount}
+      textAlign="right"
       value={field.value ?? 0}
       onValueChange={(nextValue) => field.onChange(nextValue)}
       onBlur={handleBlur}
@@ -414,11 +420,10 @@ function OperationCell({
   const productIsService = knownIsService ?? fiscalTypeQuery.data ?? null;
 
   return (
-    <Box data-testid={`budget-item-${index}-operation`}>
+    <Box data-testid={`budget-item-${index}-operation`} w={{ base: '100%', md: '440px' }}>
       <BudgetOperationSelect
         name={field.name}
         ariaLabel={itemText.operation}
-        tooltip={itemText.operationHint}
         placeholder={
           headerOperation ? `${itemText.operationFromHeader}: ${headerOperation.label}` : itemText.operationFromHeader
         }
@@ -444,28 +449,17 @@ function TaxesCell({
   const itemText = languageGB.budgets.budget.form.fields.item;
   const taxes = useWatch({ control, name: `items.${index}.taxes` }) as BudgetItemForm['taxes'];
   return (
-    <Flex direction="column" align="flex-end" gap={1}>
-      <Text
-        fontSize="inherit"
-        color={taxes ? undefined : 'fg.muted'}
-        whiteSpace="nowrap"
-        data-testid={`budget-item-${index}-taxes-total`}
-      >
-        {taxes ? formatCurrencyBRL(taxes.total) : itemText.taxesOnSave}
-      </Text>
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        action="none"
-        iconName={open ? 'chevron-up' : 'chevron-down'}
-        iconPosition="end"
-        title={open ? itemText.hideTaxes : itemText.showTaxes}
-        onClick={onToggle}
-        aria-expanded={open}
-        data-testid={`budget-item-${index}-taxes-toggle`}
-      />
-    </Flex>
+    <BudgetItemTaxesInline
+      label={itemText.taxes}
+      value={taxes ? formatCurrencyBRL(taxes.total) : itemText.taxesOnSave}
+      muted={!taxes}
+      canToggle={!!taxes}
+      open={open}
+      onToggle={onToggle}
+      showLabel={itemText.showTaxes}
+      hideLabel={itemText.hideTaxes}
+      testIdPrefix={`budget-item-${index}`}
+    />
   );
 }
 
@@ -517,17 +511,17 @@ export function BudgetItemsEditor({
 
   const cell = { control: itemControl, languageGB, disabled };
 
-  // Ordem das colunas (ajuste de 18/12: % antes de R$).
+  // Ordem das colunas (ajuste de 18/12: % antes de R$). Refino de 22/12: Operação e Tributos na linha complementar do
+  // item (`sub`), para os números caberem sem rolagem lateral; Produto fica preso à esquerda se ainda faltar espaço.
   const columns: SimpleTableColumn[] = [
-    { key: 'product', header: itemText.product, minWidth: '260px' },
-    { key: 'unit', header: itemText.unit, minWidth: '64px' },
-    { key: 'quantity', header: itemText.quantity, minWidth: '110px' },
-    { key: 'amount', header: itemText.amount, minWidth: '120px' },
-    { key: 'discount_percent', header: itemText.discountPercent, minWidth: '100px' },
-    { key: 'discount', header: itemText.discount, minWidth: '120px' },
-    { key: 'total', header: itemText.total, align: 'right', minWidth: '110px' },
-    { key: 'operation', header: itemText.operation, minWidth: '240px' },
-    { key: 'taxes', header: itemText.taxes, align: 'right', minWidth: '140px' },
+    { key: 'product', header: itemText.product, minWidth: '196px', sticky: true },
+    { key: 'unit', header: itemText.unit },
+    // Quantidade com 4 casas (como o oficial): "150.000,0000" precisa da largura toda.
+    { key: 'quantity', header: itemText.quantity, align: 'right', minWidth: '142px' },
+    { key: 'amount', header: itemText.amount, align: 'right', minWidth: '100px' },
+    { key: 'discount_percent', header: itemText.discountPercent, align: 'right', minWidth: '82px' },
+    { key: 'discount', header: itemText.discount, align: 'right', minWidth: '134px' },
+    { key: 'total', header: itemText.total, align: 'right', minWidth: '96px' },
     { key: 'actions', header: '', align: 'right' },
   ];
 
@@ -535,6 +529,22 @@ export function BudgetItemsEditor({
     const open = openTaxes.has(field.id);
     const dataRow: SimpleTableRow = {
       key: field.id,
+      sub: (
+        <BudgetItemSubLine
+          operationLabel={itemText.operation}
+          operationHint={itemText.operationHint}
+          operation={<OperationCell {...cell} index={index} headerOperation={headerOperation} />}
+          taxes={
+            <TaxesCell
+              control={itemControl}
+              index={index}
+              languageGB={languageGB}
+              open={open}
+              onToggle={() => toggleTaxes(field.id)}
+            />
+          }
+        />
+      ),
       cells: {
         product: <ProductCell {...cell} index={index} />,
         unit: <UnitCell control={itemControl} index={index} />,
@@ -543,16 +553,6 @@ export function BudgetItemsEditor({
         discount_percent: <DiscountPercentCell {...cell} index={index} />,
         discount: <DiscountCell {...cell} index={index} />,
         total: <TotalCell control={itemControl} index={index} />,
-        operation: <OperationCell {...cell} index={index} headerOperation={headerOperation} />,
-        taxes: (
-          <TaxesCell
-            control={itemControl}
-            index={index}
-            languageGB={languageGB}
-            open={open}
-            onToggle={() => toggleTaxes(field.id)}
-          />
-        ),
         actions: (
           <IconButtonTable
             type="button"
@@ -596,7 +596,7 @@ export function BudgetItemsEditor({
       {fields.length === 0 ? (
         <RequestTabEmpty>{arrayError || text.detail.emptyItems}</RequestTabEmpty>
       ) : (
-        <SimpleTable columns={columns} rows={rows} ariaLabel={itemText.sectionTitle} />
+        <SimpleTable columns={columns} rows={rows} ariaLabel={itemText.sectionTitle} density="compact" />
       )}
     </Box>
   );
