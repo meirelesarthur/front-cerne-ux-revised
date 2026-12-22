@@ -16,39 +16,48 @@ import { SimpleTable } from '@/components/ui/SimpleTable';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
-import { compareWithModel, type OperationTypeField, type OperationTypeModel, type OperationTypeValues, sameRuleAsModel } from '@/utils/operationTypeModels';
+import {
+  characteristicsOf,
+  compareWithModel,
+  type OperationTypeField,
+  type OperationTypeModel,
+  sameRuleAsModel,
+} from '@/utils/operationTypeModels';
 
 import type { ModuleFiscalOperations } from '@/@types/language/module-fiscal-operations';
 
-import { productTypesText, purchaseUseText } from '../OperationTypeFacts';
+import type { OperationTypeCharacteristics, PurchaseUse } from '../operationRules';
+import { purchaseUseText } from '../OperationTypeFacts';
 import { ymdToBr } from './OperationDetailView';
 
-/** O valor do campo no idioma (vazio vira "—"). */
-export function operationTypeFieldValue(field: OperationTypeField, values: OperationTypeValues, options: ModuleFiscalOperations['options']): string {
+type CompareValues = {
+  name: string;
+  description: string | null;
+  purchase_use: PurchaseUse | null;
+  moves_stock: boolean;
+  characteristics?: OperationTypeCharacteristics;
+};
+
+/** O valor do campo no idioma (vazio vira "—"). 18–21/12/2026: uso da compra, estoque e as 14 características. */
+export function operationTypeFieldValue(field: OperationTypeField, values: CompareValues, options: ModuleFiscalOperations['options']): string {
   switch (field) {
     case 'name':
       return values.name;
     case 'description':
       return values.description || '—';
-    case 'direction':
-      return options.direction[values.direction];
-    case 'item_kind':
-      return options.itemKind[values.item_kind];
     case 'purchase_use':
       return purchaseUseText(values, options) || '—';
-    case 'generates_financial':
-      return values.generates_financial ? options.yes : options.no;
     case 'moves_stock':
       return values.moves_stock ? options.yes : options.no;
-    case 'accepted_product_types':
-      return productTypesText(values, options) || '—';
+    default:
+      return characteristicsOf(values)[field] ? options.yes : options.no;
   }
 }
 
 export interface OperationTypeCompareDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  current: OperationTypeValues;
+  current: CompareValues;
   model: OperationTypeModel;
   canUse: boolean;
   onUse: () => void;
@@ -58,7 +67,7 @@ export function OperationTypeCompareDialog({ isOpen, onClose, current, model, ca
   const { languageGB } = useLanguage();
   const fiscal = languageGB.fiscalOperations;
   const C = fiscal.operationType.compare;
-  const labels = fiscal.operationType.historyFields;
+  const labels: Record<string, string> = { ...fiscal.operationType.historyFields, ...fiscal.operationType.detail.characteristicLabels };
   const rows = compareWithModel(current, model);
   const differing = rows.filter((row) => row.differs);
   const ruleDiffers = !sameRuleAsModel(current, model);

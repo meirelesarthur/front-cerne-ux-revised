@@ -124,6 +124,8 @@ export interface OperationFiscalDetail {
   type_links: OperationTypeLinkView[];
   intent_group: IntentGroup;
   direction: OperationDirection | null;
+  /** "Gera financeiro" DA OPERAÇÃO (decisão 2-B, 19/12/2026: o Tipo não tem mais). */
+  generates_financial: boolean;
   finality: string | null;
   cfop: CfopScenario;
   financial_category: FinancialCategoryOption | null;
@@ -150,6 +152,10 @@ export interface OperationFiscalEditable {
   name: string;
   description: string | null;
   is_enabled: boolean;
+  /** 19/12/2026 (decisão 22): Entrada/Saída da Operação, obrigatória e editável. */
+  direction?: OperationDirection;
+  /** 19/12/2026: o Tipo se troca na ficha, sem filtro por direção. */
+  operation_type_uuid?: string;
   finality: string | null;
   cfop: CfopScenario;
   financial_category_uuid: string | null;
@@ -218,6 +224,13 @@ export interface OperationItemPreview {
   message_over_limit: boolean;
   /** O produto não é aceito pelo tipo da Operação (ESP-03, regra 4). */
   product_not_accepted: boolean;
+  /**
+   * Ajustes fiscais de 18–21/12/2026: alíquotas de PIS/COFINS que vêm do emissor ("Do emissor"); `null` no Simples
+   * (a linha do Simples zera PIS/COFINS).
+   */
+  issuer_rates?: { pis_rate: number | null; cofins_rate: number | null } | null;
+  /** Pendências do item, por código (ex.: `issuer_pis_cofins_rate_missing`). */
+  pendencies?: string[];
 }
 
 export interface OperationFiscalOptions {

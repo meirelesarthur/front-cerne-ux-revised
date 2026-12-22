@@ -107,6 +107,7 @@ import { downloadDanfe } from './nfeFiles';
 import { NfeFinancialSection } from './NfeFinancialSection';
 import { NfeItemCard } from './NfeItemCard';
 import { NFE_CATALOG_KINDS, NfeItemFiscalDialog } from './NfeItemFiscalDialog';
+import { intentItemsWithPersisted } from './nfeItemTaxation';
 import { NfeProductPanel } from './NfeProductPanel';
 import { dateBr, fill, money, NfeStatusTag, useNfeAuthor } from './nfeView';
 
@@ -682,14 +683,25 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
     key: group,
     label: languageGB.operationFiscal.intentGroups[group],
   }));
-  const intentItems: IntentSelectItem[] = (options?.operations ?? []).map((o) => ({
-    value: o.uuid,
-    label: o.name,
-    group: o.intent_group,
-    description: o.usage,
-    example: o.example,
-    unavailable: !!o.unsupported,
-  }));
+  // 22/12/2026 (ajustes fiscais de 18 a 21/12, tela 16): a lista só traz Operações de saída ativas, mas a GRAVADA na
+  // nota continua nela mesmo inativa (front oficial: `persistedNatureOptionRef`), com o selo "Inativa".
+  const savedOperation = detail?.resolved.operation ?? null;
+  const persistedOperation =
+    savedOperation && detail?.draft.operation_uuid === savedOperation.uuid
+      ? { uuid: savedOperation.uuid, name: savedOperation.name, intent_group: savedOperation.intent_group }
+      : null;
+  const intentItems: IntentSelectItem[] = intentItemsWithPersisted(
+    (options?.operations ?? []).map((o) => ({
+      value: o.uuid,
+      label: o.name,
+      group: o.intent_group,
+      description: o.usage,
+      example: o.example,
+      unavailable: !!o.unsupported,
+    })),
+    persistedOperation,
+    text.operationInactive
+  );
   const recipientOptions: Option[] = (options?.recipients ?? []).map((r) => ({
     value: r.uuid,
     label: `${r.name} · ${r.document ?? r.country}`,

@@ -68,10 +68,14 @@ const PACKAGE: OperationPackageItem[] = [
   item({ uuid: 'm-36', name: 'Compra de insumos importados', operation_type: { uuid: 'ot-import', name: 'Importação' }, cfop: cfop('3101', null), unsupported: 'import' }),
 ];
 
+// 19/12/2026: a direção e o "gera financeiro" com que a Operação nasce vêm do modelo (são da Operação); o Tipo só tem a
+// natureza (direção normal).
 const TEMPLATES = PACKAGE.map((p) => ({
   uuid: p.uuid,
   name: p.name,
-  operation_type: { uuid: p.operation_type.uuid, name: p.operation_type.name, direction: p.direction, purchase_use: null },
+  direction: p.direction,
+  generates_financial: true,
+  operation_type: { uuid: p.operation_type.uuid, name: p.operation_type.name, nature_direction: p.direction, purchase_use: null, moves_stock: false },
   financial_category_uuid: null,
   requires_purchase_order: false,
 })) as unknown as OperationTemplate[];
@@ -170,7 +174,8 @@ describe('criação pelo seletor por intenção (flag ligada)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() =>
       expect(mocks.create).toHaveBeenCalledWith(
-        expect.objectContaining({ template_uuid: 'm-2', name: 'Compra de sementes da safra', operation_type_uuid: 'ot-compra' })
+        // 19/12/2026: Entrada/Saída obrigatória, sugerida pelo modelo.
+        expect.objectContaining({ template_uuid: 'm-2', name: 'Compra de sementes da safra', operation_type_uuid: 'ot-compra', direction: 'entrada' })
       )
     );
     expect(await screen.findByText('detalhe aberto')).toBeTruthy();

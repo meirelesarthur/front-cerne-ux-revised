@@ -12,6 +12,15 @@
 //   - cada tipo diz os tipos de produto fiscal que aceita e, quando houver, os vínculos (só informativos);
 //   - a Operação é a natureza de operação evoluída (mesma tabela na API, D-15): nasce de um MODELO e avisa
 //     quando já existe operação ativa do mesmo tipo com nome parecido (aviso, não bloqueio).
+//
+// Ajustes fiscais de 18–21/12/2026 (decisões 22 e 2-B do dono, 19/12/2026, como no front oficial):
+//   - o TIPO de operação não tem mais direção, "Produto ou serviço", "Tipos de produto aceitos" nem "Gera
+//     financeiro"; ganhou as 14 características do ERP (13 do OPER0160 + "Frete") e a natureza (`nature_direction`,
+//     só para o aviso da Operação). Modelo do Tipo: `OperationTypeRule`;
+//   - a direção (Entrada/Saída) e o "Gera financeiro" são da OPERAÇÃO. O que Compras, notas e alçadas leem de uma
+//     Operação (o Tipo resolvido com a direção e o financeiro dela) é `OperationRule`. "Produto ou serviço" e
+//     "Tipos de produto aceitos" ficam em `OperationRule` só por compatibilidade com Compras (o protótipo de Compras
+//     ainda filtra produto por eles; saem quando Compras seguir o oficial).
 // -----------------------------------------------------------------------------
 
 export type OperationDirection = 'entrada' | 'saida';
@@ -48,12 +57,18 @@ export type OperationEffectKey = keyof OperationTypeEffects;
 /** Ordem fixa em que os efeitos aparecem (lista, ficha e resumo da Operação). */
 export const OPERATION_EFFECT_KEYS: OperationEffectKey[] = ['generates_financial', 'moves_stock'];
 
-export interface OperationTypeRule extends OperationTypeEffects {
+/**
+ * Regra RESOLVIDA de uma OPERAÇÃO (o Tipo com a direção e o "Gera financeiro" da própria Operação; 19/12/2026). É o
+ * que Compras, notas, alçadas e o quadro "O que esta Operação faz" leem.
+ */
+export interface OperationRule extends OperationTypeEffects {
+  /** Entrada/Saída DA OPERAÇÃO (decisão 22, 19/12/2026: o Tipo não tem direção). */
   direction: OperationDirection;
+  /** Compatibilidade com Compras: sai das características Serviço e Frete do Tipo (`itemKindOfCharacteristics`). */
   item_kind: OperationItemKind;
-  /** "Uso da compra"; `null` nos tipos que não são de compra (saída, devolução, transferência, remessa). */
+  /** "Uso da compra" do Tipo; `null` = não é compra. */
   purchase_use: PurchaseUse | null;
-  /** Tipos de produto fiscal aceitos (ESP-03, regra 4). */
+  /** Compatibilidade com Compras (ESP-03, regra 4): tipos de produto fiscal que a Operação aceita. */
   accepted_product_types: FiscalProductType[];
   /**
    * Estoque com terceiro (decisão do dono, 04/12/2026, presunção 3, seguindo o ERP): a remessa (armazém geral,
@@ -63,6 +78,65 @@ export interface OperationTypeRule extends OperationTypeEffects {
   stock_with_third_party?: boolean;
 }
 
+// ---- Tipo de operação (ajustes fiscais 18–21/12/2026, como o front oficial) ---------------------------------------
+
+/** As 14 características do Tipo (13 do ERP, tela OPER0160, + "Frete"), na ordem da tela do ERP. */
+export type OperationTypeCharacteristicKey =
+  | 'is_kit'
+  | 'is_consumption'
+  | 'is_goods_transfer'
+  | 'is_fixed_asset_transfer'
+  | 'is_service'
+  | 'is_bonus'
+  | 'is_return'
+  | 'is_fixed_asset'
+  | 'creates_fixed_asset'
+  | 'is_simple_shipment'
+  | 'is_future_delivery'
+  | 'is_third_party_owned'
+  | 'is_held_by_third_party'
+  | 'is_freight';
+
+export type OperationTypeCharacteristics = Record<OperationTypeCharacteristicKey, boolean>;
+
+/**
+ * O Tipo de operação (decisões 22 e 2-B do dono, 19/12/2026): sem direção, sem "Produto ou serviço", sem "Tipos de
+ * produto aceitos" e sem "Gera financeiro". "Uso da compra" vale para todo Tipo; `moves_stock` é só o estoque
+ * SUGERIDO às Operações novas (quem manda no estoque é a Operação).
+ */
+export interface OperationTypeRule {
+  /** "Uso da compra"; `null` = não é compra. */
+  purchase_use: PurchaseUse | null;
+  /** Estoque sugerido às Operações novas (só o tipo criado do zero edita). */
+  moves_stock: boolean;
+  /** Estoque com terceiro (armazém geral, parceria rural; presunção 3, 04/12/2026). Vem do modelo. */
+  stock_with_third_party?: boolean;
+  /** As 14 características (ausente = tudo Não). */
+  characteristics?: OperationTypeCharacteristics;
+  /** Decisão "A" (19/12/2026): direção NORMAL do Tipo, só para o aviso da Operação. `null` = sem natureza. */
+  nature_direction?: OperationDirection | null;
+}
+
+/** "Produto ou serviço" de compatibilidade (Compras): Serviço ou Frete marcados = serviço; senão, produto. */
+export function itemKindOfCharacteristics(
+  characteristics: Partial<OperationTypeCharacteristics> | null | undefined
+): OperationItemKind {
+  return characteristics?.is_service || characteristics?.is_freight ? 'servico' : 'produto';
+}
+
+/** Tipo de COMPRA (todo Tipo com "Uso da compra"; 19/12/2026, sem depender de direção). As Alçadas listam estes. */
+export function isPurchaseOperationType(type: Pick<OperationRule,'purchase_use'>): boolean {
+  return type.purchase_use !== null && type.purchase_use !== undefined;
+}
+
+/** Decisão "A" (19/12/2026): a direção da Operação contraria a natureza do Tipo? Só aviso (nunca bloqueia). */
+export function directionAgainstNature(
+  nature: OperationDirection | null | undefined,
+  direction: OperationDirection | null | undefined
+): boolean {
+  return !!nature && !!direction && nature !== direction;
+}
+
 /** Efeitos ligados, na ordem fixa. */
 export function activeEffects(effects: OperationTypeEffects): OperationEffectKey[] {
   return OPERATION_EFFECT_KEYS.filter((key) => effects[key]);
@@ -70,7 +144,7 @@ export function activeEffects(effects: OperationTypeEffects): OperationEffectKey
 
 /** O tipo movimenta o estoque com terceiro (remessa ou retorno; não baixa o patrimônio)? */
 export function movesStockWithThirdParty(
-  rule: Pick<OperationTypeRule, 'moves_stock' | 'stock_with_third_party'>
+  rule: Pick<OperationRule,'moves_stock' | 'stock_with_third_party'>
 ): boolean {
   return rule.moves_stock && !!rule.stock_with_third_party;
 }
@@ -82,10 +156,11 @@ export const EFFECT_LABEL_KEY: Record<OperationEffectKey, 'generatesFinancial' |
 };
 
 /**
- * Tipo de ENTRADA de compra: entrada com "Uso da compra". É o que a Solicitação, a Cotação e a Ordem de
- * compra aceitam, o que pede alçada (com financeiro) e o único que mostra "Exige ordem de compra na entrada".
+ * Operação de ENTRADA de compra: entrada com "Uso da compra" no Tipo. É o que a Solicitação, a Cotação e a Ordem de
+ * compra aceitam e o único que mostra "Exige ordem de compra na entrada" (19/12/2026: a direção é da Operação; as
+ * Alçadas listam o Tipo por `isPurchaseOperationType`).
  */
-export function isPurchaseType(rule: Pick<OperationTypeRule, 'direction' | 'purchase_use'>): boolean {
+export function isPurchaseType(rule: Pick<OperationRule,'direction' | 'purchase_use'>): boolean {
   return rule.direction === 'entrada' && rule.purchase_use !== null && rule.purchase_use !== undefined;
 }
 
@@ -94,7 +169,7 @@ export function isPurchaseType(rule: Pick<OperationTypeRule, 'direction' | 'purc
  * categoria pré-preenche o rateio da ordem; a classificação Custeio/Investimento vem dela, D-21).
  */
 export function acceptsDefaultCategory(
-  rule: Pick<OperationTypeRule, 'direction' | 'purchase_use' | 'generates_financial'>
+  rule: Pick<OperationRule,'direction' | 'purchase_use' | 'generates_financial'>
 ): boolean {
   return isPurchaseType(rule) && rule.generates_financial;
 }
@@ -107,7 +182,7 @@ export function acceptsDefaultCategory(
  * por compra tem exatamente um tipo (ESP-03, regra 3).
  */
 export function acceptsProductType(
-  rule: Pick<OperationTypeRule, 'accepted_product_types'>,
+  rule: Pick<OperationRule,'accepted_product_types'>,
   productType: FiscalProductType | null | undefined
 ): boolean {
   return !!productType && (rule.accepted_product_types ?? []).includes(productType);
@@ -125,7 +200,7 @@ export interface ProductForOperation {
  */
 export function productsForOperationType<T extends ProductForOperation>(
   products: T[],
-  rule: Pick<OperationTypeRule, 'accepted_product_types'> | null | undefined
+  rule: Pick<OperationRule,'accepted_product_types'> | null | undefined
 ): { accepted: T[]; hidden: T[] } {
   const accepted: T[] = [];
   const hidden: T[] = [];

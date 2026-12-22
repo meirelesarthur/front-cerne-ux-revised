@@ -2785,4 +2785,18 @@ export const queryKey = {
   me: {
     profile: 'me-profile',
   },
+  // ============================================
+  // Ajustes fiscais 18-21/12/2026 (porte do front oficial): Origem da mercadoria e Tabelas da reforma
+  // (OBFI5050 a OBFI5130). Toda gravação das tabelas invalida `list`, `summary` e `diff`.
+  // ============================================
+  goodsOrigins: {
+    list: 'goods-origins-list',
+  },
+  taxReform: {
+    list: 'tax-reform-list',
+    summary: 'tax-reform-summary',
+    history: 'tax-reform-history',
+    diff: 'tax-reform-diff',
+    options: 'tax-reform-options',
+  },
 } as const;

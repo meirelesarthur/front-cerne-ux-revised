@@ -225,7 +225,7 @@ export const languageIncomes: ModuleIncomes = {
       installmentsTab: {
         sectionTitle: 'Installments',
         sectionHint:
-          'Installments round independently — the sum may slightly diverge from the total (legacy behavior, deliberately preserved).',
+          'The sum of the installments may differ from the total by a few cents.',
         hasDownPayment: 'Has down payment',
         downPaymentDate: 'Down Payment Date',
         downPaymentValue: 'Down Payment Value',

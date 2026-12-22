@@ -1,6 +1,6 @@
 # Emissores NFe
 
-Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peça C-09 do kit (portável)
+Atualizado em 22/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peça C-09 do kit (portável)
 
 Relacionados: [produtos.md](produtos.md) (onda F4, mesma entrega), [kit-fiscal.md](kit-fiscal.md) (C-05, C-09, C-03,
 C-15, C-16, C-04), [nfe-emissao.md](nfe-emissao.md) (onda F6: nota de teste, inutilização de numeração),
@@ -11,6 +11,15 @@ na F6), [implantacao-fiscal.md](implantacao-fiscal.md) (onda F9: assistente de i
 > geral 9, premissas D-04, D-18, CF-08 e Q-12. O texto deles não é repetido aqui.
 
 ## Regras vigentes
+
+**22/12/2026 — ajustes fiscais de 18 a 21/12/2026 (decisão do dono de 21/12, como o ERP e o front oficial):** com
+"Vai emitir nota?" = Sim, os Dados gerais ganham **"Alíquota padrão de PIS (%)"** e **"Alíquota padrão de COFINS (%)"**,
+lado a lado, logo depois do regime e da situação (o par fica junto na mesma linha). A ajuda do oficial ("Usada no
+cálculo de PIS/COFINS das notas. CST que não tributa, 'Calcula PIS/COFINS = Não' e linha do Simples zeram.") aparece
+**uma vez só, no primeiro campo do par** (decisão de UX do pacote P2: no oficial ela se repete nos dois). Vazio = não
+informada; com "Não" os campos saem e não se gravam. A leitura mostra "1,65%" ou "—"; as alterações entram no
+Histórico. Quem usa: a prévia de tributação da Operação ("Do emissor" e a pendência; ver
+[operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md)).
 
 **Protótipo, onda F4 (03/12/2026; ESP-12).** Sem a flag, lista, cadastro, certificado e Parametrizações continuam os de
 produção.
@@ -103,6 +112,12 @@ item 12):**
 
 ## O que mudou
 
+**22/12/2026 (pacote P2):** `pages/Fiscal/prototype/issuerService.ts` (`perc_pis_padrao`, `perc_cofins_padrao`, os
+nomes do contrato oficial), `Emissores/prototype/IssuerEditFields.tsx` (dois `PercentInput` do kit numa linha, ajuda
+única), `Emissores/prototype/EmissorDetail.tsx` (leitura e rascunho), textos em `languageFiscalIssuers.ts` (3 idiomas e
+tipo), simulador `issuersDemo.ts` (Santa Rita 1,65% e 7,60%; Boa Vista Grãos 0,65% e 3,00%; Pedro, que não emite, sem
+alíquota; histórico legível).
+
 **Onde fica:** Cadastros Base › Fiscais › Emissores NFe — rotas `/cadastros-base/emissores` (lista) e
 `/cadastros-base/emissores/:issuerUuid` (detalhe; `?editar=1` abre em edição, `?secao=icms-desonerado` rola até a
 seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações do sistema (`/cadastros-base/parametrizacoes`).
@@ -156,8 +171,15 @@ seção); `/novo` sem mudança. Cadastros Base › Gerais › Parametrizações 
   com a prop `part` (uma aba por vez; sem ela, tudo); `EmissoresList.tsx` com `GuidedEmptyState`; textos
   `detail.tabs.numbering`, `registrations` e `defaults`, `list.emptyAction` e `list.emptyNoPermission` (3 idiomas +
   tipo). `?secao=icms-desonerado` abre a aba Padrões.
+- **Refino R3 (22/12/2026, não portar a tela; peças portáveis):** `EmissoresList.tsx` com `density="compact"`,
+  Emissor 220px `fixed-start`, Regime em até 2 linhas (110px) e ações `fixed-end` (48px). Em 1280px com o menu
+  secundário aberto ainda rola (~130px), com Emissor e "⋮" à vista.
 
 ## Como validar
+
+(22/12) Emissores NFe › "Fazenda Santa Rita": em Dados gerais, "Alíquota padrão de PIS (%)" 1,65% e "COFINS" 7,60%, com a
+ajuda só no PIS; Editar e trocar "Vai emitir nota?" para Não esconde o par. Limpar as duas e salvar faz a prévia da
+Operação mostrar a pendência "Cadastre a alíquota padrão de PIS/COFINS no emissor.".
 
 `yarn dev` com `VITE_DEV_MOCKS=true`; login `responsavel.fiscal@cerne-demo.test` (qualquer senha).
 
@@ -236,3 +258,5 @@ certificado e série padrão ativa.
 | 04/12/2026 | (commit da DFe sem CT-e e com emissor) | Simulador: terceiro emissor, Pedro Ferreira Lima (segundo produtor da Santa Rita, só recebe documentos), para o filtro por emissor da DFe Recebidas (ver `documentos-recebidos.md`); passo 1 com os três emissores |
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: ficha com cabeçalho e abas (Dados, Ambiente e numeração, Inscrições e fazendas, Padrões, Histórico) com contador de erros e completude; lista vazia guiada; gravação sem "Vale a partir de" e com a frase padrão do impacto; fazenda no passo do emissor do assistente; premissa PF4-21; pendências do especialista |
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha do Emissor no rodapé fixo (`ActionFooter`), não no cabeçalho: Editar; edição Cancelar · Salvar; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |
+| 22/12/2026 | (pacote P2, branch `feat/ajustes-fiscais-1812`) | Ajustes fiscais de 18–21/12/2026: alíquotas padrão de PIS e de COFINS no emissor (com "Vai emitir nota?" = Sim), juntas e com ajuda única; leitura, histórico e simulador |
+| 22/12/2026 | (refino R3, a commitar) | Lista (`prototype/EmissoresList.tsx`): `Table` compacto, Emissor com 220px e preso à esquerda (`fixed-start`), Regime quebrando em duas linhas, "⋮" preso à direita (`fixed-end`). Em 1280px com o menu secundário aberto a lista ainda rola (8 colunas, ~860px), mas o nome e o menu da linha ficam à vista; nenhuma coluna saiu. Peças em [kit-fiscal.md](kit-fiscal.md) |

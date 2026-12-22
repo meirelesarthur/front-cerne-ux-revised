@@ -225,7 +225,21 @@ interface TableProps {
   onCreate?: () => void;
   /** Obrigatório (por convenção) se `canCreate=true`. */
   createLabel?: string;
+  /**
+   * ADITIVO (22/12/2026, listas fiscais em 1280px com o menu secundário aberto) — `compact`: 12px nas laterais das
+   * células (como o padrão da `SimpleTable`, em vez de 16px) e o rótulo do cabeçalho QUEBRA em até duas linhas em vez
+   * de cortar com "…", para colunas de número e data ficarem estreitas sem perder o nome. Sem a prop nada muda.
+   */
+  density?: 'default' | 'compact';
 }
+
+// Coluna `meta.gridOrder === 'fixed-start'` (aditivo de 22/12/2026): presa à esquerda ao rolar na horizontal, com um
+// divisor à direita — a informação principal da linha (ex.: o nome) não some. Mesmo princípio da `fixed-end`.
+const FIXED_START_STYLE = {
+  position: 'sticky',
+  left: 0,
+  boxShadow: 'inset -1px 0 0 var(--chakra-colors-border-grid)',
+} as const;
 
 export function Table({
   header,
@@ -249,7 +263,10 @@ export function Table({
   canCreate,
   onCreate,
   createLabel,
+  density = 'default',
 }: TableProps) {
+  const compact = density === 'compact';
+  const cellPaddingX = compact ? '3' : '4';
   const { table, pagination, onSelectPage, hasFooter } = useTable();
   const { languageGB } = useLanguage();
   const [isMobile, isMobileSx] = useMediaQuery(['(max-width: 680px)', '(max-width: 360px)']);
@@ -427,11 +444,12 @@ export function Table({
               letterSpacing: '0.06em',
               fontSize: '12px',
               overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
+              textOverflow: compact ? 'clip' : 'ellipsis',
+              whiteSpace: compact ? 'normal' : 'nowrap',
+              overflowWrap: 'normal',
               paddingY: '2',
-              paddingLeft: '4',
-              paddingRight: '4',
+              paddingLeft: cellPaddingX,
+              paddingRight: cellPaddingX,
             },
             '& td': {
               position: 'relative',
@@ -444,8 +462,8 @@ export function Table({
               whiteSpace: 'nowrap',
               fontSize: '14px',
               color: 'textGridColor',
-              paddingLeft: '4',
-              paddingRight: '4',
+              paddingLeft: cellPaddingX,
+              paddingRight: cellPaddingX,
             },
             '& tbody': {
               border: 'none',
@@ -474,6 +492,9 @@ export function Table({
                       ...(header.column.columnDef.meta?.style || {}),
                       ...(header.column.columnDef.meta?.gridOrder === 'fixed-end'
                         ? { position: 'sticky', right: 0, zIndex: 2 }
+                        : {}),
+                      ...(header.column.columnDef.meta?.gridOrder === 'fixed-start'
+                        ? { ...FIXED_START_STYLE, zIndex: 2 }
                         : {}),
                     }}
                     paddingTop={
@@ -566,6 +587,9 @@ export function Table({
                             ...(cell.column.columnDef.meta?.style || {}),
                             ...(cell.column.columnDef.meta?.gridOrder === 'fixed-end'
                               ? { position: 'sticky', right: 0, zIndex: 1 }
+                              : {}),
+                            ...(cell.column.columnDef.meta?.gridOrder === 'fixed-start'
+                              ? { ...FIXED_START_STYLE, zIndex: 1 }
                               : {}),
                           }}
                         >

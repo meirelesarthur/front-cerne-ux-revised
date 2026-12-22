@@ -423,6 +423,62 @@ export interface ModuleNfeEmission {
     messages: string;
     generatedAt: string;
   };
+  /** Pendencias do motor de tributacao (taxEngineWarnings.ts). `{rules}`, `{ncm}`, `{year}`, `{groups}` sao trocados. */
+  taxWarnings: {
+    rule_tie: string;
+    product_group_missing: string;
+    recipient_not_classified: string;
+    recipient_not_classified_supplier: string;
+    recipient_classification_missing: string;
+    rates_year_fallback: string;
+    rates_missing: string;
+    not_calculated: string;
+    regular_default_invalid: string;
+    issuer_pis_cofins_rate_missing: string;
+    notCalculatedGroups: {
+      presumed_credit: string;
+      monophasic: string;
+      linked_return: string;
+    };
+    groupsJoiner: string;
+    rulesJoiner: string;
+  };
+  /** Bloco IBS/CBS e pendencias do item da NF-e (ajustes fiscais de 18 a 21/12/2026). */
+  ibsCbs: {
+    title: string;
+    notMandatoryBadge: string;
+    accountantHint: string;
+    cst: string;
+    classification: string;
+    level: string;
+    /** "Nivel {level}". */
+    levelValue: string;
+    source: string;
+    ruleOrigin: string;
+    ratesYear: string;
+    base: string;
+    cbs: string;
+    ibsState: string;
+    ibsMunicipal: string;
+    notApplicable: string;
+    missingParameter: string;
+    pendencies: string;
+    pisRate: string;
+    cofinsRate: string;
+    sources: {
+      cascade: string;
+      product_reform: string;
+      operation_rule: string;
+      cfop_rule: string;
+      tenant_default: string;
+      operation_default: string;
+      issuer_condition: string;
+      ncm_without_condition: string;
+    };
+    ruleOrigins: { company: string; default: string; gb: string };
+  };
+  /** Selo da Operacao gravada na nota que hoje esta inativa. */
+  operationInactive: string;
   errors: {
     notFound: string;
     fixBefore: string;

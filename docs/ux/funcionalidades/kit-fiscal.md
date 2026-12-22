@@ -1,6 +1,6 @@
 # Kit fiscal, catálogos, registro de alterações, glossário e usuários por perfil (onda F1)
 
-Atualizado em 07/12/2026 · Status: feito (peças do kit, portáveis) + protótipo (não portar: flag, mocks, serviços e
+Atualizado em 22/12/2026 · Status: feito (peças do kit, portáveis) + protótipo (não portar: flag, mocks, serviços e
 usuários de demonstração)
 
 Relacionados: [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (fila F1 a F10; esta é a F1; a F2 acrescentou a
@@ -65,7 +65,10 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   própria (aceite 2): quem precisar, usa estas.
 - **C-01 `ValueOrigin`:** nos valores fiscais, só as etiquetas "Padrão do pacote", "Da Operação", "Do grupo" (oficial
   desde 07/12/2026), "Do produto", "Da
-  exceção", "Do documento" e "Alterado por você" (no rateio, também as da F2, abaixo); com UF quando o valor vem de regra por UF; quem e quando na dica (regra 5).
+  exceção", "Do documento" e "Alterado por você" (no rateio, também as da F2, abaixo) e, desde 22/12/2026 (ajustes
+  fiscais de 18 a 21/12, front oficial), "Do emissor" (alíquota de PIS/COFINS) e "Da Operação de devolução" (CST na
+  NF-e de devolução; ver [nfe-emissao.md](nfe-emissao.md)); com UF quando o valor vem de regra por UF; quem e quando na dica (regra 5).
+  Peça nova de 22/12/2026: `PendencyList` (pendências de um cálculo, só aviso; frases longas quebram a linha).
   Desde a F5, aceita o nome do registro que deu o valor (`name`; ex.: a exceção na etiqueta "Da exceção"), na dica,
   antes de quem e quando; a etiqueta continua curta. Desde 04/12/2026 há também "Do grupo" (o tipo de produto fiscal
   que o produto segue do Grupo de produto, com o nome do grupo; premissa PG-1 em [produtos.md](produtos.md)). ~~A peça
@@ -242,6 +245,23 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   "Vincular nota fiscal" e "Conferência física" virou hint. A frase de "Dados fiscais" já tinha saído do código e dos 3
   idiomas; o doc de Operações foi corrigido (regra riscada).
 
+**Listas em 1280px com o menu secundário aberto (refino R3, 22/12/2026; portável)**
+
+- Causa: a casca (barra principal 240px + vão, menu secundário 224px, moldura e margens do cartão) ocupa ~552px de 1280;
+  sobram ~726px para a tabela. As listas fiscais tinham larguras pensadas para 1440px. A casca não mudou (recolher a
+  barra principal sozinha mudaria todas as telas; ficou como decisão do dono).
+- `Table` (listagens) ganhou `density="compact"` (opcional): 12px nas laterais das células, como a `SimpleTable`, e o
+  rótulo do cabeçalho quebra em até duas linhas em vez de cortar com "…". Sem a prop, nada muda nas outras listas.
+- `Table`: coluna com `meta.gridOrder: 'fixed-start'` fica presa à esquerda ao rolar (com divisor), como a
+  `fixed-end` já prendia as ações à direita. Nenhuma tela usava `fixed-start` antes (só ordenava a personalização).
+- `SimpleTable`: coluna com `stickyEnd` fica presa à direita (use na das ações da linha).
+- Quando a rolagem é inevitável (colunas do ERP), a informação principal fica à esquerda e as ações à direita, sempre
+  à vista. Nenhuma coluna saiu e nenhum nome mudou.
+- `Select` sem Portal (dentro de diálogo, `disablePortal`): a lista abre com posição `fixed`, por cima do diálogo,
+  com a altura toda (antes a rolagem do corpo do diálogo recortava a lista em ~4 opções).
+- Menu secundário: item com nome maior que a linha de 36px continua em uma linha com "…" e mostra o nome completo em
+  tooltip à direita (só quando corta). Ver [menu-por-processo.md](menu-por-processo.md).
+
 ### Premissas revisáveis (decisões abertas assumidas na F1)
 
 | Código | Premissa | Onde mexe se mudar |
@@ -376,6 +396,12 @@ do cabeçalho e texto do contador).
 Ordem avulsa e Cotação direta (busca pelo tipo de produto), Fluxo de compra, Faixas, Alçadas e Aprovadores (glossário),
 diálogos "Vincular nota fiscal" e "Conferência física" (hint).
 
+**Refino R3 (22/12/2026), peças centrais:** `src/components/Table.tsx` (`density`, `fixed-start`),
+`src/components/ui/SimpleTable.tsx` (`stickyEnd`), `src/components/Form/Select.tsx` (posição `fixed` sem Portal),
+`src/components/Layout/SecondaryNav.tsx` (`NavLabel`: tooltip do nome cortado). Usos: Tipos de operação, Operações,
+Emissores, Orçamento (lista e itens) e as Tabelas da reforma (detalhe em cada doc). Conferido sem regressão em
+Solicitações e Produtos (sem a prop nova, iguais).
+
 ## Como validar
 
 1. `yarn dev` com `VITE_DEV_MOCKS=true` (as duas flags ligam juntas). Cadastros Base › Fiscais › Tipos de operação:
@@ -492,3 +518,6 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); PF6-11 (rótulos que s
 | 04/12/2026 | (commit das presunções) | Presunção 22: o "Exportar" dos Tipos de operação saiu e a premissa PF1-1 foi decidida; o glossário diz que quem define a revenda é a Operação (o tipo de produto "Mercadoria para revenda" saiu, presunção 5) |
 | 04/12/2026 | (commit das presunções) | Peça nova `FieldNote` (`src/components/ui/FieldNote.tsx`, portável): o texto discreto de um campo vai embaixo dele, com a explicação na dica, e pode ocupar o lugar de um campo sem controle; usada no destino do item da nota de entrada (presunção 20, alinhamento pedido pelo dono). C-12 (`ItemConference`) mantém as três ações, mas a nota de entrada não oferece mais "Recusar o item" (presunções 9 e 10) |
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: padrão de ficha (`RecordHeader` + `RecordTabList`, cabeçalho que rola com a página) em todas as fichas fiscais; C-03 com a frase padrão (`impactTotals`); `ChangeSaveDialog` com "Vale a partir de" só nas áreas que agendam (`schedulesEffectiveDate`); C-10 com dois estados (`level`) e `missingLabel`; "Do grupo" oficial na C-01 e "Da exceção" de volta na nota; premissa PF1-11 |
+| 22/12/2026 | (a commitar) | C-01 com "Do emissor" e "Da Operação de devolução" (`issuer`, `return_operation` em `fiscalKit.ts`, 3 idiomas); peça nova `PendencyList` (tela 16 dos ajustes fiscais de 18 a 21/12; [nfe-emissao.md](nfe-emissao.md)) |
+| 22/12/2026 | (varredura de interface, a commitar) | Origem do valor (C-01): "Padrão do pacote" passa a "Padrão" (`valueOrigin.package`, 3 idiomas). |
+| 22/12/2026 | (refino R3, a commitar) | Listas em 1280px com o menu secundário aberto: `Table` com `density="compact"` e coluna `fixed-start`; `SimpleTable` com `stickyEnd`; `Select` em diálogo com a lista inteira (posição `fixed`); tooltip do nome cortado no menu secundário. Validar: 1280x800, Fiscal › Configuração › Tipos de operação (cabe sem rolagem), Classificação do destinatário (rola com Id e "⋮" à vista), diálogo "Incluir relacionado" (lista com 7+ opções). |

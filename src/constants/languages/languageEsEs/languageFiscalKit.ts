@@ -4,7 +4,7 @@ import type { ModuleFiscalKit } from '@/@types/language/module-fiscal-kit';
 
 export const languageFiscalKit: ModuleFiscalKit = {
   valueOrigin: {
-    package: 'Estándar del paquete',
+    package: 'Estándar',
     operation: 'De la Operación',
     product: 'Del producto',
     exception: 'De la excepción',
@@ -15,6 +15,9 @@ export const languageFiscalKit: ModuleFiscalKit = {
     category: 'Prorrateo estándar de la categoría',
     adjusted: 'Ajustado',
     group: 'Del grupo',
+    // 22/12/2026 (ajustes fiscais de 18 a 21/12): PIS/COFINS do emissor; CST da Operação de devolução.
+    issuer: 'Del emisor',
+    return_operation: 'De la Operación de devolución',
     withUf: '{origin} · {uf}',
     changedBy: '{name} el {date}',
   },

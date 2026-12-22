@@ -31,7 +31,7 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 
 import type { Option } from '@/@types/option';
 
-import { isPurchaseType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import { isPurchaseOperationType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import {
   listOperationTypeOptions,
   operationTypeQueryKey,
@@ -69,7 +69,8 @@ export function ApprovalSimulatorSection() {
   const [busy, setBusy] = useState(false);
 
   const typeOptions: Option[] = types
-    .filter((t) => isPurchaseType(t) && t.generates_financial)
+    // 18–21/12/2026: todo Tipo de compra (o Tipo não tem mais "Gera financeiro"), como as Alçadas.
+    .filter((t) => isPurchaseOperationType(t))
     .map((t) => ({ value: t.uuid, label: t.name }));
   const farmOptions: Option[] = (options?.farms ?? []).map((farm) => ({
     value: farm.uuid,

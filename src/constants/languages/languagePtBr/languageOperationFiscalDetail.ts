@@ -129,6 +129,11 @@ export const languageOperationFiscalDetail: ModuleOperationFiscalDetail = {
       nextStep: 'Na nota, o produto não aparece com esta Operação. Use outra Operação ou confira o tipo do produto.',
       action: 'Ver tipo de operação',
     },
+    pisRate: 'Alíquota do PIS',
+    cofinsRate: 'Alíquota da COFINS',
+    pendencies: 'Pendências',
+    noPendencies: 'Nenhuma pendência.',
+    pendencyTexts: { issuer_pis_cofins_rate_missing: 'Cadastre a alíquota padrão de PIS/COFINS no emissor.' },
   },
   messages: {
     allUfs: 'Todas as UFs',

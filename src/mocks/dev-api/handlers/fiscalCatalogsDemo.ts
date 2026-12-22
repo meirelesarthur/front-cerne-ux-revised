@@ -91,6 +91,10 @@ const CFOP: FiscalCodeEntry[] = [
   ...inAndOut('5915', 'Remessa de mercadoria ou bem para conserto ou reparo'),
   ...inAndOut('5922', 'Lançamento efetuado a título de simples faturamento decorrente de venda para entrega futura'),
   ...inAndOut('5949', 'Outra saída de mercadoria ou prestação de serviço não especificado'),
+  // 22/12/2026 (refino R1): prestação de serviço (Operação 902, item de serviço do orçamento).
+  ...inAndOut('5933', 'Prestação de serviço tributado pelo ISSQN'),
+  // 22/12/2026 (refino R3): frete de saída (Operação 903, CT-e emitido pela fazenda).
+  ...inAndOut('5356', 'Prestação de serviço de transporte a estabelecimento de produtor rural'),
   // Vigência de DEMONSTRAÇÃO (ESP-02, regra 2): vencido, continua legível em nota antiga.
   cfop(
     '5929',

@@ -128,8 +128,8 @@ export default function OperacoesList() {
         id: 'direction',
         header: text.list.table.direction,
         cell: ({ row }) => {
-          const type = row.original.operation_type;
-          return <Text color="fg.muted">{type ? options.direction[type.direction] : '—'}</Text>;
+          // 19/12/2026: a direção é da Operação.
+          return <Text color="fg.muted">{row.original.direction ? options.direction[row.original.direction] : '—'}</Text>;
         },
         meta: styleColumTable.md,
       }),

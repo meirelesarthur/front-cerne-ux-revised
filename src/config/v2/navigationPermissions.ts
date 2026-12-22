@@ -180,6 +180,18 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   // (antes Informações Complementares) mantêm as permissões das telas que substituem.
   'cad-fis-exc': { permission: 'tax-rules_view' },
   'cad-fis-msg': { permission: 'additional-info_view' },
+  // Ajustes fiscais 18-21/12/2026 (porte do front oficial): Origem da mercadoria na família das regras fiscais; as oito
+  // Tabelas da reforma com `tax-reform_view` (`TaxReform/shared/taxReformRoutes.ts`).
+  'cad-fis-ori': { permission: 'tax-rules_view' },
+  'cad-ref': { permission: 'tax-reform_view' },
+  'cad-ref-gru': { permission: 'tax-reform_view' },
+  'cad-ref-ali': { permission: 'tax-reform_view' },
+  'cad-ref-cst': { permission: 'tax-reform_view' },
+  'cad-ref-cla': { permission: 'tax-reform_view' },
+  'cad-ref-par': { permission: 'tax-reform_view' },
+  'cad-ref-esc': { permission: 'tax-reform_view' },
+  'cad-ref-des': { permission: 'tax-reform_view' },
+  'cad-ref-cre': { permission: 'tax-reform_view' },
   'cad-fis-cnt': { permission: 'ctdr_view' },
   'cad-fis-nat': { permission: 'natop_view' },
   // Protótipo (01/12, não portar): Operações e Tipos de operação usam as permissões da natureza de operação.

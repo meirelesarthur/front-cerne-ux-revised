@@ -8,6 +8,23 @@
 // financeira padrão" e "Exige ordem de compra na entrada".
 // -----------------------------------------------------------------------------
 
+/** As 14 características do Tipo de operação (13 do ERP + "Frete"; ajustes fiscais de 18–21/12/2026). */
+type OperationTypeCharacteristicText =
+  | 'is_kit'
+  | 'is_consumption'
+  | 'is_goods_transfer'
+  | 'is_fixed_asset_transfer'
+  | 'is_service'
+  | 'is_bonus'
+  | 'is_return'
+  | 'is_fixed_asset'
+  | 'creates_fixed_asset'
+  | 'is_simple_shipment'
+  | 'is_future_delivery'
+  | 'is_third_party_owned'
+  | 'is_held_by_third_party'
+  | 'is_freight';
+
 export interface ModuleFiscalOperations {
   /** Rótulos das opções fixas, usados nas duas telas. */
   options: {
@@ -66,13 +83,14 @@ export interface ModuleFiscalOperations {
       pageTitle: string;
       pageSubtitle: string;
       emptyState: { titleEmpty: string; descriptionEmpty: string; titleFiltered: string; descriptionFiltered: string };
+      /**
+       * Colunas (ajustes fiscais 18–21/12/2026, como o oficial): saíram Direção, Produto ou serviço, Gera e Tipos de
+       * produto aceitos; entrou Características.
+       */
       table: {
         name: string;
-        direction: string;
-        itemKind: string;
         purchaseUse: string;
-        effects: string;
-        productTypes: string;
+        characteristics: string;
         operations: string;
         /** Coluna "Origem" (04/12/2026, com `FISCAL_PROTOTYPE`). */
         origin: string;
@@ -126,18 +144,61 @@ export interface ModuleFiscalOperations {
         /** 04/12/2026: identificação (nome e descrição) e modelo de origem. */
         identification: string;
         model: string;
+        /** 18–21/12/2026: as 14 características e o "Uso da compra" (seção Compra, em todo Tipo). */
+        characteristics: string;
+        purchase: string;
       };
       noLinks: string;
       noOperations: string;
       inactive: string;
-      tabs: { data: string; history: string };
-      fields: { name: string; description: string; model: string; modelVersion: string; noModel: string };
+      /** 21/12/2026: 3ª aba "Relacionados". */
+      tabs: { data: string; history: string; related: string };
+      fields: {
+        name: string;
+        description: string;
+        model: string;
+        modelVersion: string;
+        noModel: string;
+        purchaseUse: string;
+        stock: string;
+        /** Leitura: "Informado em cada Operação". */
+        stockValue: string;
+        /** Só no tipo criado do zero. */
+        stockSuggested: string;
+      };
       /** Marcadores: {version}, {date}. */
       modelVersion: string;
       /** Marcador: {version}. Também no histórico. */
       modelVersionShort: string;
-      hints: { purchaseUse: string; productTypes: string };
-      placeholders: { name: string; description: string; purchaseUse: string; productTypes: string };
+      hints: { purchaseUse: string; stockSuggested: string };
+      placeholders: { name: string; description: string; purchaseUse: string };
+      /** Rótulos das 14 características (ordem do ERP), também no histórico e na comparação. */
+      characteristicLabels: Record<OperationTypeCharacteristicText, string>;
+      /** Dica de cada característica (o que o Sim significa). */
+      characteristicHints: Record<OperationTypeCharacteristicText, string>;
+      /** Característica ligada e travada pelo uso da compra. Marcador: {use}. */
+      characteristicImposed: string;
+      /** Nota do "Uso da compra" com o motivo do estado do campo. Marcadores: {use}, {characteristic}. */
+      purchaseUseNote: {
+        locked: { is_bonus: string; is_fixed_asset: string; is_consumption: string };
+        derivedOpen: string;
+        never: { is_return: string; is_goods_transfer: string; is_fixed_asset_transfer: string };
+        open: string;
+        existingValue: string;
+      };
+      /** Avisos de combinação das características (amarelo; avisam e deixam salvar). */
+      warnings: {
+        title: string;
+        readTitle: string;
+        items: {
+          thirdPartyBoth: string;
+          shipmentAndFutureDelivery: string;
+          transferBoth: string;
+          assetCreationMisplaced: string;
+          transferAndReturn: string;
+          consumptionAndAsset: string;
+        };
+      };
       actions: { edit: string; save: string; cancel: string; compare: string; delete: string; create: string };
       /** Aviso do modelo atualizado. Marcadores: {version}, {model}, {date}. */
       updateNotice: { reason: string; action: string };
@@ -174,25 +235,66 @@ export interface ModuleFiscalOperations {
       nameTooLong: string;
       nameDuplicate: string;
       descriptionTooLong: string;
-      productTypesRequired: string;
       modelMissing: string;
       deleteInUse: string;
       deleteBase: string;
     };
     /** Motivo da atualização do modelo no histórico. Marcador: {version}. */
     history: { modelReason: string };
-    /** Rótulos dos campos no histórico (C-04). */
+    /**
+     * Rótulos dos campos no histórico (C-04). 18–21/12/2026: sem Direção, Produto ou serviço, Gera financeiro e Tipos
+     * de produto aceitos; as características vêm de `detail.characteristicLabels`; os relacionados viram uma linha
+     * "Tipo relacionado incluído/excluído: {número} – {nome}".
+     */
     historyFields: {
       name: string;
       description: string;
-      direction: string;
-      item_kind: string;
       purchase_use: string;
-      generates_financial: string;
       moves_stock: string;
-      accepted_product_types: string;
       origin: string;
       model_version: string;
+      related_added: string;
+      related_removed: string;
+    };
+    /**
+     * Aba "Relacionados" (decisão 19 = A do dono, 21/12/2026): relação informativa entre tipos da empresa. Marcador
+     * {type} = "número – nome".
+     */
+    related: {
+      hint: string;
+      tableLabel: string;
+      columns: { type: string; status: string; reason: string; createdAt: string; createdBy: string; actions: string };
+      unknownType: string;
+      active: string;
+      inactive: string;
+      empty: string;
+      loadError: string;
+      retry: string;
+      add: string;
+      remove: string;
+      removeAria: string;
+      addDialog: {
+        title: string;
+        typeLabel: string;
+        typePlaceholder: string;
+        noOptions: string;
+        optionsError: string;
+        reasonLabel: string;
+        reasonPlaceholder: string;
+        cancel: string;
+        confirm: string;
+      };
+      removeDialog: {
+        title: string;
+        description: string;
+        reasonLabel: string;
+        reasonPlaceholder: string;
+        cancel: string;
+        confirm: string;
+      };
+      errors: { typeRequired: string; reasonMin: string; self: string; duplicate: string; generic: string };
+      addedToast: string;
+      removedToast: string;
     };
   };
 
@@ -231,10 +333,28 @@ export interface ModuleFiscalOperations {
         isEnabled: string;
         financialCategory: string;
         requiresPurchaseOrder: string;
+        /** 19/12/2026: Entrada/Saída da Operação (obrigatória, sempre editável). */
+        direction: string;
+        operationType: string;
       };
-      placeholders: { template: string; name: string; description: string; financialCategory: string };
+      placeholders: {
+        template: string;
+        name: string;
+        description: string;
+        financialCategory: string;
+        direction: string;
+        operationType: string;
+      };
+      /** Textos de ajuda novos de 19/12/2026 (front oficial, `languageOperations.ts`). */
+      hints: { operationType: string; direction: string };
+      /**
+       * Decisão "A" (19/12/2026): aviso amarelo quando a direção contraria a natureza do Tipo (nunca bloqueia).
+       * Marcadores: {type}, {direction}. `savedTitle` = título do aviso no diálogo de salvar.
+       */
+      typeNature: { warning: string; savedTitle: string; directions: { entrada: string; saida: string } };
       validation: {
         templateRequired: string;
+        directionRequired: string;
         nameRequired: string;
         nameMaxLength: string;
         descriptionMaxLength: string;

@@ -21,7 +21,7 @@ import type { Response, ResponsePagination } from '@/@types/response-api';
 
 import { type PrototypeOption, toGridResponse } from '../TiposServico/serviceTypeService';
 import type { FinancialCategoryOption } from './financialCategories';
-import type { OperationLinkKind, OperationTypeRule } from './operationRules';
+import type { OperationDirection, OperationLinkKind, OperationRule, OperationTypeRule } from './operationRules';
 
 /**
  * Decisão do dono (02/12/2026): "Natureza de Operação" passa a se chamar "Operações" (Operação = a antiga
@@ -67,6 +67,8 @@ export interface OperationTypeLinkView {
  */
 export interface OperationTypeItem extends OperationTypeRule {
   uuid: string;
+  /** Número do tipo (como o ERP; 21/12/2026: "12 – Compra de insumos" nos Relacionados e no histórico). */
+  number: number;
   name: string;
   description: string | null;
   /** Quantas operações usam este tipo (só leitura). */
@@ -85,6 +87,9 @@ export interface OperationTypeItem extends OperationTypeRule {
   model_update_pending?: boolean;
   /** Criado pela empresa e sem uso: pode excluir. */
   can_delete?: boolean;
+  /** 21/12/2026: o tipo se edita (os Relacionados ficam só leitura quando `false`). */
+  can_edit?: boolean;
+  is_active?: boolean;
   /** Última alteração (07/12/2026): quando e por quem (ISO; `null` = sem registro de autor). */
   updated_at?: string | null;
   updated_by?: string | null;
@@ -104,13 +109,17 @@ export interface OperationTypePayload extends OperationTypeValues {
 }
 
 /** Opção do seletor de tipo: traz a regra para o resumo "O que esta operação faz" e para as Alçadas. */
-export type OperationTypeOption = PrototypeOption & OperationTypeRule;
+export type OperationTypeOption = PrototypeOption & OperationTypeRule & { number?: number; is_active?: boolean };
 
 export interface OperationItem {
   uuid: string;
   name: string;
   description: string | null;
   is_enabled: boolean;
+  /** Entrada/Saída DA OPERAÇÃO (decisão 22, 19/12/2026). */
+  direction: OperationDirection;
+  /** "Gera financeiro" DA OPERAÇÃO (decisão 2-B, 19/12/2026: o Tipo não tem mais). */
+  generates_financial: boolean;
   operation_type: OperationTypeOption | null;
   /** Categoria financeira padrão (opcional; só em compra que gera financeiro). */
   financial_category: FinancialCategoryOption | null;
@@ -125,6 +134,8 @@ export interface OperationPayload {
   description: string | null;
   is_enabled: boolean;
   operation_type_uuid: string;
+  /** 19/12/2026: Entrada/Saída da Operação (sem ela, a natureza do Tipo). */
+  direction?: OperationDirection;
   financial_category_uuid: string | null;
   requires_purchase_order: boolean;
   /** Só na criação: o modelo de onde a operação nasce. */
@@ -135,6 +146,9 @@ export interface OperationPayload {
 export interface OperationTemplate {
   uuid: string;
   name: string;
+  /** Direção e financeiro com que a Operação nasce deste modelo (19/12/2026: são da Operação). */
+  direction: OperationDirection;
+  generates_financial: boolean;
   operation_type: OperationTypeOption;
   financial_category_uuid: string | null;
   requires_purchase_order: boolean;
@@ -219,6 +233,49 @@ export async function deleteOperationType(uuid: string) {
   return data;
 }
 
+// ---- 21/12/2026 (decisão 19 = A do dono): tipos relacionados da empresa (aba "Relacionados") ------------------
+// Mesmo contrato do front oficial (`operation-type-service.ts`): GET/POST `/{uuid}/related-types` e
+// DELETE `/{uuid}/related-types/{relationUuid}` (exclusão lógica com motivo). Informativo: não muda cálculo nem
+// documento.
+
+/** Tipo relacionado efetivo (a cópia da empresa, se ela personalizou o modelo). */
+export interface OperationTypeRelatedType {
+  uuid: string;
+  number: number;
+  name: string;
+  origin: OperationTypeOrigin;
+  is_active: boolean;
+}
+
+/** Linha da aba "Relacionados". `uuid` é o da RELAÇÃO (usado na exclusão). */
+export interface OperationTypeRelatedItem {
+  uuid: string;
+  related_operation_type: OperationTypeRelatedType | null;
+  reason: string | null;
+  created_at: string | null;
+  created_by: { name: string } | null;
+}
+
+export const operationTypeRelatedQueryKey = 'prototype-operation-types-related';
+
+export async function listOperationTypeRelated(uuid: string): Promise<OperationTypeRelatedItem[]> {
+  const { data } = await api.V2.get<Response<OperationTypeRelatedItem[]>>(`${OPERATION_TYPES_PATH}/${uuid}/related-types`);
+  return data.data ?? [];
+}
+
+export async function addOperationTypeRelated(
+  uuid: string,
+  payload: { related_operation_type_uuid: string; reason: string }
+): Promise<OperationTypeRelatedItem> {
+  const { data } = await api.V2.post<Response<OperationTypeRelatedItem>>(`${OPERATION_TYPES_PATH}/${uuid}/related-types`, payload);
+  return data.data;
+}
+
+export async function removeOperationTypeRelated(uuid: string, relationUuid: string, reason: string) {
+  const { data } = await api.V2.delete(`${OPERATION_TYPES_PATH}/${uuid}/related-types/${relationUuid}`, { data: { reason } });
+  return data;
+}
+
 // ---- Operações ----------------------------------------------------------------
 
 export async function listOperations(params: ListParams): Promise<ResponsePagination<OperationItem[]>> {
@@ -248,24 +305,26 @@ export interface OperationOption {
    * da Cotação, e o tipo legado da API sai daqui (`legacyTypeOfOperationKind`: produto → P, serviço → S,
    * ambos → P).
    */
-  item_kind?: OperationTypeRule['item_kind'];
+  item_kind?: OperationRule['item_kind'];
   /** "Uso da compra" do Tipo (02/12/2026); `null` fora dos tipos de compra. */
-  purchase_use?: OperationTypeRule['purchase_use'];
+  purchase_use?: OperationRule['purchase_use'];
+  /** Entrada/Saída da Operação (19/12/2026). */
+  direction?: OperationDirection;
   /** Categoria financeira padrão da Operação (02/12/2026; o rateio da Ordem parte dela). */
   financial_category_uuid?: string | null;
   /**
    * Tipos de produto fiscal aceitos pelo Tipo (onda F1 da fila fiscal, 02/12/2026): a busca de itens da Ordem e
    * da Cotação só traz esses (ESP-08, aceite 11).
    */
-  accepted_product_types?: OperationTypeRule['accepted_product_types'];
+  accepted_product_types?: OperationRule['accepted_product_types'];
 }
 
 /**
- * Operações ativas; com `direction`, só as do tipo com essa direção. Com `entrada` (Solicitação, Cotação e
- * Ordem de compra), só as de tipo de COMPRA (`isPurchaseType`, 02/12/2026): devolução de venda,
- * transferência e simples remessa recebidas ficam de fora.
+ * Operações ativas; com `direction`, só as dessa direção (19/12/2026: a direção é da Operação). Com `entrada`
+ * (Solicitação, Cotação e Ordem de compra), só as de tipo de COMPRA (`isPurchaseType`, 02/12/2026): devolução de
+ * venda, transferência e simples remessa recebidas ficam de fora.
  */
-export async function listOperationOptions(direction?: OperationTypeRule['direction']): Promise<OperationOption[]> {
+export async function listOperationOptions(direction?: OperationDirection): Promise<OperationOption[]> {
   const { data } = await api.V2.get<Response<OperationOption[]>>(`${OPERATIONS_PATH}/options`, {
     direction: direction || undefined,
   });

@@ -229,7 +229,11 @@ export function SelectCombobox<T extends string | number = string>({
               width="full"
               minHeight="38px"
               height="38px"
-              paddingX="3"
+              paddingLeft="3"
+              // 22/12/2026 (refino fiscal): o texto escolhido não corre por baixo do "x" e da seta (antes um CST longo,
+              // como "06 — Operação tributável a alíquota zero", aparecia cortado pelo "x"); termina em reticências.
+              paddingRight={!noClearable && !disabled ? '16' : '9'}
+              textOverflow="ellipsis"
               paddingY="0"
               fontSize="sm"
               color="semantic.neutral.900"

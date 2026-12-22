@@ -77,7 +77,7 @@ export const languageCtes: ModuleCtes = {
         outrosDocumentos: 'Other documents',
       },
       fields: {
-        natureza: 'Operation nature',
+        natureza: 'Operation',
         globalizado: 'Globalized',
         cst: 'CST',
         percIcms: 'ICMS %',
@@ -121,7 +121,7 @@ export const languageCtes: ModuleCtes = {
       },
       rtcSectionTitle: 'Tax Reform (IBS/CBS)',
       rtcSectionHint:
-        'Filled from the operation nature; you may edit them. Empty fields are copied from the nature on save.',
+        "Calculated on save, from the Operation rules and the company's IBS/CBS parameters. Only type here to override the calculation: once you type, every filled field takes effect.",
       valorTransporteHint:
         'Automatically recalculated from the sum of the service components — editable manually until the next change in the array.',
       chavesNfe: {
@@ -202,7 +202,7 @@ export const languageCtes: ModuleCtes = {
       },
       fields: {
         dataEmissao: 'Issue date',
-        natureza: 'Operation nature',
+        natureza: 'Operation',
         cst: 'CST',
         percIcms: 'ICMS %',
         remetente: 'Sender',

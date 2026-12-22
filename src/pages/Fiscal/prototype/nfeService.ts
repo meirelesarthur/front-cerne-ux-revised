@@ -171,7 +171,54 @@ export interface NfeOptions {
  * Origem de um valor fiscal do item (C-01). Desde 07/12/2026 (decisão do dono; substitui a presunção 6 de
  * 04/12/2026) a exceção fiscal vale na nota e vence a Operação por UF, que vence o produto, que vence o grupo.
  */
-export type NfeValueOrigin = 'exception' | 'operation' | 'product' | 'group' | 'changed';
+export type NfeValueOrigin =
+  | 'exception'
+  | 'operation'
+  | 'product'
+  | 'group'
+  | 'changed'
+  // 22/12/2026 (ajustes fiscais de 18 a 21/12): na NF-e de devolução, o CST vem da Operação de devolução.
+  | 'return_operation';
+
+/** Situação do IBS/CBS do item (motor de tributação; mesmo contrato do front oficial). */
+export type NfeIbsCbsStatus = 'calculated' | 'not_applicable' | 'missing_parameter';
+
+/** Um grupo do IBS/CBS (CBS, IBS estadual, IBS municipal): alíquota efetiva e valor. */
+export interface NfeIbsCbsGroup {
+  effective_rate: number;
+  value: number;
+}
+
+/** IBS/CBS do item (só leitura; calculado pelo motor). Fonte: `operation_rule`, `cfop_rule`, `tenant_default`… */
+export interface NfeItemIbsCbs {
+  status: NfeIbsCbsStatus;
+  /** Falso: seção recolhida com o selo "Ainda não obrigatório para você" (decisão da API). */
+  mandatory: boolean;
+  cst: string | null;
+  classification: string | null;
+  level: number | null;
+  source: string | null;
+  rule_origin: string | null;
+  rates_year: number | null;
+  base: number;
+  cbs: NfeIbsCbsGroup | null;
+  ibs_state: NfeIbsCbsGroup | null;
+  ibs_municipal: NfeIbsCbsGroup | null;
+}
+
+/** Pendência do motor no item (só aviso; nunca impede emitir). A frase vem de `taxEngineWarningText`. */
+export interface NfeTaxPendency {
+  code: string;
+  message: string;
+  context: Record<string, unknown>;
+}
+
+/** Alíquotas de PIS/COFINS do item: vêm do emissor (decisão do dono de 21/12/2026). `null` = não tributa. */
+export interface NfeItemPisCofinsRates {
+  pis: number | null;
+  cofins: number | null;
+  origin: 'issuer';
+}
 
 export interface NfeResolvedValue {
   field: OverridableField;
@@ -212,6 +259,12 @@ export interface NfeResolvedItem {
   message_length: number;
   message_over_limit: boolean;
   amounts: { icms_base: number; icms: number; pis: number; cofins: number };
+  /** 22/12/2026: alíquotas de PIS/COFINS ("Do emissor"). Opcional para notas gravadas antes. */
+  pis_cofins_rates?: NfeItemPisCofinsRates | null;
+  /** 22/12/2026: IBS/CBS do item (motor de tributação). */
+  ibs_cbs?: NfeItemIbsCbs | null;
+  /** 22/12/2026: pendências do motor no item (avisos). */
+  pendencies?: NfeTaxPendency[];
 }
 
 export interface NfeResolvedIssuer {
@@ -244,6 +297,8 @@ export interface NfeResolvedOperation {
   /** Remessa para armazém geral ou parceria rural: estoque com terceiro, não baixa o patrimônio (presunção 3). */
   stock_with_third_party?: boolean;
   cfop: CfopScenario;
+  /** 22/12/2026: grupo de intenção, para a Operação gravada e hoje inativa continuar na lista do campo. */
+  intent_group?: string;
 }
 
 export interface NfeTotals {

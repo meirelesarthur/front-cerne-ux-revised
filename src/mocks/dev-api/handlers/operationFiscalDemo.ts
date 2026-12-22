@@ -31,6 +31,7 @@
 import type { MockRoute } from '../index';
 
 import { languageFiscalKit } from '@/constants/languages/languagePtBr/languageFiscalKit';
+import { languageFiscalOperations as FO } from '@/constants/languages/languagePtBr/languageFiscalOperations';
 import { languageGovernance } from '@/constants/languages/languagePtBr/languageGovernance';
 import { languageOperationFiscal } from '@/constants/languages/languagePtBr/languageOperationFiscal';
 
@@ -189,8 +190,8 @@ const contentOfTemplate = (template: Pick<DemoOperationTemplate, 'uuid'> | null)
 
 const contentOf = (op: Pick<DemoOperation, 'template_uuid'>) => contentOfTemplate(templateOf(op));
 
-const directionOf = (op: Pick<DemoOperation, 'operation_type_uuid'>): OperationDirection | null =>
-  demoOperationTypeByUuid(op.operation_type_uuid)?.direction ?? null;
+/** 19/12/2026 (decisão 22): a direção é da Operação, não do Tipo. */
+const directionOf = (op: Pick<DemoOperation, 'direction'>): OperationDirection | null => op.direction ?? null;
 
 const regimeOfUf = (uf: string): TaxRegime | null => demoIssuerUfs().find((i) => i.uf === uf)?.regime ?? null;
 
@@ -340,6 +341,9 @@ interface Snapshot {
   name: string;
   description: string | null;
   is_enabled: boolean;
+  /** 19/12/2026: Tipo e Entrada/Saída se editam na Operação. */
+  operation_type_uuid: string;
+  direction: OperationDirection;
   financial_category_uuid: string | null;
   requires_purchase_order: boolean;
   finality: string | null;
@@ -353,6 +357,8 @@ function snapshotOf(op: DemoOperation, state: FiscalState): Snapshot {
     name: op.name,
     description: op.description,
     is_enabled: op.is_enabled,
+    operation_type_uuid: op.operation_type_uuid,
+    direction: op.direction,
     financial_category_uuid: op.financial_category_uuid,
     requires_purchase_order: op.requires_purchase_order,
     finality: state.finality,
@@ -374,6 +380,8 @@ function readable(snapshot: Snapshot, after: Snapshot): { values: Record<string,
     name: snapshot.name,
     description: snapshot.description,
     is_enabled: snapshot.is_enabled ? PT.status.active : PT.status.inactive,
+    operation_type: demoOperationTypeByUuid(snapshot.operation_type_uuid)?.name ?? null,
+    direction: PT.directions[snapshot.direction],
     finality: codeText('finalidade_nfe', snapshot.finality),
     cfop_inside: codeText('cfop', snapshot.cfop.inside),
     cfop_outside: codeText('cfop', snapshot.cfop.outside),
@@ -387,6 +395,8 @@ function readable(snapshot: Snapshot, after: Snapshot): { values: Record<string,
     'name',
     'description',
     'is_enabled',
+    'operation_type',
+    'direction',
     'finality',
     'cfop_inside',
     'cfop_outside',
@@ -511,7 +521,8 @@ function detailOf(op: DemoOperation): OperationFiscalDetail {
     type_description: type?.description ?? null,
     type_links: type ? demoOperationTypeLinks(type.uuid).map((link) => ({ ...link, kind: link.kind as OperationLinkKind })) : [],
     intent_group: content && isIntentGroup(content.intent_group) ? content.intent_group : 'outras',
-    direction: type?.direction ?? null,
+    direction: directionOf(op),
+    generates_financial: op.generates_financial,
     finality: state.finality,
     cfop: { ...state.cfop },
     financial_category: view?.financial_category ?? null,
@@ -556,7 +567,7 @@ function intentRows(params: Record<string, any>): OperationIntentRow[] {
         template_name: template?.name ?? null,
         origin_kind: operationOriginKind(op.name, template?.name),
         intent_group: content && isIntentGroup(content.intent_group) ? content.intent_group : 'outras',
-        direction: type?.direction ?? null,
+        direction: directionOf(op),
         operation_type: type ? { uuid: type.uuid, name: type.name } : null,
         cfop: mainCfop(state.cfop),
         usage_90d: state.usage_90d,
@@ -633,11 +644,19 @@ interface ParsedEditable {
 /** Confere o que a tela mandou, com as mesmas frases da tela. */
 function checkEditable(op: DemoOperation, raw: unknown): ParsedEditable {
   const body = (raw ?? {}) as Record<string, any>;
-  const direction = directionOf(op) ?? 'saida';
   const errors: Record<string, string[]> = {};
   const add = (key: string, message: string) => {
     if (!errors[key]) errors[key] = [message];
   };
+  // 19/12/2026 (decisão 22): Entrada/Saída é da Operação, obrigatória e editável; o Tipo se troca sem filtro de
+  // direção (a direção contrária à natureza do Tipo só gera aviso na tela, nunca recusa).
+  const sentDirection = body.direction === 'entrada' || body.direction === 'saida' ? (body.direction as OperationDirection) : null;
+  if ('direction' in body && !sentDirection) add('direction', FO.operation.form.validation.directionRequired);
+  const direction = sentDirection ?? directionOf(op) ?? 'saida';
+  const operationTypeUuid =
+    typeof body.operation_type_uuid === 'string' && demoOperationTypeByUuid(body.operation_type_uuid)
+      ? body.operation_type_uuid
+      : op.operation_type_uuid;
 
   const name = String(body.name ?? '').trim();
   if (!name) add('name', PT.errors.nameRequired);
@@ -709,6 +728,8 @@ function checkEditable(op: DemoOperation, raw: unknown): ParsedEditable {
       name,
       description: text(body.description),
       is_enabled: body.is_enabled !== false,
+      direction,
+      operation_type_uuid: operationTypeUuid,
       finality,
       cfop: sanitizeCfopScenario(cfopInput, direction),
       financial_category_uuid: text(body.financial_category_uuid),
@@ -761,6 +782,8 @@ function applySnapshot(op: DemoOperation, state: FiscalState, after: Snapshot, a
     name: after.name,
     description: after.description,
     is_enabled: after.is_enabled,
+    operation_type_uuid: after.operation_type_uuid,
+    direction: after.direction,
     financial_category_uuid: after.financial_category_uuid,
     requires_purchase_order: after.requires_purchase_order,
   });
@@ -880,7 +903,8 @@ function packageItems(forRegimes?: readonly TaxRegime[]): OperationPackageItem[]
           name: template.name,
           intent_group: content.intent_group,
           operation_type: { uuid: type.uuid, name: type.name },
-          direction: type.direction,
+          // 19/12/2026: a direção com que a Operação nasce do modelo (a natureza do Tipo).
+          direction: type.nature_direction ?? 'entrada',
           usage: content.usage,
           example: content.example,
           cfop: { ...content.cfop },
@@ -911,7 +935,7 @@ function previewOf(op: DemoOperation, input: Record<string, any>): OperationItem
   if (!issuer || !product) return null;
   const state = stateOf(op);
   const type = demoOperationTypeByUuid(op.operation_type_uuid);
-  const direction = type?.direction ?? 'saida';
+  const direction = directionOf(op) ?? 'saida';
   const destinationUf = String(input.destination_uf ?? '').trim().toUpperCase() || issuer.uf;
   const on = typeof input.on === 'string' && input.on ? input.on : todayYmd();
   const scope = destinationScope(issuer.uf, destinationUf);
@@ -955,7 +979,8 @@ function previewOf(op: DemoOperation, input: Record<string, any>): OperationItem
     ],
     noteValues
   );
-  const accepted = type?.accepted_product_types ?? [];
+  // Compatibilidade de Compras (o Tipo não tem mais "Tipos de produto aceitos" na tela; 19/12/2026).
+  const accepted = type?.compat.accepted_product_types ?? [];
   return {
     scope,
     cfop: cfopForDestination(state.cfop, direction, scope),
@@ -966,6 +991,19 @@ function previewOf(op: DemoOperation, input: Record<string, any>): OperationItem
     message_length: assembled?.length ?? 0,
     message_over_limit: assembled?.over_limit ?? false,
     product_not_accepted: !product.product_type || !accepted.includes(product.product_type),
+    // Ajustes fiscais de 18–21/12/2026 (decisão do dono de 21/12): a alíquota de PIS/COFINS vem do emissor ("Do
+    // emissor"); no regime normal, emissor sem ela gera a pendência (o Simples zera PIS/COFINS na linha dele).
+    ...issuerPisCofins(issuer),
+  };
+}
+
+/** Alíquotas de PIS/COFINS do emissor para a prévia e a pendência quando faltam (regime normal). */
+function issuerPisCofins(issuer: { regime: 'normal' | 'simples'; perc_pis_padrao: number | null; perc_cofins_padrao: number | null }) {
+  if (issuer.regime !== 'normal') return { issuer_rates: null, pendencies: [] as string[] };
+  const missing = issuer.perc_pis_padrao === null || issuer.perc_cofins_padrao === null;
+  return {
+    issuer_rates: { pis_rate: issuer.perc_pis_padrao, cofins_rate: issuer.perc_cofins_padrao },
+    pendencies: missing ? ['issuer_pis_cofins_rate_missing'] : [],
   };
 }
 
@@ -1007,7 +1045,7 @@ function nfeOperationOf(op: DemoOperation): DemoNfeOperation {
     uuid: op.uuid,
     name: op.name,
     is_enabled: op.is_enabled,
-    direction: type?.direction ?? null,
+    direction: directionOf(op),
     finality: state.finality,
     cfop: { ...state.cfop },
     rules: rulesOf(state).map((rule) => ({ ...rule, values: { ...rule.values } })),
@@ -1015,14 +1053,15 @@ function nfeOperationOf(op: DemoOperation): DemoNfeOperation {
     intent_group: content && isIntentGroup(content.intent_group) ? content.intent_group : 'outras',
     usage: content?.usage ?? '',
     example: content?.example ?? '',
+    // 19/12/2026: "gera financeiro" é da Operação; os tipos de produto ficam por compatibilidade (NF-e e Compras).
     operation_type: type
       ? {
           uuid: type.uuid,
           name: type.name,
-          generates_financial: type.generates_financial,
+          generates_financial: op.generates_financial,
           moves_stock: type.moves_stock,
           stock_with_third_party: type.moves_stock && !!type.stock_with_third_party,
-          accepted_product_types: [...(type.accepted_product_types ?? [])],
+          accepted_product_types: [...type.compat.accepted_product_types],
         }
       : null,
     financial_category_uuid: op.financial_category_uuid,
@@ -1176,6 +1215,8 @@ export const operationFiscalDemoRoutes: MockRoute[] = [
         name: editable.name,
         description: editable.description,
         is_enabled: editable.is_enabled,
+        operation_type_uuid: editable.operation_type_uuid ?? op.operation_type_uuid,
+        direction: editable.direction ?? op.direction,
         financial_category_uuid: editable.financial_category_uuid,
         requires_purchase_order: editable.requires_purchase_order,
         finality: editable.finality,
@@ -1183,9 +1224,9 @@ export const operationFiscalDemoRoutes: MockRoute[] = [
         rules,
         message_uuids: editable.message_uuids,
       };
-      // Categoria e "exige ordem" só valem nos tipos que aceitam: o histórico mostra o que fica gravado.
-      const type = demoOperationTypeByUuid(op.operation_type_uuid);
-      if (type && !type.generates_financial) after.financial_category_uuid = op.financial_category_uuid;
+      // Categoria e "exige ordem" só valem nas Operações que aceitam: o histórico mostra o que fica gravado.
+      // 19/12/2026: o "gera financeiro" é da Operação.
+      if (!op.generates_financial) after.financial_category_uuid = op.financial_category_uuid;
       // F10: com a segunda checagem ligada, a alteração espera a aprovação (`pending_change`); a Operação não muda.
       const saved = saveOperation(op, after, input.reason, input.effective_from);
       if ('error' in saved) return refuse(saved.error);
@@ -1297,6 +1338,8 @@ export const operationFiscalDemoRoutes: MockRoute[] = [
         name,
         description: text(input.description),
         is_enabled: input.is_enabled !== false,
+        // 19/12/2026: Entrada/Saída escolhida na criação (sem ela, a natureza do Tipo do modelo).
+        direction: input.direction === 'entrada' || input.direction === 'saida' ? input.direction : null,
       });
       if (!created) return refuse(PT.errors.templateRequired, { template_uuid: [PT.errors.templateRequired] });
       if (input.financial_category_uuid !== undefined || input.requires_purchase_order !== undefined) {

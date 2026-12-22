@@ -121,6 +121,9 @@ function initial(): StoredIssuer[] {
       default_user_uuids: [FISCAL_USER],
       is_enabled: true,
       draft_invoices: 3,
+      // 21/12/2026: alíquotas padrão de PIS/COFINS (regime normal, não cumulativo).
+      perc_pis_padrao: 1.65,
+      perc_cofins_padrao: 7.6,
     },
     {
       uuid: issuerUuid(2),
@@ -144,6 +147,9 @@ function initial(): StoredIssuer[] {
       default_user_uuids: [],
       is_enabled: true,
       draft_invoices: 1,
+      // Simples Nacional: a linha do Simples zera PIS/COFINS; as alíquotas ficam informadas (regime cumulativo).
+      perc_pis_padrao: 0.65,
+      perc_cofins_padrao: 3,
     },
     // 04/12/2026 (pedido do dono: "emissores que podem ser N na fazenda"): o segundo produtor da Santa Rita, com
     // inscrição própria. Só recebe documentos (não emite nota); a DFe Recebidas filtra por ele.
@@ -169,6 +175,9 @@ function initial(): StoredIssuer[] {
       default_user_uuids: [],
       is_enabled: true,
       draft_invoices: 0,
+      // Não emite nota: sem alíquota padrão de PIS/COFINS.
+      perc_pis_padrao: null,
+      perc_cofins_padrao: null,
     },
   ];
 }
@@ -206,6 +215,17 @@ const seriesText = (list: readonly IssuerSeriesView[]) =>
     })
     .join('; ') || null;
 
+/** Alíquota legível no histórico ("1,65%"); vazia = `null`. */
+const rateText = (rate: number | null | undefined) =>
+  rate === null || rate === undefined ? null : `${rate.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+
+/** Alíquota (%) do corpo: número de 0 a 100; vazio ou inválido = `null`. */
+const rateFrom = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null;
+  const rate = Number(value);
+  return Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : null;
+};
+
 /** Os valores do histórico chegam legíveis (nomes e rótulos), como nos outros cadastros do protótipo. */
 function readable(issuer: IssuerEditable): Record<string, ChangeValue> {
   return {
@@ -220,6 +240,8 @@ function readable(issuer: IssuerEditable): Record<string, ChangeValue> {
     accountant: accountants.find((a) => a.uuid === issuer.accountant_uuid)?.name ?? null,
     capture_time: issuer.capture_time,
     icms_relief: issuer.icms_relief ? PT.detail.yes : PT.detail.no,
+    perc_pis_padrao: rateText(issuer.perc_pis_padrao),
+    perc_cofins_padrao: rateText(issuer.perc_cofins_padrao),
     default_farms: names(issuer.default_farm_uuids, FARMS),
     default_users: names(issuer.default_user_uuids, USERS),
     is_enabled: issuer.is_enabled ? PT.status.active : PT.status.inactive,
@@ -335,6 +357,10 @@ function readEditable(raw: unknown, current: IssuerDetailView): IssuerEditable {
     default_farm_uuids: strings(body.default_farm_uuids),
     default_user_uuids: strings(body.default_user_uuids).filter((uuid) => USERS.some((u) => u.uuid === uuid)),
     is_enabled: body.is_enabled !== false,
+    // 21/12/2026: só com "Vai emitir nota?" = Sim; o que não vier fica como estava.
+    perc_pis_padrao: body.issues_invoice !== true ? null : 'perc_pis_padrao' in body ? rateFrom(body.perc_pis_padrao) : current.perc_pis_padrao,
+    perc_cofins_padrao:
+      body.issues_invoice !== true ? null : 'perc_cofins_padrao' in body ? rateFrom(body.perc_cofins_padrao) : current.perc_cofins_padrao,
   };
 }
 
@@ -354,6 +380,9 @@ export interface DemoFiscalIssuer {
   uf: string;
   regime: IssuerRegime;
   draft_invoices: number;
+  /** 21/12/2026: alíquotas padrão de PIS/COFINS (%) do emissor (`null` = não informada). */
+  perc_pis_padrao: number | null;
+  perc_cofins_padrao: number | null;
 }
 
 /** O emissor que recebe documentos (o destinatário na DFe Recebidas): razão social, documento e a primeira IE. */
@@ -395,7 +424,15 @@ export function demoReceivingIssuerByDocument(digits: string): DemoReceivingIssu
 export function demoFiscalIssuers(): DemoFiscalIssuer[] {
   return visible()
     .filter((i) => i.is_enabled && i.issues_invoice && i.uf && i.regime)
-    .map((i) => ({ uuid: i.uuid, name: label(i), uf: i.uf as string, regime: i.regime as IssuerRegime, draft_invoices: i.draft_invoices }))
+    .map((i) => ({
+      uuid: i.uuid,
+      name: label(i),
+      uf: i.uf as string,
+      regime: i.regime as IssuerRegime,
+      draft_invoices: i.draft_invoices,
+      perc_pis_padrao: i.perc_pis_padrao ?? null,
+      perc_cofins_padrao: i.perc_cofins_padrao ?? null,
+    }))
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
@@ -600,6 +637,9 @@ export function demoSaveSetupIssuer(uuid: string | null, input: DemoSetupIssuerI
     accountant_uuid: null,
     capture_time: '06:00',
     icms_relief: false,
+    // 21/12/2026: o assistente não pergunta as alíquotas de PIS/COFINS (ficam para a ficha do emissor).
+    perc_pis_padrao: null,
+    perc_cofins_padrao: null,
     default_farm_uuids: [],
     default_user_uuids: [],
     is_enabled: true,
@@ -838,6 +878,9 @@ export const issuersDemoRoutes: MockRoute[] = [
         accountant_uuid: null,
         capture_time: '06:00',
         icms_relief: false,
+        // 21/12/2026: o cadastro de produção manda `perc_pis_padrao`/`perc_cofins_padrao` (contrato oficial).
+        perc_pis_padrao: input.issues_nfe === true ? rateFrom(input.perc_pis_padrao) : null,
+        perc_cofins_padrao: input.issues_nfe === true ? rateFrom(input.perc_cofins_padrao) : null,
         default_farm_uuids: [],
         default_user_uuids: [],
         is_enabled: input.is_enabled !== false,

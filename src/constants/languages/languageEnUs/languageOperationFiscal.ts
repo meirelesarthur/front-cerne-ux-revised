@@ -82,6 +82,8 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     name: 'Name',
     description: 'Description',
     is_enabled: 'Status',
+    operation_type: 'Operation type',
+    direction: 'Inbound/Outbound',
     finality: 'Invoice purpose',
     cfop_inside: 'CFOP within the state',
     cfop_outside: 'CFOP to another state',

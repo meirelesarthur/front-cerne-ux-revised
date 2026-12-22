@@ -336,7 +336,19 @@ export const menuLayout: MenuLayoutModule[] = [
           'cad-fis-inf',
           'cad-fis-cnt',
           'cfg-ibp',
+          // Ajustes fiscais 18-21/12/2026 (só com o protótipo fiscal): por último, colada ao grupo Tabelas da reforma.
+          'cad-fis-ori',
         ],
+      },
+      // Ajustes fiscais 18-21/12/2026 (só com o protótipo fiscal): as OITO tabelas da reforma (OBFI5050 a OBFI5130) num
+      // grupo próprio, na ordem do ERP. Oito telas não cabem bem dentro de Configuração (que já tem 11) e o menu não tem
+      // 4º nível: o grupo dá a central `/central/fis-reforma` com os cartões das oito (como "Parametrizações" virou
+      // grupo). O item `cad-ref` do catálogo virou este grupo (`MENU_DROPPED_IDS`).
+      {
+        id: 'fis-reforma',
+        label: 'Tabelas da reforma',
+        icon: 'book',
+        items: ['cad-ref-gru', 'cad-ref-ali', 'cad-ref-cst', 'cad-ref-cla', 'cad-ref-par', 'cad-ref-esc', 'cad-ref-des', 'cad-ref-cre'],
       },
     ],
   },
@@ -464,4 +476,5 @@ export const MENU_DROPPED_IDS: Record<string, string> = {
   'ope-pec-man': 'Virou o grupo Manejo.',
   'ope-pec-rep': 'Virou o grupo Reprodução.',
   'ope-pec-conf': 'Virou o grupo Confinamento.',
+  'cad-ref': 'Virou o grupo Tabelas da reforma (Fiscal).',
 };

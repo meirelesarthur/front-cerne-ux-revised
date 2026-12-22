@@ -51,7 +51,8 @@ export function OperationTypeCreateDialog({ isOpen, onClose }: { isOpen: boolean
   });
   const modelOptions: Option[] = (modelsQuery.data ?? []).map((model) => ({
     value: model.uuid,
-    label: `${model.name} · ${fiscal.options.direction[model.direction]}`,
+    // 19/12/2026: o Tipo não tem direção; o modelo aparece só pelo nome.
+    label: model.name,
   }));
 
   function proceed() {

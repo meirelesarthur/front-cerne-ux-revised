@@ -234,7 +234,7 @@ export const languageNfes: ModuleNfes = {
         installments: {
           sectionTitle: 'Installments',
           sectionHint:
-            'Installments round independently — the sum may slightly diverge from the total (legacy behavior, deliberately preserved).',
+            'The sum of the installments may differ from the total by a few cents.',
           qtdInstallments: 'Number of Installments',
           firstDueDate: '1st Due Date',
           intervalDays: 'Interval (days)',

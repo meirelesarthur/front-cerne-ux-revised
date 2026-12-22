@@ -10,17 +10,10 @@
 // bloqueados por Gap — não é Gap de frontend, é escopo de produto deferido.
 // -----------------------------------------------------------------------------
 
-import type { ElementType } from 'react';
-
-import { FiCreditCard, FiHelpCircle } from 'react-icons/fi';
-
-import { Button } from '@/components/Button';
 import { ButtonAdd } from '@/components/ButtonAdd';
 import { ButtonFilter } from '@/components/ButtonFilter';
 import { GridSettingsFloatingPanel } from '@/components/GridSettings/GridSettingsFloatingPanel';
 import type { GridSettingsFloatingPanelProps } from '@/components/GridSettings/GridSettingsFloatingPanel';
-import { Tooltip } from '@/components/TooLtip';
-
 import type { LanguageDate } from '@/@types/language';
 
 interface HeaderTableProps {
@@ -46,24 +39,8 @@ export function HeaderTable({
     <>
       {canCreate && <ButtonAdd onClick={onCreate} languageGB={languageGB} />}
 
-      <Tooltip label={text.extraButtons.comingSoonHint} placement="top">
-        <Button
-          title={text.extraButtons.learnMore}
-          variant="ghost"
-          icon={FiHelpCircle as ElementType}
-          disabled
-        />
-      </Tooltip>
-
-      <Tooltip label={text.extraButtons.comingSoonHint} placement="top">
-        <Button
-          title={text.extraButtons.payments}
-          variant="ghost"
-          icon={FiCreditCard as ElementType}
-          disabled
-        />
-      </Tooltip>
-
+      {/* 22/12/2026 (varredura de interface): "Saiba mais" e "Pagamentos" desligados com "Disponível em breve" saíram
+          da tela (alta fidelidade); voltam quando existirem. */}
       <GridSettingsFloatingPanel
         gridSettings={gridSettings}
         triggerLabel={languageGB.defaltStrings.gridSettings.trigger}

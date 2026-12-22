@@ -84,6 +84,8 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
       appliesTo: 'Applies to: this issuer',
       defaultFarms: 'Default for farms',
       defaultUsers: 'Default for users',
+      percPisPadrao: 'Default PIS rate (%)',
+      percCofinsPadrao: 'Default COFINS rate (%)',
     },
     hints: {
       issuesInvoice: 'With "No", the issuing fields leave the screen and the capture of received documents continues.',
@@ -99,6 +101,8 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
       captureTime: 'Time of day when received invoices are fetched.',
       icmsRelief: 'Shows on the invoice the ICMS amount not charged due to exemption or reduction.',
       defaults: 'Issuing uses this issuer without asking, for the chosen farms and people.',
+      percPisCofins:
+        "Used to calculate PIS/COFINS on invoices. Non-taxing CST, 'Calculate PIS/COFINS = No' and Simples Nacional lines are zeroed.",
     },
     testInvoiceDone: 'Invoice {number} authorized on {date}',
     testInvoiceNone: 'No authorized test invoice',
@@ -212,6 +216,8 @@ export const languageFiscalIssuers: ModuleFiscalIssuers = {
     accountant: 'Accountant',
     capture_time: 'Capture time',
     icms_relief: 'Calculate relieved ICMS',
+    perc_pis_padrao: 'Default PIS rate (%)',
+    perc_cofins_padrao: 'Default COFINS rate (%)',
     default_farms: 'Default for farms',
     default_users: 'Default for users',
     is_enabled: 'Status',

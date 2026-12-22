@@ -50,6 +50,17 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-inf': 'Standard texts printed on invoices.',
   'cad-fis-exc': 'Tax exceptions by product, Operation and state.',
   'cad-fis-msg': 'Invoice texts by Operation, state and product.',
+  'cad-fis-ori': 'Tells whether each NF-e origin counts as domestic or imported goods.',
+  'cad-ref':
+    'Tax reform law tables: groups, rates, CST, classes, choice rules and presumed credit, in a copy of your company.',
+  'cad-ref-gru': 'Groups that classify the product for the tax reform rule.',
+  'cad-ref-ali': 'CBS and IBS parameters by year, tax transition and rates by state and city.',
+  'cad-ref-cst': 'CBS and IBS tax situation codes and the indicators of each one.',
+  'cad-ref-cla': 'Tax classes from the law and the CST linked to each one.',
+  'cad-ref-par': 'Pairs of CST and tax class, with validity, reductions and allowed documents.',
+  'cad-ref-esc': 'How the CST x class pair is chosen: by CFOP, tax group, recipient and NCM.',
+  'cad-ref-des': 'Classifications used on people to choose the tax reform rule.',
+  'cad-ref-cre': 'CBS and IBS presumed credit, with validity and settings.',
   'cad-fis-pla': 'Company chart of accounts.',
   // Base Registrations › Agricultural
   'cad-agr-ope': 'Field service groups, such as spraying.',

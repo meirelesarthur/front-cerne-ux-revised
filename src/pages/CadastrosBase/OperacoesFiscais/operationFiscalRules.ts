@@ -14,7 +14,7 @@ import { type CfopScenario, type CfopScenarioField, cfopFieldProblem, cfopScenar
 import { cfopFacts, type TaxRegime } from '@/utils/fiscalCodeRules';
 import { isTaxationComplete, type OperationUfRule, ruleForUf, type TaxValues } from '@/utils/taxPrecedence';
 
-import { movesStockWithThirdParty, type OperationDirection, type OperationTypeRule } from './operationRules';
+import { movesStockWithThirdParty, type OperationDirection, type OperationRule } from './operationRules';
 
 /** Grupos de intenção da lista (T-05), na ordem da tela. */
 export const INTENT_GROUPS = [
@@ -92,7 +92,7 @@ export type EffectSentence =
 
 export function effectSentences(
   direction: OperationDirection,
-  effects: Pick<OperationTypeRule, 'generates_financial' | 'moves_stock' | 'stock_with_third_party'>
+  effects: Pick<OperationRule, 'generates_financial' | 'moves_stock' | 'stock_with_third_party'>
 ): EffectSentence[] {
   const financial: EffectSentence = effects.generates_financial ? (direction === 'saida' ? 'receivable' : 'payable') : 'noFinancial';
   const stock: EffectSentence = !effects.moves_stock

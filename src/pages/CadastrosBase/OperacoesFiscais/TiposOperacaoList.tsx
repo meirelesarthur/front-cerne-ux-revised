@@ -14,6 +14,10 @@
 // etiqueta "Padrão Cerne", "Personalizado" ou "Próprio" (e "Modelo atualizado" quando o Padrão Cerne publicou versão
 // nova de um modelo personalizado), filtro rápido pela origem, aviso dos modelos atualizados (C-16, uma linha por
 // tipo, "Ver o que mudou" abre a ficha) e "Novo tipo" (em branco ou a partir de um modelo; `natop_create`).
+// Ajustes fiscais de 18–21/12/2026 (como o front oficial): saíram as colunas Direção, Produto ou serviço, Gera
+// (efeitos) e Tipos de produto aceitos; ficam Nome, Origem, Uso da compra e Características. As características
+// marcadas aparecem como etiquetas neutras compactas, na ordem do ERP (as três primeiras e "+N"; todas na dica).
+// "Operações" e "Última alteração" continuam (refinos do dono de 02/12 e 07/12/2026).
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
@@ -47,11 +51,11 @@ import { userPaginatedQuery } from '@/hooks/usePaginatedQueryStorage';
 import { usePermissions } from '@/hooks/usePermissions';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
-import { type OperationTypeOrigin, standardUpdateDate } from '@/utils/operationTypeModels';
+import { activeCharacteristics, type OperationTypeOrigin, standardUpdateDate } from '@/utils/operationTypeModels';
 import { styleColumTable } from '@/utils/style-colum-table';
 
 import { HeaderTable } from './HeaderTable';
-import { effectsText, productTypesText, purchaseUseText } from './OperationTypeFacts';
+import { purchaseUseText } from './OperationTypeFacts';
 import {
   listOperationTypes,
   listOperationTypesFiltered,
@@ -70,6 +74,9 @@ const ORIGIN_VARIANT: Record<OperationTypeOrigin, 'neutral' | 'purple' | 'info'>
   customized: 'purple',
   own: 'info',
 };
+
+/** Características visíveis na linha; as demais viram "+N" (a dica lista todas). */
+const CHARACTERISTICS_SHOWN = 3;
 
 /** Os tipos com modelo atualizado cabem numa página do aviso. */
 const UPDATES_PAGE_SIZE = 100;
@@ -118,7 +125,8 @@ export default function TiposOperacaoList() {
         header: text.list.table.name,
         cell: ({ row }) => (
           <Box>
-            <Text fontWeight="medium" lineClamp="1">
+            {/* R3 (22/12/2026): o nome quebra em até 2 linhas em vez de cortar ("Bonificação de sementes"). */}
+            <Text fontWeight="medium" lineClamp="2" whiteSpace="normal">
               {row.original.name}
             </Text>
             {row.original.description && (
@@ -128,7 +136,10 @@ export default function TiposOperacaoList() {
             )}
           </Box>
         ),
-        meta: { style: { width: 300, maxWidth: 300 } },
+        // 22/12/2026 (refino R1): larguras revistas (somavam ~990px): cabem em 1440px.
+        // 22/12/2026 (R3): `Table` compacto (12px nas laterais, cabeçalho em até 2 linhas) e larguras menores — cabe em
+        // 1280px com o menu secundário aberto; o Nome fica preso à esquerda (`fixed-start`) se ainda rolar.
+        meta: { style: { width: 158, maxWidth: 158 }, gridOrder: 'fixed-start' },
       }),
       ...(FISCAL_PROTOTYPE
         ? [
@@ -152,33 +163,38 @@ export default function TiposOperacaoList() {
                   </Flex>
                 );
               },
-              meta: { style: { width: 170, maxWidth: 170 } },
+              meta: { style: { width: 134, maxWidth: 134 } },
             }),
           ]
         : []),
-      columnHelper.accessor('direction', {
-        header: text.list.table.direction,
-        cell: ({ row }) => <Text>{options.direction[row.original.direction]}</Text>,
-        meta: styleColumTable.md,
-      }),
-      columnHelper.accessor('item_kind', {
-        header: text.list.table.itemKind,
-        cell: ({ row }) => <Text>{options.itemKind[row.original.item_kind]}</Text>,
-      }),
       columnHelper.accessor('purchase_use', {
         header: text.list.table.purchaseUse,
         cell: ({ row }) => <Text color={row.original.purchase_use ? undefined : 'fg.muted'}>{purchaseUseText(row.original, options) || '—'}</Text>,
+        meta: { style: { width: 104, maxWidth: 104 } },
       }),
       columnHelper.display({
-        id: 'effects',
-        header: text.list.table.effects,
-        cell: ({ row }) => <Text>{effectsText(row.original, options)}</Text>,
-      }),
-      columnHelper.display({
-        id: 'product_types',
-        header: text.list.table.productTypes,
-        cell: ({ row }) => <Text lineClamp="2">{productTypesText(row.original, options)}</Text>,
-        meta: { style: { width: 260, maxWidth: 260 } },
+        id: 'characteristics',
+        header: text.list.table.characteristics,
+        cell: ({ row }) => {
+          const labels = activeCharacteristics(row.original).map((key) => text.detail.characteristicLabels[key]);
+          if (!labels.length) return <Text color="fg.muted">—</Text>;
+          const shown = labels.slice(0, CHARACTERISTICS_SHOWN);
+          const rest = labels.length - shown.length;
+          return (
+            <Flex align="center" gap="4px" wrap="wrap">
+              {shown.map((label) => (
+                <Badge key={label} label={label} variant="neutral" />
+              ))}
+              {rest > 0 && (
+                <Flex align="center" gap="2px">
+                  <Badge label={`+${rest}`} variant="neutral" />
+                  <HintIcon label={labels.join(', ')} />
+                </Flex>
+              )}
+            </Flex>
+          );
+        },
+        meta: { style: { width: 130, maxWidth: 130 } },
       }),
       columnHelper.accessor('operations_count', {
         header: text.list.table.operations,
@@ -190,7 +206,7 @@ export default function TiposOperacaoList() {
         id: 'updated_at',
         header: text.list.table.updated,
         cell: ({ row }) => <LastChange at={row.original.updated_at} by={row.original.updated_by} />,
-        meta: { style: { width: 150, maxWidth: 150 } },
+        meta: { style: { width: 104, maxWidth: 104 } },
       }),
     ],
     [text, options]
@@ -283,6 +299,7 @@ export default function TiposOperacaoList() {
               searching ? text.list.emptyState.descriptionFiltered : text.list.emptyState.descriptionEmpty
             }
             canCreate={false}
+            density="compact"
           />
         </Box>
       </TableProvider>

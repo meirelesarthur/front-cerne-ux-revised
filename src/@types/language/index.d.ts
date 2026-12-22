@@ -147,6 +147,8 @@ import { ModuleOperations } from './module-operations';
 import { ModuleServiceTypes } from './module-service-types';
 import { ModuleFiscalOperations } from './module-fiscal-operations';
 import { ModuleFiscalKit } from './module-fiscal-kit';
+import { ModuleGoodsOrigins } from './module-goods-origins';
+import { ModuleTaxReform } from './module-tax-reform';
 import { ModuleManagementStructure } from './module-management-structure';
 import { ModuleChartOfAccounts } from './module-chart-of-accounts';
 import { ModuleProductFiscal } from './module-product-fiscal';
@@ -406,6 +408,10 @@ export interface LanguageDate {
   fiscalOperations: ModuleFiscalOperations;
   /** Peças fiscais do kit (C-01 a C-16) e glossário canônico (ESP-07); onda F1 da fila fiscal (02/12/2026). */
   fiscalKit: ModuleFiscalKit;
+  /** Origem da mercadoria (ajustes fiscais 18-21/12/2026; porte do front oficial). */
+  goodsOrigins: ModuleGoodsOrigins;
+  /** Tabelas da reforma (OBFI5050 a OBFI5130; porte do front oficial, ajustes fiscais 18-21/12/2026). */
+  taxReform: ModuleTaxReform;
   /** Estrutura gerencial: Categorias Financeiras e Centros de Custo; onda F2 da fila fiscal (02/12/2026). */
   managementStructure: ModuleManagementStructure;
   /** Plano de contas do contratante e catálogo da plataforma; onda F3 da fila fiscal (02/12/2026). */

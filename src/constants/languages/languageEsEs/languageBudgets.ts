@@ -108,6 +108,8 @@ export const languageBudgets: ModuleBudgets = {
         create: 'Nuevo Presupuesto',
         edit: 'Editar Presupuesto',
       },
+      invalidFieldsToast: 'Revise los campos resaltados antes de guardar.',
+      noChangesToast: 'No hay cambios para guardar.',
       unsavedChangesDialog: {
         title: '¿Salir sin guardar?',
         description: 'Hay cambios no guardados en este formulario que se perderán',
@@ -124,6 +126,14 @@ export const languageBudgets: ModuleBudgets = {
           date: 'Fecha',
           client: 'Cliente',
           note: 'Observación',
+          operation: 'Operación',
+          operationHint:
+            'Operación de salida usada en el cálculo del IBS/CBS. Viene del parámetro de la empresa y vale para todos los ítems sin Operación propia.',
+          operationPlaceholder: 'Elija la Operación',
+        },
+        tabs: {
+          items: 'Ítems',
+          payments: 'Pagos',
         },
         item: {
           sectionTitle: 'Ítems del Presupuesto',
@@ -131,16 +141,48 @@ export const languageBudgets: ModuleBudgets = {
           unit: 'Unidad',
           quantity: 'Cantidad',
           amount: 'Precio Unitario',
+          discountPercent: 'Descuento (%)',
           discount: 'Descuento',
           total: 'Total',
           addItem: 'Agregar Ítem',
           removeItem: 'Eliminar',
+          operation: 'Operación',
+          operationHint:
+            'Viene de la Operación del encabezado; cámbiela si este ítem usa otra. Un producto de servicio solo acepta Operación de servicio.',
+          operationFromHeader: 'Del encabezado',
+          taxes: 'Tributos',
+          showTaxes: 'Ver tributos',
+          hideTaxes: 'Ocultar tributos',
+          taxesOnSave: 'Se calcula al guardar',
+          taxesStale: 'Valores de la última grabación; se recalculan al guardar.',
+        },
+        taxes: {
+          title: 'IBS/CBS estimado',
+          status: 'Situación',
+          cst: 'CST',
+          classification: 'Clasificación',
+          cbs: 'CBS',
+          ibsState: 'IBS estatal',
+          ibsMunicipal: 'IBS municipal',
+          selectiveTax: 'Impuesto Selectivo',
+          notCalculated: 'No calculado',
+          base: 'Base',
+          rate: 'Alícuota',
+          value: 'Valor',
+          deferral: 'Diferimiento',
+          regular: 'Tributación regular',
+          pendencies: 'Pendencias (no impiden guardar)',
         },
         footer: {
           subtotal: 'Subtotal',
           freight: 'Flete',
           discount: 'Descuento',
           total: 'Total',
+          taxesTotal: 'Total de tributos',
+          totalWithTaxes: 'Total con tributos',
+          taxesHint:
+            'El Total del presupuesto no incluye los tributos (IBS/CBS). "Total con tributos" es solo informativo.',
+          taxesOnSave: 'Se calcula al guardar',
         },
         payment: {
           sectionTitle: 'Pagos',
@@ -181,6 +223,7 @@ export const languageBudgets: ModuleBudgets = {
         itemQuantityRequired: 'Ingrese la cantidad.',
         itemAmountRequired: 'Ingrese el precio unitario.',
         itemDiscountExceedsTotal: 'El descuento no puede ser mayor que el total de la línea.',
+        itemDiscountPercentMax: '¡El porcentaje del descuento no puede ser mayor que 100!',
         paymentsMin: 'Agregue al menos un pago.',
         paymentMethodRequired: 'Seleccione la forma de pago.',
         paymentInstallmentsRequired: 'Ingrese el número de cuotas.',
@@ -196,6 +239,13 @@ export const languageBudgets: ModuleBudgets = {
     },
 
     publicForm: {
+      taxes: {
+        itemColumn: 'Tributos (estimación)',
+        taxesTotal: 'Total de tributos (estimación)',
+        totalWithTaxes: 'Total con tributos',
+        notIncludedHint:
+          'El Total de arriba no incluye los tributos (IBS/CBS). "Total con tributos" es solo informativo.',
+      },
       pageTitle: 'Aprobación de Presupuesto',
       loadingState: 'Cargando presupuesto...',
       notFoundState: {

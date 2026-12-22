@@ -63,7 +63,7 @@
 import { useMemo, useState } from 'react';
 import type { ElementType } from 'react';
 
-import { Box, Flex, Icon, Text, useDisclosure, VStack } from '@chakra-ui/react';
+import { Box, Flex, Icon, Text, useDisclosure } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { format } from 'date-fns';
 import { FaWhatsapp } from 'react-icons/fa';
@@ -78,6 +78,7 @@ import { GridSettingsFloatingPanel } from '@/components/GridSettings/GridSetting
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
 import { ListToolbar } from '@/components/ui/ListToolbar';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusTag } from '@/components/ui/StatusTag';
 
 import { TableProvider } from '@/contexts/TableContext';
@@ -259,7 +260,7 @@ export default function BudgetsList() {
             color={`${budgetStatusColor[row.original.status]}.500`}
           />
         ),
-        meta: { ...styleColumTable.md, gridLabel: languageGB.defaltStrings.statusColumn },
+        meta: { style: { width: 136 }, gridLabel: languageGB.defaltStrings.statusColumn },
       }),
       columnHelper.accessor('code', {
         header: text.list.columns.code,
@@ -283,12 +284,23 @@ export default function BudgetsList() {
         id: 'client',
         header: text.list.columns.client,
         enableHiding: false, // coluna-âncora — nunca ocultável
+        // Refino de 22/12/2026: nome em cima e CPF/CNPJ embaixo, esmaecido — o nome não é mais cortado pelo
+        // documento e a coluna cabe em 1280px.
         cell: ({ row }) => (
-          <Text fontWeight="medium" lineClamp="1">
-            {formatClientLabel(row.original.client)}
-          </Text>
+          <Box minW={0}>
+            <Text fontWeight="medium" lineClamp="2" whiteSpace="normal" title={row.original.client?.name ?? undefined}>
+              {row.original.client?.name || '—'}
+            </Text>
+            {row.original.client?.nif && (
+              <Text fontSize="sm" color="fg.muted" lineClamp="1">
+                {row.original.client.nif}
+              </Text>
+            )}
+          </Box>
         ),
-        meta: { gridLabel: text.list.columns.client },
+        // R3 (22/12/2026): `Table` compacto e Cliente em 176px com o nome em até 2 linhas — a lista cabe em 1280px com
+        // o menu secundário aberto (antes Vl. total ficava fora da tela).
+        meta: { style: { width: 176 }, gridLabel: text.list.columns.client },
       }),
       // LM-05 — "responsável": GAP-BG-07 (revalidação, ✅ CONCLUÍDO) —
       // `BudgetListResource` real agora expõe `responsavel` (string FLAT).
@@ -296,8 +308,12 @@ export default function BudgetsList() {
       columnHelper.accessor((row) => row.responsavel ?? '', {
         id: 'user',
         header: text.list.columns.user,
-        cell: ({ row }) => <Text fontSize="sm">{row.original.responsavel ?? '—'}</Text>,
-        meta: { gridLabel: text.list.columns.user },
+        cell: ({ row }) => (
+          <Text fontSize="sm" lineClamp="2" whiteSpace="normal">
+            {row.original.responsavel ?? '—'}
+          </Text>
+        ),
+        meta: { style: { width: 84 }, gridLabel: text.list.columns.user },
       }),
       columnHelper.accessor('total', {
         header: text.list.columns.total,
@@ -306,7 +322,7 @@ export default function BudgetsList() {
             {formatCurrencyBRL(row.original.total)}
           </Text>
         ),
-        meta: { ...styleColumTable.md, gridLabel: text.list.columns.total },
+        meta: { style: { width: 108 }, gridLabel: text.list.columns.total },
       }),
       columnHelper.display({
         id: 'acoes',
@@ -452,11 +468,8 @@ export default function BudgetsList() {
             </>
           }
         >
-          <VStack align="flex-start" gap={1}>
-            <Text fontSize="2xl" fontWeight="bold" color="brandColorText">
-              {text.singularLabel}
-            </Text>
-          </VStack>
+          {/* Refino de 22/12/2026: título pelo `PageHeader` do kit, como as listas irmãs. */}
+          <PageHeader title={text.singularLabel} count={budgetsList.data?.data?.pagination?.total} />
         </HeaderGrid>
 
         <ListToolbar
@@ -489,6 +502,7 @@ export default function BudgetsList() {
             canCreate={filtersApplied === 0 && canCreate}
             createLabel={text.list.emptyState.cta}
             onCreate={() => navigate('/operacional/orcamentos/novo')}
+            density="compact"
           />
         </Box>
       </TableProvider>

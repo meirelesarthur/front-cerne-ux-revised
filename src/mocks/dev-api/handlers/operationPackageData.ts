@@ -12,7 +12,7 @@
 // -----------------------------------------------------------------------------
 
 import type { IntentGroup, UnsupportedReason } from '@/pages/CadastrosBase/OperacoesFiscais/operationFiscalRules';
-import type { FiscalProductType, OperationTypeLinkRule, OperationTypeRule } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import type { FiscalProductType, OperationRule, OperationTypeLinkRule } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import type { ActivityPackageMap } from '@/utils/activityToOperations';
 import type { CfopScenario } from '@/utils/cfopScenario';
 import type { TaxRegime } from '@/utils/fiscalCodeRules';
@@ -22,7 +22,11 @@ export const packageTypeUuid = (n: number) => `demo-ot-${String(n).padStart(3, '
 export const packageTemplateUuid = (n: number) => `demo-om-${String(n).padStart(3, '0')}`;
 export const packageOperationUuid = (n: number) => `demo-op-${String(n).padStart(3, '0')}`;
 
-export interface PackageOperationType extends OperationTypeRule {
+/**
+ * Semente do tipo no formato de 02/12/2026; desde 19/12/2026 `fiscalOperationsDemo.ts` a converte no Tipo sem
+ * direção (a direção vira a natureza e a das Operações novas; o financeiro, o das Operações novas).
+ */
+export interface PackageOperationType extends OperationRule {
   uuid: string;
   name: string;
   description: string | null;
@@ -57,6 +61,14 @@ export const PACKAGE_EXTRA_TYPES: PackageOperationType[] = [
   { uuid: packageTypeUuid(24), name: 'Bonificação, amostra ou brinde enviado', description: 'Saída sem cobrança: bonificação, amostra ou brinde.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...STOCK, accepted_product_types: ['producao_propria', 'insumo', 'uso_consumo'] },
   // Presunção 5 (04/12/2026): quem diz que é revenda é a Operação; a mercadoria é insumo ou uso e consumo.
   { uuid: packageTypeUuid(25), name: 'Venda de mercadoria', description: 'Venda do que foi comprado para revender.', direction: 'saida', item_kind: 'produto', purchase_use: null, ...BOTH, accepted_product_types: ['insumo', 'uso_consumo'] },
+  // 22/12/2026 (refino R1): a prestação de serviço que o orçamento usa (item de serviço) passa a existir no cadastro
+  // de Operações. Número 28 (26 e 27 são tipos criados pela empresa); característica "Serviço" em
+  // `fiscalOperationsDemo.ts` (SEED_CHARACTERISTICS).
+  { uuid: packageTypeUuid(28), name: 'Prestação de serviço', description: 'Serviço que a fazenda presta a terceiros.', direction: 'saida', item_kind: 'servico', purchase_use: null, ...FIN, accepted_product_types: ['servico'] },
+  // 22/12/2026 (refino R3): o frete de SAÍDA do CT-e que a fazenda emite (ela transporta para terceiros). Nome do CFOP
+  // 5356/6356 da tabela oficial; característica "Frete" em `fiscalOperationsDemo.ts` (SEED_CHARACTERISTICS), como o
+  // Tipo 6 "Frete sobre compra" (sem "Serviço", decisão de 16/12).
+  { uuid: packageTypeUuid(29), name: 'Prestação de serviço de transporte', description: 'Frete que a fazenda faz para terceiros, com CT-e.', direction: 'saida', item_kind: 'servico', purchase_use: null, ...FIN, accepted_product_types: ['servico'] },
 ];
 
 /** Vínculos dos tipos novos (só informativos). */
@@ -87,6 +99,10 @@ export const PACKAGE_EXTRA_TEMPLATES: PackageTemplate[] = [
   { ...template(36, 'Compra de insumos importados', 2), financial_category_uuid: 'demo-fc-001', requires_purchase_order: true },
   template(37, 'Venda de mercadoria para revenda', 25),
   template(38, 'Devolução de máquina comprada', 13),
+  // 22/12/2026 (refino R1): modelo da prestação de serviço do orçamento.
+  template(39, 'Prestação de serviço de pulverização', 28),
+  // 22/12/2026 (refino R3): modelo do frete de saída (CT-e emitido pela fazenda).
+  template(40, 'Frete de grãos para terceiros', 29),
 ];
 
 // ---- Conteúdo fiscal dos modelos (ESP-13, regra 3) ------------------------------------------------------------
@@ -203,6 +219,9 @@ export const TEMPLATE_FISCAL: Record<number, TemplateFiscalContent> = {
   36: content('comprar', 'Compra de insumos vindos do exterior.', 'Ex.: defensivo importado direto do fabricante.', cfop('3101', null), BUY, { unsupported: 'import' }),
   37: content('vender', 'Venda de mercadoria comprada para revenda.', 'Ex.: ração vendida na loja da fazenda.', cfop('5102', '6102'), SELL),
   38: content('devolucoes', 'A fazenda devolve uma máquina que comprou.', 'Ex.: implemento entregue com defeito.', cfop('5553', '6553'), GIVE_BACK, { finality: '4' }),
+  39: content('vender', 'Serviço de pulverização prestado a terceiros.', 'Ex.: pulverização na lavoura de um vizinho.', cfop('5933', '6933'), SEND),
+  // Transporte é tributado pelo ICMS (prestação), por isso a tributação de venda.
+  40: content('vender', 'Frete que a fazenda faz para terceiros com o próprio caminhão.', 'Ex.: transporte da soja de um vizinho até o armazém.', cfop('5356', '6356'), SELL),
 };
 
 // ---- Operações de demonstração com dados fiscais ----------------------------------------------------------------
@@ -257,6 +276,13 @@ export const PACKAGE_EXTRA_OPERATIONS: { n: number; template: number; name?: str
   { n: 18, template: 22, name: 'Venda de soja — Goiás' },
   { n: 19, template: 28 },
   { n: 20, template: 32 },
+  // 22/12/2026 (refino R1): as Operações de saída que o orçamento usa (venda de mercadoria e prestação de serviço),
+  // agora no cadastro de Operações; os uuids `demo-op-901` e `demo-op-902` são os que o orçamento já gravava.
+  { n: 901, template: 37 },
+  { n: 902, template: 39 },
+  // 22/12/2026 (refino R3): frete de saída para o CT-e emitido pela fazenda (antes só havia o "8 - Frete de insumos",
+  // de entrada).
+  { n: 903, template: 40 },
 ];
 
 // ---- Onda F9 (03/12/2026): atividades da fazenda → pacote (assistente de implantação, ESP-14 regra 5) --------------

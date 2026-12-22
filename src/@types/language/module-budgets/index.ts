@@ -126,6 +126,9 @@ export interface ModuleBudgets {
         create: string;
         edit: string;
       };
+      /** UT-000830 (front oficial) — feedback explícito (sem falha silenciosa) no Salvar. */
+      invalidFieldsToast: string;
+      noChangesToast: string;
       /** Guarda de saída sem salvar (`useUnsavedChangesGuard`) — mirror
        *  `module-plannings`/`module-breeding-batch`. */
       unsavedChangesDialog: {
@@ -151,6 +154,15 @@ export interface ModuleBudgets {
           date: string;
           client: string;
           note: string;
+          /** Decisão "A" (19/12/2026): Operação do cabeçalho (só saída, ativas). */
+          operation: string;
+          operationHint: string;
+          operationPlaceholder: string;
+        };
+        /** Abas "Itens" e "Pagamentos" (ajuste de tela, 18/12/2026). */
+        tabs: {
+          items: string;
+          payments: string;
         };
         item: {
           sectionTitle: string;
@@ -158,16 +170,50 @@ export interface ModuleBudgets {
           unit: string;
           quantity: string;
           amount: string;
+          discountPercent: string;
           discount: string;
           total: string;
           addItem: string;
           removeItem: string;
+          /** Operação do item (sugerida pela do cabeçalho). */
+          operation: string;
+          operationHint: string;
+          operationFromHeader: string;
+          /** Total de tributos do item e o detalhe expansível. */
+          taxes: string;
+          showTaxes: string;
+          hideTaxes: string;
+          taxesOnSave: string;
+          taxesStale: string;
+        };
+        /** Detalhe do IBS/CBS do item (só leitura). */
+        taxes: {
+          title: string;
+          status: string;
+          cst: string;
+          classification: string;
+          cbs: string;
+          ibsState: string;
+          ibsMunicipal: string;
+          selectiveTax: string;
+          notCalculated: string;
+          base: string;
+          rate: string;
+          value: string;
+          deferral: string;
+          regular: string;
+          pendencies: string;
         };
         footer: {
           subtotal: string;
           freight: string;
           discount: string;
           total: string;
+          /** Tributos ao lado do Total, que NÃO os inclui. */
+          taxesTotal: string;
+          totalWithTaxes: string;
+          taxesHint: string;
+          taxesOnSave: string;
         };
         payment: {
           sectionTitle: string;
@@ -217,6 +263,7 @@ export interface ModuleBudgets {
         itemQuantityRequired: string;
         itemAmountRequired: string;
         itemDiscountExceedsTotal: string;
+        itemDiscountPercentMax: string;
         paymentsMin: string;
         paymentMethodRequired: string;
         paymentInstallmentsRequired: string;
@@ -241,6 +288,14 @@ export interface ModuleBudgets {
      *  acrescenta o que não existe em nenhum dos dois: título/estados da
      *  página pública, seleção de pagamento e ação Aprovar/Negar. */
     publicForm: {
+      /** Decisão "A" do dono (19/12/2026): tributos estimados (IBS/CBS) no link público — sem CST/classe/Operação.
+       *  O "Total" NÃO inclui os tributos; "Total com tributos" é informativo. */
+      taxes: {
+        itemColumn: string;
+        taxesTotal: string;
+        totalWithTaxes: string;
+        notIncludedHint: string;
+      };
       pageTitle: string;
       loadingState: string;
       notFoundState: { title: string; description: string };

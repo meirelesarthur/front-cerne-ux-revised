@@ -1,6 +1,6 @@
 # NF-e: emissão, eventos e inutilização de numeração
 
-Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-06 e `SidePanel` do
+Atualizado em 22/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-06 e `SidePanel` do
 kit e regras puras (portáveis)
 
 Relacionados: [kit-fiscal.md](kit-fiscal.md) (C-06, `SidePanel`, C-01, C-05, C-09, C-10, C-11, C-16, C-18),
@@ -168,6 +168,26 @@ Decisão do **dono** (em destaque) e do **especialista fiscal** separadas; as de
 | PF6-10 | Revisável | O impacto de completar o produto conta as notas em digitação e as rejeitadas que levam o produto | `nfeDemo.ts` (`syncDraftCounts`), `productFiscalDemo.ts` |
 | PF6-12 | Revisável | A primeira transmissão do emissor de GO encontra a SEFAZ fora do ar (para mostrar a regra 13); a segunda autoriza | `nfeDemo.ts` (`unavailableOnce`) |
 
+**Ajustes fiscais de 18 a 21/12/2026 (tela 16 do documento; front oficial como referência; 22/12/2026)**
+
+- **Operação:** o campo lista só Operações de saída ativas; a Operação **gravada** na nota continua na lista mesmo
+  inativa (como o `persistedNatureOptionRef` do front oficial), no fim, com o selo de aviso "Inativa", e pode ficar
+  escolhida; a conferência continua dizendo que ela está desativada. O selo é decisão de UX deste front (o oficial
+  não mostra selo): para quem conhece pouco o sistema, a Operação não "some" nem parece válida sem aviso.
+- **Origens novas no painel fiscal do item (C-01):** "Do emissor" (alíquota de PIS/COFINS; decisão do dono de 21/12:
+  a alíquota vem do emissor, não do produto nem do grupo) e "Da Operação de devolução" (CST na NF-e de devolução).
+  As duas entram em `FiscalValueOrigin`/`VALUE_ORIGINS` do kit (`fiscalKit.ts`) e no `ValueOrigin`.
+- **IBS/CBS do item:** bloco como o `NfeItemIbsCbsBlock` do oficial — CST IBS/CBS, Classificação tributária, Nível da
+  regra, Fonte da regra ("Parâmetro da Operação", "Parâmetro do CFOP", "Padrão da empresa"; em notas antigas também
+  "Padrão da Operação", "Condição do emissor"…), Regra da ("Cópia da empresa", "Padrão da GB"), Ano da alíquota, Base
+  de cálculo, CBS, IBS estadual e IBS municipal (alíquota efetiva · valor). Recolhido, com o selo "Ainda não
+  obrigatório para você" e a ajuda "Conforme orientação do seu contador", enquanto a obrigação não vale para o emissor
+  (decisão da API); obrigatório, aberto e sem selo. Só leitura.
+- **Pendências do motor:** as frases do oficial (`taxWarnings`, em `taxEngineWarnings.ts`), inclusive "Cadastre a
+  alíquota padrão de PIS/COFINS no emissor." e as longas (`regular_default_invalid`); código desconhecido mostra a
+  frase da API. São só aviso: aparecem no cartão do item e no painel fiscal, numa lista própria (`PendencyList`) que
+  quebra a linha livremente, sem truncar; nunca impedem emitir.
+
 ## O que mudou
 
 **Melhorias da análise do protótipo (decisões do dono, 07/12/2026; não portar):**
@@ -265,6 +285,34 @@ inscrição estadual {value} do emissor {issuer} no cadastro dela.", com o próx
 lista mostra só as notas dos emissores do contratante de demonstração de quem entra. Detalhe em
 [implantacao-fiscal.md](implantacao-fiscal.md).
 
+**Ajustes fiscais de 18 a 21/12/2026 (22/12/2026; tela 16; não portar o simulador):**
+
+- Campo Operação: a gravada e hoje inativa continua na lista, com o selo "Inativa" (`intentItemsWithPersisted`, regra
+  pura em `src/pages/Fiscal/NfeEmitidas/prototype/nfeItemTaxation.ts`; usada em `NfePage.tsx`; `IntentSelect` do kit
+  com `badge`/`badgeTone="warning"`). A nota resolvida passa a trazer o grupo de intenção da Operação
+  (`NfeResolvedOperation.intent_group`).
+- Refino de 22/12/2026: a lista de Operações da NF-e deixa de fora as Operações cujo Tipo é de **serviço ou frete**,
+  como o recorte `document=nfe_out` do oficial (o simulador, `nfeDemo.ts`, filtra pelas características do Tipo). Sem
+  isso, a "Prestação de serviço de pulverização" (902, do orçamento) aparecia na NF-e.
+- Painel fiscal do item (`NfeItemFiscalDialog.tsx`): linhas "Alíquota do PIS" e "Alíquota da COFINS" com a origem "Do
+  emissor" (nome do emissor na dica); CST com "Da Operação de devolução" quando a Operação é de devolução; embaixo, o
+  bloco IBS/CBS e as pendências (`NfeItemIbsCbsSection.tsx`: `AdvancedSection` com `badge`, `SimpleTable`,
+  `PendencyList`). O cartão do item (`NfeItemCard.tsx`) mostra as pendências embaixo do resumo fiscal.
+- Kit: `FiscalValueOrigin` com `issuer` e `return_operation` (`src/components/ui/fiscalKit.ts`, textos em
+  `languageFiscalKit` nos 3 idiomas); peça nova `PendencyList` (`src/components/ui/PendencyList.tsx`: título e uma
+  linha por pendência com o ícone `warning`, fundo `feedBack.warn`; portável; serve também ao orçamento).
+- `src/pages/Fiscal/NfeEmitidas/taxEngineWarnings.ts` portado do front oficial (portável), com os textos
+  `nfeEmission.taxWarnings` e o bloco `nfeEmission.ibsCbs` (+ `operationInactive`) nos 3 idiomas e no tipo.
+- Tipos da nota (`src/pages/Fiscal/prototype/nfeService.ts`): `NfeItemIbsCbs`, `NfeTaxPendency`,
+  `NfeItemPisCofinsRates`; no item, `pis_cofins_rates`, `ibs_cbs` e `pendencies` (opcionais).
+- Simulador (`nfeDemo.ts`): alíquota de PIS/COFINS do emissor (Tocantins 1,65% e 7,6%; Goiás sem alíquota, que gera
+  a pendência quando o CST tributa); IBS/CBS do ano-teste de 2026 (CBS 0,9%, IBS estadual 0,1%, IBS municipal 0%),
+  fonte "Parâmetro da Operação" na "Venda de soja — Tocantins", "Parâmetro do CFOP" nas outras vendas e nas remessas,
+  "Padrão da empresa" no resto; remessa para armazém geral suspensa (CST 550, sem valor); obrigatório fora do Simples;
+  pendências de exemplo (Cerealista Horizonte sem a classificação do destinatário, milho sem crédito presumido, Goiás
+  com a alíquota do padrão da GB, armazém com o par padrão que não serve ao imposto regular); nota nova em digitação
+  com a "Venda de soja" (inativa) para a Grãos do Planalto.
+
 ## Como validar
 
 `yarn dev` com `VITE_DEV_MOCKS=true`; login `faturista@cerne-demo.test` ou `responsavel.fiscal@cerne-demo.test`
@@ -324,6 +372,19 @@ detalhe do emissor da F4). Não conferidos no navegador: os downloads de DANFE, 
 testes do simulador) e o passo 11 (flag desligada, só pelo código e pelo `nfe-create-route.test.tsx`). Passo 12
 conferido no navegador em 03/12/2026 (1366 px).
 
+Ajustes fiscais de 18 a 21/12/2026 (não conferidos no navegador; a validação visual é central):
+
+1. Fiscal › NF-e › NFe Emitidas, nota em digitação da Grãos do Planalto: o campo Operação mostra "Venda de soja" com o
+   selo "Inativa"; a lista abre com as Operações de saída ativas e a "Venda de soja" no fim.
+2. Nota da Cerealista Horizonte (soja, Tocantins): no cartão do item, a pendência "Falta a classificação de
+   destinatário…"; em "Ver detalhes fiscais", "Alíquota do PIS"/"Alíquota da COFINS" com "Do emissor" e o bloco
+   IBS/CBS aberto (regime normal) com a fonte "Parâmetro da Operação" ou "Parâmetro do CFOP".
+3. Nota do armazém (autorizada 1246): CST 550, valores zerados e a pendência longa do par padrão quebrando a linha.
+4. Nota de milho: pendência do crédito presumido; nota do emissor de Goiás: "alíquota de 2026… padrão da GB".
+5. Testes: `npx vitest run src/pages/Fiscal/NfeEmitidas/taxEngineWarnings.test.ts
+   src/pages/Fiscal/NfeEmitidas/prototype/nfeItemTaxation.test.ts src/mocks/dev-api/handlers/nfeDemo.taxes.test.ts
+   src/components/ui/fiscalKit.test.ts`.
+
 ## A fazer
 
 - [ ] **Front (kit):** abas que rolam na horizontal em tela estreita (recipe de `Tabs`), para a nota e o emissor com
@@ -342,6 +403,18 @@ conferido no navegador em 03/12/2026 (1366 px).
   autorização, histórico da nota; cálculo do ICMS desonerado (PF6-3).
 - [ ] **Especialista fiscal:** prazos e condições legais dos eventos antes de virarem aviso (ESP-17, regra 8); PF6-3 e
   PF6-4.
+- [x] ~~**Front (navegador):** conferir os passos dos ajustes de 18 a 21/12 (selo "Inativa", origens novas, bloco
+  IBS/CBS e pendências longas)~~ — conferido em 22/12/2026 a 1440 px (nota da "Venda de soja" inativa e nota do
+  emissor de GO com pendência).
+- [ ] **Front (casca da ficha):** no `RecordHeader` da nota a 1440 px com o menu secundário aberto, "ICMS" e "Última
+  alteração" quebram para uma segunda linha solta; rever o resumo do cabeçalho (fora dos ajustes fiscais).
+- [ ] **Backend:** motor de tributação real na nota (IBS/CBS por item, fonte e origem da regra, pendências) e a
+  alíquota de PIS/COFINS do emissor; o simulador só demonstra.
+- [ ] **Front:** quando o cadastro do emissor do protótipo ganhar "Alíquota padrão de PIS (%)" e "de COFINS (%)"
+  (tela 3), o simulador da nota deve lê-las de lá em vez da tabela própria (`ISSUER_PIS_COFINS`).
+
+**Pendência de decisão (dono, 22/12/2026):** selo "Inativa" na Operação gravada fora da lista (decisão de UX deste
+front; o oficial mantém a opção sem selo).
 
 **Pendências de decisão:** PF6-8 (dono); PF6-3 e PF6-4 (especialista fiscal); as demais (PF6-6, PF6-7, PF6-9, PF6-10,
 PF6-12 a PF6-16) são revisáveis. PF6-1 decidida em 04/12/2026 (presunção 14); PF6-2 e PF6-5 e a entrada da exceção
@@ -370,3 +443,6 @@ decisão:
 | 04/12/2026 | (commit das presunções) | Presunção 6: tributação só da Operação (UF do emissor) e do produto, sem "Da exceção"; presunção 12: rateio da receita sem "Venda de grãos" automática (PF6-5 decidida); presunção 14: Faturista cancela e faz carta de correção com `nfe_edit`, inutilização segue com `issue_edit` (PF6-1 decidida) |
 | 07/12/2026 | (a commitar) | Melhorias da análise do protótipo: ficha da nota com cabeçalho e abas (`RecordHeader` + `RecordTabList`), contador de pendências por aba, aba que não se aplica escondida; exceção fiscal vale na nota e vence a Operação por UF, o produto e o grupo; permissão própria `nfe_tax_edit` (PF6-2 decidida); rateio sem categoria vira aviso, com a categoria sugerida pela Operação (PF6-5 decidida); vazio guiado na lista; premissas PF6-13 a PF6-16; pendências de decisão da análise listadas |
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da nota no rodapé fixo (`ActionFooter`), não no cabeçalho: Duplicar · Devolver · Salvar rascunho · Conferir e emitir (cada um quando se aplica); "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |
+| 22/12/2026 | (a commitar) | Ajustes fiscais de 18 a 21/12 (tela 16): Operação gravada e inativa continua na lista com o selo "Inativa"; origens "Do emissor" (PIS/COFINS) e "Da Operação de devolução" no kit e no painel fiscal; bloco IBS/CBS por item (fontes "Parâmetro da Operação", "Parâmetro do CFOP", "Padrão da empresa"); pendências do motor com as frases do oficial (`taxEngineWarnings.ts`) na peça nova `PendencyList`; simulador com IBS/CBS, pendências e nota com Operação inativa |
+| 22/12/2026 | (a commitar) | Refino (tela 16): lista de Operações da NF-e sem as de serviço e frete (recorte `nfe_out` do oficial), conferência no navegador |
+| 22/12/2026 | (varredura de interface, a commitar) | Bloco IBS/CBS do item (`prototype/NfeItemIbsCbsSection.tsx`): nível, fonte, dono da regra e ano da alíquota saem da tabela e vão para a dica do título; sai o selo "Ainda não obrigatório para você" (a seção recolhida já diz). Pendências do cálculo com frases curtas (`taxWarnings`, 3 idiomas). Parcelas do formulário antigo: "A soma das parcelas pode diferir do total em centavos." (sem "comportamento do legado"; também em Contas a receber). |

@@ -108,6 +108,8 @@ export const languageBudgets: ModuleBudgets = {
         create: 'New Budget',
         edit: 'Edit Budget',
       },
+      invalidFieldsToast: 'Review the highlighted fields before saving.',
+      noChangesToast: 'No changes to save.',
       unsavedChangesDialog: {
         title: 'Leave without saving?',
         description: 'There are unsaved changes in this form that will be lost',
@@ -124,6 +126,14 @@ export const languageBudgets: ModuleBudgets = {
           date: 'Date',
           client: 'Client',
           note: 'Note',
+          operation: 'Operation',
+          operationHint:
+            'Outbound Operation used to calculate IBS/CBS. It comes from the company parameter and applies to every item without its own Operation.',
+          operationPlaceholder: 'Choose the Operation',
+        },
+        tabs: {
+          items: 'Items',
+          payments: 'Payments',
         },
         item: {
           sectionTitle: 'Budget Items',
@@ -131,16 +141,48 @@ export const languageBudgets: ModuleBudgets = {
           unit: 'Unit',
           quantity: 'Quantity',
           amount: 'Unit Price',
+          discountPercent: 'Discount (%)',
           discount: 'Discount',
           total: 'Total',
           addItem: 'Add Item',
           removeItem: 'Remove',
+          operation: 'Operation',
+          operationHint:
+            'Comes from the header Operation; change it if this item uses another one. A service product only accepts a service Operation.',
+          operationFromHeader: 'From the header',
+          taxes: 'Taxes',
+          showTaxes: 'Show taxes',
+          hideTaxes: 'Hide taxes',
+          taxesOnSave: 'Calculated on save',
+          taxesStale: 'Values from the last save; they will be recalculated on save.',
+        },
+        taxes: {
+          title: 'Estimated IBS/CBS',
+          status: 'Status',
+          cst: 'CST',
+          classification: 'Classification',
+          cbs: 'CBS',
+          ibsState: 'State IBS',
+          ibsMunicipal: 'Municipal IBS',
+          selectiveTax: 'Selective Tax',
+          notCalculated: 'Not calculated',
+          base: 'Base',
+          rate: 'Rate',
+          value: 'Value',
+          deferral: 'Deferral',
+          regular: 'Regular taxation',
+          pendencies: 'Pending items (do not block saving)',
         },
         footer: {
           subtotal: 'Subtotal',
           freight: 'Freight',
           discount: 'Discount',
           total: 'Total',
+          taxesTotal: 'Taxes total',
+          totalWithTaxes: 'Total with taxes',
+          taxesHint:
+            'The budget Total does not include taxes (IBS/CBS). "Total with taxes" is informative only.',
+          taxesOnSave: 'Calculated on save',
         },
         payment: {
           sectionTitle: 'Payments',
@@ -182,6 +224,7 @@ export const languageBudgets: ModuleBudgets = {
         itemQuantityRequired: 'Enter the quantity.',
         itemAmountRequired: 'Enter the unit price.',
         itemDiscountExceedsTotal: 'The discount cannot be greater than the line total.',
+        itemDiscountPercentMax: 'The discount percentage cannot be greater than 100!',
         paymentsMin: 'Add at least one payment.',
         paymentMethodRequired: 'Select the payment method.',
         paymentInstallmentsRequired: 'Enter the number of installments.',
@@ -197,6 +240,13 @@ export const languageBudgets: ModuleBudgets = {
     },
 
     publicForm: {
+      taxes: {
+        itemColumn: 'Taxes (estimate)',
+        taxesTotal: 'Total taxes (estimate)',
+        totalWithTaxes: 'Total with taxes',
+        notIncludedHint:
+          'The Total above does not include taxes (IBS/CBS). "Total with taxes" is for information only.',
+      },
       pageTitle: 'Budget Approval',
       loadingState: 'Loading budget...',
       notFoundState: {

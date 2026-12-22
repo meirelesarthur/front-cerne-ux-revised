@@ -223,7 +223,7 @@ export const languageIncomes: ModuleIncomes = {
       installmentsTab: {
         sectionTitle: 'Cuotas',
         sectionHint:
-          'Las cuotas se redondean de forma aislada — la suma puede diferir levemente del total (comportamiento heredado, preservado deliberadamente).',
+          'La suma de las cuotas puede diferir del total en centavos.',
         hasDownPayment: 'Tiene entrada',
         downPaymentDate: 'Fecha de la Entrada',
         downPaymentValue: 'Valor de la Entrada',

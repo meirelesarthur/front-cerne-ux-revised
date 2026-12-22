@@ -345,7 +345,6 @@ export function ProductFiscalStep({
           <AdvancedSection
             title={text.step.sections.reform}
             hint={text.hints.reform}
-            badge={text.step.reformBadge}
             defaultOpen={false}
             hasErrors={reformErrors}
           >

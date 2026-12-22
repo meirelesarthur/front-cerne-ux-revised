@@ -29,7 +29,7 @@
 // (`BudgetListResource` não expõe `hash`, GAP-BG-FE-07 2ª parte).
 // -----------------------------------------------------------------------------
 
-import { ElementType, useEffect } from 'react';
+import { ElementType, useEffect, useState } from 'react';
 
 import {
   Badge,
@@ -67,7 +67,16 @@ import { queryKey } from '@/constants/query-key';
 
 import { getBudget } from '@/services/v2/Budgets/budget-service';
 
-import type { BudgetData, BudgetPaymentData } from '@/@types/v2/Budgets';
+import type { BudgetData, BudgetItemData, BudgetPaymentData } from '@/@types/v2/Budgets';
+
+import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
+import { StatusTag } from '@/components/ui/StatusTag';
+import { TotalsSummary } from '@/components/ui/TotalsSummary';
+
+import { formatBudgetQuantity } from './budget-format';
+import { budgetOperationLabel } from './budget-operation';
+import { BudgetItemSubLine, BudgetItemTaxesInline } from './BudgetItemSubLine';
+import { BudgetItemTaxesDetail } from './BudgetItemTaxesDetail';
 
 const BUDGET_LIST_ROUTE = '/operacional/orcamentos';
 
@@ -108,7 +117,6 @@ export default function BudgetDetalhe() {
 
   const text = languageGB.budgets.budget;
   const detailText = text.detail;
-  const itemText = text.form.fields.item;
   const paymentText = text.form.fields.payment;
   const financialText = paymentText.installmentDetails;
   const noData = '—';
@@ -244,17 +252,12 @@ export default function BudgetDetalhe() {
       }
     >
       <Box px={{ base: 4, md: 10 }} pb={8}>
+        {/* Refino de 22/12/2026: situação no mesmo `StatusTag` da listagem. */}
         <Skeleton loading={isLoading} width="fit-content">
-          <Flex align="center" gap={2}>
-            <Box
-              boxSize="2.5"
-              borderRadius="full"
-              bg={budget ? `${budgetStatusColor[budget.status]}.500` : 'gray.500'}
-            />
-            <Text fontSize="sm" color="fg.muted">
-              {budget?.status_label ?? text.singularLabel}
-            </Text>
-          </Flex>
+          <StatusTag
+            label={budget?.status_label ?? text.singularLabel}
+            color={budget ? `${budgetStatusColor[budget.status]}.500` : 'gray.500'}
+          />
         </Skeleton>
 
         <Flex direction="column" gap={6} mt={6}>
@@ -283,6 +286,11 @@ export default function BudgetDetalhe() {
               />
               <InfoField label={text.list.columns.user} value={budget?.responsavel ?? noData} />
               <InfoField label={text.list.columns.status} value={budget?.status_label ?? noData} />
+              {/* Decisão "A" (19/12/2026): Operação do cabeçalho. */}
+              <InfoField
+                label={text.form.fields.header.operation}
+                value={budget?.operation ? budgetOperationLabel(budget.operation) : noData}
+              />
               <InfoField label={text.form.fields.header.note} value={budget?.note ?? noData} />
             </SimpleGrid>
           </Box>
@@ -305,32 +313,8 @@ export default function BudgetDetalhe() {
                 {detailText.emptyItems}
               </Text>
             ) : (
-              <Box overflowX="auto">
-                <Table.Root size="sm">
-                  <Table.Header>
-                    <Table.Row>
-                      <Table.ColumnHeader>{itemText.product}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{itemText.unit}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{itemText.quantity}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{itemText.amount}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{itemText.discount}</Table.ColumnHeader>
-                      <Table.ColumnHeader>{itemText.total}</Table.ColumnHeader>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {(budget?.items ?? []).map((row) => (
-                      <Table.Row key={row.uuid}>
-                        <Table.Cell>{row.product?.description ?? noData}</Table.Cell>
-                        <Table.Cell>{row.product?.unit ?? noData}</Table.Cell>
-                        <Table.Cell>{row.quantity}</Table.Cell>
-                        <Table.Cell>{formatCurrencyBRL(row.amount)}</Table.Cell>
-                        <Table.Cell>{formatCurrencyBRL(row.discount ?? 0)}</Table.Cell>
-                        <Table.Cell>{formatCurrencyBRL(row.total)}</Table.Cell>
-                      </Table.Row>
-                    ))}
-                  </Table.Body>
-                </Table.Root>
-              </Box>
+              // Decisão "A" (19/12/2026): colunas Operação e Tributos, com o mesmo detalhe expansível do formulário.
+              <BudgetDetailItemsTable items={budget?.items ?? []} noData={noData} />
             )}
           </Box>
 
@@ -504,27 +488,154 @@ export default function BudgetDetalhe() {
             >
               {detailText.sections.totals}
             </Text>
-            <SimpleGrid columns={columnsForm.default} gap={6}>
-              <InfoField
-                label={text.form.fields.footer.subtotal}
-                value={budget ? formatCurrencyBRL(budget.subtotal) : noData}
+            {/* Decisão "A" (19/12/2026): o Total NÃO inclui os tributos. Refino de 22/12/2026: `TotalsSummary` com o
+                Total em destaque e os tributos no bloco informativo, como no formulário. */}
+            <Flex justify="flex-end">
+              <TotalsSummary
+                testId="budget-detail-totals"
+                lines={[
+                  {
+                    key: 'subtotal',
+                    label: text.form.fields.footer.subtotal,
+                    value: budget ? formatCurrencyBRL(budget.subtotal) : noData,
+                  },
+                  {
+                    key: 'discount',
+                    label: text.form.fields.footer.discount,
+                    value: budget ? formatCurrencyBRL(budget.discount) : noData,
+                  },
+                  {
+                    key: 'freight',
+                    label: text.form.fields.footer.freight,
+                    value: budget ? formatCurrencyBRL(budget.freight) : noData,
+                  },
+                ]}
+                total={{
+                  key: 'total',
+                  label: text.form.fields.footer.total,
+                  value: budget ? formatCurrencyBRL(budget.total) : noData,
+                }}
+                info={{
+                  lines: [
+                    {
+                      key: 'taxes',
+                      label: text.form.fields.footer.taxesTotal,
+                      value:
+                        budget?.taxes_total === undefined || budget?.taxes_total === null
+                          ? noData
+                          : formatCurrencyBRL(budget.taxes_total),
+                    },
+                    {
+                      key: 'total-with-taxes',
+                      label: text.form.fields.footer.totalWithTaxes,
+                      value:
+                        budget?.total_with_taxes === undefined || budget?.total_with_taxes === null
+                          ? noData
+                          : formatCurrencyBRL(budget.total_with_taxes),
+                    },
+                  ],
+                  note: text.form.fields.footer.taxesHint,
+                }}
               />
-              <InfoField
-                label={text.form.fields.footer.freight}
-                value={budget ? formatCurrencyBRL(budget.freight) : noData}
-              />
-              <InfoField
-                label={text.form.fields.footer.discount}
-                value={budget ? formatCurrencyBRL(budget.discount) : noData}
-              />
-              <InfoField
-                label={text.form.fields.footer.total}
-                value={budget ? formatCurrencyBRL(budget.total) : noData}
-              />
-            </SimpleGrid>
+            </Flex>
           </Box>
         </Flex>
       </Box>
     </FormContainer>
+  );
+}
+
+// Decisão "A" do dono (19/12/2026), portada do front oficial (`BudgetDetailItemRow`): itens com a Operação efetiva e
+// os tributos, com o mesmo detalhe expansível do formulário (`BudgetItemTaxesDetail`). Neste front, na `SimpleTable`
+// do kit (mesmo visual da tabela de itens do formulário), com a linha `detail` aberta por "Ver tributos".
+function BudgetDetailItemsTable({ items, noData }: { items: BudgetItemData[]; noData: string }) {
+  const { languageGB } = useLanguage();
+  const itemText = languageGB.budgets.budget.form.fields.item;
+  const [open, setOpen] = useState<Set<string>>(new Set());
+
+  function toggle(uuid: string) {
+    setOpen((current) => {
+      const next = new Set(current);
+      if (next.has(uuid)) next.delete(uuid);
+      else next.add(uuid);
+      return next;
+    });
+  }
+
+  // Refino de 22/12/2026: mesma tabela do formulário — números na linha do item e Operação/Tributos na linha
+  // complementar (`BudgetItemSubLine`), sem rolagem lateral.
+  const columns: SimpleTableColumn[] = [
+    { key: 'product', header: itemText.product, minWidth: '220px' },
+    { key: 'unit', header: itemText.unit },
+    { key: 'quantity', header: itemText.quantity, align: 'right' },
+    { key: 'amount', header: itemText.amount, align: 'right' },
+    { key: 'discount', header: itemText.discount, align: 'right' },
+    { key: 'total', header: itemText.total, align: 'right' },
+  ];
+
+  const rows: SimpleTableRow[] = items.flatMap((row, index): SimpleTableRow[] => {
+    const isOpen = open.has(row.uuid);
+    const prefix = `budget-detail-item-${index}`;
+    const dataRow: SimpleTableRow = {
+      key: row.uuid,
+      cells: {
+        product: (
+          <Text as="span" fontSize="inherit" fontWeight="medium">
+            {row.product?.description ?? noData}
+          </Text>
+        ),
+        unit: row.product?.unit ?? noData,
+        quantity: formatBudgetQuantity(row.quantity),
+        amount: formatCurrencyBRL(row.amount),
+        discount: formatCurrencyBRL(row.discount ?? 0),
+        total: (
+          <Text as="span" fontSize="inherit" fontWeight="semibold">
+            {formatCurrencyBRL(row.total)}
+          </Text>
+        ),
+      },
+      sub: (
+        <BudgetItemSubLine
+          operationLabel={itemText.operation}
+          operation={
+            <Text as="span" fontSize="base" data-testid={`${prefix}-operation`}>
+              {row.operation ? budgetOperationLabel(row.operation) : noData}
+            </Text>
+          }
+          taxes={
+            <BudgetItemTaxesInline
+              label={itemText.taxes}
+              value={row.taxes ? formatCurrencyBRL(row.taxes.total) : noData}
+              muted={!row.taxes}
+              canToggle={!!row.taxes}
+              open={isOpen}
+              onToggle={() => toggle(row.uuid)}
+              showLabel={itemText.showTaxes}
+              hideLabel={itemText.hideTaxes}
+              testIdPrefix={prefix}
+            />
+          }
+        />
+      ),
+    };
+    return isOpen
+      ? [
+          dataRow,
+          {
+            key: `${row.uuid}-taxes`,
+            kind: 'detail',
+            content: <BudgetItemTaxesDetail taxes={row.taxes} testId={`${prefix}-taxes`} />,
+          },
+        ]
+      : [dataRow];
+  });
+
+  return (
+    <SimpleTable
+      columns={columns}
+      rows={rows}
+      ariaLabel={languageGB.budgets.budget.detail.sections.items}
+      density="compact"
+    />
   );
 }

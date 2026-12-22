@@ -26,11 +26,16 @@ export interface ChangeHistoryProps {
   /** Data de referência (AAAA-MM-DD) para separar o que já vale do que ainda vai valer. */
   today?: string;
   loading?: boolean;
+  /**
+   * Campos que registram um ACONTECIMENTO (não uma troca de valor): a linha mostra só "Rótulo: valor", sem o "antes"
+   * riscado. Ex.: "Tipo relacionado incluído: 12 – Compra de insumos" (21/12/2026).
+   */
+  eventFields?: readonly string[];
 }
 
 const ymdToBr = (ymd: string) => ymd.split('-').reverse().join('/');
 
-export function ChangeHistory({ entries, fieldLabel, formatValue, today = todayYmd(), loading }: ChangeHistoryProps) {
+export function ChangeHistory({ entries, fieldLabel, formatValue, today = todayYmd(), loading, eventFields }: ChangeHistoryProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.history;
 
@@ -63,16 +68,23 @@ export function ChangeHistory({ entries, fieldLabel, formatValue, today = todayY
         color: scheduled ? 'feedBack.infoMain' : undefined,
         header: (
           <Stack gap={1}>
-            {entry.changes.map((change) => (
-              <Flex key={change.field} gap={2} wrap="wrap" fontSize="sm" color="strongText">
-                <Text fontWeight="semibold">{fieldLabel(change.field)}:</Text>
-                <Text color="fg.muted" textDecoration="line-through">
-                  {show(change.field, change.before)}
-                </Text>
-                <Text aria-hidden>→</Text>
-                <Text fontWeight="medium">{show(change.field, change.after)}</Text>
-              </Flex>
-            ))}
+            {entry.changes.map((change) =>
+              eventFields?.includes(change.field) ? (
+                <Flex key={change.field} gap={2} wrap="wrap" fontSize="sm" color="strongText">
+                  <Text fontWeight="semibold">{fieldLabel(change.field)}:</Text>
+                  <Text fontWeight="medium">{show(change.field, change.after)}</Text>
+                </Flex>
+              ) : (
+                <Flex key={change.field} gap={2} wrap="wrap" fontSize="sm" color="strongText">
+                  <Text fontWeight="semibold">{fieldLabel(change.field)}:</Text>
+                  <Text color="fg.muted" textDecoration="line-through">
+                    {show(change.field, change.before)}
+                  </Text>
+                  <Text aria-hidden>→</Text>
+                  <Text fontWeight="medium">{show(change.field, change.after)}</Text>
+                </Flex>
+              )
+            )}
           </Stack>
         ),
         date: format(new Date(entry.at), 'dd/MM/yyyy HH:mm'),

@@ -104,8 +104,14 @@ function editableOf(issuer: IssuerDetailView): IssuerEditable {
     default_farm_uuids: [...issuer.default_farm_uuids],
     default_user_uuids: [...issuer.default_user_uuids],
     is_enabled: issuer.is_enabled,
+    perc_pis_padrao: issuer.perc_pis_padrao ?? null,
+    perc_cofins_padrao: issuer.perc_cofins_padrao ?? null,
   };
 }
+
+/** Alíquota (%) para a leitura: "1,65%"; vazia = "—" do kit. */
+const rateText = (rate: number | null | undefined, empty: string) =>
+  rate === null || rate === undefined ? empty : `${rate.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 
 export default function EmissorDetail() {
   const { issuerUuid } = useParams<{ issuerUuid: string }>();
@@ -302,6 +308,13 @@ export default function EmissorDetail() {
         { label: F.issuesInvoice, hint: H.issuesInvoice, value: detail.issues_invoice ? text.detail.yes : text.detail.no },
         ...(detail.issues_invoice ? [{ label: F.regime, hint: H.regime, value: detail.regime ? text.regime[detail.regime] : text.detail.none }] : []),
         { label: F.status, value: detail.is_enabled ? text.status.active : text.status.inactive },
+        // 21/12/2026: as alíquotas padrão de PIS e de COFINS, juntas (ajuda única no par, no PIS).
+        ...(detail.issues_invoice
+          ? [
+              { label: F.percPisPadrao, hint: H.percPisCofins, value: rateText(detail.perc_pis_padrao, text.detail.none) },
+              { label: F.percCofinsPadrao, value: rateText(detail.perc_cofins_padrao, text.detail.none) },
+            ]
+          : []),
       ]
     : [];
 

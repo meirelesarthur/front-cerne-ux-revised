@@ -1,6 +1,6 @@
 # Menu por processo
 
-Atualizado em 08/12/2026 · Status: proposta (aplicada na branch `feat/menu-por-processo`, aguardando análise do dev e decisões do dono)
+Atualizado em 22/12/2026 · Status: proposta (aplicada na branch `feat/menu-por-processo`, aguardando análise do dev e decisões do dono)
 
 Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome do grupo),
 [busca-global.md](busca-global.md) (busca e apelidos)
@@ -38,6 +38,9 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
   endereço `/operacional/central` continua existindo.
 - **Nenhuma central repete ícone** (09/12/2026): dentro de um grupo, cada tela tem um ícone só dela. Quando o ícone
   do catálogo repetiria o de outra tela do grupo, o do menu vem de `MENU_ICON_OVERRIDES`; o catálogo não muda.
+- **Nome que não cabe na linha (22/12/2026, refino R3):** a linha do item segue com 36px e uma linha só (regra do DS);
+  o nome que não cabe termina em "…" e mostra o nome completo em tooltip à direita ao passar o mouse. O nome não muda
+  (ex.: "Classificação do destinatário", em Fiscal › Tabelas da reforma). Nome que cabe não ganha tooltip.
 
 ## O que mudou
 
@@ -52,6 +55,8 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
   "Gestão Fiscal" vira "Fiscal".
 - **Descrições dos cartões:** 17 telas de Frota e Configurações ganharam descrição em `languageSidebarDescriptions.ts`
   nos 3 idiomas (agora ficam em grupo e aparecem na central).
+- **Nome cortado (22/12/2026):** `src/components/Layout/SecondaryNav.tsx` — `NavLabel` mede se o rótulo cortou e só
+  então liga o `Tooltip` do kit (posição à direita); vale para os itens do 2º nível e os filhos.
 - **Tour guiado:** `src/components/GuidedTour/flows.ts` abre Configurações para Usuários e Perfil de Usuário, e Fiscal
   para Emissores.
 
@@ -62,7 +67,7 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 | Agricultura | Campo, Expedição, Carregamento, Rastreabilidade, Cadastros |
 | Pecuária | Rebanho, Movimentações, Transferências, Manejo, Reprodução, Confinamento, Cadastros |
 | Financeiro | Movimento, Conciliação, Planejamento, Cadastros |
-| Fiscal | Documentos, Obrigações, Configuração |
+| Fiscal | Documentos, Obrigações, Configuração, Tabelas da reforma (só com o protótipo fiscal; 22/12/2026) |
 | Administrativo | Pessoal, Frota, Patrimônio, Documentos |
 | Configurações | Empresa e acesso, Integrações, Exportação Domínio, Auditoria, Plataforma |
 
@@ -111,3 +116,5 @@ Pendências de decisão:
 | 09/12/2026 | (este commit) | Identidade visual (`cfg-idv`) entra em Configurações › Empresa e acesso, com descrição e apelidos de busca. |
 | 09/12/2026 | (este commit) | Parametrizações de compra passam para dentro do grupo Compras, sob linha-título (`sections` em `menuLayout.ts`, `section` no item, `SecondaryNav.tsx`, `pages/GroupHub/index.tsx`, `menuSearch.ts`); o grupo Regras de compra deixa de existir (36 grupos). |
 | 14/12/2026 | (este commit) | A tela "Central" (`ope-central`) sai de Comercial › Compras; vai para `MENU_DROPPED_IDS`. |
+| 22/12/2026 | (commit do pacote P1 dos ajustes fiscais) | Com o protótipo fiscal: grupo novo Fiscal › Tabelas da reforma (`fis-reforma`, as oito tabelas OBFI5050 a OBFI5130; `cad-ref` em `MENU_DROPPED_IDS`) e Origem da mercadoria (`cad-fis-ori`) no fim de Fiscal › Configuração. Detalhe em [tabelas-da-reforma.md](tabelas-da-reforma.md) e [origem-da-mercadoria.md](origem-da-mercadoria.md). |
+| 22/12/2026 | (refino R3, a commitar) | Nome de item que não cabe na linha de 36px mostra o nome completo em tooltip à direita (`NavLabel` em `SecondaryNav.tsx`); validar em 1280x800 passando o mouse em Fiscal › Tabelas da reforma › "Classificação do destinatário". |

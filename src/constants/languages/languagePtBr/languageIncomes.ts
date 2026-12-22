@@ -226,7 +226,7 @@ export const languageIncomes: ModuleIncomes = {
       installmentsTab: {
         sectionTitle: 'Parcelas',
         sectionHint:
-          'As parcelas arredondam isoladamente — a soma pode divergir levemente do total (comportamento do legado, preservado deliberadamente).',
+          'A soma das parcelas pode diferir do total em centavos.',
         hasDownPayment: 'Possui entrada',
         downPaymentDate: 'Data da Entrada',
         downPaymentValue: 'Valor da Entrada',

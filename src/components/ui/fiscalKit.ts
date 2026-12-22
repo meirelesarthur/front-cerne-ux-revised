@@ -9,7 +9,18 @@
 // -----------------------------------------------------------------------------
 
 /** C-01: de onde veio o valor fiscal (ESP-01, regra 5). */
-export type FiscalValueOrigin = 'package' | 'operation' | 'group' | 'product' | 'exception' | 'document' | 'changed';
+export type FiscalValueOrigin =
+  | 'package'
+  | 'operation'
+  | 'group'
+  | 'product'
+  | 'exception'
+  | 'document'
+  | 'changed'
+  // Ajustes fiscais de 18 a 21/12/2026 (front oficial): a alíquota de PIS/COFINS vem do emissor ("Do emissor") e, na
+  // NF-e de devolução, o CST vem da Operação de devolução ("Da Operação de devolução").
+  | 'issuer'
+  | 'return_operation';
 
 /**
  * C-01 no rateio (C-18; onda F2, premissa PF2-1): a ESP-30, regra 5, pede a origem por linha com o Serviço, o
@@ -29,7 +40,17 @@ export type RegistrationValueOrigin = 'group';
 export type ValueOriginKind = FiscalValueOrigin | ApportionmentValueOrigin;
 
 /** Do mais geral ao mais específico (pacote, Operação, grupo, produto, exceção); depois o documento e a pessoa. */
-export const VALUE_ORIGINS: readonly FiscalValueOrigin[] = ['package', 'operation', 'group', 'product', 'exception', 'document', 'changed'];
+export const VALUE_ORIGINS: readonly FiscalValueOrigin[] = [
+  'package',
+  'issuer',
+  'operation',
+  'return_operation',
+  'group',
+  'product',
+  'exception',
+  'document',
+  'changed',
+];
 
 /** Etiquetas que só o rateio usa (C-18). */
 export const APPORTIONMENT_VALUE_ORIGINS: readonly ApportionmentValueOrigin[] = ['service', 'provider', 'category', 'adjusted'];

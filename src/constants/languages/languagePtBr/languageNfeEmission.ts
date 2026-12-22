@@ -468,6 +468,74 @@ export const languageNfeEmission: ModuleNfeEmission = {
     messages: 'Informações complementares',
     generatedAt: 'Gerado em {date}',
   },
+  // Pendencias do motor de tributacao (taxEngineWarnings.ts; textos do front oficial, 21/12/2026).
+  taxWarnings: {
+    rule_tie:
+      'Duas regras de escolha da classe empataram ({rules}) e nenhuma valeu.',
+    product_group_missing:
+      'O produto do NCM {ncm} está sem grupo fiscal. Escolha o grupo no cadastro do produto.',
+    recipient_not_classified:
+      'O cliente está sem classificação do destinatário. Classifique-o no cadastro da pessoa.',
+    recipient_not_classified_supplier:
+      'O fornecedor está sem classificação do destinatário. Classifique-o no cadastro da pessoa.',
+    recipient_classification_missing:
+      'Falta a classificação de destinatário correspondente à condição da empresa',
+    rates_year_fallback:
+      'Falta a alíquota de {year} da empresa: foi usada a padrão.',
+    rates_missing:
+      'Falta a alíquota de {year}: o IBS e a CBS não foram calculados. Cadastre-a nos parâmetros da reforma.',
+    not_calculated:
+      'Este cálculo ainda não considera: {groups}. Se a nota tiver um deles, informe-o à mão.',
+    regular_default_invalid:
+      'O imposto regular não foi calculado. Ajuste o par padrão nos Parâmetros IBS/CBS.',
+    issuer_pis_cofins_rate_missing: 'Cadastre a alíquota padrão de PIS/COFINS no emissor.',
+    notCalculatedGroups: {
+      presumed_credit: 'crédito presumido',
+      monophasic: 'monofasia',
+      linked_return: 'devolução vinculada',
+    },
+    groupsJoiner: ', ',
+    rulesJoiner: ' e ',
+  },
+  // Bloco IBS/CBS e pendencias do item (ajustes fiscais de 18 a 21/12/2026; textos do front oficial).
+  ibsCbs: {
+    title: 'IBS/CBS',
+    notMandatoryBadge: 'Ainda não obrigatório para você',
+    accountantHint: 'Conforme orientação do seu contador',
+    cst: 'CST IBS/CBS',
+    classification: 'Classificação tributária',
+    level: 'Nível da regra',
+    levelValue: 'Nível {level}',
+    source: 'Fonte da regra',
+    ruleOrigin: 'Regra da',
+    ratesYear: 'Ano da alíquota',
+    base: 'Base de cálculo',
+    cbs: 'CBS',
+    ibsState: 'IBS estadual',
+    ibsMunicipal: 'IBS municipal',
+    notApplicable: 'Não se aplica a este documento',
+    missingParameter: 'Falta parâmetro para calcular',
+    pendencies: 'Pendências do cálculo',
+    pisRate: 'Alíquota do PIS',
+    cofinsRate: 'Alíquota da COFINS',
+    sources: {
+      cascade: 'Cascata de regras',
+      product_reform: 'Reforma do produto',
+      operation_rule: 'Parâmetro da Operação',
+      cfop_rule: 'Parâmetro do CFOP',
+      tenant_default: 'Padrão da empresa',
+      operation_default: 'Padrão da Operação',
+      issuer_condition: 'Condição do emissor',
+      ncm_without_condition: 'NCM sem condição',
+    },
+    ruleOrigins: {
+      company: 'Cópia da empresa',
+      default: 'Padrão da GB',
+      gb: 'Padrão da GB',
+    },
+  },
+  /** Selo da Operação gravada na nota que hoje está inativa (continua na lista). */
+  operationInactive: 'Inativa',
   errors: {
     notFound: 'Nota não encontrada.',
     fixBefore: 'Resolva as pendências antes de emitir.',

@@ -14,6 +14,7 @@ import { Button } from '@/components/Button';
 import { Field } from '@/components/Form/Field';
 import { Input } from '@/components/Form/Input';
 import { MaskedInput } from '@/components/Form/MaskedInput';
+import { PercentInput } from '@/components/Form/PercentInput';
 import { Select } from '@/components/Form/Select';
 import { FormSection } from '@/components/FormSection';
 import { Badge } from '@/components/ui/Badge';
@@ -121,6 +122,29 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
           />
         )}
         <ToggleRow label={F.status} checked={draft.is_enabled} onChange={(checked) => onChange({ is_enabled: checked })} />
+        {/* 21/12/2026 (front oficial): alíquotas padrão de PIS e de COFINS, juntas, só quando emite nota. A ajuda é
+            uma só para o par (no primeiro campo), para não repetir o mesmo texto. */}
+        {draft.issues_invoice && (
+          <SimpleGrid gridColumn={{ md: 'span 2' }} columns={{ base: 1, md: 2 }} gap={4}>
+            <PercentInput
+              name="perc_pis_padrao"
+              label={F.percPisPadrao}
+              tooltip={H.percPisCofins}
+              maxValue={100}
+              value={draft.perc_pis_padrao}
+              onValueChange={(rate) => onChange({ perc_pis_padrao: rate })}
+              onClear={() => onChange({ perc_pis_padrao: null })}
+            />
+            <PercentInput
+              name="perc_cofins_padrao"
+              label={F.percCofinsPadrao}
+              maxValue={100}
+              value={draft.perc_cofins_padrao}
+              onValueChange={(rate) => onChange({ perc_cofins_padrao: rate })}
+              onClear={() => onChange({ perc_cofins_padrao: null })}
+            />
+          </SimpleGrid>
+        )}
       </FormSection>
       )}
 

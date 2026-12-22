@@ -25,6 +25,7 @@ import type {
   NfeResolvedValue,
 } from '@/pages/Fiscal/prototype/nfeService';
 
+import { NfeItemTaxPendencies } from './NfeItemIbsCbsSection';
 import { fill, money, quantityBr } from './nfeView';
 
 /**
@@ -38,6 +39,9 @@ function summaryOrigin(values: NfeResolvedValue[]) {
   if (exception) return <ValueOrigin origin="exception" name={exception.exception?.name ?? null} />;
   const operation = values.find((v) => v.origin === 'operation');
   if (operation) return <ValueOrigin origin="operation" uf={operation.uf} />;
+  // 22/12/2026: na NF-e de devolução, o CST vem da Operação de devolução.
+  const returnOperation = values.find((v) => v.origin === 'return_operation');
+  if (returnOperation) return <ValueOrigin origin="return_operation" uf={returnOperation.uf} />;
   if (values.length > 0 && values.every((v) => v.origin === 'group')) return <ValueOrigin origin="group" />;
   return <ValueOrigin origin="product" />;
 }
@@ -211,6 +215,9 @@ export function NfeItemCard({
             onClick={onDetails}
           />
         </Flex>
+
+        {/* 22/12/2026: pendências do motor no item (só aviso), como no resumo do item do front oficial. */}
+        {!!item.pendencies?.length && <NfeItemTaxPendencies pendencies={item.pendencies} />}
 
         <Stack gap={1}>
           {item.messages.length ? (

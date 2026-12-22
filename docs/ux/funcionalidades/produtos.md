@@ -1,6 +1,6 @@
 # Produtos (catálogo)
 
-Atualizado em 08/12/2026 · Status: feito (formulário em etapas, sem a flag) + protótipo (não portar: ficha com
+Atualizado em 22/12/2026 · Status: feito (formulário em etapas, sem a flag) + protótipo (não portar: ficha com
 cabeçalho com abas, lista com a completude, tipo e tributação padrão no Grupo de produto e os grupos-padrão, atrás
 de `FISCAL_PROTOTYPE`)
 
@@ -13,6 +13,22 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
 > premissas D-02, Q-07 e Q-16. O texto deles não é repetido aqui.
 
 ## Regras vigentes
+
+- **22/12/2026 — ajustes fiscais de 18 a 21/12/2026 (decisão do dono de 21/12, como o front oficial):**
+  - **Sem alíquota de PIS/COFINS no produto nem no grupo:** a alíquota vem do emissor ("Alíquota padrão de PIS/COFINS",
+    ver [emissores.md](emissores.md)). A ficha do protótipo nunca teve esses campos; na etapa Fiscal sem a flag
+    (`ProdutoFiscalTab.tsx`) saíram os campos "Alíquota de PIS" e "Alíquota de COFINS" (o valor já gravado segue no
+    envio sem mudança: o contrato da API não muda nesta tela). O protótipo não tem o bloco "Valores próprios" (IPI,
+    redução de base, FCP, cEnq) do oficial, então nada foi acrescentado; nem o aviso amarelo de NCM sem grupo da reforma.
+  - **Grupo de produto › Tributação padrão em abas "Regime normal" e "Simples Nacional"** (como o oficial). No protótipo
+    só o ICMS muda por regime: CST e alíquota do ICMS no normal, CSOSN no Simples; origem, unidade tributável e as
+    situações de PIS, COFINS e IPI valem para os dois e ficam fora das abas (decisão de UX do pacote P2: no modelo do
+    protótipo esses campos são um só; repetir nas duas abas faria a mesma mudança aparecer duas vezes). Refino de
+    22/12/2026 (R1): esses campos comuns ficam todos ANTES das abas, em 2 colunas (origem, unidade, PIS, COFINS, IPI);
+    ~~PIS, COFINS e IPI depois das abas, em 3 colunas~~ (substituído em 22/12/2026: pareciam da aba aberta e o texto do
+    CST era cortado). O diálogo de
+    gravação ("N produtos seguem este valor") nunca listou PIS/COFINS. A alíquota de IPI do oficial fica pendente (o
+    produto do protótipo não tem esse campo).
 
 **Ficha do produto com abas (protótipo; decisões do dono de 07/12/2026)**
 
@@ -568,6 +584,10 @@ testes das abas por tipo.
 
 ## A fazer
 
+- [ ] **Front (protótipo):** tributação padrão do grupo por regime de verdade (PIS, COFINS, IPI e alíquotas de ICMS e IPI
+  em cada aba, como o oficial) quando o produto do protótipo passar a guardar a tributação por regime; alíquota de IPI.
+- [ ] **Front (produção):** tirar `perc_pis`/`perc_cofins` do envio da etapa Fiscal quando a API deixar de aceitá-los.
+
 - [ ] **Front (protótipo):** conferir no navegador os passos A a G e I da ficha com abas e o cabeçalho em 768 px; lista vazia com o estado vazio guiado.
 - [x] **Front (protótipo):** editar produto pelo `ProductFormModal` com a flag usa a ficha em abas (feito em
   07/12/2026).
@@ -640,3 +660,6 @@ e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos
 | 08/12/2026 | (branch `cotacao-por-proposta`, 2ª leva) | Decisão do dono: catálogo único de produtos e cadastro único de fornecedores no simulador; a compra lê o vínculo D-50 da ficha na hora (~~espelho PP-7~~); 15 produtos dos exemplos de compra entraram no cadastro (53 no total) com 3 categorias e 2 unidades novas; `GET /products/options` servido pelo cadastro; os fornecedores da aba vêm de `suppliersDemoStore.ts`; `demoCatalogProduct`, `demoCatalogProducts` e `demoProductsOfSupplier` em `productFiscalDemo.ts`; roteiro O |
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Decisões do dono: embalagens em "campos acima + tabela que acumula" (peça nova `EntryTable` do kit; ~~blocos `RepeaterList`~~), aba Fiscal do detalhe compacta (variante `field` aditiva do `DetailGrid`/`ViewField`; ~~cartões altos~~) e cabeçalho da ficha em uma linha (`RecordHeader`, alterado à parte); ajuste do mesmo dia: sem "Embalagem ativa" na linha de campos (nasce ativa) e situação por interruptor na linha da tabela (etiqueta no detalhe); Alçadas não migradas; passo C ajustado e roteiro P |
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha saem do cabeçalho para o rodapé fixo (`ActionFooter`): leitura Desativar (perigo) · Duplicar · Editar; edição Cancelar · Salvar; no modal, rodapé do diálogo. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |
+| 22/12/2026 | (pacote P2, branch `feat/ajustes-fiscais-1812`) | Ajustes fiscais de 18–21/12/2026: sem alíquota de PIS/COFINS na etapa Fiscal sem a flag (`ProdutoFiscalTab.tsx`); Tributação padrão do Grupo em abas Regime normal e Simples Nacional (`CreateOrUpdateProductGroups.tsx`) |
+| 22/12/2026 | (refino R1, a commitar) | Grupo de produto: situações de PIS, COFINS e IPI (comuns aos dois regimes) antes das abas, em 2 colunas; `SelectCombobox` (kit) com folga à direita para o "x" e a seta, e reticências no texto longo; subtítulo do `FormContainer` com até 2 linhas |
+| 22/12/2026 | (varredura de interface, a commitar) | Etapa Fiscal (`prototype/ProductFiscalStep.tsx`): a seção da reforma perde o selo "Ainda não obrigatório para você"; fica a dica do título. |

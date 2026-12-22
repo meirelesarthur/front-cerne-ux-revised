@@ -753,39 +753,9 @@ export function ProdutoFiscalTab({
                 )}
               />
 
-              <Controller
-                name="perc_pis"
-                control={control}
-                render={({ field, fieldState }) => (
-                  <NumberInput
-                    name={field.name}
-                    label={text.form.fields.percPis}
-                    value={field.value ?? null}
-                    onValueChange={(value) => field.onChange(value)}
-                    allowDot
-                    decimalPlaces={2}
-                    error={fieldState.error?.message}
-                    disabled={!canSave || isLoading}
-                  />
-                )}
-              />
-
-              <Controller
-                name="perc_cofins"
-                control={control}
-                render={({ field, fieldState }) => (
-                  <NumberInput
-                    name={field.name}
-                    label={text.form.fields.percCofins}
-                    value={field.value ?? null}
-                    onValueChange={(value) => field.onChange(value)}
-                    allowDot
-                    decimalPlaces={2}
-                    error={fieldState.error?.message}
-                    disabled={!canSave || isLoading}
-                  />
-                )}
-              />
+              {/* Ajustes fiscais de 18–21/12/2026 (decisão do dono de 21/12, como o front oficial): ~~Alíquota de PIS~~ e
+                  ~~Alíquota de COFINS~~ saíram do produto — vêm do emissor ("Alíquota padrão de PIS/COFINS"). O que já
+                  está gravado segue no corpo do envio sem mudança (o contrato da API não muda nesta tela). */}
 
               <Controller
                 name="perc_ipi"

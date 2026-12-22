@@ -63,7 +63,7 @@ import {
 
 import { DEMO_CHANGE_AUTHOR, recordDemoChange, seedDemoChanges } from './changeLogDemo';
 import { demoTenantTag, inCurrentDemoTenant } from './demoTenant';
-import { demoOperations, demoOperationTypeByUuid } from './fiscalOperationsDemo';
+import { demoOperations } from './fiscalOperationsDemo';
 import { demoFiscalIssuers } from './issuersDemo';
 import { OPERATION_FISCAL_SEED, PACKAGE_VALIDATOR } from './operationPackageData';
 import { demoFiscalProducts } from './productFiscalDemo';
@@ -749,7 +749,8 @@ export const noteMessagesDemoRoutes: MockRoute[] = [
           .map((o) => ({
             uuid: o.uuid,
             name: o.name,
-            direction: demoOperationTypeByUuid(o.operation_type_uuid)?.direction ?? null,
+            // 19/12/2026: a direção é da Operação.
+            direction: o.direction ?? null,
             is_enabled: o.is_enabled,
             draft_invoices: operationDrafts(o.uuid),
           }))

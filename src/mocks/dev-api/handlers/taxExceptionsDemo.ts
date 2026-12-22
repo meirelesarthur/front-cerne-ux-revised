@@ -77,7 +77,7 @@ import { TAX_FIELDS, type TaxField, type TaxValues } from '@/utils/taxPrecedence
 
 import { DEMO_CHANGE_AUTHOR, recordDemoChange, seedDemoChanges } from './changeLogDemo';
 import { DEMO_FISCAL_CATALOGS } from './fiscalCatalogsDemo';
-import { demoOperations, demoOperationTypeByUuid } from './fiscalOperationsDemo';
+import { demoOperations } from './fiscalOperationsDemo';
 import { demoFiscalIssuers, demoIssuerUfs } from './issuersDemo';
 import { demoFiscalProducts } from './productFiscalDemo';
 import { DEMO_GROUP_UUIDS, demoProductGroups } from './productGroupsDemoStore';
@@ -185,7 +185,8 @@ const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(
 function operationRefs(): { uuid: string; name: string; direction: 'entrada' | 'saida' | null }[] {
   return demoOperations()
     .filter((o) => o.is_enabled)
-    .map((o) => ({ uuid: o.uuid, name: o.name, direction: demoOperationTypeByUuid(o.operation_type_uuid)?.direction ?? null }))
+    // 19/12/2026: a direção é da Operação.
+    .map((o) => ({ uuid: o.uuid, name: o.name, direction: o.direction ?? null }))
     .sort(byName);
 }
 

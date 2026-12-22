@@ -234,7 +234,7 @@ export const languageNfes: ModuleNfes = {
         installments: {
           sectionTitle: 'Cuotas',
           sectionHint:
-            'Las cuotas redondean de forma aislada — la suma puede divergir levemente del total (comportamiento del sistema legado, preservado deliberadamente).',
+            'La suma de las cuotas puede diferir del total en centavos.',
           qtdInstallments: 'Cantidad de Cuotas',
           firstDueDate: '1er Vencimiento',
           intervalDays: 'Intervalo (días)',

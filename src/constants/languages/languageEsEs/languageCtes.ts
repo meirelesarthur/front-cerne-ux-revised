@@ -75,7 +75,7 @@ export const languageCtes: ModuleCtes = {
         outrosDocumentos: 'Otros documentos',
       },
       fields: {
-        natureza: 'Naturaleza de la operación',
+        natureza: 'Operación',
         globalizado: 'Globalizado',
         cst: 'CST',
         percIcms: '% ICMS',
@@ -119,7 +119,7 @@ export const languageCtes: ModuleCtes = {
       },
       rtcSectionTitle: 'Reforma Tributaria (IBS/CBS)',
       rtcSectionHint:
-        'Completados desde la naturaleza de la operación; puede editarlos. Los campos vacíos se copian de la naturaleza al guardar.',
+        'Calculado al guardar, con las reglas de la Operación y los parámetros IBS/CBS de la empresa. Escriba solo para reemplazar el cálculo: al escribir, todos los campos completados pasan a valer.',
       valorTransporteHint:
         'Recalculado automáticamente por la suma de los componentes del servicio — editable manualmente hasta el próximo cambio en el arreglo.',
       chavesNfe: {
@@ -201,7 +201,7 @@ export const languageCtes: ModuleCtes = {
       },
       fields: {
         dataEmissao: 'Fecha de emisión',
-        natureza: 'Naturaleza de la operación',
+        natureza: 'Operación',
         cst: 'CST',
         percIcms: '% ICMS',
         remetente: 'Remitente',

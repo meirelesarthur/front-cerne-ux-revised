@@ -556,6 +556,36 @@ export const catalogModules: NavModule[] = [
           FISCAL_PROTOTYPE
             ? { id: 'cad-fis-msg', label: 'Mensagens da nota', path: '/cadastros-base/mensagens-da-nota', icon: 'info' as IconName }
             : { id: 'cad-fis-inf', label: 'Informações Complementares', path: '/cadastros-base/info-complementares', icon: 'info' as IconName },
+          // Ajustes fiscais 18-21/12/2026 (porte do front oficial; protótipo fiscal, não portar a flag): "Origem da
+          // mercadoria" (ORIGEM_MERCADORIA do ERP, `tax-rules_view`) e as OITO "Tabelas da reforma" (OBFI5050 a
+          // OBFI5130, `tax-reform_view`), com os ids e caminhos do oficial (`TaxReform/shared/taxReformRoutes.ts`). No
+          // menu por processo, `cad-ref` vira o grupo Fiscal › Tabelas da reforma (`menuLayout.ts`).
+          ...(FISCAL_PROTOTYPE
+            ? [
+                {
+                  id: 'cad-fis-ori',
+                  label: 'Origem da mercadoria',
+                  path: '/cadastros-base/origem-da-mercadoria',
+                  icon: 'globe' as IconName,
+                },
+                {
+                  id: 'cad-ref',
+                  label: 'Tabelas da reforma',
+                  path: '/cadastros-base/tabelas-da-reforma/grupos-fiscais',
+                  icon: 'table' as IconName,
+                  children: [
+                    { id: 'cad-ref-gru', label: 'Grupo fiscal de produto', path: '/cadastros-base/tabelas-da-reforma/grupos-fiscais', icon: 'layers' as IconName },
+                    { id: 'cad-ref-ali', label: 'Alíquotas e transição', path: '/cadastros-base/tabelas-da-reforma/aliquotas', icon: 'percent' as IconName },
+                    { id: 'cad-ref-cst', label: 'CST do CBS/IBS', path: '/cadastros-base/tabelas-da-reforma/cst', icon: 'table' as IconName },
+                    { id: 'cad-ref-cla', label: 'Classe tributária', path: '/cadastros-base/tabelas-da-reforma/classes-tributarias', icon: 'document' as IconName },
+                    { id: 'cad-ref-par', label: 'CST x Classe Tributária', path: '/cadastros-base/tabelas-da-reforma/cst-x-classe', icon: 'git-merge' as IconName },
+                    { id: 'cad-ref-esc', label: 'Regras de escolha', path: '/cadastros-base/tabelas-da-reforma/regras-de-escolha', icon: 'git-branch' as IconName },
+                    { id: 'cad-ref-des', label: 'Classificação do destinatário', path: '/cadastros-base/tabelas-da-reforma/classificacao-destinatario', icon: 'users' as IconName },
+                    { id: 'cad-ref-cre', label: 'Crédito presumido', path: '/cadastros-base/tabelas-da-reforma/credito-presumido', icon: 'wallet' as IconName },
+                  ],
+                },
+              ]
+            : []),
           // CORREÇÃO (2026-07-20): "Plano de Contas" pertence a este grupo,
           // não a "Financeiros". Lastro no legado agro365
           // (resources/views/layouts/navbars/sidebar.blade.php:488) — o item

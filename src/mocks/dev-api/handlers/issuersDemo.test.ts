@@ -29,7 +29,7 @@ const detail = (uuid: string) => call('get', `/prototype/issuers/${uuid}`).body 
 
 function editable(issuer: IssuerDetailView): IssuerEditable {
   const { name, trade_name, document, issues_invoice, regime, series, state_registrations, farm_uuids, accountant_uuid } = issuer;
-  const { capture_time, icms_relief, default_farm_uuids, default_user_uuids, is_enabled } = issuer;
+  const { capture_time, icms_relief, default_farm_uuids, default_user_uuids, is_enabled, perc_pis_padrao, perc_cofins_padrao } = issuer;
   return {
     name,
     trade_name,
@@ -45,6 +45,8 @@ function editable(issuer: IssuerDetailView): IssuerEditable {
     default_farm_uuids: [...default_farm_uuids],
     default_user_uuids: [...default_user_uuids],
     is_enabled,
+    perc_pis_padrao,
+    perc_cofins_padrao,
   };
 }
 
