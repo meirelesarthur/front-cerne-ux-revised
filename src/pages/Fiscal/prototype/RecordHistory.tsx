@@ -19,10 +19,13 @@ export function RecordHistory({
   area,
   recordUuid,
   fieldLabels,
+  eventFields,
 }: {
   area: ChangeArea;
   recordUuid: string;
   fieldLabels: Record<string, string>;
+  /** Campos que são um acontecimento, sem "antes" (ex.: "Tipo relacionado incluído: 12 – Nome", 21/12/2026). */
+  eventFields?: readonly string[];
 }) {
   const query = useQuery({
     queryKey: [changeLogQueryKey.list, area, recordUuid],
@@ -37,6 +40,7 @@ export function RecordHistory({
       entries={query.data ?? []}
       loading={query.isLoading}
       fieldLabel={(field) => fieldLabels[field] ?? field}
+      eventFields={eventFields}
     />
   );
 }

@@ -1,6 +1,6 @@
 # Operações e Tipos de operação (cadastros fiscais)
 
-Atualizado em 07/12/2026 · Status: protótipo (não portar)
+Atualizado em 22/12/2026 · Status: protótipo (não portar)
 
 Relacionados: [mensagens-da-nota.md](mensagens-da-nota.md) e [regras-fiscais.md](regras-fiscais.md) (onda F5: mensagens
 ligadas e exceções que valem para a Operação), [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano em ondas da reunião de
@@ -16,6 +16,48 @@ fiscais do kit, glossário, catálogos, registro de alterações e usuários por
 
 ## Regras vigentes
 
+- **22/12/2026 — ajustes fiscais de 18 a 21/12/2026 (documento do Pietro; front oficial como fonte; decisões 22, 2-B,
+  "A" e 19 = A do dono, 19 a 21/12/2026).** Valem com `FISCAL_PROTOTYPE` e substituem o que está riscado abaixo:
+  - **Tipo de operação sem direção, sem "Produto ou serviço", sem "Tipos de produto aceitos" e sem "Gera financeiro".**
+    A direção (Entrada/Saída) e o "Gera financeiro" são da Operação. O Tipo guarda nome, descrição, uso da compra, as
+    14 características e, só para o aviso da Operação, a natureza (direção normal; o tipo criado pela empresa não tem).
+  - **Lista de Tipos:** colunas Nome, Origem, Uso da compra e **Características** (etiquetas neutras na ordem do ERP:
+    as três primeiras e "+N", com todas na dica). Saíram Direção, Produto ou serviço, Gera e Tipos de produto aceitos.
+    Ficam também Operações e Última alteração (refinos do dono de 02/12 e 07/12/2026).
+  - **Ficha do Tipo (Dados):** leitura com Modelo de origem, "O que o tipo faz" (Uso da compra e "Estoque: Informado em
+    cada Operação"), **Características** (as 14 com Sim/Não, grade de 4 colunas, dica por característica e os avisos de
+    combinação gravados), Vínculos e Operações. Na edição: Identificação; **"O que o tipo faz" só no tipo criado do zero,
+    e só com "Estoque sugerido às Operações novas"**; Características em grade de interruptores (`ToggleRow`, 3 colunas)
+    com a 14ª, **Frete**; seção **Compra** em todo Tipo, com "Uso da compra" (Insumo, Revenda, Frete, **Serviço** ou "Não é
+    compra"). Bonificação, Imobilizado e Consumo preenchem e travam o uso; Devolução e Transferência deixam vazio e
+    travado; a nota embaixo do campo diz o motivo. **Uso "Serviço" liga Serviço e uso "Frete" liga Frete: a
+    característica fica ligada e travada, com a dica "Ligado porque o uso da compra é '{uso}'. Para desligar, troque o
+    uso da compra."** Avisos de combinação em amarelo (avisam e deixam salvar).
+  - **Histórico do Tipo:** uma linha por característica alterada; saíram Direção, Produto ou serviço, Gera financeiro e
+    Tipos de produto aceitos. Inclusão e exclusão de relacionado entram como **"Tipo relacionado incluído: {número} –
+    {nome}"** / **"Tipo relacionado excluído: {número} – {nome}"**, com o motivo (peça `ChangeHistory` com
+    `eventFields`: a linha não tem "antes" riscado).
+  - **Aba Relacionados (nova, 3ª aba):** dica "Relação informativa entre tipos da empresa: não muda cálculo nem
+    documento."; tabela Tipo de operação ("número – nome"), Situação, Motivo, Incluído em, Incluído por e Ações;
+    "Incluir relacionado" e "Excluir" (por linha) com diálogo e Motivo de no mínimo 3 caracteres. Estados: carregando,
+    erro com "Tentar de novo", "Nenhum tipo relacionado." e "Não há outro tipo ativo para relacionar.". **Só leitura**
+    sem `natop_edit`: a mesma lista, sem botões e sem a coluna Ações. O caso "modelo do Padrão Cerne já personalizado"
+    do oficial não tem tela no protótipo (o modelo não é um registro da lista; a empresa edita o próprio tipo).
+  - **Operação (ficha e criação):** **Entrada/Saída sempre editável e obrigatória** (vem sugerida pelo modelo); o Tipo
+    se troca na edição, **com todos os tipos (sem filtro por direção)**. Quando a direção contraria a natureza do Tipo,
+    **aviso amarelo logo abaixo de Entrada/Saída**: "O Tipo {tipo} é normalmente de {entrada/saída}; confira a direção
+    desta Operação." (também na leitura) e, **ao salvar, o mesmo aviso no diálogo, sem impedir**. Decisão de UX (P2,
+    22/12/2026; o documento perguntava se ficam os dois): **ficam os dois** — o do campo enquanto a pessoa escolhe e o
+    do diálogo como última conferência (ela pode ter rolado a ficha), na faixa de aviso que o diálogo já tem, sem janela
+    a mais. Textos de ajuda novos do oficial em Tipo de operação e Entrada/Saída. "Tipos de produto aceitos" saiu de
+    "Produtos permitidos e compra". (O oficial tem também a ajuda da "Origem da tributação"; a Operação do protótipo
+    não tem esse campo, então a ajuda não entra.)
+  - **Prévia de tributação:** no regime normal, **Alíquota do PIS** e **Alíquota da COFINS** com a origem **"Do
+    emissor"**; emissor sem elas mostra, em Pendências, **"Cadastre a alíquota padrão de PIS/COFINS no emissor."** (o
+    Simples zera PIS/COFINS na linha dele: sem as linhas).
+  - **Alçadas de aprovação:** o seletor de Tipo lista **todo Tipo de compra** (com uso da compra), não só os que geravam
+    financeiro (o Tipo não tem mais esse campo); a bonificação passa a aparecer. **Nota de entrada:** o campo Operação
+    lista as Operações de entrada **sem Serviço nem Frete** (características do Tipo).
 - **07/12/2026 — melhorias da análise do protótipo fiscal (decisão do dono: "aplicar todas as melhorias avaliadas"):**
   - **Ficha da Operação com cabeçalho e abas** (`RecordHeader` + `RecordTabList`, o padrão do Produto; o cabeçalho
     rola com a página): no cabeçalho o modelo de origem, o nome, a situação, a origem (Padrão do pacote, Alterada…),
@@ -77,15 +119,17 @@ de detalhe estão nas premissas PT-1 a PT-7. Sem a flag, vale a lista fixa de 02
   **Padrão Cerne** (igual ao modelo; segue as versões novas do modelo sozinho, com registro no histórico),
   **Personalizado** (editado ou copiado de um modelo; guarda o modelo e a versão de origem) e **Próprio** (criado em
   branco, sem modelo).
-- **Editar** (`natop_edit`): todos os campos do tipo — nome, descrição, direção, produto ou serviço, uso da compra,
-  tipos de produto aceitos, "Gera financeiro" e "Movimenta estoque". A primeira mudança num Padrão Cerne o torna
+- **Editar** (`natop_edit`): todos os campos do tipo — nome, descrição, ~~direção, produto ou serviço,~~ uso da compra,
+  ~~tipos de produto aceitos, "Gera financeiro" e "Movimenta estoque"~~ (substituída em 22/12/2026: nome, descrição, as
+  14 características e o uso da compra; ver o bloco de 22/12 acima). A primeira mudança num Padrão Cerne o torna
   Personalizado; o diálogo de gravação avisa antes. A gravação usa o `ChangeSaveDialog`: impacto (quantas Operações
   usam o tipo), vigência e motivo obrigatório; fica no histórico do tipo e no histórico geral, área "Tipo de operação".
 - **Novo tipo** (`natop_create`): "A partir de um modelo" (fluxo de cópia: a ficha abre com os valores do modelo e o
   nome com " (cópia)"; o tipo fica Personalizado, ligado ao modelo) ou "Em branco" (Próprio). A criação grava direto,
   sem motivo (PT-5), e abre a ficha do tipo criado.
 - **Conferência:** nome obrigatório, até 80 caracteres e sem repetir outro tipo (sem acento e sem caixa); descrição até
-  300; ao menos um tipo de produto aceito; tipo de saída não tem "Uso da compra" (a tela limpa o campo). As recusas do
+  300; ~~ao menos um tipo de produto aceito; tipo de saída não tem "Uso da compra" (a tela limpa o campo)~~ (substituída
+  em 22/12/2026: o Tipo não tem tipos de produto nem direção; o uso da compra segue as características). As recusas do
   servidor usam a mesma frase da tela.
 - **Modelo atualizado:** quando o Cerne publica uma versão nova de um modelo, o Padrão Cerne passa a valer a versão
   nova sozinho (PT-1). O Personalizado não muda: ganha a etiqueta "Modelo atualizado", o aviso na ficha (versão, data e
@@ -102,8 +146,9 @@ Premissas revisáveis (Atlas, 04/12/2026, a pedido do dono; nenhuma tem base no 
 
 - **PT-1:** o tipo Padrão Cerne segue a versão nova do modelo sem perguntar (o histórico registra "Padrão Cerne" como
   autor, com o motivo "Versão N do modelo publicada pelo Padrão Cerne"). Alternativa: avisar também o Padrão Cerne.
-- **PT-2:** "Usar o modelo" troca só a regra (direção, produto ou serviço, uso da compra, tipos de produto e efeitos);
-  o nome e a descrição continuam os da empresa.
+- **PT-2:** "Usar o modelo" troca só a regra (~~direção, produto ou serviço, uso da compra, tipos de produto e efeitos~~;
+  desde 22/12/2026: uso da compra, estoque sugerido e as 14 características); o nome e a descrição continuam os da
+  empresa.
 - **PT-3:** excluir só o que a empresa criou e sem uso; o tipo do Padrão Cerne nunca sai (as Operações e as Alçadas
   dependem dele).
 - **PT-4:** a segunda checagem da F10 não vale para os tipos (a gravação é direta, com motivo).
@@ -269,8 +314,9 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
   revenda, Compra de imobilizado, Serviço tomado, Frete sobre compra, Bonificação recebida, Compra para entrega futura.
   Outras entradas: Devolução de venda, Transferência recebida, Simples remessa recebida. Saída: Venda de produção,
   Devolução de compra, Transferência enviada, Venda para entrega futura, Simples remessa enviada.
-- **02/12 — Cada tipo mostra:** direção, produto ou serviço, uso da compra (só nos de entrada de compra), efeitos,
-  **tipos de produto aceitos** (vocabulário fiscal da ESP-03: insumo, produção própria, ~~mercadoria para revenda~~ —
+- **02/12 — Cada tipo mostra:** ~~direção, produto ou serviço, uso da compra (só nos de entrada de compra), efeitos,
+  tipos de produto aceitos~~ (substituída em 22/12/2026 com `FISCAL_PROTOTYPE`: uso da compra em todo Tipo e as 14
+  características; ver o bloco de 22/12 no topo) (vocabulário fiscal da ESP-03: insumo, produção própria, ~~mercadoria para revenda~~ —
   saiu em 04/12/2026, presunção 5, regra no topo —, uso e consumo, imobilizado, serviço — sem "Outros") e, quando
   houver, **vínculos**, só como texto informativo (Devolução
   de venda desfaz Venda de produção; Devolução de compra desfaz as compras de produto; Simples remessa recebida entrega
@@ -360,6 +406,40 @@ existir: o conteúdo foi para a ESP-08, regras 15 a 18 e aceites 11 a 13, e para
   › Fiscais e com as permissões da natureza (`natop_*`).
 
 ## O que mudou
+
+**Ajustes fiscais de 18–21/12/2026 (22/12/2026, pacote P2):**
+
+- Modelo do Tipo (regra pura, portável): `src/pages/CadastrosBase/OperacoesFiscais/operationRules.ts` separa
+  `OperationTypeRule` (o Tipo: uso da compra, estoque sugerido, características, natureza) de `OperationRule` (a regra
+  resolvida da Operação, com direção e "Gera financeiro" dela; "Produto ou serviço" e tipos de produto ficam só por
+  compatibilidade com Compras). Novos: `itemKindOfCharacteristics`, `isPurchaseOperationType`, `directionAgainstNature`.
+  `src/utils/operationTypeModels.ts` ganha as 14 características, a regra do "Uso da compra" (`purchaseUseRule`,
+  `reconcileTypeValues`), a característica imposta pelo uso, os avisos de combinação e as regras dos relacionados
+  (motivo de 3 a 500, "número – nome", opções sem o próprio e sem os já relacionados); comparação, cópia, "Usar o modelo"
+  e "seguir o modelo" passam a usar uso da compra, estoque e as 14 características.
+- Lista: `TiposOperacaoList.tsx` (colunas novas; etiquetas `Badge` e `HintIcon` do kit).
+- Ficha: `TipoOperacaoFicha.tsx` (leitura com `OperationTypeRuleFacts` e `OperationTypeCharacteristicsFacts` de
+  `OperationTypeFacts.tsx`; 3ª aba), `prototype/OperationTypeFormFields.tsx` (reescrito: `FormSection`, `ToggleRow`,
+  `Select`, `FieldNote`, `BlockNotice`), `prototype/OperationTypeCompareDialog.tsx` e `OperationTypeCreateDialog.tsx`.
+- Aba Relacionados: `prototype/OperationTypeRelated.tsx` (novo; porte do `OperationTypeRelated.tsx` do oficial com
+  `SimpleTable`, `StatusTag`, `CustomDialog`, `Select`, `Textarea` e `Button` com ícone do registro); serviço em
+  `operationService.ts` (`listOperationTypeRelated`, `addOperationTypeRelated`, `removeOperationTypeRelated`, mesmo
+  contrato do oficial).
+- Histórico: `components/ui/ChangeHistory.tsx` ganha `eventFields` (linha de acontecimento, sem "antes") e
+  `pages/Fiscal/prototype/RecordHistory.tsx` repassa.
+- Operação: `prototype/OperacaoDetail.tsx` (Tipo e Entrada/Saída na edição, aviso de natureza no campo, na leitura e no
+  diálogo de salvar), `CreateOrUpdateOperacao.tsx` (Entrada/Saída obrigatória na criação por intenção),
+  `OperacoesList.tsx` (direção da Operação), `prototype/OperationPreviewPanel.tsx` (PIS/COFINS "Do emissor" e
+  Pendências).
+- Alçadas: `Administrativo/OrdensCompra/parametrizacoes/ApprovalTiersSettings.tsx` e `ApprovalSimulatorSection.tsx`.
+- Simulador (não portar): `fiscalOperationsDemo.ts` (Tipo no modelo novo com a semente de 02/12 convertida;
+  características por tipo; versão 2 das transferências marca "Transferência de mercadoria"; Operação com direção e
+  financeiro próprios; rotas `/prototype/operation-types/{uuid}/related-types`; dois relacionados de "Compra de
+  insumos"), `operationFiscalDemo.ts` (direção e Tipo editáveis, histórico, prévia com PIS/COFINS do emissor),
+  `operationPackageData.ts`, `noteMessagesDemo.ts`, `taxExceptionsDemo.ts`, `receivedDocumentsDemo.ts` (entrada sem
+  Serviço nem Frete).
+- Textos: `languageFiscalOperations.ts`, `languageOperationFiscal.ts` e `languageOperationFiscalDetail.ts` (3 idiomas e
+  tipos), copiados do oficial (`languageOperationTypes.ts`, `languageOperations.ts`, `languageTaxation.ts`).
 
 **Última alteração (07/12/2026):** coluna "Última alteração" no fim de `TiposOperacaoList.tsx` e de
 `OperacoesIntentList.tsx`, com a peça nova do kit `components/ui/LastChange.tsx` (data e autor; sem data, "—";
@@ -618,6 +698,23 @@ vêm todas as ativas (o formulário da Operação usa para o aviso de duplicidad
 
 ## Como validar
 
+- (22/12) **Tipos de operação** (`/cadastros-base/tipos-de-operacao`): colunas Nome, Origem, Uso da compra,
+  Características (ex.: "Compra de imobilizado" mostra Imobilizado e Criar patrimônio), Operações e Última alteração.
+  Abrir "Compra de insumos": Características com Sim/Não; aba **Relacionados** com "6 – Frete sobre compra" e "11 –
+  Compra para entrega futura"; "Incluir relacionado" com motivo de 2 letras recusa; com 3 inclui e aparece no
+  **Histórico** como "Tipo relacionado incluído: … – …" com o motivo; "Excluir" pede motivo e também entra no histórico.
+  Entrar como Contador (sem `natop_edit`): a mesma lista, sem botões e sem a coluna Ações.
+- (22/12) Editar "Compra de insumos": não há "O que o tipo faz"; escolher Uso da compra "Frete" liga e trava a
+  característica Frete (dica "Ligado porque o uso da compra é 'Frete'…"); ligar Bonificação trava o uso em Bonificação;
+  ligar Devolução esvazia e trava. "Novo tipo" › "Em branco": aparece "Estoque sugerido às Operações novas".
+- (22/12) **Operações**: abrir "Compra de defensivos" › Editar: Tipo de operação lista todos os tipos; trocar
+  Entrada/Saída para Saída mostra o aviso amarelo "O Tipo Compra de insumos é normalmente de entrada…" abaixo do campo;
+  Salvar mostra o mesmo aviso no diálogo e grava. Prévia de tributação (aba Tributação, leitura): emissor "Fazenda
+  Santa Rita" mostra Alíquota do PIS 1,65% e da COFINS 7,60% com "Do emissor"; limpar as alíquotas no emissor faz
+  aparecer a pendência "Cadastre a alíquota padrão de PIS/COFINS no emissor.".
+- (22/12) **Alçadas**: o seletor de Tipo inclui "Bonificação recebida". **Nota de entrada** › item: o campo Operação não
+  traz "Frete de insumos" nem as de serviço tomado.
+- (22/12) Testes: `npx vitest run src/utils/operationTypeModels.test.ts src/pages/CadastrosBase/OperacoesFiscais`.
 - (07/12) Tipos de operação e Operações: a última coluna é "Última alteração"; "Venda de soja" (Operação com
   histórico) mostra 01/12/2026 e "Helena Prado"; quem nunca foi alterado mostra 20/11/2026 sem autor. Editar e salvar
   uma Operação (ou criar um tipo novo) passa a mostrar a data de hoje e quem salvou.
@@ -751,6 +848,13 @@ Decisões de 04/12/2026 sobre as presunções (com `FISCAL_PROTOTYPE`, exceto o 
 
 ## A fazer
 
+- [ ] **Front (Compras):** Solicitação, Cotação e Ordem de compra ainda leem "Produto ou serviço" e "Tipos de produto
+  aceitos" da Operação por compatibilidade (`OperationRule`); seguir o oficial (Serviço/Frete pelas características,
+  sem filtro por tipo de produto) quando Compras for revisto.
+- [ ] **Front (Operação):** a troca de Tipo na ficha não reconfere CFOP nem efeitos (o oficial reconfere os CFOP quando a
+  direção muda); a API recusa a troca de direção de Operação em uso — o simulador não recusa.
+- [ ] **Produto:** "modelo do Padrão Cerne já personalizado" como só leitura nos Relacionados depende de o modelo virar
+  registro próprio no protótipo (hoje a empresa edita o próprio tipo).
 - [x] ~~**Produto:** decidir se "Operações" substitui a "Natureza de Operação" no menu (um cadastro só) ou se as duas
   convivem até a frente fiscal terminar.~~ Decidido em 02/12/2026: substitui ("Natureza de Operação" passa a se chamar
   "Operações"); feito no protótipo (menu, rotas e redirecionamentos).
@@ -860,3 +964,4 @@ Registradas em 07/12/2026 (análise do protótipo fiscal), **sem implementar**:
 | 07/12/2026 | — | Pedido do dono: coluna "Última alteração" (data e quem alterou) nas tabelas de Tipos de operação e de Operações, com a peça `LastChange` do kit e a última alteração vinda do histórico do simulador (`demoLastChange`, `markDemoCreated`) |
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: ficha da Operação com cabeçalho e abas (Dados, CFOP do cenário, Tributação, Mensagens da nota, Onde é usada, Histórico) e contador de erros; completude "Recomendado" na Operação; a exceção fiscal volta à ordem da tributação e à prévia (PF5-1 e presunção 6 riscadas); seção "Exceções fiscais desta Operação"; aviso "Atualizado pelo Padrão Cerne em …" na lista de Tipos (PT-1 aceita; `standardUpdateDate`); gravação sem "Vale a partir de"; pendências do especialista e itens só registrados (13, 7, 17, 20, 2) |
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha da Operação no rodapé fixo (`ActionFooter`), não no cabeçalho: Excluir (perigo) · Comparar com o modelo · Desativar/Ativar · Editar; edição Cancelar · Salvar; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |
+| 22/12/2026 | (pacote P2, branch `feat/ajustes-fiscais-1812`) | Ajustes fiscais de 18–21/12/2026: Tipo sem direção, produto/serviço, tipos de produto e gera financeiro; 14 características (Frete), uso da compra em todo Tipo com característica imposta e travada; lista com Características; aba Relacionados; histórico "Tipo relacionado incluído/excluído"; Operação com Entrada/Saída obrigatória e editável, Tipo sem filtro e aviso de natureza (campo e salvar); prévia com PIS/COFINS "Do emissor" e pendência; Alçadas com todo Tipo de compra; nota de entrada sem Serviço nem Frete |

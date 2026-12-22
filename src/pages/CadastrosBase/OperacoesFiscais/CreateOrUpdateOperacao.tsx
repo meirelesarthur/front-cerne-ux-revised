@@ -30,7 +30,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { Flex, SimpleGrid, Text } from '@chakra-ui/react';
+import { Flex, SimpleGrid, Stack, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -71,7 +71,14 @@ import {
 import { financialCategoryQueryKey, listFinancialCategoryOptions } from './financialCategories';
 import { INTENT_GROUPS } from './operationFiscalRules';
 import { OperationLink, OperationTypeFacts } from './OperationTypeFacts';
-import { acceptsDefaultCategory, findSimilarOperation, isPurchaseType } from './operationRules';
+import {
+  acceptsDefaultCategory,
+  directionAgainstNature,
+  findSimilarOperation,
+  isPurchaseType,
+  OPERATION_DIRECTIONS,
+  type OperationDirection,
+} from './operationRules';
 import { createRefusalFields, isOperationNameTaken, joinNames, similarCandidateOf } from './prototype/OperationListRules';
 import { findSimilarOperations } from './similarOperations';
 import {
@@ -80,6 +87,7 @@ import {
   listOperationOptions,
   listOperationTemplates,
   type OperationPayload,
+  type OperationTypeOption,
   operationQueryKey,
   OPERATIONS_ROUTE,
   operationTypeQueryKey,
@@ -94,6 +102,8 @@ interface FormValues {
   /** '' = sem categoria padrão. */
   financial_category_uuid: string;
   requires_purchase_order: boolean;
+  /** 19/12/2026 (decisão 22): Entrada/Saída da Operação; '' = ainda não escolhida. */
+  direction: OperationDirection | '';
 }
 
 const DEFAULT_VALUES: FormValues = {
@@ -103,7 +113,24 @@ const DEFAULT_VALUES: FormValues = {
   is_enabled: true,
   financial_category_uuid: '',
   requires_purchase_order: false,
+  direction: '',
 };
+
+/** A regra da Operação: o Tipo com a direção e o financeiro da própria Operação (19/12/2026). */
+function operationRuleOf(
+  type: OperationTypeOption | null,
+  direction: OperationDirection | '' | null | undefined,
+  generatesFinancial: boolean | undefined
+) {
+  if (!type || !direction) return null;
+  return {
+    direction,
+    purchase_use: type.purchase_use,
+    generates_financial: generatesFinancial ?? true,
+    moves_stock: type.moves_stock,
+    ...(type.stock_with_third_party ? { stock_with_third_party: true } : {}),
+  };
+}
 
 const NAME_MAX = 60;
 const DESCRIPTION_MAX = 120;
@@ -185,10 +212,14 @@ function OperacaoForm() {
     queryFn: () => listOperationOptions(),
   });
 
-  // O tipo vem do modelo (criação) ou da operação gravada (edição); não se troca depois.
+  // O tipo vem do modelo (criação) ou da operação gravada (edição); não se troca depois. 19/12/2026: a direção e o
+  // financeiro são da Operação (gravada ou com que ela nasce do modelo).
   const type = isEditing ? (detailQuery.data?.operation_type ?? null) : (selectedTemplate?.operation_type ?? null);
-  const showCategory = !!type && acceptsDefaultCategory(type);
-  const showRequiresOrder = !!type && isPurchaseType(type);
+  const rule = isEditing
+    ? operationRuleOf(type, detailQuery.data?.direction, detailQuery.data?.generates_financial)
+    : operationRuleOf(type, selectedTemplate?.direction, selectedTemplate?.generates_financial);
+  const showCategory = !!rule && acceptsDefaultCategory(rule);
+  const showRequiresOrder = !!rule && isPurchaseType(rule);
 
   const similar = findSimilarOperation(
     { uuid: isEditing ? uuid : null, name: values.name, operation_type_uuid: type?.uuid ?? null },
@@ -243,8 +274,9 @@ function OperacaoForm() {
     set('template_uuid', templateUuid);
     if (!next) return;
     if (!values.name.trim() || values.name === previous?.name) set('name', next.name);
-    set('financial_category_uuid', acceptsDefaultCategory(next.operation_type) ? (next.financial_category_uuid ?? '') : '');
-    set('requires_purchase_order', isPurchaseType(next.operation_type) ? next.requires_purchase_order : false);
+    const nextRule = operationRuleOf(next.operation_type, next.direction, next.generates_financial);
+    set('financial_category_uuid', nextRule && acceptsDefaultCategory(nextRule) ? (next.financial_category_uuid ?? '') : '');
+    set('requires_purchase_order', nextRule && isPurchaseType(nextRule) ? next.requires_purchase_order : false);
   }
 
   const enabledOptions: Option<boolean>[] = [
@@ -388,8 +420,8 @@ function OperacaoForm() {
           )}
 
           <FormSection title={form.sections.summary}>
-            {type ? (
-              <OperationTypeFacts rule={type} typeName={type.name} />
+            {type && rule ? (
+              <OperationTypeFacts rule={rule} typeName={type.name} />
             ) : (
               <Text color="fg.muted">{form.sections.summaryEmpty}</Text>
             )}
@@ -451,8 +483,16 @@ function OperacaoCreateByIntent() {
   const chosen = packageItems.find((item) => item.uuid === values.template_uuid) ?? null;
   const chosenTemplate = templates.find((t) => t.uuid === values.template_uuid) ?? null;
   const type = chosenTemplate?.operation_type ?? null;
-  const showCategory = !!type && acceptsDefaultCategory(type);
-  const showRequiresOrder = !!type && isPurchaseType(type);
+  // 19/12/2026 (decisão 22): Entrada/Saída é da Operação — vem sugerida pelo modelo, é obrigatória e se troca.
+  const rule = operationRuleOf(type, values.direction, chosenTemplate?.generates_financial);
+  const showCategory = !!rule && acceptsDefaultCategory(rule);
+  const showRequiresOrder = !!rule && isPurchaseType(rule);
+  // Decisão "A" (19/12/2026): direção contrária à natureza do Tipo = aviso amarelo, nunca bloqueia.
+  const natureWarning =
+    type?.nature_direction && directionAgainstNature(type.nature_direction, values.direction || null)
+      ? form.typeNature.warning.replace('{type}', type.name).replace('{direction}', form.typeNature.directions[type.nature_direction])
+      : null;
+  const directionOptions: Option<string>[] = OPERATION_DIRECTIONS.map((value) => ({ value, label: shared.directions[value] }));
 
   const intentGroups = INTENT_GROUPS.map((group) => ({ key: group, label: shared.intentGroups[group] }));
   const intentItems: IntentSelectItem[] = packageItems.map((item) => ({
@@ -479,7 +519,7 @@ function OperacaoCreateByIntent() {
   const similar =
     chosen && !chosen.unsupported
       ? findSimilarOperations(
-          { operation_type_uuid: chosen.operation_type.uuid, direction: chosen.direction, cfop: mainCfop(chosen.cfop) },
+          { operation_type_uuid: chosen.operation_type.uuid, direction: values.direction || chosen.direction, cfop: mainCfop(chosen.cfop) },
           rows.map(similarCandidateOf)
         )
       : [];
@@ -491,6 +531,7 @@ function OperacaoCreateByIntent() {
       return true;
     },
   });
+  register('direction', { validate: (v) => !!v || form.validation.directionRequired });
 
   const set = <K extends keyof FormValues>(field: K, value: FormValues[K]) =>
     setValue(field, value as never, { shouldDirty: true, shouldValidate: true });
@@ -504,8 +545,11 @@ function OperacaoCreateByIntent() {
     const nextName = nextItem?.name ?? nextTemplate?.name;
     if (nextName && (!values.name.trim() || values.name === previousName)) set('name', nextName);
     if (nextTemplate) {
-      set('financial_category_uuid', acceptsDefaultCategory(nextTemplate.operation_type) ? (nextTemplate.financial_category_uuid ?? '') : '');
-      set('requires_purchase_order', isPurchaseType(nextTemplate.operation_type) ? nextTemplate.requires_purchase_order : false);
+      // A direção sugerida pelo modelo (a pessoa pode trocar).
+      set('direction', nextTemplate.direction);
+      const nextRule = operationRuleOf(nextTemplate.operation_type, nextTemplate.direction, nextTemplate.generates_financial);
+      set('financial_category_uuid', nextRule && acceptsDefaultCategory(nextRule) ? (nextTemplate.financial_category_uuid ?? '') : '');
+      set('requires_purchase_order', nextRule && isPurchaseType(nextRule) ? nextTemplate.requires_purchase_order : false);
     }
   }
 
@@ -526,6 +570,7 @@ function OperacaoCreateByIntent() {
         description: data.description.trim() || null,
         is_enabled: data.is_enabled,
         operation_type_uuid: type?.uuid ?? chosen.operation_type.uuid,
+        ...(data.direction ? { direction: data.direction } : {}),
         financial_category_uuid: showCategory ? data.financial_category_uuid || null : null,
         requires_purchase_order: showRequiresOrder ? data.requires_purchase_order : false,
         template_uuid: data.template_uuid,
@@ -588,6 +633,22 @@ function OperacaoCreateByIntent() {
             isDisabled={!canSave}
             loading={packageQuery.isLoading}
           />
+          <Stack gap={2}>
+            <Select
+              label={form.fields.direction}
+              name="direction"
+              placeholder={form.placeholders.direction}
+              tooltip={form.hints.direction}
+              value={directionOptions.find((o) => o.value === values.direction) ?? null}
+              onChange={(opt: Option<string> | null) => set('direction', (opt?.value ?? '') as FormValues['direction'])}
+              options={directionOptions}
+              error={errors.direction?.message}
+              isRequired
+              noClearable
+              isDisabled={!canSave}
+            />
+            {natureWarning && <BlockNotice mt={0} tone="warn" reason={natureWarning} />}
+          </Stack>
           <Input
             label={form.fields.name}
             placeholder={form.placeholders.name}
@@ -669,8 +730,8 @@ function OperacaoCreateByIntent() {
           )}
 
           <FormSection title={form.sections.summary}>
-            {type ? (
-              <OperationTypeFacts rule={type} typeName={type.name} />
+            {type && rule ? (
+              <OperationTypeFacts rule={rule} typeName={type.name} />
             ) : (
               <Text color="fg.muted">{form.sections.summaryEmpty}</Text>
             )}

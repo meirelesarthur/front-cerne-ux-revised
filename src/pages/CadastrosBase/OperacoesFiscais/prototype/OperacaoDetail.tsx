@@ -19,6 +19,13 @@
 //   - onda F10 (03/12/2026; ESP-04, regra 7): com "Exigir segunda checagem" ligada, salvar, ativar e desativar vão
 //     para "Aguardando aprovação" (o diálogo avisa; o aviso de sucesso diz que espera outro responsável) e a
 //     Operação não muda até a aprovação; "Restaurar o padrão" grava direto (premissa PF10-2).
+//   - ajustes fiscais de 18–21/12/2026 (decisões 22, 2-B e "A" do dono, como o front oficial): Entrada/Saída é da
+//     Operação, sempre editável e obrigatória; o Tipo se troca na edição, com TODOS os tipos (sem filtro por direção);
+//     quando a direção contraria a natureza do Tipo, aviso amarelo logo abaixo de Entrada/Saída (também na leitura) e
+//     o mesmo aviso no diálogo de salvar, que não impede gravar. Decisão de UX (21/12/2026): ficam os dois avisos — o do
+//     campo enquanto a pessoa escolhe e o do diálogo como última conferência (ela pode ter rolado a ficha), na mesma
+//     faixa de aviso do diálogo, sem janela a mais. "Tipos de produto aceitos" saiu de "Produtos permitidos e compra"
+//     (o Tipo não tem mais).
 // -----------------------------------------------------------------------------
 
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -89,9 +96,22 @@ import {
   unsupportedCfopReason,
   unsupportedTaxReason,
 } from '../operationFiscalRules';
-import { acceptsDefaultCategory, isPurchaseType, linkLines } from '../operationRules';
-import { OPERATION_TYPES_ROUTE, OPERATIONS_ROUTE, operationQueryKey } from '../operationService';
-import { OperationLink, productTypesText, purchaseUseText } from '../OperationTypeFacts';
+import {
+  acceptsDefaultCategory,
+  directionAgainstNature,
+  isPurchaseType,
+  linkLines,
+  OPERATION_DIRECTIONS,
+  type OperationDirection,
+} from '../operationRules';
+import {
+  listOperationTypeOptions,
+  OPERATION_TYPES_ROUTE,
+  OPERATIONS_ROUTE,
+  operationQueryKey,
+  operationTypeQueryKey,
+} from '../operationService';
+import { OperationLink, purchaseUseText } from '../OperationTypeFacts';
 import { findSimilarOperations } from '../similarOperations';
 import { hasOperationFormErrors, operationFormErrors, type OperationFormErrors, sanitizeRuleValues } from './operationFiscalForm';
 import { OperationCfopFields } from './OperationCfopFields';
@@ -138,6 +158,9 @@ interface OperationDraft {
   name: string;
   description: string;
   is_enabled: boolean;
+  /** 19/12/2026: obrigatória e sempre editável. */
+  direction: OperationDirection | null;
+  operation_type_uuid: string | null;
   finality: string | null;
   cfop: CfopScenario;
   financial_category_uuid: string | null;
@@ -154,6 +177,8 @@ function draftOf(detail: OperationFiscalDetail): OperationDraft {
     name: detail.name,
     description: detail.description ?? '',
     is_enabled: detail.is_enabled,
+    direction: detail.direction,
+    operation_type_uuid: detail.operation_type?.uuid ?? null,
     finality: detail.finality,
     cfop: { ...detail.cfop },
     financial_category_uuid: detail.financial_category?.uuid ?? null,
@@ -171,8 +196,10 @@ function payloadOf(draft: OperationDraft, detail: OperationFiscalDetail): Operat
     name: draft.name.trim(),
     description: draft.description.trim() || null,
     is_enabled: draft.is_enabled,
+    ...(draft.direction ? { direction: draft.direction } : {}),
+    ...(draft.operation_type_uuid ? { operation_type_uuid: draft.operation_type_uuid } : {}),
     finality: draft.finality || null,
-    cfop: detail.direction ? sanitizeCfopScenario(draft.cfop, detail.direction) : draft.cfop,
+    cfop: draft.direction ? sanitizeCfopScenario(draft.cfop, draft.direction) : draft.cfop,
     financial_category_uuid: draft.financial_category_uuid,
     requires_purchase_order: draft.requires_purchase_order,
     uf_rules: Object.entries(draft.rules)
@@ -221,10 +248,7 @@ export default function OperacaoDetail() {
     refetchOnWindowFocus: false,
   });
   const detail = detailQuery.data ?? null;
-  const type = detail?.operation_type ?? null;
-  const direction = detail?.direction ?? null;
-  const showCategory = !!type && acceptsDefaultCategory(type);
-  const showPurchaseOrder = !!type && isPurchaseType(type);
+  const FO = languageGB.fiscalOperations.operation.form;
 
   const optionsQuery = useQuery({
     queryKey: [OPTIONS_QUERY_KEY],
@@ -252,6 +276,27 @@ export default function OperacaoDetail() {
   }, [detail]);
 
   const editing = mode === 'edit' && !!draft && !!detail;
+
+  // 19/12/2026: todos os Tipos (sem filtro por direção) para a troca na edição.
+  const typeOptionsQuery = useQuery({
+    queryKey: [operationTypeQueryKey.options],
+    queryFn: listOperationTypeOptions,
+    enabled: editing,
+    refetchOnWindowFocus: false,
+  });
+  const editedType = editing ? (typeOptionsQuery.data ?? []).find((option) => option.uuid === draft?.operation_type_uuid) : undefined;
+  const type = editedType ?? detail?.operation_type ?? null;
+  const direction = (editing ? draft?.direction : detail?.direction) ?? null;
+  const operationRule = type && direction ? { direction, purchase_use: type.purchase_use, generates_financial: !!detail?.generates_financial } : null;
+  const showCategory = !!operationRule && acceptsDefaultCategory(operationRule);
+  const showPurchaseOrder = !!operationRule && isPurchaseType(operationRule);
+  // Decisão "A" (19/12/2026): a direção contraria a natureza do Tipo? Só aviso, nunca bloqueia.
+  const natureWarning =
+    type && type.nature_direction && directionAgainstNature(type.nature_direction, direction)
+      ? FO.typeNature.warning.replace('{type}', type.name).replace('{direction}', FO.typeNature.directions[type.nature_direction])
+      : null;
+  const typeChoices: Option[] = (typeOptionsQuery.data ?? []).map((option) => ({ value: option.uuid, label: option.name }));
+  const directionChoices: Option[] = OPERATION_DIRECTIONS.map((value) => ({ value, label: shared.directions[value] }));
 
   const categoriesQuery = useQuery({
     queryKey: [financialCategoryQueryKey.options],
@@ -368,6 +413,8 @@ export default function OperacaoDetail() {
         rate: shared.errors.rate,
       }
     );
+    // 19/12/2026: Entrada/Saída é obrigatória.
+    if (!draft.direction) found.direction = FO.validation.directionRequired;
     if (hasOperationFormErrors(found)) {
       setErrors(found);
       if (Object.keys(found).some((key) => key.startsWith('tax.'))) setTaxTab('ufRules');
@@ -503,9 +550,9 @@ export default function OperacaoDetail() {
   // Operações parecidas (mesmo tipo, direção e CFOP principal), ativas: aviso que sugere reutilizar.
   const similar = useMemo(() => {
     if (!detail || !draft || !draft.is_enabled || (saveKind !== 'save' && saveKind !== 'activate')) return [];
-    const cfop = detail.direction ? sanitizeCfopScenario(draft.cfop, detail.direction) : draft.cfop;
+    const cfop = draft.direction ? sanitizeCfopScenario(draft.cfop, draft.direction) : draft.cfop;
     return findSimilarOperations(
-      { uuid: detail.uuid, operation_type_uuid: detail.operation_type?.uuid ?? null, direction: detail.direction, cfop: mainCfop(cfop) },
+      { uuid: detail.uuid, operation_type_uuid: draft.operation_type_uuid, direction: draft.direction, cfop: mainCfop(cfop) },
       (intentQuery.data ?? []).map(similarCandidateOf)
     );
   }, [detail, draft, saveKind, intentQuery.data]);
@@ -524,7 +571,9 @@ export default function OperacaoDetail() {
     saveKind !== 'restore' && settingsQuery.data && secondCheckApplies(settingsQuery.data, 'operation')
       ? GOV.operationSave.pendingWarning
       : undefined;
-  const saveWarning = [pendingWarning, similarWarning].filter(Boolean).join(' ') || undefined;
+  // Decisão "A" (19/12/2026): ao salvar, o aviso da direção contrária ao Tipo volta no diálogo e não impede gravar.
+  const natureSaveWarning = saveKind === 'save' && natureWarning ? `${FO.typeNature.savedTitle}: ${natureWarning}` : undefined;
+  const saveWarning = [natureSaveWarning, pendingWarning, similarWarning].filter(Boolean).join(' ') || undefined;
 
   const saveTitle = { save: D.save.title, activate: D.save.titleActivate, deactivate: D.save.titleDeactivate, restore: D.save.titleRestore }[saveKind];
 
@@ -579,6 +628,34 @@ export default function OperacaoDetail() {
                 error={errors.finality}
                 loading={catalogs.loading}
               />
+              {/* 19/12/2026: o Tipo se troca (todos os tipos, sem filtro por direção) e Entrada/Saída é obrigatória. */}
+              <Select
+                name="operation_type_uuid"
+                label={FO.fields.operationType}
+                tooltip={FO.hints.operationType}
+                placeholder={FO.placeholders.operationType}
+                noClearable
+                options={typeChoices}
+                loading={typeOptionsQuery.isLoading}
+                value={typeChoices.find((option) => option.value === draft.operation_type_uuid) ?? (type ? { value: type.uuid, label: type.name } : null)}
+                onChange={(selected) => patch({ operation_type_uuid: (selected as Option | null)?.value ?? draft.operation_type_uuid })}
+                error={errors.operation_type_uuid}
+              />
+              <Stack gap={2}>
+                <Select
+                  name="direction"
+                  label={FO.fields.direction}
+                  tooltip={FO.hints.direction}
+                  placeholder={FO.placeholders.direction}
+                  isRequired
+                  noClearable
+                  options={directionChoices}
+                  value={directionChoices.find((option) => option.value === draft.direction) ?? null}
+                  onChange={(selected) => patch({ direction: ((selected as Option | null)?.value ?? null) as OperationDirection | null })}
+                  error={errors.direction}
+                />
+                {natureWarning && <BlockNotice mt={0} tone="warn" reason={natureWarning} />}
+              </Stack>
               <Box gridColumn={{ md: 'span 2' }}>
                 <Textarea
                   name="description"
@@ -593,6 +670,7 @@ export default function OperacaoDetail() {
             </SimpleGrid>
           )}
           <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={identificationItems(detail)} />
+          {!editing && natureWarning && <BlockNotice mt={0} tone="warn" reason={natureWarning} />}
         </Stack>
       </FormSection>
       {dataRest}
@@ -658,7 +736,7 @@ export default function OperacaoDetail() {
         <Stack gap={4}>
           {type && direction ? (
             <Stack gap={1}>
-              {effectSentences(direction, type).map((key) => (
+              {effectSentences(direction, { ...type, generates_financial: detail.generates_financial }).map((key) => (
                 <Text key={key}>{shared.effects[key]}</Text>
               ))}
             </Stack>
@@ -684,7 +762,7 @@ export default function OperacaoDetail() {
           <DetailGrid
             columns={{ base: 1, md: 2, lg: 3 }}
             items={[
-              { itemKey: 'productTypes', label: F.productTypes, hint: H.productTypes, value: (type && productTypesText(type, typeOptions)) || D.empty.value },
+              // 18–21/12/2026: ~~Tipos de produto aceitos~~ saiu (o Tipo não tem mais; decisão 2-B).
               { itemKey: 'purchaseUse', label: F.purchaseUse, value: (type && purchaseUseText(type, typeOptions)) || D.empty.purchaseUse },
               ...(showCategory && !editing
                 ? [{ itemKey: 'category', label: F.financialCategory, hint: H.financialCategory, value: detail.financial_category?.name ?? D.empty.category }]
@@ -831,18 +909,25 @@ export default function OperacaoDetail() {
         value: template?.name ?? D.empty.template,
       },
       { itemKey: 'origin', label: F.origin, hint: H.origin, value: <Badge label={shared.originKind[current.origin_kind]} variant="neutral" /> },
-      {
-        itemKey: 'type',
-        label: F.operationType,
-        hint: H.operationType,
-        value: current.operation_type ? (
-          <RecordLink to={`${OPERATION_TYPES_ROUTE}/${current.operation_type.uuid}`} label={current.operation_type.name} />
-        ) : (
-          D.empty.value
-        ),
-      },
+      // Na edição, Tipo e Entrada/Saída viram campos (19/12/2026).
+      ...(editing
+        ? []
+        : [
+            {
+              itemKey: 'type',
+              label: F.operationType,
+              hint: FO.hints.operationType,
+              value: current.operation_type ? (
+                <RecordLink to={`${OPERATION_TYPES_ROUTE}/${current.operation_type.uuid}`} label={current.operation_type.name} />
+              ) : (
+                D.empty.value
+              ),
+            },
+          ]),
       { itemKey: 'group', label: F.intentGroup, value: shared.intentGroups[current.intent_group] },
-      { itemKey: 'direction', label: F.direction, value: current.direction ? shared.directions[current.direction] : D.empty.value },
+      ...(editing
+        ? []
+        : [{ itemKey: 'direction', label: F.direction, value: current.direction ? shared.directions[current.direction] : D.empty.value }]),
       ...(editing ? [] : [{ itemKey: 'finality', label: F.finality, hint: H.finality, value: codeText(entries, 'finalidade_nfe', current.finality, D.empty.value) }]),
       { itemKey: 'status', label: F.status, value: <OperationStatusTag enabled={current.is_enabled} text={shared} /> },
       ...(editing ? [] : [{ itemKey: 'description', label: F.description, value: current.description || D.empty.description }]),

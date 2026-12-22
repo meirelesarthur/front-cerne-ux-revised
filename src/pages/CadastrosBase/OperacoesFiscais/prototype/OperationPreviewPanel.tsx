@@ -6,6 +6,9 @@
 // tributação do item com a origem de cada valor (C-01: "Da Operação" com a UF ou "Do produto"; sem "Da exceção" desde
 // 04/12/2026, decisão do dono, presunção 6), as mensagens montadas e o aviso de limite do item. Produto de tipo que a Operação não aceita: aviso
 // C-16 com o caminho para a ficha do tipo.
+// Ajustes fiscais de 18–21/12/2026 (decisão do dono de 21/12, como o front oficial): no regime normal, as alíquotas
+// de PIS e de COFINS vêm do emissor, com a etiqueta "Do emissor" (C-01, origem `issuer` de `fiscalKit.ts`); sem elas,
+// a pendência "Cadastre a alíquota padrão de PIS/COFINS no emissor." no bloco Pendências (do oficial).
 // -----------------------------------------------------------------------------
 
 import { type ReactNode, useState } from 'react';
@@ -103,6 +106,14 @@ export function OperationPreviewPanel({ detail, options, optionsLoading, entries
     );
   } else if (ready && preview) {
     const taxes = preview.taxes.filter((tax) => tax.field !== 'icms_rate' || filled(tax.value));
+    // Alíquotas de PIS/COFINS "Do emissor" (só no regime normal; o Simples zera na linha dele).
+    const issuerRates = preview.issuer_rates
+      ? [
+          { itemKey: 'pis_rate', label: P.pisRate, value: preview.issuer_rates.pis_rate },
+          { itemKey: 'cofins_rate', label: P.cofinsRate, value: preview.issuer_rates.cofins_rate },
+        ]
+      : [];
+    const pendencies = preview.pendencies ?? [];
     result = (
       <Stack gap={4}>
         <DetailGrid
@@ -127,18 +138,47 @@ export function OperationPreviewPanel({ detail, options, optionsLoading, entries
           <SubTitle>{P.taxes}</SubTitle>
           <DetailGrid
             columns={{ base: 1, md: 2 }}
-            items={taxes.map((tax) => ({
-              itemKey: tax.field,
-              label: shared.taxFields[tax.field],
-              value: (
-                <Flex align="center" gap={2} wrap="wrap">
-                  <Text as="span">{taxValueText(tax.field, tax.value, entries, text.empty.value)}</Text>
-                  {/* "Da exceção" traz o nome da exceção na dica (07/12/2026: a exceção vale na nota). */}
-                  {filled(tax.value) && <ValueOrigin origin={tax.origin} uf={tax.uf} name={tax.exception?.name} />}
-                </Flex>
-              ),
-            }))}
+            items={[
+              ...taxes.map((tax) => ({
+                itemKey: tax.field,
+                label: shared.taxFields[tax.field],
+                value: (
+                  <Flex align="center" gap={2} wrap="wrap">
+                    <Text as="span">{taxValueText(tax.field, tax.value, entries, text.empty.value)}</Text>
+                    {/* "Da exceção" traz o nome da exceção na dica (07/12/2026: a exceção vale na nota). */}
+                    {filled(tax.value) && <ValueOrigin origin={tax.origin} uf={tax.uf} name={tax.exception?.name} />}
+                  </Flex>
+                ),
+              })),
+              ...issuerRates.map((rate) => ({
+                itemKey: rate.itemKey,
+                label: rate.label,
+                value: (
+                  <Flex align="center" gap={2} wrap="wrap">
+                    <Text as="span">{rate.value === null ? text.empty.value : `${rate.value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%`}</Text>
+                    {rate.value !== null && <ValueOrigin origin="issuer" />}
+                  </Flex>
+                ),
+              })),
+            ]}
           />
+        </Stack>
+
+        <Stack gap={2}>
+          <SubTitle>{P.pendencies}</SubTitle>
+          {pendencies.length ? (
+            <Stack as="ul" gap={1} pl={5} fontSize="sm" color="strongText">
+              {pendencies.map((code) => (
+                <Box as="li" key={code}>
+                  {P.pendencyTexts[code as keyof typeof P.pendencyTexts] ?? code}
+                </Box>
+              ))}
+            </Stack>
+          ) : (
+            <Text fontSize="sm" color="fg.muted">
+              {P.noPendencies}
+            </Text>
+          )}
         </Stack>
 
         <Stack gap={2}>

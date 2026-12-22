@@ -48,7 +48,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 
-import { isPurchaseType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import { isPurchaseOperationType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import { listOperationTypeOptions, operationTypeQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
 import { RequestTabEmpty, RequestTabHeader } from '../../Solicitacao/RequestTabParts';
@@ -122,9 +122,11 @@ export default function ApprovalTiersSettings() {
   }
 
   const rules = rows.map((row) => row.rule);
-  // Tipos que pedem alçada: os de COMPRA (entrada com "Uso da compra") que geram financeiro — bonificação não
-  // passa por aprovação; devolução de venda, transferência e simples remessa não são compra (02/12/2026).
-  const entryTypes = types.filter((t) => isPurchaseType(t) && t.generates_financial);
+  // Tipos que pedem alçada: todo Tipo de COMPRA (com "Uso da compra"). ~~Só os que geram financeiro (bonificação não
+  // passava por aprovação; 02/12/2026)~~ — substituída nos ajustes fiscais de 18–21/12/2026: o Tipo não tem mais
+  // "Gera financeiro" (é da Operação) nem direção, e o seletor lista todo Tipo de compra, como o front oficial.
+  // Devolução, transferência e simples remessa continuam fora (não têm "Uso da compra").
+  const entryTypes = types.filter((t) => isPurchaseOperationType(t));
 
   // Alçada com um nível em edição: o salvar da tela espera o "Salvar nível" ou o "Cancelar".
   const editingRule = rows.findIndex((row) => (entries[row.key]?.editing ?? null) !== null);

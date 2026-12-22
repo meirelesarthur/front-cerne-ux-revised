@@ -26,8 +26,10 @@ interface TypeRow {
   can_delete: boolean;
   template: { uuid: string; version: number; name: string } | null;
   template_version: number | null;
-  accepted_product_types: string[];
+  characteristics: Record<string, boolean>;
+  purchase_use: string | null;
   description: string | null;
+  number: number;
 }
 
 const list = (params: Record<string, unknown> = {}) =>
@@ -54,7 +56,7 @@ describe('história de demonstração', () => {
     const sent = byName('Transferência enviada');
     expect(sent.origin).toBe('standard');
     expect(sent.template_version).toBe(2);
-    expect(sent.accepted_product_types).toContain('imobilizado');
+    expect(sent.characteristics.is_goods_transfer).toBe(true);
     expect(demoChangesOf('operation_type', sent.uuid)[0]?.reason).toBe(PT.operationType.history.modelReason.replace('{version}', '2'));
   });
 
@@ -87,7 +89,7 @@ describe('editar, usar o modelo, criar e excluir', () => {
   it('"Usar o modelo" traz a versão nova, mantém a descrição e tira o aviso', () => {
     const received = byName('Transferência recebida');
     const result = call('post', `/prototype/operation-types/${received.uuid}/use-model`, SAVE).body as TypeRow;
-    expect(result.accepted_product_types).toContain('imobilizado');
+    expect(result.characteristics.is_goods_transfer).toBe(true);
     expect(result.description).toBe(received.description);
     expect(result.model_update_pending).toBe(false);
     expect(result.template_version).toBe(2);
@@ -95,18 +97,20 @@ describe('editar, usar o modelo, criar e excluir', () => {
 
   it('cria em branco (Próprio) e por cópia (Personalizado); nome repetido é recusado', () => {
     const blank = call('post', '/prototype/operation-types', {
-      name: 'Doação recebida',
-      direction: 'entrada',
-      item_kind: 'produto',
-      moves_stock: true,
-      accepted_product_types: ['insumo'],
+      name: 'Frete de grãos',
+      purchase_use: 'frete',
+      moves_stock: false,
+      characteristics: { is_kit: false },
     });
     expect(blank.status).toBe(201);
     expect((blank.body as TypeRow).origin).toBe('own');
+    // Uso "Frete" liga a característica Frete (como a API grava); o número segue o último.
+    expect((blank.body as TypeRow).characteristics.is_freight).toBe(true);
+    expect((blank.body as TypeRow).number).toBeGreaterThan(27);
 
     const models = call('get', '/prototype/operation-types/models').body as { uuid: string; name: string }[];
     const bonus = models.find((m) => m.name === 'Bonificação recebida') as { uuid: string };
-    const copy = call('post', '/prototype/operation-types', { template_uuid: bonus.uuid, name: 'Bonificação de defensivos', accepted_product_types: ['insumo'] });
+    const copy = call('post', '/prototype/operation-types', { template_uuid: bonus.uuid, name: 'Bonificação de defensivos' });
     expect((copy.body as TypeRow).origin).toBe('customized');
     expect((copy.body as TypeRow).template?.uuid).toBe(bonus.uuid);
 
@@ -122,5 +126,37 @@ describe('editar, usar o modelo, criar e excluir', () => {
     const base = byName('Compra de insumos');
     const refused = call('delete', `/prototype/operation-types/${base.uuid}`);
     expect(refused.status).toBe(409);
+  });
+});
+
+describe('ajustes fiscais de 18–21/12/2026', () => {
+  it('o Tipo não traz direção, produto ou serviço, tipos de produto nem gera financeiro', () => {
+    const row = byName('Compra de imobilizado') as unknown as Record<string, unknown>;
+    expect(row).not.toHaveProperty('direction');
+    expect(row).not.toHaveProperty('item_kind');
+    expect(row).not.toHaveProperty('accepted_product_types');
+    expect(row).not.toHaveProperty('generates_financial');
+    expect((row as unknown as TypeRow).characteristics.is_fixed_asset).toBe(true);
+  });
+
+  it('relacionados: lista, inclui com motivo de 3 caracteres, recusa repetido e o próprio, exclui com motivo e grava no histórico', () => {
+    const insumos = byName('Compra de insumos');
+    const path = `/prototype/operation-types/${insumos.uuid}/related-types`;
+    expect((call('get', path).body as unknown[]).length).toBe(2);
+    const revenda = byName('Compra para revenda');
+    expect(call('post', path, { related_operation_type_uuid: revenda.uuid, reason: 'ab' }).status).toBe(422);
+    expect(call('post', path, { related_operation_type_uuid: insumos.uuid, reason: 'Ele mesmo' }).errors).toEqual({
+      related_operation_type_uuid: [PT.operationType.related.errors.self],
+    });
+    const added = call('post', path, { related_operation_type_uuid: revenda.uuid, reason: 'Mesma nota do fornecedor.' });
+    expect(added.status).toBe(201);
+    expect(call('post', path, { related_operation_type_uuid: revenda.uuid, reason: 'De novo.' }).errors).toEqual({
+      related_operation_type_uuid: [PT.operationType.related.errors.duplicate],
+    });
+    const relation = added.body as { uuid: string };
+    expect(call('delete', `${path}/${relation.uuid}`, { reason: 'x' }).status).toBe(422);
+    expect(call('delete', `${path}/${relation.uuid}`, { reason: 'Não vale mais.' }).status).toBe(204);
+    const fields = demoChangesOf('operation_type', insumos.uuid).flatMap((entry) => entry.changes.map((c) => c.field));
+    expect(fields).toEqual(expect.arrayContaining(['related_added', 'related_removed']));
   });
 });

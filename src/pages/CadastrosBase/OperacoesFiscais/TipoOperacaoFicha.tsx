@@ -11,14 +11,19 @@
 // modelo"). Regras puras em `utils/operationTypeModels.ts`. Sem a flag, como em 02/12 (só leitura).
 //   - abre em LEITURA; "Editar" só com `natop_edit`; "Excluir" só com `natop_delete`, no tipo criado pela empresa e
 //     sem uso; criar só com `natop_create`;
-//   - abas Dados e Histórico (C-04, área `operation_type`);
+//   - abas Dados, Histórico (C-04, área `operation_type`) e, desde 21/12/2026, Relacionados (`OperationTypeRelated`;
+//     decisão 19 = A do dono, relação informativa entre tipos da empresa);
 //   - salvar e "Usar o modelo" passam pelo `ChangeSaveDialog` (impacto: Operações deste tipo; vigência; motivo). No
 //     "Padrão Cerne", o diálogo avisa que o tipo vira "Personalizado". A criação grava direto.
+// Ajustes fiscais de 18–21/12/2026 (como o front oficial): a leitura mostra "O que o tipo faz" (uso da compra e
+// "Estoque: informado em cada Operação"), as 14 características com Sim/Não (e os avisos de combinação gravados) e os
+// vínculos; sem Direção, "Produto ou serviço", "Tipos de produto aceitos" e "Gera financeiro". Na edição, a seção
+// "O que o tipo faz" só aparece no tipo criado do zero, com "Estoque sugerido às Operações novas".
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
 
-import { Box, Flex, Spinner, Tabs, Text } from '@chakra-ui/react';
+import { Box, Flex, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
@@ -42,6 +47,9 @@ import { usePermissions } from '@/hooks/usePermissions';
 
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import {
+  BLANK_CHARACTERISTICS,
+  characteristicsOf,
+  characteristicWarnings,
   hasOperationTypeProblems,
   type OperationTypeOrigin,
   operationTypeProblems,
@@ -53,7 +61,7 @@ import { changeLogQueryKey } from '@/pages/Fiscal/prototype/changeLogService';
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import { RecordHistory } from '@/pages/Fiscal/prototype/RecordHistory';
 
-import { OperationLink, OperationTypeFacts } from './OperationTypeFacts';
+import { OperationLink, OperationTypeCharacteristicsFacts, OperationTypeRuleFacts } from './OperationTypeFacts';
 import { linkLines } from './operationRules';
 import {
   adoptOperationTypeModel,
@@ -69,8 +77,9 @@ import {
 import { serverFieldErrors, ymdToBr } from './prototype/OperationDetailView';
 import { OperationTypeCompareDialog } from './prototype/OperationTypeCompareDialog';
 import { type OperationTypeFormErrors, OperationTypeFormFields } from './prototype/OperationTypeFormFields';
+import { OperationTypeRelated } from './prototype/OperationTypeRelated';
 
-type Tab = 'data' | 'history';
+type Tab = 'data' | 'history' | 'related';
 type Mode = 'read' | 'edit';
 
 const ORIGIN_VARIANT: Record<OperationTypeOrigin, 'neutral' | 'purple' | 'info'> = {
@@ -82,24 +91,22 @@ const ORIGIN_VARIANT: Record<OperationTypeOrigin, 'neutral' | 'purple' | 'info'>
 const BLANK: OperationTypeValues = {
   name: '',
   description: null,
-  direction: 'entrada',
-  item_kind: 'produto',
   purchase_use: null,
-  generates_financial: false,
   moves_stock: false,
-  accepted_product_types: [],
+  characteristics: { ...BLANK_CHARACTERISTICS },
 };
 
-const valuesOf = (item: OperationTypeValues): OperationTypeValues => ({
+/** O que a pessoa edita (sem a natureza nem o estoque com terceiro, que vêm do modelo). */
+const valuesOf = (item: Omit<OperationTypeValues, 'characteristics'> & Pick<OperationTypeItem, 'characteristics'>): OperationTypeValues => ({
   name: item.name,
   description: item.description,
-  direction: item.direction,
-  item_kind: item.item_kind,
   purchase_use: item.purchase_use,
-  generates_financial: item.generates_financial,
   moves_stock: item.moves_stock,
-  accepted_product_types: [...item.accepted_product_types],
+  characteristics: characteristicsOf(item),
 });
+
+/** No histórico, a inclusão e a exclusão de relacionado viram uma linha "Tipo relacionado incluído: 12 – Nome". */
+const RELATION_HISTORY_FIELDS = ['related_added', 'related_removed'];
 
 /** Chaves que a gravação invalida (lista, ficha, opções e histórico). */
 const REFRESH_KEYS = new Set<string>([
@@ -161,6 +168,7 @@ export default function TipoOperacaoFicha() {
   }, [isNew, copyFrom]);
 
   const lines = linkLines(type?.links ?? []);
+  const savedWarnings = type ? characteristicWarnings(type) : [];
   const operations = type?.operations ?? [];
   const origin: OperationTypeOrigin = type?.origin ?? 'standard';
   const template = type?.template ?? null;
@@ -186,7 +194,6 @@ export default function TipoOperacaoFicha() {
     const next: OperationTypeFormErrors = {};
     if (problems.name) next.name = text.errors[problems.name];
     if (problems.description) next.description = text.errors[problems.description];
-    if (problems.accepted_product_types) next.accepted_product_types = text.errors[problems.accepted_product_types];
     setErrors(next);
     return !hasOperationTypeProblems(problems);
   }
@@ -340,7 +347,21 @@ export default function TipoOperacaoFicha() {
       {/* 02/12 (alta fidelidade): ~~subtítulos explicativos das seções~~; "só informativo" dos vínculos
           vai no hint do título. */}
       <FormSection title={D.sections.rule}>
-        <OperationTypeFacts rule={type} />
+        <OperationTypeRuleFacts type={type} />
+      </FormSection>
+
+      <FormSection title={D.sections.characteristics}>
+        <Stack gap={4}>
+          <OperationTypeCharacteristicsFacts type={type} />
+          {savedWarnings.length > 0 && (
+            <BlockNotice
+              mt={0}
+              tone="warn"
+              reason={D.warnings.readTitle}
+              items={savedWarnings.map((warning) => ({ key: warning, text: D.warnings.items[warning] }))}
+            />
+          )}
+        </Stack>
       </FormSection>
 
       <FormSection title={D.sections.links} hint={D.sections.linksHint}>
@@ -396,7 +417,12 @@ export default function TipoOperacaoFicha() {
       )}
 
       {mode === 'edit' && (isNew || type) && (
-        <OperationTypeFormFields draft={draft} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} errors={errors} />
+        <OperationTypeFormFields
+          draft={draft}
+          onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+          errors={errors}
+          suggestStock={isNew && !modelParam}
+        />
       )}
 
       {mode === 'read' && type && FISCAL_PROTOTYPE && (
@@ -404,14 +430,30 @@ export default function TipoOperacaoFicha() {
           <Tabs.List>
             <Tabs.Trigger value="data">{D.tabs.data}</Tabs.Trigger>
             <Tabs.Trigger value="history">{D.tabs.history}</Tabs.Trigger>
+            <Tabs.Trigger value="related">{D.tabs.related}</Tabs.Trigger>
           </Tabs.List>
           <Tabs.Content value="data">
             <Box pt={4}>{readSections}</Box>
           </Tabs.Content>
           <Tabs.Content value="history">
-            <Box pt={4}>
-              <RecordHistory area="operation_type" recordUuid={type.uuid} fieldLabels={text.historyFields} />
-            </Box>
+            {tab === 'history' && (
+              <Box pt={4}>
+                <RecordHistory
+                  area="operation_type"
+                  recordUuid={type.uuid}
+                  fieldLabels={{ ...text.historyFields, ...D.characteristicLabels }}
+                  eventFields={RELATION_HISTORY_FIELDS}
+                />
+              </Box>
+            )}
+          </Tabs.Content>
+          <Tabs.Content value="related">
+            {tab === 'related' && (
+              // `minW={0}`: a tabela larga rola dentro da aba, sem alargar a ficha.
+              <Box pt={4} minW={0} maxW="full">
+                <OperationTypeRelated operationTypeUuid={type.uuid} typeCanEdit={type.can_edit !== false} />
+              </Box>
+            )}
           </Tabs.Content>
         </Tabs.Root>
       )}

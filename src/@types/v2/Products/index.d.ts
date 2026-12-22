@@ -167,6 +167,14 @@ export interface ProductListItem {
    *  chave sempre presente (nunca omitida), mirror `whenLoaded` do
    *  Resource. Opcional aqui só por ser adição ao tipo (aditivo). */
   financial_category?: ProductRefLabel | null;
+  /** Como no front oficial (UT-001052, aditivo): o tipo fiscal de produto que vale (próprio ou herdado do grupo,
+   *  `origin`). O orçamento de venda lê o `code` (`servico`) para filtrar as Operações do item (22/12/2026). */
+  fiscal_product_type?: {
+    uuid: string;
+    code: string;
+    name: string;
+    origin: 'product' | 'group';
+  } | null;
 }
 
 /** `GET /products/{product}` — shape de detalhe. Acrescenta os campos que a

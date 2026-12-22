@@ -12,7 +12,7 @@
 // -----------------------------------------------------------------------------
 
 import type { IntentGroup, UnsupportedReason } from '@/pages/CadastrosBase/OperacoesFiscais/operationFiscalRules';
-import type { FiscalProductType, OperationTypeLinkRule, OperationTypeRule } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import type { FiscalProductType, OperationRule, OperationTypeLinkRule } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import type { ActivityPackageMap } from '@/utils/activityToOperations';
 import type { CfopScenario } from '@/utils/cfopScenario';
 import type { TaxRegime } from '@/utils/fiscalCodeRules';
@@ -22,7 +22,11 @@ export const packageTypeUuid = (n: number) => `demo-ot-${String(n).padStart(3, '
 export const packageTemplateUuid = (n: number) => `demo-om-${String(n).padStart(3, '0')}`;
 export const packageOperationUuid = (n: number) => `demo-op-${String(n).padStart(3, '0')}`;
 
-export interface PackageOperationType extends OperationTypeRule {
+/**
+ * Semente do tipo no formato de 02/12/2026; desde 19/12/2026 `fiscalOperationsDemo.ts` a converte no Tipo sem
+ * direção (a direção vira a natureza e a das Operações novas; o financeiro, o das Operações novas).
+ */
+export interface PackageOperationType extends OperationRule {
   uuid: string;
   name: string;
   description: string | null;

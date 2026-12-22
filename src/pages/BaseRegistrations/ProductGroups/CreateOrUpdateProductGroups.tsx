@@ -35,7 +35,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { SimpleGrid, Stack } from '@chakra-ui/react';
+import { SimpleGrid, Stack, Tabs } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -63,9 +63,9 @@ import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import { isValidGuid } from '@/utils/guid';
 import { isEmpty } from '@/utils/isEmpty';
 import {
-  GROUP_TAXATION_FIELDS,
   type GroupTaxation,
   groupTaxationChanges,
+  type GroupTaxationField,
   PRODUCT_FISCAL_CODE_CONTEXT,
   PRODUCT_FISCAL_CODE_KINDS,
   PRODUCT_FISCAL_TYPES,
@@ -97,6 +97,14 @@ import type {
   ProductGroupForm as ProductGroupFormType,
   ProductGroupPayload,
 } from '@/@types/v2/ProductGroups/product-group';
+
+/** Ajustes fiscais de 18–21/12/2026: a tributação padrão em abas por regime (só o ICMS muda por regime no protótipo). */
+const GROUP_SHARED_FIELDS: GroupTaxationField[] = ['origin', 'tax_unit'];
+const GROUP_REGIME_FIELDS: Record<'normal' | 'simples', GroupTaxationField[]> = {
+  normal: ['icms_cst', 'icms_rate'],
+  simples: ['icms_csosn'],
+};
+const GROUP_TAX_CST_FIELDS: GroupTaxationField[] = ['pis_cst', 'cofins_cst', 'ipi_cst'];
 
 export default function CreateOrUpdateProductGroups() {
   const { groupProductId } = useParams<{ groupProductId: string }>();
@@ -151,6 +159,40 @@ export default function CreateOrUpdateProductGroups() {
   const followingTaxation = usageQuery.data?.following_taxation ?? usageQuery.data?.total ?? 0;
   const { entries, loading: entriesLoading } = useFiscalCatalogs(PRODUCT_FISCAL_CATALOG_KINDS, FISCAL_PROTOTYPE);
   const fieldLabels = languageGB.productFiscal.fields as unknown as Record<string, string>;
+
+  /** Um campo da tributação padrão: alíquota do ICMS em percentual; o resto pelo seletor de códigos (C-02). */
+  function taxationField(field: GroupTaxationField) {
+    if (field === 'icms_rate') {
+      return (
+        <PercentInput
+          key={field}
+          name={`taxation.${field}`}
+          label={fieldLabels[field]}
+          maxValue={100}
+          value={taxation.icms_rate ?? null}
+          onValueChange={(rate) => setTaxation({ ...taxation, icms_rate: rate })}
+          onClear={() => setTaxation({ ...taxation, icms_rate: null })}
+          disabled={!canSave}
+        />
+      );
+    }
+    const kind = PRODUCT_FISCAL_CODE_KINDS[field];
+    if (!kind) return null;
+    return (
+      <FiscalCodeSelect
+        key={field}
+        name={`taxation.${field}`}
+        label={fieldLabels[field]}
+        kind={kind}
+        entries={entries}
+        context={PRODUCT_FISCAL_CODE_CONTEXT[field]}
+        value={(taxation[field] as string | null | undefined) ?? null}
+        onChange={(code) => setTaxation({ ...taxation, [field]: code })}
+        disabled={!canSave}
+        loading={entriesLoading || isLoading}
+      />
+    );
+  }
 
   const {
     control,
@@ -356,40 +398,34 @@ export default function CreateOrUpdateProductGroups() {
         {FISCAL_PROTOTYPE && (
           <Stack mt={8}>
             <FormSection title={text.fiscal.taxationTitle} hint={text.fiscal.taxationHint}>
-              <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} data-testid="group-taxation">
-                {GROUP_TAXATION_FIELDS.map((field) => {
-                  if (field === 'icms_rate') {
-                    return (
-                      <PercentInput
-                        key={field}
-                        name={`taxation.${field}`}
-                        label={fieldLabels[field]}
-                        maxValue={100}
-                        value={taxation.icms_rate ?? null}
-                        onValueChange={(rate) => setTaxation({ ...taxation, icms_rate: rate })}
-                        onClear={() => setTaxation({ ...taxation, icms_rate: null })}
-                        disabled={!canSave}
-                      />
-                    );
-                  }
-                  const kind = PRODUCT_FISCAL_CODE_KINDS[field];
-                  if (!kind) return null;
-                  return (
-                    <FiscalCodeSelect
-                      key={field}
-                      name={`taxation.${field}`}
-                      label={fieldLabels[field]}
-                      kind={kind}
-                      entries={entries}
-                      context={PRODUCT_FISCAL_CODE_CONTEXT[field]}
-                      value={(taxation[field] as string | null | undefined) ?? null}
-                      onChange={(code) => setTaxation({ ...taxation, [field]: code })}
-                      disabled={!canSave}
-                      loading={entriesLoading || isLoading}
-                    />
-                  );
-                })}
-              </SimpleGrid>
+              {/* Ajustes fiscais de 18–21/12/2026 (como o front oficial): abas Regime normal e Simples Nacional; sem
+                  alíquota de PIS/COFINS (vem do emissor). No protótipo, só o ICMS muda por regime (CST e alíquota no
+                  normal, CSOSN no Simples); origem, unidade e as situações de PIS, COFINS e IPI valem para os dois e
+                  ficam fora das abas, para o mesmo campo não aparecer duas vezes. */}
+              <Stack gap={4} data-testid="group-taxation">
+                <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
+                  {GROUP_SHARED_FIELDS.map(taxationField)}
+                </SimpleGrid>
+                <Tabs.Root defaultValue="normal" variant="outline">
+                  <Tabs.List>
+                    <Tabs.Trigger value="normal">{languageGB.fiscalIssuers.regime.normal}</Tabs.Trigger>
+                    <Tabs.Trigger value="simples">{languageGB.fiscalIssuers.regime.simples}</Tabs.Trigger>
+                  </Tabs.List>
+                  <Tabs.Content value="normal">
+                    <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} pt={4}>
+                      {GROUP_REGIME_FIELDS.normal.map(taxationField)}
+                    </SimpleGrid>
+                  </Tabs.Content>
+                  <Tabs.Content value="simples">
+                    <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} pt={4}>
+                      {GROUP_REGIME_FIELDS.simples.map(taxationField)}
+                    </SimpleGrid>
+                  </Tabs.Content>
+                </Tabs.Root>
+                <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
+                  {GROUP_TAX_CST_FIELDS.map(taxationField)}
+                </SimpleGrid>
+              </Stack>
             </FormSection>
           </Stack>
         )}

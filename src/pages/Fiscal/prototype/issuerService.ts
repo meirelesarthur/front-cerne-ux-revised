@@ -70,6 +70,12 @@ export interface IssuerEditable {
   default_farm_uuids: string[];
   default_user_uuids: string[];
   is_enabled: boolean;
+  /**
+   * Ajustes fiscais de 18–21/12/2026 (decisão do dono de 21/12, como o ERP e o front oficial): alíquotas padrão de
+   * PIS e de COFINS (%) usadas no cálculo das notas; só com "Vai emitir nota?" = Sim. `null` = não informada.
+   */
+  perc_pis_padrao: number | null;
+  perc_cofins_padrao: number | null;
 }
 
 export interface IssuerDetailView extends IssuerEditable {

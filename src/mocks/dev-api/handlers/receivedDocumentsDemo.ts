@@ -137,6 +137,7 @@ import {
   DEMO_FINANCIAL_CATEGORY,
   DEMO_OPERATION,
   demoOperations,
+  demoOperationTypeByUuid,
   demoOperationTypeLinks,
   demoOperationTypeRule,
 } from './fiscalOperationsDemo';
@@ -237,6 +238,10 @@ function entryOptions(): EntryOptions {
     .flatMap((operation) => {
       const rule = demoOperationTypeRule(operation.uuid);
       if (!rule || rule.direction !== 'entrada') return [];
+      // Ajustes fiscais de 18–21/12/2026 (como o oficial, `document: 'nfe_in'`): a nota de entrada de mercadoria não
+      // oferece Operação de Serviço nem de Frete (características do Tipo; o CT-e e a nota de serviço são outro documento).
+      const characteristics = demoOperationTypeByUuid(rule.uuid)?.characteristics;
+      if (characteristics?.is_service || characteristics?.is_freight) return [];
       // Onda F8 (ESP-20): o Tipo entregue por outro é a entrega futura; o que entrega outro é a simples remessa (que
       // não é compra, mas entra pela nota de entrada).
       const links = demoOperationTypeLinks(rule.uuid);

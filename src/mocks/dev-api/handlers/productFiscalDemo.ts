@@ -542,6 +542,10 @@ function toProductData(p: DemoProduct): ProductData {
       ? { uuid: category.uuid, description: category.name }
       : { uuid: CATEGORY_LIST[0].uuid, description: CATEGORY_LIST[0].name },
     kind: type ? KIND_BY_TYPE[type] : null,
+    // 22/12/2026 (orçamento de venda, ajustes fiscais): o tipo fiscal que vale, como o oficial devolve.
+    fiscal_product_type: type
+      ? { uuid: `demo-fpt-${type}`, code: type, name: type, origin: p.data.fiscal.product_type ? 'product' : 'group' }
+      : null,
     min_stock: null,
     // PR-13: imobilizado não pede lote na entrada (a marcação gravada fica guardada).
     has_lot: effectiveTracking(p.data.stock, type).requires_lot,
