@@ -101,6 +101,11 @@ export interface SelectAsyncPaginateProps<T = any> extends StateManagerProps {
    * opt-in para corrigir contraste no tema dark sem alterar os demais consumidores.
    */
   valueColor?: string;
+  /**
+   * Quebra o valor selecionado em até 3 linhas em vez de cortar com reticências —
+   * opt-in para campos estreitos (ex.: Produto na tabela de itens do Orçamento).
+   */
+  wrapValue?: boolean;
 }
 
 export function SelectAsyncPaginate({
@@ -140,8 +145,23 @@ export function SelectAsyncPaginate({
   labelAction,
   labelActionTooltip,
   valueColor,
+  wrapValue,
   ...rest
 }: SelectAsyncPaginateProps) {
+  const baseStyles = customStyles(!!error, position || "absolute", isInactive, isReadOnly, valueColor);
+  const selectStyles = wrapValue
+    ? {
+        ...baseStyles,
+        singleValue: (styles: any) => ({
+          ...baseStyles.singleValue(styles),
+          whiteSpace: 'normal',
+          display: '-webkit-box',
+          WebkitLineClamp: 3,
+          WebkitBoxOrient: 'vertical',
+          lineHeight: 1.3,
+        }),
+      }
+    : baseStyles;
   const NoOptionsMessage = (
     props: NoticeProps<unknown, false, GroupBase<unknown>>,
   ) => (
@@ -247,13 +267,7 @@ export function SelectAsyncPaginate({
         }}
         debounceTimeout={debounceTimeout}
         placeholder={placeholder}
-        styles={customStyles(
-          !!error,
-          position || "absolute",
-          isInactive,
-          isReadOnly,
-          valueColor,
-        )}
+        styles={selectStyles}
         components={{ NoOptionsMessage, ...components }}
         menuIsOpen={isDisabled || isReadOnly ? false : undefined}
         isClearable={!isDisabled || !isReadOnly}

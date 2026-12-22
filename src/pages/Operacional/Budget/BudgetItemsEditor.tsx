@@ -254,6 +254,9 @@ function ProductCell({ control, index, languageGB, disabled }: CellProps) {
         menuPosition="fixed"
         isDisabled={disabled}
         cacheUniqs={[productOptionsCacheKey]}
+        wrapValue
+        // Sem o "x" de limpar: na coluna estreita ele roubava espaço do nome; o item sai pela lixeira da linha.
+        isClearable={false}
         labelActionTooltip={actionLabel}
         labelAction={
           <IconButton

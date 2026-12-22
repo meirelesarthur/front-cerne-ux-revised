@@ -454,7 +454,11 @@ export default function CreateOrUpdateBudget() {
                 loading={codeLoading}
               />
 
-              <InputReadOnly label={header.user} value={authUser?.username ?? '—'} />
+              {/* Na edição, o responsável é o do orçamento (o mesmo da lista e da visualização); no novo, quem está criando. */}
+              <InputReadOnly
+                label={header.user}
+                value={(isEditing ? budgetQuery.data?.responsavel : authUser?.username) ?? '—'}
+              />
 
               {/* `DateInput` não tem prop `label`/`error` própria — wrapper
                   Box+Text é o MESMO padrão já usado em
