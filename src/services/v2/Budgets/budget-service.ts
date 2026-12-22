@@ -37,6 +37,7 @@ import type { PaginationQueryParams } from '@/@types/pagination';
 import type { Response, ResponsePagination } from '@/@types/response-api';
 import type {
   BudgetData,
+  BudgetDefaults,
   BudgetListItem,
   BudgetsListEnvelope,
   CreateOrUpdateBudgetPayload,
@@ -96,6 +97,14 @@ async function getNextBudgetCode(): Promise<Response<{ code: string }>> {
   return data;
 }
 
+// GET /budgets/defaults — decisão "A" do dono (19/12/2026), como no front oficial: Operação padrão do orçamento
+// (parâmetro da empresa), para pré-preencher o cabeçalho no novo. Permissão `budgets_create`. Desde 21/12/2026 o
+// parâmetro foi adiado: a resposta vem com `operation: null`.
+async function getBudgetDefaults(): Promise<Response<BudgetDefaults>> {
+  const { data } = await api.V2.get<Response<BudgetDefaults>>('/budgets/defaults');
+  return data;
+}
+
 // POST /budgets — cria Budget+itens+pagamentos em 1 transação.
 async function createBudget(payload: CreateOrUpdateBudgetPayload): Promise<Response<BudgetData>> {
   const { data } = await api.V2.post<Response<BudgetData>>('/budgets', payload);
@@ -152,6 +161,7 @@ export {
   deleteBudget,
   getBudget,
   getBudgetReport,
+  getBudgetDefaults,
   getBudgetWhatsappLink,
   getNextBudgetCode,
   listBudgets,

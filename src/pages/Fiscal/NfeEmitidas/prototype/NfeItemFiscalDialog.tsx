@@ -5,6 +5,9 @@
 // produto, do grupo, alterado), a classificação do produto e o ICMS desonerado do emissor. Quem pode (permissão
 // própria "Alterar tributação na nota", `nfe_tax_edit`, desde 07/12/2026; antes `natop_edit`) altera um valor com motivo; o valor ganha "Alterado" com quem e quando, e "Restaurar"
 // volta ao da ordem da tributação. A regra é a pura `fiscalValueOverride`, a mesma do simulador.
+// 22/12/2026 (ajustes fiscais de 18 a 21/12, tela 16): alíquotas de PIS/COFINS com a origem "Do emissor"; CST da NF-e
+// de devolução com "Da Operação de devolução"; bloco IBS/CBS do item (fonte "Parâmetro da Operação", "Parâmetro do
+// CFOP", "Padrão da empresa") e as pendências do motor (`NfeItemIbsCbsSection.tsx`).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -42,6 +45,8 @@ import type {
   NfeResolvedValue,
 } from '@/pages/Fiscal/prototype/nfeService';
 
+import { NfeItemTaxationExtras } from './NfeItemIbsCbsSection';
+import { percentText } from './nfeItemTaxation';
 import { fill } from './nfeView';
 
 const CODE_KIND: Record<OverridableField, FiscalCodeKind | null> = {
@@ -92,6 +97,8 @@ export function ResolvedOrigin({ value }: { value: NfeResolvedValue }) {
   if (value.origin === 'operation')
     return <ValueOrigin origin="operation" uf={value.uf} changedBy={value.changed_by} />;
   if (value.origin === 'group') return <ValueOrigin origin="group" />;
+  // 22/12/2026 (ajustes fiscais de 18 a 21/12): na NF-e de devolução, o CST vem da Operação de devolução.
+  if (value.origin === 'return_operation') return <ValueOrigin origin="return_operation" uf={value.uf} />;
   return <ValueOrigin origin="product" />;
 }
 
@@ -130,6 +137,7 @@ export function NfeItemFiscalDialog({
   const text = languageGB.nfeEmission;
   const D = text.details;
   const O = text.override;
+  const I = text.ibsCbs;
   const taxLabels = languageGB.operationFiscal.taxFields as Record<string, string>;
 
   const [editing, setEditing] = useState<OverridableField | null>(null);
@@ -233,6 +241,23 @@ export function NfeItemFiscalDialog({
     },
   }));
 
+  // 22/12/2026 (decisão do dono de 21/12): a alíquota de PIS/COFINS vem do emissor ("Do emissor"); só leitura na nota.
+  const rates = item.pis_cofins_rates ?? null;
+  const rateRows = rates
+    ? [
+        { key: 'pis_rate', field: I.pisRate, value: rates.pis },
+        { key: 'cofins_rate', field: I.cofinsRate, value: rates.cofins },
+      ].map((row) => ({
+        key: row.key,
+        cells: {
+          field: row.field,
+          value: row.value === null ? D.empty : percentText(row.value),
+          origin: <ValueOrigin origin="issuer" name={issuer?.name ?? null} />,
+          actions: null,
+        },
+      }))
+    : [];
+
   const kind = editing ? CODE_KIND[editing] : null;
 
   return (
@@ -256,8 +281,10 @@ export function NfeItemFiscalDialog({
               align: 'right',
             },
           ]}
-          rows={[...fieldRows, ...productRows]}
+          rows={[...fieldRows, ...rateRows, ...productRows]}
         />
+
+        <NfeItemTaxationExtras ibs={item.ibs_cbs} pendencies={item.pendencies} itemKey={item.product_name} />
 
         <Flex gap={2} align="center" fontSize="sm">
           <Text fontWeight="medium">{D.icmsRelief}</Text>

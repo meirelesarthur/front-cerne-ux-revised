@@ -74,6 +74,56 @@ export interface BudgetProductRef {
   unit?: string;
 }
 
+// ============================================
+// Decisão "A" do dono (19/12/2026): Operação e IBS/CBS no orçamento de venda.
+// ============================================
+
+/** Operação do orçamento/item (`{uuid, code, description}`). */
+export interface BudgetOperationRef {
+  uuid: string;
+  code: number | string | null;
+  description: string | null;
+}
+
+/** Situação do imposto do item (`BudgetItemTaxStatus`). */
+export type BudgetItemTaxStatus =
+  'calculated' | 'not_applicable' | 'pending' | 'no_operation' | 'no_issuer';
+
+/** Um grupo do IBS/CBS (CBS, IBS UF, IBS município). */
+export interface BudgetItemTaxGroup {
+  base: number;
+  rate: number;
+  reduction: number;
+  effective_rate: number;
+  value: number;
+  deferred_value: number;
+}
+
+/** Pendência do motor (só informativa; nunca bloqueia). */
+export interface BudgetItemTaxPendency {
+  code: string;
+  field?: string | null;
+  message: string;
+  context?: Record<string, unknown>;
+}
+
+/** Imposto estimado do item (só leitura; o servidor recalcula a cada gravação). */
+export interface BudgetItemTaxes {
+  status: BudgetItemTaxStatus | null;
+  status_label: string | null;
+  total: number;
+  cst: string | null;
+  classification: string | null;
+  cbs: BudgetItemTaxGroup | null;
+  ibs_state: BudgetItemTaxGroup | null;
+  ibs_municipal: BudgetItemTaxGroup | null;
+  deferral_percent: number | null;
+  regular: { cst: string | null; classification: string | null } | null;
+  /** O Cerne não calcula o Imposto Seletivo: sempre `not_calculated`, valor nulo. */
+  selective_tax: { status: 'not_calculated' | string; value: number | null };
+  pendencies: BudgetItemTaxPendency[];
+}
+
 export interface BudgetItemData {
   uuid: string;
   product: BudgetProductRef;
@@ -81,6 +131,14 @@ export interface BudgetItemData {
   amount: number;
   discount: number | null;
   total: number;
+  /** Operação EFETIVA do item (a dele ou a do cabeçalho). */
+  operation?: BudgetOperationRef | null;
+  taxes?: BudgetItemTaxes | null;
+}
+
+/** `GET /budgets/defaults` (permissão `budgets_create`). */
+export interface BudgetDefaults {
+  operation: BudgetOperationRef | null;
 }
 
 /** Estrutura idêntica ao legado (CB-23/CB-24), persistida em JSON —
@@ -129,6 +187,14 @@ export interface BudgetData {
   total: number;
   note: string | null;
   hash: string;
+  /** Operação do cabeçalho (decisão "A", 19/12/2026). */
+  operation?: BudgetOperationRef | null;
+  /** Total dos tributos (CBS + IBS). NÃO entra em `total` (`taxes_in_total = false`). */
+  taxes_total?: number;
+  /** `total + taxes_total`, só informativo. */
+  total_with_taxes?: number;
+  taxes_in_total?: boolean;
+  taxes_calculated_at?: string | null;
   items: BudgetItemData[];
   payments: BudgetPaymentData[];
   /** GAP-BG-07 (revalidação 2026-08-25, ✅ CONCLUÍDO): campo real do
@@ -242,7 +308,15 @@ export interface BudgetItemForm {
   quantity: number | string;
   amount: number | string;
   discount: number | null;
+  /** UT-000942 — apoio visual client-only (nunca no payload), mirror `_card-item.blade.php:47`. */
+  discount_percent: number;
   total: number;
+  /** Operação do item; `null` = a do cabeçalho (decisão "A", 19/12/2026). */
+  operation?: Option<string> | null;
+  /** Client-only: o produto é de tipo fiscal `servico` (filtra as Operações compatíveis). `null` = não sabido. */
+  product_is_service?: boolean | null;
+  /** Só leitura: imposto da última gravação (nunca no payload). */
+  taxes?: BudgetItemTaxes | null;
 }
 
 export interface BudgetPaymentInstallmentDetailForm {
@@ -272,6 +346,8 @@ export interface BudgetForm {
   code: string;
   date: string;
   client: Option<string> | null;
+  /** Operação do cabeçalho (só saída, ativas); sugerida pelo parâmetro da empresa no novo. */
+  operation?: Option<string> | null;
   freight: number | null;
   note: string | null;
   items: BudgetItemForm[];
@@ -293,6 +369,8 @@ export interface BudgetItemPayload {
   quantity: number;
   amount: number;
   discount?: number | null;
+  /** Ausente/`null` = a do cabeçalho. */
+  operation_uuid?: string | null;
 }
 
 export interface BudgetPaymentPayload {
@@ -318,6 +396,8 @@ export interface BudgetPaymentPayload {
 export interface CreateOrUpdateBudgetPayload {
   date: string;
   client_uuid: string;
+  /** Ausente no POST = parâmetro da empresa; ausente no PUT = mantém; `null` remove. */
+  operation_uuid?: string | null;
   freight: number;
   note?: string | null;
   items: BudgetItemPayload[];
@@ -330,7 +410,43 @@ export interface CreateOrUpdateBudgetPayload {
 // `PublicRequestQuotationData` (isolamento obrigatório do client autenticado).
 // ============================================
 
-export interface PublicBudgetData extends BudgetData {}
+/** UT-000834 — linha do cronograma canônico montado pela API
+ *  (`BuildBudgetPaymentScheduleAction`): entrada primeiro (`kind: 'entry'`),
+ *  depois as parcelas. O front NÃO recalcula nada. */
+export interface PublicBudgetPaymentScheduleRow {
+  kind: 'entry' | 'installment';
+  /** 0 = entrada; 1..N = parcelas. */
+  number: number;
+  date: string | null;
+  value: number;
+}
+
+export interface PublicBudgetPaymentSchedule {
+  rows: PublicBudgetPaymentScheduleRow[];
+  total: number;
+}
+
+export interface PublicBudgetPaymentData extends BudgetPaymentData {
+  /** `rows` vazio = forma sem parcelas detalhadas (DP-02: só o resumo). */
+  schedule: PublicBudgetPaymentSchedule;
+}
+
+/** Item do link público — decisão "A" do dono (19/12/2026): `taxes_total` (IBS/CBS estimado do item), sem
+ *  CST/classe/Operação. Opcional para tolerar a API anterior. */
+export interface PublicBudgetItemData extends BudgetItemData {
+  taxes_total?: number;
+}
+
+export interface PublicBudgetData extends Omit<BudgetData, 'payments' | 'items'> {
+  items: PublicBudgetItemData[];
+  payments: PublicBudgetPaymentData[];
+  /** Total estimado dos tributos (IBS/CBS) do orçamento. Opcional para tolerar a API anterior. */
+  taxes_total?: number;
+  /** `total + taxes_total`, só informativo. */
+  total_with_taxes?: number;
+  /** Sempre `false`: o `total` NÃO inclui os tributos. */
+  taxes_in_total?: boolean;
+}
 
 /** `PUT /public/budgets/{hash}` — aprovar (`answer: true`) ou negar
  *  (`answer: false`); `payment_uuid` só é exigido quando `answer === true`

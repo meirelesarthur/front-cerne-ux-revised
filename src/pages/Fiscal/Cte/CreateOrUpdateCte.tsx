@@ -72,10 +72,10 @@ import {
 } from '@/services/v2/Fiscal/cte-service';
 // GAP-SEC-09 P0-B — picker real de `nature_operations` (FK tenant-scoped),
 // substituindo o estático `cteNaturezaOptions` (1/2/3, NT-01/DV08 REVOGADO).
-import {
-  getNatureOperation,
-  listActiveNatureOperations,
-} from '@/services/v2/NatureOperations/nature-operation-service';
+// Ajustes fiscais de 18–21/12/2026 (decisão "A", como no oficial): o seletor sai do legado
+// `/nature-operations/active` e usa `/fiscal-operations/options?document=cte` (só Operações de frete; mesma tabela
+// física, então o uuid gravado em `natureza_id` continua válido).
+import { listOperationOptionsPaginated } from '@/services/v2/Operations/operation-options-service';
 
 import type { LanguageDate } from '@/@types/language';
 import type { Option } from '@/@types/option';
@@ -87,7 +87,8 @@ import type {
   CteEquipmentOptionItem,
   CteForm,
 } from '@/@types/v2/Fiscal/cte';
-import type { NatureOperationData, NatureOperationListItem } from '@/@types/v2/NatureOperations';
+import type { NatureOperationData } from '@/@types/v2/NatureOperations';
+import type { OperationOption, OperationOptionsFilterForm } from '@/@types/v2/Operations/operation-options';
 
 import { ChavesNfeFieldArray } from './ChavesNfeFieldArray';
 import { ComponentesFieldArray } from './ComponentesFieldArray';
@@ -110,10 +111,25 @@ function mapCityOption(item: CteCityOptionItem): Option<string> {
   };
 }
 
-// GAP-SEC-09 P0-B — `value` = uuid real de `nature_operations` (tenant
-// resolvido pelo backend via `X-Farm-Id`), `label` = descrição cadastrada.
-function mapNatureOperationOption(item: NatureOperationListItem): Option<string> {
-  return { value: item.uuid, label: item.descricao };
+/** Ajustes fiscais de 18–21/12/2026 (decisão "A", como no oficial): filtro fixo do seletor de Operação do CT-e (só
+ *  Operações de frete, ativas). */
+export const CTE_OPERATION_FILTER: Readonly<OperationOptionsFilterForm> = {
+  document: 'cte',
+  is_active: true,
+};
+
+/** O lookup não pagina: um valor alto evita falso `hasMore` no select assíncrono. */
+const CTE_OPERATION_PAGE_SIZE = 1000;
+
+// `value` = uuid da Operação (mesma linha de `nature_operations`, tenant resolvido pelo backend via `X-Farm-Id`);
+// `label` = "{code} - {name}", o rótulo da Operação no resto do front (sem número, só o nome).
+export function mapCteOperationOption(item: OperationOption): Option<string> {
+  return { value: item.uuid, label: item.code === null ? item.name : `${item.code} - ${item.name}` };
+}
+
+// Filtro do lookup com a busca digitada (o `SelectAsyncPaginate` descarta a busca vazia).
+export function cteOperationFindParams(search: string | { search: string }) {
+  return { ...CTE_OPERATION_FILTER, search: typeof search === 'string' ? search : search.search };
 }
 
 // 422 do backend é snake_case (+ 4 chaves camelCase, GAP-CTE-05) — o form
@@ -435,31 +451,10 @@ export default function CreateOrUpdateCte() {
     // no corpo do efeito, sem re-disparar a consulta ao mudar sozinhos.
   }, [enderecoTomadorOption?.value]);
 
-  // ---- Natureza -> IBS/CBS (T-776-FE-02, P-06) --------------------------------
-  // Ao trocar a natureza, copia os campos RTC dela SÓ para os que o usuário não
-  // editou. Falha (403/erro): campos ficam como estão e a API copia da natureza
-  // na gravação.
-  async function applyNatureRtc(natureUuid: string) {
-    try {
-      const response = await getNatureOperation(natureUuid);
-      const nature = response.data;
-      if (!nature) return;
-      const edited = rtcEditedRef.current;
-      if (!edited.has('cClassTrib')) {
-        setValue('cClassTrib', nature.c_class_trib ?? '', { shouldDirty: true });
-      }
-      if (!edited.has('cstIbsCbs')) {
-        setValue('cstIbsCbs', getCstIbsCbsOption(nature.cst_ibs_cbs), { shouldDirty: true });
-      }
-      RTC_PERCENT_FIELDS.forEach(({ form, api }) => {
-        if (edited.has(form)) return;
-        const value = nature[api] as number | null | undefined;
-        setValue(form, value ?? null, { shouldDirty: true });
-      });
-    } catch {
-      // sem permissão/erro: deixa como está (P-06, R-FE-06).
-    }
-  }
+  // ---- IBS/CBS (T-776-FE-02) ---------------------------------------------------
+  // Ajustes fiscais de 18–21/12/2026 (como no front oficial): o seletor passou a listar Operações de frete
+  // (`/fiscal-operations/options?document=cte`) e a Operação deixou de preencher os campos RTC (a cópia pela natureza,
+  // `getNatureOperation`, saiu); os campos mostram o que o usuário digita ou o que está gravado.
 
   function markRtcEdited(name: RtcFieldName) {
     rtcEditedRef.current.add(name);
@@ -618,13 +613,12 @@ export default function CreateOrUpdateCte() {
               <SelectAsyncPaginate
                 name={field.name}
                 label={text.form.fields.natureza}
-                service={listActiveNatureOperations}
-                mapOptions={mapNatureOperationOption as any}
+                service={listOperationOptionsPaginated}
+                findParams={cteOperationFindParams}
+                pageSize={CTE_OPERATION_PAGE_SIZE}
+                mapOptions={mapCteOperationOption as any}
                 value={field.value ?? undefined}
-                onChange={(option: any) => {
-                  field.onChange(option ?? null);
-                  if (option?.value) void applyNatureRtc(option.value);
-                }}
+                onChange={(option: any) => field.onChange(option ?? null)}
                 error={error?.message}
                 isRequired
                 isDisabled={!canSave}

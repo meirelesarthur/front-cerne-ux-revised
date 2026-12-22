@@ -59,6 +59,8 @@ import type {
   NfeHistoryEntry,
   NfeHistoryKind,
   NfeIssuerOption,
+  NfeItemIbsCbs,
+  NfeItemPisCofinsRates,
   NfeOperationOption,
   NfeOptions,
   NfeProductOption,
@@ -69,12 +71,17 @@ import type {
   NfeResolvedValue,
   NfeRow,
   NfeStatus,
+  NfeTaxPendency,
   NfeVoidContext,
   NfeVoidRange,
 } from '@/pages/Fiscal/prototype/nfeService';
+import {
+  ISSUER_PIS_COFINS_RATE_MISSING,
+  taxEngineWarningText,
+} from '@/pages/Fiscal/NfeEmitidas/taxEngineWarnings';
 import { round2, spreadByPercent } from '@/utils/apportionmentRules';
 import { cfopForDestination, destinationScope } from '@/utils/cfopScenario';
-import { type FiscalCodeEntry, todayYmd } from '@/utils/fiscalCodeRules';
+import { type FiscalCodeEntry, type TaxRegime, todayYmd } from '@/utils/fiscalCodeRules';
 import {
   effectiveFiscalValue,
   type FiscalOverrides,
@@ -401,12 +408,112 @@ const ICMS_TAXED_CST = ['00', '20'];
 const PIS_RATE: Record<string, number> = { '01': 1.65 };
 const COFINS_RATE: Record<string, number> = { '01': 7.6 };
 
-function amountsOf(total: number, values: Partial<Record<TaxField, TaxValue>>) {
+// ---- 22/12/2026 (ajustes fiscais de 18 a 21/12, tela 16): PIS/COFINS do emissor, IBS/CBS e pendências do motor ----
+// DEMONSTRAÇÃO (não portar): o cálculo real é do motor de tributação da API. Valores plausíveis do ano-teste de 2026.
+
+/**
+ * Alíquota padrão de PIS/COFINS de cada emissor (decisão do dono de 21/12: a alíquota vem do emissor, não do
+ * produto). O emissor de Goiás está sem ela: item com CST que tributa recebe a pendência
+ * `taxation.issuer_pis_cofins_rate_missing` e sai sem PIS/COFINS.
+ */
+const ISSUER_PIS_COFINS: Record<string, { pis: number; cofins: number }> = {
+  [DEMO_NFE_ISSUER.TO]: { pis: 1.65, cofins: 7.6 },
+};
+
+/** Alíquotas do IBS/CBS no ano-teste de 2026 (CBS 0,9%, IBS estadual 0,1%, IBS municipal 0%). */
+const IBS_CBS_2026 = { cbs: 0.9, ibs_state: 0.1, ibs_municipal: 0 };
+
+/** Operações com parâmetro CST × classe próprio (fonte "Parâmetro da Operação"); as demais vendas caem no CFOP. */
+const OPERATION_RULE_OPS = new Set(['demo-op-017']);
+
+/** Alíquotas de PIS/COFINS do item: as do emissor quando o CST tributa; `null` quando não tributa. */
+export function demoPisCofinsRates(
+  issuerUuid: string | null | undefined,
+  values: Partial<Record<TaxField, TaxValue>>
+): NfeItemPisCofinsRates {
+  const issuerRates = issuerUuid ? ISSUER_PIS_COFINS[issuerUuid] : undefined;
+  const taxes = (cst: TaxValue | undefined, rate: number | undefined) =>
+    PIS_RATE[String(cst ?? '')] !== undefined || COFINS_RATE[String(cst ?? '')] !== undefined
+      ? (rate ?? null)
+      : null;
+  return {
+    pis: taxes(values.pis_cst, issuerRates?.pis),
+    cofins: taxes(values.cofins_cst, issuerRates?.cofins),
+    origin: 'issuer',
+  };
+}
+
+/** IBS/CBS do item pela Operação (demonstração do motor): fonte, CST, classe e os três grupos. */
+export function demoIbsCbsOf(
+  op: { uuid: string; intent_group: string } | null,
+  total: number,
+  regime: TaxRegime | null
+): NfeItemIbsCbs | null {
+  if (!op) return null;
+  const mandatory = regime !== 'simples';
+  // Remessa para armazém geral ou parceria: imposto suspenso (CST 550), sem valor a recolher.
+  const suspended = op.intent_group === 'armazem' || op.intent_group === 'parceria';
+  const source = OPERATION_RULE_OPS.has(op.uuid)
+    ? 'operation_rule'
+    : op.intent_group === 'vender' || suspended
+      ? 'cfop_rule'
+      : 'tenant_default';
+  const level = source === 'operation_rule' ? 2 : source === 'cfop_rule' ? 3 : 4;
+  const group = (rate: number) => ({
+    effective_rate: suspended ? 0 : rate,
+    value: suspended ? 0 : round2((total * rate) / 100),
+  });
+  return {
+    status: 'calculated',
+    mandatory,
+    cst: suspended ? '550' : '000',
+    classification: suspended ? '550001' : '000001',
+    level,
+    source,
+    rule_origin: source === 'operation_rule' ? 'company' : 'gb',
+    rates_year: 2026,
+    base: round2(total),
+    cbs: group(IBS_CBS_2026.cbs),
+    ibs_state: group(IBS_CBS_2026.ibs_state),
+    ibs_municipal: group(IBS_CBS_2026.ibs_municipal),
+  };
+}
+
+/** Pendências do motor no item (só aviso), com a frase da API em português. */
+export function demoTaxPendencies(input: {
+  issuerUuid: string | null | undefined;
+  recipientUuid: string | null | undefined;
+  productUuid: string;
+  intentGroup: string | null;
+  rates: NfeItemPisCofinsRates;
+  values: Partial<Record<TaxField, TaxValue>>;
+}): NfeTaxPendency[] {
+  const out: { code: string; context: Record<string, unknown> }[] = [];
+  const taxedPisCofins =
+    PIS_RATE[String(input.values.pis_cst ?? '')] !== undefined ||
+    COFINS_RATE[String(input.values.cofins_cst ?? '')] !== undefined;
+  if (taxedPisCofins && (input.rates.pis === null || input.rates.cofins === null))
+    out.push({ code: ISSUER_PIS_COFINS_RATE_MISSING, context: {} });
+  if (input.issuerUuid === DEMO_NFE_ISSUER.GO) out.push({ code: 'ibs_cbs.rates_year_fallback', context: { year: 2026 } });
+  if (input.recipientUuid === DEMO_NFE_RECIPIENT.cerealista)
+    out.push({ code: 'ibs_cbs.recipient_classification_missing', context: {} });
+  if (input.productUuid === MILHO) out.push({ code: 'ibs_cbs.not_calculated', context: { groups: ['presumed_credit'] } });
+  if (input.intentGroup === 'armazem' || input.intentGroup === 'parceria')
+    out.push({ code: 'ibs_cbs.regular_default_invalid', context: { shortcut: 'ibs-cbs-defaults' } });
+  return out.map((p) => ({ ...p, message: taxEngineWarningText(p, PT) ?? p.code }));
+}
+
+function amountsOf(
+  total: number,
+  values: Partial<Record<TaxField, TaxValue>>,
+  rates?: NfeItemPisCofinsRates
+) {
   const cst = values.icms_cst ? String(values.icms_cst) : null;
   const rate = Number(values.icms_rate) || 0;
   const taxed = !!cst && ICMS_TAXED_CST.includes(cst) && rate > 0;
-  const pis = PIS_RATE[String(values.pis_cst ?? '')] ?? 0;
-  const cofins = COFINS_RATE[String(values.cofins_cst ?? '')] ?? 0;
+  // 22/12/2026: com as alíquotas do item (do emissor), elas valem; sem elas, a tabela de antes.
+  const pis = rates ? (rates.pis ?? 0) : (PIS_RATE[String(values.pis_cst ?? '')] ?? 0);
+  const cofins = rates ? (rates.cofins ?? 0) : (COFINS_RATE[String(values.cofins_cst ?? '')] ?? 0);
   return {
     icms_base: taxed ? round2(total) : 0,
     icms: taxed ? round2((total * rate) / 100) : 0,
@@ -523,12 +630,15 @@ export function resolveNfeDraft(
     const overrides: FiscalOverrides = item.overrides ?? {};
     const taxes: NfeResolvedValue[] = resolvedTaxes.map((tax) => {
       const effective = effectiveFiscalValue(tax.field, tax.value, overrides);
+      // 22/12/2026: na NF-e de devolução, o que vem da Operação vem da Operação de devolução.
+      const origin: NfeResolvedValue['resolved_origin'] =
+        op?.intent_group === 'devolucoes' && tax.origin === 'operation' ? 'return_operation' : tax.origin;
       return {
         field: tax.field,
         value: effective.value,
         resolved: tax.value,
-        origin: effective.changed ? 'changed' : tax.origin,
-        resolved_origin: tax.origin,
+        origin: effective.changed ? 'changed' : origin,
+        resolved_origin: origin,
         uf: tax.uf,
         exception: tax.exception ?? null,
         changed_by: effective.override?.by ?? null,
@@ -550,6 +660,7 @@ export function resolveNfeDraft(
       Record<TaxField, TaxValue>
     >;
     const completeness = productFiscalCompleteness(product.fiscal, ENTRIES, on);
+    const pisCofinsRates = demoPisCofinsRates(issuer?.uuid, values);
     return [
       {
         product,
@@ -578,7 +689,19 @@ export function resolveNfeDraft(
           messages: [] as string[],
           message_length: 0,
           message_over_limit: false as boolean,
-          amounts: amountsOf(total, values),
+          amounts: amountsOf(total, values, pisCofinsRates),
+          pis_cofins_rates: pisCofinsRates,
+          ibs_cbs: demoIbsCbsOf(op, total, issuer?.regime ?? null),
+          pendencies: op
+            ? demoTaxPendencies({
+                issuerUuid: issuer?.uuid,
+                recipientUuid: draft.recipient_uuid,
+                productUuid: product.uuid,
+                intentGroup: op.intent_group,
+                rates: pisCofinsRates,
+                values,
+              })
+            : [],
         } satisfies NfeResolvedItem,
       },
     ];
@@ -683,6 +806,7 @@ export function resolveNfeDraft(
           moves_stock: op.operation_type?.moves_stock ?? false,
           stock_with_third_party: op.operation_type?.stock_with_third_party ?? false,
           cfop: { ...op.cfop },
+          intent_group: op.intent_group,
         }
       : null,
     recipient: recipient ? publicRecipient(recipient) : null,
@@ -1347,6 +1471,20 @@ function seed() {
     '2026-12-02T18:10:00.000Z'
   );
   addHistory(d4, 'created', DEMO_CHANGE_AUTHOR.name, {}, null, d4.created_at);
+  // 22/12/2026 (ajustes fiscais de 18 a 21/12, tela 16): nota em digitação com a Operação "Venda de soja", que hoje
+  // está inativa. Ela continua no campo Operação (com o selo "Inativa") e a conferência pede para trocar.
+  const d5 = stored(
+    {
+      status: 'draft',
+      draft: draftOf({
+        operation_uuid: opUuid(9),
+        recipient_uuid: DEMO_NFE_RECIPIENT.planalto,
+        items: [item(SOJA, 12000, 2.2)],
+      }),
+    },
+    '2026-11-27T15:30:00.000Z'
+  );
+  addHistory(d5, 'created', 'Caio Nunes', {}, null, d5.created_at);
 
   // Rejeitada (1248): milho sem NCM.
   const rejectedAt = '2026-12-02T11:30:00.000Z';
@@ -1481,7 +1619,7 @@ function seed() {
   );
   authorizeSeed(a4, 1236, '2025-10-20T15:41:00.000Z');
 
-  notes = [d1, d2, d3, d4, r1, a1, a2, a3, a4];
+  notes = [d1, d2, d3, d4, d5, r1, a1, a2, a3, a4];
 
   // Inutilizada: 1240 a 1241.
   const voidAt = '2026-11-10T09:00:00.000Z';

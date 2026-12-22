@@ -21,11 +21,25 @@
 // schema `payments.min(1)` bloqueava o submit de CRIAÇÃO por falta de UI de
 // pagamentos — `BudgetPaymentsEditor` (`TASK-BG-FE-04`) fecha essa lacuna;
 // criar um orçamento com >=1 pagamento agora é salvável normalmente.
+//
+// Decisão "A" do dono (19/12/2026) — Operação e IBS/CBS:
+//   - cabeçalho com "Operação" (só saída, ativas), pré-preenchida no NOVO por `GET /budgets/defaults` (parâmetro da
+//     empresa); vai em `operation_uuid` (ausente no POST = parâmetro; `null` remove);
+//   - cada item pode ter Operação própria (`items[].operation_uuid`; `null` = a do cabeçalho);
+//   - 422 em `operation_uuid` / `items.N.operation_uuid` vai para o campo (`applyBudgetOperationErrors`);
+//   - rodapé: Subtotal, Desconto, Frete, Total, "Total dos tributos" e "Total com tributos" (o Total NÃO muda; os
+//     tributos vêm da última gravação).
+// Ajustes de tela de 18/12/2026: cabeçalho em cima e abas "Itens" e "Pagamentos"; Frete com largura própria (não
+// ocupa a linha toda).
+// Neste front (ux-revised, 22/12/2026): portado do front oficial com o kit (tabela de itens `SimpleTable` como a de
+// Compras, detalhe dos tributos com `ViewField`/`SimpleTable`/`PendencyList`). Decisão de 21/12/2026: a Operação
+// padrão da empresa foi ADIADA — o orçamento novo abre SEM Operação sugerida (`GET /budgets/defaults` devolve
+// `operation: null`; o código continua lendo o contrato, para quando o parâmetro existir).
 // -----------------------------------------------------------------------------
 
 import { useEffect } from 'react';
 
-import { Box, SimpleGrid, Skeleton, Text, VStack } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid, Skeleton, Tabs, Text, VStack } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -40,6 +54,7 @@ import { MoneyInput } from '@/components/Form/MoneyInput';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { toaster } from '@/components/ui/toaster';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useCustomFormQueryById } from '@/hooks/useCustomFormQueryById';
@@ -50,12 +65,12 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
-import { isEmpty } from '@/utils/isEmpty';
 import { todayLocalIso } from '@/utils/localDate';
 import { regex } from '@/utils/regex-id';
 
 import { budgetPaymentMethodOptions } from '@/constants/Budgets/options';
 import { columnsForm } from '@/constants/coluns-form';
+import { FIELD_LIMITS } from '@/constants/fieldLimits.generated';
 import { queryKey } from '@/constants/query-key';
 
 import { budgetSchemaResolver } from '@/validations/schemas/Budgets/budget-schema';
@@ -63,6 +78,7 @@ import { budgetSchemaResolver } from '@/validations/schemas/Budgets/budget-schem
 import {
   createBudget,
   getBudget,
+  getBudgetDefaults,
   getNextBudgetCode,
   updateBudget,
 } from '@/services/v2/Budgets/budget-service';
@@ -77,12 +93,21 @@ import type {
 } from '@/@types/v2/Budgets';
 import type { ClientListItem } from '@/@types/v2/CadastrosBase/client';
 
+import { computeBudgetItemDiscountPercent } from './budget-item-discount';
+import {
+  applyBudgetOperationErrors,
+  type BudgetOperationOption,
+  budgetOperationOption,
+  itemOperationFromApi,
+  itemOperationPayload,
+} from './budget-operation';
 import { BudgetItemsEditor, createEmptyBudgetItem } from './BudgetItemsEditor';
+import { BudgetOperationSelect } from './BudgetOperationSelect';
 import { BudgetPaymentsEditor } from './BudgetPaymentsEditor';
 
 import type { BudgetItemsFieldValues } from './BudgetItemsEditor';
 import type { BudgetPaymentsFieldValues } from './BudgetPaymentsEditor';
-import type { Control, UseFieldArrayAppend } from 'react-hook-form';
+import type { Control, FieldErrors, UseFieldArrayAppend } from 'react-hook-form';
 
 function mapClientOption(item: ClientListItem) {
   return { label: item.name ?? '—', value: item.uuid };
@@ -94,6 +119,36 @@ const findParamsFromSearch = (search: string | { search: string }) => ({
 
 function todayIso(): string {
   return todayLocalIso();
+}
+
+// UT-000830 — `@/utils/isEmpty` é INVERTIDO neste projeto (retorna `true` quando
+// o objeto TEM chaves). Usá-lo como "sem alterações" fazia o Salvar da edição
+// retornar em silêncio justamente quando havia alteração. Helper local, sem
+// mexer no util compartilhado (sistêmico, fora do escopo).
+// UT-000834 R3 — o `useFieldArray.replace` do bloco de parcelas (re-geração na
+// hidratação, pré-existente) deixa `dirtyFields` com a ÁRVORE inteira de
+// folhas `false`: contar chaves acusava "sujo" sem alteração real. Dirty de
+// verdade = alguma folha `true`.
+function hasDirty(dirtyFields: unknown): boolean {
+  if (dirtyFields === true) return true;
+  if (Array.isArray(dirtyFields)) return dirtyFields.some(hasDirty);
+  if (dirtyFields && typeof dirtyFields === 'object') {
+    return Object.values(dirtyFields).some(hasDirty);
+  }
+  return false;
+}
+
+function firstErrorMessage(errors: FieldErrors<any>): string | undefined {
+  for (const value of Object.values(errors ?? {})) {
+    if (!value) continue;
+    const node = value as any;
+    if (typeof node.message === 'string' && node.message) return node.message;
+    const nested = Array.isArray(node)
+      ? node.map((n) => (n ? firstErrorMessage(n) : undefined)).find(Boolean)
+      : firstErrorMessage(node);
+    if (nested) return nested;
+  }
+  return undefined;
 }
 
 function roundTo2(value: number): number {
@@ -127,6 +182,9 @@ export default function CreateOrUpdateBudget() {
     register,
     handleSubmit,
     reset,
+    setError,
+    setValue,
+    getValues,
     formState: { errors, dirtyFields, isSubmitting },
   } = useForm<BudgetForm>({
     mode: 'onChange',
@@ -136,6 +194,7 @@ export default function CreateOrUpdateBudget() {
       code: '',
       date: todayIso(),
       client: null,
+      operation: null,
       freight: 0,
       note: null,
       // AJUSTE #3 (homologação do dono) — modo CREATE já nasce com 1 linha
@@ -146,6 +205,8 @@ export default function CreateOrUpdateBudget() {
       // `fillBudgetForm` (`resetForce` na carga inicial), então o item
       // vazio aqui nunca sobrevive à edição.
       items: isEditing ? [] : [createEmptyBudgetItem()],
+      // Pagamentos como neste front antes dos ajustes fiscais (a UT-000834 do oficial, de parcelamento, não faz
+      // parte destes ajustes).
       payments: [],
     },
   });
@@ -160,11 +221,13 @@ export default function CreateOrUpdateBudget() {
   // ✅ LEI 2 — função nomeada com guarda de `dirtyFields`, `resetForce` na
   // carga inicial (`useCustomFormQueryById` sempre chama com `true`).
   function fillBudgetForm(data: BudgetData, resetForce?: boolean) {
-    if (!isEmpty(dirtyFields) || resetForce) {
+    if (!hasDirty(dirtyFields) || resetForce) {
+      const headerOperation = budgetOperationOption(data.operation);
       reset({
         code: data.code,
         date: data.date,
         client: data.client ? { label: data.client.name ?? '—', value: data.client.uuid } : null,
+        operation: headerOperation,
         freight: data.freight,
         note: data.note,
         items: data.items.map((item) => ({
@@ -174,7 +237,15 @@ export default function CreateOrUpdateBudget() {
           quantity: item.quantity,
           amount: item.amount,
           discount: item.discount,
+          discount_percent: computeBudgetItemDiscountPercent(
+            Number(item.discount) || 0,
+            roundTo2(Number(item.quantity) * Number(item.amount))
+          ),
           total: item.total,
+          // A API devolve a Operação EFETIVA do item: igual à do cabeçalho = "do cabeçalho" (`null`).
+          operation: itemOperationFromApi(item.operation, headerOperation?.value),
+          product_is_service: null,
+          taxes: item.taxes ?? null,
         })),
         // Hidratado sem UI própria nesta Tarefa (ver docblock, GAP-BG-FE-09)
         // — reenviado intacto no submit para não apagar pagamentos reais
@@ -211,6 +282,24 @@ export default function CreateOrUpdateBudget() {
     refetchOnWindowFocus: false,
   });
 
+  // Decisão "A" (19/12/2026): no NOVO, a Operação do cabeçalho vem do parâmetro da empresa (`GET /budgets/defaults`,
+  // `budgets_create`). Só preenche se a pessoa ainda não escolheu outra.
+  const defaultsQuery = useQuery({
+    queryKey: [queryKey.budgets.budget, 'defaults'],
+    queryFn: async () => (await getBudgetDefaults()).data,
+    enabled: !isEditing && can('budgets_create'),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  useEffect(() => {
+    if (isEditing) return;
+    const suggested = budgetOperationOption(defaultsQuery.data?.operation);
+    if (suggested && !getValues('operation')) {
+      setValue('operation', suggested, { shouldDirty: false });
+    }
+  }, [isEditing, defaultsQuery.data]);
+
   // `useCustomFormQueryById` (convenção REAL do fork) devolve o `useQuery`
   // cru mas TIPADO como `Response<TData>` (mirror `CreateOrUpdatePlanning.tsx`
   // — o próprio TS não enxerga `isLoading` no tipo declarado, só em runtime)
@@ -235,9 +324,13 @@ export default function CreateOrUpdateBudget() {
   // `total`/`discount` NUNCA entram — sempre gerados/recalculados no
   // servidor, `budgets-api-contract.md §4.3`).
   async function tryPersistBudget(data: BudgetForm) {
+    const headerUuid = data.operation?.value ?? null;
     const payload: CreateOrUpdateBudgetPayload = {
       date: data.date,
       client_uuid: data.client!.value,
+      // Decisão "A": com Operação escolhida, vai o uuid; na edição, sem Operação = `null` (remove); no novo, sem
+      // Operação o campo não vai (a API usa o parâmetro da empresa).
+      ...(headerUuid ? { operation_uuid: headerUuid } : isEditing ? { operation_uuid: null } : {}),
       freight: Number(data.freight) || 0,
       note: data.note || null,
       items: data.items.map((item): BudgetItemPayload => ({
@@ -246,6 +339,8 @@ export default function CreateOrUpdateBudget() {
         quantity: Number(item.quantity),
         amount: Number(item.amount),
         discount: item.discount ?? null,
+        // `null` = a do cabeçalho.
+        operation_uuid: itemOperationPayload(item, headerUuid),
       })),
       // Reenviado intacto (ver `fillBudgetForm`, GAP-BG-FE-09) — esta Tarefa
       // não altera pagamentos, só preserva o que já existia.
@@ -261,21 +356,49 @@ export default function CreateOrUpdateBudget() {
       })),
     };
 
-    if (isEditing && uuid) {
-      return await updateBudget(uuid, payload);
+    try {
+      if (isEditing && uuid) {
+        return await updateBudget(uuid, payload);
+      }
+      return await createBudget(payload);
+    } catch (error) {
+      // 422 de Operação (cabeçalho ou item, inclusive a de compatibilidade serviço ↔ produto) aparece no campo; o
+      // toast de erro do `useRequest` continua.
+      applyBudgetOperationErrors(error, (field, fieldError) =>
+        setError(field as keyof BudgetForm, fieldError)
+      );
+      throw error;
     }
-    return await createBudget(payload);
   }
 
   async function onSubmit(data: BudgetForm) {
-    if (isEditing && isEmpty(dirtyFields)) return; // Lei 2 — nada a salvar
+    if (isEditing && !hasDirty(dirtyFields)) {
+      // Lei 2 — nada a salvar, mas nunca em silêncio (UT-000830).
+      toaster.info({ title: text.singularLabel, description: text.form.noChangesToast });
+      return;
+    }
     await budgetMutation.mutateAsync(data);
+  }
+
+  // UT-000830 — validação client reprovada: toast com a 1ª mensagem + foco no
+  // 1º campo inválido (campos Controller sem ref não são focados pelo RHF).
+  function onInvalid(formErrors: FieldErrors<BudgetForm>) {
+    toaster.error({
+      title: text.singularLabel,
+      description: firstErrorMessage(formErrors) ?? text.form.invalidFieldsToast,
+      duration: 6000,
+    });
+    setTimeout(() => {
+      const el = document.querySelector<HTMLElement>('[aria-invalid="true"]');
+      el?.focus?.();
+      el?.scrollIntoView?.({ block: 'center' });
+    }, 0);
   }
 
   const isSaving = budgetMutation.isPending || isSubmitting;
 
   // Guarda de saída sem salvar — mirror `CreateOrUpdatePlanning.tsx`.
-  const hasUnsavedChanges = !isEmpty(dirtyFields);
+  const hasUnsavedChanges = hasDirty(dirtyFields);
   const { isConfirmOpen, confirmNavigation, cancelNavigation, guardedNavigate } =
     useUnsavedChangesGuard(hasUnsavedChanges);
 
@@ -298,7 +421,7 @@ export default function CreateOrUpdateBudget() {
                 create={!isEditing}
                 dirtyFields={dirtyFields}
                 type="button"
-                onClick={handleSubmit(onSubmit)}
+                onClick={handleSubmit(onSubmit, onInvalid)}
                 languageGB={languageGB}
                 loading={isSaving}
                 disabled={isSaving || isLoadingBudget}
@@ -314,7 +437,7 @@ export default function CreateOrUpdateBudget() {
             <Skeleton height="200px" />
           </VStack>
         ) : (
-          <Form noPadding onSubmit={handleSubmit(onSubmit)}>
+          <Form noPadding onSubmit={handleSubmit(onSubmit, onInvalid)}>
             {/* Cabeçalho — ORDEM FIEL ao legado (`FLD-01..04`): código
                 (readonly) → responsável (readonly, decorativo — mirror
                 `CreateRequisition.tsx`, NUNCA no schema/payload, `user_id`
@@ -381,74 +504,112 @@ export default function CreateOrUpdateBudget() {
                   />
                 )}
               />
+
+              {/* Decisão "A" (19/12/2026): Operação do cabeçalho — só saída, ativas; vale para os itens sem Operação
+                  própria. No novo, vem do parâmetro da empresa. */}
+              <Box data-testid="budget-header-operation">
+                <Controller
+                  name="operation"
+                  control={control}
+                  render={({ field, fieldState: { error } }) => (
+                    <BudgetOperationSelect
+                      name={field.name}
+                      label={header.operation}
+                      ariaLabel={header.operation}
+                      tooltip={header.operationHint}
+                      placeholder={header.operationPlaceholder}
+                      value={(field.value as BudgetOperationOption | null) ?? null}
+                      onChange={(option) => field.onChange(option)}
+                      error={error?.message}
+                      disabled={!canSave}
+                      isClearable
+                    />
+                  )}
+                />
+              </Box>
             </SimpleGrid>
-
-            {/* Editor de itens — `useFieldArray` vive AQUI (pai), mirror
-                `CreateRequisition.tsx`. */}
-            <Box mt={6}>
-              <BudgetItemsEditor
-                control={control}
-                fields={fields}
-                append={append as unknown as UseFieldArrayAppend<BudgetItemsFieldValues, 'items'>}
-                remove={remove}
-                errors={errors}
-                languageGB={languageGB}
-                disabled={!canSave}
-              />
-            </Box>
-
-            {/* Rodapé — subtotal/desconto/total SEMPRE readonly (recalculados
-                no servidor, CV-02/03/04); `freight` é o ÚNICO campo editável
-                do rodapé (mirror `budgets-frontend-contract.md §5.2`). Os 3
-                readonly aqui são PREVIEW client-side — nunca enviados como
-                tal ao servidor (o payload não tem `subtotal`/`total`). */}
-            <BudgetFooterTotals control={control} footerText={footerText} />
-
-            <Box mt={6}>
-              <Controller
-                name="freight"
-                control={control}
-                render={({ field, fieldState: { error } }) => (
-                  <MoneyInput
-                    name={field.name}
-                    label={footerText.freight}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    error={error?.message}
-                    disabled={!canSave}
-                  />
-                )}
-              />
-            </Box>
 
             <Box mt={6}>
               <Textarea
                 label={header.note}
-                maxLength={200}
+                maxLength={FIELD_LIMITS.BudgetRequest.note}
                 {...register('note')}
                 error={errors.note?.message}
                 disabled={!canSave}
               />
             </Box>
 
-            {/* Editor de PAGAMENTOS (`TASK-BG-FE-04`) — `useFieldArray` no
-                mesmo nível de `items` (PAI), mesmo `useForm<BudgetForm>` da
-                fundação. Bloco financeiro de parcelamento (`useFieldArray`
-                aninhado) vive em `BudgetPaymentRow.tsx`. */}
-            <BudgetPaymentsEditor
-              control={control}
-              fields={paymentFields}
-              append={
-                appendPayment as unknown as UseFieldArrayAppend<
-                  BudgetPaymentsFieldValues,
-                  'payments'
-                >
-              }
-              remove={removePayment}
-              errors={errors}
-              languageGB={languageGB}
-              disabled={!canSave}
-            />
+            {/* Ajuste de 18/12/2026: cabeçalho em cima e ABAS "Itens" e "Pagamentos" (mesmo `Tabs.Root` de Compras). */}
+            {/* Neste front, as abas seguem o visual da Ordem de compra (variante `outline`). */}
+            <Tabs.Root defaultValue="items" variant="outline" mt={6} data-testid="budget-tabs">
+              <Tabs.List>
+                <Tabs.Trigger value="items" data-testid="budget-tab-items">
+                  {text.form.fields.tabs.items}
+                </Tabs.Trigger>
+                <Tabs.Trigger value="payments" data-testid="budget-tab-payments">
+                  {text.form.fields.tabs.payments}
+                </Tabs.Trigger>
+              </Tabs.List>
+
+              <Tabs.Content value="items" pt={4}>
+                {/* Editor de itens — `useFieldArray` vive AQUI (pai), mirror `CreateRequisition.tsx`. */}
+                <BudgetItemsEditor
+                  control={control}
+                  fields={fields}
+                  append={append as unknown as UseFieldArrayAppend<BudgetItemsFieldValues, 'items'>}
+                  remove={remove}
+                  errors={errors}
+                  languageGB={languageGB}
+                  disabled={!canSave}
+                />
+
+                {/* Rodapé — subtotal/desconto/total SEMPRE readonly (recalculados no servidor, CV-02/03/04);
+                    `freight` é o ÚNICO campo editável. Ajuste de 18/12: Frete com largura própria. Decisão "A": total
+                    dos tributos e total com tributos AO LADO do Total, que não os inclui. */}
+                <Flex mt={6} gap={6} align="flex-start" wrap="wrap">
+                  <Box w={{ base: '100%', sm: '200px' }} data-testid="budget-freight">
+                    <Controller
+                      name="freight"
+                      control={control}
+                      render={({ field, fieldState: { error } }) => (
+                        <MoneyInput
+                          name={field.name}
+                          label={footerText.freight}
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          error={error?.message}
+                          disabled={!canSave}
+                        />
+                      )}
+                    />
+                  </Box>
+                </Flex>
+                <BudgetFooterTotals
+                  control={control}
+                  footerText={footerText}
+                  taxesTotal={isEditing ? budgetQuery.data?.taxes_total : undefined}
+                />
+              </Tabs.Content>
+
+              <Tabs.Content value="payments" pt={4}>
+                {/* Editor de PAGAMENTOS (`TASK-BG-FE-04`) — `useFieldArray` no mesmo nível de `items` (PAI). Bloco
+                    financeiro de parcelamento (`useFieldArray` aninhado) vive em `BudgetPaymentRow.tsx`. */}
+                <BudgetPaymentsEditor
+                  control={control}
+                  fields={paymentFields}
+                  append={
+                    appendPayment as unknown as UseFieldArrayAppend<
+                      BudgetPaymentsFieldValues,
+                      'payments'
+                    >
+                  }
+                  remove={removePayment}
+                  errors={errors}
+                  languageGB={languageGB}
+                  disabled={!canSave}
+                />
+              </Tabs.Content>
+            </Tabs.Root>
           </Form>
         )}
       </FormContainer>
@@ -480,13 +641,28 @@ interface BudgetFooterTotalsProps {
     freight: string;
     discount: string;
     total: string;
+    taxesTotal: string;
+    totalWithTaxes: string;
+    taxesHint: string;
+    taxesOnSave: string;
   };
+  /** Total dos tributos da ÚLTIMA gravação (`taxes_total`); ausente = orçamento novo ("Calculado ao salvar"). */
+  taxesTotal?: number;
 }
 
-function BudgetFooterTotals({ control, footerText }: BudgetFooterTotalsProps) {
-  const items = useWatch({ control, name: 'items' }) ?? [];
-  const freight = Number(useWatch({ control, name: 'freight' })) || 0;
-
+/**
+ * Totais do rodapé (preview client-side do que o servidor recalcula). Decisão "A" (19/12/2026): o Total NÃO inclui os
+ * tributos; "Total dos tributos" e "Total com tributos" ficam ao lado, só informativos.
+ * @param {object[]} items - itens do formulário (quantidade, valor e desconto).
+ * @param {number} freightValue - valor do frete.
+ * @param {number|undefined} taxesTotal - total dos tributos da última gravação; ausente = orçamento novo.
+ * @return {object} subtotal, desconto, frete, total, tributos e total com tributos (`null` quando sem tributos).
+ */
+export function budgetFooterTotals(
+  items: Pick<BudgetForm['items'][number], 'quantity' | 'amount' | 'discount'>[],
+  freightValue: number,
+  taxesTotal: number | undefined
+) {
   const subtotal = roundTo2(
     items.reduce(
       (sum, item) => sum + (Number(item?.quantity) || 0) * (Number(item?.amount) || 0),
@@ -494,13 +670,49 @@ function BudgetFooterTotals({ control, footerText }: BudgetFooterTotalsProps) {
     )
   );
   const discount = roundTo2(items.reduce((sum, item) => sum + (Number(item?.discount) || 0), 0));
+  const freight = roundTo2(Number(freightValue) || 0);
   const total = roundTo2(subtotal + freight - discount);
+  const taxes = taxesTotal === undefined || taxesTotal === null ? null : roundTo2(taxesTotal);
+  return {
+    subtotal,
+    discount,
+    freight,
+    total,
+    taxes,
+    totalWithTaxes: taxes === null ? null : roundTo2(total + taxes),
+  };
+}
+
+function BudgetFooterTotals({ control, footerText, taxesTotal }: BudgetFooterTotalsProps) {
+  const items = useWatch({ control, name: 'items' }) ?? [];
+  const freightValue = Number(useWatch({ control, name: 'freight' })) || 0;
+  const totals = budgetFooterTotals(items, freightValue, taxesTotal);
 
   return (
-    <SimpleGrid columns={columnsForm.default} gap={6} mt={6}>
-      <InputReadOnly label={footerText.subtotal} value={formatCurrencyBRL(subtotal)} />
-      <InputReadOnly label={footerText.discount} value={formatCurrencyBRL(discount)} />
-      <InputReadOnly label={footerText.total} value={formatCurrencyBRL(total)} />
-    </SimpleGrid>
+    <Box mt={6} data-testid="budget-footer">
+      <SimpleGrid columns={{ base: 1, sm: 3, lg: 6 }} gap={4}>
+        <InputReadOnly label={footerText.subtotal} value={formatCurrencyBRL(totals.subtotal)} />
+        <InputReadOnly label={footerText.discount} value={formatCurrencyBRL(totals.discount)} />
+        <InputReadOnly label={footerText.freight} value={formatCurrencyBRL(totals.freight)} />
+        <InputReadOnly label={footerText.total} value={formatCurrencyBRL(totals.total)} />
+        <InputReadOnly
+          label={footerText.taxesTotal}
+          tooltip={footerText.taxesHint}
+          value={totals.taxes === null ? footerText.taxesOnSave : formatCurrencyBRL(totals.taxes)}
+        />
+        <InputReadOnly
+          label={footerText.totalWithTaxes}
+          tooltip={footerText.taxesHint}
+          value={
+            totals.totalWithTaxes === null
+              ? footerText.taxesOnSave
+              : formatCurrencyBRL(totals.totalWithTaxes)
+          }
+        />
+      </SimpleGrid>
+      <Text fontSize="xs" color="fg.muted" mt={2}>
+        {footerText.taxesHint}
+      </Text>
+    </Box>
   );
 }

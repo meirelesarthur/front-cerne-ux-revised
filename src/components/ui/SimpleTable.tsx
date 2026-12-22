@@ -31,7 +31,12 @@ const stickyCell = (bg: string) => ({
 
 export type SimpleTableRow =
   | { key: string; kind?: 'row' | 'total'; cells: Record<string, ReactNode> }
-  | { key: string; kind: 'group'; label: ReactNode };
+  | { key: string; kind: 'group'; label: ReactNode }
+  /**
+   * Aditivo (22/12/2026): linha de DETALHE embaixo de uma linha de dados, ocupando todas as colunas, com o fundo
+   * neutro do cabeçalho (ex.: "Ver tributos" do item do orçamento). Quem abre e fecha é a tela.
+   */
+  | { key: string; kind: 'detail'; content: ReactNode };
 
 export interface SimpleTableProps {
   columns: SimpleTableColumn[];
@@ -76,6 +81,12 @@ export function SimpleTable({ columns, rows, ariaLabel, onRowClick, stickyHeader
               <ChakraTable.Row key={row.key} bg="semanticNeutral.100">
                 <ChakraTable.Cell colSpan={columns.length} fontSize="xs" fontWeight="semibold" textTransform="uppercase" letterSpacing="0.05em" color="fg.muted" py="6px">
                   {row.label}
+                </ChakraTable.Cell>
+              </ChakraTable.Row>
+            ) : row.kind === 'detail' ? (
+              <ChakraTable.Row key={row.key} bg="semanticNeutral.100">
+                <ChakraTable.Cell colSpan={columns.length} borderColor="semanticNeutral.200" fontSize="base">
+                  {row.content}
                 </ChakraTable.Cell>
               </ChakraTable.Row>
             ) : (

@@ -54,11 +54,11 @@ import { answerPublicBudget } from '@/services/v2/Budgets/budget-public-service'
 
 import type { LanguageDate } from '@/@types/language';
 import type { Option } from '@/@types/option';
-import type { BudgetData, PublicBudgetAnswerPayload } from '@/@types/v2/Budgets';
+import type { BudgetData, PublicBudgetAnswerPayload, PublicBudgetData } from '@/@types/v2/Budgets';
 
 export interface BudgetPublicFormProps {
   hash: string;
-  budget: BudgetData;
+  budget: PublicBudgetData;
   /** Acionado após PUT bem-sucedido OU 422 `BusinessRuleException`
    *  (guarda de estado, SV-03) — em AMBOS os casos o PAI (`index.tsx`)
    *  deve reconsultar o `GET`, nunca confiar num estado local otimista. */
@@ -70,7 +70,7 @@ function formatClientLabel(client: BudgetData['client']): string {
   return client.nif ? `${client.name} - ${client.nif}` : client.name;
 }
 
-function buildPaymentOptions(budget: BudgetData, languageGB: LanguageDate): Option<string>[] {
+function buildPaymentOptions(budget: PublicBudgetData, languageGB: LanguageDate): Option<string>[] {
   return budget.payments.map((payment) => ({
     value: payment.uuid,
     label: `${budgetPaymentMethodOptions.getLabel(payment.payment_method, languageGB)} — ${payment.installments}x — ${formatCurrencyBRL(payment.total)}`,
@@ -87,7 +87,12 @@ export function BudgetPublicForm({
   const publicText = text.publicForm;
   const itemText = text.form.fields.item;
   const footerText = text.form.fields.footer;
+  const taxText = publicText.taxes;
   const noData = '—';
+  // Decisão "A" (19/12/2026), como no oficial: só com o contrato novo (a API manda `taxes_total` no orçamento).
+  const hasTaxes = typeof budget.taxes_total === 'number';
+  const totalWithTaxes =
+    budget.total_with_taxes ?? Math.round((budget.total + (budget.taxes_total ?? 0)) * 100) / 100;
 
   const [selectedPayment, setSelectedPayment] = useState<Option<string> | null>(null);
   const [paymentError, setPaymentError] = useState<string | undefined>(undefined);
@@ -201,6 +206,7 @@ export function BudgetPublicForm({
                 <Table.ColumnHeader>{itemText.amount}</Table.ColumnHeader>
                 <Table.ColumnHeader>{itemText.discount}</Table.ColumnHeader>
                 <Table.ColumnHeader>{itemText.total}</Table.ColumnHeader>
+                {hasTaxes && <Table.ColumnHeader>{taxText.itemColumn}</Table.ColumnHeader>}
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -212,6 +218,11 @@ export function BudgetPublicForm({
                   <Table.Cell>{formatCurrencyBRL(row.amount)}</Table.Cell>
                   <Table.Cell>{formatCurrencyBRL(row.discount ?? 0)}</Table.Cell>
                   <Table.Cell>{formatCurrencyBRL(row.total)}</Table.Cell>
+                  {hasTaxes && (
+                    <Table.Cell data-testid={`public-item-taxes-${row.uuid}`}>
+                      {typeof row.taxes_total === 'number' ? formatCurrencyBRL(row.taxes_total) : noData}
+                    </Table.Cell>
+                  )}
                 </Table.Row>
               ))}
             </Table.Body>
@@ -235,6 +246,24 @@ export function BudgetPublicForm({
           {footerText.total}: {formatCurrencyBRL(budget.total)}
         </Text>
       </SimpleGrid>
+
+      {/* ---- Tributos estimados — abaixo do resumo; o Total não muda (decisão "A", 19/12/2026). Sem CST, classe
+          nem Operação. ---- */}
+      {hasTaxes && (
+        <Box data-testid="public-budget-taxes">
+          <SimpleGrid columns={columnsForm.default} gap={4}>
+            <Text fontSize="sm" data-testid="public-budget-taxes-total">
+              {taxText.taxesTotal}: {formatCurrencyBRL(budget.taxes_total ?? 0)}
+            </Text>
+            <Text fontSize="sm" data-testid="public-budget-total-with-taxes">
+              {taxText.totalWithTaxes}: {formatCurrencyBRL(totalWithTaxes)}
+            </Text>
+          </SimpleGrid>
+          <Text fontSize="xs" color="fg.muted" mt={1}>
+            {taxText.notIncludedHint}
+          </Text>
+        </Box>
+      )}
 
       {/* ---- Seção de resposta — escolha de UM pagamento já cadastrado
           (mirror SV-02, `Rule::exists` payment pertence ao budget — NUNCA

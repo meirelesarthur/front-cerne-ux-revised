@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// T-776-FE-02 — CT-e: IBS/CBS pela natureza (editáveis). Trocar a natureza
-// preenche só os campos NÃO editados; hidratação traz os 11 campos e a unidade
-// de medida pelo rótulo (T-776-API-04c).
+// T-776-FE-02 — CT-e: IBS/CBS (editáveis). Desde os ajustes fiscais de 18–21/12/2026 (como no oficial), o campo
+// "Operação" lista só Operações de frete e trocar a Operação NÃO preenche os campos; a hidratação traz os 11 campos e
+// a unidade de medida pelo rótulo (T-776-API-04c).
 import { ReactNode, useState } from 'react';
 
 import { ChakraProvider } from '@chakra-ui/react';
@@ -14,19 +14,22 @@ import { system } from '@/theme';
 
 import { languages } from '@/constants/languages';
 
-import CreateOrUpdateCte from './CreateOrUpdateCte';
+import CreateOrUpdateCte, { CTE_OPERATION_FILTER, mapCteOperationOption } from './CreateOrUpdateCte';
 
-const getNatureOperationMock = vi.fn();
 const getCteMock = vi.fn();
+const { listOperationOptionsPaginatedMock, selectPropsByName } = vi.hoisted(() => ({
+  listOperationOptionsPaginatedMock: vi.fn(),
+  selectPropsByName: {} as Record<string, any>,
+}));
 
 vi.mock('@/hooks/useLanguage', () => ({
   useLanguage: () => ({ languageGB: languages.BR, languageInUse: 'BR' }),
 }));
 vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ can: () => true }) }));
 
-vi.mock('@/services/v2/NatureOperations/nature-operation-service', () => ({
-  getNatureOperation: (...args: unknown[]) => getNatureOperationMock(...args),
-  listActiveNatureOperations: vi.fn(),
+// Ajustes fiscais de 18–21/12/2026: o seletor de Operação do CT-e usa o lookup de Operações com `document=cte`.
+vi.mock('@/services/v2/Operations/operation-options-service', () => ({
+  listOperationOptionsPaginated: listOperationOptionsPaginatedMock,
 }));
 vi.mock('@/services/v2/Fiscal/cte-service', () => ({
   createCte: vi.fn(),
@@ -40,20 +43,19 @@ vi.mock('@/services/v2/Fiscal/cte-service', () => ({
 
 // react-select assíncrono não é o alvo deste teste: o mock expõe a troca de natureza.
 vi.mock('@/components/Form/SelectAsyncPaginate', () => ({
-  SelectAsyncPaginate: ({ name, onChange }: { name: string; onChange: (o: unknown) => void }) => (
-    <div>
-      <button
-        type="button"
-        data-testid={`pick-${name}-a`}
-        onClick={() => onChange({ value: 'nat-a', label: 'Natureza A' })}
-      />
-      <button
-        type="button"
-        data-testid={`pick-${name}-b`}
-        onClick={() => onChange({ value: 'nat-b', label: 'Natureza B' })}
-      />
-    </div>
-  ),
+  SelectAsyncPaginate: (props: { name: string; onChange: (o: unknown) => void }) => {
+    selectPropsByName[props.name] = props;
+    const { name, onChange } = props;
+    return (
+      <div>
+        <button
+          type="button"
+          data-testid={`pick-${name}-a`}
+          onClick={() => onChange({ value: 'nat-a', label: 'Natureza A' })}
+        />
+      </div>
+    );
+  },
 }));
 
 const natureA = {
@@ -69,7 +71,6 @@ const natureA = {
   perc_dif_ibs_mun: 2,
   perc_dif_cbs: 3,
 };
-const natureB = { ...natureA, c_class_trib: '000002', perc_cbs: 1.5 };
 
 function Wrapper({ children, path }: { children: ReactNode; path: string }) {
   const [client] = useState(
@@ -93,31 +94,33 @@ function input(container: HTMLElement, name: string): HTMLInputElement {
   return container.querySelector(`input[name="${name}"]`) as HTMLInputElement;
 }
 
-describe('CreateOrUpdateCte — IBS/CBS pela natureza', () => {
+describe('CreateOrUpdateCte — Operação de frete e IBS/CBS', () => {
   beforeEach(() => {
-    getNatureOperationMock.mockReset();
     getCteMock.mockReset();
   });
   afterEach(cleanup);
 
-  it('trocar a natureza preenche os campos IBS/CBS', async () => {
-    getNatureOperationMock.mockResolvedValue({ data: natureA });
-    const { container } = render(
+  // Ajustes fiscais de 18–21/12/2026 (como no oficial): o campo "Operação" lista só Operações de frete e a escolha
+  // não consulta a Operação nem preenche os campos IBS/CBS.
+  it('seletor de Operação: lookup de frete ativas, rótulo "Operação" e "{código} - {nome}"', () => {
+    render(
       <Wrapper path="/fiscal/ctes/create">
         <CreateOrUpdateCte />
       </Wrapper>
     );
-
-    fireEvent.click(screen.getByTestId('pick-natureza-a'));
-
-    await waitFor(() => expect(input(container, 'cClassTrib').value).toBe('000001'));
-    expect(getNatureOperationMock).toHaveBeenCalledWith('nat-a');
-    expect(input(container, 'percCbs').value).toMatch(/0,9/);
-    expect(input(container, 'percDifCbs').value).toMatch(/3/);
+    const props = selectPropsByName.natureza;
+    expect(props.service).toBe(listOperationOptionsPaginatedMock);
+    expect(props.label).toBe('Operação');
+    expect(props.findParams('frete')).toEqual({ document: 'cte', is_active: true, search: 'frete' });
+    expect(props.mapOptions({ uuid: 'op-8', code: 8, name: 'Frete de insumos' })).toEqual({
+      value: 'op-8',
+      label: '8 - Frete de insumos',
+    });
+    expect(CTE_OPERATION_FILTER).toEqual({ document: 'cte', is_active: true });
+    expect(mapCteOperationOption({ uuid: 'x', code: null, name: 'Sem número' } as never).label).toBe('Sem número');
   });
 
-  it('campo já editado pelo usuário NÃO é sobrescrito ao trocar a natureza', async () => {
-    getNatureOperationMock.mockResolvedValueOnce({ data: natureA });
+  it('trocar a Operação NÃO preenche os campos IBS/CBS', async () => {
     const { container } = render(
       <Wrapper path="/fiscal/ctes/create">
         <CreateOrUpdateCte />
@@ -125,27 +128,7 @@ describe('CreateOrUpdateCte — IBS/CBS pela natureza', () => {
     );
 
     fireEvent.click(screen.getByTestId('pick-natureza-a'));
-    await waitFor(() => expect(input(container, 'cClassTrib').value).toBe('000001'));
-
-    fireEvent.change(input(container, 'cClassTrib'), { target: { value: '999999' } });
-
-    getNatureOperationMock.mockResolvedValueOnce({ data: natureB });
-    fireEvent.click(screen.getByTestId('pick-natureza-b'));
-
-    await waitFor(() => expect(input(container, 'percCbs').value).toMatch(/1,5/));
-    expect(input(container, 'cClassTrib').value).toBe('999999');
-  });
-
-  it('falha ao ler a natureza (403) deixa os campos vazios, sem quebrar', async () => {
-    getNatureOperationMock.mockRejectedValue(new Error('403'));
-    const { container } = render(
-      <Wrapper path="/fiscal/ctes/create">
-        <CreateOrUpdateCte />
-      </Wrapper>
-    );
-
-    fireEvent.click(screen.getByTestId('pick-natureza-a'));
-    await waitFor(() => expect(getNatureOperationMock).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(input(container, 'cClassTrib').value).toBe('');
   });
 

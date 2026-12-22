@@ -65,7 +65,10 @@ produto), [cotacao-de-compra.md](cotacao-de-compra.md), [parametrizacoes-de-comp
   própria (aceite 2): quem precisar, usa estas.
 - **C-01 `ValueOrigin`:** nos valores fiscais, só as etiquetas "Padrão do pacote", "Da Operação", "Do grupo" (oficial
   desde 07/12/2026), "Do produto", "Da
-  exceção", "Do documento" e "Alterado por você" (no rateio, também as da F2, abaixo); com UF quando o valor vem de regra por UF; quem e quando na dica (regra 5).
+  exceção", "Do documento" e "Alterado por você" (no rateio, também as da F2, abaixo) e, desde 22/12/2026 (ajustes
+  fiscais de 18 a 21/12, front oficial), "Do emissor" (alíquota de PIS/COFINS) e "Da Operação de devolução" (CST na
+  NF-e de devolução; ver [nfe-emissao.md](nfe-emissao.md)); com UF quando o valor vem de regra por UF; quem e quando na dica (regra 5).
+  Peça nova de 22/12/2026: `PendencyList` (pendências de um cálculo, só aviso; frases longas quebram a linha).
   Desde a F5, aceita o nome do registro que deu o valor (`name`; ex.: a exceção na etiqueta "Da exceção"), na dica,
   antes de quem e quando; a etiqueta continua curta. Desde 04/12/2026 há também "Do grupo" (o tipo de produto fiscal
   que o produto segue do Grupo de produto, com o nome do grupo; premissa PG-1 em [produtos.md](produtos.md)). ~~A peça
@@ -492,3 +495,4 @@ reforçada, em [plano-de-contas.md](plano-de-contas.md)); PF6-11 (rótulos que s
 | 04/12/2026 | (commit das presunções) | Presunção 22: o "Exportar" dos Tipos de operação saiu e a premissa PF1-1 foi decidida; o glossário diz que quem define a revenda é a Operação (o tipo de produto "Mercadoria para revenda" saiu, presunção 5) |
 | 04/12/2026 | (commit das presunções) | Peça nova `FieldNote` (`src/components/ui/FieldNote.tsx`, portável): o texto discreto de um campo vai embaixo dele, com a explicação na dica, e pode ocupar o lugar de um campo sem controle; usada no destino do item da nota de entrada (presunção 20, alinhamento pedido pelo dono). C-12 (`ItemConference`) mantém as três ações, mas a nota de entrada não oferece mais "Recusar o item" (presunções 9 e 10) |
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: padrão de ficha (`RecordHeader` + `RecordTabList`, cabeçalho que rola com a página) em todas as fichas fiscais; C-03 com a frase padrão (`impactTotals`); `ChangeSaveDialog` com "Vale a partir de" só nas áreas que agendam (`schedulesEffectiveDate`); C-10 com dois estados (`level`) e `missingLabel`; "Do grupo" oficial na C-01 e "Da exceção" de volta na nota; premissa PF1-11 |
+| 22/12/2026 | (a commitar) | C-01 com "Do emissor" e "Da Operação de devolução" (`issuer`, `return_operation` em `fiscalKit.ts`, 3 idiomas); peça nova `PendencyList` (tela 16 dos ajustes fiscais de 18 a 21/12; [nfe-emissao.md](nfe-emissao.md)) |

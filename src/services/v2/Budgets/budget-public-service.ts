@@ -45,6 +45,7 @@
 import axios from 'axios';
 
 import { API_TIMEOUT, API_URL } from '@/config/env';
+import { installDevMocks } from '@/mocks/dev-api';
 
 import type { PublicBudgetAnswerPayload, PublicBudgetData } from '@/@types/v2/Budgets';
 
@@ -66,6 +67,11 @@ const publicApi = axios.create({
     Accept: 'application/json',
   },
 });
+
+// Só desenvolvimento/demonstração (NÃO PORTAR): com os dados fictícios ligados, o link público também lê e grava no
+// simulador (`mocks/dev-api`, `budgetsDemo.ts`), sem sessão — `installDevMocks` não faz nada fora desse modo. Mesmo
+// padrão de `request-quotation-public-service.ts`. 22/12/2026.
+installDevMocks(publicApi);
 
 async function getPublicBudgetByHash(
   hash: string
