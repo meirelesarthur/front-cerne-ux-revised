@@ -186,6 +186,7 @@ export default function TaxReformChoice() {
     <TaxReformScreenFrame
       title={t.title}
       subtitle={t.subtitle}
+      hint={t.empty.reason}
       headerActions={
         <Button
           title={t.openRules}
@@ -203,7 +204,9 @@ export default function TaxReformChoice() {
           <ChoiceBlocks key={`${pair.cst}/${pair.classification}`} pair={pair} />
         ) : (
           <Box data-testid="choice-empty">
-            <BlockNotice tone="ok" reason={t.empty.title} nextStep={t.empty.reason} mt={0} />
+            <Text fontSize="sm" color="fg.muted">
+              {t.empty.title}
+            </Text>
           </Box>
         )}
       </Stack>

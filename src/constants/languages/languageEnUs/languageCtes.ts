@@ -120,6 +120,12 @@ export const languageCtes: ModuleCtes = {
         percDifCbs: 'CBS deferral %',
       },
       rtcSectionTitle: 'Tax Reform (IBS/CBS)',
+
+      operationSectionTitle: 'Operation and ICMS',
+
+      partiesSectionTitle: 'Parties',
+
+      cargoSectionTitle: 'Cargo',
       rtcSectionHint:
         "Calculated on save, from the Operation rules and the company's IBS/CBS parameters. Only type here to override the calculation: once you type, every filled field takes effect.",
       valorTransporteHint:

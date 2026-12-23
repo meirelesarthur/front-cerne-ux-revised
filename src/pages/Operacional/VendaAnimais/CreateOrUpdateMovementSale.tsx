@@ -721,7 +721,6 @@ export default function CreateOrUpdateMovementSale() {
           <Box mb={6}>
             <FileUpload
               label={formText.xmlImport.label}
-              hint={formText.xmlImport.hint}
               accept=".xml,.txt"
               maxSizeMb={10}
               file={xmlFile}

@@ -7,8 +7,6 @@
 
 import { useMemo } from 'react';
 
-import { Text } from '@chakra-ui/react';
-
 import { TaxReformListPanel } from '../shared/TaxReformListPanel';
 import { TaxReformScreenFrame } from '../shared/TaxReformScreenFrame';
 import { useTaxReformContext } from '../shared/useTaxReformContext';
@@ -20,11 +18,8 @@ export default function TaxReformGroups() {
   const config = useMemo(() => buildGroupsConfig(t), [t]);
 
   return (
-    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle}>
+    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle} hint={t.note}>
       <TaxReformListPanel config={config} testId="tax-reform-groups" />
-      <Text fontSize="sm" color="fg.muted">
-        {t.note}
-      </Text>
     </TaxReformScreenFrame>
   );
 }

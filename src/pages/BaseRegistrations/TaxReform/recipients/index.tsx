@@ -11,8 +11,6 @@
 
 import { useMemo } from 'react';
 
-import { Text } from '@chakra-ui/react';
-
 import { TaxReformListPanel } from '../shared/TaxReformListPanel';
 import { TaxReformScreenFrame } from '../shared/TaxReformScreenFrame';
 import { useTaxReformContext } from '../shared/useTaxReformContext';
@@ -24,11 +22,8 @@ export default function TaxReformRecipients() {
   const config = useMemo(() => buildRecipientsConfig(t), [t]);
 
   return (
-    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle}>
+    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle} hint={t.protectedNote}>
       <TaxReformListPanel config={config} isProtectedRow={hideRecipientStatusToggle} testId="tax-reform-recipients" />
-      <Text fontSize="sm" color="fg.muted" data-testid="tax-reform-recipients-protected-note">
-        {t.protectedNote}
-      </Text>
     </TaxReformScreenFrame>
   );
 }

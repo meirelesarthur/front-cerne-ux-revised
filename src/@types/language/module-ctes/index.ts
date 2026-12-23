@@ -126,6 +126,9 @@ export interface ModuleCtes {
         percDifCbs: string;
       };
       rtcSectionTitle: string;
+      operationSectionTitle: string;
+      partiesSectionTitle: string;
+      cargoSectionTitle: string;
       rtcSectionHint: string;
       valorTransporteHint: string;
       chavesNfe: {

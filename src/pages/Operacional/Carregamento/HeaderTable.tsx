@@ -15,12 +15,13 @@
 //   - `ButtonFilter` (badge de contagem dos 7 filtros do drawer).
 // -----------------------------------------------------------------------------
 
-import { ElementType, useState } from 'react';
+import { useState } from 'react';
 
+import { Icon } from '@chakra-ui/react';
 import { FiFileText } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
-import { Button } from '@/components/Button';
+import { Actions } from '@/components/Action';
 import { ButtonAdd } from '@/components/ButtonAdd';
 import { ButtonFilter } from '@/components/ButtonFilter';
 
@@ -54,21 +55,19 @@ export function HeaderTable({ onOpenFilter, filtersApplied, languageGB }: Header
 
   return (
     <>
-      {canViewProductReport && (
-        <Button
-          title={text.byProduct.headerButtonLabel}
-          variant="outline"
-          icon={FiFileText as ElementType}
-          onClick={() => setIsProductReportOpen(true)}
-        />
-      )}
-      {canViewWeekReport && (
-        <Button
-          title={text.week.headerButtonLabel}
-          variant="outline"
-          icon={FiFileText as ElementType}
-          onClick={() => setIsWeekReportOpen(true)}
-        />
+      {(canViewProductReport || canViewWeekReport) && (
+        <Actions>
+          {canViewProductReport && (
+            <Actions.Item icon={<Icon as={FiFileText} />} onClick={() => setIsProductReportOpen(true)}>
+              {text.byProduct.headerButtonLabel}
+            </Actions.Item>
+          )}
+          {canViewWeekReport && (
+            <Actions.Item icon={<Icon as={FiFileText} />} onClick={() => setIsWeekReportOpen(true)}>
+              {text.week.headerButtonLabel}
+            </Actions.Item>
+          )}
+        </Actions>
       )}
       {can('charge_create') && (
         <ButtonAdd

@@ -46,3 +46,4 @@ Testes automáticos: `npx tsc --noEmit -p .` sem erros (verificado em 28/10/2026
 | 28/10/2026 | 43b2f21 | UX-usuarios-001 · Formulário com seções `FormSection` e `ToggleRow` como no DS. |
 | 28/10/2026 | a7cfb14 | Validação com a API local: escrita em memória de usuários e perfis; criar, editar e buscar validados. |
 | 26/11/2026 | — | Doc reorganizado na estrutura da lei 6 (sem mudança de conteúdo). |
+| 22/12/2026 | (revisão visual das capturas, a commitar) | Lista (`Usuarios/index.tsx`): o avatar fica junto do nome e a coluna "Foto" sai. |

@@ -118,6 +118,12 @@ export const languageCtes: ModuleCtes = {
         percDifCbs: '% Diferimento CBS',
       },
       rtcSectionTitle: 'Reforma Tributária (IBS/CBS)',
+
+      operationSectionTitle: 'Operação e ICMS',
+
+      partiesSectionTitle: 'Partes',
+
+      cargoSectionTitle: 'Carga',
       rtcSectionHint:
         'Calculado ao salvar, pelas regras da Operação e pelos parâmetros IBS/CBS da empresa. Só digite se precisar substituir o cálculo: ao digitar, todos os campos preenchidos passam a valer.',
       valorTransporteHint:

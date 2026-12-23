@@ -122,7 +122,7 @@ export const languageIssuers: ModuleIssuers = {
         retryLabel: 'Intentar de nuevo',
       },
       stateRegistrations: {
-        addItem: '+ Agregar Ítem',
+        addItem: 'Agregar ítem',
         removeItem: 'Eliminar',
         placeholder: 'Número de la Inscripción Estatal',
         empty: 'Ninguna inscripción estatal adicional registrada.',

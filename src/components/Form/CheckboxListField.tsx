@@ -205,9 +205,11 @@ export function CheckboxListField<TValue extends string | number = string>({
               <Icon as={MdInfoOutline} boxSize="16px" color="gray.500" />
             </Tooltip>
           )}
-          <Badge colorPalette="green" variant="subtle" py={1} px={2}>
-            {selectedCountLabel}: {selectedCountOverride ?? selectedValues.length}
-          </Badge>
+          {(selectedCountOverride ?? selectedValues.length) > 0 && (
+            <Badge colorPalette="green" variant="subtle" py={1} px={2}>
+              {selectedCountLabel}: {selectedCountOverride ?? selectedValues.length}
+            </Badge>
+          )}
         </Flex>
 
         {!isDisabled && selectableItems.length > 0 && (

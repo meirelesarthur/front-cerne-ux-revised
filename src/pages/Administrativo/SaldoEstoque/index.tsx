@@ -229,7 +229,7 @@ export default function SaldoEstoqueList() {
         header: text.list.table.product,
         enableHiding: false, // coluna-âncora — nunca ocultável
         cell: ({ row }) => (
-          <Text lineClamp="1">
+          <Text lineClamp="1" title={`${row.original.product.code} ${row.original.product.description}`}>
             <Text as="span" fontFamily="mono" fontSize="sm" color="fg.muted" mr={2}>
               {row.original.product.code}
             </Text>

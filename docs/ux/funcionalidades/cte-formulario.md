@@ -58,3 +58,4 @@ Relacionados: [orcamento-de-venda.md](orcamento-de-venda.md) (mesmo lookup de Op
 | 22/12/2026 | 651f0e7 | Campo "Operação" só com Operações de frete, "{número} - {nome}", sem cópia do IBS/CBS pela natureza |
 | 22/12/2026 | (a preencher no commit) | Refino: nota da seção IBS/CBS com o texto novo do oficial, em dica |
 | 22/12/2026 | (refino R3, a commitar) | Dados de demonstração: Operação de frete de saída "903 - Frete de grãos para terceiros" no cadastro; o CT-e a lista junto da "8 - Frete de insumos" |
+| 22/12/2026 | (revisão visual das capturas, a commitar) | Formulário (`CreateOrUpdateCte.tsx`): três títulos de seção novos na grade ("Operação e ICMS", "Partes", "Carga"), no mesmo estilo do título da Reforma; chaves `form.operationSectionTitle`, `partiesSectionTitle` e `cargoSectionTitle` nos 3 idiomas e no tipo. |

@@ -203,10 +203,10 @@ export default function BudgetDetalhe() {
 
   return (
     <FormContainer
-      title={budget ? budget.code : text.singularLabel}
-      headerActions={
+      title={budget ? `${text.singularLabel} ${budget.code}` : text.singularLabel}
+      footer={
         budget && (
-          <Flex align="center" gap={3} flexShrink={0} wrap="wrap">
+          <>
             <Button
               title={text.list.actions.whatsapp}
               icon={FaWhatsapp as ElementType}
@@ -247,7 +247,7 @@ export default function BudgetDetalhe() {
                 onClick={() => navigate(`${BUDGET_LIST_ROUTE}/${budget.uuid}`)}
               />
             )}
-          </Flex>
+          </>
         )
       }
     >

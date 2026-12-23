@@ -90,7 +90,7 @@ describe('C-01 ValueOrigin', () => {
 
   it('sem nome nem autor, a etiqueta não tem dica', () => {
     wrap(<ValueOrigin origin="package" uf="GO" />);
-    expect(screen.getByText('Padrão do pacote · GO').getAttribute('aria-label')).toBeNull();
+    expect(screen.getByText('Padrão · GO').getAttribute('aria-label')).toBeNull();
   });
 });
 

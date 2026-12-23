@@ -190,7 +190,7 @@ export default function NfeDetalhe() {
 
   return (
     <FormContainer
-      title={item ? (item.code ?? text.singularLabel) : text.singularLabel}
+      title={item?.code ? `${text.singularLabel} ${item.code}` : text.singularLabel}
       headerActions={
         item && (
           <Flex align="center" gap={3} flexShrink={0} className="nfe-detail-header-actions">

@@ -6,14 +6,18 @@ import { Box, Flex, Heading, Text } from '@chakra-ui/react';
 
 import { useIsEmbeddedList } from '@/components/EmbeddedList';
 
+import { HintIcon } from './HintIcon';
+
 export interface PageHeaderProps {
   title: string;
   description?: string;
   /** Total de registros (pílula ao lado do título). */
   count?: number;
+  /** Explicação da tela no ícone de ajuda ao lado do título (no lugar de nota escrita na tela). */
+  hint?: string;
 }
 
-export function PageHeader({ title, description, count }: PageHeaderProps) {
+export function PageHeader({ title, description, count, hint }: PageHeaderProps) {
   // Lista embutida em outra tela: o título é o da tela hospedeira.
   if (useIsEmbeddedList()) return null;
 
@@ -28,6 +32,7 @@ export function PageHeader({ title, description, count }: PageHeaderProps) {
             {count}
           </Box>
         )}
+        {hint && <HintIcon label={hint} size={15} />}
       </Flex>
       {description && (
         <Text fontSize="sm" color="fg.muted" mt="4px">

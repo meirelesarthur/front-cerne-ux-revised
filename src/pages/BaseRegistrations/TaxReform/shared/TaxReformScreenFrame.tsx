@@ -28,10 +28,12 @@ export interface TaxReformScreenFrameProps {
   subtitle?: string;
   /** Ações do cabeçalho (ex.: atalho para outra tabela). */
   headerActions?: ReactNode;
+  /** Regra da tabela, mostrada no ícone de ajuda do título junto da nota da cópia da empresa. */
+  hint?: string;
   children: ReactNode;
 }
 
-export function TaxReformScreenFrame({ title, subtitle, headerActions, children }: TaxReformScreenFrameProps) {
+export function TaxReformScreenFrame({ title, subtitle, headerActions, hint, children }: TaxReformScreenFrameProps) {
   const { text, canView, canEdit } = useTaxReformContext();
   const summary = useTaxReformSummary(canView);
 
@@ -45,7 +47,7 @@ export function TaxReformScreenFrame({ title, subtitle, headerActions, children 
   return (
     <ContainerGrid>
       <HeaderGrid header={headerActions}>
-        <PageHeader title={title} description={subtitle} />
+        <PageHeader title={title} description={subtitle} hint={canView ? [hint, text.footnote].filter(Boolean).join(' ') : undefined} />
       </HeaderGrid>
 
       {!canView ? (
@@ -72,9 +74,6 @@ export function TaxReformScreenFrame({ title, subtitle, headerActions, children 
             </Flex>
           )}
           {children}
-          <Text fontSize="sm" color="fg.muted">
-            {text.footnote}
-          </Text>
         </Stack>
       )}
     </ContainerGrid>

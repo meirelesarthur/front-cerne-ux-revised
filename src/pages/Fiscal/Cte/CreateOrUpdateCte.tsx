@@ -607,6 +607,10 @@ export default function CreateOrUpdateCte() {
     >
       <Form id="cte-form" noPadding onSubmit={handleSubmit(onSubmit, onInvalid)}>
         <SimpleGrid columns={columnsForm.default} gap={6}>
+          <Text gridColumn="1 / -1" fontSize="sm" fontWeight="semibold">
+            {text.form.operationSectionTitle}
+          </Text>
+
           <Controller
             name="natureza"
             control={control}
@@ -752,6 +756,10 @@ export default function CreateOrUpdateCte() {
             />
           ))}
 
+          <Text gridColumn="1 / -1" fontSize="sm" fontWeight="semibold">
+            {text.form.partiesSectionTitle}
+          </Text>
+
           <Controller
             name="remetente"
             control={control}
@@ -837,6 +845,10 @@ export default function CreateOrUpdateCte() {
               />
             )}
           />
+
+          <Text gridColumn="1 / -1" fontSize="sm" fontWeight="semibold">
+            {text.form.cargoSectionTitle}
+          </Text>
 
           <Controller
             name="valorCarga"

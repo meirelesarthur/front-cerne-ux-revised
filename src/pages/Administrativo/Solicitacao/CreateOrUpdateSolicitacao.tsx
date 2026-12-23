@@ -871,13 +871,8 @@ export default function CreateOrUpdateSolicitacao() {
                 value={
                   isEditing ? (requestPurchaseData?.code ?? '—') : (nextCodeQuery.data?.code ?? '—')
                 }
-                helperText={
-                  isEditing
-                    ? undefined
-                    : nextCodeQuery.isError
-                      ? text.form.hints.codePreviewUnavailable
-                      : text.form.hints.codePreview
-                }
+                tooltip={isEditing || nextCodeQuery.isError ? undefined : text.form.hints.codePreview}
+                helperText={!isEditing && nextCodeQuery.isError ? text.form.hints.codePreviewUnavailable : undefined}
                 loading={
                   isEditing
                     ? isLoading

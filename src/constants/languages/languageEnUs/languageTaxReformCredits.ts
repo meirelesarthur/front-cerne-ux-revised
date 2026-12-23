@@ -29,7 +29,7 @@ export const languageTaxReformCredits: ModuleTaxReformCredits = {
   },
   classHint: 'Code of the referenced tax class, such as 410014.',
   notUsedOnce:
-    'Not yet used by Cerne: no field in this table enters the calculation. The table is a record only, as in the ERP received.',
+    'Not yet used by Cerne: no field in this table enters the calculation.',
   detail: {
     title: 'Complementary law and settings',
     forCredit: 'Credit {code}',

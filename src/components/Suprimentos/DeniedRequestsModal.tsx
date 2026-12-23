@@ -3,8 +3,8 @@
 // Modal "Sua(s) solicitação(ões) foram negada(s):" (execução 081, T-081-FE-01;
 // contrato LEGADO 10, `denied_request_modal.blade.php:6,14,19`).
 //
-// Uma linha por notificação: `{message}: Clique aqui para ver`, com link para a
-// visualização da solicitação, e botão "Fechar". As notificações são marcadas
+// Uma linha por notificação: a própria mensagem é o link para a visualização da
+// solicitação (22/12/2026: sem repetir "Clique aqui para ver" em cada linha), e botão "Fechar". As notificações são marcadas
 // como lidas ao abrir (`useDeniedRequestsModal`).
 //
 // O componente é montado nas telas pela FE-11 (Solicitação, Meus Processos e
@@ -12,7 +12,7 @@
 // `enabled` permite montar sem disparar a consulta (ex.: usuário sem acesso).
 // -----------------------------------------------------------------------------
 
-import { Flex, Link as ChakraLink, Text, VStack } from '@chakra-ui/react';
+import { Flex, Link as ChakraLink, VStack } from '@chakra-ui/react';
 import { Link as RouterLink } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
@@ -52,14 +52,11 @@ export function DeniedRequestsModal({ enabled = true }: DeniedRequestsModalProps
         </Flex>
       }
     >
-      <VStack align="stretch" gap={3}>
+      <VStack align="stretch" gap={2} maxH="50vh" overflowY="auto">
         {items.map((item) => (
-          <Text key={item.id} fontSize="sm">
-            {item.message}:{' '}
-            <ChakraLink asChild color="brandColorText" textDecoration="underline" onClick={close}>
-              <RouterLink to={buildRequestViewPath(item.request_uuid)}>{modalText.link}</RouterLink>
-            </ChakraLink>
-          </Text>
+          <ChakraLink key={item.id} asChild fontSize="sm" color="brandColorText" title={modalText.link} onClick={close}>
+            <RouterLink to={buildRequestViewPath(item.request_uuid)}>{item.message}</RouterLink>
+          </ChakraLink>
         ))}
       </VStack>
     </CustomDialog>

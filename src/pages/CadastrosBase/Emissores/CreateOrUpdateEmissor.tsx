@@ -868,16 +868,7 @@ export default function CreateOrUpdateEmissor() {
         )}
 
         {/* ---- Seção: Fazendas Vinculadas ------------------------------------ */}
-        <Text
-          fontSize="sm"
-          fontWeight="bold"
-          color="brandColorText"
-          textTransform="uppercase"
-          mt={8}
-        >
-          {text.form.sections.farms}
-        </Text>
-        <Box mt={3}>
+        <Box mt={8}>
           <CheckboxListField
             label={text.form.sections.farms}
             items={farmItems}

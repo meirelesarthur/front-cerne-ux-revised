@@ -405,7 +405,17 @@ export default function ReceivedDocumentsList() {
         </Flex>
       )}
 
-      <Flex gap={3} wrap="wrap" align="center" mb={3}>
+      {/* 22/12/2026: busca, visão, tipo, emissor e "Salvar filtro" numa barra só (antes eram duas linhas). */}
+      <ListToolbar
+        search={search}
+        onSearch={(value) => {
+          setSearch(value);
+          setActiveSaved(null);
+          resetSelection();
+        }}
+        searchPlaceholder={L.searchPlaceholder}
+        quickFilters={
+          <>
         <ViewSelect
           options={viewOptions}
           value={activeSaved ? `${SAVED_PREFIX}${activeSaved}` : view}
@@ -443,23 +453,15 @@ export default function ReceivedDocumentsList() {
             }}
           />
         </Box>
-        <Flex gap={2} ml={{ base: 0, md: 'auto' }} wrap="wrap">
-          {activeSaved ? (
+          </>
+        }
+        actions={
+          activeSaved ? (
             <Button title={L.deleteFilter} variant="ghost_danger" size="sm" type="button" onClick={() => void removeSaved()} />
           ) : (
             <Button title={L.saveFilter} variant="ghost" size="sm" type="button" onClick={() => setSaveOpen(true)} />
-          )}
-        </Flex>
-      </Flex>
-
-      <ListToolbar
-        search={search}
-        onSearch={(value) => {
-          setSearch(value);
-          setActiveSaved(null);
-          resetSelection();
-        }}
-        searchPlaceholder={L.searchPlaceholder}
+          )
+        }
       />
 
       {selected.length > 0 && (

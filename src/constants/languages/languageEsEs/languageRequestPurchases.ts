@@ -483,7 +483,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         },
         purchaseOrder: {
           listTitle: 'Órdenes de compra',
-          listSubtitle: 'Pedidos en la etapa Orden de compra, un proveedor cada uno: de la cotización o sueltos.',
+          listSubtitle: 'Un proveedor por orden.',
           viewsAriaLabel: 'Vistas de las órdenes de compra',
           views: { abertas: 'Abiertas', aprovacao: 'En aprobación', recebidas: 'Recibidas', todas: 'Todas' },
           originAriaLabel: 'Origen de las órdenes de compra',
@@ -549,7 +549,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           bonusHint: 'La bonificación no genera financiero: el valor es solo informativo y queda fuera del total y de las cuotas.',
           addBonus: 'Agregar bonificación',
           financialTotal: 'Total financiero',
-          bonusTotal: 'Bonificación (informativo)',
+          bonusTotal: 'Bonificación',
           balanceColumn: 'Saldo',
           withBalance: 'Con saldo ({count})',
           noBalance: 'Sin saldo',
@@ -837,7 +837,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           required: 'Elija la operación.',
           lockedOnEdit:
             'La operación define el tipo del pedido y no cambia después de guardado; en la cotización se puede cambiar mientras esté abierta.',
-          chooseFirst: 'Elija la operación en Datos Generales para agregar ítems.',
+          chooseFirst: 'Elija la operación para agregar ítems.',
         },
         // Decisión del dueño (02/12/2026): Solicitud, Cotización y Orden son etapas del mismo pedido.
         stage: {
@@ -1346,7 +1346,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
     // Pantalla única "Órdenes de compra": las listas de Suministros pasan a ser vistas (pestañas).
     hub: {
       pageTitle: 'Solicitudes de compra',
-      pageSubtitle: 'Todas las solicitudes de compra, del pedido a la recepción. Elija la vista.',
+      pageSubtitle: 'Del pedido a la recepción.',
       viewsAriaLabel: 'Vista de las solicitudes de compra',
       views: {
         todas: 'Todas',

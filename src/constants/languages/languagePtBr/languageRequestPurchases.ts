@@ -483,7 +483,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         },
         purchaseOrder: {
           listTitle: 'Ordens de compra',
-          listSubtitle: 'Pedidos na etapa Ordem de compra, um fornecedor cada: da cotação ou avulsos.',
+          listSubtitle: 'Um fornecedor por ordem.',
           viewsAriaLabel: 'Visões das ordens de compra',
           views: { abertas: 'Abertas', aprovacao: 'Em aprovação', recebidas: 'Recebidas', todas: 'Todas' },
           originAriaLabel: 'Origem das ordens de compra',
@@ -549,7 +549,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           bonusHint: 'Bonificação não gera financeiro: o valor é só informativo e fica fora do total e das parcelas.',
           addBonus: 'Adicionar bonificação',
           financialTotal: 'Total financeiro',
-          bonusTotal: 'Bonificação (informativo)',
+          bonusTotal: 'Bonificação',
           balanceColumn: 'Saldo',
           withBalance: 'Com saldo ({count})',
           noBalance: 'Sem saldo',
@@ -836,7 +836,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           required: 'Escolha a operação.',
           lockedOnEdit:
             'A operação define o tipo do pedido e não muda depois de salvo; na cotação, ela pode ser trocada enquanto estiver aberta.',
-          chooseFirst: 'Escolha a operação em Dados Gerais para adicionar itens.',
+          chooseFirst: 'Escolha a operação para adicionar itens.',
         },
         // Decisão do dono (02/12/2026): Solicitação, Cotação e Ordem são etapas do mesmo pedido.
         stage: {
@@ -1345,7 +1345,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
     // Tela única "Ordens de compra": as listas de Suprimentos viram visões (abas).
     hub: {
       pageTitle: 'Solicitações de compra',
-      pageSubtitle: 'Todas as solicitações de compra, do pedido ao recebimento. Escolha a visão.',
+      pageSubtitle: 'Do pedido ao recebimento.',
       viewsAriaLabel: 'Visão das solicitações de compra',
       views: {
         todas: 'Todas',

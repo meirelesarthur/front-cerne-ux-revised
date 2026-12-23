@@ -11,7 +11,6 @@
 
 import { useMemo } from 'react';
 
-import { Text } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 
 import { TaxReformListPanel } from '../shared/TaxReformListPanel';
@@ -26,7 +25,7 @@ export default function TaxReformRules() {
   const config = useMemo(() => buildRulesConfig(t), [t]);
 
   return (
-    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle}>
+    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle} hint={t.note}>
       <TaxReformListPanel
         config={config}
         extraFilters={[
@@ -44,9 +43,6 @@ export default function TaxReformRules() {
         ]}
         testId="tax-reform-rules"
       />
-      <Text fontSize="sm" color="fg.muted">
-        {t.note}
-      </Text>
     </TaxReformScreenFrame>
   );
 }

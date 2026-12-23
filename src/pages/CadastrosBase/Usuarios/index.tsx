@@ -417,9 +417,15 @@ export default function UsuariosList() {
       columnHelper.accessor('name', {
         header: text.list.table.name,
         cell: ({ row }) => (
-          <Text fontWeight="medium" lineClamp="1">
-            {row.original.name}
-          </Text>
+          <Flex align="center" gap={2} minW={0}>
+            <Avatar.Root size="xs" flexShrink={0}>
+              <Avatar.Fallback name={row.original.name} />
+              {row.original.photo_url && <Avatar.Image src={row.original.photo_url} />}
+            </Avatar.Root>
+            <Text fontWeight="medium" lineClamp="1">
+              {row.original.name}
+            </Text>
+          </Flex>
         ),
       }),
       columnHelper.accessor('email', {
@@ -500,17 +506,6 @@ export default function UsuariosList() {
           );
         },
         meta: styleColumTable.date,
-      }),
-      columnHelper.display({
-        id: 'photo',
-        header: text.list.table.photo,
-        cell: ({ row }) => (
-          <Avatar.Root size="sm">
-            <Avatar.Fallback name={row.original.name} />
-            {row.original.photo_url && <Avatar.Image src={row.original.photo_url} />}
-          </Avatar.Root>
-        ),
-        meta: styleColumTable.sm,
       }),
       columnHelper.display({
         id: 'acoes',

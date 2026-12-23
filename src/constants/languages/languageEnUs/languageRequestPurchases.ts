@@ -483,7 +483,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
         },
         purchaseOrder: {
           listTitle: 'Purchase orders',
-          listSubtitle: 'Requests in the Purchase order stage, one supplier each: from a quotation or standalone.',
+          listSubtitle: 'One supplier per order.',
           viewsAriaLabel: 'Purchase order views',
           views: { abertas: 'Open', aprovacao: 'In approval', recebidas: 'Received', todas: 'All' },
           originAriaLabel: 'Purchase order origin',
@@ -549,7 +549,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           bonusHint: 'Bonus does not generate payables: the value is informative only and stays out of the total and the installments.',
           addBonus: 'Add bonus',
           financialTotal: 'Financial total',
-          bonusTotal: 'Bonus (informative)',
+          bonusTotal: 'Bonus',
           balanceColumn: 'Balance',
           withBalance: 'With balance ({count})',
           noBalance: 'No balance',
@@ -837,7 +837,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           required: 'Choose the operation.',
           lockedOnEdit:
             'The operation defines the request type and does not change after saving; in the quotation it can be changed while it is open.',
-          chooseFirst: 'Choose the operation in General Data to add items.',
+          chooseFirst: 'Choose the operation to add items.',
         },
         // Owner's decision (12/02/2026): Request, Quotation and Purchase order are stages of the same request.
         stage: {
@@ -1343,7 +1343,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
     // Single "Purchase orders" screen: the Supplies lists become views (tabs).
     hub: {
       pageTitle: 'Purchase requests',
-      pageSubtitle: 'Every purchase request, from the request to receipt. Pick a view.',
+      pageSubtitle: 'From the request to receipt.',
       viewsAriaLabel: 'Purchase request view',
       views: {
         todas: 'All',

@@ -28,7 +28,7 @@ export const languageTaxReformCredits = {
   },
   classHint: 'Código da classe tributária referenciada, como 410014.',
   notUsedOnce:
-    'Ainda não usado pelo Cerne: nenhum campo desta tabela entra no cálculo. A tabela é só registro, como no ERP recebido.',
+    'Ainda não usado pelo Cerne: nenhum campo desta tabela entra no cálculo.',
   detail: {
     title: 'Lei complementar e configurações',
     forCredit: 'Crédito {code}',
