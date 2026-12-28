@@ -624,6 +624,12 @@ export const catalogModules: NavModule[] = [
                   path: '/cadastros-base/servicos',
                   icon: 'clipboard-list' as IconName,
                 },
+                {
+                  id: 'cad-agr-tpoco',
+                  label: 'Tipos de Ocorrência',
+                  path: '/cadastros-base/tipos-de-ocorrencia',
+                  icon: 'alert' as IconName,
+                },
               ]
             : [
                 {

@@ -68,6 +68,7 @@ export const navDescriptions: Record<string, string> = {
   'cad-agr-ope': 'Grupos de serviço da lavoura, como pulverização.',
   'cad-agr-tpserv': 'O que o Apontamento pede de cada tipo de serviço e se a compra gera execução.',
   'cad-agr-serv': 'Serviços com valor por hectare e tipo de custo, cada um de um tipo de serviço.',
+  'cad-agr-tpoco': 'O que pode acontecer na execução: se interrompe, pede itens ou permite comprar.',
   'cad-agr-ati': 'Serviços de cada operação usados no apontamento.',
   'cad-agr-cul': 'Culturas e variedades plantadas.',
   'cad-agr-cic': 'Ciclos de produção de cada cultura.',

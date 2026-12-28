@@ -66,7 +66,8 @@ export function availableAppropriationActions(
 ): AppropriationAction[] {
   if (!status) return [];
   if (status === 'E') return perms.canValidate ? ['reject', 'requestCorrection', 'validate'] : [];
-  if (status === 'C') return [];
+  // Interrompido (28/12/2026): o escritório age na ocorrência (`appropriationOccurrence.ts`), não no apontamento.
+  if (status === 'C' || status === 'I') return [];
   const actions: AppropriationAction[] = [];
   if (perms.canDelete) actions.push('delete');
   if (perms.canEdit && APPROPRIATION_STATUS_META[status].nextStatusOnRevert) actions.push('revertStatus');

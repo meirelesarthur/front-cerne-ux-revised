@@ -266,6 +266,11 @@ export function mapAppropriationDetailToFormValues(
         longitude: image.longitude,
         existingUrl: image.url,
       })),
+      occurrence_type_uuid: occurrence.type ? { label: occurrence.type.name, value: occurrence.type.uuid } : null,
+      missing_items: (occurrence.items ?? []).map((item) => ({
+        product_uuid: { label: item.product.description, value: item.product.uuid },
+        quantity: item.quantity,
+      })),
     })),
   };
 }

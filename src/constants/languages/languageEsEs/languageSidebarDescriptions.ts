@@ -67,6 +67,7 @@ export const navDescriptions: Record<string, string> = {
   'cad-agr-ope': 'Grupos de servicio del cultivo, como fumigación.',
   'cad-agr-tpserv': 'Lo que el Apunte pide de cada tipo de servicio y si la compra genera ejecución.',
   'cad-agr-serv': 'Servicios con valor por hectárea y tipo de costo, cada uno de un tipo de servicio.',
+  'cad-agr-tpoco': 'Lo que puede ocurrir en la ejecución: si interrumpe, pide ítems o permite comprar.',
   'cad-agr-ati': 'Servicios de cada operación usados en registros.',
   'cad-agr-cul': 'Cultivos y variedades sembrados.',
   'cad-agr-cic': 'Ciclos de producción de cada cultivo.',

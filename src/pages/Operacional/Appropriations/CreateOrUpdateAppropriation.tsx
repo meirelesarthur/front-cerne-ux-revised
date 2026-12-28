@@ -120,6 +120,7 @@ import { AppropriationLaborTab } from './tabs/AppropriationLaborTab';
 import { AppropriationOccurrencesTab } from './tabs/AppropriationOccurrencesTab';
 import { AppropriationProductionTab } from './tabs/AppropriationProductionTab';
 import { AppropriationStockTab } from './tabs/AppropriationStockTab';
+import { visibleAppropriationTabs } from './appropriationServiceTypeLayout';
 import { useAppropriationLayout } from './useAppropriationLayout';
 import { useAppropriationForm } from './useAppropriations';
 
@@ -143,6 +144,10 @@ const TAB_FIELDS: Record<AppropriationTabKey, (keyof AppropriationFormType)[]> =
   '4': ['occurrences'],
   '5': ['production_items'],
 };
+
+/** Aba de lançamento → valor da aba do formulário. */
+const ENTRY_TAB_VALUE = { labor: '1', equipment: '2', stock: '3', occurrences: '4', production: '5' } as const;
+type EntryTabKey = keyof typeof ENTRY_TAB_VALUE;
 
 const FIELD_TAB_MAP: Partial<Record<keyof AppropriationFormType, AppropriationTabKey>> =
   Object.fromEntries(
@@ -540,6 +545,14 @@ export default function CreateOrUpdateAppropriation() {
               image: image.file ?? image.existingUrl ?? '',
             }))
             .filter((image) => image.image !== ''),
+          ...(occurrence.occurrence_type_uuid && {
+            occurrence_type_uuid: occurrence.occurrence_type_uuid.value,
+            items: (occurrence.missing_items ?? []).flatMap((item) =>
+              item.product_uuid && item.quantity
+                ? [{ product_uuid: item.product_uuid.value, quantity: Number(item.quantity) }]
+                : []
+            ),
+          }),
         })),
     };
 
@@ -592,17 +605,25 @@ export default function CreateOrUpdateAppropriation() {
   const responsibleLabel = isEditing ? (existingEmployeeName ?? '—') : (authUser?.username ?? '—');
 
   // PROTÓTIPO (07/12/2026; não portar): o formulário segue o Tipo de serviço escolhido — campos obrigatórios
-  // marcados, Área utilizada só quando o tipo pede, aba Produção só com "Gera produção" e "*" nas abas com
+  // marcados, Área utilizada só quando o tipo pede, abas conforme o tipo e "*" nas abas com
   // lançamento obrigatório. Sem o protótipo, `layout` é o de sempre (tudo à vista).
   const { layout, asksText } = useAppropriationLayout(
     (watch('service_type_uuid') as { value?: string } | null)?.value
   );
   const tabMark = (label: string, required: boolean) => (required ? `${label} *` : label);
-  const showProductionTab = layout.tabs.production.show || (watch('production_items')?.length ?? 0) > 0;
+  // 28/12/2026: as abas seguem o tipo (não usa, opcional, obrigatória); a que já tem lançamento nunca some.
+  const visibleTabs = visibleAppropriationTabs(layout, {
+    labor: watch('labor_items')?.length ?? 0,
+    equipment: watch('equipment_items')?.length ?? 0,
+    stock: watch('stock_items')?.length ?? 0,
+    occurrences: watch('occurrences')?.length ?? 0,
+    production: watch('production_items')?.length ?? 0,
+  }).filter((key): key is EntryTabKey => key in ENTRY_TAB_VALUE);
+  const tabStillVisible = tabValue === '0' || visibleTabs.some((key) => ENTRY_TAB_VALUE[key] === tabValue);
   useEffect(() => {
-    // Trocou para um tipo sem produção com a aba Produção aberta: volta para Identificação.
-    if (!showProductionTab && tabValue === '5') setTabValue('0');
-  }, [showProductionTab, tabValue]);
+    // Trocou para um tipo que não usa a aba aberta: volta para Identificação.
+    if (!tabStillVisible) setTabValue('0');
+  }, [tabStillVisible]);
 
   const statusLegend = getAppropriationStatusLegend(languageGB);
   const currentStatusLabel = detailStatus
@@ -719,18 +740,12 @@ export default function CreateOrUpdateAppropriation() {
           <Tabs.List position="sticky" top="0" zIndex={1} bg="formBG">
             {/* @ts-ignore */}
             <Tabs.Trigger value="0">{formText.tabs.header}</Tabs.Trigger>
-            {/* @ts-ignore */}
-            <Tabs.Trigger value="1">{tabMark(formText.tabs.labor, layout.tabs.labor.required)}</Tabs.Trigger>
-            {/* @ts-ignore */}
-            <Tabs.Trigger value="2">{tabMark(formText.tabs.equipment, layout.tabs.equipment.required)}</Tabs.Trigger>
-            {/* @ts-ignore */}
-            <Tabs.Trigger value="3">{tabMark(formText.tabs.stock, layout.tabs.stock.required)}</Tabs.Trigger>
-            {/* @ts-ignore */}
-            <Tabs.Trigger value="4">{tabMark(formText.tabs.occurrences, layout.tabs.occurrences.required)}</Tabs.Trigger>
-            {showProductionTab && (
+            {visibleTabs.map((key) => (
               // @ts-ignore
-              <Tabs.Trigger value="5">{formText.tabs.production}</Tabs.Trigger>
-            )}
+              <Tabs.Trigger key={key} value={ENTRY_TAB_VALUE[key]}>
+                {tabMark(formText.tabs[key], layout.tabs[key].required)}
+              </Tabs.Trigger>
+            ))}
           </Tabs.List>
 
           {/* ---- ABA 1: Identificação (TASK-FE-2707) ---- */}

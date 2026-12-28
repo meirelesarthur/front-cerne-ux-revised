@@ -25,6 +25,7 @@ describe('isAppropriationEditable', () => {
     expect(isAppropriationEditable('E')).toBe(false);
     expect(isAppropriationEditable('C')).toBe(false);
     expect(isAppropriationEditable('R')).toBe(false);
+    expect(isAppropriationEditable('I')).toBe(false);
   });
 
   it('bloqueia status ausente', () => {

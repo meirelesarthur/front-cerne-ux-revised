@@ -627,6 +627,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           unavailableCount: '{n} sin stock',
           unavailableFootnote: '"Sin stock": el proveedor informó que no tiene el ítem. Distinto de "—", que es un ítem no cotizado.',
         },
+        fromAppropriation: { notice: 'Origen: apunte {code}.', view: 'Ver apunte' },
         duplicate: {
           button: 'Duplicar',
           dialogTitle: 'Duplicar orden de compra',

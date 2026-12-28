@@ -39,6 +39,7 @@ import {
   SERVICE_TYPES_ROUTE,
   SERVICES_ROUTE,
 } from '@/pages/CadastrosBase/TiposServico/serviceTypeRoutes';
+import { OCCURRENCE_TYPES_ROUTE } from '@/pages/CadastrosBase/TiposOcorrencia/occurrenceTypeRoutes';
 import { ENTRY_RETURN_ROUTE, SALE_RETURN_ROUTE } from '@/pages/Fiscal/prototype/returnRules';
 import { SERVICE_ORDERS_ENABLED } from '@/config/v2/serviceOrdersFeature';
 import {
@@ -2581,6 +2582,10 @@ const CreateOrUpdateOperacao = lazy(
 const TiposServicoList = lazy(() => import('@/pages/CadastrosBase/TiposServico'));
 const CreateOrUpdateTipoServico = lazy(
   () => import('@/pages/CadastrosBase/TiposServico/CreateOrUpdateTipoServico')
+);
+const TiposOcorrenciaList = lazy(() => import('@/pages/CadastrosBase/TiposOcorrencia'));
+const CreateOrUpdateTipoOcorrencia = lazy(
+  () => import('@/pages/CadastrosBase/TiposOcorrencia/CreateOrUpdateTipoOcorrencia')
 );
 const ServicosAgricolasList = lazy(() => import('@/pages/CadastrosBase/ServicosAgricolas'));
 const CreateOrUpdateServicoAgricola = lazy(
@@ -5898,6 +5903,35 @@ export function AppRoutes() {
             element={
               <RequirePermission permission="service-types_view">
                 {lazyRoute(CreateOrUpdateTipoServico)}
+              </RequirePermission>
+            }
+          />
+        )}
+        {/* Protótipo (28/12/2026; não portar): Tipos de ocorrência do Apontamento. */}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={OCCURRENCE_TYPES_ROUTE}
+            element={
+              <RequirePermission permission="occurrence-types_view">{lazyRoute(TiposOcorrenciaList)}</RequirePermission>
+            }
+          />
+        )}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={`${OCCURRENCE_TYPES_ROUTE}/novo`}
+            element={
+              <RequirePermission permission="occurrence-types_view">
+                {lazyRoute(CreateOrUpdateTipoOcorrencia)}
+              </RequirePermission>
+            }
+          />
+        )}
+        {PURCHASE_ORDER_PROTOTYPE && (
+          <Route
+            path={`${OCCURRENCE_TYPES_ROUTE}/:uuid`}
+            element={
+              <RequirePermission permission="occurrence-types_view">
+                {lazyRoute(CreateOrUpdateTipoOcorrencia)}
               </RequirePermission>
             }
           />

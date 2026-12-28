@@ -18,6 +18,11 @@
 /** Limites da API oficial (`ServiceTypeRequest`): Nome 30, Descrição 50. */
 export const SERVICE_TYPE_LIMITS = { name: 30, description: 50 } as const;
 
+/** Como o Tipo de serviço usa uma aba do Apontamento. */
+export type TabUse = 'none' | 'optional' | 'required';
+
+export const TAB_USES: readonly TabUse[] = ['none', 'optional', 'required'];
+
 export interface ServiceTypeParams {
   /** Safra obrigatória. */
   requires_harvest: boolean;
@@ -27,14 +32,16 @@ export interface ServiceTypeParams {
   requires_batch: boolean;
   /** Área utilizada obrigatória; senão o campo some. */
   requires_used_area: boolean;
-  /** Lançamentos obrigatórios: ao menos um item em cada grupo marcado. */
-  required_labor: boolean;
-  required_machines: boolean;
-  required_inputs: boolean;
-  /** Mostra o grupo Produção no Apontamento. */
-  generates_production: boolean;
-  /** Ocorrência com diagnóstico (ou ação corretiva) obrigatória. */
-  requires_occurrence: boolean;
+  /**
+   * Abas do Apontamento (decisão do dono de 28/12/2026): cada uma "não usa", "opcional" ou "obrigatória" (ao menos
+   * um lançamento). Substitui `required_labor`, `required_machines`, `required_inputs`, `requires_occurrence` e
+   * `generates_production`, que só diziam se a aba era obrigatória.
+   */
+  tab_labor: TabUse;
+  tab_machines: TabUse;
+  tab_inputs: TabUse;
+  tab_occurrences: TabUse;
+  tab_production: TabUse;
   /** Assinatura do responsável no app. */
   requires_signature: boolean;
   /** Avisa alguém ao concluir. */
@@ -59,11 +66,11 @@ export const DEFAULT_SERVICE_TYPE_PARAMS: ServiceTypeParams = {
   requires_cultivation: false,
   requires_batch: false,
   requires_used_area: false,
-  required_labor: false,
-  required_machines: false,
-  required_inputs: false,
-  generates_production: false,
-  requires_occurrence: false,
+  tab_labor: 'optional',
+  tab_machines: 'optional',
+  tab_inputs: 'optional',
+  tab_occurrences: 'optional',
+  tab_production: 'none',
   requires_signature: false,
   notify_on_finish: false,
   min_photos: 0,
@@ -116,11 +123,11 @@ export function appointmentPreview(p: ServiceTypeParams): AppointmentPreviewItem
   if (p.requires_cultivation) items.push({ key: 'cultivation' });
   if (p.requires_batch) items.push({ key: 'batch' });
   if (p.requires_used_area) items.push({ key: 'usedArea' });
-  if (p.required_labor) items.push({ key: 'labor' });
-  if (p.required_machines) items.push({ key: 'machines' });
-  if (p.required_inputs) items.push({ key: 'inputs' });
-  if (p.generates_production) items.push({ key: 'production' });
-  if (p.requires_occurrence) items.push({ key: 'occurrence' });
+  if (p.tab_labor === 'required') items.push({ key: 'labor' });
+  if (p.tab_machines === 'required') items.push({ key: 'machines' });
+  if (p.tab_inputs === 'required') items.push({ key: 'inputs' });
+  if (p.tab_production === 'required') items.push({ key: 'production' });
+  if (p.tab_occurrences === 'required') items.push({ key: 'occurrence' });
   if (p.requires_signature) items.push({ key: 'signature' });
   if (p.min_photos > 0) items.push({ key: 'photos', count: p.min_photos });
   if (p.text_min > 0 || p.text_max > 0) items.push({ key: 'text', min: p.text_min, max: p.text_max });

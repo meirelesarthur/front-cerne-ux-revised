@@ -133,6 +133,7 @@ import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { Select } from '@/components/Form/Select';
 import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { BlockNotice } from '@/components/ui/BlockNotice';
 import { StepBackDialog } from '@/components/Suprimentos/StepBackDialog';
 import {
   canReceive as canReceiveRule,
@@ -209,6 +210,13 @@ import { PrototypeItemsTable } from './prototype/PrototypeItemsTable';
 import { PrototypeApprovalsTable } from './prototype/PrototypeApprovalsTable';
 import { DuplicateOrderDialog } from './prototype/DuplicateOrderDialog';
 import { PrototypeOrderActions } from './prototype/PrototypeOrderActions';
+import {
+  type AppropriationRequestState,
+  isAppropriationRequestState,
+} from '@/pages/Operacional/Appropriations/appropriationOccurrence';
+
+import { linkOccurrencePurchaseRequest } from '@/services/v2/Appropriations/appropriation-service';
+
 import { StageNotice } from './prototype/StageNotice';
 import {
   legacyTypeOfOperationKind,
@@ -452,6 +460,17 @@ export default function CreateOrUpdateSolicitacao() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
 
+  // PROTÓTIPO (28/12/2026): aberta a partir da ocorrência de um apontamento — vem com os itens em falta e a
+  // justificativa; ao salvar, a solicitação fica ligada à ocorrência. A Operação é escolha de quem pede.
+  const [fromAppropriation, setFromAppropriation] = useState<AppropriationRequestState['fromAppropriation'] | null>(null);
+  useEffect(() => {
+    if (!PURCHASE_ORDER_PROTOTYPE || isEditing || !isAppropriationRequestState(location.state)) return;
+    reset({ ...getValues(), ...location.state.values });
+    setFromAppropriation(location.state.fromAppropriation);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
   const requestPurchaseQuery = useCustomFormQueryByGuid<RequestPurchaseData>({
     registrationId: isEditing ? requestPurchaseId : undefined,
     queryKey: queryKey.requestPurchases.requestPurchase,
@@ -465,6 +484,7 @@ export default function CreateOrUpdateSolicitacao() {
   // PROTÓTIPO (02/12/2026, objeto único): a etapa atual e a Operação gravada.
   const prototypeData = requestPurchaseData as PrototypePurchaseOrder | undefined;
   const currentStage = prototypeData?.stage ?? 'solicitacao';
+  const origin = prototypeData?.origin_appropriation ?? fromAppropriation;
   const movedOn = PURCHASE_ORDER_PROTOTYPE && isEditing && !!prototypeData && currentStage !== 'solicitacao';
   useEffect(() => {
     if (PURCHASE_ORDER_PROTOTYPE && isEditing) setOperationUuid(prototypeData?.operation?.uuid ?? null);
@@ -496,6 +516,10 @@ export default function CreateOrUpdateSolicitacao() {
     if (PURCHASE_ORDER_PROTOTYPE && createdUuid && operationUuid) {
       await setPrototypeRequestOperation(createdUuid, operationUuid);
     }
+    if (createdUuid && fromAppropriation) {
+      const code = (created as { data?: { code?: string } })?.data?.code ?? '';
+      await linkOccurrencePurchaseRequest(fromAppropriation.uuid, fromAppropriation.occurrenceUuid, { uuid: createdUuid, code });
+    }
     return created;
   }
 
@@ -504,6 +528,7 @@ export default function CreateOrUpdateSolicitacao() {
     entityName: text.singularLabel,
     queryKey: queryKey.requestPurchases.requestPurchasesList,
     queryKey2: queryKey.requestPurchases.requestPurchase,
+    queryKey3: queryKey.appropriations.appropriation,
     typesRequest: isEditing ? 'update' : 'create',
     // UT-000743 (P-FE-02) — no criar, o toast informa o código DEFINITIVO do
     // 201 (o previsto pode divergir sob concorrência). Editar mantém o padrão.
@@ -839,6 +864,17 @@ export default function CreateOrUpdateSolicitacao() {
           fica para leitura, com o link para a etapa atual (mesmo uuid). */}
       {movedOn && prototypeData && (
         <StageNotice stage={currentStage} uuid={prototypeData.uuid} />
+      )}
+      {/* PROTÓTIPO (28/12/2026): de qual apontamento a solicitação nasceu. */}
+      {origin && (
+        <Box mb={4}>
+          <BlockNotice
+            mt={0}
+            tone="ok"
+            reason={text.form.prototype.fromAppropriation.notice.replace('{code}', origin.code)}
+            action={{ label: text.form.prototype.fromAppropriation.view, to: `/operacional/apontamentos/${origin.uuid}/visualizar`, newTab: !isEditing }}
+          />
+        </Box>
       )}
       {/* PROTÓTIPO (só com dados de demonstração): etapas do processo,
           fornecedor e comprador no topo da ordem já salva. */}

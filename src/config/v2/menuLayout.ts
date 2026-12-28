@@ -170,7 +170,7 @@ export const menuLayout: MenuLayoutModule[] = [
         label: 'Cadastros',
         icon: 'layers',
         // `cad-agr-ope` e `cad-agr-ati` só existem sem o protótipo da ordem de compra.
-        items: ['cad-agr-tpserv', 'cad-agr-serv', 'cad-agr-ope', 'cad-agr-ati', 'cad-agr-cul', 'cad-agr-cic'],
+        items: ['cad-agr-tpserv', 'cad-agr-serv', 'cad-agr-tpoco', 'cad-agr-ope', 'cad-agr-ati', 'cad-agr-cul', 'cad-agr-cic'],
       },
     ],
   },

@@ -27,6 +27,7 @@ import {
   listAppropriations,
   rejectAppropriation,
   requestAppropriationCorrection,
+  resolveAppropriationOccurrence,
   revertAppropriationStatus,
   validateAppropriation,
 } from '@/services/v2/Appropriations/appropriation-service';
@@ -127,6 +128,30 @@ export function useReviewAppropriation({ mode, actionSuccess }: UseReviewAppropr
     typesRequest: 'update',
     entityName: text.singularLabel,
     personalizedMessage: toast,
+    actionSuccess,
+  });
+}
+
+/** PROTÓTIPO (28/12/2026): marca como resolvida a ocorrência que interrompeu o apontamento. */
+export function useResolveOccurrence({ actionSuccess }: { actionSuccess: () => void }) {
+  const { languageGB } = useLanguage();
+  const text = languageGB.appropriations.appropriation;
+
+  return useRequest<AppropriationDetail>({
+    asyncFunction: async ({
+      uuid,
+      occurrenceUuid,
+      resolution,
+    }: {
+      uuid: string;
+      occurrenceUuid: string;
+      resolution: string;
+    }) => resolveAppropriationOccurrence(uuid, occurrenceUuid, resolution),
+    queryKey: queryKey.appropriations.appropriations,
+    queryKey2: queryKey.appropriations.appropriation,
+    typesRequest: 'update',
+    entityName: text.singularLabel,
+    personalizedMessage: text.resolveModal.toast,
     actionSuccess,
   });
 }

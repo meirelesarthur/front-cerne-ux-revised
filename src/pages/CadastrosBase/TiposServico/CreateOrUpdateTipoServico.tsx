@@ -47,6 +47,8 @@ import {
   DEFAULT_SERVICE_TYPE_PARAMS,
   SERVICE_TYPE_LIMITS,
   type ServiceTypeParams,
+  TAB_USES,
+  type TabUse,
   validateServiceTypeParams,
 } from './serviceTypeParams';
 import { SERVICE_TYPES_ROUTE } from './serviceTypeRoutes';
@@ -85,15 +87,12 @@ type ParamToggle =
   | 'requires_cultivation'
   | 'requires_batch'
   | 'requires_used_area'
-  | 'required_labor'
-  | 'required_machines'
-  | 'required_inputs'
-  | 'generates_production'
-  | 'requires_occurrence'
   | 'requires_signature'
   | 'notify_on_finish'
   | 'generates_execution'
   | 'requires_validation';
+
+type ParamTab = 'tab_labor' | 'tab_machines' | 'tab_inputs' | 'tab_occurrences' | 'tab_production';
 
 export default function CreateOrUpdateTipoServico() {
   const { uuid } = useParams<{ uuid: string }>();
@@ -221,6 +220,21 @@ export default function CreateOrUpdateTipoServico() {
   // ---- interruptores ------------------------------------------------------------
   const paramToggle = (field: ParamToggle, label: string, hint: string) => (
     <ToggleRow label={label} checked={values[field]} onChange={(v) => set(field, v)} hint={hint} disabled={!canSave} />
+  );
+
+  // ---- abas do Apontamento (28/12/2026): não usa, opcional ou obrigatória ----------
+  const tabUseOptions: Option<TabUse>[] = TAB_USES.map((use) => ({ value: use, label: form.tabUse[use] }));
+  const tabSelect = (field: ParamTab, label: string) => (
+    <Select
+      label={label}
+      name={field}
+      value={tabUseOptions.find((o) => o.value === values[field]) ?? null}
+      onChange={(opt: Option<TabUse> | null) => opt && set(field, opt.value)}
+      options={tabUseOptions}
+      noClearable
+      isDisabled={!canSave}
+      loading={isLoading}
+    />
   );
 
   // ---- prévia -------------------------------------------------------------------
@@ -366,8 +380,6 @@ export default function CreateOrUpdateTipoServico() {
             {paramToggle('requires_cultivation', form.params.requiresCultivation, form.hints.requiresCultivation)}
             {paramToggle('requires_batch', form.params.requiresBatch, form.hints.requiresBatch)}
             {paramToggle('requires_used_area', form.params.requiresUsedArea, form.hints.requiresUsedArea)}
-            {paramToggle('generates_production', form.params.generatesProduction, form.hints.generatesProduction)}
-            {paramToggle('requires_occurrence', form.params.requiresOccurrence, form.hints.requiresOccurrence)}
             {paramToggle('requires_signature', form.params.requiresSignature, form.hints.requiresSignature)}
             {paramToggle('notify_on_finish', form.params.notifyOnFinish, form.hints.notifyOnFinish)}
           </SimpleGrid>
@@ -375,9 +387,11 @@ export default function CreateOrUpdateTipoServico() {
 
         <FormSection title={form.sections.entries} hint={form.sections.entriesHint}>
           <SimpleGrid columns={columnsForm.threeColumns} gap={3}>
-            {paramToggle('required_labor', form.params.requiredLabor, form.hints.requiredLabor)}
-            {paramToggle('required_machines', form.params.requiredMachines, form.hints.requiredMachines)}
-            {paramToggle('required_inputs', form.params.requiredInputs, form.hints.requiredInputs)}
+            {tabSelect('tab_labor', form.tabs.labor)}
+            {tabSelect('tab_machines', form.tabs.machines)}
+            {tabSelect('tab_inputs', form.tabs.inputs)}
+            {tabSelect('tab_occurrences', form.tabs.occurrences)}
+            {tabSelect('tab_production', form.tabs.production)}
           </SimpleGrid>
         </FormSection>
 

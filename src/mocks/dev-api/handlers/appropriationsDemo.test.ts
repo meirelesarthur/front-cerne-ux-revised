@@ -11,6 +11,12 @@ import {
   visibleAppropriationTabs,
 } from '@/pages/Operacional/Appropriations/appropriationServiceTypeLayout';
 
+import {
+  blockingOccurrence,
+  buildAppropriationRequestState,
+  canRequestPurchase,
+} from '@/pages/Operacional/Appropriations/appropriationOccurrence';
+
 import type { MockRequest, MockResult, MockRoute } from '../index';
 
 type Demo = AppropriationDetail & PrototypeAppropriationExtras;
@@ -75,10 +81,10 @@ describe('nenhuma aba vazia nos apontamentos de demonstração', () => {
     fieldRecord: (ap.field_photos?.length ?? 0) + (ap.signature ? 1 : 0),
   });
 
-  it('são 17 apontamentos, com todas as situações e as duas origens', () => {
+  it('são 18 apontamentos, com todas as situações e as duas origens', () => {
     const rows = all();
-    expect(rows).toHaveLength(17);
-    expect(new Set(rows.map((ap) => ap.status))).toEqual(new Set(['O', 'F', 'A', 'E', 'C', 'R']));
+    expect(rows).toHaveLength(18);
+    expect(new Set(rows.map((ap) => ap.status))).toEqual(new Set(['O', 'F', 'A', 'E', 'C', 'R', 'I']));
     expect(new Set(rows.map((ap) => ap.origin))).toEqual(new Set(['app', 'web']));
   });
 
@@ -140,5 +146,40 @@ describe('rotas da validação', () => {
 
   it('nota fora de 1 a 5 é recusada', () => {
     expect(call('patch', `/appropriations/${uuid(141)}/validate`, { grade: 7 }).status).toBe(422);
+  });
+});
+
+describe('ocorrência que interrompe (28/12/2026)', () => {
+  const path = `/appropriations/${uuid(158)}/occurrences/demo-occ-0158`;
+
+  it('AP-0158 parado por falta de material: a solicitação nasce com os itens e fica ligada uma vez só', () => {
+    const ap = detail(158);
+    const blocking = blockingOccurrence(ap.occurrences);
+    expect(ap.status).toBe('I');
+    expect(blocking?.type?.name).toBe('Falta de material');
+    expect(canRequestPurchase(blocking)).toBe(true);
+
+    const state = buildAppropriationRequestState(ap, blocking!, {
+      productType: { label: 'Produto', value: 'P' },
+      description: '{type}: {service}',
+      justification: '{type} no apontamento {code}',
+    });
+    expect(state.values.items).toHaveLength(1);
+    expect(state.values.items?.[0]).toMatchObject({ quantity: 5400, product_uuid: { label: 'Cloreto de potássio (KCl 60%)' } });
+    expect(state.values.justification).toBe('Falta de material no apontamento AP-0158');
+
+    const linked = call('patch', `${path}/purchase-request`, { uuid: 'req-1', code: '0099' }).body as Demo;
+    expect(linked.status).toBe('I');
+    expect(canRequestPurchase(blockingOccurrence(linked.occurrences))).toBe(false);
+    expect(call('patch', `${path}/purchase-request`, { uuid: 'req-2', code: '0100' }).status).toBe(422);
+  });
+
+  it('resolver exige dizer como e deixa o apontamento esperando o campo retomar', () => {
+    expect(call('patch', `${path}/resolve`, { resolution: ' ' }).status).toBe(422);
+    const resolved = call('patch', `${path}/resolve`, { resolution: 'Material recebido' }).body as Demo;
+    expect(resolved.status).toBe('I');
+    expect(blockingOccurrence(resolved.occurrences)).toBeNull();
+    expect(resolved.movements.at(-1)?.observation).toBe('Ocorrência resolvida: Material recebido');
+    expect(call('patch', `${path}/resolve`, { resolution: 'De novo' }).status).toBe(422);
   });
 });

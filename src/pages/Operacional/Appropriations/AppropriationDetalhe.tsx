@@ -45,10 +45,14 @@ import { isValidGuid } from '@/utils/guid';
 import { columnsForm } from '@/constants/coluns-form';
 import { queryKey } from '@/constants/query-key';
 
+import { requestPurchaseType } from '@/constants/RequestPurchases/request-purchase-type';
+import { requestPurchaseTypeOptions } from '@/constants/RequestPurchases/options/request-purchase-type-options';
+
 import { deleteAppropriation } from '@/services/v2/Appropriations/appropriation-service';
 
 import type { AppropriationDetail } from '@/@types/v2/Appropriations';
 
+import { blockingOccurrence, buildAppropriationRequestState, canRequestPurchase } from './appropriationOccurrence';
 import { APPROPRIATION_STATUS_META, getAppropriationStatusLegend } from './appropriationStatus';
 import {
   type AppropriationTabKey,
@@ -73,6 +77,7 @@ import {
   StockView,
 } from './AppropriationViewSections';
 import { ReviewAppropriationExecutionModal, type ReviewItemOption } from './ReviewAppropriationExecutionModal';
+import { ResolveOccurrenceModal } from './ResolveOccurrenceModal';
 import { RevertAppropriationStatusModal } from './RevertAppropriationStatusModal';
 import { useAppropriationLayout } from './useAppropriationLayout';
 import { useAppropriationForm } from './useAppropriations';
@@ -105,6 +110,7 @@ export default function AppropriationDetalhe() {
   const [isRevertModalOpen, setIsRevertModalOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [reviewMode, setReviewMode] = useState<ReviewMode | null>(null);
+  const [isResolveOpen, setIsResolveOpen] = useState(false);
 
   const detailQuery = useAppropriationForm({
     registrationId: isValidGuid(appropriationId) ? appropriationId : undefined,
@@ -176,7 +182,7 @@ export default function AppropriationDetalhe() {
     production: item?.production_items?.length ?? 0,
     fieldRecord: (item?.field_photos?.length ?? 0) + (item?.signature ? 1 : 0),
   };
-  const tabs = visibleAppropriationTabs(layout, counts);
+  const tabs = visibleAppropriationTabs(layout, counts, 'view');
   const tabLabel: Record<AppropriationTabKey, string> = {
     labor: formText.tabs.labor,
     equipment: formText.tabs.equipment,
@@ -201,9 +207,39 @@ export default function AppropriationDetalhe() {
   // ---- validação do que vem do app (protótipo, 07/12/2026) -----------------------------------------------
   const day = (iso: string) => formatDate(iso, 'dd/MM/yyyy');
   const hour = (iso: string) => formatDate(iso, 'HH:mm');
+  // ---- execução interrompida por ocorrência (protótipo, 28/12/2026) ---------------------------------------
+  const blocking = item?.status === 'I' ? blockingOccurrence(item.occurrences) : null;
+  const canOpenRequest = canRequestPurchase(blocking) && can('request-purchases_create');
+  const openPurchaseRequest = () => {
+    if (!item || !blocking) return;
+    navigate('/administrativo/solicitacao/novo', {
+      state: buildAppropriationRequestState(item, blocking, {
+        productType: requestPurchaseTypeOptions.getOption(requestPurchaseType.produto, languageGB),
+        description: detailText.occurrence.requestDescription,
+        justification: detailText.occurrence.requestJustification,
+      }),
+    });
+  };
+
   const noticeText = (() => {
     if (!item) return null;
-    if (item.status === 'E' && item.execution) {
+    if (item.status === 'I') {
+      const cause = blocking ?? [...item.occurrences].reverse().find((o) => o.type?.interrupts_execution);
+      if (!cause) return null;
+      const template = !blocking
+        ? detailText.notice.released
+        : blocking.purchase_request
+          ? detailText.notice.interruptedRequested
+          : detailText.notice.interrupted;
+      const when = blocking ? cause.registered_at : cause.resolved_at;
+      return template
+        .replace('{type}', cause.type?.name ?? NO_DATA)
+        .replace('{date}', when ? day(when) : NO_DATA)
+        .replace('{name}', cause.registered_by?.name ?? NO_DATA)
+        .replace('{code}', cause.purchase_request?.code ?? NO_DATA)
+        .replace('{resolution}', (cause.resolution ?? NO_DATA).replace(/\.$/, ''));
+    }
+    if (item.status === 'E' && item.execution?.ended_at) {
       const sentAt = item.execution.ended_at;
       return detailText.notice.executed
         .replace('{name}', item.execution.executed_by.name)
@@ -294,6 +330,18 @@ export default function AppropriationDetalhe() {
               onClick={() => setReviewMode('correction')}
             />
           )}
+          {blocking && canEdit && (
+            <Button
+              title={detailText.occurrence.resolve}
+              action="confirm"
+              variant={canOpenRequest ? 'outline' : undefined}
+              type="button"
+              onClick={() => setIsResolveOpen(true)}
+            />
+          )}
+          {canOpenRequest && (
+            <Button title={detailText.occurrence.requestPurchase} iconName="cart" type="button" onClick={openPurchaseRequest} />
+          )}
           {showRevertStatus && (
             <Button
               title={detailText.actions.revertStatus}
@@ -333,7 +381,19 @@ export default function AppropriationDetalhe() {
     >
       {noticeText && (
         <Box mb={4}>
-          <BlockNotice mt={0} reason={noticeText} />
+          <BlockNotice
+            mt={0}
+            tone={item?.status === 'I' && !blocking ? 'ok' : 'warn'}
+            reason={noticeText}
+            action={
+              blocking?.purchase_request
+                ? {
+                    label: detailText.notice.viewRequest,
+                    to: `/administrativo/solicitacao/${blocking.purchase_request.uuid}/visualizar`,
+                  }
+                : undefined
+            }
+          />
         </Box>
       )}
       {/* @ts-ignore - custom variant */}
@@ -467,6 +527,13 @@ export default function AppropriationDetalhe() {
         onClose={() => setReviewMode(null)}
         appropriationUuid={appropriationId}
         itemOptions={reviewItems}
+      />
+
+      <ResolveOccurrenceModal
+        isOpen={isResolveOpen}
+        onClose={() => setIsResolveOpen(false)}
+        appropriationUuid={appropriationId}
+        occurrenceUuid={blocking?.uuid}
       />
 
       <RevertAppropriationStatusModal

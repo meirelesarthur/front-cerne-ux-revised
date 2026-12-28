@@ -21,11 +21,6 @@ export interface ServiceTypeParamLabels {
   requiresCultivation: string;
   requiresBatch: string;
   requiresUsedArea: string;
-  requiredLabor: string;
-  requiredMachines: string;
-  requiredInputs: string;
-  generatesProduction: string;
-  requiresOccurrence: string;
   requiresSignature: string;
   notifyOnFinish: string;
   generatesExecution: string;
@@ -106,6 +101,9 @@ export interface ModuleServiceTypes {
         services: string;
         servicesHint: string;
       };
+      /** Nome de cada aba do Apontamento e como o tipo a usa (28/12/2026). */
+      tabs: { labor: string; machines: string; inputs: string; occurrences: string; production: string };
+      tabUse: { none: string; optional: string; required: string };
       params: ServiceTypeParamLabels;
       /** Hint de cada interruptor; `generatesExecution` diz o que muda ligado e desligado. */
       hints: ServiceTypeParamLabels;

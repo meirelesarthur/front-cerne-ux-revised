@@ -105,24 +105,24 @@ type TypeSeed = Partial<ServiceTypeParams> & {
 };
 
 const TYPE_SEEDS: TypeSeed[] = [
-  { n: 1, name: 'Abertura Áreas de Produção', order: 18, grouper: 'inv', requires_used_area: true, required_machines: true, min_photos: 1, description: 'Limpeza e preparo de áreas novas.' },
+  { n: 1, name: 'Abertura Áreas de Produção', order: 18, grouper: 'inv', requires_used_area: true, tab_machines: 'required', min_photos: 1, description: 'Limpeza e preparo de áreas novas.' },
   { n: 2, name: 'Armazenagem', order: 8, grouper: 'coe', requires_harvest: true, requires_cultivation: true, generates_execution: false, description: 'Guarda e secagem da produção.' },
-  { n: 3, name: 'Colheita', order: 6, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_machines: true, generates_production: true },
-  { n: 4, name: 'Conservação do Solo', order: 2, grouper: 'coe', requires_used_area: true, required_machines: true },
+  { n: 3, name: 'Colheita', order: 6, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, tab_machines: 'required', tab_production: 'required' },
+  { n: 4, name: 'Conservação do Solo', order: 2, grouper: 'coe', requires_used_area: true, tab_inputs: 'none', tab_machines: 'required' },
   { n: 5, name: 'Construção Instalações', order: 17, grouper: 'inv', min_photos: 2, generates_execution: false, is_enabled: false },
-  { n: 6, name: 'Gradagem', order: 20, grouper: 'rb', requires_used_area: true, required_machines: true },
-  { n: 7, name: 'Identificação Animal', order: 13, grouper: 'coe', requires_batch: true, required_labor: true, requires_validation: true },
-  { n: 8, name: 'Manutenção Culturas Perenes', order: 15, grouper: 'coe', requires_cultivation: true, requires_used_area: true, required_labor: true },
+  { n: 6, name: 'Gradagem', order: 20, grouper: 'rb', requires_used_area: true, tab_machines: 'required' },
+  { n: 7, name: 'Identificação Animal', order: 13, grouper: 'coe', requires_batch: true, tab_machines: 'none', tab_labor: 'required', requires_validation: true },
+  { n: 8, name: 'Manutenção Culturas Perenes', order: 15, grouper: 'coe', requires_cultivation: true, requires_used_area: true, tab_labor: 'required' },
   { n: 9, name: 'Manutenção Instalações', order: 14, grouper: 'coe', generates_execution: false },
-  { n: 10, name: 'Plantio', order: 21, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_inputs: true },
-  { n: 11, name: 'Preparo do Solo', order: 4, grouper: 'coe', requires_harvest: true, requires_used_area: true, required_machines: true },
-  { n: 12, name: 'Pulverização', order: 7, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_inputs: true, required_machines: true, requires_occurrence: true, notify_on_finish: true, text_min: 20, requires_validation: true },
-  { n: 13, name: 'Tratos Culturais', order: 5, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, min_photos: 1, text_max: 300, requires_validation: true },
-  { n: 14, name: 'Colheita Mecanizada', order: 9, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, required_labor: true, required_machines: true, generates_production: true, requires_signature: true, requires_validation: true },
+  { n: 10, name: 'Plantio', order: 21, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, tab_inputs: 'required' },
+  { n: 11, name: 'Preparo do Solo', order: 4, grouper: 'coe', requires_harvest: true, requires_used_area: true, tab_machines: 'required' },
+  { n: 12, name: 'Pulverização', order: 7, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, tab_inputs: 'required', tab_machines: 'required', tab_occurrences: 'required', notify_on_finish: true, text_min: 20, requires_validation: true },
+  { n: 13, name: 'Tratos Culturais', order: 5, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, tab_labor: 'required', min_photos: 1, text_max: 300, requires_validation: true },
+  { n: 14, name: 'Colheita Mecanizada', order: 9, grouper: 'coe', requires_harvest: true, requires_cultivation: true, requires_used_area: true, tab_labor: 'required', tab_machines: 'required', tab_production: 'required', requires_signature: true, requires_validation: true },
   // Sem serviço ligado: pode ser excluído (mostra a diferença para os demais).
-  { n: 15, name: 'Irrigação', order: 22, grouper: 'coe', requires_used_area: true, required_machines: true, description: 'Tipo novo, ainda sem serviços.' },
+  { n: 15, name: 'Irrigação', order: 22, grouper: 'coe', requires_used_area: true, tab_machines: 'required', description: 'Tipo novo, ainda sem serviços.' },
   // 07/12/2026 (dono: nenhuma aba vazia no Apontamento): manutenção de máquina com peças e horímetro.
-  { n: 16, name: 'Manutenção de Máquinas', order: 23, grouper: 'coe', required_machines: true, required_inputs: true, description: 'Revisões e consertos da frota própria.' },
+  { n: 16, name: 'Manutenção de Máquinas', order: 23, grouper: 'coe', tab_machines: 'required', tab_inputs: 'required', description: 'Revisões e consertos da frota própria.' },
 ];
 
 const buildTypes = (): DemoServiceType[] =>

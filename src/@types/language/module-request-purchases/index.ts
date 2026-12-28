@@ -653,6 +653,8 @@ export interface ModuleRequestPurchases {
           unavailableCount: string;
           unavailableFootnote: string;
         };
+        /** Origem num apontamento (28/12/2026). */
+        fromAppropriation: { notice: string; view: string };
         duplicate: {
           button: string;
           dialogTitle: string;

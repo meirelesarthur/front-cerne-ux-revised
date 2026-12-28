@@ -19,7 +19,8 @@ import { DEMO_MODE } from '@/config/demoMode';
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
-import { appropriationsDemoRoutes } from './handlers/appropriationsDemo';
+import { appropriationsDemoRoutes, isDemoOccurrenceTypeUsed } from './handlers/appropriationsDemo';
+import { occurrenceTypesDemoRoutes } from './handlers/occurrenceTypesDemo';
 import { changeLogDemoRoutes } from './handlers/changeLogDemo';
 import { chartOfAccountsDemoRoutes } from './handlers/chartOfAccountsDemo';
 import { farmRoutes } from './handlers/farms';
@@ -117,6 +118,8 @@ const routes: MockRoute[] = [
   // Apontamentos de demonstração, um por Tipo de serviço (07/12/2026; não portar): o Apontamento muda conforme os
   // parâmetros do tipo. Antes do mock sintético, que segue atendendo criar e editar.
   ...(PURCHASE_ORDER_PROTOTYPE ? appropriationsDemoRoutes : []),
+  // Tipos de ocorrência (28/12/2026; não portar).
+  ...(PURCHASE_ORDER_PROTOTYPE ? occurrenceTypesDemoRoutes(isDemoOccurrenceTypeUsed) : []),
   // Protótipo fiscal (onda F5, 03/12/2026): Operação completa (grupos de intenção, tributação por UF, CFOP por
   // destino, parecidas, pacote padrão). Antes das rotas de Operações: a primeira rota que casa vence, e a criação
   // passa a recusar o modelo indisponível e o nome repetido.

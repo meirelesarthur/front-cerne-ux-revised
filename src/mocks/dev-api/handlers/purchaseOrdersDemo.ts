@@ -144,6 +144,7 @@ import {
   purchaseParameters,
   purchaseParametersRoutes,
 } from './purchaseParametersDemo';
+import { demoAppropriationOfRequest } from './appropriationsDemo';
 // 08/12/2026 (decisão do dono): catálogo único de produtos (a ficha do produto) e cadastro único de fornecedores.
 import { demoProductUuid } from './productCatalogDemoData';
 import { demoCatalogProduct, demoCatalogProducts } from './productFiscalDemo';
@@ -2052,6 +2053,7 @@ function detail(o: DemoPurchase) {
   const status = apiStatusOf(o);
   return {
     ...listItem(o),
+    origin_appropriation: demoAppropriationOfRequest(uuidOf(o.n)),
     operation_uuid: o.operation_uuid,
     parent_uuid: parent ? uuidOf(parent.n) : null,
     parent: parent ? { uuid: uuidOf(parent.n), code: parent.code, justification: parent.justification } : null,

@@ -39,9 +39,9 @@ describe('appropriationLayout (Apontamento conforme o Tipo de serviço)', () => 
         requires_harvest: true,
         requires_cultivation: true,
         requires_used_area: true,
-        required_inputs: true,
-        required_machines: true,
-        requires_occurrence: true,
+        tab_inputs: 'required',
+        tab_machines: 'required',
+        tab_occurrences: 'required',
       })
     );
     expect(layout.fields.harvest.required && layout.fields.cultivation.required).toBe(true);
@@ -51,13 +51,13 @@ describe('appropriationLayout (Apontamento conforme o Tipo de serviço)', () => 
   });
 
   it('pecuária: lote aparece e é obrigatório', () => {
-    const layout = appropriationLayout(params({ requires_batch: true, required_labor: true }));
+    const layout = appropriationLayout(params({ requires_batch: true, tab_labor: 'required' }));
     expect(layout.fields.batch).toEqual({ show: true, required: true });
     expect(layout.tabs.labor.required).toBe(true);
   });
 
-  it('Gera produção e foto/assinatura abrem as abas Produção e Registro de campo', () => {
-    const layout = appropriationLayout(params({ generates_production: true, requires_signature: true, min_photos: 2 }));
+  it('produção obrigatória e foto/assinatura abrem as abas Produção e Registro de campo', () => {
+    const layout = appropriationLayout(params({ tab_production: 'required', requires_signature: true, min_photos: 2 }));
     expect(visibleAppropriationTabs(layout)).toContain('production');
     expect(visibleAppropriationTabs(layout)).toContain('fieldRecord');
     expect(layout.minPhotos).toBe(2);
@@ -72,18 +72,18 @@ describe('appropriationLayout (Apontamento conforme o Tipo de serviço)', () => 
 
   it('na visualização, aba que o tipo não pede aparece se tiver lançamento (nada gravado fica escondido)', () => {
     const layout = appropriationLayout(params({}));
-    expect(visibleAppropriationTabs(layout, { production: 1 })).toContain('production');
-    expect(visibleAppropriationTabs(layout, { production: 0 })).not.toContain('production');
+    expect(visibleAppropriationTabs(layout, { production: 1 }, 'view')).toContain('production');
+    expect(visibleAppropriationTabs(layout, { production: 0 }, 'view')).not.toContain('production');
   });
 
   it('na visualização, aba opcional que o tipo não exige some sem lançamento (07/12/2026)', () => {
-    const layout = appropriationLayout(params({ required_labor: true }));
-    expect(visibleAppropriationTabs(layout, {})).toEqual(['labor']);
-    expect(visibleAppropriationTabs(layout, { labor: 0, equipment: 0, stock: 2, occurrences: 0 })).toEqual([
+    const layout = appropriationLayout(params({ tab_labor: 'required' }));
+    expect(visibleAppropriationTabs(layout, {}, 'view')).toEqual(['labor']);
+    expect(visibleAppropriationTabs(layout, { labor: 0, equipment: 0, stock: 2, occurrences: 0 }, 'view')).toEqual([
       'labor',
       'stock',
     ]);
-    expect(visibleAppropriationTabs(layout, { labor: 1, equipment: 1, stock: 1, occurrences: 1 })).toEqual([
+    expect(visibleAppropriationTabs(layout, { labor: 1, equipment: 1, stock: 1, occurrences: 1 }, 'view')).toEqual([
       'labor',
       'equipment',
       'stock',
@@ -93,9 +93,9 @@ describe('appropriationLayout (Apontamento conforme o Tipo de serviço)', () => 
 
   it('aba exigida pelo tipo aparece na visualização mesmo sem lançamento', () => {
     const layout = appropriationLayout(
-      params({ required_labor: true, required_machines: true, required_inputs: true, requires_occurrence: true })
+      params({ tab_labor: 'required', tab_machines: 'required', tab_inputs: 'required', tab_occurrences: 'required' })
     );
-    expect(visibleAppropriationTabs(layout, {})).toEqual(['labor', 'equipment', 'stock', 'occurrences']);
+    expect(visibleAppropriationTabs(layout, {}, 'view')).toEqual(['labor', 'equipment', 'stock', 'occurrences']);
   });
 
   it('na edição (sem contagem) as abas opcionais continuam aparecendo, para permitir lançar', () => {
@@ -108,12 +108,19 @@ describe('appropriationLayout (Apontamento conforme o Tipo de serviço)', () => 
   });
 
   it('sem os parâmetros do tipo, a visualização fica como sempre foi (abas opcionais à vista)', () => {
-    expect(visibleAppropriationTabs(DEFAULT_APPROPRIATION_LAYOUT, {})).toEqual([
+    expect(visibleAppropriationTabs(DEFAULT_APPROPRIATION_LAYOUT, {}, 'view')).toEqual([
       'labor',
       'equipment',
       'stock',
       'occurrences',
       'production',
     ]);
+  });
+
+  it('aba que o tipo não usa some também na edição; com lançamento gravado, continua à vista (28/12/2026)', () => {
+    const layout = appropriationLayout(params({ tab_machines: 'none', tab_production: 'optional' }));
+    expect(visibleAppropriationTabs(layout)).toEqual(['labor', 'stock', 'occurrences', 'production']);
+    expect(visibleAppropriationTabs(layout, { equipment: 1 })).toContain('equipment');
+    expect(layout.tabs.production).toEqual({ show: true, required: false });
   });
 });
