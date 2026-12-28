@@ -63,6 +63,8 @@ import {
   validateReviewForm,
 } from '@/pages/Operacional/Appropriations/appropriationValidation';
 
+import { DEMO_OCCURRENCE_TYPE, demoOccurrenceTypeRef } from './occurrenceTypesDemo';
+import { demoCatalogProducts } from './productFiscalDemo';
 import { DEMO_PEOPLE } from './purchaseParametersDemo';
 import { demoServiceWithType } from './serviceTypesDemo';
 
@@ -75,6 +77,7 @@ const STATUS_LABEL: Record<AppropriationStatusValue, string> = {
   E: 'Executado',
   C: 'Correção pedida',
   R: 'Recusado',
+  I: 'Interrompido',
 };
 const STATUS_COLOR: Record<AppropriationStatusValue, string> = {
   O: 'red',
@@ -83,6 +86,7 @@ const STATUS_COLOR: Record<AppropriationStatusValue, string> = {
   E: 'orange',
   C: 'yellow',
   R: 'gray',
+  I: 'purple',
 };
 
 // ---- cadastros fictícios ------------------------------------------------------------------------------
@@ -294,6 +298,8 @@ interface Seed {
   stock?: AppropriationStockItemResponse[];
   production?: AppropriationProductionItemResponse[];
   occurrences?: AppropriationOccurrenceItemResponse[];
+  /** 28/12/2026: ocorrência "Falta de material" ainda aberta (montada na leitura: usa o catálogo de produtos). */
+  missing?: { note: string; at: string; by: { uuid: string; name: string }; items: [string, number, string][] };
   extras?: PrototypeAppropriationExtras;
   warehouse_production?: { uuid: string; description: string };
   /** 07/12/2026: origem (padrão `web`), execução do app, previsto, revisões e histórico próprio do caminho. */
@@ -423,7 +429,6 @@ const SEEDS: Seed[] = [
     code: 'AP-0143', service: 'Brincagem de animais', status: 'O', date: '2026-12-03', area: AREA.retiro,
     employee: PERSON.vaqueiro, description: 'Identificação do lote de bezerros desmamados.',
     labor: [labor(PERSON.vaqueiro, 6, 1, 26), labor(PERSON.nego, 6, 1, 26)],
-    equipment: [machine(MACHINE.quadri, 412.3, 414.1, 45, 'Recolha do lote no pasto 3 até o curral.')],
     stock: [input(P.brinco, 86, 1, UNIT.un, 4.9), input(P.spray, 2, 1, UNIT.un, 38.5)],
     occurrences: [occurrence('Dois bezerros com bicheira no umbigo.', 'Tratar com spray e separar no piquete enfermaria por 5 dias.', '1')],
     extras: { batch: BATCH.nelore },
@@ -524,7 +529,6 @@ const SEEDS: Seed[] = [
     code: 'AP-0150', service: 'Terraceamento', status: 'O', date: '2026-12-02', area: AREA.t09, used_area: 60,
     employee: PERSON.nego, description: 'Terraços de base larga em nível, espaçamento 40 m.',
     equipment: [machine(MACHINE.esteira, 7720, 7736, 380)],
-    stock: [input(P.diesel, 5.5, 60, UNIT.l, 6.1)],
     labor: [labor(PERSON.nego, 0.27, 60, 28)],
     occurrences: [occurrence('Grota no canto sudeste da área.', 'Fazer bacia de contenção antes do primeiro terraço.', '2')],
   },
@@ -654,12 +658,69 @@ const SEEDS: Seed[] = [
       step('E', 'R', '2026-12-02T08:40:00', REVIEWER, 'Recusado: Aplicação com vento acima do limite; será refeita em outro apontamento.'),
     ],
   },
+  // 28/12/2026 (dono): faltou adubo no meio da execução; o campo registrou a ocorrência e o apontamento parou.
+  {
+    code: 'AP-0158', service: 'Adubação de Cobertura Mecanizada', status: 'I', date: '2026-12-28', area: AREA.t02, used_area: 85,
+    harvest: HARVEST.h2627, cultivation: CULTIVATION.milho, employee: PERSON.nego,
+    description: 'Cobertura do milho com cloreto de potássio a lanço.',
+    labor: [labor(PERSON.nego, 0.04, 85, 28)],
+    equipment: [machine(MACHINE.distribuidor, 1312, 1315.4, 35)],
+    stock: [input(P.kcl, 48, 85, UNIT.kg, 3.45)],
+    missing: {
+      note: 'O cloreto do depósito acabou com 40 ha feitos.',
+      at: '2026-12-28T10:35:00',
+      by: PERSON.nego,
+      items: [['Cloreto de potássio (KCl 60%)', 5400, 'kg']],
+    },
+    extras: { field_photos: [photo('Fim da faixa aplicada no talhão 02', 'field', '2026-12-28T10:32:00')] },
+    origin: 'app',
+    execution: {
+      executed_by: PERSON.nego,
+      started_at: '2026-12-28T07:05:00',
+      ended_at: null,
+      start_location: { latitude: -17.79288, longitude: -50.91802 },
+      end_location: null,
+      problems: null,
+      corrective_actions: null,
+    },
+    planned: {
+      labor: [{ person_uuid: PERSON.nego.uuid, quantity: 0.08, total_quantity: 6.8 }],
+      equipment: [{ equipment_uuid: MACHINE.distribuidor.uuid, quantity: 7 }],
+      stock: [{ product_uuid: P.kcl.uuid, quantity: 120, total_quantity: 10200 }],
+    },
+    movements: [
+      step(null, 'O', '2026-12-27T17:00:00', REVIEWER, 'Despachado para Antônio Rocha.'),
+      step('O', 'I', '2026-12-28T10:35:00', PERSON.nego, 'Falta de material: O cloreto do depósito acabou com 40 ha feitos.'),
+    ],
+  },
 ];
+
+/** Produto do catálogo de demonstração (o mesmo da Solicitação de compra), pela descrição. */
+function catalogRef(description: string) {
+  const found = demoCatalogProducts().find((p) => p.description === description);
+  if (!found) throw new Error(`Produto de demonstração não encontrado: ${description}`);
+  return ref(found.uuid, found.description);
+}
 
 /** GUID válido (a tela recusa outro formato), com prefixo só da demonstração: `da0a0000-…-00000000<nº>`. */
 const UUID_PREFIX = 'da0a0000-0000-4000-8000-';
 const demoAppropriationUuid = (code: string) => `${UUID_PREFIX}${code.slice(3).padStart(12, '0')}`;
 const demoPath = (suffix: string) => new RegExp(`^/appropriations/(da0a0000-0000-4000-8000-[0-9]{12})${suffix}$`);
+
+function missingOccurrence({ note, at, by, items }: NonNullable<Seed['missing']>): AppropriationOccurrenceItemResponse {
+  return {
+    ...occurrence(note, '', '2'),
+    recommendation: null,
+    uuid: 'demo-occ-0158',
+    type: demoOccurrenceTypeRef(DEMO_OCCURRENCE_TYPE.material),
+    items: items.map(([description, quantity, measurement]) => ({ product: catalogRef(description), quantity, measurement })),
+    registered_at: at,
+    registered_by: by,
+    purchase_request: null,
+    resolved_at: null,
+    resolution: null,
+  };
+}
 
 function build(seed: Seed): DemoAppropriation | null {
   const link = demoServiceWithType(seed.service);
@@ -686,7 +747,7 @@ function build(seed: Seed): DemoAppropriation | null {
     equipment_items: seed.equipment ?? [],
     stock_items: seed.stock ?? [],
     production_items: seed.production ?? [],
-    occurrences: seed.occurrences ?? [],
+    occurrences: [...(seed.occurrences ?? []), ...(seed.missing ? [missingOccurrence(seed.missing)] : [])],
     movements: seed.movements ?? history(seed.status, seed.date, seed.employee),
     batch: seed.extras?.batch ?? null,
     field_photos: seed.extras?.field_photos ?? [],
@@ -770,6 +831,7 @@ const REVERT_TO: Record<AppropriationStatusValue, AppropriationStatusValue | nul
   E: null,
   C: null,
   R: null,
+  I: null,
 };
 
 const NOT_EXECUTED: MockResult = {
@@ -816,6 +878,40 @@ function review(uuid: string, decision: AppropriationReviewDecision, rawBody: un
   }
   return move(uuid, to, `Recusado: ${reason}`, { decision, reason });
 }
+
+/** Muda uma ocorrência do apontamento, sem mexer na situação (quem retoma é o campo). */
+function changeOccurrence(
+  uuid: string,
+  occurrenceUuid: string,
+  observation: string,
+  change: Partial<AppropriationOccurrenceItemResponse>
+): MockResult {
+  const found = all().find((a) => a.uuid === uuid);
+  const target = found?.occurrences.find((o) => o.uuid === occurrenceUuid);
+  if (!found || !target) return MISSING;
+  if (target.resolved_at) {
+    return { status: 422, body: null, asError: true, message: 'Esta ocorrência já foi resolvida.' };
+  }
+  const updated: DemoAppropriation = {
+    ...found,
+    occurrences: found.occurrences.map((o) => (o === target ? { ...o, ...change } : o)),
+    movements: [
+      ...found.movements,
+      step(found.status, found.status, new Date().toISOString().slice(0, 19), DEMO_PEOPLE.ME, observation),
+    ],
+  };
+  appropriations = all().map((a) => (a.uuid === uuid ? updated : a));
+  return { body: updated };
+}
+
+/** O apontamento cuja ocorrência abriu a solicitação de compra (o link de volta, na Solicitação). */
+export function demoAppropriationOfRequest(requestUuid: string): { uuid: string; code: string } | null {
+  const found = all().find((a) => a.occurrences.some((o) => o.purchase_request?.uuid === requestUuid));
+  return found ? { uuid: found.uuid, code: found.code } : null;
+}
+
+export const isDemoOccurrenceTypeUsed = (typeUuid: string) =>
+  all().some((a) => a.occurrences.some((o) => o.type?.uuid === typeUuid));
 
 const parseBody = (body: unknown): Record<string, any> => {
   if (typeof body !== 'string') return (body ?? {}) as Record<string, any>;
@@ -891,5 +987,32 @@ export const appropriationsDemoRoutes: MockRoute[] = [
     method: 'patch',
     pattern: demoPath('/reject'),
     handler: ({ match, body }) => review(match[1], 'rejected', body),
+  },
+  // 28/12/2026: ocorrência que interrompe — resolver (motivo obrigatório) e ligar a solicitação de compra.
+  {
+    method: 'patch',
+    pattern: demoPath('/occurrences/([^/]+)/resolve'),
+    handler: ({ match, body }) => {
+      const resolution = String(parseBody(body).resolution ?? '').trim();
+      if (!resolution) {
+        return { status: 422, body: null, asError: true, message: 'Informe como foi resolvida.', errors: { resolution: ['Informe como foi resolvida.'] } };
+      }
+      return changeOccurrence(match[1], match[2], `Ocorrência resolvida: ${resolution}`, {
+        resolution,
+        resolved_at: new Date().toISOString().slice(0, 19),
+      });
+    },
+  },
+  {
+    method: 'patch',
+    pattern: demoPath('/occurrences/([^/]+)/purchase-request'),
+    handler: ({ match, body }) => {
+      const { uuid, code } = parseBody(body);
+      const linked = all().find((a) => a.uuid === match[1])?.occurrences.find((o) => o.uuid === match[2])?.purchase_request;
+      if (linked) {
+        return { status: 422, body: null, asError: true, message: `Esta ocorrência já tem a solicitação ${linked.code}.` };
+      }
+      return changeOccurrence(match[1], match[2], `Solicitação de compra ${code} aberta.`, { purchase_request: { uuid, code } });
+    },
   },
 ];

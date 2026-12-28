@@ -144,6 +144,7 @@ import { ModuleXmlDocuments } from './module-xml-documents';
 import { ModuleOpenMovements } from './module-open-movements';
 import { ModuleOpeningBalances } from './module-opening-balances';
 import { ModuleOperations } from './module-operations';
+import { ModuleOccurrenceTypes } from './module-occurrence-types';
 import { ModuleServiceTypes } from './module-service-types';
 import { ModuleFiscalOperations } from './module-fiscal-operations';
 import { ModuleFiscalKit } from './module-fiscal-kit';
@@ -404,6 +405,7 @@ export interface LanguageDate {
   operations: ModuleOperations;
   /** PROTÓTIPO (27/11/2026, não portar): Tipos de serviço e Serviços (substituem Operações e Atividades na tela). */
   serviceTypes: ModuleServiceTypes;
+  occurrenceTypes: ModuleOccurrenceTypes;
   /** PROTÓTIPO (01/12/2026, não portar): Operações e Tipos de operação (Cadastros › Fiscais). */
   fiscalOperations: ModuleFiscalOperations;
   /** Peças fiscais do kit (C-01 a C-16) e glossário canônico (ESP-07); onda F1 da fila fiscal (02/12/2026). */

@@ -49,9 +49,11 @@ import type { Option } from '@/@types/option';
  * `AppropriationStatus` — `O`=Aberto, `F`=Finalizado, `A`=Apropriado.
  * PROTÓTIPO (07/12/2026, decisões do dono D1–D8; não portar enquanto a API não tiver as situações): `E`=Executado
  * no app, aguardando validação; `C`=Correção pedida (volta ao app); `R`=Recusado (encerra sem efeito no estoque).
+ * 28/12/2026 (dono): `I`=Interrompido — uma ocorrência impediu a execução no app (ex.: falta de material); volta a
+ * executar quando o escritório resolve e o campo retoma. Não é Cancelado (que encerra).
  * Só o apontamento que vem do app com "Exige validação" no Tipo de serviço passa por E/C/R.
  */
-export type AppropriationStatusValue = 'O' | 'F' | 'A' | 'E' | 'C' | 'R';
+export type AppropriationStatusValue = 'O' | 'F' | 'A' | 'E' | 'C' | 'R' | 'I';
 
 /** `LaborType` — 1=Funcionário, 2=Função, 3=Prestador de Serviço. */
 export type LaborTypeValue = 1 | 2 | 3;
@@ -235,6 +237,33 @@ export interface AppropriationOccurrenceItemResponse {
   priority: OccurrencePriorityValue;
   priority_label: string;
   images: AppropriationOccurrenceImageResponse[];
+  // PROTÓTIPO (28/12/2026; não portar enquanto a API não tiver o tipo de ocorrência): ausentes = ocorrência antiga.
+  uuid?: string;
+  type?: AppropriationOccurrenceTypeRef | null;
+  /** O que faltou, quando o tipo pede itens. */
+  items?: AppropriationOccurrenceMissingItem[];
+  registered_at?: string | null;
+  registered_by?: AppropriationNamedRef | null;
+  /** Solicitação de compra aberta a partir desta ocorrência. */
+  purchase_request?: { uuid: string; code: string } | null;
+  resolved_at?: string | null;
+  resolution?: string | null;
+}
+
+/** Tipo de ocorrência resumido, com o que a tela do Apontamento precisa (protótipo). */
+export interface AppropriationOccurrenceTypeRef {
+  uuid: string;
+  name: string;
+  interrupts_execution: boolean;
+  asks_items: boolean;
+  allows_purchase_request: boolean;
+  requires_diagnosis: boolean;
+}
+
+export interface AppropriationOccurrenceMissingItem {
+  product: AppropriationDescribedRef;
+  quantity: number;
+  measurement: string | null;
 }
 
 export interface AppropriationMovement {
@@ -382,6 +411,9 @@ export interface AppropriationOccurrenceItemPayload {
   diagnosis?: string | null;
   recommendation?: string | null;
   priority?: OccurrencePriorityValue;
+  /** Protótipo (28/12/2026): proposta para a API. */
+  occurrence_type_uuid?: string;
+  items?: { product_uuid: string; quantity: number }[];
   /** Até 3 por ocorrência — teto CLIENT-SIDE (spec-visual; sem teto
    *  documentado no backend). */
   images?: AppropriationOccurrenceImagePayload[];
@@ -671,6 +703,9 @@ export interface AppropriationOccurrenceItemForm {
   recommendation: string | null;
   priority: Option<OccurrencePriorityValue> | null;
   images: AppropriationOccurrenceImageFormRow[];
+  /** Protótipo (28/12/2026): tipo de ocorrência e itens em falta. */
+  occurrence_type_uuid?: Option<string> | null;
+  missing_items?: { product_uuid: Option<string> | null; quantity: number | null }[];
 }
 
 export interface AppropriationForm {

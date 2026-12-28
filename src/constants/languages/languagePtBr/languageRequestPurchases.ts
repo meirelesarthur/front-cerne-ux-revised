@@ -626,6 +626,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           unavailableCount: '{n} sem estoque',
           unavailableFootnote: '"Sem estoque": o fornecedor informou que não tem o item. Diferente de "—", que é item não cotado.',
         },
+        fromAppropriation: { notice: 'Origem: apontamento {code}.', view: 'Ver apontamento' },
         duplicate: {
           button: 'Duplicar',
           dialogTitle: 'Duplicar ordem de compra',

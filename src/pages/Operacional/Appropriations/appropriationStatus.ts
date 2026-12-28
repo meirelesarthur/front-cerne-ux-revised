@@ -39,6 +39,8 @@ export const APPROPRIATION_STATUS_META: Record<AppropriationStatusValue, Appropr
     E: { badgeColor: 'orange.600', nextStatusOnRevert: null },
     C: { badgeColor: 'yellow.500', nextStatusOnRevert: null },
     R: { badgeColor: 'gray.500', nextStatusOnRevert: null },
+    // 28/12/2026: execução parada por ocorrência; sai quando o campo retoma.
+    I: { badgeColor: 'purple.500', nextStatusOnRevert: null },
   };
 
 type StatusLegendKey =
@@ -47,10 +49,11 @@ type StatusLegendKey =
   | 'appropriated'
   | 'executed'
   | 'correctionRequested'
-  | 'rejected';
+  | 'rejected'
+  | 'interrupted';
 
 /**
- * Label de legenda/badge por status — ordem do caminho: Aberto → Executado → Correção pedida → Finalizado
+ * Label de legenda/badge por status — ordem do caminho: Aberto → Interrompido → Executado → Correção pedida → Finalizado
  * (validado) → Apropriado, e Recusado por último.
  * @param {object} languageGB - Pacote de idioma ativo (só a fração usada aqui).
  * @return {Array<{status: AppropriationStatusValue, label: string}>} Legenda ordenada.
@@ -65,6 +68,7 @@ export function getAppropriationStatusLegend(languageGB: {
   const legend = languageGB.appropriations.appropriation.list.statusLegend;
   return [
     { status: 'O' as AppropriationStatusValue, label: legend.opened },
+    { status: 'I' as AppropriationStatusValue, label: legend.interrupted },
     { status: 'E' as AppropriationStatusValue, label: legend.executed },
     { status: 'C' as AppropriationStatusValue, label: legend.correctionRequested },
     { status: 'F' as AppropriationStatusValue, label: legend.finished },

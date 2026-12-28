@@ -204,6 +204,13 @@ function buildAppropriationFormData(payload: AppropriationPayload): FormData {
   });
 
   payload.occurrences.forEach((occurrence, index) => {
+    if (occurrence.occurrence_type_uuid) {
+      fd.append(`occurrences[${index}][occurrence_type_uuid]`, occurrence.occurrence_type_uuid);
+    }
+    (occurrence.items ?? []).forEach((item, itemIndex) => {
+      fd.append(`occurrences[${index}][items][${itemIndex}][product_uuid]`, item.product_uuid);
+      fd.append(`occurrences[${index}][items][${itemIndex}][quantity]`, String(item.quantity));
+    });
     if (occurrence.diagnosis) {
       fd.append(`occurrences[${index}][diagnosis]`, occurrence.diagnosis);
     }
@@ -466,6 +473,24 @@ async function requestAppropriationCorrection(uuid: string, body: { reason: stri
   return data;
 }
 
+/** PROTÓTIPO (28/12/2026; proposta para a API): a ocorrência que interrompeu foi resolvida no escritório. */
+async function resolveAppropriationOccurrence(uuid: string, occurrenceUuid: string, resolution: string) {
+  const { data } = await api.V2.patch<Response<AppropriationDetail>>(
+    `/appropriations/${uuid}/occurrences/${occurrenceUuid}/resolve`,
+    { resolution }
+  );
+  return data;
+}
+
+/** PROTÓTIPO (28/12/2026; proposta para a API): liga à ocorrência a solicitação de compra aberta a partir dela. */
+async function linkOccurrencePurchaseRequest(uuid: string, occurrenceUuid: string, request: { uuid: string; code: string }) {
+  const { data } = await api.V2.patch<Response<AppropriationDetail>>(
+    `/appropriations/${uuid}/occurrences/${occurrenceUuid}/purchase-request`,
+    request
+  );
+  return data;
+}
+
 async function rejectAppropriation(uuid: string, body: { reason: string }) {
   const { data } = await api.V2.patch<Response<AppropriationDetail>>(`/appropriations/${uuid}/reject`, body);
   return data;
@@ -513,9 +538,11 @@ export {
   downloadAppropriationEquipmentsReportXlsx,
   finishAppropriation,
   getAppropriation,
+  linkOccurrencePurchaseRequest,
   listAppropriations,
   rejectAppropriation,
   requestAppropriationCorrection,
+  resolveAppropriationOccurrence,
   revertAppropriationStatus,
   updateAppropriation,
   validateAppropriation,

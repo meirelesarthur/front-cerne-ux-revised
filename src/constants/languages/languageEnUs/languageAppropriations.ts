@@ -20,6 +20,7 @@ export const languageAppropriations: ModuleAppropriations = {
         executed: 'Executed',
         correctionRequested: 'Correction requested',
         rejected: 'Rejected',
+        interrupted: 'Interrupted',
       },
       origin: {
         app: 'App',
@@ -242,6 +243,11 @@ export const languageAppropriations: ModuleAppropriations = {
         },
       },
       occurrences: {
+        type: 'Occurrence type',
+        typePlaceholder: 'Choose the type',
+        whatHappened: 'What happened',
+        whatHappenedPlaceholder: 'Describe what happened',
+        missing: { title: 'Missing items', product: 'Product', quantity: 'Quantity', add: 'Add item' },
         fields: {
           diagnosis: 'Diagnosis',
           recommendation: 'Recommendations',
@@ -288,6 +294,14 @@ export const languageAppropriations: ModuleAppropriations = {
       confirm: 'Confirm',
       cancel: 'Cancel',
       revertedToast: 'Appropriation status reverted successfully',
+    },
+    resolveModal: {
+      title: 'Mark occurrence as resolved',
+      resolution: 'How it was resolved',
+      placeholder: 'E.g.: material received at the warehouse',
+      cancel: 'Cancel',
+      confirm: 'Mark as resolved',
+      toast: 'Occurrence resolved. The field can resume the execution.',
     },
     reviewModal: {
       titles: { validate: 'Validate execution', correction: 'Request correction', reject: 'Reject execution' },
@@ -374,6 +388,18 @@ export const languageAppropriations: ModuleAppropriations = {
         empty: 'No movement recorded.',
       },
       emptySection: 'No item in this tab.',
+      occurrence: {
+        items: 'Missing items',
+        product: 'Product',
+        quantity: 'Quantity',
+        purchaseRequest: 'Purchase request',
+        resolution: 'How it was resolved',
+        registeredAt: 'Registered on',
+        requestPurchase: 'Open purchase request',
+        resolve: 'Mark as resolved',
+        requestDescription: '{type}: {service}',
+        requestJustification: '{type} in appointment {code} ({service}, {area}).',
+      },
       costCenterLabel: 'Cost Center',
       byServiceType: {
         asks: 'This service type asks for: {items}.',
@@ -411,6 +437,10 @@ export const languageAppropriations: ModuleAppropriations = {
         executed: 'Executed in the app by {name} on {date}, {time}. Awaiting validation.',
         correction: 'Correction requested on {date}: {reason}. Awaiting resubmission from the app.',
         rejected: 'Rejected on {date}: {reason}.',
+        interrupted: '{type}: execution interrupted on {date} by {name}.',
+        interruptedRequested: '{type}: execution interrupted on {date} by {name}. Purchase request {code} opened.',
+        released: '{type} resolved on {date}: {resolution}. Waiting for the field to resume.',
+        viewRequest: 'View request',
       },
       reviews: {
         decisions: { validated: 'Validated', correction: 'Correction requested', rejected: 'Rejected' },

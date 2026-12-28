@@ -78,6 +78,7 @@ export const languageSidebar: Sidebar = {
     'cad-agr-ati': 'Actividades',
     'cad-agr-tpserv': 'Tipos de Servicio',
     'cad-agr-serv': 'Servicios',
+    'cad-agr-tpoco': 'Tipos de Ocurrencia',
     'cad-agr-cul': 'Cultivos',
     'cad-agr-cic': 'Ciclos',
     'cad-pecuarios': 'Pecuarios',

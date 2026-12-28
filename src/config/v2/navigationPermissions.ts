@@ -205,6 +205,7 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   // front oficial (`service-types_*`, `services_*`, esteira 115).
   'cad-agr-tpserv': { permission: 'service-types_view' },
   'cad-agr-serv': { permission: 'services_view' },
+  'cad-agr-tpoco': { permission: 'occurrence-types_view' },
   'cad-agr-cul': { permission: 'cultivations_view' },
   'cad-agr-cic': { permission: 'production-cycles_view' },
   'cad-pec-rac': { permission: 'breeds_view' },

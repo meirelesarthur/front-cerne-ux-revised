@@ -627,6 +627,7 @@ export const languageRequestPurchases: ModuleRequestPurchases = {
           unavailableCount: '{n} out of stock',
           unavailableFootnote: '"Out of stock": the supplier reported not having the item. Different from "—", which is an item not quoted.',
         },
+        fromAppropriation: { notice: 'Origin: appointment {code}.', view: 'View appointment' },
         duplicate: {
           button: 'Duplicate',
           dialogTitle: 'Duplicate purchase order',

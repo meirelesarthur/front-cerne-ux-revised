@@ -24,6 +24,7 @@ export interface ModuleAppropriations {
         executed: string;
         correctionRequested: string;
         rejected: string;
+        interrupted: string;
       };
       /** Protótipo (07/12/2026): etiqueta de origem do apontamento feito no aplicativo. */
       origin: {
@@ -255,6 +256,12 @@ export interface ModuleAppropriations {
         };
       };
       occurrences: {
+        type: string;
+        typePlaceholder: string;
+        /** Rótulo do texto quando o tipo não pede diagnóstico. */
+        whatHappened: string;
+        whatHappenedPlaceholder: string;
+        missing: { title: string; product: string; quantity: string; add: string };
         fields: {
           diagnosis: string;
           recommendation: string;
@@ -302,6 +309,14 @@ export interface ModuleAppropriations {
       revertedToast: string;
     };
     /** Protótipo (07/12/2026): modal único de validar, pedir correção ou recusar a execução do app. */
+    resolveModal: {
+      title: string;
+      resolution: string;
+      placeholder: string;
+      cancel: string;
+      confirm: string;
+      toast: string;
+    };
     reviewModal: {
       titles: { validate: string; correction: string; reject: string };
       grade: string;
@@ -387,6 +402,19 @@ export interface ModuleAppropriations {
         empty: string;
       };
       emptySection: string;
+      /** Ocorrência com tipo (28/12/2026). */
+      occurrence: {
+        items: string;
+        product: string;
+        quantity: string;
+        purchaseRequest: string;
+        resolution: string;
+        registeredAt: string;
+        requestPurchase: string;
+        resolve: string;
+        requestDescription: string;
+        requestJustification: string;
+      };
       costCenterLabel: string;
       /** PROTÓTIPO (07/12/2026): o Apontamento conforme o Tipo de serviço. */
       byServiceType: {
@@ -428,6 +456,10 @@ export interface ModuleAppropriations {
         executed: string;
         correction: string;
         rejected: string;
+        interrupted: string;
+        interruptedRequested: string;
+        released: string;
+        viewRequest: string;
       };
       /** Revisões na linha do tempo. "{n}", "{grade}" e "{items}" são trocados na tela. */
       reviews: {

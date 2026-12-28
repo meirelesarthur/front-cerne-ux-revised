@@ -26,7 +26,8 @@ import type { ChangeEvent, ElementType } from 'react';
 import { useRef } from 'react';
 
 import { Box, Flex, Icon, Image, SimpleGrid, Text } from '@chakra-ui/react';
-import { Controller, useFieldArray } from 'react-hook-form';
+import { useQuery } from '@tanstack/react-query';
+import { Controller, useFieldArray, useWatch } from 'react-hook-form';
 import { FiFileText, FiPlus, FiRefreshCw, FiTrash2, FiUpload, FiX } from 'react-icons/fi';
 
 import { Button } from '@/components/Button';
@@ -36,10 +37,19 @@ import { IconButtonTable } from '@/components/IconButtonTable';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
+
 import { columnsForm } from '@/constants/coluns-form';
 
 import type { Option } from '@/@types/option';
 import type { AppropriationForm, OccurrencePriorityValue } from '@/@types/v2/Appropriations';
+
+import {
+  listOccurrenceTypeOptions,
+  occurrenceTypeQueryKey,
+} from '@/pages/CadastrosBase/TiposOcorrencia/occurrenceTypeService';
+
+import { OccurrenceMissingItems } from './OccurrenceMissingItems';
 
 import type { Control, FieldErrors, UseFormSetValue, UseFormWatch } from 'react-hook-form';
 
@@ -78,7 +88,14 @@ export function AppropriationOccurrencesTab({
   ];
 
   function handleAdd() {
-    append({ diagnosis: null, recommendation: null, priority: priorityOptions[0], images: [] });
+    append({
+      diagnosis: null,
+      recommendation: null,
+      priority: priorityOptions[0],
+      images: [],
+      occurrence_type_uuid: null,
+      missing_items: [],
+    });
   }
 
   return (
@@ -158,6 +175,19 @@ function OccurrenceRow({
     name: `occurrences.${index}.images`,
   });
 
+  // PROTÓTIPO (28/12/2026; não portar): o tipo de ocorrência muda o que a linha pede. Sem tipo (ou com o protótipo
+  // desligado), a linha é a de sempre.
+  const typesQuery = useQuery({
+    queryKey: [occurrenceTypeQueryKey.options],
+    queryFn: listOccurrenceTypeOptions,
+    enabled: PURCHASE_ORDER_PROTOTYPE,
+    staleTime: 60_000,
+  });
+  const selectedType = useWatch({ control, name: `occurrences.${index}.occurrence_type_uuid` });
+  const type = typesQuery.data?.find((option) => option.uuid === selectedType?.value);
+  const withDiagnosis = !type || type.requires_diagnosis;
+  const typeOptions: Option<string>[] = (typesQuery.data ?? []).map((option) => ({ label: option.name, value: option.uuid }));
+
   const inputRef = useRef<HTMLInputElement>(null);
 
   function handleFileSelected(event: ChangeEvent<HTMLInputElement>) {
@@ -170,14 +200,38 @@ function OccurrenceRow({
 
   return (
     <Box p={4} border="1px solid" borderColor="border.subtle" borderRadius="lg">
+      {PURCHASE_ORDER_PROTOTYPE && (
+        <SimpleGrid columns={columnsForm.threeColumns} gap={4} mb={4}>
+          <Controller
+            name={`occurrences.${index}.occurrence_type_uuid`}
+            control={control}
+            render={({ field: rowField }) => (
+              <Select
+                label={formText.occurrences.type}
+                placeholder={formText.occurrences.typePlaceholder}
+                name={rowField.name}
+                value={rowField.value ?? null}
+                onChange={(option) => rowField.onChange(option ?? null)}
+                options={typeOptions}
+                isDisabled={isDisabled}
+                loading={typesQuery.isLoading}
+              />
+            )}
+          />
+        </SimpleGrid>
+      )}
       <SimpleGrid columns={columnsForm.threeColumns} gap={4}>
         <Controller
           name={`occurrences.${index}.diagnosis`}
           control={control}
           render={({ field: rowField }) => (
             <Textarea
-              label={formText.occurrences.fields.diagnosis}
-              placeholder={formText.occurrences.placeholders.diagnosis}
+              label={withDiagnosis ? formText.occurrences.fields.diagnosis : formText.occurrences.whatHappened}
+              placeholder={
+                withDiagnosis
+                  ? formText.occurrences.placeholders.diagnosis
+                  : formText.occurrences.whatHappenedPlaceholder
+              }
               name={rowField.name}
               value={rowField.value ?? ''}
               onChange={(e) => rowField.onChange(e.target.value)}
@@ -188,20 +242,22 @@ function OccurrenceRow({
           )}
         />
 
-        <Controller
-          name={`occurrences.${index}.recommendation`}
-          control={control}
-          render={({ field: rowField }) => (
-            <Textarea
-              label={formText.occurrences.fields.recommendation}
-              placeholder={formText.occurrences.placeholders.recommendation}
-              name={rowField.name}
-              value={rowField.value ?? ''}
-              onChange={(e) => rowField.onChange(e.target.value)}
-              disabled={isDisabled}
-            />
-          )}
-        />
+        {withDiagnosis && (
+          <Controller
+            name={`occurrences.${index}.recommendation`}
+            control={control}
+            render={({ field: rowField }) => (
+              <Textarea
+                label={formText.occurrences.fields.recommendation}
+                placeholder={formText.occurrences.placeholders.recommendation}
+                name={rowField.name}
+                value={rowField.value ?? ''}
+                onChange={(e) => rowField.onChange(e.target.value)}
+                disabled={isDisabled}
+              />
+            )}
+          />
+        )}
 
         <Controller
           name={`occurrences.${index}.priority`}
@@ -219,6 +275,8 @@ function OccurrenceRow({
           )}
         />
       </SimpleGrid>
+
+      {type?.asks_items && <OccurrenceMissingItems control={control} index={index} isDisabled={isDisabled} />}
 
       {/* ---- Imagens (upload real, até 3) — v1.1 §19-E2 ---- */}
       <Box mt={4}>

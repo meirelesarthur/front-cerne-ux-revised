@@ -22,6 +22,7 @@ import { Textarea } from '@/components/Form/Textarea';
 import { EventTimeline, type EventTimelineItem } from '@/components/ui/EventTimeline';
 import { LocationField } from '@/components/ui/LocationField';
 import { PlannedValueField } from '@/components/ui/PlannedValueField';
+import { SimpleTable } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -304,22 +305,68 @@ export function ProductionView({
 export function OccurrencesView({ items }: { items: AppropriationOccurrenceItemResponse[] }) {
   const { form, detail } = useTexts();
   const f = form.occurrences.fields;
+  const t = detail.occurrence;
   return (
     <TabBody empty={detail.emptySection} count={items.length}>
-      {items.map((row, index) => (
-        <ItemCard key={index}>
-          <SimpleGrid columns={columnsForm.threeColumns} gap={4}>
-            <Textarea name="diagnosis" label={f.diagnosis} value={row.diagnosis ?? NO_DATA} rows={3} disabled readOnly />
-            <Textarea name="recommendation" label={f.recommendation} value={row.recommendation ?? NO_DATA} rows={3} disabled readOnly />
-            <InputReadOnly fontSize="md" label={f.priority} value={row.priority_label ?? NO_DATA} />
-          </SimpleGrid>
-          {row.images?.length > 0 && (
-            <Box mt={4}>
-              <PhotoGrid photos={row.images.map((image) => ({ url: image.url }))} />
-            </Box>
-          )}
-        </ItemCard>
-      ))}
+      {items.map((row, index) => {
+        // Sem tipo (ocorrência antiga) ou com tipo que pede diagnóstico: os campos de sempre.
+        const withDiagnosis = !row.type || row.type.requires_diagnosis;
+        return (
+          <ItemCard key={row.uuid ?? index}>
+            {row.type && (
+              <SimpleGrid columns={columnsForm.default} gap={4} mb={4}>
+                <InputReadOnly fontSize="md" label={form.occurrences.type} value={row.type.name} />
+                <InputReadOnly
+                  fontSize="md"
+                  label={t.registeredAt}
+                  value={row.registered_at ? formatDate(row.registered_at, 'dd/MM/yyyy HH:mm') : NO_DATA}
+                />
+                {row.type.allows_purchase_request && (
+                  <InputReadOnly fontSize="md" label={t.purchaseRequest} value={row.purchase_request?.code ?? NO_DATA} />
+                )}
+                {row.resolved_at && <InputReadOnly fontSize="md" label={t.resolution} value={row.resolution ?? NO_DATA} />}
+              </SimpleGrid>
+            )}
+            <SimpleGrid columns={columnsForm.threeColumns} gap={4}>
+              <Textarea
+                name="diagnosis"
+                label={withDiagnosis ? f.diagnosis : form.occurrences.whatHappened}
+                value={row.diagnosis ?? NO_DATA}
+                rows={3}
+                disabled
+                readOnly
+              />
+              {withDiagnosis && (
+                <Textarea name="recommendation" label={f.recommendation} value={row.recommendation ?? NO_DATA} rows={3} disabled readOnly />
+              )}
+              <InputReadOnly fontSize="md" label={f.priority} value={row.priority_label ?? NO_DATA} />
+            </SimpleGrid>
+            {!!row.items?.length && (
+              <Box mt={4}>
+                <SimpleTable
+                  ariaLabel={t.items}
+                  columns={[
+                    { key: 'product', header: t.product },
+                    { key: 'quantity', header: t.quantity, align: 'right' },
+                  ]}
+                  rows={row.items.map((missing) => ({
+                    key: missing.product.uuid,
+                    cells: {
+                      product: missing.product.description,
+                      quantity: `${num(missing.quantity)} ${missing.measurement ?? ''}`.trim(),
+                    },
+                  }))}
+                />
+              </Box>
+            )}
+            {row.images?.length > 0 && (
+              <Box mt={4}>
+                <PhotoGrid photos={row.images.map((image) => ({ url: image.url }))} />
+              </Box>
+            )}
+          </ItemCard>
+        );
+      })}
     </TabBody>
   );
 }
@@ -417,6 +464,7 @@ const STATUS_TOKEN: Record<AppropriationStatusValue, string> = {
   E: APPROPRIATION_STATUS_META.E.badgeColor,
   C: APPROPRIATION_STATUS_META.C.badgeColor,
   R: APPROPRIATION_STATUS_META.R.badgeColor,
+  I: APPROPRIATION_STATUS_META.I.badgeColor,
 };
 
 /** Cor da decisão = cor da situação que ela produz (validado → F, correção → C, recusado → R). */

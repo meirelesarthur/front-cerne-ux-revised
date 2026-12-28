@@ -1,10 +1,11 @@
 # Fim da Ordem de Serviço: Apontamento, Solicitação e Ordem de compra
 
-Atualizado em 07/12/2026 (abas opcionais na visualização) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 28/12/2026 (abas por Tipo de serviço e Interrompido) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md)
 (Solicitação × Ordem de compra, Tipos de serviço, Serviços e Operações),
-[central-de-agrupador.md](central-de-agrupador.md) (centrais do menu)
+[central-de-agrupador.md](central-de-agrupador.md) (centrais do menu),
+[tipos-de-ocorrencia-e-interrupcao.md](tipos-de-ocorrencia-e-interrupcao.md) (ocorrência que interrompe)
 
 ## Regras vigentes
 
@@ -73,10 +74,14 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   **17 apontamentos** (um ou mais por Tipo de serviço), cada um com
   itens em toda aba visível, todas as situações (Aberto, Executado, Correção pedida, Recusado, Finalizado, Apropriado)
   e previsto × realizado para cima e para baixo. Dados fictícios.
-- **07/12 — Abas opcionais (dono, recomendação aceita):** MO, Máquinas, Insumos e Ocorrências.
+- **28/12 — Abas dinâmicas pelo Tipo de serviço (dono):** MO, Máquinas, Insumos, Ocorrências e Produção têm, no tipo,
+  **não usa**, **opcional** ou **obrigatória**. "Não usa" some também na edição; "opcional" aparece na edição e, na
+  visualização, só com lançamento; "obrigatória" aparece sempre, com *. Aba com lançamento gravado nunca some.
+  "Gera produção" virou a aba Produção obrigatória. São **18 apontamentos** de exemplo (o novo, AP-0158, Interrompido).
+- **07/12 — Abas opcionais (dono, recomendação aceita; a parte da edição foi substituída em 28/12):** MO, Máquinas, Insumos e Ocorrências.
   - **Visualização:** a aba some quando o tipo de serviço não a exige **e** o apontamento não tem lançamento nela;
     com lançamento, aparece (nada gravado fica escondido).
-  - **Edição:** as quatro continuam aparecendo sempre, para permitir lançar.
+  - ~~**Edição:** as quatro continuam aparecendo sempre, para permitir lançar.~~ Substituída em 28/12.
   - Aba exigida pelo tipo aparece sempre, com *, mesmo sem lançamento.
   - Sem os parâmetros do tipo (protótipo desligado ou tipo não carregado) não se sabe o que ele exige: a tela fica
     como sempre foi, com as quatro abas à vista.
@@ -364,6 +369,7 @@ compra** desde 26/11.
 | 07/12/2026 | (este commit) | Executado no app × validado no escritório (D1–D8): situações E/C/R, aba Execução, previsto × realizado, modal de validação, revisões no histórico, etiqueta "App" (protótipo) |
 | 07/12/2026 | (este commit) | Nenhuma aba vazia: 14 apontamentos de demonstração completados, 3 novos (AP-0155 a AP-0157), tipo "Manutenção de Máquinas" e teste por aba (simulador, não portar) |
 | 07/12/2026 | (este commit) | Abas opcionais (MO, Máquinas, Insumos, Ocorrências): na visualização somem quando o tipo não exige e não há lançamento; na edição continuam; regra em `visibleAppropriationTabs`, com teste; pendência de decisão resolvida |
+| 28/12/2026 | (este commit) | Abas "não usa, opcional, obrigatória" pelo Tipo de serviço, também na edição; situação Interrompido (doc próprio) |
 
 ## Anexo: Web × App — catálogo de fluxos do GB CERNE APP (24/11)
 

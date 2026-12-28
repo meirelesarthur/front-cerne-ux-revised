@@ -1,6 +1,6 @@
 # Tipos de serviço e Serviços (cadastros)
 
-Atualizado em 07/12/2026 · Status: protótipo (não portar) + Apontamento real (portar)
+Atualizado em 28/12/2026 · Status: protótipo (não portar) + Apontamento real (portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (decisões
 de 24 e 26/11 e mapa de impacto), [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (Apontamento,
@@ -56,6 +56,15 @@ Web × App), [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-1
   lançado no web segue como hoje. Entra na prévia como "Validação no escritório do que vem do aplicativo". Regras do
   Apontamento em [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (D1–D8). No simulador, ligado em
   Pulverização, Tratos Culturais, Colheita Mecanizada e Identificação Animal.
+
+**Decisão de 28/12/2026 (dono)**
+
+- **28/12 — Cada aba do Apontamento é "não usa", "opcional" ou "obrigatória"** (`tab_labor`, `tab_machines`,
+  `tab_inputs`, `tab_occurrences`, `tab_production`: `none`, `optional`, `required`; proposta para a API), na seção
+  "Abas do Apontamento" (antes "Lançamentos obrigatórios"). Substitui `required_labor`, `required_machines`,
+  `required_inputs`, `requires_occurrence` e `generates_production`. Tipo novo nasce com tudo opcional e Produção em
+  "não usa". Os parâmetros continuam no Tipo de serviço; o Serviço herda. No simulador, Identificação Animal não usa
+  Máquinas e Conservação do Solo não usa Insumos.
 
 **Alinhamento com o oficial (02/12)**
 
@@ -264,7 +273,7 @@ src/pages/Operacional/Appropriations src/config`.
 
 - Com o Uso fora, nada impede marcar "Exige lote" junto de safra, cultura ou área (antes, o Uso "Ambos" também
   permitia). Decidir se a tela deve avisar ou impedir essa combinação.
-- "Exige ocorrência ou ação corretiva": um interruptor só ou dois.
+- ~~"Exige ocorrência ou ação corretiva": um interruptor só ou dois.~~ Superada em 28/12 (aba Ocorrências).
 - Se o aviso "Avisar ao concluir" precisa dizer para quem (pessoa, e-mail, grupo).
 - Apontamentos antigos sem Tipo de serviço gravado: a API completa com o tipo do Serviço quando não vem (D-N2 da
   UT-001008); confirmar se a tela deve mostrar esse tipo completado.
@@ -280,3 +289,4 @@ src/pages/Operacional/Appropriations src/config`.
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 07/12/2026 | (este commit) | Parâmetro "Exige validação" (D5): interruptor com dica na seção Execução, item na prévia, 3 idiomas, simulador |
 | 07/12/2026 | (este commit) | Simulador: tipo "Manutenção de Máquinas" e serviço "Revisão de máquinas" (apontamento de demonstração AP-0155) |
+| 28/12/2026 | (este commit) | Abas do Apontamento em três opções (não usa, opcional, obrigatória) no lugar dos cinco interruptores |

@@ -75,6 +75,7 @@ export function FilterSideAppropriations({
   // E, C e R: situações do protótipo da validação (07/12/2026; não portar enquanto a API não as tiver).
   const statusOptions: Option<AppropriationStatusValue>[] = [
     { value: 'O', label: legend.opened },
+    { value: 'I', label: legend.interrupted },
     { value: 'E', label: legend.executed },
     { value: 'C', label: legend.correctionRequested },
     { value: 'F', label: legend.finished },

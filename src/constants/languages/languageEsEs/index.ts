@@ -159,6 +159,7 @@ import { languageWorkTeams } from './languageWorkTeams';
 import { languageWriteOff } from './languageWriteOff';
 import { languageXmlDocuments } from './languageXmlDocuments';
 import { languageOperations } from './languageOperations';
+import { languageOccurrenceTypes } from './languageOccurrenceTypes';
 import { languageServiceTypes } from './languageServiceTypes';
 import { languageFiscalOperations } from './languageFiscalOperations';
 import { languageFiscalKit } from './languageFiscalKit';
@@ -418,6 +419,7 @@ export const languageEsEs: Pick<LanguagesDate, 'ES'> = {
     serviceTypes: {
       ...languageServiceTypes,
     },
+    occurrenceTypes: languageOccurrenceTypes,
     fiscalOperations: {
       ...languageFiscalOperations,
     },

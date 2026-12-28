@@ -8,15 +8,14 @@
 //   - safra e cultura: o campo existe sempre; o parâmetro o torna obrigatório;
 //   - área utilizada: obrigatória com o parâmetro; sem ele, o campo some;
 //   - lote: só existe com o parâmetro (serviço de pecuária; proposta, a API ainda não tem `batch_uuid`);
-//   - mão de obra, máquinas, insumos e ocorrência (abas opcionais): o parâmetro pede ao menos um lançamento.
-//     Na edição as abas existem sempre (para permitir lançar); na visualização, a que o tipo não exige só
-//     aparece se tiver lançamento (decisão do dono, 07/12/2026);
-//   - produção: a aba só aparece com "Gera produção";
+//   - abas de lançamento (28/12/2026): o tipo diz "não usa", "opcional" ou "obrigatória" para cada uma. "Não usa"
+//     some também na edição; "opcional" aparece na edição e, na visualização, só com lançamento; "obrigatória"
+//     aparece sempre e pede ao menos um. Substitui a regra de 07/12 (as quatro abas sempre à vista na edição);
 //   - fotos e assinatura: aba "Registro de campo" só quando o tipo pede foto ou assinatura (proposta).
 // Sem os parâmetros (protótipo desligado ou tipo não carregado), a tela fica como sempre foi.
 // -----------------------------------------------------------------------------
 
-import type { ServiceTypeParams } from '@/pages/CadastrosBase/TiposServico/serviceTypeParams';
+import type { ServiceTypeParams, TabUse } from '@/pages/CadastrosBase/TiposServico/serviceTypeParams';
 
 export type AppropriationTabKey = 'labor' | 'equipment' | 'stock' | 'occurrences' | 'production' | 'fieldRecord';
 
@@ -71,6 +70,8 @@ export const DEFAULT_APPROPRIATION_LAYOUT: AppropriationLayout = {
   requiresValidation: false,
 };
 
+const tabRule = (use: TabUse): AppropriationTabRule => ({ show: use !== 'none', required: use === 'required' });
+
 export function appropriationLayout(params: ServiceTypeParams | null | undefined): AppropriationLayout {
   if (!params) return DEFAULT_APPROPRIATION_LAYOUT;
   const fieldRecord = params.min_photos > 0 || params.requires_signature;
@@ -83,11 +84,11 @@ export function appropriationLayout(params: ServiceTypeParams | null | undefined
       batch: { show: params.requires_batch, required: params.requires_batch },
     },
     tabs: {
-      labor: { show: true, required: params.required_labor },
-      equipment: { show: true, required: params.required_machines },
-      stock: { show: true, required: params.required_inputs },
-      occurrences: { show: true, required: params.requires_occurrence },
-      production: { show: params.generates_production, required: params.generates_production },
+      labor: tabRule(params.tab_labor),
+      equipment: tabRule(params.tab_machines),
+      stock: tabRule(params.tab_inputs),
+      occurrences: tabRule(params.tab_occurrences),
+      production: tabRule(params.tab_production),
       fieldRecord: { show: fieldRecord, required: fieldRecord },
     },
     minPhotos: Math.max(0, params.min_photos),
@@ -98,25 +99,23 @@ export function appropriationLayout(params: ServiceTypeParams | null | undefined
   };
 }
 
-/** Abas que o tipo não cria nem esconde: ele só as torna obrigatórias. */
-export const OPTIONAL_APPROPRIATION_TABS: readonly AppropriationTabKey[] = ['labor', 'equipment', 'stock', 'occurrences'];
-
 /**
  * Abas visíveis, na ordem da tela.
- * - Edição (sem `counts`): vale só a regra do tipo; as abas opcionais aparecem sempre, para permitir lançar.
- * - Visualização (`counts` informado; decisão do dono, 07/12/2026): aba opcional que o tipo não exige só aparece
- *   se o apontamento tiver lançamento nela; a exigida pelo tipo aparece sempre. Aba que o tipo não pede ainda
- *   aparece se tiver lançamento (dado antigo ou tipo trocado): nada gravado fica escondido.
+ * - `edit`: as abas que o tipo usa (opcionais e obrigatórias).
+ * - `view` (07/12/2026): a obrigatória aparece sempre; a opcional, só com lançamento.
+ * Nos dois, a aba que o tipo não usa aparece se tiver lançamento (dado antigo ou tipo trocado): nada gravado fica
+ * escondido.
  * Sem os parâmetros do tipo (`byServiceType` falso) não se sabe o que ele exige: a tela fica como sempre foi.
  */
 export function visibleAppropriationTabs(
   layout: AppropriationLayout,
-  counts?: Partial<Record<AppropriationTabKey, number>>
+  counts: Partial<Record<AppropriationTabKey, number>> = {},
+  mode: 'edit' | 'view' = 'edit'
 ): AppropriationTabKey[] {
   return TAB_ORDER.filter((key) => {
     const rule = layout.tabs[key];
-    const filled = (counts?.[key] ?? 0) > 0;
-    if (counts && layout.byServiceType && OPTIONAL_APPROPRIATION_TABS.includes(key) && !rule.required) return filled;
+    const filled = (counts[key] ?? 0) > 0;
+    if (mode === 'view' && layout.byServiceType && !rule.required) return filled;
     return rule.show || filled;
   });
 }
@@ -132,7 +131,8 @@ export interface GeoPoint {
 export interface PrototypeAppropriationExecution {
   executed_by: { uuid: string; name: string };
   started_at: string;
-  ended_at: string;
+  /** `null` enquanto a execução não terminou (Interrompido, 28/12/2026). */
+  ended_at: string | null;
   start_location?: GeoPoint | null;
   end_location?: GeoPoint | null;
   problems?: string | null;

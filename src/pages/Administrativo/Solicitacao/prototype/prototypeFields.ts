@@ -67,6 +67,8 @@ export interface PurchaseOrderInvoice {
 
 /** Campos de protótipo na ordem (lista e detalhe). */
 export interface PurchaseOrderPrototypeFields {
+  /** 28/12/2026: apontamento cuja ocorrência (ex.: falta de material) abriu esta solicitação. */
+  origin_appropriation?: { uuid: string; code: string } | null;
   payment?: PurchaseOrderPayment | null;
   invoices?: PurchaseOrderInvoice[];
   /** Recebida em parte (situação 7 com saldo e ao menos uma entrega). */
