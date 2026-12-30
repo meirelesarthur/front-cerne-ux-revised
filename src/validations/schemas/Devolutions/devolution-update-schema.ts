@@ -45,6 +45,8 @@ export const devolutionUpdateSchema = (languageGB: LanguageDate) => {
       .min(0, messages.quantityMin)
       .notRequired(),
     stock_id: yup.object({ value: yup.mixed(), label: yup.string() }).nullable().notRequired(),
+    // Requisição de origem, opcional.
+    origin_requisition: yup.object({ value: yup.mixed(), label: yup.string() }).nullable().notRequired(),
   });
 };
 

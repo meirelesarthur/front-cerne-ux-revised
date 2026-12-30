@@ -5,19 +5,20 @@
 //
 // Fonte única:
 //   - a ORDEM DE COMPRA continua a fonte do saldo (`purchaseOrdersDemo.ts`): a nota lê as ordens em aberto do
-//     fornecedor, vincula pelo mesmo caminho do "Vincular nota" (ou manda à alçada) e lê de volta a situação pelo
-//     `document_uuid` gravado na nota da Ordem (D-26: só a nota casada baixa o saldo);
+//     fornecedor, vincula pelo mesmo caminho do "Vincular nota" e lê de volta a situação pelo `document_uuid` gravado
+//     na nota da Ordem (D-26: só a nota casada baixa o saldo). A nota de entrada nunca vai à alçada (04/12/2026) e a
+//     situação "Aguardando aprovação" saiu em 29/12/2026, como no front oficial;
 //   - a conferência é a MESMA regra pura da tela (`entryInvoiceCheck.ts`, sobre o motor C-12): o simulador recusa
 //     o mesmo que a tela, com a mesma frase (critério geral 11);
 //   - Operações e produtos vêm de `fiscalOperationsDemo.ts`, do catálogo de compras e do cadastro de produtos;
 //   - onda F7b (03/12/2026): a nota confirmada (lançada ou vinculada) gera o TÍTULO A PAGAR em `payablesDemo.ts`,
-//     com as parcelas e o rateio conferidos (ESP-19, aceite 6); na alçada de preço, só quando a alçada aprova
-//     (recusada, não nasce; premissa PF7-24). Um título só por documento (`payableFromPurchase`, a mesma frase da
-//     tela): a recusa vem antes de vincular a nota. O detalhe traz `payable` (o atalho "Ver título a pagar").
+//     com as parcelas e o rateio conferidos (ESP-19, aceite 6). Um título só por documento (`payableFromPurchase`, a
+//     mesma frase da tela): a recusa vem antes de vincular a nota. O detalhe traz `payable` (o atalho "Ver título a
+//     pagar").
 //
 // Documentos da semente (`demo-rd-NNN`):
 //   001 Posto Estrada Real, NF-e 5612: diesel 3.000 L + óleo 15W-40, casa com a 0031 (memória do fornecedor);
-//   002 Posto Estrada Real, NF-e 5640: diesel a R$ 6,49 (3,51% acima da 0031) → aceitar vai à alçada;
+//   002 Posto Estrada Real, NF-e 5640: diesel a R$ 6,49 (3,51% acima da 0031) → aceitar registra a diferença;
 //   003 Campo Forte, NF-e 30118: ureia 8 t → 0012-2 (sem memória: a descrição sugere o produto);
 //   004 AgroNutri, NF-e 77452: NPK 24 t → 0012 tem saldo de 20 t (acima do saldo);
 //   005 Campo Forte, NF-e 30131: ureia 4 t, a segunda nota (a memória aprendida na 003 preenche o produto);
@@ -45,18 +46,26 @@
 //   018 AgroVale, NF-e 8890: entrega futura de 50 SC de milho, a lançar (depois dela, a 017 casa);
 //   019 Campo Forte, NF-e 30090: entrega futura de 40 t de NPK 08-28-16 (Safra 2025/2026), lançada e em aberto.
 //
+// 29/12/2026 (front oficial): a 009 soma IBS e CBS no total do documento (dois totais a pagar) e entra a
+//   020 TratorMaq, NF-e 2231: 2 pulverizadores de barras, item de patrimônio (pede a família do bem).
+// A nota digitada pode ser excluída enquanto não for lançada, tem os itens editáveis até confirmar e, quando é
+// serviço, entra como NFS-e.
+//
 // Onda F10 (03/12/2026; ESP-27): a última busca do emissor Boa Vista Grãos (GO) falhou há 40 minutos; a lista mostra a
 // falha e a próxima tentativa, e o sino avisa quem manifesta e quem cuida do emissor (`demoCaptureFailures`).
 //
 // Caminhos (todos sob /prototype/received-documents):
-//   GET  /                lista (view, kind, issuer, search) com as contagens, a última captura e os emissores
+//   GET  /                lista (view, kind, issuer, search, page) com as contagens, a captura (e os emissores com
+//                         falha) e os emissores; com `page`, 20 por página
 //   GET  /filters · POST /filters · DELETE /filters/:uuid   filtros salvos da pessoa (cabeçalho X-Prototype-User)
 //   POST /manifest        manifestação em lote (até 20; só NF-e; justificativa em desconhecimento e não realizada)
 //   POST /upload          XML enviado na tela (NF-e ou NFS-e; CT-e é recusado com o caminho da Manifestar CTe)
 //   POST /manual          nota sem XML (07/12/2026; substitui a PF7-7): dados digitados e motivo obrigatório; entra na
 //                         fila com a origem "digitada", sem XML para baixar e sem manifestação
 //   GET  /options         Operações de entrada, produtos e armazéns da nota de entrada (e fornecedores e unidades)
-//   GET  /:uuid · GET /:uuid/xml   (sem "ignorar" nem "voltar para a fila" desde 04/12/2026, presunção 13)
+//   GET  /:uuid · GET /:uuid/xml · GET /:uuid/danfe   (sem "ignorar" desde 04/12/2026, presunção 13)
+//   DELETE /:uuid         exclui a nota digitada não lançada
+//   POST /:uuid/items · DELETE /:uuid/items/:key   itens da nota digitada, até confirmar
 //   POST /:uuid/shares    rateio dos padrões para os itens sem linha de ordem
 //   POST /:uuid/draft     rascunho · POST /:uuid/confirm   confirma a entrada (confere de novo; recusa com a frase)
 // -----------------------------------------------------------------------------
@@ -78,16 +87,24 @@ import {
   memoryHit,
   sameProductName,
   suggestOrder,
+  withDocumentItems,
+  withManualItems,
   withOrder,
 } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
+import { entryItemRtc } from '@/pages/Fiscal/prototype/entryInvoiceTaxes';
 import type { PendingShipment } from '@/pages/Fiscal/prototype/futureDeliveryService';
 import {
   type EntrySource,
+  MANUAL_DOCUMENT_TYPES,
   MANUAL_ENTRY_REASONS,
+  type ManualDocumentType,
   type ManualEntryInput,
   manualEntryProblems,
   manualEntryProblemText,
   type ManualEntryReason,
+  type ManualNoteItemInput,
+  type ManualNoteItemProblem,
+  manualNoteItemProblems,
 } from '@/pages/Fiscal/prototype/manualEntryRules';
 import {
   isPendingLaunch,
@@ -100,6 +117,7 @@ import {
   type ManifestEvent,
   type ManifestState,
   type ReceivedKind,
+  RECEIVED_PER_PAGE,
   RECEIVED_VIEWS,
   type ReceivedView,
   viewIncludes,
@@ -108,6 +126,7 @@ import {
 import type {
   EntryApportionmentRow,
   EntryDocItem,
+  EntryDocument,
   EntryDocumentDetail,
   EntryDraft,
   EntryDraftItem,
@@ -146,6 +165,7 @@ import {
   demoFutureDeliveryHarvestRefusal,
   demoOpenFutureDelivery,
   demoReceiveShipment,
+  demoSeedReversedShipment,
   FUTURE_DELIVERY_TEXTS,
   registerPendingShipments,
   resetFutureDeliveryDemo,
@@ -160,7 +180,12 @@ import {
 } from './issuersDemo';
 import { demoApportionmentCategory } from './managementStructureDemo';
 import { demoCreatePayable, demoPayableOfDocument, demoPayableProblem, resetPayablesDemo } from './payablesDemo';
-import { demoCreatedProducts } from './productFiscalDemo';
+import {
+  demoCreatedProducts,
+  demoLearnSupplierCode,
+  demoProductsOfSupplier,
+  resetProductFiscalDemo,
+} from './productFiscalDemo';
 import {
   type DemoEntryOrder,
   demoEntryCatalogProduct,
@@ -232,6 +257,19 @@ const WAREHOUSES: EntryWarehouseOption[] = [
   { uuid: 'demo-wh-004', name: 'Almoxarifado da oficina — Boa Vista', farm_uuid: BOA_VISTA.uuid, kind: 'oficina' },
 ];
 
+/** 29/12/2026: famílias de bens (fictícias), para o item de patrimônio. */
+const ASSET_FAMILIES = [
+  { uuid: 'demo-af-001', name: 'Tratores' },
+  { uuid: 'demo-af-002', name: 'Implementos agrícolas' },
+  { uuid: 'demo-af-003', name: 'Pulverizadores' },
+  { uuid: 'demo-af-004', name: 'Equipamentos de irrigação' },
+  { uuid: 'demo-af-005', name: 'Móveis e equipamentos de escritório' },
+];
+
+/** A última família usada para cada produto (nome do produto → família): a sugestão do próximo item. */
+const initialAssetFamilies = (): Record<string, string> => ({ 'Plantadeira 9 linhas': 'demo-af-002' });
+let lastAssetFamilies = initialAssetFamilies();
+
 function entryOptions(): EntryOptions {
   const operations: EntryOperationOption[] = demoOperations()
     .filter((operation) => operation.is_enabled)
@@ -287,7 +325,9 @@ function entryOptions(): EntryOptions {
   }));
   return {
     operations,
-    products: [...catalog, ...created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    products: [...catalog, ...created]
+      .map((product) => ({ ...product, last_asset_family_uuid: lastAssetFamilies[product.name] ?? null }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
     warehouses: WAREHOUSES,
     // Presunção 16 (04/12/2026): a safra da entrega futura é escolhida, entre as mesmas da NF-e.
     harvests: demoHarvests(),
@@ -296,6 +336,7 @@ function entryOptions(): EntryOptions {
       .map((provider) => ({ uuid: provider.uuid, name: provider.name, document: provider.document }))
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
     units: MANUAL_UNITS,
+    asset_families: ASSET_FAMILIES.map((family) => ({ ...family })),
   };
 }
 
@@ -348,13 +389,24 @@ let memory: SupplierProductMemoryEntry[] = initialMemory();
 
 function memoryHitsOf(supplierUuid: string | null): EntryMemoryHit[] {
   if (!supplierUuid) return [];
-  return memory
+  const remembered = memory
     .filter((entry) => entry.supplier_uuid === supplierUuid)
     .map((entry) => ({
       supplier_code: entry.supplier_code,
       product: { uuid: entry.product.uuid.startsWith('line:') ? null : entry.product.uuid, name: entry.product.name },
       operation_uuid: entry.operation_uuid,
     }));
+  // 29/12/2026 (front oficial): o código cadastrado na aba "Códigos nos fornecedores" do produto também vale na nota.
+  const known = new Set(remembered.map((hit) => hit.supplier_code.trim().toUpperCase()));
+  const catalog = new Map(demoPurchaseProducts().map((product) => [product.uuid, product.name]));
+  const registered = demoProductsOfSupplier(supplierUuid)
+    .filter((link) => link.supplier_code && !known.has(link.supplier_code.trim().toUpperCase()) && catalog.has(link.product_uuid))
+    .map((link) => ({
+      supplier_code: link.supplier_code as string,
+      product: { uuid: link.product_uuid, name: catalog.get(link.product_uuid) as string },
+      operation_uuid: null,
+    }));
+  return [...remembered, ...registered];
 }
 
 // ---- documentos --------------------------------------------------------------------------------------------------
@@ -376,17 +428,20 @@ interface DemoReceivedDocument {
   duplicates: EntryInstallment[];
   draft: EntryDraft | null;
   launch_record: EntryLaunchRecord | null;
-  band_rejected_at: string | null;
   history: EntryHistoryEntry[];
   /**
    * A base do título a pagar (valor, parcelas, parte de estoque e rateio confirmados). Onda F7b: o título nasce
-   * daqui em `payablesDemo.ts` quando a nota fica lançada ou vinculada (na alçada, só depois de aprovada).
+   * daqui em `payablesDemo.ts` quando a nota fica lançada ou vinculada.
    */
   payable: { value: number; stock: number; installments: EntryInstallment[]; apportionment: EntryApportionmentRow[] } | null;
   /** 07/12/2026: nota sem XML (digitada), com o motivo. Ausente = veio do XML. */
   source?: EntrySource;
   manual_reason?: ManualEntryReason | null;
   manual_reason_text?: string | null;
+  /** 29/12/2026: XML enviado pela tela (ausente = capturado), valores fora dos itens e IBS/CBS no total. */
+  uploaded?: boolean;
+  charges?: EntryDocument['charges'];
+  rtc_in_total?: boolean;
 }
 
 /** Chave de acesso de 44 dígitos com o dígito verificador (módulo 11), como a da SEFAZ. */
@@ -442,13 +497,15 @@ interface SeedInput {
   manifest: ManifestState | null;
   items: EntryDocItem[];
   duplicates?: { due_date: string; value: number }[];
+  charges?: EntryDocument['charges'];
+  rtc_in_total?: boolean;
 }
 
 const uuidOfDoc = (n: number) => `demo-rd-${String(n).padStart(3, '0')}`;
 
 function seedDocument(input: SeedInput): DemoReceivedDocument {
   const supplier = supplierOf(input.provider);
-  const value = round2(input.items.reduce((sum, item) => sum + item.total, 0));
+  const value = round2(input.items.reduce((sum, item) => sum + item.total + (input.rtc_in_total ? entryItemRtc(item) : 0), 0));
   const model = input.kind === 'nfe' ? '55' : '';
   const uuid = uuidOfDoc(input.n);
   const capturedAt = `${input.issued_at}T18:${pad(10 + input.n)}:00`;
@@ -468,9 +525,10 @@ function seedDocument(input: SeedInput): DemoReceivedDocument {
     manifest: input.manifest,
     items: input.items,
     duplicates: (input.duplicates ?? []).map((row, index) => ({ seq: index + 1, due_date: row.due_date, value: row.value })),
+    charges: input.charges,
+    rtc_in_total: input.rtc_in_total,
     draft: null,
     launch_record: null,
-    band_rejected_at: null,
     history: [
       { kind: 'captured', at: capturedAt, by: '', params: {} },
       ...(input.manifest && input.manifest !== 'pending'
@@ -499,6 +557,7 @@ const SOY_SHIPMENT = { ncm: '12019000', cfop: '6117', unit: 'SC' };
 const CORN_FUTURE = { ncm: '10051000', cfop: '6922', unit: 'SC' };
 const CORN_SHIPMENT = { ncm: '10051000', cfop: '6117', unit: 'SC' };
 const NPK_FUTURE = { ncm: '31052000', cfop: '6922', unit: 't' };
+const SPRAYER = { ncm: '84244900', cfop: '5102', unit: 'UN' };
 
 function initialDocuments(): DemoReceivedDocument[] {
   const docs = [
@@ -625,10 +684,18 @@ function initialDocuments(): DemoReceivedDocument[] {
       issued_at: '2026-12-02',
       manifest: null,
       items: [
-        docItem('i1', 'SRV-REV-MOT', 'REVISAO GERAL DO MOTOR TRATOR JD 6125J', SERVICE, 1, 12800, { icms: 0, ipi: 0, pis: 83.2, cofins: 384 }),
-        docItem('i2', 'SRV-REG-DISC', 'REGULAGEM E TROCA DE DISCOS PLANTADEIRA 12 LINHAS', SERVICE, 1, 4600, { icms: 0, ipi: 0, pis: 29.9, cofins: 138 }),
+        {
+          ...docItem('i1', 'SRV-REV-MOT', 'REVISAO GERAL DO MOTOR TRATOR JD 6125J', SERVICE, 1, 12800, { icms: 0, ipi: 0, pis: 83.2, cofins: 384 }),
+          extra_taxes: { ibs_uf: 12.8, cbs: 115.2 },
+        },
+        {
+          ...docItem('i2', 'SRV-REG-DISC', 'REGULAGEM E TROCA DE DISCOS PLANTADEIRA 12 LINHAS', SERVICE, 1, 4600, { icms: 0, ipi: 0, pis: 29.9, cofins: 138 }),
+          extra_taxes: { ibs_uf: 4.6, cbs: 41.4 },
+        },
       ],
-      duplicates: [{ due_date: '2027-01-01', value: 17400 }],
+      // 29/12/2026: o documento soma IBS e CBS no total (R$ 17.400,00 + R$ 174,00).
+      rtc_in_total: true,
+      duplicates: [{ due_date: '2027-01-01', value: 17574 }],
     }),
     seedDocument({
       n: 10,
@@ -682,6 +749,8 @@ function initialDocuments(): DemoReceivedDocument[] {
           cofins: 4712,
         }),
       ],
+      // O desconto do documento compensa o IPI: o total segue o dos itens.
+      charges: { discount: 3100 },
       duplicates: [
         { due_date: '2026-12-18', value: 31000 },
         { due_date: '2027-01-17', value: 31000 },
@@ -777,6 +846,30 @@ function initialDocuments(): DemoReceivedDocument[] {
       items: [docItem('i1', 'CF-NPK082816', 'FERTILIZANTE NPK 08-28-16 GRANULADO', NPK_FUTURE, 40, 3350)],
       duplicates: [{ due_date: '2027-03-15', value: 134000 }],
     }),
+    // ---- 29/12/2026 (front oficial): item de patrimônio ----
+    seedDocument({
+      n: 20,
+      kind: 'nfe',
+      number: '2231',
+      series: '1',
+      uf: '17',
+      provider: PROV.tratormaq,
+      farm: SANTA_RITA,
+      issued_at: '2026-11-28',
+      manifest: 'awareness',
+      items: [
+        docItem('i1', 'TM-PULV-2000', 'PULVERIZADOR DE BARRAS 2.000 L', SPRAYER, 2, 86000, {
+          icms: 20640,
+          ipi: 0,
+          pis: 2838,
+          cofins: 13072,
+        }),
+      ],
+      duplicates: [
+        { due_date: '2027-01-28', value: 86000 },
+        { due_date: '2027-02-28', value: 86000 },
+      ],
+    }),
   ];
   // 007: lançada e vinculada à 0012 (a nota 77310 da Ordem tem `document_uuid: 'demo-rd-007'`).
   const launched = docs[6];
@@ -833,6 +926,7 @@ function orderViewOf(order: DemoEntryOrder): EntryOrderView {
       generates_financial: line.generates_financial,
       registered: !!demoEntryCatalogProduct(line.product),
       apportionment: line.apportionment.map((share) => ({ ...share, category: fullCategory(share.category), origin: 'document' as const })),
+      taxes: line.taxes ? { ibs: line.taxes.ibs, cbs: line.taxes.cbs } : null,
     })),
     installments: order.installments.map((row) => ({ ...row })),
     existing: order.existing.map((row) => ({ ...row })),
@@ -895,28 +989,6 @@ function createDocumentPayable(doc: DemoReceivedDocument, order: { uuid: string;
 
 // ---- situação do lançamento (lida da Ordem, sem guardar cópia do saldo) -------------------------------------
 
-/** A alçada decidiu: aprovada, a nota fica vinculada; recusada, o documento volta com divergência. */
-function syncWithOrder(doc: DemoReceivedDocument): void {
-  const record = doc.launch_record;
-  if (!record || record.state !== 'awaiting_approval') return;
-  const link = demoEntryLinkState(doc.uuid);
-  if (link?.state === 'awaiting_approval') return;
-  const at = nowIso();
-  if (link?.state === 'linked') {
-    record.state = 'linked';
-    doc.history.push({ kind: 'approved', at, by: '', params: {} });
-    doc.history.push({ kind: 'linked', at, by: '', params: { code: link.order.code } });
-    // Onda F7b: aprovada a alçada, o título a pagar nasce da nota (um só).
-    createDocumentPayable(doc, { uuid: link.order.uuid, code: link.order.code }, record.by, at);
-    return;
-  }
-  doc.band_rejected_at = at;
-  doc.draft = { ...record.draft, items: record.draft.items.map((item) => ({ ...item, decision: null })) };
-  doc.launch_record = null;
-  doc.payable = null;
-  doc.history.push({ kind: 'rejected', at, by: '', params: {} });
-}
-
 function baseDetail(doc: DemoReceivedDocument): Omit<EntryDocumentDetail, 'launch'> {
   const orders = ordersFor(doc);
   const memoryHits = memoryHitsOf(doc.supplier.uuid);
@@ -933,18 +1005,24 @@ function baseDetail(doc: DemoReceivedDocument): Omit<EntryDocumentDetail, 'launc
       issued_at: doc.issued_at,
       value: doc.value,
       manifest: doc.manifest,
-      items: doc.items.map((item) => ({ ...item, taxes: { ...item.taxes } })),
+      items: doc.items.map((item) => ({
+        ...item,
+        taxes: { ...item.taxes },
+        ...(item.extra_taxes ? { extra_taxes: { ...item.extra_taxes } } : {}),
+      })),
       duplicates: doc.duplicates.map((row) => ({ ...row })),
       // 07/12/2026: o emissor que recebeu e a origem do documento (XML ou digitado, com o motivo) vão no cabeçalho.
       issuer: doc.issuer ? { ...doc.issuer } : null,
       source: doc.source ?? 'xml',
       manual_reason: doc.manual_reason ?? null,
       manual_reason_text: doc.manual_reason_text ?? null,
+      uploaded: doc.uploaded ?? false,
+      charges: { ...doc.charges },
+      rtc_in_total: doc.rtc_in_total ?? false,
     },
     updated_at: doc.history[doc.history.length - 1]?.at ?? null,
     updated_by: doc.history[doc.history.length - 1]?.by || null,
     launch_record: doc.launch_record,
-    band_rejected_at: doc.band_rejected_at,
     memory: memoryHits,
     orders,
     suggested_order_uuid: suggestOrder(open, doc.items, memoryHits),
@@ -961,15 +1039,12 @@ function baseDetail(doc: DemoReceivedDocument): Omit<EntryDocumentDetail, 'launc
 const HARD_DIVERGENCE = new Set(['supplier', 'orderCancelled', 'duplicate', 'orderRequired']);
 
 function launchStateOf(doc: DemoReceivedDocument, base: Omit<EntryDocumentDetail, 'launch'>, options: EntryOptions): LaunchState {
-  const link = demoEntryLinkState(doc.uuid);
-  if (link?.state === 'linked') return 'linked';
-  if (link?.state === 'awaiting_approval') return 'awaitingApproval';
-  if (doc.launch_record?.state === 'launched') return 'launched';
-  if (doc.launch_record?.state === 'linked') return 'linked';
+  if (demoEntryLinkState(doc.uuid)) return 'linked';
+  if (doc.launch_record) return doc.launch_record.state;
   const draft = doc.draft ?? initialEntryDraft({ ...base, launch: 'toLaunch' }, options);
   const check = entryCheck({ document: base.document, launched: false, draft, orders: base.orders, options, shares: {} });
   const hard = check.conference.block_reason;
-  if (doc.band_rejected_at || (hard && HARD_DIVERGENCE.has(hard)) || check.conference.divergent > 0) return 'divergent';
+  if ((hard && HARD_DIVERGENCE.has(hard)) || check.conference.divergent > 0) return 'divergent';
   return doc.draft ? 'draft' : 'toLaunch';
 }
 
@@ -1025,7 +1100,6 @@ function seedWarehouse(
 }
 
 function detailOf(doc: DemoReceivedDocument, options: EntryOptions = entryOptions()): EntryDocumentDetail {
-  syncWithOrder(doc);
   seedLaunchSnapshot(doc, options);
   const base = baseDetail(doc);
   return { ...base, launch: launchStateOf(doc, base, options) };
@@ -1035,12 +1109,13 @@ function rowOf(doc: DemoReceivedDocument, options: EntryOptions): ReceivedDocume
   const detail = detailOf(doc, options);
   const link = demoEntryLinkState(doc.uuid);
   let order: ReceivedDocumentRow['order'] = null;
-  if (link) order = { uuid: link.order.uuid, code: link.order.code, relation: link.state === 'linked' ? 'linked' : 'awaiting' };
+  if (link) order = { uuid: link.order.uuid, code: link.order.code, relation: 'linked' };
   else if (doc.launch_record?.order) order = { ...doc.launch_record.order, relation: 'linked' };
   else {
     const uuid = doc.draft ? doc.draft.order_uuid : detail.suggested_order_uuid;
     const found = uuid ? detail.orders.find((candidate) => candidate.uuid === uuid) : undefined;
-    if (found) order = { uuid: found.uuid, code: found.code, relation: 'suggested' };
+    // 29/12/2026: a ordem que quem confere escolheu no rascunho é "Escolhida", não "Sugerida".
+    if (found) order = { uuid: found.uuid, code: found.code, relation: doc.draft?.order_origin === 'chosen' ? 'chosen' : 'suggested' };
   }
   return {
     uuid: doc.uuid,
@@ -1058,6 +1133,8 @@ function rowOf(doc: DemoReceivedDocument, options: EntryOptions): ReceivedDocume
     order,
     returnable: detail.returnable ?? false,
     source: doc.source ?? 'xml',
+    manual_reason: doc.manual_reason ?? null,
+    manual_reason_text: doc.manual_reason_text ?? null,
   };
 }
 
@@ -1074,9 +1151,7 @@ const UF_BY_IBGE: Record<string, string> = { '17': 'TO', '31': 'MG', '51': 'MT',
 
 /** Situação da nota para a devolução: lançada (ou vinculada) e não cancelada. */
 function entryReturnState(doc: DemoReceivedDocument): ReturnSourceState {
-  const link = demoEntryLinkState(doc.uuid);
-  if (link?.state === 'linked') return 'active';
-  return doc.launch_record && doc.launch_record.state !== 'awaiting_approval' ? 'active' : 'notLaunched';
+  return demoEntryLinkState(doc.uuid) || doc.launch_record ? 'active' : 'notLaunched';
 }
 
 /** Os Tipos das Operações dos itens lançados. */
@@ -1229,7 +1304,7 @@ export function demoCaptureFailures(): DemoCaptureFailure[] {
   return captureFailures.filter((failure) => demoIssuerVisible(failure.issuer_uuid)).map((failure) => ({ ...failure }));
 }
 
-function listDocuments(filter: ReceivedListFilter): ReceivedList {
+function listDocuments(filter: ReceivedListFilter & { page?: number }): ReceivedList {
   const options = entryOptions();
   const scoped = documents
     .filter((doc) => !filter.kind || doc.kind === filter.kind)
@@ -1238,19 +1313,34 @@ function listDocuments(filter: ReceivedListFilter): ReceivedList {
     .map((doc) => rowOf(doc, options))
     .sort((a, b) => b.issued_at.localeCompare(a.issued_at) || b.number.localeCompare(a.number));
   const counts = Object.fromEntries(
-    RECEIVED_VIEWS.map((view) => [view, scoped.filter((row) => viewIncludes(view, row.launch)).length])
+    RECEIVED_VIEWS.map((view) => [view, scoped.filter((row) => viewIncludes(view, row.launch, row.source)).length])
   ) as Record<ReceivedView, number>;
   const view = filter.view ?? 'pending';
+  const inView = scoped.filter((row) => viewIncludes(view, row.launch, row.source));
+  // 29/12/2026 (front oficial): 20 por página; a página além da última mostra a última.
+  const pages = Math.max(1, Math.ceil(inView.length / RECEIVED_PER_PAGE));
+  const page = filter.page ? Math.min(Math.max(1, filter.page), pages) : null;
   const today = todayYmd();
   // F10: a falha da captura aparece aqui e no sino (a mesma fonte).
-  const failure = demoCaptureFailures()[0];
+  const failures = demoCaptureFailures();
+  const receiving = demoReceivingIssuers();
   return {
-    rows: scoped.filter((row) => viewIncludes(view, row.launch)),
+    rows: page ? inView.slice((page - 1) * RECEIVED_PER_PAGE, page * RECEIVED_PER_PAGE) : inView,
+    total: inView.length,
+    pages,
     counts,
-    capture: failure
-      ? { last_at: `${today}T07:40:00`, failed_at: failure.failed_at, next_at: failure.next_at }
-      : { last_at: `${today}T07:40:00`, failed_at: null, next_at: `${today}T08:40:00` },
-    issuers: demoReceivingIssuers(),
+    capture: {
+      last_at: `${today}T07:40:00`,
+      failed_at: failures[0]?.failed_at ?? null,
+      next_at: failures[0]?.next_at ?? `${today}T08:40:00`,
+      failing_issuers: failures.map((failure) => ({
+        uuid: failure.issuer_uuid,
+        name: receiving.find((issuer) => issuer.uuid === failure.issuer_uuid)?.name ?? '—',
+        last_failure_at: failure.failed_at,
+        message: 'A SEFAZ não respondeu à consulta.',
+      })),
+    },
+    issuers: receiving,
   };
 }
 
@@ -1343,7 +1433,7 @@ const numberOf = (value: string | null) => {
 };
 
 /** Leitura mínima do XML enviado (NF-e ou NFS-e); `null` quando não é nenhum deles. O CT-e é recusado antes, na rota de envio. */
-function parseXml(xml: string): Omit<DemoReceivedDocument, 'uuid' | 'history' | 'draft' | 'launch_record' | 'band_rejected_at' | 'payable'> | null {
+function parseXml(xml: string): Omit<DemoReceivedDocument, 'uuid' | 'history' | 'draft' | 'launch_record' | 'payable'> | null {
   const providerByDocument = (digits: string): ReceivedSupplier | null => {
     const found = demoEntryProviders().find((provider) => provider.document.replace(/\D/g, '') === digits);
     return found ? { uuid: found.uuid, name: found.name, document: found.document } : null;
@@ -1421,6 +1511,99 @@ const documentLabel = (doc: Pick<DemoReceivedDocument, 'kind' | 'number' | 'seri
     ? fill(PT.numberSeries, { kind: PT.kinds[doc.kind], number: doc.number, series: doc.series })
     : fill(PT.numberOnly, { kind: PT.kinds[doc.kind], number: doc.number });
 
+// ---- DANFE (29/12/2026, front oficial) ---------------------------------------------------------------------------
+
+/** PDF simples do documento (só texto, sem acento), montado na hora. */
+function documentPdf(doc: DemoReceivedDocument): string {
+  const ascii = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/[^\x20-\x7e]/g, '')
+      .replace(/[\\()]/g, ' ');
+  const lines = [
+    doc.kind === 'nfse' ? 'DANFSE' : 'DANFE',
+    documentLabel(doc),
+    `Emitente: ${doc.supplier.name} ${doc.supplier.document}`,
+    `Destinatario: ${doc.issuer?.name ?? ''}`,
+    `Emissao: ${doc.issued_at.split('-').reverse().join('/')}`,
+    ...(doc.access_key ? [`Chave: ${doc.access_key}`] : []),
+    ...doc.items.map((item) => `${quantityText(item.quantity)} ${item.unit} ${item.description}: ${money(item.total)}`),
+    `Total: ${money(doc.value)}`,
+  ];
+  const stream = `BT /F1 11 Tf 40 790 Td 18 TL ${lines.map((line) => `(${ascii(line)}) Tj T*`).join(' ')} ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((object, index) => {
+    const at = pdf.length;
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((at) => `${String(at).padStart(10, '0')} 00000 n \n`).join('')}`;
+  return `${pdf}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+}
+
+// ---- itens da nota digitada (29/12/2026, front oficial) ----------------------------------------------------------
+
+const MANUAL_ITEM_ERRORS: Record<ManualNoteItemProblem, string> = {
+  description: PT.entry.manualItems.invalidDescription,
+  unit: PT.entry.manualItems.invalidUnit,
+  quantity: PT.entry.manualItems.invalidQuantity,
+  unit_price: PT.entry.manualItems.invalidPrice,
+  discount: PT.entry.manualItems.invalidDiscount,
+};
+
+const manualItemInput = (raw: Record<string, any>): ManualNoteItemInput => ({
+  description: String(raw.description ?? ''),
+  unit: String(raw.unit ?? ''),
+  quantity: typeof raw.quantity === 'number' ? raw.quantity : null,
+  unit_price: typeof raw.unit_price === 'number' ? raw.unit_price : null,
+  discount: typeof raw.discount === 'number' ? raw.discount : null,
+});
+
+/** A correção dos itens que veio com o rascunho: a frase da recusa (a da tela) ou `null`. */
+function manualItemsRefusal(doc: DemoReceivedDocument, edits: EntryDraft['manual_items']): string | null {
+  const entries = Object.entries(edits ?? {});
+  if (entries.length === 0) return null;
+  if (doc.source !== 'manual') return PT.entry.manualItems.errors.notEditable;
+  for (const [key, item] of entries) {
+    if (!doc.items.some((candidate) => candidate.key === key)) return PT.entry.manualItems.errors.notFound;
+    const problem = manualNoteItemProblems(item)[0];
+    if (problem) return MANUAL_ITEM_ERRORS[problem];
+  }
+  return null;
+}
+
+/** Leva a correção dos itens para o documento e devolve o rascunho sem ela. */
+function applyManualItems(doc: DemoReceivedDocument, draft: EntryDraft): EntryDraft {
+  if (!draft.manual_items) return draft;
+  const { document } = baseDetail(doc);
+  const next = withManualItems(document, draft.manual_items);
+  doc.items = next.items.map((item) => ({ ...item, unit: item.unit.toUpperCase() }));
+  doc.value = next.value;
+  const { manual_items: _applied, ...rest } = draft;
+  return rest;
+}
+
+/** Só a nota digitada ainda não lançada muda ou sai; devolve a recusa ou `null`. */
+function manualLocked(doc: DemoReceivedDocument): string | null {
+  if (doc.source !== 'manual') return PT.entry.manualItems.errors.notEditable;
+  return isPendingLaunch(detailOf(doc).launch) ? null : PT.entry.errors.notEditable;
+}
+
+/** Depois de incluir ou remover item: o total e o rascunho seguem os itens. */
+function manualItemsChanged(doc: DemoReceivedDocument): EntryDocumentDetail {
+  doc.value = round2(doc.items.reduce((sum, item) => sum + item.total, 0));
+  if (doc.draft) doc.draft = withDocumentItems(doc.draft, detailOf(doc), entryOptions());
+  return detailOf(doc);
+}
+
 // ---- rateio dos padrões ------------------------------------------------------------------------------------------
 
 function defaultShares(
@@ -1446,7 +1629,9 @@ function defaultShares(
 function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, at: string = nowIso()): MockResult {
   const options = entryOptions();
   const detail = detailOf(doc, options);
-  const launched = detail.launch === 'launched' || detail.launch === 'linked' || detail.launch === 'awaitingApproval';
+  const launched = !isPendingLaunch(detail.launch);
+  const itemsRefused = launched ? null : manualItemsRefusal(doc, input.manual_items);
+  if (itemsRefused) return refuse(itemsRefused);
   const shares = defaultShares(
     doc,
     input.items.map((item) => ({ key: item.key, operation_uuid: item.operation_uuid, product: item.product?.name ?? null }))
@@ -1541,9 +1726,13 @@ function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, 
     orderRef = { uuid: check.order.uuid, code: check.order.code };
   }
 
-  doc.launch_record = { at, by, state, order: orderRef, draft, orders: detail.orders };
-  doc.draft = draft;
-  doc.band_rejected_at = null;
+  const recorded = applyManualItems(doc, draft);
+  doc.launch_record = { at, by, state, order: orderRef, draft: recorded, orders: detail.orders };
+  doc.draft = recorded;
+  // 29/12/2026: a família do bem fica como sugestão para o próximo item do mesmo produto.
+  check.items.forEach((item) => {
+    if (item.asset?.family_uuid && item.product) lastAssetFamilies[item.product.name] = item.asset.family_uuid;
+  });
   doc.payable = payableBase;
   doc.history.push({ kind: 'launched', at, by, params: {} });
   if (orderRef) doc.history.push({ kind: 'linked', at, by, params: { code: orderRef.code } });
@@ -1589,6 +1778,15 @@ function confirmEntry(doc: DemoReceivedDocument, input: EntryDraft, by: string, 
       });
       const before = memoryHit(memoryHitsOf(doc.supplier.uuid), item.doc.supplier_code);
       memory = remembered.entries;
+      // O vínculo aparece na ficha do produto (aba "Códigos nos fornecedores"), com a Operação e a data da nota.
+      demoLearnSupplierCode({
+        product_uuid: product.uuid,
+        supplier_uuid: doc.supplier.uuid as string,
+        supplier_code: item.doc.supplier_code,
+        unit: item.doc.unit,
+        operation_uuid: item.draft.operation_uuid,
+        at,
+      });
       if (remembered.change === 'learned')
         doc.history.push({ kind: 'memory_learned', at, by, params: { code: item.doc.supplier_code, product: product.name } });
       if (remembered.change === 'corrected')
@@ -1620,7 +1818,8 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
       const view = RECEIVED_VIEWS.includes(params.view as ReceivedView) ? (params.view as ReceivedView) : 'pending';
       const kind = ['nfe', 'nfse'].includes(params.kind as string) ? (params.kind as ReceivedKind) : undefined;
       const issuer = typeof params.issuer === 'string' && params.issuer ? params.issuer : undefined;
-      return { body: listDocuments({ view, kind, issuer, search: typeof params.search === 'string' ? params.search : '' }) };
+      const page = Number(params.page) > 0 ? Math.floor(Number(params.page)) : undefined;
+      return { body: listDocuments({ view, kind, issuer, search: typeof params.search === 'string' ? params.search : '', page }) };
     },
   },
   {
@@ -1713,9 +1912,9 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
       const doc: DemoReceivedDocument = {
         ...parsed,
         uuid: uuidOfDoc(uploadCounter),
+        uploaded: true,
         draft: null,
         launch_record: null,
-        band_rejected_at: null,
         history: [{ kind: 'uploaded', at, by: authorOf(input), params: {} }],
         payable: null,
       };
@@ -1736,6 +1935,7 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
         reason_text: raw.reason_text ? String(raw.reason_text).trim() : null,
         supplier_uuid: raw.supplier_uuid ? String(raw.supplier_uuid) : null,
         issuer_uuid: raw.issuer_uuid ? String(raw.issuer_uuid) : null,
+        document_type: MANUAL_DOCUMENT_TYPES.includes(raw.document_type) ? (raw.document_type as ManualDocumentType) : null,
         number: String(raw.number ?? '').trim(),
         series: raw.series ? String(raw.series).trim() : null,
         issued_at: String(raw.issued_at ?? ''),
@@ -1753,28 +1953,31 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
       const issuer = demoReceivingIssuers().find((candidate) => candidate.uuid === input.issuer_uuid) ?? null;
       if (!issuer) return refuse(PT.manual.errors.issuer);
       const series = input.series || null;
+      // 29/12/2026 (front oficial): produto vira NF-e; serviço, NFS-e.
+      const kind: ReceivedKind = input.document_type === 'service' ? 'nfse' : 'nfe';
       const duplicate = documents.find(
         (doc) =>
-          doc.kind === 'nfe' &&
+          doc.kind === kind &&
           doc.number === input.number &&
           (doc.series ?? '') === (series ?? '') &&
           doc.supplier.uuid === supplier.uuid
       );
-      if (duplicate) return refuse(fill(PT.manual.errors.duplicate, { document: documentLabel(duplicate), supplier: duplicate.supplier.name }));
+      // A recusa leva a nota que já existe, para a tela oferecer "Abrir a nota digitada".
+      if (duplicate) return { ...refuse(PT.manual.errors.duplicate), code: 'received.duplicate', errorData: { document_uuid: duplicate.uuid } };
       uploadCounter += 1;
       const items = input.items.map((item, index) =>
         docItem(
           `i${index + 1}`,
           `ITEM${index + 1}`,
           item.description.trim().toUpperCase(),
-          { ncm: null, cfop: null, unit: item.unit.trim() },
+          { ncm: null, cfop: null, unit: item.unit.trim().toUpperCase() },
           item.quantity as number,
           item.unit_price as number
         )
       );
       const doc: DemoReceivedDocument = {
         uuid: uuidOfDoc(uploadCounter),
-        kind: 'nfe',
+        kind,
         number: input.number,
         series,
         access_key: null,
@@ -1789,7 +1992,6 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
         duplicates: [],
         draft: null,
         launch_record: null,
-        band_rejected_at: null,
         history: [
           {
             kind: 'typed',
@@ -1824,6 +2026,72 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
     },
   },
   {
+    // 29/12/2026 (front oficial): o DANFE do documento; a nota digitada não tem.
+    method: 'get',
+    pattern: route('\\/([^/]+)\\/danfe'),
+    handler: ({ match }) => {
+      const doc = findDocument(match[1]);
+      if (!doc) return notFound();
+      if (doc.source === 'manual') return refuse(PT.manual.notXml);
+      const name = `danfe-${doc.access_key ?? `${doc.supplier.document.replace(/\D/g, '')}-${doc.number}`}.pdf`;
+      return { body: { file_name: name, pdf: documentPdf(doc) } };
+    },
+  },
+  {
+    // 29/12/2026 (front oficial): os itens da nota digitada, até confirmar.
+    method: 'post',
+    pattern: route('\\/([^/]+)\\/items'),
+    handler: ({ match, body }) => {
+      const doc = findDocument(match[1]);
+      if (!doc) return notFound();
+      const locked = manualLocked(doc);
+      if (locked) return refuse(locked);
+      const item = manualItemInput((parseBody(body).item ?? {}) as Record<string, any>);
+      const problem = manualNoteItemProblems(item)[0];
+      if (problem) return refuse(MANUAL_ITEM_ERRORS[problem]);
+      const next = Math.max(0, ...doc.items.map((candidate) => Number(candidate.key.replace(/\D/g, '')) || 0)) + 1;
+      const created = docItem(
+        `i${next}`,
+        `ITEM${next}`,
+        item.description.trim().toUpperCase(),
+        { ncm: null, cfop: null, unit: item.unit.trim().toUpperCase() },
+        item.quantity as number,
+        item.unit_price as number
+      );
+      const discount = item.discount ?? 0;
+      doc.items = [...doc.items, { ...created, discount, total: Math.max(0, round2(created.total - discount)) }];
+      return { status: 201, body: manualItemsChanged(doc) };
+    },
+  },
+  {
+    method: 'delete',
+    pattern: route('\\/([^/]+)\\/items\\/([^/]+)'),
+    handler: ({ match }) => {
+      const doc = findDocument(match[1]);
+      if (!doc) return notFound();
+      const locked = manualLocked(doc);
+      if (locked) return refuse(locked);
+      const key = decodeURIComponent(match[2]);
+      if (!doc.items.some((item) => item.key === key)) return refuse(PT.entry.manualItems.errors.notFound);
+      if (doc.items.length === 1) return refuse(PT.entry.manualItems.errors.empty);
+      doc.items = doc.items.filter((item) => item.key !== key);
+      return { body: manualItemsChanged(doc) };
+    },
+  },
+  {
+    // 29/12/2026 (front oficial): exclui a nota digitada que ainda não foi lançada.
+    method: 'delete',
+    pattern: route('\\/([^/]+)'),
+    handler: ({ match }) => {
+      const doc = findDocument(match[1]);
+      if (!doc) return notFound();
+      const locked = manualLocked(doc);
+      if (locked) return refuse(locked);
+      documents = documents.filter((candidate) => candidate.uuid !== doc.uuid);
+      return { body: null };
+    },
+  },
+  {
     method: 'post',
     pattern: route('\\/([^/]+)\\/shares'),
     handler: ({ match, body }) => {
@@ -1853,7 +2121,10 @@ export const receivedDocumentsDemoRoutes: MockRoute[] = [
       if (!isPendingLaunch(detail.launch)) return refuse(PT.entry.errors.notEditable);
       const input = parseBody(body);
       const by = authorOf(input);
-      doc.draft = input.draft as EntryDraft;
+      const draft = input.draft as EntryDraft;
+      const itemsRefused = manualItemsRefusal(doc, draft.manual_items);
+      if (itemsRefused) return refuse(itemsRefused);
+      doc.draft = applyManualItems(doc, draft);
       const last = doc.history[doc.history.length - 1];
       if (!(last?.kind === 'draft' && last.by === by)) doc.history.push({ kind: 'draft', at: nowIso(), by, params: {} });
       else last.at = nowIso();
@@ -1907,6 +2178,16 @@ function seedF8Launches(): void {
   seedLaunch(uuidOfDoc(13), '2026-10-06T10:15:00', 'Safra 2026/2027');
   seedLaunch(uuidOfDoc(14), '2026-11-11T08:50:00');
   seedLaunch(uuidOfDoc(12), '2026-11-19T14:20:00');
+  // 29/12/2026 (front oficial): remessa da 30090 lançada e estornada; fica riscada no saldo, sem contar no recebido.
+  demoSeedReversedShipment(uuidOfDoc(19), {
+    document_uuid: 'demo-rd-estornada-30117',
+    label: 'NF-e 30117 · Série 1',
+    issued_at: '2026-08-04',
+    at: '2026-08-05T10:20:00',
+    by: 'Helena Prado',
+    quantity: 15,
+    reversed_at: '2026-08-06T16:05:00',
+  });
 }
 
 seedF8Launches();
@@ -1917,8 +2198,11 @@ export function resetReceivedDocumentsDemo(): void {
   // Onda F7b: os títulos nascidos das notas voltam junto. Onda F8: as entregas futuras também.
   resetPayablesDemo();
   resetFutureDeliveryDemo();
+  // 29/12/2026: a nota confirmada grava o código na ficha do produto; a ficha volta junto.
+  resetProductFiscalDemo();
   documents = initialDocuments();
   memory = initialMemory();
+  lastAssetFamilies = initialAssetFamilies();
   uploadCounter = 100;
   filtersInMemory = {};
   seedF8Launches();

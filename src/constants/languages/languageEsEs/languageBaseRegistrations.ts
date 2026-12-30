@@ -1101,6 +1101,7 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       pageSubtitle: 'Administre las tablas fiscales de incidencia tributaria por estado.',
       deletedToast: 'Tabla IBPT eliminada con éxito',
       table: { uf: 'Estado', versao: 'Versión', itemsCount: 'N.º Registros' },
+      validity: { label: 'Vigencia', status: 'Situación', ok: 'Vigente', expiring: 'Vence pronto', expired: 'Vencida', missing: 'Sin tabla' },
       actions: { view: 'Visualizar', delete: 'Eliminar' },
       emptyState: {
         titleEmpty: 'Ninguna tabla IBPT registrada.',
@@ -2222,6 +2223,10 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       },
       fields: {
         calcIcmsDesonerado: 'Cálculo y deducción de ICMS exonerado',
+        budgetDefaultOperation: 'Operación predeterminada del presupuesto',
+        budgetDefaultOperationHelper:
+          'Viene completada en todo presupuesto de venta nuevo y calcula el IBS/CBS estimado. Solo Operaciones de salida activas. En blanco, el presupuesto queda sin Operación hasta que alguien la elija.',
+        budgetDefaultOperationPlaceholder: 'Sin Operación predeterminada',
       },
       booleanOptions: {
         yes: 'Sí',
@@ -2236,6 +2241,14 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
           'Las parametrizaciones se comparten entre todas las fincas del tenant, pero el acceso exige una finca activa seleccionada.',
       },
       savedToast: 'Parametrizaciones actualizadas con éxito.',
+    },
+    commercial: {
+      title: 'Parámetros comerciales',
+      subtitle: 'Valores predeterminados usados en los documentos de venta de esta empresa.',
+      sections: { budget: 'Presupuesto' },
+      noFarmDescription:
+        'Los parámetros comerciales valen para todas las fincas de la empresa, pero el acceso exige una finca activa seleccionada.',
+      savedToast: 'Parámetros comerciales actualizados con éxito.',
     },
   },
   typeTitle: {

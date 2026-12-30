@@ -9,9 +9,11 @@
 //     definido" e precisa ser atribuído antes de aceitar.
 //   - Dá para mover itens entre fornecedores, atribuir todos os pendentes a um
 //     fornecedor ou pôr o mesmo fornecedor em todos.
-//   - "Aceitar e gerar N ordens" só libera sem item pendente.
-//   - Ordem prevista (premissa de 02/12/2026): o grupo de MAIOR valor mantém o
-//     código da Solicitação; os outros viram "-2", "-3"…
+//   - "Aceitar e gerar N ordens" só libera sem item pendente e, desde 29/12/2026
+//     (front oficial), com o preço unitário de cada item maior que zero.
+//   - Premissa de 02/12/2026: o grupo de MAIOR valor mantém o código da
+//     Solicitação; os outros viram "-2", "-3"… (~~mostrado como "Ordem
+//     prevista"~~, saiu da tela em 29/12/2026).
 //   - Um fornecedor e poucos itens: diálogo pequeno; a partir de 8 itens ou de
 //     2 grupos, painel lateral largo (`acceptLayout`).
 // -----------------------------------------------------------------------------
@@ -131,13 +133,37 @@ export function searchGroupItems(items: GroupableItem[], term: string): Groupabl
   return wanted ? items.filter((item) => norm(item.name).includes(wanted)) : items;
 }
 
-/**
- * Operação por Ordem: a Solicitação tem UMA Operação; quando ela não aceita algum item, cada Ordem pede a sua.
- * Devolve os fornecedores (grupos) com item que a Operação não aceita.
- */
-export function groupsNeedingOperation(
-  groups: SupplierGroup[],
-  accepts: (item: GroupableItem) => boolean
-): (string | null)[] {
-  return groups.filter((group) => group.items.some((item) => !accepts(item))).map((group) => group.supplierUuid);
+// ~~Operação por Ordem (`groupsNeedingOperation`)~~ — 29/12/2026 (front oficial): vale a Operação da Solicitação.
+
+/** Preço unitário de cada item (29/12/2026, front oficial); `null` = ainda sem preço. */
+export type SupplierPrices = Record<string, number | null>;
+
+/** Ponto de partida: o preço que já está na Solicitação (valor do item ÷ quantidade), quando há. */
+export function initialPrices(items: GroupableItem[]): SupplierPrices {
+  return Object.fromEntries(
+    items.map((item) => [item.uuid, item.amount > 0 && item.quantity > 0 ? round2(item.amount / item.quantity) : null])
+  );
 }
+
+const hasPrice = (item: GroupableItem, prices: SupplierPrices) => (prices[item.uuid] ?? 0) > 0;
+
+/** Os mesmos itens, com o valor pelo preço informado (0 = sem preço): os grupos somam por ele. */
+export function pricedItems<T extends GroupableItem>(items: T[], prices: SupplierPrices): T[] {
+  return items.map((item) => ({
+    ...item,
+    amount: hasPrice(item, prices) ? round2((prices[item.uuid] as number) * item.quantity) : 0,
+  }));
+}
+
+/** Itens sem preço maior que zero: também travam o "Aceitar e gerar N ordens". */
+export const missingPriceItems = <T extends GroupableItem>(items: T[], prices: SupplierPrices): T[] =>
+  items.filter((item) => !hasPrice(item, prices));
+
+/** Envio: cada fornecedor com os itens e o preço de cada um (o grupo sem fornecedor não vai). */
+export const acceptGroupsPayload = (groups: SupplierGroup[], prices: SupplierPrices) =>
+  groups
+    .filter((group) => group.supplierUuid !== null)
+    .map((group) => ({
+      provider_uuid: group.supplierUuid as string,
+      items: group.items.map((item) => ({ item_uuid: item.uuid, unit_price: prices[item.uuid] ?? 0 })),
+    }));

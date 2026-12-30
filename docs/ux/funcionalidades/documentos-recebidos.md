@@ -1,6 +1,6 @@
 # Documentos recebidos (DFe Recebidas)
 
-Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`)
+Atualizado em 29/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`)
 
 Relacionados: [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) ("Lançar" abre a conferência),
 [kit-fiscal.md](kit-fiscal.md) (C-05, C-16, usuários de demonstração),
@@ -14,6 +14,27 @@ lançado), [entrega-futura.md](entrega-futura.md) (remessa e saldo), [fiscal-fil
 
 ## Regras vigentes
 
+**Como no front oficial (29/12/2026).**
+
+- **Situações do lançamento:** "A lançar", "Em conferência", "Com divergência", "Lançado" e "Vinculado à ordem". **Visões:**
+  "A lançar" (padrão), "Com divergência", "Lançados", "Todos" e "Digitadas" (todas as notas sem XML, em qualquer
+  situação, sem contagem). "Aguardando aprovação" e "Na alçada" saíram.
+- **20 documentos por página**, com "Página anterior" e "Próxima página".
+- **Ordem de compra** embaixo da situação: "Sugerida", "Escolhida" (a do rascunho da conferência) ou "Vinculada"; o
+  número abre a ordem.
+- **"Devolver" continua no menu da linha**, só na nota lançada que ainda tem o que devolver e para quem emite NF-e
+  (`nfe_create`); também na nota lançada aberta.
+- **"Baixar DANFE"** ao lado de "Baixar XML", na NF-e com XML.
+- **"Excluir nota digitada"**, com confirmação: só a digitada e só antes de lançar.
+- **Captura com falha:** aviso no alto com o emissor, a hora da falha, a próxima tentativa e "Ver emissor"; com mais de
+  um emissor, a quantidade.
+- **"Nota sem XML"** só para quem lança nota (`invoices_create`); tipo Produto (vira NF-e) ou Serviço (vira NFS-e); cinco
+  motivos; "Cadastrar fornecedor" ao lado do campo. Se a nota já foi digitada, "Abrir a nota digitada".
+- **Excluir filtro salvo** pede confirmação.
+- **Nomes:** "Visões e filtros salvos" (~~"Filtros salvos"~~), "Nenhum documento recebido" (~~"Fila vazia"~~), "Gravar e
+  conferir" (~~"Criar e conferir"~~), "Emissor que recebeu" (~~"Emissor que recebeu a nota"~~). Os riscados foram
+  substituídos em 29/12/2026 (front oficial).
+
 **Decisões do dono de 07/12/2026.**
 
 - **"Todos os emissores"** é a primeira opção do filtro por emissor e o padrão: a lista e as contagens das visões
@@ -24,7 +45,7 @@ lançado), [entrega-futura.md](entrega-futura.md) (remessa e saldo), [fiscal-fil
   e sem manifestação (não entra na seleção do lote), e abre na conferência. Detalhe em
   [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
 - **Fila vazia:** sem filtro (visão "A lançar" ou "Todos", sem busca, tipo nem emissor), a lista vazia mostra o estado
-  vazio guiado: "Fila vazia", o que a lista guarda e as ações "Enviar XML" e "Nota sem XML". Quem não pode enviar vê
+  vazio guiado: ~~"Fila vazia"~~ "Nenhum documento recebido" (29/12/2026), o que a lista guarda e as ações "Enviar XML" e "Nota sem XML". Quem não pode enviar vê
   as ações desabilitadas com o motivo na dica. Com filtro, continua a frase "Nenhum documento neste filtro".
 
 **Decisões do dono de 04/12/2026.**
@@ -48,12 +69,13 @@ como estão.
 - Uma lista só para ~~NF-e, CT-e e NFS-e~~ NF-e e NFS-e (CT-e: substituída em 04/12/2026, ver acima) emitidas para as
   fazendas, com tipo, número e série, fornecedor (com CNPJ), emissor (desde 04/12/2026),
   valor, emissão, situação da manifestação e situação do lançamento: "A lançar", "Em conferência", "Com divergência",
-  "Aguardando aprovação", "Lançado" e "Vinculado à ordem" (~~e "Ignorado"~~: substituída em 04/12/2026, presunção 13)
-  (regra 2; aceite 2).
-- A ordem de compra aparece embaixo da situação do lançamento: a sugerida ("Sugerida"), a vinculada ("Vinculada") ou a
-  que espera a alçada ("Na alçada") (ESP-19, regra 3).
+  ~~"Aguardando aprovação"~~ (substituída em 29/12/2026, front oficial), "Lançado" e "Vinculado à ordem" (~~e
+  "Ignorado"~~: substituída em 04/12/2026, presunção 13) (regra 2; aceite 2).
+- A ordem de compra aparece embaixo da situação do lançamento: a sugerida ("Sugerida"), a vinculada ("Vinculada") ~~ou a
+  que espera a alçada ("Na alçada")~~ (substituída em 29/12/2026, front oficial: a terceira é "Escolhida") (ESP-19,
+  regra 3).
 - Visões prontas: "A lançar" (padrão; junta a lançar, em conferência e com divergência), "Com divergência",
-  "Aguardando aprovação", "Lançados" (lançado e vinculado à ordem), ~~"Ignorados"~~ (substituída em 04/12/2026,
+  ~~"Aguardando aprovação"~~ (substituída em 29/12/2026, front oficial), "Lançados" (lançado e vinculado à ordem), ~~"Ignorados"~~ (substituída em 04/12/2026,
   presunção 13) e "Todos". Filtro por tipo (fica no
   endereço, `?tipo=`, e volta ao recarregar), filtro por emissor (desde 04/12/2026) e busca por número, fornecedor ou
   chave (regra 7).
@@ -73,7 +95,8 @@ como estão.
 - "Baixar XML" em todos os documentos; "Enviar XML" acrescenta um documento à lista (NF-e ou NFS-e; ~~CT-e~~,
   substituída em 04/12/2026: o CT-e é recusado com o caminho da Manifestar CTe). O emissor sai do destinatário (NF-e)
   ou do tomador (NFS-e) do XML. O mesmo documento não entra duas vezes: a recusa diz qual é (regra 3).
-- O cabeçalho mostra a hora da última captura, com a explicação na dica; com falha, a próxima tentativa (regra 8).
+- O cabeçalho mostra a hora da última captura, com a explicação na dica; com falha, a próxima tentativa (regra 8) e,
+  desde 29/12/2026, o aviso com o emissor.
 - A NFS-e segue o mesmo lançamento, sem estoque (regra 9). "NFSe Recebidas" abre esta lista já no tipo NFS-e
   (`?tipo=nfse`) e Favoritos › DF-e abre esta lista (aceite 1, parcial; PF7-18).
 - Quem faz o quê: ver pede `dfe_view`, `dfe_fiscal_view` ou `nfse_view`; manifestar, `dfe_manifest` ou
@@ -103,12 +126,24 @@ As premissas PF7-1 a PF7-17 estão em [nota-de-entrada-por-conferencia.md](nota-
 | PF7-18 | **Dono (D-14)** | O menu está congelado: os itens de hoje ficam ("DFe Recebidas" em Gestão Fiscal › NF-e e em Administrativo › Estoque; "NFSe Recebidas" em Cadastros Base › Fiscais), todos abrindo esta lista; Favoritos › DF-e, que abria uma tela vazia, redireciona para ela. Tirar os itens depende da D-14 (ESP-18, regra 1 e aceite 1 parciais) | `src/router/index.tsx`, `navigationTree.ts` (quando a D-14 sair) |
 | PF7-23 | Decidida em 04/12/2026 | ~~Ignorar é desfeito por "Voltar para a fila" (com histórico), por quem pode lançar; o documento lançado não é ignorado~~. Decisão do dono, 04/12/2026 (presunção 13): não existe "Ignorar"; o documento fica na fila até ser lançado | `ReceivedDocumentsList.tsx`, `receivedDocumentsDemo.ts` (sem `/ignore` e `/restore`) |
 | PF7-21 | **Especialista fiscal** | Manifestação como hoje: só NF-e; justificativa de 15 a 255 caracteres só em desconhecimento e operação não realizada; lote de até 20. Nenhum prazo legal na tela: quem recusa fora do prazo é a SEFAZ | `receivedDocumentsRules.ts` (`MANIFEST_*`), `ReceivedDocumentsDialogs.tsx` |
-| PF7-19 | Revisável | "Com divergência" junta o item com divergência (decidida ou não), o bloqueio da conferência (fornecedor, ordem cancelada, nota repetida, ordem exigida) e a recusa da alçada | `receivedDocumentsDemo.ts` (`launchStateOf`) |
+| PF7-19 | Revisável | "Com divergência" junta o item com divergência (decidida ou não), o bloqueio da conferência (fornecedor, ordem cancelada, nota repetida, ordem exigida) ~~e a recusa da alçada~~ (substituída em 29/12/2026, front oficial) | `receivedDocumentsDemo.ts` (`launchStateOf`) |
 | PF7-20 | Revisável | Filtros salvos por pessoa (pelo nome de quem entra); no protótipo, guardados no navegador | `receivedDocumentsDemo.ts` (`/filters`) |
 | PF7-22 | Revisável | "Lançar retorno" abre o retorno de hoje (`/fiscal/dfes/:id/retorno`) e "Lançar animal", a compra de animais; os dois só na NF-e a lançar | `ReceivedDocumentsList.tsx` (`actionsFor`) |
 | ~~PF7-32~~ | **Dono** | ~~Filtro por emissor opcional ("Todos os emissores"), para as visões contarem a fila inteira; no Cerne de hoje a lista só abre com o emissor escolhido (04/12/2026)~~ Decidida em 07/12/2026: "Todos os emissores" aceito, como opção explícita e padrão | `ReceivedDocumentsList.tsx` (`issuer`), `receivedDocumentsDemo.ts` (`listDocuments`) |
 
 ## O que mudou
+
+**29/12/2026, front oficial (não portar: o oficial já tem).**
+
+- **Lista** (`ReceivedDocumentsList.tsx`): visão "Digitadas", 20 por página, ordem como link, "Baixar DANFE", "Excluir nota
+  digitada" e a confirmação ao excluir filtro (`DeleteConfirmDialog`); sem a situação e a visão da alçada.
+- **Aviso de captura** (`CaptureFailureNotice.tsx`, novo, sobre o `BlockNotice` do kit): "Ver emissor" leva a
+  `/cadastros-base/emissores/:uuid`.
+- **Nota sem XML** (`ManualEntryDialog` em `ReceivedDocumentsDialogs.tsx`, regra em `manualEntryRules.ts`): tipo, cinco
+  motivos (`talao`, `producer`, `gta`, `no_nfe`, `other`) e "Cadastrar fornecedor".
+- **Simulador** (`receivedDocumentsDemo.ts`): paginação, visão das digitadas, `GET /:uuid/danfe`, `DELETE /:uuid`, emissores
+  com falha na captura e a nota 020 (NF-e 2231 da TratorMaq, item de patrimônio).
+- **Textos:** módulo `receivedDocuments` (`list`, `manual`), nos 3 idiomas e no tipo.
 
 **07/12/2026 (não portar): "Todos os emissores", nota sem XML e vazio guiado.** Em
 `src/pages/Fiscal/Dfe/prototype/ReceivedDocumentsList.tsx`: o `Select` do emissor ganhou a opção "Todos os emissores"
@@ -207,6 +242,13 @@ falha fica até recarregar a página.
 `yarn dev` com `VITE_DEV_MOCKS=true`; login `faturista@cerne-demo.test`, `responsavel.fiscal@cerne-demo.test` ou
 `contador@cerne-demo.test` (qualquer senha). O simulador volta ao começo quando a página é recarregada.
 
+**29/12/2026:** o aviso do alto diz que a captura do emissor Boa Vista Grãos falhou, com "Ver emissor". Não há visão nem
+situação de aprovação. Na 5612, escolher outra ordem e "Salvar rascunho": a lista mostra a ordem "Escolhida". "Nota sem
+XML" do tipo Serviço entra como NFS-e e aparece em "Digitadas"; o menu da linha tem "Excluir nota digitada". Na NF-e
+30144, "Baixar DANFE" e "Devolver". Teste: `receivedDocumentsDemo.test.ts`, bloco "lista e nota como no front oficial".
+As frases "Escolha o motivo da nota sem XML.", "Fila vazia" e a contagem de 19 abaixo são de antes: hoje são "Escolha o
+motivo.", "Nenhum documento recebido" e 20.
+
 **07/12/2026:** o filtro de emissor abre em "Todos os emissores" (19 documentos em "Todos"); escolher "Pedro Ferreira
 Lima" deixa 3 e voltar a "Todos os emissores" traz a fila inteira. "Nota sem XML" sem motivo recusa com "Escolha o
 motivo da nota sem XML."; criada, a nota abre na conferência e aparece na lista com "Digitada", sem "Baixar XML" nem
@@ -259,7 +301,10 @@ passos 1, 4 e 11 não conferidos no navegador.
 - [ ] **Produto (D-14):** um item de menu só para documentos recebidos; sair os de Administrativo, Favoritos e
   Cadastros Base (ESP-18, regra 1).
 - [x] **Front (F8):** "Devolver" no documento lançado com saldo a devolver (ESP-16, regra 1).
-- [ ] **Front:** DANFE do documento recebido; marca "remessa" com a explicação (segue a ESP-20, regra 10, e ficou fora
+- [x] **Front (29/12/2026):** como no oficial: "Digitadas", DANFE, excluir nota digitada, aviso de captura, 20 por página,
+  tipo e motivos da nota sem XML, saída de "Aguardando aprovação".
+- [ ] **Front (navegador):** conferir os passos de 29/12/2026.
+- [ ] **Front:** ~~DANFE do documento recebido~~ (feito em 29/12/2026); marca "remessa" com a explicação (segue a ESP-20, regra 10, e ficou fora
   da F8; a marca "pessoal" saiu em 04/12/2026, presunção 13); estado vazio que leva à configuração da captura do emissor (ESP-18, regras 8
   e 10).
 - [ ] **Backend:** `returnable` na linha e no detalhe do documento (NF-e lançada, Operação com devolução e saldo a
@@ -297,3 +342,5 @@ XML (no Cerne de hoje o CT-e recebido só tem desacordo).
 | 04/12/2026 | (commit das presunções) | Presunção 13: sem "Ignorar", "Voltar para a fila", situação "Ignorado" e visão "Ignorados" (regra 6 da ESP-18 riscada, PF7-23 decidida); a 11873 fica a lançar; marca "pessoal" fora do "A fazer"; passos 1, 4 e 11 |
 | 07/12/2026 | (a commitar) | Decisões do dono ("aplicar todas as melhorias avaliadas"): "Todos os emissores" como opção explícita e padrão (PF7-32 decidida); "Nota sem XML" como caminho secundário com motivo (documento "Digitada", sem XML e sem manifestação); estado vazio guiado da fila com "Enviar XML" e "Nota sem XML"; pendências do especialista fiscal listadas |
 | 22/12/2026 | (revisão visual das capturas, a commitar) | Lista (`Dfe/prototype/ReceivedDocumentsList.tsx`): busca, visão, tipo, emissor e "Salvar filtro" numa `ListToolbar` só (`quickFilters` e `actions`); antes eram duas linhas. Em 1440px "Salvar filtro" ainda quebra para a linha de baixo. |
+| 29/12/2026 | (a commitar) | Como no front oficial: sai "Aguardando aprovação"; entram a visão "Digitadas", 20 por página, "Escolhida", "Baixar DANFE", "Excluir nota digitada", o aviso de captura com o emissor e o tipo e os cinco motivos da nota sem XML; nomes do oficial; "Devolver" fica no menu da linha |
+| 30/12/2026 | (a commitar) | Item do menu com a mesma permissão da tela: DF-e, DF-e fiscal ou NFS-e (`navigationPermissions.ts`). |

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-// Onda F5 (03/12/2026; protótipo, não portar) — detalhe da Operação (T-06): leitura com as seções na ordem, ações
-// por permissão (Contador/Faturista só leitura), edição com a regra por UF nascendo do padrão do regime e o diálogo
-// de gravação, e a exclusão de Operação com uso virando o aviso que oferece Desativar.
+// Onda F5 (03/12/2026; protótipo, não portar) — ficha da Operação. 29/12/2026: a ficha passou a ser a do front oficial,
+// então estes testes mudaram com a regra — as abas são as oito do oficial (~~Dados, CFOP do cenário, Tributação…~~), as
+// Exceções fiscais saíram da ficha e a tributação é por regime com linhas por UF (~~"Usar a regra da Operação em GO"~~).
 
 import { ChakraProvider } from '@chakra-ui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { system } from '@/theme';
@@ -16,6 +16,10 @@ import { DEMO_FISCAL_CATALOGS } from '@/mocks/dev-api/handlers/fiscalCatalogsDem
 import type { OperationFiscalDetail } from '@/pages/Fiscal/prototype/operationFiscalService';
 
 import OperacaoDetail from './OperacaoDetail';
+import { blankOperationDraft } from './operationFiscalForm';
+
+// A ficha inteira monta devagar no jsdom (3 a 9 s com a máquina ocupada): prazo maior, mesmas conferências.
+vi.setConfig({ testTimeout: 30000 });
 
 const getMock = vi.fn();
 const impactMock = vi.fn();
@@ -31,10 +35,18 @@ vi.mock('@/hooks/usePermissions', () => ({
 vi.mock('@/pages/Fiscal/prototype/operationFiscalService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/pages/Fiscal/prototype/operationFiscalService')>()),
   getOperationFiscal: (...a: unknown[]) => getMock(...a),
-  getOperationFiscalOptions: async () => ({ issuers: [], products: [], ufs: ['TO', 'GO'], messages: [] }),
+  getOperationFiscalOptions: async () => ({ issuers: [], products: [], ufs: ['TO', 'GO'], messages: [], farms: [] }),
   getOperationImpact: (...a: unknown[]) => impactMock(...a),
   listOperationsByIntent: async () => [],
   saveOperationFiscal: (...a: unknown[]) => saveMock(...a),
+}));
+vi.mock('../operationService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../operationService')>()),
+  listOperationTypeOptions: async () => [],
+}));
+vi.mock('../financialCategories', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../financialCategories')>()),
+  listFinancialCategoryOptions: async () => [],
 }));
 vi.mock('@/pages/Fiscal/prototype/productFiscalService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/pages/Fiscal/prototype/productFiscalService')>()),
@@ -45,11 +57,14 @@ vi.mock('@/components/Form/Select', () => ({
   Select: ({ name, label }: { name: string; label?: string }) => <div data-testid={`select-${name}`}>{label}</div>,
 }));
 
-const DETAIL: OperationFiscalDetail = {
+const RECORD = blankOperationDraft();
+
+const DETAIL = {
   uuid: 'op-1',
+  code: '14',
   name: 'Venda de soja',
-  description: null,
   is_enabled: true,
+  document_situation_code: '00',
   template: {
     uuid: 'tpl-1',
     name: 'Venda de produção',
@@ -58,56 +73,51 @@ const DETAIL: OperationFiscalDetail = {
     validated_by: { name: 'Helena Prado', at: '2026-12-01' },
   },
   origin_kind: 'renamed',
-  operation_type: {
-    uuid: 'type-1',
-    name: 'Venda',
-    // 19/12/2026: o Tipo não tem direção nem "gera financeiro" (são da Operação); natureza de saída.
-    purchase_use: null,
-    moves_stock: true,
-    nature_direction: 'saida',
-  },
+  operation_type: { uuid: 'type-1', name: 'Venda', purchase_use: null, moves_stock: true, nature_direction: 'saida' },
   type_description: null,
   type_links: [],
   intent_group: 'vender',
   direction: 'saida',
   generates_financial: true,
   finality: '1',
+  settings: RECORD.settings,
+  financial_tax: { ...RECORD.financial_tax, generates_receivable: true, tax_direction: 'S' },
+  pis_cofins: RECORD.pis_cofins,
+  cfops: { inside: '5101', inside_non_contributor: null, outside: '6101', outside_non_contributor: null },
+  special_cfops: [],
+  taxation: [{ regime: 'normal', uf: null, values: { icms_cst: '00', icms_rate: 12, pis_cst: '01', cofins_cst: '01' } }],
+  message_lines: [],
   cfop: { inside: '5101', outside: '6101', export: null, export_enabled: false },
   financial_category: null,
   requires_purchase_order: false,
-  regime_defaults: {
-    normal: { icms_cst: '00', icms_rate: 12, pis_cst: '01', cofins_cst: '01', ipi_cst: null },
-    simples: { icms_csosn: '102', pis_cst: '49', cofins_cst: '49', ipi_cst: null },
-  },
-  uf_rules: [
-    {
-      uf: 'TO',
-      regime: 'normal',
-      issuers: ['Fazenda Boa Vista'],
-      values: { icms_cst: '00', icms_rate: 12, pis_cst: '01', cofins_cst: '01' },
-      origins: { icms_cst: 'package', icms_rate: 'package', pis_cst: 'package', cofins_cst: 'package' },
-      changed_by: {},
-      complete: true,
-    },
-    { uf: 'GO', regime: 'simples', issuers: ['Fazenda Serra Azul'], values: null, origins: {}, changed_by: {}, complete: false },
-  ],
-  messages: [{ uuid: 'msg-1', title: 'Diferimento do ICMS', excerpt: 'ICMS diferido conforme a legislação.', is_enabled: true, uf: 'TO', product: null }],
-  exceptions: [{ uuid: 'exc-1', name: 'Soja com redução em TO', status: 'active' }],
   usage_90d: 12,
+  usage_by_kind: { nfe: 10, cte: 0, transfer_nfe: 1, return: 1, total: 12 },
   draft_invoices: 2,
-  missing: [{ kind: 'uf_rule', uf: 'GO' }],
+  missing: [],
   similar: [],
   unsupported: null,
-};
+} as unknown as OperationFiscalDetail;
 
-function renderPage() {
+function Address() {
+  return <output data-testid="address">{useLocation().search}</output>;
+}
+
+function renderPage(query = '') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <ChakraProvider value={system}>
-        <MemoryRouter initialEntries={['/cadastros-base/operacoes/op-1']}>
+        <MemoryRouter initialEntries={[`/cadastros-base/operacoes/op-1${query}`]}>
           <Routes>
-            <Route path="/cadastros-base/operacoes/:uuid" element={<OperacaoDetail />} />
+            <Route
+              path="/cadastros-base/operacoes/:uuid"
+              element={
+                <>
+                  <OperacaoDetail />
+                  <Address />
+                </>
+              }
+            />
           </Routes>
         </MemoryRouter>
       </ChakraProvider>
@@ -117,7 +127,7 @@ function renderPage() {
 
 beforeEach(() => {
   getMock.mockReset().mockResolvedValue(structuredClone(DETAIL));
-  impactMock.mockReset().mockResolvedValue({ drafts: 2, exceptions: 1, messages: 1, draft_link: '/fiscal/nfe-emitidas' });
+  impactMock.mockReset().mockResolvedValue({ drafts: 2, messages: 1, draft_link: '/fiscal/nfe-emitidas' });
   saveMock.mockReset();
   permissions = new Set(['natop_view', 'natop_edit', 'natop_delete']);
 });
@@ -127,59 +137,82 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe('Detalhe da Operação (T-06)', () => {
-  it('abre em leitura com o cabeçalho e as abas na ordem (07/12/2026), o CFOP com descrição e a frase da ordem', async () => {
+describe('Ficha da Operação', () => {
+  it('abre em leitura com a Identificação à vista e as oito abas do oficial, na ordem', async () => {
     renderPage();
     await screen.findByText('Identificação');
-    // Ficha no padrão do kit: cabeçalho com abas; as seções da ficha continuam todas na tela, cada uma na sua aba.
     expect(screen.getByTestId('record-header')).toBeTruthy();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'Dados',
-      'CFOP do cenário',
-      'Tributação',
-      'Mensagens da nota',
+    expect(screen.getAllByRole('tab', { hidden: true }).map((tab) => tab.textContent)).toEqual(
+      expect.arrayContaining(['Configurações', 'Financeiro/Impostos', 'CFOP', 'PIS/COFINS', 'Mensagens', 'Tributações', 'Onde é usada', 'Histórico'])
+    );
+    expect(screen.getAllByRole('tab').slice(0, 8).map((tab) => tab.textContent)).toEqual([
+      'Configurações',
+      'Financeiro/Impostos',
+      'CFOP',
+      'PIS/COFINS',
+      'Mensagens',
+      'Tributações',
       'Onde é usada',
       'Histórico',
     ]);
-    const titles = ['Identificação', 'O que esta Operação faz', 'Produtos permitidos e compra', 'CFOP do cenário', 'Tributação', 'Mensagens da nota', 'Onde é usada'];
-    titles.forEach((title) => expect(screen.getAllByText(title).length).toBeGreaterThan(0));
-    // Na Operação a completude é indicativa ("Recomendado"), nunca "Falta para emitir".
-    expect(screen.queryByText(/Falta para emitir/)).toBeNull();
-    expect(screen.getByText('5101 — Venda de produção do estabelecimento')).toBeTruthy();
-    expect(screen.getByText('Ao emitir, cria um título a receber.')).toBeTruthy();
-    expect(screen.getByText(languagePtBr.BR.operationFiscal.precedence)).toBeTruthy();
-    expect(screen.getByText('Soja com redução em TO').closest('a')?.getAttribute('href')).toBe('/cadastros-base/regras-fiscais/exc-1');
-    expect(screen.getByText('Diferimento do ICMS').closest('a')?.getAttribute('href')).toBe('/cadastros-base/mensagens-da-nota/msg-1');
-    expect(screen.getByText('12 notas')).toBeTruthy();
+    // Os nomes do oficial na Identificação.
+    ['Id', 'Descrição', 'Tipo de documento', 'Finalidade de emissão NF-e'].forEach((label) => expect(screen.getAllByText(label).length).toBeGreaterThan(0));
+    expect(screen.getAllByText('Entrada/Saída').length).toBeGreaterThan(0);
+    // As Exceções fiscais saíram do Cerne.
+    expect(screen.queryByText(/[Ee]xceç/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Comparar com o modelo' })).toBeTruthy();
+  });
+
+  it('?aba=cfop abre a aba, com o CFOP e a descrição; trocar de aba atualiza o endereço', async () => {
+    renderPage('?aba=cfop');
+    await screen.findByText('Identificação');
+    expect(screen.getByRole('tab', { name: 'CFOP' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('5101 — Venda de produção do estabelecimento')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tributações' }));
+    await waitFor(() => expect(screen.getByTestId('address').textContent).toContain('aba=tributacoes'));
   });
 
   it('sem natop_edit e natop_delete (Contador, Faturista): só leitura, sem ações', async () => {
     permissions = new Set(['natop_view']);
     renderPage();
     await screen.findByText('Identificação');
-    expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Desativar' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Excluir' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Nova mensagem' })).toBeNull();
+    ['Editar', 'Desativar', 'Excluir', 'Nova mensagem'].forEach((name) => expect(screen.queryByRole('button', { name })).toBeNull());
     expect(screen.getByRole('button', { name: 'Comparar com o modelo' })).toBeTruthy();
   });
 
-  it('na edição, ligar a regra de GO nasce do padrão do Simples e salvar abre o diálogo com o impacto', async () => {
-    renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
-    // A tributação tem aba própria (07/12/2026) e já abre aberta.
-    fireEvent.click(screen.getByRole('tab', { name: /Tributação/ }));
-    const toggle = (await screen.findByRole('checkbox', { name: 'Usar a regra da Operação em GO' })) as HTMLInputElement;
-    expect(toggle.checked).toBe(false);
-    fireEvent.click(toggle);
-    await waitFor(() => expect((screen.getByRole('checkbox', { name: 'Usar a regra da Operação em GO' }) as HTMLInputElement).checked).toBe(true));
-    expect(screen.getAllByText('Situação tributária do ICMS (CSOSN)').length).toBeGreaterThan(0);
+  it('salvar abre o diálogo com o impacto e o motivo obrigatório, sem "Vale a partir de"', async () => {
+    saveMock.mockResolvedValue(structuredClone(DETAIL));
+    renderPage('?editar=1');
+    const name = await waitFor(() => {
+      const input = document.querySelector('input[name="name"]') as HTMLInputElement | null;
+      if (!input) throw new Error('sem o campo');
+      return input;
+    });
+    fireEvent.change(name, { target: { value: 'Venda de soja em grão' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    await screen.findByText('Salvar a Operação');
-    await screen.findByText('2 notas em digitação');
-    expect(impactMock).toHaveBeenCalledWith('op-1');
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByText('Salvar a Operação');
+    await within(dialog).findByText('2 notas em digitação');
+    expect(within(dialog).queryByText(/Vale a partir de/)).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await within(dialog).findByText(languagePtBr.BR.fiscalKit.changeLog.errors.reason);
+    expect(saveMock).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Nome mais claro' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(saveMock).toHaveBeenCalledWith('op-1', expect.objectContaining({ reason: 'Nome mais claro', operation: expect.objectContaining({ name: 'Venda de soja em grão' }) }))
+    );
+  });
+
+  it('erro de campo abre a aba dele e conta na aba', async () => {
+    getMock.mockReset().mockResolvedValue({ ...structuredClone(DETAIL), cfops: { inside: null, inside_non_contributor: null, outside: null, outside_non_contributor: null } });
+    renderPage('?editar=1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(screen.getByRole('tab', { name: /^CFOP/ }).getAttribute('aria-selected')).toBe('true'));
+    expect(screen.getByRole('tab', { name: /^CFOP/ }).textContent).toContain('2');
+    expect(screen.getAllByText('Este campo é obrigatório').length).toBe(2);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('Operação com uso não é excluída: o aviso oferece Desativar', async () => {

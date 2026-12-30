@@ -1,6 +1,6 @@
 # Implantação fiscal: assistente e checklist da configuração
 
-Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + regras puras e ajustes do kit
+Atualizado em 30/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + regras puras e ajustes do kit
 (portáveis)
 
 Relacionados: [emissores.md](emissores.md) ("Novo" e estado vazio abrindo o assistente; ativação da produção),
@@ -17,6 +17,19 @@ Relacionados: [emissores.md](emissores.md) ("Novo" e estado vazio abrindo o assi
 
 **Protótipo, onda F9 (03/12/2026).** Sem a flag, as duas rotas não existem, o "Novo" de Emissores abre o cadastro de
 produção e o fluxo "Implantação fiscal" não aparece nos Primeiros passos.
+
+**29/12/2026 — passo do emissor igual ao do front oficial (decisão do dono: cadastros fiscais iguais em função, nomes e
+posição):**
+
+- Três grupos: dados do emissor, endereço e PIS e COFINS. O município vem da busca e traz a UF; o CEP completa só os
+  campos vazios.
+- **Obrigatórios para quem emite:** CEP, rua, número, bairro, município e as alíquotas padrão de PIS e de COFINS (0
+  vale). E-mail é conferido quando preenchido.
+- **Inscrição estadual vazia recebe a da fazenda;** diferente da cadastrada na fazenda, só avisa.
+- Emissor do Simples com alíquota de PIS ou COFINS vê o aviso, sem bloquear.
+- O passo 7 pede o "Próximo número em produção" na primeira ativação ([emissores.md](emissores.md)).
+- Não trazido do oficial, por decisão de apresentação: o aviso explicativo dos dados do titular e a ação separada
+  "Preparar nota de teste" (o passo 6 já abre com a nota pronta para emitir).
 
 **Decisões do dono de 07/12/2026 ("aplicar todas as melhorias avaliadas"; análise do protótipo, itens 12 e 18):**
 
@@ -51,7 +64,8 @@ produção e o fluxo "Implantação fiscal" não aparece nos Primeiros passos.
   aceite 2). Abaixo dos passos: "Começada por {nome} em {data}" e "Última alteração por {nome} em {data}".
 - **Passo 1 — Quem emite as notas:** "Vai emitir nota fiscal pelo Cerne?" (dois cartões), nome ou razão social, nome
   fantasia, CPF ou CNPJ com dígito, regime, UF, município, fazenda (07/12/2026) e inscrição estadual. Quem emite
-  precisa de regime, UF, fazenda e inscrição (T-02). O primeiro emissor do contratante novo vem preenchido com o
+  precisa de regime, UF, fazenda e inscrição (T-02) e, desde 29/12/2026, de endereço e das alíquotas de PIS e COFINS
+  (acima; a inscrição pode vir da fazenda). O primeiro emissor do contratante novo vem preenchido com o
   titular, menos a fazenda e a inscrição (PF9-15). O emissor gravado nasce em homologação, ~~sem fazenda vinculada
   (PF9-9)~~ com a fazenda escolhida vinculada (substituída em 07/12/2026; PF4-11).
 - **"Não vou emitir nota agora"** encerra a implantação daquele emissor no passo 1 (regra 3): a tela final diz que o
@@ -157,6 +171,11 @@ implantação dos outros módulos e a conversão de dados vindos de outro sistem
 
 ## O que mudou
 
+**Igual ao front oficial (29/12/2026):** `implantacao/IssuerStep.tsx` (com `IssuerContactFields` e
+`IssuerPisCofinsFields`), `TestInvoiceStep.tsx`, `src/utils/fiscalSetupChecklist.ts` (`setupIssuerErrors`,
+`setupStateRegistration`, `setupRegistrationDiffers`; portável), `fiscalSetupService.ts`, `fiscalSetupDemo.ts` e
+`languageFiscalSetup.ts` nos 3 idiomas.
+
 | Tela | O que a pessoa vê |
 |---|---|
 | Assistente de implantação | `FormContainer` com o seletor do emissor (`Select`) e "Ver checklist"; `StepIndicator` (rótulo abaixo, etapas feitas); `StepHeader` em cada passo; `StepBody`/`StepFooter` ("Sair" no passo 1, "Voltar", "Continuar" e "Concluir"); aviso de retomada e recusas pela C-16 (`BlockNotice`); "Começada por" e "Última alteração por"; tela final pela C-08 (`GuidedEmptyState`); erro de leitura pelo `QueryErrorState` |
@@ -208,7 +227,8 @@ começo quando a página é recarregada.
 
 1. Cadastros Base › Fiscais › Emissores NFe: lista vazia; o estado vazio (ou "Novo") abre o assistente no passo 1, com
    os dados do titular. Sem responder "Vai emitir nota?", "Continuar" recusa no campo.
-2. Passo 1: "Sim, vou emitir", regime normal, inscrição `13145896210` (errada de propósito), Continuar.
+2. Passo 1: "Sim, vou emitir", regime normal, inscrição `13145896210` (errada de propósito), Continuar. (29/12/2026) Sem
+   endereço ou sem as alíquotas de PIS e COFINS, cada campo acusa; preencha e continue.
 3. Passo 2: enviar um arquivo com "vencido" no nome (ex.: `certificado-vencido.pfx`) e uma senha: "O certificado venceu
    em …" e o passo não avança. Trocar por `certificado.pfx`, verificar e continuar.
 4. Passo 3: marcar "Vende a produção", "Compra insumos", "Exporta" e "Vende com substituição tributária": o aviso do
@@ -258,6 +278,7 @@ endereço do assistente abre o cadastro de produção); o tempo de 15 minutos da
 - [ ] **Front (navegador):** com `implantacao@cerne-demo.test`, o passo 1 pede a fazenda ao escolher "Vou emitir" e
   recusa sem ela; depois do passo 1, o Início mostra o cartão com o número de itens e "Ver o que falta" abre o
   checklist; com o checklist completo, o cartão some.
+- [ ] **Front (navegador):** conferir o passo 1 com endereço, PIS e COFINS (29/12/2026).
 - [ ] **Produto:** medir a H-03 e o critério de 15 minutos da T-02 com administradores novos (roteiro U-01).
 - [ ] **Backend:** progresso da implantação por emissor (passo atual, quem começou e quem mexeu); leitura e validade do
   certificado real, sem guardar a senha; atividades do contratante e aceite do pacote (cria Operações e mensagens
@@ -286,3 +307,4 @@ fiscal); PF9-7 e PF9-8 (financeiro); as demais (PF9-1, PF9-6, PF9-10, PF9-13 e P
 | 03/12/2026 | (commit da rodada final fiscal) | Assistente em tela estreita: a linha das sete etapas não sobrepõe os rótulos (rola na horizontal; `StepIndicator` do kit); com o diálogo "Ativar produção" aberto, o balão do tutorial some até o diálogo fechar (`guided-tour.css`); painel dos Primeiros passos com rolagem por dentro em 768 px (`TourHelper.tsx`); passo do tutorial com o texto "Cadastros Base" (`flows.ts`); Faturista, Responsável fiscal, checklist em 100% e "Ver a nota" conferidos no navegador |
 | 07/12/2026 | — | Checklist em leitura fácil: resumo com "Faltam N itens" e barra; o que falta primeiro, numerado (obrigatórios antes), com o próximo passo destacado e uma ação principal por item; "Já feito" e "Não se aplica" recolhidos; texto de 16 px ou maior e escuro; motivo com "marcado por"; peças novas do kit em `SetupChecklist.tsx` e testes da tela e do kit |
 | 07/12/2026 | (a commitar) | Decisões do dono sobre a análise do protótipo: fazenda obrigatória no passo do emissor para quem emite (PF9-9 riscada; `setupIssuerErrors` com `farm_uuid`; o emissor nasce com a fazenda vinculada) e cartão "Configuração fiscal incompleta" no Início (PF9-5 decidida; `FiscalSetupHomeCard.tsx`, `setupHomeCard`); premissas PF9-17 e PF9-18 |
+| 30/12/2026 | (a commitar) | Passo do emissor igual ao do front oficial (decisão de 29/12/2026): endereço, PIS e COFINS obrigatórios, inscrição que herda a da fazenda, aviso do Simples e próximo número em produção |

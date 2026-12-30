@@ -48,10 +48,10 @@ import {
   GeneralSection,
   type RecordErrors,
   StockSection,
-  SuppliersSection,
   UnitsSection,
 } from './ProductRecordSections';
 import type { ProductRecordOptions } from './productRecordService';
+import { ProductSupplierCodesSection } from './ProductSupplierCodesSection';
 
 export const EMPTY_RECORD: ProductRecordData = {
   code: null,
@@ -192,11 +192,6 @@ export function ProductRecordPanels({
           <StockSection {...sectionProps} agroKind={agroKind} tracking={layout.tracking} />
         </Tabs.Content>
       )}
-      {shows('suppliers') && (
-        <Tabs.Content value="suppliers">
-          <SuppliersSection {...sectionProps} />
-        </Tabs.Content>
-      )}
       <Tabs.Content value="fiscal">
         {editing || !productUuid ? (
           <ProductFiscalStep
@@ -217,6 +212,11 @@ export function ProductRecordPanels({
           <ProductFiscalSummary productUuid={productUuid} showOperations={false} showHistory={false} compact />
         )}
       </Tabs.Content>
+      {shows('suppliers') && (
+        <Tabs.Content value="suppliers">
+          <ProductSupplierCodesSection {...sectionProps} />
+        </Tabs.Content>
+      )}
       {agroKind && shows('agronomic') && (
         <Tabs.Content value="agronomic">
           <AgronomicSection {...sectionProps} agroKind={agroKind} />

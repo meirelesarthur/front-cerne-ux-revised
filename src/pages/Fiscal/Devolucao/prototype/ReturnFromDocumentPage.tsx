@@ -14,17 +14,21 @@
 //     devolução pede `nfe_edit`, como o cancelamento da NF-e (decisão do dono, 07/12/2026; substitui a PF8-2);
 //   - por item, o saldo (C-17: comprado ou vendido, já devolvido, saldo) com a quantidade a devolver na coluna de
 //     entrada; nada passa do saldo (a recusa é a de `utils/returnBalance.ts`, a mesma do simulador);
-//   - impostos na proporção, em leitura (C-01 "Do documento"); sem nota complementar (Q-14);
+//   - impostos na proporção, em leitura (C-01 "Do documento");
 //   - "Conferir e emitir" pelo fluxo da NF-e (F6): resumo, estados do envio e C-09 em homologação;
 //   - as devoluções desta nota, com o cancelamento (C-05 reforçada); cancelada, o saldo volta.
 // Sem `nfe_create` (Contador), a tela só lê: a origem, o saldo e as devoluções.
+//
+// 29/12/2026 (front oficial): "Conferir e emitir" grava a devolução em digitação antes do resumo (`?devolucao=`), e ela
+// já reserva o saldo; gravada, só mudam quantidades, motivo, frete e observação ("Salvar"). A aba Itens ganha
+// "Estoque e título" (`ReturnEffectsPanel`), e o cancelamento diz cada efeito que desfaz.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Box, Flex, SimpleGrid, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { DetailGrid } from '@/components/Form/DetailGrid';
@@ -61,6 +65,7 @@ import {
   returnProblemText,
   returnSourceBlock,
 } from '@/utils/returnBalance';
+import { cancelEffectLines } from '@/utils/returnEffects';
 
 import type { Option } from '@/@types/option';
 
@@ -78,14 +83,19 @@ import { NFE_FREIGHTS, type NfeFreight, nfeQueryKey } from '@/pages/Fiscal/proto
 import { receivedDocumentsQueryKey } from '@/pages/Fiscal/prototype/receivedDocumentsService';
 import {
   cancelReturn,
-  createReturn,
   getReturn,
   getReturnSource,
+  RETURN_PARAM,
   type ReturnKind,
+  returnPath,
   returnQueryKey,
   returnSourcePath,
   type ReturnView,
+  saveReturn,
+  transmitReturn,
 } from '@/pages/Fiscal/prototype/returnService';
+
+import { ReturnEffectsPanel } from './ReturnEffectsPanel';
 
 const quantityText = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 
@@ -105,12 +115,29 @@ const SOURCE_STATE_COLOR = { active: 'green.600', cancelled: 'semanticNeutral.40
 export default function ReturnFromDocumentPage() {
   const { invoiceId, nfeId } = useParams<{ invoiceId?: string; nfeId?: string }>();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const kind: ReturnKind = location.pathname.startsWith('/fiscal/') ? 'sale' : 'entry';
   const sourceUuid = (kind === 'sale' ? nfeId : invoiceId) ?? '';
-  return <ReturnEditor key={`${kind}-${sourceUuid}`} kind={kind} sourceUuid={sourceUuid} />;
+  const returnUuid = searchParams.get(RETURN_PARAM);
+  return (
+    <ReturnEditor
+      key={`${kind}-${sourceUuid}-${returnUuid ?? 'new'}`}
+      kind={kind}
+      sourceUuid={sourceUuid}
+      returnUuid={returnUuid}
+    />
+  );
 }
 
-function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: string }) {
+interface ReturnEditorProps {
+  kind: ReturnKind;
+  sourceUuid: string;
+  /** Devolução já gravada (`?devolucao=`); nula na devolução nova. */
+  returnUuid: string | null;
+}
+
+function ReturnEditor({ kind, sourceUuid, returnUuid }: ReturnEditorProps) {
+  const location = useLocation();
   const { languageGB } = useLanguage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -129,12 +156,23 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
 
   // ---- dados ----
   const sourceQuery = useQuery({
-    queryKey: [returnQueryKey.source, kind, sourceUuid],
-    queryFn: () => getReturnSource(kind, sourceUuid),
+    queryKey: [returnQueryKey.source, kind, sourceUuid, returnUuid],
+    queryFn: () => getReturnSource(kind, sourceUuid, returnUuid),
     refetchOnWindowFocus: false,
     retry: false,
   });
-  const data = sourceQuery.data ?? null;
+  // A devolução gravada; no envio, consulta até a resposta da SEFAZ.
+  const recordQuery = useQuery({
+    queryKey: [returnQueryKey.detail, returnUuid],
+    queryFn: () => getReturn(returnUuid as string),
+    enabled: !!returnUuid,
+    refetchOnWindowFocus: false,
+    retry: false,
+    refetchInterval: (query) => ((query.state.data as ReturnView | undefined)?.status === 'processing' ? 400 : false),
+  });
+  const record = recordQuery.data ?? null;
+  const isDraft = record?.status === 'draft';
+  const data = returnUuid && !record ? null : (sourceQuery.data ?? null);
 
   // ---- rascunho ----
   const [operationUuid, setOperationUuid] = useState<string | null>(null);
@@ -146,24 +184,39 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   const [notes, setNotes] = useState('');
   const [freight, setFreight] = useState<NfeFreight>('none');
   const [attempted, setAttempted] = useState(false);
+  /** Mudança ainda não gravada (só conta na devolução gravada). */
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (data?.default_operation_uuid && operationUuid === null) setOperationUuid(data.default_operation_uuid);
+    if (!returnUuid && data?.default_operation_uuid && operationUuid === null) setOperationUuid(data.default_operation_uuid);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data?.default_operation_uuid]);
 
+  // A devolução gravada preenche a tela uma vez.
+  const loadedRef = useRef(false);
+  useEffect(() => {
+    if (!record || loadedRef.current) return;
+    loadedRef.current = true;
+    setOperationUuid(record.operation.uuid);
+    setQuantities(Object.fromEntries(record.lines.map((line) => [line.key, line.quantity])));
+    setReason(record.reason);
+    setNotes(record.notes);
+    setFreight(record.freight);
+  }, [record]);
+
   // ---- emissão (mesmo fluxo da NF-e, F6) ----
-  const [emitOpen, setEmitOpen] = useState(false);
+  // Gravada pela primeira vez, a URL ganha `?devolucao=` e a tela remonta: o resumo abre pelo `state` da navegação.
+  const [emitOpen, setEmitOpen] = useState(() => !!(location.state as { emit?: boolean } | null)?.emit);
   const [transmitting, setTransmitting] = useState(false);
-  const [currentUuid, setCurrentUuid] = useState<string | null>(null);
-  const currentQuery = useQuery({
-    queryKey: [returnQueryKey.detail, currentUuid],
-    queryFn: () => getReturn(currentUuid as string),
-    enabled: !!currentUuid,
-    refetchOnWindowFocus: false,
-    refetchInterval: (query) => ((query.state.data as ReturnView | undefined)?.status === 'processing' ? 400 : false),
-  });
-  const current = currentQuery.data ?? null;
+  /** O envio partiu desta tela: a resposta da SEFAZ avisa a pessoa. */
+  const [awaiting, setAwaiting] = useState(false);
+  useEffect(() => {
+    // O `state` já foi usado: recarregar a página não reabre o resumo.
+    if ((location.state as { emit?: boolean } | null)?.emit)
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ---- cancelamento ----
   const [cancelTarget, setCancelTarget] = useState<ReturnView | null>(null);
@@ -172,45 +225,40 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   const [cancelling, setCancelling] = useState(false);
 
   const refreshAll = async () => {
-    await sourceQuery.refetch();
+    await queryClient.invalidateQueries({ queryKey: [returnQueryKey.source] });
+    await queryClient.invalidateQueries({ queryKey: [returnQueryKey.detail] });
     await queryClient.invalidateQueries({ queryKey: [nfeQueryKey.list] });
     await queryClient.invalidateQueries({ queryKey: [receivedDocumentsQueryKey.list] });
   };
 
-  const resetDraft = () => {
-    setQuantities({});
-    setChangingPartner(false);
-    setPartnerUuid(null);
-    setPartnerReason('');
-    setReason('');
-    setNotes('');
-    setFreight('none');
-    setAttempted(false);
-  };
-
   // Resposta da SEFAZ: fecha o diálogo e mostra o resultado.
   useEffect(() => {
-    if (!current || current.status === 'processing') return;
+    if (!awaiting || !record || record.status === 'processing' || record.status === 'draft') return;
+    setAwaiting(false);
     setEmitOpen(false);
-    setCurrentUuid(null);
-    if (current.status === 'authorized') {
-      toaster.success({ title: fill(R.toasts.authorized, { number: current.number }) });
-      resetDraft();
+    if (record.status === 'authorized') {
+      toaster.success({ title: fill(R.toasts.authorized, { number: record.number }) });
     } else {
-      toaster.error({ title: R.returns.statuses[current.status] });
+      toaster.error({ title: R.returns.statuses[record.status] });
     }
     void refreshAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.status]);
+  }, [awaiting, record?.status]);
 
   // ---- conferência (a mesma regra do simulador) ----
   const source = data?.source ?? null;
   const items = useMemo(() => data?.items ?? [], [data?.items]);
   const operations = data?.operations ?? [];
   const selectedOperation = operations.find((operation) => operation.uuid === operationUuid) ?? null;
-  const partnerChanged = changingPartner && !!partnerUuid && partnerUuid !== source?.partner.uuid;
-  const block = source ? returnSourceBlock(source.state, items) : null;
-  const editable = canEmit && !!data && !block;
+  const partnerChanged = !record && changingPartner && !!partnerUuid && partnerUuid !== source?.partner.uuid;
+  // Depois de emitida, a devolução aberta só é lida: o saldo da origem não a impede mais.
+  const block = source && (!record || isDraft) ? returnSourceBlock(source.state, items) : null;
+  const editable = canEmit && !!data && !block && (!record || isDraft);
+  /** Muda um campo e marca a devolução gravada como alterada. */
+  const change = (apply: () => void) => {
+    apply();
+    setDirty(true);
+  };
 
   const check = useMemo(
     () =>
@@ -238,37 +286,73 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
     return problem.code === 'overBalance' ? R.balance.fieldErrors.overBalance : R.balance.fieldErrors.invalid;
   };
 
-  const checkAndEmit = () => {
+  /** Sem problema na conferência; com problema, abre a primeira aba com erro (Itens, depois Dados da nota). */
+  const passesCheck = (): boolean => {
     setAttempted(true);
-    if (check.problems.length > 0) {
-      // Abre a primeira aba com erro (a ordem das abas: Itens, depois Dados da nota).
-      const pending = check.problems.filter((problem) => problem.code !== 'source');
-      setTab(pending.some((problem) => problemTab(problem) === 'items') || !pending.length ? 'items' : 'invoice');
-      window.setTimeout(() => document.getElementById('return-check')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+    if (check.problems.length === 0) return true;
+    const pending = check.problems.filter((problem) => problem.code !== 'source');
+    setTab(pending.some((problem) => problemTab(problem) === 'items') || !pending.length ? 'items' : 'invoice');
+    window.setTimeout(() => document.getElementById('return-check')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+    return false;
+  };
+
+  /** Grava a devolução em digitação; nula quando o servidor recusa (o aviso já saiu). */
+  const save = async (): Promise<ReturnView | null> => {
+    setSaving(true);
+    try {
+      const saved = await saveReturn(
+        {
+          kind,
+          source_uuid: sourceUuid,
+          operation_uuid: operationUuid,
+          quantities,
+          partner_uuid: partnerChanged ? partnerUuid : null,
+          partner_reason: partnerChanged ? partnerReason.trim() : '',
+          can_change_partner: canChangePartner,
+          reason: reason.trim(),
+          notes: notes.trim(),
+          freight,
+          author,
+        },
+        returnUuid
+      );
+      queryClient.setQueryData([returnQueryKey.detail, saved.uuid], saved);
+      setDirty(false);
+      toaster.success({ title: R.toasts.saved });
+      await refreshAll();
+      return saved;
+    } catch (error) {
+      toaster.error({ title: R.actions.save, description: extractApiErrorMessage(error) });
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveDraft = () => {
+    if (passesCheck()) void save();
+  };
+
+  // Grava antes do resumo: a devolução em digitação já reserva o saldo (29/12/2026, front oficial).
+  const checkAndEmit = async () => {
+    if (!passesCheck()) return;
+    if (record && !dirty) {
+      setEmitOpen(true);
       return;
     }
-    setEmitOpen(true);
+    const saved = await save();
+    if (!saved) return;
+    if (record) setEmitOpen(true);
+    else navigate(returnPath(kind, sourceUuid, saved.uuid), { replace: true, state: { emit: true } });
   };
 
   const transmit = async () => {
-    if (!data) return;
+    if (!record) return;
     setTransmitting(true);
     try {
-      const created = await createReturn({
-        kind,
-        source_uuid: sourceUuid,
-        operation_uuid: operationUuid,
-        quantities,
-        partner_uuid: partnerChanged ? partnerUuid : null,
-        partner_reason: partnerChanged ? partnerReason.trim() : '',
-        can_change_partner: canChangePartner,
-        reason: reason.trim(),
-        notes: notes.trim(),
-        freight,
-        author,
-      });
-      queryClient.setQueryData([returnQueryKey.detail, created.uuid], created);
-      setCurrentUuid(created.uuid);
+      const sent = await transmitReturn(record.uuid);
+      setAwaiting(true);
+      queryClient.setQueryData([returnQueryKey.detail, sent.uuid], sent);
     } catch (error) {
       setEmitOpen(false);
       toaster.error({ title: R.actions.check, description: extractApiErrorMessage(error) });
@@ -277,11 +361,8 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
     }
   };
 
-  const emitPhase: NfeEmitPhase = currentUuid
-    ? current?.transmission === 'waiting'
-      ? 'waiting'
-      : 'sending'
-    : 'summary';
+  const emitPhase: NfeEmitPhase =
+    record?.status === 'processing' ? (record.transmission === 'waiting' ? 'waiting' : 'sending') : 'summary';
 
   const confirmCancel = async () => {
     if (!cancelTarget) return;
@@ -315,7 +396,16 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   // "Voltar" é o X do `FormContainer`.
   const footer = editable ? (
     <ActionFooter>
-      <Button title={R.actions.check} type="button" onClick={checkAndEmit} disabled={transmitting} />
+      {record && (
+        <Button
+          title={R.actions.save}
+          variant="secondary"
+          type="button"
+          onClick={saveDraft}
+          disabled={!dirty || saving || transmitting}
+        />
+      )}
+      <Button title={R.actions.check} type="button" onClick={() => void checkAndEmit()} disabled={saving || transmitting} />
     </ActionFooter>
   ) : undefined;
 
@@ -325,8 +415,15 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
         title={R.pageTitle}
         headerActions={<Button title={R.actions.back} variant="secondary" type="button" onClick={() => navigate(sourcePath)} />}
       >
-        {sourceQuery.isError ? (
-          <QueryErrorState error={sourceQuery.error} onRetry={() => sourceQuery.refetch()} isRetrying={sourceQuery.isFetching} />
+        {sourceQuery.isError || recordQuery.isError ? (
+          <QueryErrorState
+            error={sourceQuery.error ?? recordQuery.error}
+            onRetry={() => {
+              if (sourceQuery.isError) void sourceQuery.refetch();
+              if (recordQuery.isError) void recordQuery.refetch();
+            }}
+            isRetrying={sourceQuery.isFetching || recordQuery.isFetching}
+          />
         ) : (
           <Flex justify="center" py={16}>
             <Spinner />
@@ -377,7 +474,22 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
     }));
   const operationOptions: Option[] = operations.map((operation) => ({ value: operation.uuid, label: operation.name }));
 
-  const operationSection = editable && (
+  // Gravada, a devolução mantém a Operação e o parceiro: só leitura.
+  const operationSection = record ? (
+    <FormSection title={R.sections.operation} columns={1}>
+      <DetailGrid
+        columns={{ base: 1, md: 3 }}
+        items={[
+          { itemKey: 'operation', label: R.fields.operation, value: record.operation.name },
+          { itemKey: 'cfop', label: R.fields.cfop, value: record.cfop ?? '—' },
+          { itemKey: 'partner', label: partnerLabel, value: record.partner.name },
+          ...(record.partner_reason
+            ? [{ itemKey: 'partnerReason', label: R.fields.partnerReason, value: record.partner_reason }]
+            : []),
+        ]}
+      />
+    </FormSection>
+  ) : editable && (
     <FormSection title={R.sections.operation} hint={R.hints.partner} columns={1}>
       <Stack gap={4}>
         <SimpleGrid templateColumns={TWO_FIELDS} gap={4} alignItems="start">
@@ -490,7 +602,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
                         textAlign="right"
                         value={quantities[row.key] ?? null}
                         error={fieldErrorOf(row.key)}
-                        onValueChange={(value) => setQuantities((prev) => ({ ...prev, [row.key]: value }))}
+                        onValueChange={(value) => change(() => setQuantities((prev) => ({ ...prev, [row.key]: value })))}
                       />
                     </Flex>
                   ) : (
@@ -507,8 +619,13 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   );
 
   const T = R.taxes;
-  const returnedLines = check.lines.filter((line) => line.quantity > 0);
-  const taxesSection = editable && (
+  const returnedLines = editable
+    ? check.lines
+        .filter((line) => line.quantity > 0)
+        .map((line) => ({ ...line, description: line.item.description, unit: line.item.unit }))
+    : (record?.lines ?? []);
+  const totals = editable || !record ? check.totals : record.totals;
+  const taxesSection = (editable || record) && (
     <FormSection title={R.sections.taxes} hint={R.hints.taxes} columns={1}>
       <Stack gap={2}>
         <Flex justify="flex-end">
@@ -526,8 +643,8 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
             ...returnedLines.map((line) => ({
               key: line.key,
               cells: {
-                item: line.item.description,
-                quantity: `${quantityText(line.quantity)} ${line.item.unit}`,
+                item: line.description,
+                quantity: `${quantityText(line.quantity)} ${line.unit}`,
                 products: money(line.value),
                 ...Object.fromEntries(RETURN_TAX_FIELDS.map((field) => [field, money(line.taxes[field])])),
               },
@@ -538,8 +655,8 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
               cells: {
                 item: T.total,
                 quantity: '',
-                products: money(check.totals.products),
-                ...Object.fromEntries(RETURN_TAX_FIELDS.map((field) => [field, money(check.totals[field])])),
+                products: money(totals.products),
+                ...Object.fromEntries(RETURN_TAX_FIELDS.map((field) => [field, money(totals[field])])),
               },
             },
           ]}
@@ -547,11 +664,22 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
         <Flex justify="flex-end" gap={2} align="baseline">
           <Text fontWeight="medium">{nfeText.emission.total}</Text>
           <Text fontWeight="semibold" css={{ fontVariantNumeric: 'tabular-nums' }}>
-            {money(check.totals.total)}
+            {money(totals.total)}
           </Text>
         </Flex>
       </Stack>
     </FormSection>
+  );
+
+  // A prévia é a da devolução gravada: com mudança por gravar, ela espera o "Salvar".
+  const effectsSection = record && (
+    <ReturnEffectsPanel
+      effects={record.effects}
+      preview={dirty ? null : record.effects_preview}
+      beforeIssue={isDraft || record.status === 'processing'}
+      partnerName={record.partner.name}
+      formatQuantity={quantityText}
+    />
   );
 
   const freightOptions: Option[] = NFE_FREIGHTS.map((value) => ({ value, label: nfeText.freight[value] }));
@@ -565,7 +693,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
             noClearable
             options={freightOptions}
             value={freightOptions.find((option) => option.value === freight) ?? null}
-            onChange={(selected) => setFreight(((selected as Option | null)?.value as NfeFreight) ?? 'none')}
+            onChange={(selected) => change(() => setFreight(((selected as Option | null)?.value as NfeFreight) ?? 'none'))}
           />
         </SimpleGrid>
         <Textarea
@@ -574,7 +702,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
           placeholder={R.placeholders.reason}
           maxLength={RETURN_REASON_MAX}
           value={reason}
-          onChange={(event) => setReason(event.target.value)}
+          onChange={(event) => change(() => setReason(event.target.value))}
           helperText={fill(E.counter, { count: reason.trim().length, max: RETURN_REASON_MAX })}
         />
         <Textarea
@@ -582,13 +710,17 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
           label={R.fields.notes}
           placeholder={R.placeholders.notes}
           value={notes}
-          onChange={(event) => setNotes(event.target.value)}
+          onChange={(event) => change(() => setNotes(event.target.value))}
         />
       </Stack>
     </FormSection>
   );
 
   const RT = R.returns;
+  const numberOf = (view: ReturnView): string => {
+    if (view.number !== null) return fill(nfeText.list.numberSeries, { number: view.number, series: view.series ?? '—' });
+    return view.status === 'draft' ? nfeText.list.noNumber : RT.numberPending;
+  };
   const returnsSection = (
     <FormSection title={R.sections.returns} columns={1}>
       {data.returns.length === 0 ? (
@@ -602,7 +734,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
             { key: 'operation', header: RT.columns.operation, minWidth: '180px' },
             { key: 'total', header: RT.columns.total, align: 'right' },
             { key: 'status', header: RT.columns.status },
-            { key: 'actions', header: '', align: 'right' },
+            { key: 'actions', header: RT.columns.actions, align: 'right' },
           ]}
           rows={data.returns.map((view) => ({
             key: view.uuid,
@@ -610,9 +742,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
               number: (
                 <Stack gap={0}>
                   <Text fontWeight="medium" whiteSpace="nowrap">
-                    {view.number !== null
-                      ? fill(nfeText.list.numberSeries, { number: view.number, series: view.series ?? '—' })
-                      : RT.numberPending}
+                    {numberOf(view)}
                   </Text>
                   {view.reason && (
                     <Text fontSize="sm" color="fg.muted" lineClamp="1">
@@ -634,20 +764,34 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
               ),
               total: money(view.totals.total),
               status: <StatusTag size="sm" label={RT.statuses[view.status]} color={NFE_STATUS_COLOR[view.status]} />,
-              actions:
-                canCancel && view.status === 'authorized' ? (
-                  <Button
-                    title={RT.cancel}
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    onClick={() => {
-                      setCancelReason('');
-                      setCancelError(undefined);
-                      setCancelTarget(view);
-                    }}
-                  />
-                ) : null,
+              actions: (
+                <Flex justify="flex-end" gap={1} wrap="wrap">
+                  {view.uuid !== returnUuid && (
+                    <Button
+                      title={RT.open}
+                      aria-label={fill(RT.openAria, { document: numberOf(view) })}
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      onClick={() => navigate(returnPath(kind, sourceUuid, view.uuid))}
+                    />
+                  )}
+                  {canCancel && view.status === 'authorized' && (
+                    <Button
+                      title={RT.cancel}
+                      aria-label={fill(RT.cancelAria, { document: numberOf(view) })}
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      onClick={() => {
+                        setCancelReason('');
+                        setCancelError(undefined);
+                        setCancelTarget(view);
+                      }}
+                    />
+                  )}
+                </Flex>
+              ),
             },
           }))}
         />
@@ -656,6 +800,16 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
   );
 
   const blockText = block ? R.blocks[block] : null;
+  /** O aviso da devolução aberta: em digitação, autorizada ou cancelada. */
+  const recordNotice = !record
+    ? null
+    : record.status === 'draft'
+      ? { tone: 'info' as const, title: R.draft.title, reason: R.draft.description }
+      : record.status === 'authorized'
+        ? { tone: 'ok' as const, reason: fill(R.draft.authorized, { document: numberOf(record) }) }
+        : record.status === 'cancelled'
+          ? { tone: 'info' as const, reason: fill(R.draft.cancelled, { document: numberOf(record) }) }
+          : null;
 
   // ---- ficha: abas (só as que têm conteúdo) e erros por aba ----
   const shownProblems = editable
@@ -699,19 +853,27 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
             eyebrow={R.kinds[kind]}
             title={title}
             status={
-              source && (
-                <StatusTag size="sm" label={R.header.sourceStates[source.state]} color={SOURCE_STATE_COLOR[source.state]} />
+              record ? (
+                <StatusTag size="sm" label={RT.statuses[record.status]} color={NFE_STATUS_COLOR[record.status]} />
+              ) : (
+                source && (
+                  <StatusTag size="sm" label={R.header.sourceStates[source.state]} color={SOURCE_STATE_COLOR[source.state]} />
+                )
               )
             }
             items={[
-              { key: 'partner', label: partnerLabel, value: source?.partner.name ?? '—' },
+              { key: 'partner', label: partnerLabel, value: (record ?? source)?.partner.name ?? '—' },
               { key: 'issuedAt', label: R.fields.issuedAt, value: dateBr(source?.issued_at) || '—' },
-              ...(editable ? [{ key: 'operation', label: R.fields.operation, value: selectedOperation?.name ?? '—' }] : []),
+              ...(editable || record
+                ? [{ key: 'operation', label: R.fields.operation, value: record?.operation.name ?? selectedOperation?.name ?? '—' }]
+                : []),
               {
                 key: 'total',
-                label: editable ? R.header.returnTotal : R.fields.value,
+                label: editable || record ? R.header.returnTotal : R.fields.value,
                 value: (
-                  <Text css={{ fontVariantNumeric: 'tabular-nums' }}>{money(editable ? check.totals.total : source?.value)}</Text>
+                  <Text css={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {money(editable || record ? totals.total : source?.value)}
+                  </Text>
                 ),
               },
             ]}
@@ -742,12 +904,14 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
                 action={{ label: R.actions.openSource, to: sourcePath }}
               />
             )}
+            {!blockText && recordNotice && <BlockNotice mt={0} {...recordNotice} />}
           </Box>
           <Tabs.Content value="items">
             <Stack gap={2}>
               {operationSection}
               {itemsSection}
               {taxesSection}
+              {effectsSection}
               {problemNotice}
             </Stack>
           </Tabs.Content>
@@ -769,13 +933,13 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
         onClose={() => setEmitOpen(false)}
         phase={emitPhase}
         totals={{
-          products: check.totals.products,
-          icms: check.totals.icms,
-          pis: check.totals.pis,
-          cofins: check.totals.cofins,
-          total: check.totals.total,
+          products: totals.products,
+          icms: totals.icms,
+          pis: totals.pis,
+          cofins: totals.cofins,
+          total: totals.total,
         }}
-        ipi={check.totals.ipi}
+        ipi={totals.ipi}
         reference={source?.label}
         environment={data.issuer?.environment ?? null}
         warnings={[]}
@@ -816,6 +980,7 @@ function ReturnEditor({ kind, sourceUuid }: { kind: ReturnKind; sourceUuid: stri
                   total: money(cancelTarget.totals.total),
                 }),
                 R.cancel.summaryBalance,
+                ...cancelEffectLines(cancelTarget.effects, R.cancel, money),
                 E.cancel.summaryIrreversible,
               ]
             : []

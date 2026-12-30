@@ -12,12 +12,18 @@
 //   - a devolução emitida entra na lista de NF-e (`registerExtraNfeRows`) e abre de volta na tela da devolução;
 //   - cancelar a devolução autorizada devolve o saldo à origem (ESP-16, regra 6) e pede a permissão `nfe_edit`
 //     (`can_cancel`; 07/12/2026, a mesma do cancelamento da NF-e).
-// Sem simular SEFAZ fora do ar nem rejeição na devolução (premissa em `devolucao-a-partir-do-documento.md`). Sem
-// nota complementar (Q-14).
+// Sem simular SEFAZ fora do ar nem rejeição na devolução (premissa em `devolucao-a-partir-do-documento.md`).
+//
+// 29/12/2026 (front oficial): a devolução pode ser gravada em digitação e já reserva o saldo; ao autorizar, baixa (ou
+// devolve) o estoque e leva o valor ao título da origem, e o cancelamento desfaz tudo (`utils/returnEffects.ts`). Os
+// efeitos ficam na devolução: o saldo do título conta as devoluções vigentes, sem alterar Contas a pagar.
 //
 // Caminhos (todos sob /prototype/returns):
 //   GET  /source?kind=entry|sale&uuid=   origem com o saldo, as Operações que desfazem, parceiros, emissor e devoluções
-//   POST /                               confere de novo e transmite (responde em `processing`; GET /:uuid conclui)
+//                                        (`return_uuid` = devolução em edição: o saldo dela não conta como devolvido)
+//   POST /                               confere e grava em digitação (`draft: true`) ou grava e transmite
+//   PUT  /:uuid                          regrava a devolução em digitação (quantidades, motivo, frete, observação)
+//   POST /:uuid/transmit                 confere de novo, numera e transmite (`processing`; GET /:uuid conclui)
 //   GET  /:uuid · POST /:uuid/cancel     a devolução · cancelamento (motivo 15 a 255)
 // -----------------------------------------------------------------------------
 
@@ -46,6 +52,12 @@ import {
   type ReturnTaxes,
   RETURN_TAX_FIELDS,
 } from '@/utils/returnBalance';
+import {
+  returnEffects,
+  type ReturnEffectsInput,
+  returnEffectsPreview,
+  type ReturnTitle,
+} from '@/utils/returnEffects';
 
 import { demoOperations, demoOperationTypeLinks } from './fiscalOperationsDemo';
 import { demoDefaultNfeIssuerUuid, demoNfeIssuer, demoNfeIssuers, demoTakeNextNfeNumber } from './issuersDemo';
@@ -60,12 +72,13 @@ import {
   registerNfeReturned,
 } from './nfeDemo';
 import { demoNfeOperation } from './operationFiscalDemo';
+import { demoPayableTitleOfDocument } from './payablesDemo';
 import { demoEntryReturnPartners, demoEntryReturnSource, registerEntryReturned } from './receivedDocumentsDemo';
 
 const BASE = '\\/prototype\\/returns';
 const route = (suffix: string) => new RegExp(`^${BASE}${suffix}$`);
 
-const refuse = (message: string): MockResult => ({ status: 422, body: null, asError: true, message, errors: null });
+const refuseWith = (message: string): MockResult => ({ status: 422, body: null, asError: true, message, errors: null });
 const notFound = (): MockResult => ({ status: 404, body: null, asError: true, message: PT.errors.notFound, errors: null });
 
 const parseBody = (body: unknown): Record<string, any> => {
@@ -91,12 +104,46 @@ const FREIGHTS: NfeFreight[] = ['none', 'issuer', 'recipient', 'third_party'];
 
 // ---- estado ---------------------------------------------------------------------------------------------------
 
-interface StoredReturn extends Omit<ReturnView, 'transmission'> {
+interface StoredReturn extends Omit<ReturnView, 'transmission' | 'effects_preview'> {
   started_at: number | null;
+  /** O corpo gravado: a transmissão confere de novo a devolução em digitação. */
+  input: Record<string, any>;
 }
 
 let returns: StoredReturn[] = [];
 let counter = 0;
+
+/** O título da nota de origem, já sem o que as devoluções vigentes compensaram ou abateram. */
+function titleOf(kind: ReturnKind, sourceUuid: string): ReturnTitle | null {
+  const title = kind === 'entry' ? demoPayableTitleOfDocument(sourceUuid) : (demoNfeReturnSource(sourceUuid)?.title ?? null);
+  if (!title) return null;
+  const taken = returns
+    .filter((stored) => stored.kind === kind && stored.source_uuid === sourceUuid)
+    .flatMap((stored) => stored.effects)
+    .filter((effect) => !effect.reversed && effect.installment_label !== null);
+  return {
+    number: title.number,
+    installments: title.installments.map((row) => ({
+      label: row.label,
+      balance: Math.max(
+        0,
+        round2(
+          row.balance -
+            taken
+              .filter((effect) => effect.installment_label === row.label)
+              .reduce((sum, effect) => sum + (effect.amount ?? 0), 0)
+        )
+      ),
+    })),
+  };
+}
+
+const effectsInputOf = (stored: StoredReturn): ReturnEffectsInput => ({
+  kind: stored.kind,
+  total: stored.totals.total,
+  lines: stored.lines.map((line) => ({ description: line.description, quantity: line.quantity })),
+  title: titleOf(stored.kind, stored.source_uuid),
+});
 
 /** Conclui a transmissão simulada quando o tempo passou (ou à força, nos testes). */
 function settle(stored: StoredReturn, force = false): ReturnView['transmission'] {
@@ -116,15 +163,18 @@ function settle(stored: StoredReturn, force = false): ReturnView['transmission']
     authorized_at: at,
     environment: issuer?.environment ?? 'producao',
   };
+  stored.effects = returnEffects(effectsInputOf(stored));
   return null;
 }
 
 function viewOf(stored: StoredReturn): ReturnView {
   const transmission = settle(stored);
-  const { started_at: _startedAt, ...rest } = stored;
+  const { started_at: _startedAt, input: _input, ...rest } = stored;
   return {
     ...rest,
     transmission,
+    effects: stored.effects.map((effect) => ({ ...effect })),
+    effects_preview: stored.status === 'draft' ? returnEffectsPreview(effectsInputOf(stored)) : null,
     operation: { ...stored.operation },
     partner: { ...stored.partner },
     issuer: stored.issuer ? { ...stored.issuer } : null,
@@ -140,12 +190,15 @@ export function finishReturnsDemoTransmissions(): void {
   returns.forEach((stored) => settle(stored, true));
 }
 
-/** Quanto já foi devolvido de cada item da origem: as autorizadas e as que estão no envio (a cancelada não conta). */
+/** A devolução em edição: o que ela mesma reservou não conta como devolvido enquanto é conferida. */
+let editing: string | null = null;
+
+/** Quanto já foi devolvido de cada item da origem: em digitação, no envio e autorizadas (a cancelada não conta). */
 function returnedFor(kind: ReturnKind, sourceUuid: string): Record<string, { quantity: number; taxes: ReturnTaxes }> {
   const out: Record<string, { quantity: number; taxes: ReturnTaxes }> = {};
   returns
-    .filter((stored) => stored.kind === kind && stored.source_uuid === sourceUuid)
-    .filter((stored) => stored.status === 'processing' || stored.status === 'authorized')
+    .filter((stored) => stored.kind === kind && stored.source_uuid === sourceUuid && stored.uuid !== editing)
+    .filter((stored) => ['draft', 'processing', 'authorized'].includes(stored.status))
     .forEach((stored) =>
       stored.lines.forEach((line) => {
         const current = out[line.key] ?? { quantity: 0, taxes: { icms: 0, ipi: 0, pis: 0, cofins: 0 } };
@@ -176,7 +229,7 @@ registerExtraNfeRows(() =>
         total: view.totals.total,
         date: (view.authorization?.authorized_at ?? view.created_at).slice(0, 10),
         environment: view.issuer?.environment ?? null,
-        return_path: returnPath(view.kind, view.source_uuid),
+        return_path: returnPath(view.kind, view.source_uuid, view.uuid),
       };
     }
   )
@@ -201,7 +254,17 @@ interface SourceFacts {
   items: ReturnSourceLine[];
 }
 
-function sourceFacts(kind: ReturnKind, uuid: string): SourceFacts | null {
+/** A origem; `returnUuid` é a devolução em edição, cujo saldo reservado volta para a conta. */
+function sourceFacts(kind: ReturnKind, uuid: string, returnUuid: string | null = null): SourceFacts | null {
+  editing = returnUuid;
+  try {
+    return readSourceFacts(kind, uuid);
+  } finally {
+    editing = null;
+  }
+}
+
+function readSourceFacts(kind: ReturnKind, uuid: string): SourceFacts | null {
   if (kind === 'entry') {
     const source = demoEntryReturnSource(uuid);
     if (!source) return null;
@@ -310,10 +373,33 @@ function sourceView(facts: SourceFacts): ReturnSource {
 
 // ---- emitir e cancelar ----------------------------------------------------------------------------------------
 
-function createReturn(input: Record<string, any>): MockResult {
-  const kind: ReturnKind = input.kind === 'sale' ? 'sale' : 'entry';
-  const facts = sourceFacts(kind, String(input.source_uuid ?? ''));
-  if (!facts) return notFound();
+/** Numera e envia a devolução gravada (a autorização sai no `settle`). */
+function startTransmission(stored: StoredReturn): void {
+  stored.series = stored.issuer?.series ?? 1;
+  stored.number = stored.issuer ? demoTakeNextNfeNumber(stored.issuer.uuid, stored.series) : null;
+  stored.status = 'processing';
+  stored.started_at = Date.now();
+}
+
+const findReturn = (uuid: string) => returns.find((candidate) => candidate.uuid === uuid);
+
+/** Confere e grava a devolução em digitação: nova, ou a `existing` (a origem e a autoria não mudam). */
+function saveDraft(input: Record<string, any>, existing: StoredReturn | null): { stored: StoredReturn } | { refused: MockResult } {
+  const result = checkedReturn(input, existing);
+  if ('refused' in result) return result;
+  if (existing) Object.assign(existing, result.stored);
+  else returns.push(result.stored);
+  return { stored: existing ?? result.stored };
+}
+
+function checkedReturn(
+  input: Record<string, any>,
+  existing: StoredReturn | null
+): { stored: StoredReturn } | { refused: MockResult } {
+  const refuse = (message: string) => ({ refused: refuseWith(message) });
+  const kind: ReturnKind = existing?.kind ?? (input.kind === 'sale' ? 'sale' : 'entry');
+  const facts = sourceFacts(kind, existing?.source_uuid ?? String(input.source_uuid ?? ''), existing?.uuid ?? null);
+  if (!facts) return { refused: notFound() };
   const issuer = issuerOf(facts.issuer_uuid);
   const operations = undoingOperations(facts, issuer, facts.partner.uf);
   const operationUuid = input.operation_uuid ? String(input.operation_uuid) : null;
@@ -341,19 +427,17 @@ function createReturn(input: Record<string, any>): MockResult {
   const partner = changed ? partnerOf(kind, partnerUuid) : facts.partner;
   if (!partner || !allowed) return refuse(returnProblemText({ code: 'noOperation' }, TEXTS).reason);
 
-  const series = issuer?.series ?? 1;
-  const number = issuer ? demoTakeNextNfeNumber(issuer.uuid, series) : null;
-  const at = new Date().toISOString();
-  counter += 1;
+  if (!existing) counter += 1;
   const stored: StoredReturn = {
-    uuid: `demo-ret-${String(counter).padStart(3, '0')}`,
+    uuid: existing?.uuid ?? `demo-ret-${String(counter).padStart(3, '0')}`,
     kind,
     source_uuid: facts.uuid,
     source_label: facts.label,
-    number,
-    series,
-    status: 'processing',
-    started_at: Date.now(),
+    number: null,
+    series: null,
+    status: 'draft',
+    started_at: null,
+    input,
     operation: { uuid: allowed.uuid, name: allowed.name },
     cfop: allowed.cfop,
     partner: { ...partner },
@@ -376,11 +460,11 @@ function createReturn(input: Record<string, any>): MockResult {
     freight: FREIGHTS.includes(input.freight) ? (input.freight as NfeFreight) : 'none',
     authorization: null,
     cancellation: null,
-    created_at: at,
-    created_by: authorOf(input),
+    effects: [],
+    created_at: existing?.created_at ?? new Date().toISOString(),
+    created_by: existing?.created_by ?? authorOf(input),
   };
-  returns.push(stored);
-  return { status: 201, body: viewOf(stored) };
+  return { stored };
 }
 
 // ---- rotas ------------------------------------------------------------------------------------------------------
@@ -391,39 +475,75 @@ export const returnsDemoRoutes: MockRoute[] = [
     pattern: route('\\/source'),
     handler: ({ params }) => {
       const kind: ReturnKind = params.kind === 'sale' ? 'sale' : 'entry';
-      const facts = sourceFacts(kind, String(params.uuid ?? ''));
+      // Só a devolução em digitação devolve o próprio saldo à conta.
+      const draft = findReturn(String(params.return_uuid ?? ''));
+      const facts = sourceFacts(kind, String(params.uuid ?? ''), draft?.status === 'draft' ? draft.uuid : null);
       return facts ? { body: sourceView(facts) } : notFound();
     },
   },
   {
     method: 'post',
     pattern: route(''),
-    handler: ({ body }) => createReturn(parseBody(body)),
+    handler: ({ body }) => {
+      const input = parseBody(body);
+      const result = saveDraft(input, null);
+      if ('refused' in result) return result.refused;
+      if (input.draft !== true) startTransmission(result.stored);
+      return { status: 201, body: viewOf(result.stored) };
+    },
   },
   {
     method: 'get',
     pattern: route('\\/([^/]+)'),
     handler: ({ match }) => {
-      const stored = returns.find((candidate) => candidate.uuid === match[1]);
+      const stored = findReturn(match[1]);
       return stored ? { body: viewOf(stored) } : notFound();
+    },
+  },
+  {
+    method: 'put',
+    pattern: route('\\/([^/]+)'),
+    handler: ({ match, body }) => {
+      const stored = findReturn(match[1]);
+      if (!stored) return notFound();
+      if (stored.status !== 'draft') return refuseWith(PT.errors.notDraft);
+      // Gravada, a devolução só muda quantidades, motivo, frete e observação; a Operação e o parceiro ficam.
+      const { quantities, reason, notes, freight } = parseBody(body);
+      const result = saveDraft({ ...stored.input, quantities, reason, notes, freight }, stored);
+      return 'refused' in result ? result.refused : { body: viewOf(stored) };
+    },
+  },
+  {
+    method: 'post',
+    pattern: route('\\/([^/]+)\\/transmit'),
+    handler: ({ match }) => {
+      const stored = findReturn(match[1]);
+      if (!stored) return notFound();
+      if (stored.status !== 'draft') return refuseWith(PT.errors.notDraft);
+      // A origem pode ter mudado desde a gravação: confere tudo de novo antes de numerar.
+      const result = saveDraft(stored.input, stored);
+      if ('refused' in result) return result.refused;
+      startTransmission(stored);
+      return { body: viewOf(stored) };
     },
   },
   {
     method: 'post',
     pattern: route('\\/([^/]+)\\/cancel'),
     handler: ({ match, body }) => {
-      const stored = returns.find((candidate) => candidate.uuid === match[1]);
+      const stored = findReturn(match[1]);
       if (!stored) return notFound();
       settle(stored);
       const input = parseBody(body);
       // 07/12/2026 (decisão do dono): cancelar a devolução pede `nfe_edit`, como o cancelamento da NF-e (D-42).
-      if (input.can_cancel !== true) return refuse(PT.errors.cancelPermission);
-      if (stored.status !== 'authorized') return refuse(PT.errors.notAuthorized);
+      if (input.can_cancel !== true) return refuseWith(PT.errors.cancelPermission);
+      if (stored.status !== 'authorized') return refuseWith(PT.errors.notAuthorized);
       const reason = String(input.reason ?? '');
       const problem = demoNfeEventTextProblem(reason, NFE_CANCEL_MOTIVO_MAX);
-      if (problem) return refuse(problem);
+      if (problem) return refuseWith(problem);
       const at = new Date().toISOString();
       stored.status = 'cancelled';
+      stored.effects = stored.effects.map((effect) => ({ ...effect, reversed: true }));
       stored.cancellation = {
         at,
         by: authorOf(input),

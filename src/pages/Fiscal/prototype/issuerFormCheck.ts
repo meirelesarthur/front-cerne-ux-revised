@@ -28,7 +28,17 @@ export interface IssuerFormTexts {
   captureTime: string;
   document: DocumentNumberTexts;
   series: Record<SeriesProblem, string>;
+  /** 29/12/2026 (front oficial): contato, endereço, autorização XML e numeração de CT-e e MDF-e. */
+  fields: ModuleFiscalIssuers['errors'];
 }
+
+/** Campos do emitente que entraram em 29/12/2026, na ordem da tela. */
+export const ISSUER_CONTACT_FIELDS = ['email', 'phone', 'zip_code', 'street', 'street_number', 'district', 'city'] as const;
+export const ISSUER_OTHER_NUMBER_FIELDS = ['cte_last_number', 'cte_series', 'mdfe_last_number', 'mdfe_series'] as const;
+export type IssuerExtraField = 'trade_name' | (typeof ISSUER_CONTACT_FIELDS)[number] | 'aut_xml' | (typeof ISSUER_OTHER_NUMBER_FIELDS)[number];
+
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const digits = (value: string | null | undefined) => (value ?? '').replace(/\D/g, '');
 
 export function issuerFormTexts(text: ModuleFiscalIssuers): IssuerFormTexts {
   return {
@@ -37,7 +47,28 @@ export function issuerFormTexts(text: ModuleFiscalIssuers): IssuerFormTexts {
     captureTime: text.errors.captureTime,
     document: text.errors.document,
     series: text.errors.series,
+    fields: text.errors,
   };
+}
+
+/** Nome fantasia, contato, endereço, autorização XML e numeração de CT-e e MDF-e. */
+function extraFieldErrors(issuer: IssuerEditable, text: ModuleFiscalIssuers['errors']): Partial<Record<IssuerExtraField, string>> {
+  const errors: Partial<Record<IssuerExtraField, string>> = {};
+  if (!issuer.trade_name?.trim()) errors.trade_name = text.tradeName;
+  if (!issuer.email?.trim()) errors.email = text.emailRequired;
+  else if (!EMAIL_PATTERN.test(issuer.email.trim())) errors.email = text.email;
+  if (digits(issuer.phone).length < 10) errors.phone = text.phone;
+  if (digits(issuer.zip_code).length !== 8) errors.zip_code = text.zipCode;
+  if (!issuer.street?.trim()) errors.street = text.street;
+  if (!issuer.street_number?.trim()) errors.street_number = text.streetNumber;
+  if (!issuer.district?.trim()) errors.district = text.district;
+  if (!issuer.city?.trim() || !issuer.uf) errors.city = text.city;
+  if (issuer.aut_xml?.trim() && documentNumberProblem(issuer.aut_xml)) errors.aut_xml = text.autXml;
+  ISSUER_OTHER_NUMBER_FIELDS.forEach((field) => {
+    const value = issuer[field];
+    if (value !== null && value !== undefined && (!Number.isInteger(value) || value < 1)) errors[field] = text.otherNumber;
+  });
+  return errors;
 }
 
 export interface IssuerFormErrors {
@@ -52,10 +83,12 @@ export interface IssuerFormErrors {
   /** Nenhuma ou mais de uma série padrão entre as ativas. */
   series_list?: string;
   series: Record<number, string>;
+  /** Os campos que entraram em 29/12/2026. */
+  fields: Partial<Record<IssuerExtraField, string>>;
 }
 
 export function issuerFormErrors(issuer: IssuerEditable, previousSeries: readonly IssuerSeries[], texts: IssuerFormTexts): IssuerFormErrors {
-  const errors: IssuerFormErrors = { registrations: {}, series: {} };
+  const errors: IssuerFormErrors = { registrations: {}, series: {}, fields: extraFieldErrors(issuer, texts.fields) };
   if (!issuer.name?.trim()) errors.name = texts.name;
   const document = documentNumberProblem(issuer.document);
   if (document) errors.document = documentNumberMessage(document, texts.document);
@@ -86,7 +119,8 @@ export function hasIssuerFormErrors(errors: IssuerFormErrors): boolean {
     !!errors.registrations_list ||
     !!errors.series_list ||
     Object.keys(errors.registrations).length > 0 ||
-    Object.keys(errors.series).length > 0
+    Object.keys(errors.series).length > 0 ||
+    Object.keys(errors.fields).length > 0
   );
 }
 
@@ -109,6 +143,7 @@ export function firstIssuerFormMessage(issuer: IssuerEditable, previousSeries: r
     errors.series_list ??
     firstByIndex(errors.series) ??
     errors.capture_time ??
+    Object.values(errors.fields)[0] ??
     null
   );
 }

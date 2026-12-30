@@ -90,7 +90,15 @@ export function TestInvoiceStep({ view, onView, bind, goTo }: SetupStepProps) {
         <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
           <ViewField
             label={T.issuer}
-            value={`${issuer?.trade_name || issuer?.name || ''}${defaultSeries ? ` · ${fill(T.series, { series: defaultSeries.number })}` : ''}`}
+            value={issuer?.trade_name || issuer?.name || '—'}
+          />
+          <ViewField
+            label={T.invoice}
+            value={
+              test?.number
+                ? fill(T.invoiceValue, { number: test.number, serie: test.series ?? defaultSeries?.number ?? '—' })
+                : T.notPrepared
+            }
           />
           <ViewField label={T.operation} value={view.test_invoice_operation?.name ?? '—'} />
           <ViewField label={T.recipient} value={T.recipientValue} />
@@ -103,7 +111,7 @@ export function TestInvoiceStep({ view, onView, bind, goTo }: SetupStepProps) {
           <BlockNotice
             mt={0}
             reason={T.errors.noOperation}
-            action={{ label: text.steps.package, onClick: () => goTo('package') }}
+            action={{ label: T.goToOperations, onClick: () => goTo('package') }}
           />
         ) : authorized && test ? (
           <BlockNotice

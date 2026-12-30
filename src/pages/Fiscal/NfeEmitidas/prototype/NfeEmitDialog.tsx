@@ -18,6 +18,8 @@ import { type PreValidationGroup, PreValidationPanel } from '@/components/ui/Pre
 
 import { useLanguage } from '@/hooks/useLanguage';
 
+import { payableDiffers } from '@/utils/nfePayable';
+
 import type { NfeTotals } from '@/pages/Fiscal/prototype/nfeService';
 
 import { money } from './nfeView';
@@ -29,7 +31,9 @@ export interface NfeEmitDialogProps {
   onClose: () => void;
   phase: NfeEmitPhase;
   /** Sem a base do ICMS (devolução, onda F8: os impostos vêm da nota de origem), a linha da base não aparece. */
-  totals: Omit<NfeTotals, 'icms_base'> & { icms_base?: number | null };
+  totals: Pick<NfeTotals, 'products' | 'icms' | 'pis' | 'cofins' | 'total'> &
+    // 29/12/2026 (front oficial): IPI, IBS, CBS e total a receber, quando a nota os calcula.
+    Partial<Pick<NfeTotals, 'ipi' | 'ibs' | 'cbs' | 'payable'>> & { icms_base?: number | null };
   /** Ambiente do emissor da nota (ESP-15, regra 11). */
   environment: 'producao' | 'homologacao' | null;
   /** Avisos que não impedem (já em grupos). */
@@ -107,9 +111,17 @@ export function NfeEmitDialog({
                 ? [{ itemKey: 'icmsBase', label: M.icmsBase, value: money(totals.icms_base) }]
                 : []),
               { itemKey: 'icms', label: M.icms, value: money(totals.icms) },
-              ...(ipi ? [{ itemKey: 'ipi', label: M.ipi, value: money(ipi) }] : []),
+              ...(ipi || typeof totals.ipi === 'number'
+                ? [{ itemKey: 'ipi', label: M.ipi, value: money(ipi || totals.ipi) }]
+                : []),
               { itemKey: 'pis', label: M.pis, value: money(totals.pis) },
               { itemKey: 'cofins', label: M.cofins, value: money(totals.cofins) },
+              ...(typeof totals.ibs === 'number'
+                ? [{ itemKey: 'ibs', label: M.ibs, value: money(totals.ibs) }]
+                : []),
+              ...(typeof totals.cbs === 'number'
+                ? [{ itemKey: 'cbs', label: M.cbs, value: money(totals.cbs) }]
+                : []),
               {
                 itemKey: 'total',
                 label: M.total,
@@ -119,6 +131,20 @@ export function NfeEmitDialog({
                   </Text>
                 ),
               },
+              ...(payableDiffers(totals.total, totals.payable)
+                ? [
+                    {
+                      itemKey: 'payable',
+                      label: text.payable.amount,
+                      hint: text.payable.amountHint,
+                      value: (
+                        <Text as="span" fontWeight="semibold">
+                          {money(totals.payable)}
+                        </Text>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 itemKey: 'environment',
                 label: text.fields.environment,

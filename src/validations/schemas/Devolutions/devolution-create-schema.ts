@@ -59,6 +59,10 @@ export const devolutionCreateSchema = (languageGB: LanguageDate) => {
           warehouse_id: optionSchema,
           // Exige `class=Analítico` (mirror `Requisition`/`GAP-RS-08`).
           cost_center_id: optionSchema.required(messages.costCenterRequired),
+          // Só da tela: o produto do estoque, que filtra a requisição de origem.
+          product_uuid: yup.string().nullable().notRequired(),
+          // Requisição de origem da linha, opcional ("sem origem" = null).
+          origin_requisition: optionSchema,
         })
       )
       .min(1, messages.itemsMin),

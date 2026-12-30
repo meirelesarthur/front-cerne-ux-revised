@@ -19,7 +19,7 @@
 //     (o mesmo da Ordem avulsa, decisão do dono de 02/12/2026); aqui ficam só o
 //     resumo, a recusa e o que acontece ao decidir (as Ordens só nascem quando o
 //     número necessário de aprovadores aprova).
-// No protótipo escolhe-se a pessoa; na API, é quem está logado.
+// ~~No protótipo escolhe-se a pessoa~~: desde 29/12/2026 (front oficial), decide só quem está logado e na vez.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 
+import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
@@ -56,12 +57,13 @@ import {
   ApprovalRoundPanel,
   ParameterNotice,
 } from '../../OrdensCompra/parametrizacoes/ApprovalRoundPanel';
-import type { PersonRef } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
+import { isBlockedRoute, type PersonRef } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
 import { bandLabel } from '../../OrdensCompra/parametrizacoes/purchaseParametersService';
 
 import {
   decideQuotationApproval,
   decideQuotationScience,
+  decisionStatusOf,
   type QuotationEntity,
   quotationEntityQueryKey,
 } from './quotationEntity';
@@ -75,6 +77,8 @@ function useTexts() {
   const shared = form.prototype.parameters;
   return {
     text: form.prototype.quotationEntity,
+    /** 29/12/2026: textos do fluxo da Cotação (front oficial). */
+    flow: form.prototype.quotationFlow,
     /** Textos comuns da rodada de aprovação (02/12/2026, painel comum com a Ordem avulsa). */
     round: form.prototype.approvalRound,
     profiles: form.statusBar.profiles,
@@ -83,8 +87,8 @@ function useTexts() {
   };
 }
 
-/** Recarrega a lista das Cotações e das Ordens depois de uma decisão. */
-function useRefresh() {
+/** Recarrega a lista das Cotações e das Ordens depois de uma decisão (e das saídas dos itens pendentes). */
+export function useRefresh() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
@@ -93,14 +97,14 @@ function useRefresh() {
     ]);
 }
 
-interface ParamField {
+export interface ParamField {
   label: string;
   value: string;
   hint?: string;
 }
 
-/** Um grupo do bloco (título curto e os campos, um dado por campo). */
-function ParamGroup({ title, fields }: { title: string; fields: ParamField[] }) {
+/** Um grupo do bloco (título curto e os campos, um dado por campo). Usado também ao finalizar a cotação. */
+export function ParamGroup({ title, fields }: { title: string; fields: ParamField[] }) {
   return (
     <Box>
       <Text
@@ -170,6 +174,7 @@ export function QuotationParametersBlock({ quotation }: { quotation: QuotationEn
       .replace('{band}', band)
       .replace('{required}', String(approval.required))
       .replace('{count}', String(approval.approvers.length)),
+    aboveLimit: text.finishRoutes.aboveLimit,
   }[approval.route];
   // 02/12: a ciência do encarregado do solicitante (perfil Completo).
   const requester = science?.requester?.name ?? '—';
@@ -232,7 +237,7 @@ export function QuotationParametersBlock({ quotation }: { quotation: QuotationEn
             .replace('{required}', String(quote.required))}
         </ParameterNotice>
       )}
-      {(approval.route === 'noRule' || approval.route === 'noApprover') && (
+      {isBlockedRoute(approval.route) && (
         <ParameterNotice>{approvalText}</ParameterNotice>
       )}
     </Box>
@@ -244,13 +249,26 @@ export function QuotationParametersBlock({ quotation }: { quotation: QuotationEn
  * com os valores: uma tabela por fornecedor (item, quantidade, valor unitário e total; frete, desconto e total da
  * proposta), com pagamento, prazo e "aceita parcial" na linha do fornecedor, e o total a aprovar no fim. Quem aprova
  * vê exatamente o que vai virar Ordem.
+ * 29/12/2026 (front oficial): quem aprova também COMPARA — no item, quanto passa do melhor preço cotado; na
+ * proposta, a diferença para o fornecedor mais barato que cotou os mesmos itens. Na proposta de itens pendentes
+ * ("Seguir com fornecedor"), a nota diz que a Ordem atual não muda.
  */
 export function QuotationAwardedSection({ quotation }: { quotation: QuotationEntity }) {
-  const { text } = useTexts();
+  const { text, flow } = useTexts();
+  const brief = flow.approval.brief;
   const awarded = quotation.awarded ?? [];
-  const inRound =
-    quotation.status === 'aguardando_ciencia' || quotation.status === 'aguardando_aprovacao';
+  const status = decisionStatusOf(quotation);
+  const inRound = status === 'aguardando_ciencia' || status === 'aguardando_aprovacao';
   if (!inRound || awarded.length === 0) return null;
+
+  const comparisonText = (comparison: { supplier: string; difference: number } | null) => {
+    if (!comparison) return brief.none;
+    const template =
+      comparison.difference === 0 ? brief.same : comparison.difference > 0 ? brief.pricier : brief.cheaper;
+    return template
+      .replace('{value}', money(Math.abs(comparison.difference)))
+      .replace('{provider}', comparison.supplier);
+  };
 
   const qtyFormat = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
   const grandTotal = Math.round(awarded.reduce((sum, award) => sum + award.total, 0) * 100) / 100;
@@ -264,6 +282,16 @@ export function QuotationAwardedSection({ quotation }: { quotation: QuotationEnt
   return (
     <Box mt={8} data-testid="quotation-awarded">
       <RequestTabHeader title={text.awardedTitle} />
+      {quotation.follow_status && (
+        <Box mb={4}>
+          <ParameterNotice tone="ok">
+            <Text fontSize="sm" fontWeight="semibold" mb={1}>
+              {flow.approval.pendingRound.label}
+            </Text>
+            <Text fontSize="sm">{flow.approval.pendingRound.note.replace('{code}', quotation.code)}</Text>
+          </ParameterNotice>
+        </Box>
+      )}
       <Flex direction="column" gap={5}>
         {awarded.map((award) => {
           const conditions = [
@@ -279,7 +307,19 @@ export function QuotationAwardedSection({ quotation }: { quotation: QuotationEnt
               cells: {
                 item: row.product ?? row.description,
                 quantity: qtyFormat(row.quantity),
-                unit: money(row.unit_price),
+                unit:
+                  row.over_best === undefined || row.over_best === null ? (
+                    money(row.unit_price)
+                  ) : (
+                    <Box>
+                      <Text>{money(row.unit_price)}</Text>
+                      <Text fontSize="sm" color={row.over_best > 0 ? 'orange.600' : 'green.700'}>
+                        {row.over_best > 0
+                          ? brief.overBest.replace('{value}', money(row.over_best))
+                          : brief.best}
+                      </Text>
+                    </Box>
+                  ),
                 total: money(row.total),
               },
             })),
@@ -308,9 +348,22 @@ export function QuotationAwardedSection({ quotation }: { quotation: QuotationEnt
           return (
             <Box key={award.provider.uuid}>
               <Flex align="baseline" justify="space-between" gap="4px 16px" wrap="wrap" mb={2}>
-                <Text fontWeight="semibold" color="strongText">
-                  {award.provider.name}
-                </Text>
+                <Box>
+                  <Text fontWeight="semibold" color="strongText">
+                    {award.provider.name}
+                  </Text>
+                  {award.comparison !== undefined && (
+                    <Flex align="center" gap={1}>
+                      <Text
+                        fontSize="sm"
+                        color={award.comparison && award.comparison.difference > 0 ? 'orange.600' : 'fg.muted'}
+                      >
+                        {comparisonText(award.comparison)}
+                      </Text>
+                      <HintIcon label={brief.compareHint} />
+                    </Flex>
+                  )}
+                </Box>
                 {conditions.length > 0 && (
                   <Text fontSize="sm" color="fg.muted">
                     {conditions.join(' · ')}
@@ -346,15 +399,17 @@ export function QuotationAwardedSection({ quotation }: { quotation: QuotationEnt
 /**
  * 02/12/2026 (fusão com Autorizadores): "Aguardando ciência" — os encarregados do solicitante dão ciência
  * (segue para a aprovação) ou devolvem com motivo (volta para "Em análise"). Basta um encarregado.
+ * 29/12/2026 (front oficial): os botões são só da PESSOA LOGADA; os outros aparecem "Aguardando <nome>".
  */
 export function QuotationScienceStage({ quotation }: { quotation: QuotationEntity }) {
-  const { text, templates } = useTexts();
+  const { text, templates, flow } = useTexts();
+  const { user } = useAuth();
   const refreshLists = useRefresh();
   const [busy, setBusy] = useState<string | null>(null);
   const [returning, setReturning] = useState<{ uuid: string; name: string } | null>(null);
   const science = quotation.science;
   const round = quotation.approval;
-  if (quotation.status !== 'aguardando_ciencia' || !science) return null;
+  if (decisionStatusOf(quotation) !== 'aguardando_ciencia' || !science) return null;
 
   async function acknowledge(uuid: string) {
     setBusy(uuid);
@@ -375,7 +430,11 @@ export function QuotationScienceStage({ quotation }: { quotation: QuotationEntit
     key: person.uuid,
     cells: {
       supervisor: <Text fontWeight="medium">{person.name}</Text>,
-      actions: (
+      actions: person.uuid !== user?.uuid ? (
+        <Text fontSize="sm" color="fg.muted">
+          {flow.approval.waitingFor.replace('{name}', person.name)}
+        </Text>
+      ) : (
         <Flex gap={2} justify="flex-end" wrap="wrap">
           <Button
             title={text.acknowledgeAs.replace('{name}', person.name)}
@@ -446,13 +505,16 @@ export function QuotationApprovalRound({
   const refreshLists = useRefresh();
   const [adjustingAs, setAdjustingAs] = useState<PersonRef | null>(null);
   // Na "Aguardando ciência" a rodada já existe, mas só aparece depois da ciência.
-  const round = quotation.status === 'aguardando_aprovacao' ? (quotation.approval ?? null) : null;
+  const round =
+    decisionStatusOf(quotation) === 'aguardando_aprovacao' ? (quotation.approval ?? null) : null;
   const costLines = round ? (quotation.cost_lines ?? []) : [];
   const hasCostLines = costLines.some((line) => costInPurchase(line.cost_mode));
 
   async function refresh(result: QuotationEntity) {
     await refreshLists();
-    if (result.status === 'finalizada') {
+    if (result.follow_status === 'aguardando_aprovacao') {
+      toaster.success({ title: shared.approvedToast });
+    } else if (result.status === 'finalizada') {
       toaster.success({
         title: text.finishedToast.replace('{count}', String(result.orders.length)),
       });
@@ -460,7 +522,6 @@ export function QuotationApprovalRound({
     } else if (result.status === 'aguardando_aprovacao') {
       toaster.success({ title: shared.approvedToast });
     }
-    // Recusa: o aviso é o do próprio diálogo de justificativa.
   }
 
   return (
@@ -485,9 +546,11 @@ export function QuotationApprovalRound({
         onApprove={async (uuid) =>
           refresh(await decideQuotationApproval(quotation.uuid, 'approve', uuid))
         }
-        onReject={async (uuid, note) =>
-          refresh(await decideQuotationApproval(quotation.uuid, 'reject', uuid, note))
-        }
+        onReject={async (uuid, note) => {
+          // Recusa: o aviso é o do próprio diálogo de justificativa.
+          await decideQuotationApproval(quotation.uuid, 'reject', uuid, note);
+          await refreshLists();
+        }}
         apportionment={hasCostLines ? { onAdjust: setAdjustingAs } : undefined}
       />
       {/* Leva 2 (02/12/2026): o rateio dos itens escolhidos, em leitura, enquanto a rodada está aberta. */}

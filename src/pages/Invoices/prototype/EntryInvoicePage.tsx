@@ -24,7 +24,12 @@
 //   - documento lançado (ou ignorado) e quem só consulta (Contador): a mesma tela em leitura, com o histórico;
 //   - onda F8 (ESP-20, ESP-16): a Operação diz o efeito — entrega futura gera o título e abre o saldo (sem estoque),
 //     simples remessa baixa o saldo da entrega futura escolhida (ou proposta) e entra no estoque, sem título; a seção
-//     "Entrega futura" mostra o saldo (C-17) com o que esta remessa baixa; a nota lançada com saldo oferece "Devolver".
+//     "Entrega futura" mostra o saldo (C-17) com o que esta remessa baixa;
+//   - 29/12/2026 (front oficial): Emissor e Fazenda separados no cabeçalho e a origem diz se o XML foi capturado ou
+//     enviado; "Totais e impostos" recolhido em Dados da nota e os impostos por item na conferência; o item de
+//     patrimônio pede a família do bem; os itens da nota digitada são corrigidos, incluídos e removidos até confirmar;
+//     dois totais a pagar quando o documento soma IBS/CBS/IS. "Aguardando aprovação" sai. "Devolver" fica na nota
+//     lançada e na lista de Recebidos.
 // A conferência é a regra pura `entryInvoiceCheck.ts`, a mesma do simulador. Quem abre a nota com o XML já lido
 // (estado `dfeXmlDraft` da lista de produção) segue na nota de produção (`../CreateOrUpdateInvoice.tsx`).
 // -----------------------------------------------------------------------------
@@ -37,12 +42,14 @@ import { isAxiosError } from 'axios';
 import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { DetailGrid } from '@/components/Form/DetailGrid';
 import { Select } from '@/components/Form/Select';
 import { FormSection } from '@/components/FormSection';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { QueryErrorState } from '@/components/QueryErrorState';
 import { ActionFooter } from '@/components/ui/ActionFooter';
+import { AdvancedSection } from '@/components/ui/AdvancedSection';
 import { Badge } from '@/components/ui/Badge';
 import { BlockNotice, type BlockNoticeAction } from '@/components/ui/BlockNotice';
 import { CompletenessIndicator } from '@/components/ui/CompletenessIndicator';
@@ -82,7 +89,14 @@ import { documentLabel, LAUNCH_STATE_COLOR, LaunchStateTag } from '@/pages/Fisca
 import { NfeProductPanel } from '@/pages/Fiscal/NfeEmitidas/prototype/NfeProductPanel';
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import { FUTURE_DELIVERY_ROUTE, futureDeliveryQueryKey } from '@/pages/Fiscal/prototype/futureDeliveryService';
-import { type EntryTab, entryTabErrors, firstEntryTabWithError } from '@/pages/Fiscal/prototype/manualEntryRules';
+import {
+  type EntryTab,
+  entryTabErrors,
+  firstEntryTabWithError,
+  type ManualNoteItemInput,
+  manualNoteItemProblems,
+} from '@/pages/Fiscal/prototype/manualEntryRules';
+import { entryDocumentTotals, entryItemTaxes, entryItemTotal } from '@/pages/Fiscal/prototype/entryInvoiceTaxes';
 import {
   entryCheck,
   type EntryProblem,
@@ -91,10 +105,13 @@ import {
   initialEntryDraft,
   memoryHit,
   productCandidates,
+  withDocumentItems,
+  withManualItems,
   withOrder,
   withProduct,
 } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
 import {
+  addManualItem,
   confirmEntry,
   type EntryDocumentDetail,
   type EntryDraft,
@@ -110,6 +127,7 @@ import {
   listReceivedDocuments,
   RECEIVED_DOCUMENTS_ROUTE,
   receivedDocumentsQueryKey,
+  removeManualItem,
   saveEntryDraft,
 } from '@/pages/Fiscal/prototype/receivedDocumentsService';
 import { returnPath } from '@/pages/Fiscal/prototype/returnRules';
@@ -124,6 +142,7 @@ import type { ProductRecordData } from '@/utils/productRecordRules';
 import { dateBr, dateTimeBr, fill, money, quantityBr, useNfeAuthor } from '../../Fiscal/NfeEmitidas/prototype/nfeView';
 
 import { EntryItemDetail } from './EntryItemDetail';
+import { EntryManualItemAdd, EntryManualItemFields, manualItemProblemText } from './EntryManualItems';
 import { EntryPaymentSection } from './EntryPaymentSection';
 
 const ProductionInvoiceForm = lazy(() => import('../CreateOrUpdateInvoice'));
@@ -179,9 +198,6 @@ const HISTORY_COLOR: Record<EntryHistoryEntry['kind'], string> = {
   draft: 'semanticNeutral.500',
   launched: 'green.600',
   linked: 'green.600',
-  approval: 'orange.500',
-  approved: 'green.600',
-  rejected: 'red.600',
   memory_learned: 'purple.500',
   memory_corrected: 'purple.500',
   delivery_opened: 'blue.600',
@@ -228,6 +244,7 @@ function EntryDocumentPicker({ orderUuid }: { orderUuid: string | null }) {
   const E = text.entry;
   const L = text.list;
   const canUpload = can('dfe_create') || can('dfe_fiscal_create') || can('nfse_create');
+  const canManual = can('invoices_create');
   const [uploadOpen, setUploadOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
 
@@ -256,11 +273,15 @@ function EntryDocumentPicker({ orderUuid }: { orderUuid: string | null }) {
       title={E.pickTitle}
       subtitle={subtitle}
       headerActions={
-        canUpload ? (
+        canUpload || canManual ? (
           <Flex gap={2} wrap="wrap">
             {/* O XML é o caminho principal; a nota sem XML é o secundário, com motivo (07/12/2026). */}
-            <Button title={L.manual} action="add" variant="ghost" type="button" onClick={() => setManualOpen(true)} />
-            <Button title={E.actions.uploadXml} variant="secondary" type="button" onClick={() => setUploadOpen(true)} />
+            {canManual && (
+              <Button title={L.manual} action="add" variant="ghost" type="button" onClick={() => setManualOpen(true)} />
+            )}
+            {canUpload && (
+              <Button title={E.actions.uploadXml} variant="secondary" type="button" onClick={() => setUploadOpen(true)} />
+            )}
           </Flex>
         ) : undefined
       }
@@ -331,6 +352,7 @@ function EntryDocumentPicker({ orderUuid }: { orderUuid: string | null }) {
         issuers={listQuery.data?.issuers ?? []}
         supplierUuid={order?.provider.uuid ?? null}
         author={author}
+        onOpenExisting={(uuid) => navigate(entryInvoicePath({ document: uuid, order: orderUuid }))}
         onCreated={async (row) => {
           await queryClient.invalidateQueries({ queryKey: [receivedDocumentsQueryKey.list] });
           navigate(entryInvoicePath({ document: row.uuid, order: orderUuid }));
@@ -379,6 +401,8 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const [busy, setBusy] = useState<'draft' | 'confirm' | null>(null);
   const [createFor, setCreateFor] = useState<string | null>(null);
   const [completing, setCompleting] = useState<{ uuid: string; name: string } | null>(null);
+  const [removeItem, setRemoveItem] = useState<{ key: string; name: string } | null>(null);
+  const [changingItems, setChangingItems] = useState(false);
   const noticeRef = useRef<HTMLDivElement>(null);
 
   const launched = detail ? isLaunched(detail.launch) : false;
@@ -476,7 +500,9 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     );
   }
 
-  const doc = detail.document;
+  // A nota digitada aparece já com a correção dos itens (que só grava com o rascunho ou a confirmação).
+  const doc = withManualItems(detail.document, viewDraft.manual_items);
+  const manual = doc.source === 'manual';
   const farmUuid = doc.farm?.uuid ?? null;
   const order = check.order;
   const candidates = productCandidates(options.products, order);
@@ -495,6 +521,48 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const chooseOrder = (uuid: string | null) => update((current) => withOrder(current, detail, options, uuid));
   const chooseProduct = (key: string, product: EntryProductRef | null) =>
     update((current) => withProduct(current, detail, options, key, product));
+
+  // ---- itens da nota digitada (29/12/2026, front oficial) ----
+  const manualValue = (item: EntryDocItem): ManualNoteItemInput =>
+    viewDraft.manual_items?.[item.key] ?? {
+      description: item.description,
+      unit: item.unit,
+      quantity: item.quantity,
+      unit_price: item.unit_price,
+      discount: item.discount ?? null,
+    };
+  const patchManual = (key: string, value: ManualNoteItemInput) =>
+    update((current) => ({
+      ...current,
+      manual_items: { ...current.manual_items, [key]: value },
+      installments: null,
+    }));
+  /** O primeiro campo inválido dos itens digitados (a frase), ou `null`. */
+  const manualInvalid = (): string | null => {
+    for (const value of Object.values(viewDraft.manual_items ?? {})) {
+      const problem = manualNoteItemProblems(value)[0];
+      if (problem) return manualItemProblemText(problem, text);
+    }
+    return null;
+  };
+  /** Item incluído ou removido na hora: o rascunho da tela acompanha os itens do documento. */
+  const itemsChanged = async (next: EntryDocumentDetail) => {
+    update((current) => withDocumentItems(current, next, options));
+    await afterChange(next);
+  };
+  const confirmRemoveItem = async () => {
+    if (!removeItem) return;
+    setChangingItems(true);
+    try {
+      await itemsChanged(await removeManualItem(documentUuid, removeItem.key));
+      setRemoveItem(null);
+      toaster.success({ title: E.manualItems.removedToast });
+    } catch (error) {
+      toaster.error({ title: E.manualItems.remove, description: extractApiErrorMessage(error) || E.manualItems.failed });
+    } finally {
+      setChangingItems(false);
+    }
+  };
 
   // ---- avisos ----
   const visibleProblems = editable
@@ -578,8 +646,6 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     if (!launched || !record) return null;
     const lines = [fill(E.launchInfo.launched, { date: dateTimeBr(record.at), name: record.by })];
     if (detail.launch === 'linked' && record.order) lines.push(fill(E.launchInfo.linked, { code: record.order.code }));
-    if (detail.launch === 'awaitingApproval' && record.order)
-      lines.push(fill(E.launchInfo.awaitingApproval, { code: record.order.code }));
     // F8: o saldo de entrega futura aberto pela nota, ou a entrega futura baixada pela remessa.
     if (ownDelivery) lines.push(D.launchedFuture);
     shownDeliveries
@@ -636,6 +702,23 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
         deliveryOptions={item.delivery === 'shipment' ? deliveryOptionsFor(item) : undefined}
         deliveryLabel={deliveryByUuid(item.future_delivery_uuid)?.label ?? null}
         onDelivery={(uuid) => patchItem(item.key, { future_delivery_uuid: uuid }, false)}
+        kind={doc.kind}
+        manual={manual}
+        assetFamilies={options.asset_families}
+        onAsset={(asset) => patchItem(item.key, { asset }, false)}
+        manualFields={
+          manual && editable ? (
+            <EntryManualItemFields
+              itemKey={item.key}
+              value={manualValue(item.doc)}
+              onChange={(value) => patchManual(item.key, value)}
+              isLastItem={check.items.length === 1}
+              busy={busy !== null || changingItems}
+              onRemove={() => setRemoveItem({ key: item.key, name: item.doc.description })}
+              text={text}
+            />
+          ) : undefined
+        }
         text={text}
       />
     ),
@@ -659,14 +742,13 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const suggested = !!order && viewDraft.order_origin === 'suggested' && order.uuid === detail.suggested_order_uuid;
 
   // ---- impostos ----
-  const taxTotals = doc.items.reduce(
-    (sum, item) => ({
-      icms: sum.icms + item.taxes.icms,
-      ipi: sum.ipi + item.taxes.ipi,
-      pis: sum.pis + item.taxes.pis,
-      cofins: sum.cofins + item.taxes.cofins,
-    }),
-    { icms: 0, ipi: 0, pis: 0, cofins: 0 }
+  const documentTotals = entryDocumentTotals(doc);
+  const taxesTotal = round2(
+    check.items.reduce(
+      (sum, item) =>
+        sum + entryItemTaxes({ item: item.doc, kind: doc.kind, manual, operation_uuid: item.draft.operation_uuid }).total,
+      0
+    )
   );
 
   // ---- salvar e confirmar ----
@@ -677,9 +759,17 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
 
   const saveDraft = async () => {
     if (!draft) return;
+    const invalid = manualInvalid();
+    if (invalid) {
+      setTab('conference');
+      toaster.error({ title: E.actions.saveDraft, description: invalid });
+      return;
+    }
     setBusy('draft');
     try {
       await afterChange(await saveEntryDraft(documentUuid, draft, author));
+      // A correção dos itens já está no documento.
+      update((current) => ({ ...current, manual_items: undefined }));
       toaster.success({ title: E.toasts.draftSaved });
     } catch (error) {
       toaster.error({ title: E.actions.saveDraft, description: extractApiErrorMessage(error) });
@@ -698,6 +788,13 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   );
 
   const askConfirm = () => {
+    const invalid = manualInvalid();
+    if (invalid) {
+      setAttempted(true);
+      setTab('conference');
+      toaster.error({ title: E.actions.confirm, description: invalid });
+      return;
+    }
     if (check.blocked) {
       // O aviso (C-16) aparece no topo com o motivo e o próximo passo; a ficha abre a primeira aba com erro e vai
       // até o aviso.
@@ -731,12 +828,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
       setConfirmOpen(false);
       const code = result.order_code ?? '';
       toaster.success({
-        title:
-          result.result === 'linked'
-            ? fill(E.toasts.linked, { code })
-            : result.result === 'awaiting_approval'
-              ? fill(E.toasts.awaitingApproval, { code })
-              : E.toasts.launched,
+        title: result.result === 'linked' ? fill(E.toasts.linked, { code }) : E.toasts.launched,
       });
     } catch (error) {
       toaster.error({ title: E.actions.confirm, description: extractApiErrorMessage(error) });
@@ -751,7 +843,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     const entering = check.items.filter((item) => item.row.enters && item.delivery !== 'future');
     const lines: string[] = [];
     const sumOf = (list: typeof entering) =>
-      money(round2(list.reduce((sum, item) => sum + item.doc.quantity * item.doc.unit_price, 0)));
+      money(round2(list.reduce((sum, item) => sum + entryItemTotal(item.doc), 0)));
     const part = (destination: 'stock' | 'expense' | 'asset', one: string, many: string) => {
       const list = entering.filter((item) => item.destination === destination);
       if (list.length === 0) return;
@@ -923,7 +1015,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
 
   // ---- a tela ----
   // Avisos (C-16): ficam acima do conteúdo de qualquer aba, para o motivo e o próximo passo estarem sempre à vista.
-  const hasNotices = !!launchNotice || (editable && !!detail.band_rejected_at) || !!firstProblem;
+  const hasNotices = !!launchNotice || !!firstProblem;
   const notices = (
     <Stack gap={2}>
       {launchNotice && (
@@ -933,9 +1025,6 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
           action={'action' in launchNotice ? launchNotice.action : undefined}
           mt={0}
         />
-      )}
-      {editable && detail.band_rejected_at && (
-        <BlockNotice reason={fill(E.launchInfo.rejectedBand, { date: dateTimeBr(detail.band_rejected_at) })} mt={0} />
       )}
       {firstProblem && (
         <Box ref={noticeRef}>
@@ -1003,40 +1092,32 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
         </FormSection>
       </Box>
 
-      <FormSection title={S.taxes} hint={E.taxes.hint} columns={1}>
-        <SimpleTable
-          ariaLabel={S.taxes}
-          columns={[
-            { key: 'item', header: E.taxes.columns.item, minWidth: '200px' },
-            { key: 'icms', header: E.taxes.columns.icms, align: 'right' },
-            { key: 'ipi', header: E.taxes.columns.ipi, align: 'right' },
-            { key: 'pis', header: E.taxes.columns.pis, align: 'right' },
-            { key: 'cofins', header: E.taxes.columns.cofins, align: 'right' },
-          ]}
-          rows={[
-            ...doc.items.map((item) => ({
-              key: item.key,
-              cells: {
-                item: item.description,
-                icms: money(item.taxes.icms),
-                ipi: money(item.taxes.ipi),
-                pis: money(item.taxes.pis),
-                cofins: money(item.taxes.cofins),
-              },
-            })),
-            {
-              key: 'total',
-              cells: {
-                item: <Text fontWeight="semibold">{E.taxes.total}</Text>,
-                icms: <Text fontWeight="semibold">{money(taxTotals.icms)}</Text>,
-                ipi: <Text fontWeight="semibold">{money(taxTotals.ipi)}</Text>,
-                pis: <Text fontWeight="semibold">{money(taxTotals.pis)}</Text>,
-                cofins: <Text fontWeight="semibold">{money(taxTotals.cofins)}</Text>,
-              },
-            },
+      {/* 29/12/2026 (front oficial): os totais recolhidos; os impostos de cada item ficam na conferência. */}
+      <AdvancedSection
+        title={E.taxes.totalsTitle}
+        hint={E.taxes.hint}
+        storageKey="nota-entrada.impostos"
+        badge={`${E.taxes.taxesTotal}: ${money(taxesTotal)}`}
+      >
+        <DetailGrid
+          columns={{ base: 1, sm: 2, lg: 3 }}
+          gap={4}
+          items={[
+            { itemKey: 'items', label: E.taxes.fields.items, value: money(documentTotals.items) },
+            { itemKey: 'freight', label: E.taxes.fields.freight, value: money(documentTotals.freight) },
+            { itemKey: 'insurance', label: E.taxes.fields.insurance, value: money(documentTotals.insurance) },
+            { itemKey: 'ipi', label: E.taxes.fields.ipi, value: money(documentTotals.ipi) },
+            { itemKey: 'st', label: E.taxes.fields.st, value: money(documentTotals.st) },
+            { itemKey: 'fcp-st', label: E.taxes.fields.fcpSt, value: money(documentTotals.fcp_st) },
+            { itemKey: 'other', label: E.taxes.fields.other, value: money(documentTotals.other) },
+            { itemKey: 'discount', label: E.taxes.fields.discount, value: money(documentTotals.discount) },
+            { itemKey: 'taxes-total', label: E.taxes.taxesTotal, value: money(taxesTotal) },
+            // Nota digitada não tem XML: só o total conferido.
+            ...(manual ? [] : [{ itemKey: 'nf', label: E.taxes.fields.nf, value: money(documentTotals.nf) }]),
+            { itemKey: 'computed', label: E.taxes.fields.computed, value: money(documentTotals.computed) },
           ]}
         />
-      </FormSection>
+      </AdvancedSection>
     </Stack>
   );
 
@@ -1122,6 +1203,16 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
           formatMoney={money}
           onDecision={(key, decision) => patchItem(key, { decision: decision as EntryDecision })}
         />
+        {manual && editable && (
+          <EntryManualItemAdd
+            busy={busy !== null || changingItems}
+            onAdd={async (item) => {
+              await itemsChanged(await addManualItem(documentUuid, item));
+              toaster.success({ title: E.manualItems.addedToast });
+            }}
+            text={text}
+          />
+        )}
       </FormSection>
     </Stack>
   );
@@ -1131,6 +1222,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     <EntryPaymentSection
       part={part}
       check={check}
+      documentTotal={doc.value}
       draft={viewDraft}
       farmUuid={farmUuid}
       editable={editable}
@@ -1164,45 +1256,40 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
   const activeTab: EntryTab = shownTabs.includes(tab) ? tab : 'conference';
 
   // ---- cabeçalho com abas ----
-  const source = doc.source ?? 'xml';
+  const origin = manual ? 'manual' : doc.uploaded ? 'upload' : 'captured';
   const operationNames = [
     ...new Set(check.items.map((item) => item.operation?.name).filter((name): name is string => !!name)),
   ];
   const pending = check.problems.map((problem) => entryProblemText(problem, problemTexts).reason);
   const manualReason =
-    source === 'manual' && doc.manual_reason
+    manual && doc.manual_reason
       ? doc.manual_reason === 'other' && doc.manual_reason_text
         ? doc.manual_reason_text
         : text.manual.reasons[doc.manual_reason]
       : null;
 
   // Ações no RODAPÉ fixo (08/12/2026, dono: nunca no cabeçalho da ficha), juntas à direita, "Confirmar" (principal)
-  // na ponta. "Voltar" é o X do `FormContainer`.
-  const showReturn = detail.returnable && can('nfe_create');
-  const actions = (
+  // na ponta. "Voltar" é o X do `FormContainer`. 29/12/2026 (front oficial): "Devolver" fica na nota lançada com saldo a
+  // devolver e também na lista de Recebidos, para quem emite NF-e.
+  const canReturn = launched && !!detail.returnable && can('nfe_create');
+  const actions = canReturn ? (
+    <Button
+      title={E.actions.returnDocument}
+      variant="secondary"
+      type="button"
+      onClick={() => navigate(returnPath('entry', documentUuid))}
+    />
+  ) : (
     <>
-      {/* Onda F8 (ESP-16; premissa PF8-1): a nota lançada com saldo oferece a devolução a partir do documento. */}
-      {showReturn && (
-        <Button
-          title={E.actions.returnDocument}
-          variant="secondary"
-          type="button"
-          onClick={() => navigate(returnPath('entry', documentUuid))}
-        />
-      )}
-      {editable && (
-        <>
-          <Button
-            title={E.actions.saveDraft}
-            variant="secondary"
-            type="button"
-            onClick={saveDraft}
-            loading={busy === 'draft'}
-            disabled={busy !== null}
-          />
-          <Button title={E.actions.confirm} type="button" onClick={askConfirm} disabled={busy !== null} />
-        </>
-      )}
+      <Button
+        title={E.actions.saveDraft}
+        variant="secondary"
+        type="button"
+        onClick={saveDraft}
+        loading={busy === 'draft'}
+        disabled={busy !== null}
+      />
+      <Button title={E.actions.confirm} type="button" onClick={askConfirm} disabled={busy !== null} />
     </>
   );
 
@@ -1217,8 +1304,13 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
         {
           key: 'issuer',
           label: E.header.issuer,
-          value: [doc.issuer?.name, doc.farm?.name].filter(Boolean).join(' · ') || '—',
+          value: doc.issuer
+            ? doc.issuer.ie
+              ? fill(E.header.issuerWithIe, { name: doc.issuer.name, ie: doc.issuer.ie })
+              : doc.issuer.name
+            : '—',
         },
+        { key: 'farm', label: E.header.farm, value: doc.farm?.name ?? '—' },
         {
           key: 'operation',
           label: E.header.operation,
@@ -1227,14 +1319,14 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
               ? '—'
               : operationNames.length === 1
                 ? operationNames[0]
-                : E.header.severalOperations,
+                : fill(E.header.severalOperations, { count: operationNames.length }),
         },
         {
           key: 'source',
           label: E.header.source,
           value: (
             <Flex align="center" gap={1}>
-              <Text>{text.manual.sources[source]}</Text>
+              <Text>{E.header.origins[origin]}</Text>
               {manualReason && <HintIcon label={fill(text.manual.sourceReason, { reason: manualReason })} />}
             </Flex>
           ),
@@ -1279,7 +1371,7 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
     <FormContainer
       title={E.pageTitle}
       fullBleed
-      footer={showReturn || editable ? <ActionFooter>{actions}</ActionFooter> : undefined}
+      footer={editable || canReturn ? <ActionFooter>{actions}</ActionFooter> : undefined}
     >
       <Box h="100%" overflowY="auto" px={5} pb={8} data-testid="entry-invoice-record">
         <Tabs.Root
@@ -1331,6 +1423,17 @@ function EntryEditor({ documentUuid, orderUuid }: { documentUuid: string; orderU
         }
         confirmLabel={E.confirmDialog.confirm}
         loading={busy === 'confirm'}
+      />
+
+      <DeleteConfirmDialog
+        isOpen={!!removeItem}
+        onClose={() => setRemoveItem(null)}
+        onConfirm={() => void confirmRemoveItem()}
+        isLoading={changingItems}
+        title={E.manualItems.removeTitle}
+        description={fill(E.manualItems.removeBody, { item: removeItem?.name ?? '' })}
+        confirmButtonText={E.manualItems.remove}
+        hideQuestionMark
       />
 
       {createItem && (

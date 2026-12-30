@@ -1,6 +1,6 @@
 # Emissores NFe
 
-Atualizado em 22/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peça C-09 do kit (portável)
+Atualizado em 30/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peça C-09 do kit (portável)
 
 Relacionados: [produtos.md](produtos.md) (onda F4, mesma entrega), [kit-fiscal.md](kit-fiscal.md) (C-05, C-09, C-03,
 C-15, C-16, C-04), [nfe-emissao.md](nfe-emissao.md) (onda F6: nota de teste, inutilização de numeração),
@@ -11,6 +11,23 @@ na F6), [implantacao-fiscal.md](implantacao-fiscal.md) (onda F9: assistente de i
 > geral 9, premissas D-04, D-18, CF-08 e Q-12. O texto deles não é repetido aqui.
 
 ## Regras vigentes
+
+**29/12/2026 — igual ao front oficial (decisão do dono: cadastros fiscais iguais em função, nomes e posição).**
+
+- **Condição IBS/CBS do emissor**, na aba Padrões: Contribuinte do regime regular, Produtor rural não contribuinte ou
+  Optante do Simples Nacional, com o "Por quê", a data e o motivo. O início é calculado pela data do fato quando a lei o
+  define. O bloco avisa enquanto nenhuma condição cobre 2027, mostra a condição em vigor e a agendada, e conta as notas
+  já autorizadas quando a data é passada. Sem registro, vale o regime regular.
+- **"Próximo número em produção":** a primeira ativação pede o número com que a primeira nota sai (sugere o da nota de
+  teste) e recusa número já usado. Voltar para homologação e ativar de novo não pergunta.
+- **Dados do emitente editáveis:** nome fantasia, endereço (o CEP completa só os campos vazios), telefone, e-mail,
+  CNAE, perfil SPED, autorização de XML, venda a consumidor final (com a fonte do tributo aproximado) e numeração de
+  CT-e e MDF-e. Nome fantasia, contato e endereço são obrigatórios para quem emite.
+- **Aviso do Simples × PIS/COFINS:** emissor do Simples com alíquota preenchida vê o aviso; não bloqueia.
+- **O emissor padrão passou para a Fazenda** ("Emissor padrão de NF-e", na edição da Fazenda): "Padrão da fazenda" e "Meu
+  padrão nesta fazenda". Sem padrão, a nota usa o emissor da última nota e, depois, o primeiro da fazenda.
+- **ICMS desonerado** fica em "Ambiente e numeração".
+- **Nomes:** "Emite nota?" (era "Vai emitir nota?") e "Razão social" (era "Razão social ou nome"). `?aba=` abre a aba.
 
 **22/12/2026 — ajustes fiscais de 18 a 21/12/2026 (decisão do dono de 21/12, como o ERP e o front oficial):** com
 "Vai emitir nota?" = Sim, os Dados gerais ganham **"Alíquota padrão de PIS (%)"** e **"Alíquota padrão de COFINS (%)"**,
@@ -46,7 +63,7 @@ item 12):**
   data), série padrão e situação, com os filtros "Todos", "Em homologação" e "Certificado a vencer" (regra 1; aceite 1).
 - O detalhe abre em leitura; "Editar" só com `issue_edit`. Contador e Faturista ficam em leitura, sem as ações de
   ambiente (regra 9; PF4-16).
-- "Vai emitir nota?": com "Não", os campos de emissão saem e a captura de documentos recebidos continua (regra 2).
+- "Emite nota?" (~~"Vai emitir nota?"~~): com "Não", os campos de emissão saem e a captura de documentos recebidos continua (regra 2).
 - Em homologação, a faixa "Homologação — notas sem validade fiscal" (C-09) fica sempre visível no topo (critério geral
   9); em produção, não aparece.
 - A produção é ativada por emissor, sem chave geral (Q-12), por uma ação própria com confirmação reforçada (C-05,
@@ -77,8 +94,10 @@ item 12):**
   menos uma inscrição estadual quando emite (regra 8; PF4-7).
 - ICMS desonerado é opção do emissor (D-18), com "Vale para: este emissor", sem pedir fazenda; quem edita liga ou
   desliga direto na leitura, com vigência e motivo (regra 5; PF4-10).
-- Emissor padrão por fazenda e por pessoa: cada uma tem um só; marcar num emissor tira do outro (regra 7; PF4-12).
-- Sem campos de escrituração (D-04) e sem padrões fiscais guardados no emissor (CF-08).
+- ~~Emissor padrão por fazenda e por pessoa, marcado na ficha do emissor; marcar num emissor tira do outro (regra 7;
+  PF4-12).~~ Substituída em 29/12/2026 (front oficial): escolhe-se na Fazenda (acima); continua um só por fazenda e um
+  por pessoa em cada fazenda.
+- ~~Sem campos de escrituração (D-04)~~ (29/12/2026: entrou o perfil SPED, como no oficial) e sem padrões fiscais guardados no emissor (CF-08).
 - "Parametrizações do sistema" (`cad-ger-par`, Cadastros Base › Gerais) continua no menu até a D-14 e abre o ICMS
   desonerado no emissor padrão de quem está logado; sem emissor padrão, abre a lista (aceite 4 parcial; PF4-13).
 - ~~"Novo emissor" continua o cadastro de produção; o emissor criado nasce em homologação, sem nota de teste (PF4-11). O
@@ -103,7 +122,7 @@ item 12):**
 | PF4-9 | **Pede decisão do dono.** Ativar a produção vale na hora (sem agendar), pede motivo e exige certificado válido, série padrão ativa e nota de teste autorizada | `issuerActivation.ts` (`productionBlockers`), `IssuerActivationPanel.tsx` |
 | PF4-10 | O ICMS desonerado é um liga e desliga por emissor, sem detalhe por fazenda ou produto | `IssuerEditFields.tsx`, `EmissorDetail.tsx`, `issuersDemo.ts` |
 | PF4-11 | Emissor novo nasce em homologação, sem nota de teste | `issuersDemo.ts` (`POST /issuers`) |
-| PF4-12 | Cada fazenda e cada pessoa tem um emissor padrão só; marcar num emissor tira do outro | `issuersDemo.ts` |
+| PF4-12 | Cada fazenda tem um emissor padrão só e cada pessoa, um por fazenda; desde 29/12/2026, escolhido na Fazenda | `issuersDemo.ts` |
 | PF4-13 | **Pede decisão do dono (junto da D-14).** "Parametrizações do sistema" abre o emissor padrão de quem está logado, na seção do ICMS desonerado, e passa a pedir `issue_view` no lugar de `tenant-parameters_edit` | `ParametrizacoesRedirect.tsx`, `router/index.tsx`, `navigationPermissions.ts` |
 | PF4-14 | **Pede decisão do dono.** Voltar para homologação mantém a nota de teste já autorizada; voltar à produção é "Ativar produção" de novo, com as mesmas travas | `issuersDemo.ts` (`back-to-homologation`) |
 | PF4-15 | Certificado simulado (nome e validade) no bloco "Ambiente e certificado"; com a flag, a rota `/cadastros-base/emissores/:uuid/certificado` abre o detalhe | `router/index.tsx` (`RedirectIssuerCertificate`) |
@@ -111,6 +130,13 @@ item 12):**
 | PF4-17 | **Pede decisão do especialista.** O impacto da troca de regime conta as Operações ativas de saída (aproximação de "as que calculam o ICMS pelo regime"), os produtos com situação do ICMS própria e as notas em digitação do emissor | `fiscalOperationsDemo.ts` (`demoOutboundOperations`), `issuersDemo.ts` |
 
 ## O que mudou
+
+**Igual ao front oficial (29/12/2026; não portar as telas):** novas em `Emissores/prototype/`: `IssuerContactFields.tsx`,
+`IssuerPisCofinsFields.tsx`, `IssuerIbsCbsConditionSection.tsx` e `IssuerIbsCbsConditionDialog.tsx`; na Fazenda,
+`src/pages/CadastrosBase/Fazendas/IssuerDefaultsSection.tsx` (incluída em `CreateOrUpdateFarm.tsx`) e o serviço
+`issuerFarmDefaultsService.ts`. Regras puras (portáveis): `src/utils/issuerIbsCbsCondition.ts` e
+`issuerProductionNumber.ts`. Textos: `languageIssuerIbsCbs.ts` e `languageFiscalIssuers.ts` nos 3 idiomas. Simulador:
+`issuersDemo.ts` (o Joaquim ainda sem condição registrada; a Boa Vista como optante do Simples).
 
 **22/12/2026 (pacote P2):** `pages/Fiscal/prototype/issuerService.ts` (`perc_pis_padrao`, `perc_cofins_padrao`, os
 nomes do contrato oficial), `Emissores/prototype/IssuerEditFields.tsx` (dois `PercentInput` do kit numa linha, ajuda
@@ -211,6 +237,15 @@ Operação mostrar a pendência "Cadastre a alíquota padrão de PIS/COFINS no e
     e numeração, e a ficha abre em Dados. Salvar uma mudança: o diálogo não mostra "Vale a partir de".
 12. (07/12/2026) Com `implantacao@cerne-demo.test`, a lista vazia mostra "Configure seu primeiro emissor" com o botão
     "Configurar emissor".
+13. (29/12/2026) Abrir o de TO › aba Padrões: o aviso "Registre a condição antes de emitir em 2027"; "Registrar condição"
+    sem motivo acusa; com data que cobre 2027, o aviso some e o registro entra no Histórico.
+14. (29/12/2026) No de GO, com a nota de teste autorizada, "Ativar produção" pede o "Próximo número em produção". Editar o
+    de GO e preencher a alíquota de PIS mostra o aviso do Simples e deixa salvar.
+15. (29/12/2026) Fazendas › "Fazenda Santa Rita" › Editar: bloco "Emissor padrão de NF-e" com os dois campos; salvar ali não
+    depende de salvar a fazenda. A ficha do emissor não tem mais "Emissor padrão".
+
+Testes de 29/12/2026: `npx vitest run src/mocks/dev-api/handlers/issuersDemo.test.ts src/utils/issuerIbsCbsCondition.test.ts
+src/utils/issuerActivation.test.ts`.
 
 Testes: `npx vitest run src/utils/issuerActivation.test.ts src/utils/documentNumberRules.test.ts
 src/mocks/dev-api/handlers/issuersDemo.test.ts src/components/ui/fiscalKitPieces.test.tsx` (41 testes) e
@@ -230,7 +265,9 @@ em 1366 px o estado vazio da Fazenda Nova Esperança, o "Novo" com o perfil Resp
   (03/12/2026; [implantacao-fiscal.md](implantacao-fiscal.md)).
 - [ ] **Front (protótipo):** conferir no navegador a recusa da série em uso.
 - [x] **Front (07/12/2026):** ficha com cabeçalho e abas, completude no cabeçalho, lista vazia guiada.
-- [ ] **Front (navegador):** conferir os passos 11 e 12.
+- [ ] **Front (navegador):** conferir os passos 11 a 15.
+- [ ] **Front (NF-e e Vendas):** a condição IBS/CBS do emissor ainda não entra no cálculo da nota; a NF-e pode sugerir o
+  emissor por `demoFarmDefaultIssuerUuid(fazenda)`.
 - [ ] **Backend:** emissor com ambiente por emissor, ativação com as travas e motivo, impacto da troca de regime,
   ICMS desonerado no emissor, emissor padrão único por fazenda e por pessoa, histórico com motivo e vigência; leitura
   do certificado real (envio e validade).
@@ -261,3 +298,4 @@ certificado e série padrão ativa.
 | 22/12/2026 | (pacote P2, branch `feat/ajustes-fiscais-1812`) | Ajustes fiscais de 18–21/12/2026: alíquotas padrão de PIS e de COFINS no emissor (com "Vai emitir nota?" = Sim), juntas e com ajuda única; leitura, histórico e simulador |
 | 22/12/2026 | (refino R3, a commitar) | Lista (`prototype/EmissoresList.tsx`): `Table` compacto, Emissor com 220px e preso à esquerda (`fixed-start`), Regime quebrando em duas linhas, "⋮" preso à direita (`fixed-end`). Em 1280px com o menu secundário aberto a lista ainda rola (8 colunas, ~860px), mas o nome e o menu da linha ficam à vista; nenhuma coluna saiu. Peças em [kit-fiscal.md](kit-fiscal.md) |
 | 22/12/2026 | (revisão visual das capturas, a commitar) | Cadastro (`CreateOrUpdateEmissor.tsx`): "Fazendas vinculadas" aparece uma vez só (o título solto saiu; fica o da caixa) e o contador de selecionadas só aparece com seleção (`components/Form/CheckboxListField.tsx`, vale para todas as listas de marcar). Botão das inscrições estaduais: "Adicionar item", sem o segundo sinal de mais (3 idiomas). |
+| 30/12/2026 | (a commitar) | Igual ao front oficial (decisão de 29/12/2026): condição IBS/CBS, próximo número em produção, endereço, contato, CNAE, SPED, consumidor final, CT-e e MDF-e editáveis, aviso do Simples, emissor padrão na Fazenda; regras antigas riscadas |

@@ -16,7 +16,12 @@
 // onde a anterior termina (07/12/2026: "até 10.000,00", "de 10.000,01 a …",
 // `bandStart`) e a última é sempre aberta ("acima de"). Adicionar parte a
 // última faixa fechada; remover junta com a vizinha; limite fora de ordem
-// reorganiza pelo valor (`arrangeBands`).
+// reorganiza pelo valor (`arrangeBands`). Isso vale para as FAIXAS DE COTAÇÃO.
+//
+// Nas ALÇADAS, desde 29/12/2026 (front oficial), o limite digitado no nível de
+// cima VALE: é o TETO da alçada, e valor acima dele não tem quem aprove
+// (`aboveLimit`: a compra é bloqueada). O nível sem limite é opcional.
+// ~~O último nível é sempre aberto~~: substituída em 29/12/2026.
 //
 // Fusão com Autorizadores (decisões do dono de 02/12/2026): os aprovadores vêm
 // do cadastro de Aprovadores (`approvers.ts`) e só valem nas FAZENDAS que
@@ -29,7 +34,14 @@
 import { type AutoApprovalRule, canAutoApprove } from '../../Solicitacao/prototype/autoApprovalWindow';
 import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
 
-import { type Approver, eligibleApprovers, hasSupervisorChain, supervisorsOf } from './approvers';
+import {
+  type Approver,
+  eligibleApprovers,
+  type ExcludedApproverReason,
+  exclusionReason,
+  hasSupervisorChain,
+  supervisorsOf,
+} from './approvers';
 
 /** Faixa de valor: só o limite de cima ("até", inclusive); `null` = a última, aberta. */
 export interface ValueBand {
@@ -49,6 +61,9 @@ export interface ApprovalTier extends ValueBand {
   approver_uuids: string[];
   required: number | null;
 }
+
+/** Teto de aprovações necessárias numa faixa (o mesmo da API). */
+export const MAX_REQUIRED_APPROVALS = 10;
 
 /** Alçada de um tipo de operação (os tipos de entrada do cadastro). */
 export interface ApprovalRule {
@@ -107,6 +122,14 @@ export function bandIndexFor(bands: ValueBand[], value: number): number {
   return bands.findIndex((band, index) => index === bands.length - 1 || band.up_to === null || value <= band.up_to);
 }
 
+/**
+ * Nível da alçada que aprova um valor: o primeiro cujo "até" cobre o valor (o limite é inclusive) ou o sem limite.
+ * -1 sem níveis ou quando o valor passa do TETO do último nível (29/12/2026, front oficial).
+ */
+export function tierIndexFor(tiers: ValueBand[], value: number): number {
+  return tiers.findIndex((tier) => tier.up_to === null || value <= tier.up_to);
+}
+
 export type BandErrorCode = 'empty' | 'limit' | 'order';
 
 export interface BandError {
@@ -129,7 +152,17 @@ export function validateBands(bands: ValueBand[]): BandError | null {
   return null;
 }
 
-/** Garante a última faixa aberta ("acima de"). */
+/**
+ * Valida os níveis de uma alçada (29/12/2026, front oficial): como as faixas, mas o último também pode ter limite (o
+ * teto), que precisa ser maior que o do nível anterior.
+ */
+export function validateTierLimits(tiers: ValueBand[]): BandError | null {
+  if (tiers.length === 0) return { index: 0, code: 'empty' };
+  const last = tiers[tiers.length - 1];
+  return validateBands(last.up_to === null ? tiers : [...tiers, { up_to: null }]);
+}
+
+/** Garante a última faixa aberta ("acima de"). Só nas faixas de cotação: na alçada, o teto do último nível vale. */
 export function normalizeBands<T extends ValueBand>(bands: T[]): T[] {
   if (bands.length === 0) return bands;
   const last = bands[bands.length - 1];
@@ -215,7 +248,7 @@ export interface ApprovalRuleError {
 
 /**
  * Cada alçada: um tipo de operação (sem repetir), faixas válidas e, em cada faixa, ao menos um
- * aprovador e a quantidade necessária (inteiro de 1 ou mais). ~~Necessários até o nº de aprovadores da
+ * aprovador e a quantidade necessária (inteiro de 1 a 10). ~~Necessários até o nº de aprovadores da
  * faixa~~: desde 02/12/2026 a 2ª aprovação em diante é do encarregado de quem aprovou (mesmo fora da
  * faixa), então uma faixa de 1 aprovador pode exigir 2 — quem confere é `tiersMissingSupervisor`.
  */
@@ -226,12 +259,14 @@ export function validateApprovalRules(rules: ApprovalRule[]): ApprovalRuleError 
     if (rules.findIndex((other) => other.operation_type_uuid === current.operation_type_uuid) !== rule) {
       return { rule, tier: 0, code: 'duplicate' };
     }
-    const bandError = validateBands(current.tiers);
+    const bandError = validateTierLimits(current.tiers);
     if (bandError) return { rule, tier: bandError.index, code: bandError.code };
     for (let tier = 0; tier < current.tiers.length; tier += 1) {
       const { approver_uuids: approvers, required } = current.tiers[tier];
       if (approvers.length === 0) return { rule, tier, code: 'approvers' };
-      if (!Number.isInteger(required) || (required ?? 0) < 1) return { rule, tier, code: 'required' };
+      if (!Number.isInteger(required) || (required ?? 0) < 1 || (required ?? 0) > MAX_REQUIRED_APPROVALS) {
+        return { rule, tier, code: 'required' };
+      }
     }
   }
   return null;
@@ -274,7 +309,7 @@ export function tierMissingSupervisor(tier: ApprovalTier, approvers: Approver[])
   return tier.approver_uuids.filter((uuid) => active.has(uuid) && !hasSupervisorChain(approvers, uuid, required - 1));
 }
 
-/** Alçada que aprova um valor de um tipo de operação; `null` quando o tipo não tem alçada. */
+/** Alçada que aprova um valor de um tipo de operação; `null` sem alçada do tipo ou acima do teto dela. */
 export function approvalTierFor(
   rules: ApprovalRule[],
   operationTypeUuid: string | null | undefined,
@@ -282,7 +317,7 @@ export function approvalTierFor(
 ): { tierIndex: number; tier: ApprovalTier } | null {
   const rule = operationTypeUuid ? rules.find((r) => r.operation_type_uuid === operationTypeUuid) : undefined;
   if (!rule) return null;
-  const tierIndex = bandIndexFor(rule.tiers, value);
+  const tierIndex = tierIndexFor(rule.tiers, value);
   return tierIndex >= 0 ? { tierIndex, tier: rule.tiers[tierIndex] } : null;
 }
 
@@ -293,6 +328,13 @@ export function approvalTierFor(
  */
 export function requiredApprovers(tier: ApprovalTier): number {
   return Math.max(1, tier.required ?? 1);
+}
+
+/** Tipos de compra sem alçada (29/12/2026, front oficial): fora do Simples, a compra deles para em `noRule`. */
+export function typesWithoutRule<T extends { uuid: string }>(types: T[], rules: ApprovalRule[]): T[] {
+  return types.filter(
+    (type) => !rules.some((rule) => rule.operation_type_uuid === type.uuid && rule.tiers.length > 0)
+  );
 }
 
 /** Uma faixa de alçada em que a pessoa aparece ("Onde aprova", só leitura na ficha do Aprovador). */
@@ -331,9 +373,15 @@ export function approverRuleTypes(rules: ApprovalRule[], userUuid: string): stri
 /**
  * Caminho ao finalizar a Cotação. `noApprover` (02/12/2026): a faixa tem alçada, mas nenhum aprovador
  * dela que controla a fazenda da Cotação (e está ativo) pode começar — na dupla aprovação, precisa
- * ter a cadeia de encarregados. Não finaliza, como `noRule`.
+ * ter a cadeia de encarregados. Não finaliza, como `noRule`. `aboveLimit` (29/12/2026, front oficial): há
+ * alçada para o tipo, mas o valor passa do teto do último nível — também não segue.
  */
-export type FinishRoute = 'direct' | 'auto' | 'approval' | 'noRule' | 'noApprover';
+export type FinishRoute = 'direct' | 'auto' | 'approval' | 'noRule' | 'noApprover' | 'aboveLimit';
+
+/** Caminhos que impedem criar ou finalizar a compra. */
+export function isBlockedRoute(route: FinishRoute): boolean {
+  return route === 'noRule' || route === 'noApprover' || route === 'aboveLimit';
+}
 
 export interface FinishDecision {
   route: FinishRoute;
@@ -342,8 +390,10 @@ export interface FinishDecision {
   required: number;
   /** Aprovadores da faixa que valem na fazenda da Cotação (ativos e que controlam a fazenda). */
   approver_uuids: string[];
-  /** Aprovadores da faixa que ficaram de fora (outra fazenda ou inativos). */
+  /** Aprovadores da faixa que ficaram de fora (outra fazenda, inativos ou quem pede a compra). */
   excluded_uuids: string[];
+  /** O motivo de cada um de fora (29/12/2026, front oficial). */
+  excluded_reasons: Record<string, ExcludedApproverReason>;
 }
 
 /** Entrada da decisão ao finalizar. */
@@ -359,36 +409,73 @@ export interface FinishDecisionInput {
   farmUuid: string | null | undefined;
   /** Cadastro de Aprovadores (ativo, fazendas e "É encarregado de"). */
   approvers: Approver[];
+  /**
+   * Quem pede (29/12/2026, front oficial): o solicitante da Cotação ou quem cria a Ordem avulsa. Fica fora da 1ª
+   * aprovação da própria compra quando outro aprovador da faixa pode começar; se ninguém mais pode, continua.
+   */
+  requesterUuid?: string | null;
 }
 
 /**
  * O que acontece ao finalizar: Simples gera direto (sem aprovação no perfil); dentro da aprovação
  * automática (valor somado no prazo) também; acima dela, vai para a alçada do tipo de operação e da
  * faixa do valor, só com os aprovadores que controlam a fazenda da Cotação; sem alçada para o tipo,
- * não finaliza (`noRule`); sem aprovador da faixa que possa começar na fazenda, também não
- * (`noApprover`).
+ * não finaliza (`noRule`); acima do teto do último nível, também não (`aboveLimit`); sem aprovador da
+ * faixa que possa começar na fazenda, também não (`noApprover`).
  */
 export function finishDecision(input: FinishDecisionInput): FinishDecision {
-  const none = { tierIndex: -1, required: 0, approver_uuids: [] as string[], excluded_uuids: [] as string[] };
+  const none = {
+    tierIndex: -1,
+    required: 0,
+    approver_uuids: [] as string[],
+    excluded_uuids: [] as string[],
+    excluded_reasons: {},
+  };
   if (input.profile === 'simples') return { route: 'direct', ...none };
   if (canAutoApprove(input.value, input.approvedInWindow, input.auto)) return { route: 'auto', ...none };
   const found = approvalTierFor(input.rules, input.operationTypeUuid, input.value);
-  if (!found) return { route: 'noRule', ...none };
-  const { eligible, excluded } = eligibleApprovers(found.tier.approver_uuids, input.approvers, input.farmUuid);
+  if (!found) {
+    const hasTiers = input.rules.some(
+      (rule) => rule.operation_type_uuid === input.operationTypeUuid && rule.tiers.length > 0
+    );
+    return { route: hasTiers ? 'aboveLimit' : 'noRule', ...none };
+  }
+  const valid = eligibleApprovers(found.tier.approver_uuids, input.approvers, input.farmUuid);
   const required = requiredApprovers(found.tier);
   // Na dupla aprovação (ou mais), só começa quem tem a cadeia de encarregados acima (regra de 02/12).
-  const canStart = eligible.some((uuid) => hasSupervisorChain(input.approvers, uuid, required - 1));
+  const someoneStarts = (uuids: string[]) =>
+    uuids.some((uuid) => hasSupervisorChain(input.approvers, uuid, required - 1));
+  // Quem pede não aprova a própria compra na 1ª aprovação, a não ser que ninguém mais possa começar (29/12).
+  const others = valid.eligible.filter((uuid) => uuid !== input.requesterUuid);
+  const requesterOut = others.length < valid.eligible.length && someoneStarts(others);
+  const eligible = requesterOut ? others : valid.eligible;
+  const excluded = requesterOut ? [...valid.excluded, input.requesterUuid as string] : valid.excluded;
+  const canStart = someoneStarts(eligible);
+  const reasonOf = (uuid: string): ExcludedApproverReason =>
+    exclusionReason(
+      input.approvers.find((a) => a.user_uuid === uuid),
+      input.farmUuid
+    ) ?? 'requester';
   return {
     route: canStart ? 'approval' : 'noApprover',
     tierIndex: found.tierIndex,
     required,
     approver_uuids: eligible,
     excluded_uuids: excluded,
+    excluded_reasons: Object.fromEntries(excluded.map((uuid) => [uuid, reasonOf(uuid)])),
   };
 }
 
 /** Caminho que o "Finalizar e gerar ordens" mostra (e o servidor aplica). */
-export type FinishPath = 'direct' | 'auto' | 'science' | 'approval' | 'quotes' | 'noRule' | 'noApprover';
+export type FinishPath =
+  | 'direct'
+  | 'auto'
+  | 'science'
+  | 'approval'
+  | 'quotes'
+  | 'noRule'
+  | 'noApprover'
+  | 'aboveLimit';
 
 export interface FinishPlan {
   /** Total das escolhas (o valor que vale). */
@@ -432,6 +519,11 @@ export interface PersonRef {
   name: string;
 }
 
+/** Aprovador da faixa que ficou de fora, com o motivo (29/12/2026, front oficial). */
+export interface ExcludedPersonRef extends PersonRef {
+  reason?: ExcludedApproverReason;
+}
+
 /**
  * Rodada de aprovação como as telas leem (Cotação e Ordem avulsa, painel comum `ApprovalRoundPanel`):
  * quem pode aprovar na faixa (que vale na fazenda), quantos precisam e as decisões da rodada.
@@ -439,8 +531,8 @@ export interface PersonRef {
 export interface ApprovalRoundView {
   required: number;
   approvers: PersonRef[];
-  /** Aprovadores da faixa que não valem na fazenda (outra fazenda ou inativos). */
-  excluded?: PersonRef[];
+  /** Aprovadores da faixa que ficaram de fora (outra fazenda, inativos ou quem pede a compra). */
+  excluded?: ExcludedPersonRef[];
   decisions: (Omit<ApprovalDecision, 'decision'> & { decision: 'approved' | 'rejected' })[];
 }
 

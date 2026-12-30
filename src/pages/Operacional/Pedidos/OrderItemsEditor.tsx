@@ -10,7 +10,10 @@
 // via props) + gate de completude/remoção de `Romaneios/RomaneioItemsTab.tsx`
 // (IG-008/IG-009: "Adicionar item" recusa com toast se alguma linha estiver
 // incompleta; remover a ÚLTIMA linha recusa direto, sem diálogo).
-// -----------------------------------------------------------------------------
+//
+// Abaixo dos itens, a seção recolhível "Detalhar impostos" (Operação e tributos por item, a mesma do orçamento). Na
+// recusa por misturar produto e serviço, um aviso com a frase da API (29/12/2026, front oficial).
+//-----------------------------------------------------------------------------
 
 import type { ElementType } from 'react';
 
@@ -26,7 +29,11 @@ import {
 import { FiPlus } from 'react-icons/fi';
 
 import { Button } from '@/components/Button';
+import { SalesItemsTaxesFormSection } from '@/components/Sales/SalesItemsTaxesSection';
+import { BlockNotice } from '@/components/ui/BlockNotice';
 import { toaster } from '@/components/ui/toaster';
+
+import { queryKey } from '@/constants/query-key';
 
 import type { LanguageDate } from '@/@types/language';
 import type { OrderForm } from '@/@types/v2/Orders';
@@ -47,6 +54,10 @@ export interface OrderItemsEditorProps {
   languageGB: LanguageDate;
   /** Gate de permissão do formulário PAI — opcional, default habilitado. */
   disabled?: boolean;
+  /** Frase da recusa 422 em `items`. */
+  mixedItemsError?: string | null;
+  /** A recusa é a da mistura de produto e serviço (só então o aviso tem título próprio). */
+  mixedGroups?: boolean;
 }
 
 export function OrderItemsEditor({
@@ -57,6 +68,8 @@ export function OrderItemsEditor({
   errors,
   languageGB,
   disabled = false,
+  mixedItemsError = null,
+  mixedGroups = false,
 }: OrderItemsEditorProps) {
   const text = languageGB.orders.order;
   const itemText = text.form.fields.item;
@@ -89,7 +102,17 @@ export function OrderItemsEditor({
         </Text>
       </Flex>
 
-      {arrayError && (
+      {mixedItemsError && (
+        <Box mb={4} data-testid="order-items-mixed">
+          {mixedGroups ? (
+            <BlockNotice mt={0} title={text.fiscal.mixedItemsTitle} reason={mixedItemsError} />
+          ) : (
+            <BlockNotice mt={0} title={mixedItemsError} />
+          )}
+        </Box>
+      )}
+
+      {arrayError && arrayError !== mixedItemsError && (
         <Box mb={4}>
           <Text fontSize="sm" color="fg.error">
             {arrayError}
@@ -127,6 +150,18 @@ export function OrderItemsEditor({
         size="sm"
         onClick={handleAdd}
         disabled={disabled}
+      />
+
+      {/* Operação e tributos por item, recolhidos. */}
+      <SalesItemsTaxesFormSection
+        control={control}
+        fields={fields}
+        errors={errors}
+        disabled={disabled}
+        storageKey="order.items.taxes"
+        testIdPrefix="order-item"
+        productQueryKey={queryKey.orders.order}
+        testId="order-items-taxes-section"
       />
     </Box>
   );

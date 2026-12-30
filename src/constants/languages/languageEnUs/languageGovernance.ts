@@ -300,16 +300,29 @@ export const languageGovernance: ModuleGovernance = {
       operationTypePlaceholder: 'Choose the type',
       farm: 'Farm',
       farmPlaceholder: 'Choose the farm',
-      date: 'Purchase date',
+      date: 'Expected purchase date',
+      dateHint:
+        'Today or a future date. Use a future date to see scheduled approval tiers and quote bands.',
+      datePastError: 'Choose today or a future date.',
+      unsavedTitle: 'Unsaved changes',
+      unsavedText:
+        'The simulation uses the saved settings: {profile} profile, {auto}. Save to simulate with what is on screen.',
+      kind: 'Origin',
+      kinds: { quotation: 'Quotation', standalone: 'Standalone order' },
+      requester: 'Who requests',
+      requesterPlaceholder: 'You (logged-in user)',
+      requesterHint:
+        'The requester of the Quotation or whoever creates the Standalone order. They do not give the 1st approval of their own purchase when another approver of the band can start it.',
       run: 'Simulate',
       resultTitle: 'Result',
-      empty: 'Enter the amount, the operation type, the farm and the date.',
+      empty: 'Enter the amount, the operation type and the farm.',
       routes: {
-        direct: 'Creates the order right away',
+        direct: 'No approval',
         auto: 'Approved automatically',
         approval: 'Goes to the approval tier',
         noRule: 'No approval tier for this type',
         noApprover: 'No approver for this farm',
+        aboveLimit: 'Above the highest tier',
       },
       reasons: {
         direct: 'In the Simple profile, the order is created without approval.',
@@ -317,9 +330,13 @@ export const languageGovernance: ModuleGovernance = {
         approval:
           'Over the automatic approval limit: {used} already approved out of {limit} in the period since {start}.',
         noRule: 'Register the approval tier of this operation type before buying.',
-        noApprover: 'No active approver of this band controls the farm.',
+        noApprover: 'No approver in this band can start the approval on this farm.',
+        aboveLimit:
+          "The amount exceeds the limit of the last level of this type's tier. Register a level that covers it.",
       },
       rows: {
+        kind: 'Origin',
+        requester: 'Who requests',
         route: 'Path',
         why: 'Why',
         band: 'Band',
@@ -330,7 +347,15 @@ export const languageGovernance: ModuleGovernance = {
         quotes: 'Minimum quotes',
         rulesFrom: 'Tiers in force since',
       },
-      scienceYes: 'Before approval',
+      scienceBy: 'Before approval: {names}',
+      scienceNo: 'Does not happen: the requester has no supervisor among the active approvers',
+      quotesNotApply: 'Does not apply to the Standalone order',
+      excludedReasons: {
+        inactive: 'Inactive',
+        other_farm: 'Does not control this farm',
+        requester: 'Purchase requester (does not approve their own purchase)',
+      },
+      withoutChain: 'no supervisor',
       scienceHint:
         'In the Complete profile, the requester’s supervisor acknowledges before approval. The acknowledgment does not count as an approval.',
       requiredOf: '{required} of {total}',
@@ -354,6 +379,8 @@ export const languageGovernance: ModuleGovernance = {
       readOnly: 'Only those who change the company parameters can change this screen.',
       dateHint:
         'The change applies to purchases sent from this date on. A purchase already sent keeps the rule in place when it was sent.',
+      restoreVersion: 'Restore this version',
+      restoreTitle: 'Restore the version from {date}',
     },
   },
   notices: {

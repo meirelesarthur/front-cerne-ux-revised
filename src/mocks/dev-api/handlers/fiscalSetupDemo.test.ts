@@ -152,6 +152,35 @@ describe('passo 1 (T-02)', () => {
     expect(noAnswer.message).toBe(PT.issuer.errors.issuesInvoice);
   });
 
+  it('29/12/2026: recusa endereço e alíquota ausentes com a frase da tela; a inscrição vazia herda a da fazenda', () => {
+    const key = view().key;
+    const address = {
+      street: 'Estrada da Serra',
+      street_number: '100',
+      district: 'Zona rural',
+      zip_code: '78890-000',
+      phone: '',
+      email: '',
+      perc_pis_padrao: 0,
+      perc_cofins_padrao: 0,
+      farm_uuid: '00000000-0000-4000-8000-000000000001',
+    };
+    expect(setup('put', `/${key}/issuer`, issuerInput({ ...address, street: '' })).message).toBe(
+      PT.issuer.errors.street
+    );
+    expect(
+      setup('put', `/${key}/issuer`, issuerInput({ ...address, perc_pis_padrao: null })).message
+    ).toBe(PT.issuer.errors.pis);
+    const saved = setup('put', `/${key}/issuer`, issuerInput({ ...address, state_registration: '' }))
+      .body as FiscalSetupView;
+    expect(saved.issuer).toMatchObject({
+      street: 'Estrada da Serra',
+      zip_code: '78890-000',
+      perc_pis_padrao: 0,
+      state_registrations: ['290000012'],
+    });
+  });
+
   it('"não vou emitir nota agora" encerra a implantação e deixa os itens de emissão fora do checklist (aceite 5)', () => {
     const key = view().key;
     const done = setup(
@@ -308,7 +337,8 @@ describe('passos 5 a 7 e retomada', () => {
       issuersDemoRoutes,
       'post',
       `/prototype/issuers/${issuerUuid}/activate-production`,
-      { reason: 'Nota de teste autorizada.' }
+      // 29/12/2026: a primeira ativação pede o próximo número em produção (front oficial).
+      { reason: 'Nota de teste autorizada.', production_next_number: 1 }
     ).body as IssuerDetailView;
     expect(active.environment).toBe('producao');
     const finished = setup('post', `/${key}/finish`).body as FiscalSetupView;

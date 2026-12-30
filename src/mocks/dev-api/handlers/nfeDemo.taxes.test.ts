@@ -91,6 +91,19 @@ describe('IBS/CBS do item', () => {
     expect(demoIbsCbsOf(null, 100, 'normal')).toBeNull();
   });
 
+  it('"Condição do emissor" e "Reforma 2027" (29/12/2026, front oficial)', () => {
+    const op = { uuid: 'x', intent_group: 'vender' };
+    expect(demoIbsCbsOf(op, 100, 'normal', 2026, true)?.source).toBe('issuer_condition');
+    // O parâmetro da Operação vence a condição do emissor.
+    expect(demoIbsCbsOf({ ...op, uuid: 'demo-op-017' }, 100, 'normal', 2026, true)?.source).toBe('operation_rule');
+    expect(demoIbsCbsOf(op, 100, 'normal', 2027)?.rates_year).toBe(2027);
+    expect(demoPisCofinsRates(DEMO_NFE_ISSUER.TO, { pis_cst: '01', cofins_cst: '01' }, 2027)).toEqual({
+      pis: 0,
+      cofins: 0,
+      origin: 'reform_2027',
+    });
+  });
+
   it('pendências de exemplo nas frases do motor: classificação do destinatário e milho sem crédito presumido', () => {
     const base = { issuerUuid: DEMO_NFE_ISSUER.TO, intentGroup: 'vender', rates: { pis: null, cofins: null, origin: 'issuer' as const }, values: {} };
     const cerealista = demoTaxPendencies({ ...base, recipientUuid: DEMO_NFE_RECIPIENT.cerealista, productUuid: SOJA });
@@ -105,7 +118,9 @@ describe('notas da semente', () => {
     for (const row of list()) {
       const note = detail(row.uuid);
       for (const item of note.resolved.items) {
-        expect(item.pis_cofins_rates?.origin).toBe('issuer');
+        // 29/12/2026 (front oficial): na nota com saída a partir de 01/03/2027 a alíquota vem da "Reforma 2027".
+        const in2027 = (note.draft.departure_date ?? '') >= '2027-03-01';
+        expect(item.pis_cofins_rates?.origin).toBe(in2027 ? 'reform_2027' : 'issuer');
         expect(item.ibs_cbs?.status).toBe('calculated');
       }
     }

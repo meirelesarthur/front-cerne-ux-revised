@@ -376,7 +376,7 @@ function genString(key: string, c: Ctx): unknown {
   if (/(_at$|datetime|timestamp)/.test(k)) return `${isoDay(i)}T${pad(8 + (i % 9), 2)}:${pad((i * 7) % 60, 2)}:00.000000Z`;
   if (/(competenc|month_year|period|reference)$/.test(k) && !/label/.test(k)) return `2026-${pad((i % 12) + 1, 2)}`;
   if (/(weekday|day_name)/.test(k)) return pick(['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira'], i);
-  if (/(^dt_|_dt$|^dt$|date|data_|_data|vencimento|emissao|emission|due|deadline|validity|valid_(from|to)|birthday|birth_forecast|start|end|begin|inicio|fim)/.test(k) && !/(update|candidate|label|type_)/.test(k)) return isoDay(i, /(end|fim|due|venc|deadline|valid_to|validity)/.test(k) ? -20 : 10);
+  if (/(^dt_|_dt$|^dt$|date|data_|_data|vencimento|emissao|emission|due|deadline|validity|valid_(from|to|until)|birthday|birth_forecast|start|end|begin|inicio|fim)/.test(k) && !/(update|candidate|label|type_)/.test(k)) return isoDay(i, /(end|fim|due|venc|deadline|valid_to|valid_until|validity)/.test(k) ? -20 : 10);
   if (/(^time$|hora|_time$)/.test(k)) return `${pad(7 + (i % 10), 2)}:${pad((i * 11) % 60, 2)}`;
   if (/(color|cor$)/.test(k)) return pick(['#059669', '#0ea5e9', '#f59e0b', '#8b5cf6', '#ef4444'], i);
   if (/(plate|placa)/.test(k)) return `ABC${i % 10}${pick(['D', 'E', 'F'], i)}${pad((i * 13) % 100, 2)}`;

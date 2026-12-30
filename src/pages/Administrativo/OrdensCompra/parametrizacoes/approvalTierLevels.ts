@@ -7,8 +7,7 @@
 // Regras puras (sem React), testadas; usadas por `ApprovalRuleLevels.tsx`.
 //
 // O modelo continua o de `purchaseParameters.ts` (cada nível guarda só o
-// limite de cima, "até", inclusive; o de cima é sempre aberto). O que muda é
-// como se monta a lista:
+// limite de cima, "até", inclusive). O que muda é como se monta a lista:
 //   - "Até" vazio = nível SEM LIMITE (o de cima); só existe um, porque valor
 //     repetido junta;
 //   - adicionar ordena por valor (sem limite por último) e as faixas se
@@ -16,17 +15,19 @@
 //     pessoa) e fica com o "necessários" informado por último;
 //   - editar = tirar o nível e adicionar de novo (pode juntar com outro);
 //   - remover tira da lista (pode zerar; a validação da tela acusa);
-//   - sem nível sem limite, o de cima continua aberto (como antes): o "até"
-//     digitado nele só passa a valer quando houver um nível sem limite — a
-//     tela avisa (`ignoredTopLimit`) e o salvar grava normalizado
-//     (`normalizeBands`), como o servidor.
+//   - o limite digitado no nível de cima VALE (29/12/2026, front oficial): acima
+//     dele não há alçada e a compra é bloqueada (a tela avisa,
+//     `closedTopLimit`). O nível sem limite é opcional; havendo outros abaixo
+//     dele, a tela lembra que ele aprova qualquer valor acima (`openTopFrom`).
+//     ~~Sem nível sem limite, o de cima continuava aberto (`ignoredTopLimit`)~~:
+//     substituída em 29/12/2026.
 // -----------------------------------------------------------------------------
 
 import { type Approver } from './approvers';
 import {
   type ApprovalTier,
   bandRange,
-  normalizeBands,
+  MAX_REQUIRED_APPROVALS,
   tierMissingSupervisor,
   type ValueBand,
 } from './purchaseParameters';
@@ -43,11 +44,12 @@ export const EMPTY_TIER_DRAFT: TierDraft = { up_to: null, approver_uuids: [], re
 
 export type TierDraftErrorCode = 'limit' | 'approvers' | 'required';
 
-/** A linha de cadastro pode entrar: limite maior que zero (ou vazio), ao menos um aprovador, necessários de 1 ou mais. */
+/** A linha de cadastro pode entrar: limite maior que zero (ou vazio), ao menos um aprovador, necessários de 1 a 10. */
 export function validateTierDraft(draft: TierDraft): TierDraftErrorCode | null {
   if (draft.up_to !== null && !(draft.up_to > 0)) return 'limit';
   if (draft.approver_uuids.length === 0) return 'approvers';
-  if (!Number.isInteger(draft.required) || (draft.required ?? 0) < 1) return 'required';
+  const required = draft.required ?? 0;
+  if (!Number.isInteger(required) || required < 1 || required > MAX_REQUIRED_APPROVALS) return 'required';
   return null;
 }
 
@@ -107,18 +109,26 @@ export function tierToDraft(tier: ApprovalTier): TierDraft {
   return { up_to: tier.up_to, approver_uuids: [...tier.approver_uuids], required: tier.required ?? 1 };
 }
 
-/** Faixa de cada nível, recalculada: começa onde o anterior termina e o de cima é sempre aberto. */
+/** Faixa de cada nível, recalculada: começa onde o anterior termina (o sem limite, se houver, é aberto). */
 export function tierRanges(tiers: ValueBand[]): { from: number | null; to: number | null }[] {
-  const normalized = normalizeBands(tiers);
-  return normalized.map((_tier, index) => bandRange(normalized, index));
+  return tiers.map((_tier, index) => bandRange(tiers, index));
 }
 
 /**
- * O "até" digitado no nível de cima quando não há nível sem limite: ele não vale (o de cima é aberto) até
- * existir um nível sem limite. `null` quando não há o que avisar.
+ * O teto da alçada quando não há nível sem limite (29/12/2026, front oficial): acima dele não há alçada e a compra é
+ * bloqueada. `null` quando há nível sem limite (ou nenhum nível). Espera a lista já ordenada.
  */
-export function ignoredTopLimit(tiers: ValueBand[]): number | null {
+export function closedTopLimit(tiers: ValueBand[]): number | null {
   return tiers.length ? tiers[tiers.length - 1].up_to : null;
+}
+
+/**
+ * Onde começa o nível sem limite quando há outros abaixo dele: ele aprova qualquer valor acima do anterior (a tela
+ * avisa quem quer limitar). `null` sem nível aberto ou quando ele é o único. Espera a lista já ordenada.
+ */
+export function openTopFrom(tiers: ValueBand[]): number | null {
+  if (tiers.length < 2 || tiers[tiers.length - 1].up_to !== null) return null;
+  return tiers[tiers.length - 2].up_to;
 }
 
 /** Problema de um aprovador num nível, para o aviso na linha da tabela. */

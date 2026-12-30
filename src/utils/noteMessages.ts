@@ -3,8 +3,9 @@
 // Regras PURAS das Mensagens da nota (ESP-09, regras 2, 3, 5 a 7 e aceites 1, 2 e 4; T-08; ESP-13, regra 7 e
 // aceite 5). Onda F5 da fila fiscal (03/12/2026). Portável.
 //   - o texto aceita só variáveis da lista fechada; variável fora da lista é destacada e impede salvar;
-//   - a mensagem vale para uma UF de emissão (ou todas), para nota dentro do estado, para fora ou para ambos, e
-//     pode valer só para um produto; o escopo é o cliente, uma fazenda ou um emissor;
+//   - 29/12/2026 (front oficial): onde a mensagem sai é a LINHA da Operação (UF do emissor, fazenda, tipo e papel;
+//     `noteMessageLinks.ts`); a mensagem guarda só para onde vai no XML (Contribuinte ou Fisco) e os produtos (nenhum =
+//     todos). UF, destino, produto único e escopo saíram da mensagem;
 //   - na emissão, as mensagens de cada item são montadas pela Operação, pela UF e pelo produto, sem repetir texto
 //     igual; acima de 500 caracteres por item vira pendência (nada é cortado; premissa PF5-20);
 //   - vigência: o texto novo pode valer a partir de uma data (versão agendada); a nota usa o texto da data em que
@@ -12,6 +13,7 @@
 // -----------------------------------------------------------------------------
 
 import type { FiscalScope } from './fiscalCodeRules';
+import { messageLinkMiss, type MessageLinkMiss, type NoteMessageLink } from './noteMessageLinks';
 
 /** Variáveis da lista fechada (premissa PF5-21; validar com o especialista). */
 export const NOTE_MESSAGE_VARIABLES = [
@@ -34,11 +36,10 @@ export const NOTE_MESSAGE_TEXT_MAX = 500;
 /** Limite das mensagens montadas por item na nota (TF3 ~52:00; premissa PF5-20). */
 export const NOTE_MESSAGE_ITEM_LIMIT = 500;
 
-/** Para que nota a mensagem vale: dentro do estado, para fora ou ambos. */
-export type NoteMessageDestination = 'dentro' | 'fora' | 'ambos';
+/** Para onde a mensagem vai no XML: Contribuinte (infCpl) ou Fisco (infAdFisco). */
+export type NoteMessageXmlTarget = 'taxpayer' | 'tax_authority';
 
-/** Escopo da mensagem: o cliente inteiro, uma fazenda ou um emissor. */
-export type NoteMessageScopeKind = 'cliente' | 'fazenda' | 'emissor';
+export const NOTE_MESSAGE_XML_TARGETS: readonly NoteMessageXmlTarget[] = ['taxpayer', 'tax_authority'];
 
 export interface MessageVariableToken {
   /** O nome dentro das chaves, como foi escrito. */
@@ -101,15 +102,11 @@ export interface NoteMessageRule {
   text: string;
   /** Texto novo que passa a valer numa data futura. */
   scheduled?: NoteMessageVersion | null;
-  /** UF de emissão em que vale; `null` = qualquer UF. */
-  issuer_uf: string | null;
-  destination: NoteMessageDestination;
-  /** Só para este produto; `null` = todos os itens. */
-  product_uuid: string | null;
-  operation_uuids: string[];
-  scope_kind: NoteMessageScopeKind;
-  /** Fazenda ou emissor do escopo; `null` no escopo do cliente. */
-  scope_uuid: string | null;
+  xml_target: NoteMessageXmlTarget;
+  /** Só para estes produtos; vazio = todos os itens. */
+  product_uuids: string[];
+  /** Onde a mensagem sai: as linhas das Operações, com as UFs agrupadas. */
+  links: NoteMessageLink[];
 }
 
 /** O texto que vale na data. */
@@ -128,21 +125,36 @@ export interface NoteMessageContext {
   on: string;
 }
 
-/** A mensagem vale para a nota (Operação, UF de emissão, destino e escopo)? O exterior conta como "fora". */
-export function messageAppliesToNote(message: NoteMessageRule, ctx: NoteMessageContext): boolean {
-  if (!message.is_enabled || !message.operation_uuids.includes(ctx.operation_uuid)) return false;
-  if (message.issuer_uf && message.issuer_uf !== (ctx.issuer_uf ?? '').toUpperCase()) return false;
-  const inside = ctx.scope === 'dentro';
-  if (message.destination === 'dentro' && !inside) return false;
-  if (message.destination === 'fora' && inside) return false;
-  if (message.scope_kind === 'emissor' && message.scope_uuid !== (ctx.issuer_uuid ?? null)) return false;
-  if (message.scope_kind === 'fazenda' && message.scope_uuid !== (ctx.farm_uuid ?? null)) return false;
-  return true;
+/** O que falta na ligação, do mais longe ao mais perto de valer (o motivo mostrado é o da ligação que chegou mais perto). */
+const MISS_ORDER: readonly MessageLinkMiss[] = ['operation', 'uf', 'farm', 'destination'];
+
+const linkContext = (ctx: NoteMessageContext) => ({
+  operation_uuid: ctx.operation_uuid,
+  issuer_uf: ctx.issuer_uf,
+  farm_uuid: ctx.farm_uuid,
+  inside: ctx.scope === 'dentro',
+});
+
+/** As ligações da mensagem que valem para a nota (o exterior conta como interestadual). */
+export function linksForNote(message: NoteMessageRule, ctx: NoteMessageContext): NoteMessageLink[] {
+  if (!message.is_enabled) return [];
+  return message.links.filter((link) => messageLinkMiss(link, linkContext(ctx)) === null);
 }
 
-/** A mensagem vale para o item (sem produto = todos)? */
-export function messageAppliesToItem(message: Pick<NoteMessageRule, 'product_uuid'>, productUuid: string | null): boolean {
-  return !message.product_uuid || message.product_uuid === productUuid;
+/** A mensagem vale para a nota (Operação, UF do emissor, fazenda e tipo)? */
+export const messageAppliesToNote = (message: NoteMessageRule, ctx: NoteMessageContext): boolean => linksForNote(message, ctx).length > 0;
+
+/** Por que a mensagem não sai na nota (`null` = sai). */
+export function noteMessageMiss(message: NoteMessageRule, ctx: NoteMessageContext): MessageLinkMiss | 'inactive' | null {
+  if (!message.is_enabled) return 'inactive';
+  const misses = message.links.map((link) => messageLinkMiss(link, linkContext(ctx)));
+  if (misses.includes(null)) return null;
+  return [...MISS_ORDER].reverse().find((miss) => misses.includes(miss)) ?? 'operation';
+}
+
+/** A mensagem vale para o item (sem produto escolhido = todos)? */
+export function messageAppliesToItem(message: Pick<NoteMessageRule, 'product_uuids'>, productUuid: string | null): boolean {
+  return message.product_uuids.length === 0 || (!!productUuid && message.product_uuids.includes(productUuid));
 }
 
 export type NoteMessageValues = Partial<Record<NoteMessageVariable, string>>;
@@ -158,6 +170,8 @@ export interface NoteItemInput {
   key: string;
   product_uuid: string | null;
   values: NoteMessageValues;
+  /** Item com ICMS por substituição tributária: só nele sai a mensagem ligada como "Mensagem ST". */
+  has_st?: boolean;
 }
 
 export interface AssembledItemMessages {
@@ -182,12 +196,14 @@ export function assembleItemMessages(
   noteValues: NoteMessageValues = {}
 ): AssembledItemMessages[] {
   const forNote = messages
-    .filter((m) => messageAppliesToNote(m, ctx))
-    .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+    .map((message) => ({ message, links: linksForNote(message, ctx) }))
+    .filter((entry) => entry.links.length > 0)
+    .sort((a, b) => a.message.title.localeCompare(b.message.title, 'pt-BR'));
   return items.map((item) => {
     const texts: string[] = [];
-    for (const message of forNote) {
+    for (const { message, links } of forNote) {
       if (!messageAppliesToItem(message, item.product_uuid)) continue;
+      if (!item.has_st && links.every((link) => link.used_as === 'st')) continue;
       const resolved = resolveMessageText(messageTextOn(message, ctx.on), { ...noteValues, ...item.values }).trim();
       if (resolved && !texts.includes(resolved)) texts.push(resolved);
     }

@@ -9,8 +9,8 @@
 // produto), unidade de estoque, situação, completude para nota e última alteração. As ações ficam no RODAPÉ fixo
 // (`ActionFooter`; decisão do dono de 08/12/2026): Desativar (perigo) · Duplicar · Editar (detalhe) ou Cancelar ·
 // Salvar (edição e criação).
-// Abas (`RecordTabList` do kit): Geral · Unidades e embalagens · Estoque e rastreio · Fornecedores (D-50) · Fiscal ·
-// Agronômico (só defensivo, semente ou fertilizante, pela categoria) · Operações · Histórico. Na edição, cada aba
+// Abas (`RecordTabList` do kit): Geral · Unidades e embalagens · Estoque e rastreio · Fiscal · Códigos nos
+// fornecedores (D-50; nome e lugar do front oficial desde 29/12/2026) · Agronômico (só defensivo, semente ou fertilizante, pela categoria) · Operações · Histórico. Na edição, cada aba
 // mostra quantos erros tem depois da primeira tentativa de salvar; Salvar confere tudo e abre a primeira aba com
 // erro. A tela recusa o mesmo que o simulador, com a mesma frase (`productRecordProblems`, `productFiscalProblems`).
 // A classificação fiscal mudada é parâmetro fiscal: `ChangeSaveDialog` com o impacto (notas em digitação), a
@@ -76,7 +76,8 @@ import {
 
 /**
  * A cópia de outro produto (Duplicar): tudo, menos o código, com "(cópia)" na descrição. GTIN é de cada embalagem
- * de cada produto: a cópia nasce com "Sem GTIN" (premissa PR-4).
+ * de cada produto: a cópia nasce com "Sem GTIN" (premissa PR-4). O código no fornecedor também é de um produto só
+ * (29/12/2026, front oficial): a cópia nasce sem códigos.
  */
 function duplicateOf(data: ProductRecordData, suffix: string): ProductRecordData {
   return {
@@ -90,7 +91,7 @@ function duplicateOf(data: ProductRecordData, suffix: string): ProductRecordData
       gtin: null,
     })),
     stock: { ...data.stock, farms: data.stock.farms.map((f) => ({ ...f, key: newRowKey('fm') })) },
-    suppliers: data.suppliers.map((s) => ({ ...s, key: newRowKey('sp') })),
+    suppliers: [],
     agronomic: {
       ...data.agronomic,
       active_ingredients: data.agronomic.active_ingredients.map((i) => ({

@@ -3,9 +3,11 @@
 // PROTÓTIPO FISCAL (onda F6, 03/12/2026; não portar enquanto a API não existir) — o financeiro da NF-e (T-10,
 // ESP-15 regra 7; ESP-30 aceite 1): "Gerar financeiro" segue a Operação, com a origem (C-01); mudar só com
 // permissão (`nfe_tax_edit`, "Alterar tributação na nota", desde 07/12/2026; antes `natop_edit`) e motivo, pela regra pura `nfeFinancialEffect`. Quando gera,
-// as parcelas (fecham o total da nota) e o rateio da receita (C-18, `CostApportionment`, categorias de receita e
-// centros da fazenda do emissor) que vão para o título a receber na autorização. Na nota autorizada, o título que
-// nasceu dela.
+// as parcelas e o rateio da receita (C-18, `CostApportionment`, categorias de receita e centros da fazenda do emissor)
+// que vão para o título a receber na autorização. Na nota autorizada, o título que nasceu dela.
+// 29/12/2026 (front oficial): parcelas e rateio fecham o TOTAL A RECEBER, que passa do total da nota quando a regra do
+// ano soma IBS/CBS; "Redistribuir parcelas" aparece quando a soma não fecha; a nota que veio de uma origem que já gerou
+// financeiro fica sem financeiro e travada.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -19,6 +21,7 @@ import { DetailGrid } from '@/components/Form/DetailGrid';
 import { Input } from '@/components/Form/Input';
 import { MoneyInput } from '@/components/Form/MoneyInput';
 import { Textarea } from '@/components/Form/Textarea';
+import { BlockNotice } from '@/components/ui/BlockNotice';
 import { CostApportionment } from '@/components/ui/CostApportionment';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { SimpleTable } from '@/components/ui/SimpleTable';
@@ -28,7 +31,13 @@ import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 
 import type { ApportionmentCategory, ApportionmentLine } from '@/utils/apportionmentRules';
+import { OVERRIDE_REASON_MAX, OVERRIDE_REASON_MIN } from '@/utils/fiscalValueOverride';
 import { financialOverrideProblem, type NfeInstallment } from '@/utils/nfeFinancialEffect';
+import {
+  installmentsSumMatches,
+  payableDiffers,
+  redistributeInstallments,
+} from '@/utils/nfePayable';
 
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import {
@@ -36,6 +45,7 @@ import {
   listApportionmentCenters,
   managementQueryKey,
 } from '@/pages/Fiscal/prototype/managementStructureService';
+import { receivableTotal } from '@/pages/Fiscal/prototype/nfeCheck';
 import type {
   NfeAuthor,
   NfeDetail,
@@ -86,7 +96,11 @@ export function NfeFinancialSection({
   const [reasonError, setReasonError] = useState<string | undefined>();
 
   const financial = resolved.financial;
-  const total = resolved.totals.total;
+  // O que vira título: o total a receber (igual ao total da nota enquanto a regra do ano não soma IBS/CBS).
+  const total = receivableTotal(resolved.totals);
+  const differs = payableDiffers(resolved.totals.total, resolved.totals.payable);
+  const sourceKind = draft.source?.kind ?? null;
+  const lockedBySource = financial.origin === 'source';
   const farm = resolved.issuer?.farm_uuid ?? activeFarmUuid ?? '';
 
   const categoriesQuery = useQuery({
@@ -126,6 +140,12 @@ export function NfeFinancialSection({
       setReasonError(R.errors[problem]);
       return;
     }
+    if (problem === 'reasonMin' || problem === 'reasonMax') {
+      setReasonError(
+        fill(text.override.errors[problem], { min: OVERRIDE_REASON_MIN, max: OVERRIDE_REASON_MAX })
+      );
+      return;
+    }
     const override =
       next === financial.operation_generates
         ? null
@@ -141,7 +161,7 @@ export function NfeFinancialSection({
   // ---- parcelas ----
   const installments = financial.installments;
   const sum = round2(installments.reduce((acc, i) => acc + (Number(i.value) || 0), 0));
-  const balanced = round2(sum) === round2(total);
+  const balanced = installmentsSumMatches(sum, installments.length, total);
   const setInstallments = (list: NfeInstallment[]) => setFinancial({ installments: list });
   const lastDue = installments[installments.length - 1]?.due_date ?? resolved.on;
 
@@ -170,9 +190,10 @@ export function NfeFinancialSection({
       {financial.origin === 'changed' ? (
         <ValueOrigin origin="changed" changedBy={financial.override?.by ?? null} />
       ) : (
-        <ValueOrigin origin="operation" />
+        !lockedBySource && <ValueOrigin origin="operation" />
       )}
-      {editable && canChange && (
+      {lockedBySource && <Text as="span">{text.source.lockedByOrigin}</Text>}
+      {editable && canChange && !lockedBySource && (
         <Button
           title={text.actions.change}
           variant="ghost"
@@ -181,7 +202,7 @@ export function NfeFinancialSection({
           onClick={openChange}
         />
       )}
-      {editable && !canChange && <HintIcon label={R.noPermission} />}
+      {editable && !canChange && !lockedBySource && <HintIcon label={R.noPermission} />}
     </Flex>
   );
 
@@ -196,6 +217,9 @@ export function NfeFinancialSection({
 
   return (
     <Stack gap={4}>
+      {lockedBySource && sourceKind && (
+        <BlockNotice mt={0} reason={text.source.financialLocked[sourceKind]} />
+      )}
       <DetailGrid
         columns={{ base: 1, md: 2 }}
         items={[
@@ -222,6 +246,25 @@ export function NfeFinancialSection({
               </Stack>
             ),
           },
+          ...(financial.generates && differs
+            ? [
+                {
+                  itemKey: 'noteTotal',
+                  label: text.payable.noteTotal,
+                  value: money(resolved.totals.total),
+                },
+                {
+                  itemKey: 'payable',
+                  label: text.payable.total,
+                  hint: text.payable.hint,
+                  value: (
+                    <Text as="span" fontWeight="semibold">
+                      {money(resolved.totals.payable)}
+                    </Text>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -282,21 +325,32 @@ export function NfeFinancialSection({
                 </Flex>
               ))}
               <Flex justify="space-between" align="center" gap={3} wrap="wrap">
-                <Button
-                  title={text.actions.addInstallment}
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  onClick={() =>
-                    setInstallments([
-                      ...installments,
-                      {
-                        due_date: addDaysYmd(lastDue, 30),
-                        value: round2(Math.max(0, total - sum)),
-                      },
-                    ])
-                  }
-                />
+                <Flex gap={3} wrap="wrap">
+                  <Button
+                    title={text.actions.addInstallment}
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    onClick={() =>
+                      setInstallments([
+                        ...installments,
+                        {
+                          due_date: addDaysYmd(lastDue, 30),
+                          value: round2(Math.max(0, total - sum)),
+                        },
+                      ])
+                    }
+                  />
+                  {!balanced && installments.length > 0 && (
+                    <Button
+                      title={text.payable.redistribute}
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      onClick={() => setInstallments(redistributeInstallments(installments, total))}
+                    />
+                  )}
+                </Flex>
                 <Text
                   fontSize="sm"
                   color={balanced ? 'fg.muted' : 'feedBack.errorMain'}

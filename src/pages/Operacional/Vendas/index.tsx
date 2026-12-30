@@ -30,7 +30,7 @@
 import { useMemo, useState } from 'react';
 import type { ElementType } from 'react';
 
-import { Box, Flex, Text, useDisclosure, VStack } from '@chakra-ui/react';
+import { Box, Flex, Text, useDisclosure } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { format } from 'date-fns';
 import { FiFileText } from 'react-icons/fi';
@@ -41,6 +41,7 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
 import { ListToolbar } from '@/components/ui/ListToolbar';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusTag } from '@/components/ui/StatusTag';
 
 import { TableProvider } from '@/contexts/TableContext';
@@ -359,11 +360,7 @@ export default function SalesList() {
             />
           }
         >
-          <VStack align="flex-start" gap={1}>
-            <Text fontSize="2xl" fontWeight="bold" color="brandColorText">
-              {text.singularLabel}
-            </Text>
-          </VStack>
+          <PageHeader title={text.singularLabel} count={salesList.data?.data?.pagination?.total} />
         </HeaderGrid>
 
         <ListToolbar

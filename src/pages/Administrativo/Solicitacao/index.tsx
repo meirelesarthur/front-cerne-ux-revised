@@ -37,10 +37,10 @@
 // -- Execução 081 / T-081-FE-05 (paridade com o legado, LEGADO-SUPRIMENTOS-03) --
 // - Bolinha de status (tokens `supplyStatus1..11`) como 1ª coluna e linha do tipo
 //   U destacada pelo token `supplyEmergencyRowBg` (`Table.getRowHighlight`).
-// - Ações pelas regras de `supplyActionRules`: Visualizar, Relatório SLA (gate
-//   `status-sla_report_view`, nova aba), Editar/Excluir (status 1) e Voltar Etapa
-//   (responsável com `request-purchases_edit`, fora do status 1) com o
-//   `StepBackDialog` compartilhado.
+// - Ações pelas regras de `supplyActionRules`: Visualizar, Editar/Excluir (status 1)
+//   e Voltar Etapa (responsável com `request-purchases_edit`, fora do status 1) com
+//   o `StepBackDialog` compartilhado. 29/12/2026 (front oficial): entram "Aceitar e
+//   cotar" e "Duplicar" na linha e sai ~~o Relatório SLA~~.
 // - Excluir confirma com os literais do legado ("Você está certo ?" / "Uma vez
 //   deletado, você não poderá recuperar esse item novamente!").
 // - Ordenação por código desc, busca por código/descrição e 10 por página vêm do
@@ -49,10 +49,9 @@
 
 import { ElementType, useMemo, useState } from 'react';
 
-import { Badge, Box, Flex, Icon, Text, useDisclosure } from '@chakra-ui/react';
+import { Badge, Box, Flex, Icon as ChakraIcon, Text, useDisclosure } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { FileText } from 'lucide-react';
-import { FiClock, FiCornerUpLeft, FiEdit, FiEye, FiTrash2 } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { Actions } from '@/components/Action';
@@ -61,8 +60,7 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { DeniedRequestsModal } from '@/components/Suprimentos/DeniedRequestsModal';
 import { emergencyRowHighlight } from '@/components/Suprimentos/emergencyRow';
-import { operationOfRow, RequestTypeBadge, requestTypeColumnLabel } from '@/components/Suprimentos/RequestTypeBadge';
-import { canSlaReport, openSlaReport } from '@/components/Suprimentos/slaReport';
+import { RequestTypeBadge } from '@/components/Suprimentos/RequestTypeBadge';
 import { StepBackDialog } from '@/components/Suprimentos/StepBackDialog';
 import {
   canDelete as canDeleteRule,
@@ -87,8 +85,6 @@ import formatDate from '@/utils/formatDate';
 import { styleColumTable } from '@/utils/style-colum-table';
 
 import { queryKey } from '@/constants/query-key';
-import { requestPurchasePriorityColor } from '@/constants/RequestPurchases/request-purchase-priority';
-import type { RequestPurchasePriority } from '@/constants/RequestPurchases/request-purchase-priority';
 import {
   requestPurchaseStatusDotToken,
 } from '@/constants/RequestPurchases/request-purchase-status';
@@ -101,10 +97,11 @@ import {
 
 import type {
   RequestPurchaseFilterForm,
+  RequestPurchaseFilterRequest,
   RequestPurchaseListItem,
 } from '@/@types/v2/RequestPurchases';
 
-import { FilterSideSolicitacao } from './FilterSideSolicitacao';
+import { allSolicitacaoFilterFields, FilterSideSolicitacao } from './FilterSideSolicitacao';
 import { HeaderTable } from './HeaderTable';
 
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -112,11 +109,17 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { useEmbeddedList } from '@/components/EmbeddedList';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
+import { AcceptAndQuoteFromList } from './prototype/AcceptAndQuoteFromList';
+import { isSimpleFlow } from './prototype/AcceptRequestDialog';
+import { DuplicateOrderDialog } from './prototype/DuplicateOrderDialog';
 import { isDeliveryLate, type PurchaseOrderPrototypeFields } from './prototype/prototypeFields';
-import { StageLink } from './prototype/StageNotice';
+import { Icon } from '@/components/ui/Icon';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { useListSearch } from '@/hooks/useListSearch';
+
+// 29/12/2026 (front oficial): o filtro de Prioridade saiu desta lista (o dado deixou de ser mantido).
+const SOLICITACAO_FILTER_FIELDS = allSolicitacaoFilterFields.filter((field) => field !== 'priority');
 
 export default function SolicitacaoList() {
   const { languageGB } = useLanguage();
@@ -126,7 +129,6 @@ export default function SolicitacaoList() {
   const canCreate = can('request-purchases_create');
   const canView = can('request-purchases_view');
   const supplyContext = useSupplyActionContext();
-  const showSlaReport = canSlaReport(can);
   const text = languageGB.requestPurchases.requestPurchase;
 
   // Paginação (`userPaginatedQuery`) e personalização de grid
@@ -135,7 +137,7 @@ export default function SolicitacaoList() {
   const requestPurchasesStorageKey =
     languageGB.requestPurchases.requestPurchase.titleModule +
     queryKey.requestPurchases.requestPurchasesList +
-    ':v3';
+    ':v4';
 
   const defaultQueryOptions = useMemo(
     () => ({
@@ -176,27 +178,38 @@ export default function SolicitacaoList() {
   // ---- Voltar Etapa (diálogo compartilhado) ---------------------------------
   const [stepBackUuid, setStepBackUuid] = useState<string | null>(null);
 
-  // Na tela única de Ordens de compra, a visão "Todas" usa esta lista com
-  // `scope=all` (`fixedFilter`); chave de cache própria para não se misturar
-  // com "Criadas por mim".
+  // 29/12/2026 (front oficial): sozinha, a lista é a da etapa Solicitação; na tela "Solicitações de compra" a
+  // visão impõe o escopo ("Todas" = `tenant`, "Criadas por mim" = `mine`), com o pedido em qualquer etapa. O
+  // escopo entra só na chave de cache da página, para as mutações invalidarem todas as visões pela chave base.
   const fixedFilter = useEmbeddedList()?.fixedFilter;
-  // PROTÓTIPO (02/12/2026): "Criadas por mim" (sem `scope=all`) traz o pedido em qualquer etapa.
-  const showStageColumn = PURCHASE_ORDER_PROTOTYPE && fixedFilter?.scope !== 'all';
+  const listScope = useMemo(
+    () => (fixedFilter ?? { stage: 'solicitacao' }) as RequestPurchaseFilterRequest,
+    [fixedFilter]
+  );
+
+  // ---- Atalhos da linha: "Aceitar e cotar" e "Duplicar" (carregam o detalhe) ----
+  const [acceptTarget, setAcceptTarget] = useState<{ uuid: string; title: string } | null>(null);
+  const [duplicateUuid, setDuplicateUuid] = useState<string | null>(null);
+  const flowText = text.form.prototype.requestFlow;
+  const acceptLabelOf = (row: RequestPurchaseListItem) =>
+    isSimpleFlow(row as RequestPurchaseListItem & PurchaseOrderPrototypeFields)
+      ? flowText.accept.generateOrders
+      : text.form.prototype.quotationEntity.acceptButton;
+
   const requestPurchasesList = useCustomGridQuery<
     RequestPurchaseListItem,
-    RequestPurchaseFilterForm
+    RequestPurchaseFilterRequest
   >({
     asyncFunction: listRequestPurchases,
-    queryKey: fixedFilter
-      ? `${queryKey.requestPurchases.requestPurchasesList}:${JSON.stringify(fixedFilter)}`
-      : queryKey.requestPurchases.requestPurchasesList,
-    paginatedQuery,
+    queryKey: queryKey.requestPurchases.requestPurchasesList,
+    paginatedQuery: {
+      ...paginatedQuery,
+      filter: { ...(paginatedQuery.filter ?? {}), __view: JSON.stringify(listScope) },
+    },
     setPaginatedQuery: handlePaginatedQuery,
     filterQuery: [],
-    filter: {
-      ...(paginatedQuery.filter ?? {}),
-      ...(fixedFilter ?? {}),
-    } as RequestPurchaseFilterForm,
+    // A busca olha só o código do pedido.
+    filter: { ...(paginatedQuery.filter ?? {}), ...listScope, search_by: 'code' },
   });
 
   const deleteMutation = useRequest({
@@ -269,39 +282,21 @@ export default function SolicitacaoList() {
           gridLabel: languageGB.requestPurchases.requestPurchase.list.table.code,
         },
       }),
-      // PROTÓTIPO — decisão do dono (02/12/2026): a coluna é a OPERAÇÃO (o "tipo" da Solicitação),
-      // em texto (~~"Produto" ou "Serviço", Onda 2~~). Fonte única: `RequestTypeBadge`.
-      columnHelper.accessor('type_label', {
-        header: requestTypeColumnLabel(text, text.list.table.type),
+      // A OPERAÇÃO é o "tipo" da Solicitação (decisão do dono de 02/12/2026), em texto.
+      // 29/12/2026 (front oficial): ~~colunas Tipo, Etapa e Prioridade~~. Ordem: Situação · Código ·
+      // Operação · Dt. Pedido · Descrição/Chamado · Duração · Solicitante · Responsável Atual · Fazenda ·
+      // Cotações.
+      columnHelper.accessor((row) => row.operation?.name ?? '', {
+        id: 'operation',
+        header: text.form.prototype.operation.label,
         cell: ({ row }) => (
-          <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} operation={operationOfRow(row.original)} />
+          <RequestTypeBadge type={row.original.type} typeLabel={row.original.type_label} operation={row.original.operation} />
         ),
         meta: {
           ...styleColumTable.sm,
-          gridLabel: requestTypeColumnLabel(text, text.list.table.type),
+          gridLabel: text.form.prototype.operation.label,
         },
       }),
-      // PROTÓTIPO (02/12/2026, objeto único): em "Criadas por mim" o solicitante vê os seus pedidos em
-      // qualquer etapa (premissa); a coluna "Etapa" leva à tela certa. Nas outras visões, só a etapa
-      // Solicitação (a coluna não aparece).
-      ...(showStageColumn
-        ? [
-            columnHelper.accessor((row) => (row as RequestPurchaseListItem & PurchaseOrderPrototypeFields).stage ?? '', {
-              id: 'stage',
-              header: text.form.prototype.stage.column,
-              cell: ({ row }) => {
-                const stage = (row.original as RequestPurchaseListItem & PurchaseOrderPrototypeFields).stage ?? 'solicitacao';
-                return <StageLink stage={stage} uuid={row.original.uuid} />;
-              },
-              meta: { ...styleColumTable.sm, gridLabel: text.form.prototype.stage.column },
-            }),
-          ]
-        : []),
-      // Ordem padrão pedida pelo dono (task-packet): Código · Tipo · Dt.
-      // Pedido · Descrição/Chamado · Duração · Solicitante · Responsável
-      // Atual · Fazenda. Status/Prioridade NÃO fazem parte dessa ordem, mas
-      // permanecem disponíveis (toggle via GridSettings) logo após Fazenda —
-      // nada foi removido, só reordenado.
       columnHelper.accessor('request_date', {
         header: languageGB.requestPurchases.requestPurchase.list.table.requestDate,
         cell: ({ row }) => (
@@ -319,7 +314,7 @@ export default function SolicitacaoList() {
         enableHiding: false, // coluna-âncora — nunca ocultável
         cell: ({ row }) => (
           <Flex align="center" gap={2}>
-            <Icon as={FileText} color="blue.400" boxSize={4} flexShrink={0} />
+            <ChakraIcon as={FileText} color="blue.400" boxSize={4} flexShrink={0} />
             <Text fontWeight="medium" lineClamp="1">
               {row.original.description ?? '—'}
             </Text>
@@ -390,32 +385,6 @@ export default function SolicitacaoList() {
           gridLabel: languageGB.requestPurchases.requestPurchase.list.table.farm,
         },
       }),
-      // PROTÓTIPO (reunião de 01/12/2026, Onda 2): a Prioridade sai da lista
-      // (premissa revisável, pendência 3 do plano).
-      ...(PURCHASE_ORDER_PROTOTYPE
-        ? []
-        : [
-            columnHelper.accessor('priority_label', {
-              header: languageGB.requestPurchases.requestPurchase.list.table.priority,
-              cell: ({ row }) => (
-                <Badge
-                  colorPalette={
-                    requestPurchasePriorityColor[row.original.priority as RequestPurchasePriority] ??
-                    'gray'
-                  }
-                  variant="subtle"
-                  py={1}
-                  px={3}
-                >
-                  {row.original.priority_label}
-                </Badge>
-              ),
-              meta: {
-                ...styleColumTable.sm,
-                gridLabel: languageGB.requestPurchases.requestPurchase.list.table.priority,
-              },
-            }),
-          ]),
       // ADITIVO (TASK-CQ-FE-02, hub de Cotações — LM-09) — contagem real de
       // cotações vinculadas, `RequestPurchaseResource::quotations_count`
       // (`whenCounted`, sempre presente nesta tela — `listRequestPurchases`
@@ -434,6 +403,14 @@ export default function SolicitacaoList() {
       columnHelper.accessor('quotations_count', {
         header: languageGB.requestPurchases.requestPurchase.list.table.quotations,
         cell: ({ row }) => {
+          // A Ordem avulsa não passa por cotação (29/12/2026, front oficial).
+          if ((row.original as RequestPurchaseListItem & PurchaseOrderPrototypeFields).born === 'ordem') {
+            return (
+              <Text fontSize="sm" color="fg.muted">
+                —
+              </Text>
+            );
+          }
           const quotationsCount = row.original.quotations_count ?? 0;
           return (
             <Badge
@@ -470,7 +447,7 @@ export default function SolicitacaoList() {
               <Actions size="sm">
                 {canView && (
                   <Actions.Item
-                    icon={<Icon as={FiEye} />}
+                    icon={<Icon name="view" />}
                     onClick={() =>
                       navigate(`/administrativo/solicitacao/${row.original.uuid}/visualizar`)
                     }
@@ -478,25 +455,36 @@ export default function SolicitacaoList() {
                     {text.list.table.actions.view}
                   </Actions.Item>
                 )}
-                {showSlaReport && (
-                  <Actions.Item
-                    icon={<Icon as={FiClock} />}
-                    onClick={() => openSlaReport(row.original.uuid)}
-                  >
-                    {text.supply.actions.slaReport}
-                  </Actions.Item>
-                )}
                 {canEditRow && (
                   <Actions.Item
-                    icon={<Icon as={FiEdit} />}
+                    icon={<Icon name="edit" />}
                     onClick={() => navigate(`/administrativo/solicitacao/${row.original.uuid}`)}
                   >
                     {text.list.table.actions.edit}
                   </Actions.Item>
                 )}
+                {/* 29/12/2026 (front oficial): os mesmos atalhos do formulário, direto na linha. */}
+                {row.original.can_accept_and_quote === true && can('request-quotation_create') && (
+                  <Actions.Item
+                    icon={<Icon name="accept-quote" />}
+                    onClick={() =>
+                      setAcceptTarget({ uuid: row.original.uuid, title: acceptLabelOf(row.original) })
+                    }
+                  >
+                    {acceptLabelOf(row.original)}
+                  </Actions.Item>
+                )}
+                {canCreate && (
+                  <Actions.Item
+                    icon={<Icon name="copy" />}
+                    onClick={() => setDuplicateUuid(row.original.uuid)}
+                  >
+                    {flowText.duplicate.action}
+                  </Actions.Item>
+                )}
                 {canDeleteRow && (
                   <Actions.Item
-                    icon={<Icon as={FiTrash2} />}
+                    icon={<Icon name="delete" />}
                     onClick={() => handleDeleteClick(row.original)}
                     tone="danger"
                     disabled={isDeleting}
@@ -506,7 +494,7 @@ export default function SolicitacaoList() {
                 )}
                 {canStepBackRow && (
                   <Actions.Item
-                    icon={<Icon as={FiCornerUpLeft} />}
+                    icon={<Icon name="undo" />}
                     onClick={() => setStepBackUuid(row.original.uuid)}
                   >
                     {text.supply.actions.stepBack}
@@ -524,7 +512,7 @@ export default function SolicitacaoList() {
         },
       }),
     ],
-    [navigate, isDeleting, languageGB, canView, supplyContext, showSlaReport, text, showStageColumn]
+    [navigate, isDeleting, languageGB, canView, canCreate, can, supplyContext, text]
   );
 
   const gridSettings = useGridSettings<RequestPurchaseListItem>({
@@ -567,7 +555,7 @@ export default function SolicitacaoList() {
         <ListToolbar
           search={listSearch.value}
           onSearch={listSearch.onChange}
-          searchPlaceholder={languageGB.defaltStrings.searchList}
+          searchPlaceholder={text.list.searchByCode}
           onOpenFilter={onOpenFilter}
           filtersApplied={filtersApplied - (paginatedQuery.filter?.search ? 1 : 0)}
         />
@@ -607,6 +595,7 @@ export default function SolicitacaoList() {
         handleReset={handleResetFilter}
         filter={paginatedQuery.filter}
         languageGB={languageGB}
+        visibleFields={SOLICITACAO_FILTER_FIELDS}
       />
 
       <DeleteConfirmDialog
@@ -631,6 +620,18 @@ export default function SolicitacaoList() {
         onClose={() => setStepBackUuid(null)}
         requestPurchaseUuid={stepBackUuid}
         onSuccess={() => setStepBackUuid(null)}
+      />
+
+      <AcceptAndQuoteFromList
+        uuid={acceptTarget?.uuid ?? null}
+        title={acceptTarget?.title ?? ''}
+        onClose={() => setAcceptTarget(null)}
+      />
+
+      <DuplicateOrderDialog
+        isOpen={duplicateUuid !== null}
+        onClose={() => setDuplicateUuid(null)}
+        uuid={duplicateUuid}
       />
 
       {/* Solicitações negadas: abre uma vez e marca as notificações como lidas (legado: Solicitações). */}

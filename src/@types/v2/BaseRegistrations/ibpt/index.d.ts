@@ -29,6 +29,12 @@ export interface IbptListItem {
   versao: string;
   /** "N. Registros" — `withCount('items')`, contrato de API §8. */
   items_count: number;
+  /** Vigência da tabela (29/12/2026, como no oficial). Ausente na tabela antiga, sem datas. */
+  valid_from?: string | null;
+  valid_until?: string | null;
+  source?: string | null;
+  /** Situação na data de hoje. */
+  status?: 'ok' | 'expiring' | 'expired' | 'missing' | null;
   created_at: string | null;
   updated_at: string | null;
 }

@@ -26,6 +26,8 @@ import { Form } from '@/components/Form';
 import { Field } from '@/components/Form/Field';
 import { FileUpload } from '@/components/Form/FileUpload';
 import { Input } from '@/components/Form/Input';
+import { MoneyInput } from '@/components/Form/MoneyInput';
+import { NumberInput } from '@/components/Form/NumberInput';
 import { FormSection } from '@/components/FormSection';
 import { toaster } from '@/components/ui/toaster';
 import { ToggleRow } from '@/components/ui/ToggleRow';
@@ -48,9 +50,9 @@ import type {
 import {
   canSubmitQuotation,
   countAnsweredItems,
-  countUnavailableItems,
+  countNotQuotedItems,
 } from './publicQuotationProgress';
-import { installmentAmount, totalAmount, totalWithInterest } from './publicQuotationTotals';
+import { installmentAmount, totalAmount } from './publicQuotationTotals';
 import { RequestQuotationPublicItems } from './RequestQuotationPublicItems';
 import { RequestQuotationPublicPaymentRow } from './RequestQuotationPublicPaymentRow';
 import { RequestQuotationPublicSubmitBar } from './RequestQuotationPublicSubmitBar';
@@ -65,21 +67,22 @@ export interface RequestQuotationPublicFormProps {
    *  fonte da verdade de `status` é sempre o servidor, nunca um estado local
    *  otimista deste componente). `submittedTotal` só vem no POST bem-sucedido
    *  (para o cartão de confirmação mostrar o total enviado). */
-  onSubmittedOrAlreadySubmitted: (submitted?: { total: number; unavailable: number }) => void;
+  onSubmittedOrAlreadySubmitted: (submitted?: { total: number; notQuoted: number }) => void;
 }
 
 function buildDefaultValues(quotation: PublicRequestQuotationData): PublicRequestQuotationForm {
   return {
     reponsible: null,
     expiration_date: null,
-    delivery_date: null,
-    // 08/12/2026: "Aceita fornecimento parcial" — padrão "não" (ou o que o comprador já marcou).
+    // Frete, prazo e fornecimento parcial já vêm preenchidos quando a proposta os tem.
+    freight_value: quotation.freight_value ?? null,
+    delivery_days: quotation.delivery_days ?? null,
     accepts_partial: quotation.accepts_partial ?? false,
     file: null,
     items: quotation.items.map((item) => ({
       request_item_uuid: item.request_item_uuid,
       description: item.description,
-      available: true,
+      not_quoted: false,
       quantity: item.quantity,
       // Legado: a marca começa vazia (o fornecedor informa).
       brand: '',
@@ -95,7 +98,6 @@ function buildDefaultValues(quotation: PublicRequestQuotationData): PublicReques
         payment_method: null,
         installments: null,
         interval: null,
-        interest: null,
         total: null,
         amount: null,
       },
@@ -131,7 +133,7 @@ export function RequestQuotationPublicForm({
       toaster.success({ title: text.pageTitle, description: text.submittedToast, duration: 7000 });
       onSubmittedOrAlreadySubmitted({
         total: payload.total_value,
-        unavailable: payload.items.filter((item) => !item.available).length,
+        notQuoted: payload.items.filter((item) => item.brand === null).length,
       });
     },
     onError: (error: unknown) => {
@@ -198,7 +200,7 @@ export function RequestQuotationPublicForm({
   });
 
   function onSubmit(data: PublicRequestQuotationForm) {
-    if (!data.reponsible || !data.expiration_date || !data.delivery_date) return; // guarda defensiva — schema já exige
+    if (!data.reponsible || !data.expiration_date) return; // guarda defensiva — schema já exige
 
     // `total_value` = total geral (soma das linhas), nunca digitado pelo
     // fornecedor. O servidor recalcula (T-081-API-08); aqui vale só o preview.
@@ -213,32 +215,25 @@ export function RequestQuotationPublicForm({
     const payload: PublicRequestQuotationSubmissionPayload = {
       reponsible: data.reponsible,
       expiration_date: data.expiration_date,
-      delivery_date: data.delivery_date,
+      freight_value: data.freight_value ?? 0,
+      delivery_days: data.delivery_days,
       accepts_partial: data.accepts_partial === true,
       total_value: totalValue,
-      // 27/11/2026: item sem estoque vai EXPLÍCITO (`available: false`, quantidade 0), não
-      // como "item esquecido": o comprador vê que o fornecedor respondeu "não tenho".
+      // Item não cotado vai com valor 0 e sem marca: o comprador vê "Não cotou" no mapa.
       items: data.items.map((item) => ({
         request_item_uuid: item.request_item_uuid,
-        available: item.available !== false,
-        quantity: item.available === false ? 0 : item.quantity,
-        unitary_value: item.available === false ? 0 : (item.unitary_value ?? 0),
-        brand: item.available === false ? '' : (item.brand ?? ''),
+        unitary_value: item.not_quoted ? 0 : (item.unitary_value ?? 0),
+        brand: item.not_quoted ? null : (item.brand ?? ''),
         observation: item.observation || null,
       })),
-      payments: data.payments.map((paymentRow) => {
-        // "Valor Total" da condição = total geral + juros (opcional); parcela = esse total / parcelas.
-        const interest = paymentRow.interest && paymentRow.interest > 0 ? paymentRow.interest : null;
-        const conditionTotal = totalWithInterest(totalValue, interest);
-        return {
-          payment_method: paymentRow.payment_method?.value ?? 0,
-          installments: paymentRow.installments ?? 0,
-          interval: paymentRow.interval ?? 0,
-          interest,
-          amount: installmentAmount(conditionTotal, paymentRow.installments),
-          total: conditionTotal,
-        };
-      }),
+      // "Valor Total" da condição = total geral; parcela = esse total / parcelas.
+      payments: data.payments.map((paymentRow) => ({
+        payment_method: paymentRow.payment_method?.value ?? 0,
+        installments: paymentRow.installments ?? 0,
+        interval: paymentRow.interval ?? 0,
+        amount: installmentAmount(totalValue, paymentRow.installments),
+        total: totalValue,
+      })),
       file: data.file,
     };
 
@@ -250,9 +245,9 @@ export function RequestQuotationPublicForm({
   // Total geral exibido ("Vl.Total"), derivado dos preços digitados.
   const watchedItems = watch('items') ?? [];
   const grandTotal = totalAmount(watchedItems);
-  // Respondido = com preço OU sem estoque; precisa de ao menos 1 item com preço para enviar.
+  // Respondido = com preço OU marcado "Não cotar"; precisa de ao menos 1 item com preço para enviar.
   const answeredCount = countAnsweredItems(watchedItems);
-  const unavailableCount = countUnavailableItems(watchedItems);
+  const notQuotedCount = countNotQuotedItems(watchedItems);
   const canSubmit = canSubmitQuotation(watchedItems);
   const itemLabel =
     quotation.request_purchase?.type === 'P' ? text.fields.itemProduct : text.fields.itemService;
@@ -281,6 +276,55 @@ export function RequestQuotationPublicForm({
             watch={watch}
             grandTotal={grandTotal}
             disabled={isSubmitting}
+          />
+        </FormSection>
+
+        {/* 29/12/2026 (front oficial): frete, prazo de entrega em dias e fornecimento parcial, depois do pagamento. */}
+        <FormSection title={text.deliverySection.title} columns={3}>
+          <Controller
+            name="freight_value"
+            control={control}
+            render={({ field, fieldState }) => (
+              <MoneyInput
+                label={text.fields.freight}
+                name={field.name}
+                value={field.value}
+                onValueChange={(value) => field.onChange(value)}
+                error={fieldState.error?.message}
+                disabled={isSubmitting}
+              />
+            )}
+          />
+
+          <Controller
+            name="delivery_days"
+            control={control}
+            render={({ field, fieldState }) => (
+              <NumberInput
+                label={text.fields.deliveryDays}
+                name={field.name}
+                value={field.value}
+                onValueChange={(value) => field.onChange(value)}
+                min={0}
+                decimalPlaces={0}
+                error={fieldState.error?.message}
+                disabled={isSubmitting}
+              />
+            )}
+          />
+
+          <Controller
+            name="accepts_partial"
+            control={control}
+            render={({ field }) => (
+              <ToggleRow
+                label={text.fields.acceptsPartial}
+                hint={text.fields.acceptsPartialHint}
+                checked={field.value === true}
+                onChange={field.onChange}
+                disabled={isSubmitting}
+              />
+            )}
           />
         </FormSection>
 
@@ -325,41 +369,6 @@ export function RequestQuotationPublicForm({
               </Field>
             )}
           />
-
-          {/* 27/11/2026: previsão de entrega da cotação (uma só; o fornecedor é um só), logo após a validade. */}
-          <Controller
-            name="delivery_date"
-            control={control}
-            render={({ field, fieldState }) => (
-              <Field
-                label={text.fields.deliveryDate}
-                errorText={fieldState.error?.message}
-                isRequired
-              >
-                <DateInput
-                  value={field.value}
-                  onChange={field.onChange}
-                  disabled={isSubmitting}
-                  minDate={new Date()}
-                />
-              </Field>
-            )}
-          />
-
-          {/* 08/12/2026 (decisão do dono): "Aceita fornecimento parcial" é campo da proposta; padrão "não". */}
-          <Controller
-            name="accepts_partial"
-            control={control}
-            render={({ field }) => (
-              <ToggleRow
-                label={text.fields.acceptsPartial}
-                hint={text.fields.acceptsPartialHint}
-                checked={field.value === true}
-                onChange={field.onChange}
-                disabled={isSubmitting}
-              />
-            )}
-          />
         </FormSection>
 
         {quotation.requires_file && (
@@ -401,7 +410,7 @@ export function RequestQuotationPublicForm({
         <RequestQuotationPublicSubmitBar
           total={grandTotal}
           filled={answeredCount}
-          unavailable={unavailableCount}
+          notQuoted={notQuotedCount}
           canSubmit={canSubmit}
           count={quotation.items.length}
           isSubmitting={isSubmitting}

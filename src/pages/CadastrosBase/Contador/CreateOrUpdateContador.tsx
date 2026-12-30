@@ -63,6 +63,7 @@ import { FormContainer } from '@/components/Layout/FormContainer';
 import { Switch } from '@/components/ui/switch';
 import { toaster } from '@/components/ui/toaster';
 
+import { useAutofillWriter, useDocumentLookup } from '@/hooks/useDocumentLookup';
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useRequest } from '@/hooks/useRequest';
@@ -108,6 +109,8 @@ export default function CreateOrUpdateContador() {
     register,
     handleSubmit,
     reset,
+    getFieldState,
+    getValues,
     setValue,
     setFocus,
     trigger,
@@ -258,6 +261,35 @@ export default function CreateOrUpdateContador() {
       ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
+  // Preenche os dados pelo CPF/CNPJ ao sair do campo, só no cadastro novo (29/12/2026, como no oficial): pessoa já
+  // cadastrada ou, para CNPJ, a Receita. Nunca troca o que a pessoa já digitou.
+  const documentLookup = useDocumentLookup();
+  const autofill = useAutofillWriter<ContadorFormType>({ getFieldState, getValues, setValue });
+
+  async function handleDocumentBlur(rawDocument: string) {
+    const fields = {
+      legalName: 'razao_social',
+      tradeName: 'nome_fantasia',
+      email: 'email',
+      phone: 'fone',
+      address: 'rua',
+      number: 'numero',
+      district: 'bairro',
+      zipCode: 'cep',
+      city: 'cidade_uuid',
+    } as const;
+    await documentLookup.handleDocumentBlur(rawDocument, {
+      enabled: !isEditing && canSave,
+      onPerson: (values) => autofill.writeMapped(fields, values),
+      onCompany: (values) => autofill.writeMapped(fields, values),
+      onCity: (city) => autofill.write('cidade_uuid', city),
+      messages: {
+        ...text.form.documentLookup,
+        cepAutofill: { ...text.form.cepAutofill, invalidFormat: text.form.cepAutofill.notFound },
+      },
+    });
+  }
+
   // Autofill de CEP (TASK-CT-FIX-03) — dispara no `onBlur` do campo `cep`,
   // só quando o valor limpo tem exatamente 8 dígitos (não a cada tecla, não
   // com CEP incompleto). Consulta ViaCEP (`rua`/`bairro`) e resolve a Cidade
@@ -352,7 +384,10 @@ export default function CreateOrUpdateContador() {
                   // IE depende do documento (CPF dispensa): revalida cross-field.
                   void trigger('ie');
                 }}
-                onBlur={field.onBlur}
+                onBlur={() => {
+                  field.onBlur();
+                  void handleDocumentBlur(field.value ?? '');
+                }}
                 error={errors.cnpj?.message}
                 isRequired
                 disabled={!canSave || isLoading}

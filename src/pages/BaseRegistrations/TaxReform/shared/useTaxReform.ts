@@ -1,11 +1,11 @@
 // src/pages/BaseRegistrations/TaxReform/shared/useTaxReform.ts
 // -----------------------------------------------------------------------------
 // Tabelas da reforma (porte do front oficial, ajustes fiscais 18-21/12/2026) — leitura e gravação com TanStack Query.
-// Chaves estáveis (`queryKey.taxReform.*`); toda gravação invalida lista, resumo e comparação (o filtro "O padrão
-// mudou (n)" e as contagens vêm de lá). O histórico das tabelas (aba e restaurar) não foi portado nesta entrega.
+// Chaves estáveis (`queryKey.taxReform.*`); toda gravação invalida lista, resumo, histórico e comparação (o filtro "O
+// padrão mudou (n)" e as contagens vêm de lá). O histórico (de uma linha ou da tabela) é paginado: "Carregar mais".
 // -----------------------------------------------------------------------------
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { queryKey } from '@/constants/query-key';
 
@@ -17,7 +17,10 @@ import {
   getTaxReformDiff,
   getTaxReformSummary,
   linkTaxReformClassCst,
+  listTaxReformHistory,
+  listTaxReformRowHistory,
   listTaxReformRows,
+  restoreTaxReformChange,
   setTaxReformRowStatus,
   unlinkTaxReformClassCst,
   updateTaxReformRow,
@@ -53,6 +56,18 @@ export function useTaxReformDiff(resource: TaxReformResource, uuid: string | nul
   });
 }
 
+// Histórico paginado: de uma linha (`rowUuid`) ou da tabela inteira.
+export function useTaxReformHistory(resource: TaxReformResource, rowUuid: string | null = null) {
+  return useInfiniteQuery({
+    queryKey: [queryKey.taxReform.history, resource, rowUuid],
+    queryFn: ({ pageParam }) =>
+      rowUuid ? listTaxReformRowHistory(resource, rowUuid, pageParam) : listTaxReformHistory({ resource, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (last, all) => (all.length < last.lastPage ? all.length + 1 : undefined),
+    refetchOnWindowFocus: false,
+  });
+}
+
 // Confere sem gravar (avisos de dado da lei, empate, alcance).
 export function useTaxReformCheck(resource: TaxReformResource) {
   return useMutation({
@@ -68,6 +83,7 @@ export function useTaxReformMutations(resource: TaxReformResource) {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: [queryKey.taxReform.list] }),
       queryClient.invalidateQueries({ queryKey: [queryKey.taxReform.summary] }),
+      queryClient.invalidateQueries({ queryKey: [queryKey.taxReform.history] }),
       queryClient.invalidateQueries({ queryKey: [queryKey.taxReform.diff] }),
     ]);
   };
@@ -112,5 +128,11 @@ export function useTaxReformMutations(resource: TaxReformResource) {
     onSuccess: refresh,
   });
 
-  return { create, update, setStatus, adoptOne, adoptAll, linkCst, unlinkCst };
+  const restore = useMutation({
+    mutationFn: (variables: { changeUuid: string; reason: string }) =>
+      restoreTaxReformChange(variables.changeUuid, variables.reason),
+    onSuccess: refresh,
+  });
+
+  return { create, update, setStatus, adoptOne, adoptAll, linkCst, unlinkCst, restore };
 }

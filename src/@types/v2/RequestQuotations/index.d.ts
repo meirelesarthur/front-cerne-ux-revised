@@ -150,9 +150,13 @@ export interface RequestQuotationData {
   hash: string;
   quotation_date: string | null;
   expiration_date: string | null;
-  /** Quantos itens o fornecedor marcou "sem estoque" ao responder (27/11/2026);
-   *  não impede a cotação, mas fica explícito para o comprador. API a fazer. */
-  unavailable_items_count?: number | null;
+  /** Quantos itens a resposta cotou (29/12/2026, front oficial: "Cotou x de y itens").
+   *  ~~`unavailable_items_count` ("sem estoque", 27/11)~~: item sem preço é "Não cotou". */
+  quoted_items_count?: number | null;
+  /** Frete, prazo de entrega em dias e fornecimento parcial da proposta (29/12/2026, front oficial). */
+  freight_value?: number | null;
+  delivery_days?: number | null;
+  accepts_partial?: boolean;
   total_value: number;
   /** "Valor com Desconto" no Dialog Aplicar Saving — CV-04, armadilha
    *  semântica preservada do legado (CL-045): este campo é o DESCONTO
@@ -217,6 +221,10 @@ export interface RequestQuotationPayload {
   branch_uuid?: string | null;
   requires_file: boolean;
   note?: string | null;
+  /** Atributos da proposta (29/12/2026, front oficial). */
+  freight_value?: number | null;
+  delivery_days?: number | null;
+  accepts_partial?: boolean;
 }
 
 /** `PUT /request-quotations/{uuid}/saving` — CV-04. `discount` aqui é o
@@ -240,6 +248,9 @@ export interface RequestQuotationForm {
   branch_uuid: Option<string> | null;
   requires_file: Option<boolean> | null;
   note?: string | null;
+  freight_value?: number | null;
+  delivery_days?: number | null;
+  accepts_partial?: boolean;
 }
 
 // ============================================
@@ -353,28 +364,24 @@ export interface PublicRequestQuotationData {
   farm: PublicRequestQuotationFarmRef | null;
   request_purchase: PublicRequestQuotationPurchaseRef | null;
   provider: PublicRequestQuotationProviderRef | null;
-  /** "Aceita fornecimento parcial" já marcado na proposta (08/12/2026; campo novo, API a fazer). */
+  /** "Aceita fornecimento parcial" já marcado na proposta (08/12/2026). */
   accepts_partial?: boolean;
+  /** Frete e prazo em dias já informados na proposta (29/12/2026, front oficial). */
+  freight_value?: number | null;
+  delivery_days?: number | null;
   items: PublicRequestQuotationItemRow[];
 }
 
 // -------- Payload de submissão (multipart/form-data, `POST`) --------
 
-/** `items[].quantity` é a QUANTIDADE OFERTADA pelo fornecedor (27/11/2026): ele
- *  pode não ter o total pedido, então a coluna vem preenchida com a quantidade
- *  da solicitação e ele altera. O Form Request real já aceita `quantity`
- *  (`sometimes`), mas a Action ainda a DESCARTA e lê a do `RequestItem` — o
- *  backend precisa passar a gravar a quantidade ofertada (ver doc). */
+/** 29/12/2026 (front oficial): a quantidade é a da solicitação e não vai no envio; o item
+ *  "não cotado" vai com valor 0 e sem marca. */
 export interface PublicRequestQuotationItemPayload {
   request_item_uuid: string;
-  /** `false` = o fornecedor NÃO tem estoque deste item (27/11/2026): não impede a
-   *  cotação do resto, mas o comprador precisa ver isso (mapa de cotações). Com
-   *  `false`, `quantity` vai 0 e preço/marca podem ir vazios. */
-  available: boolean;
-  /** Quantidade ofertada (padrão: a pedida; 0 quando sem estoque). */
-  quantity: number;
+  /** 0 = item não cotado. */
   unitary_value: number;
-  brand: string;
+  /** `null` = item não cotado (a chave fica fora do envio). */
+  brand: string | null;
   observation?: string | null;
 }
 
@@ -382,9 +389,6 @@ export interface PublicRequestQuotationPaymentPayload {
   payment_method: number;
   installments: number;
   interval: number;
-  /** Juros OPCIONAL em % sobre o total (30/11/2026) — campo novo, API a fazer.
-   *  `null` = sem juros (não vai no envio). `total`/`amount` já incluem os juros. */
-  interest: number | null;
   amount: number;
   total: number;
 }
@@ -395,9 +399,9 @@ export interface PublicRequestQuotationPaymentPayload {
 export interface PublicRequestQuotationSubmissionPayload {
   reponsible: string;
   expiration_date: string;
-  /** Previsão de entrega da cotação ('yyyy-MM-dd'; 27/11/2026) — campo novo, API a fazer. */
-  delivery_date: string;
-  /** "Aceita fornecimento parcial" (decisão do dono de 08/12/2026; padrão: não) — campo novo, API a fazer. */
+  /** Frete, prazo de entrega em dias e fornecimento parcial (29/12/2026, front oficial). */
+  freight_value?: number;
+  delivery_days?: number | null;
   accepts_partial?: boolean;
   total_value: number;
   items: PublicRequestQuotationItemPayload[];
@@ -415,8 +419,8 @@ export interface PublicRequestQuotationSubmissionPayload {
 export interface PublicRequestQuotationItemFormRow {
   request_item_uuid: string;
   description: string;
-  /** `false` = sem estoque (zerar a quantidade também marca). Padrão: `true`. */
-  available: boolean;
+  /** "Não cotar" (29/12/2026, front oficial): dispensa marca e valor. Padrão: `false`. */
+  not_quoted: boolean;
   quantity: number;
   brand: string | null;
   unitary_value: number | null;
@@ -440,8 +444,6 @@ export interface PublicRequestQuotationPaymentFormRow {
   payment_method: Option<number> | null;
   installments: number | null;
   interval: number | null;
-  /** Juros OPCIONAL em % sobre o total (30/11/2026); `null` = sem juros. */
-  interest: number | null;
   total: number | null;
   amount: number | null;
 }
@@ -449,8 +451,9 @@ export interface PublicRequestQuotationPaymentFormRow {
 export interface PublicRequestQuotationForm {
   reponsible: string | null;
   expiration_date: string | null;
-  /** Previsão de entrega ('yyyy-MM-dd'), depois da validade da cotação (27/11/2026). */
-  delivery_date: string | null;
+  freight_value: number | null;
+  /** Prazo de entrega em dias inteiros (0 a 32767). */
+  delivery_days: number | null;
   /** "Aceita fornecimento parcial" (08/12/2026): o fornecedor entrega só parte do que cotou. Padrão: não. */
   accepts_partial?: boolean;
   file: File | null;

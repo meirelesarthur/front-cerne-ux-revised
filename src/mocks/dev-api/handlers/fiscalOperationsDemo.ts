@@ -900,30 +900,66 @@ export function demoOperationTypeLinks(typeUuid: string): { kind: string; uuid: 
 
 /**
  * Grava os campos de identificação e compra (nome, descrição, situação, categoria, exige ordem) e, desde 19/12/2026,
- * a direção (Entrada/Saída) e o Tipo, que a ficha da Operação edita.
+ * a direção (Entrada/Saída) e o Tipo, que a ficha da Operação edita. 29/12/2026 (igual ao front oficial): o financeiro
+ * vem de "Gera C.P.?" e "Gera C.R.?", e a categoria e o "Exige OC?" ficam como a pessoa gravou, em qualquer Operação.
  */
 export function patchDemoOperation(
   uuid: string,
   patch: Partial<
-    Pick<DemoOperation, 'name' | 'description' | 'is_enabled' | 'financial_category_uuid' | 'requires_purchase_order' | 'direction' | 'operation_type_uuid'>
+    Pick<
+      DemoOperation,
+      | 'name'
+      | 'description'
+      | 'is_enabled'
+      | 'financial_category_uuid'
+      | 'requires_purchase_order'
+      | 'direction'
+      | 'operation_type_uuid'
+      | 'generates_financial'
+    >
   >
 ): DemoOperation | null {
   const current = findOperation(uuid);
   if (!current) return null;
   const type = (TYPES.find((t) => t.uuid === (patch.operation_type_uuid ?? current.operation_type_uuid)) ??
     TYPES.find((t) => t.uuid === current.operation_type_uuid)) as DemoOperationType;
-  const owner = { direction: directionFrom(patch.direction) ?? current.direction, generates_financial: current.generates_financial };
   const updated: DemoOperation = {
     ...current,
     ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
     ...(patch.description !== undefined ? { description: patch.description } : {}),
     ...(patch.is_enabled !== undefined ? { is_enabled: patch.is_enabled } : {}),
-    direction: owner.direction,
+    direction: directionFrom(patch.direction) ?? current.direction,
     operation_type_uuid: type.uuid,
-    ...operationDefaults(patch, type, owner, current),
+    ...(patch.generates_financial !== undefined ? { generates_financial: patch.generates_financial } : {}),
+    ...(patch.financial_category_uuid !== undefined
+      ? { financial_category_uuid: demoFinancialCategory(patch.financial_category_uuid) ? patch.financial_category_uuid : null }
+      : {}),
+    ...(patch.requires_purchase_order !== undefined ? { requires_purchase_order: patch.requires_purchase_order } : {}),
   };
   operations = operations.map((o) => (o.uuid === uuid ? updated : o));
   return updated;
+}
+
+/** "Nova Operação" (29/12/2026): a ficha preenchida pela pessoa, sem modelo de origem. */
+export function addDemoOperation(
+  input: Pick<
+    DemoOperation,
+    'name' | 'is_enabled' | 'direction' | 'generates_financial' | 'operation_type_uuid' | 'financial_category_uuid' | 'requires_purchase_order'
+  >
+): DemoOperation {
+  operationCounter += 1;
+  const created: DemoOperation = {
+    ...input,
+    uuid: `demo-op-new-${operationCounter}`,
+    name: input.name.trim(),
+    description: null,
+    financial_category_uuid: demoFinancialCategory(input.financial_category_uuid) ? input.financial_category_uuid : null,
+    template_uuid: null,
+    ...demoTenantTag(),
+  };
+  operations = [...operations, created];
+  markDemoCreated('operation', created.uuid);
+  return created;
 }
 
 /** Cria a Operação a partir de um modelo ("Usar modelos" e "Nova operação"). */

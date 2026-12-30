@@ -148,6 +148,7 @@ import { ModuleServiceTypes } from './module-service-types';
 import { ModuleFiscalOperations } from './module-fiscal-operations';
 import { ModuleFiscalKit } from './module-fiscal-kit';
 import { ModuleGoodsOrigins } from './module-goods-origins';
+import { ModuleIbsCbsDefaults } from './module-ibs-cbs-defaults';
 import { ModuleTaxReform } from './module-tax-reform';
 import { ModuleManagementStructure } from './module-management-structure';
 import { ModuleChartOfAccounts } from './module-chart-of-accounts';
@@ -158,6 +159,7 @@ import { ModuleFiscalIssuers } from './module-fiscal-issuers';
 import { ModuleOperationFiscal } from './module-operation-fiscal';
 import { ModuleOperationFiscalList } from './module-operation-fiscal-list';
 import { ModuleOperationFiscalDetail } from './module-operation-fiscal-detail';
+import { ModuleOperationRecord } from './module-operation-record';
 import { ModuleNoteMessages } from './module-note-messages';
 import { ModuleTaxExceptions } from './module-tax-exceptions';
 import { ModuleNfeEmission } from './module-nfe-emission';
@@ -410,6 +412,7 @@ export interface LanguageDate {
   fiscalKit: ModuleFiscalKit;
   /** Origem da mercadoria (ajustes fiscais 18-21/12/2026; porte do front oficial). */
   goodsOrigins: ModuleGoodsOrigins;
+  ibsCbsDefaults: ModuleIbsCbsDefaults;
   /** Tabelas da reforma (OBFI5050 a OBFI5130; porte do front oficial, ajustes fiscais 18-21/12/2026). */
   taxReform: ModuleTaxReform;
   /** Estrutura gerencial: Categorias Financeiras e Centros de Custo; onda F2 da fila fiscal (02/12/2026). */
@@ -426,6 +429,8 @@ export interface LanguageDate {
   operationFiscal: ModuleOperationFiscal;
   operationFiscalList: ModuleOperationFiscalList;
   operationFiscalDetail: ModuleOperationFiscalDetail;
+  /** Ficha da Operação igual à do front oficial (29/12/2026). */
+  operationRecord: ModuleOperationRecord;
   /** Mensagens da nota (T-08, ESP-09); onda F5 da fila fiscal (03/12/2026). */
   noteMessages: ModuleNoteMessages;
   /** Regras Fiscais como camada de exceção (T-07 alternativa A, ESP-10); onda F5 da fila fiscal (03/12/2026). */

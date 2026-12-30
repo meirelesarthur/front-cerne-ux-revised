@@ -6,7 +6,7 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
   pageSubtitle: 'What each document represents, in sales and purchases.',
   actions: {
     useTemplates: 'Use templates',
-    newOperation: 'New operation',
+    newOperation: 'New Operation',
     retry: 'Try again',
   },
   quick: {
@@ -17,8 +17,8 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
   },
   filter: {
     title: 'Filter Operations',
-    direction: 'Direction',
-    directionAll: 'All directions',
+    direction: 'Inbound/Outbound',
+    directionAll: 'Inbound and outbound',
     group: 'Group',
     groupAll: 'All groups',
     status: 'Status',
@@ -26,7 +26,7 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
   },
   table: {
     operation: 'Operation',
-    direction: 'Direction',
+    direction: 'Inbound/Outbound',
     cfop: 'CFOP',
     usage: 'Use in 90 days',
     usageHint: 'Invoices issued or posted with this Operation in the last 90 days.',
@@ -86,14 +86,5 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
     createdNone: 'No new Operation: the Cerne default ones already existed.',
     selectAll: 'Select all',
     clearAll: 'Clear all',
-  },
-  create: {
-    templateHint: 'The template sets the type, direction, CFOP and starting taxation. You adjust them in the Operation afterwards.',
-    similarReason: 'There is already an active Operation with the same type, direction and CFOP: {names}.',
-    similarReasonMany: 'There are already {count} active Operations with the same type, direction and CFOP: {names}.',
-    similarNextStep: 'Reuse the existing one instead of creating another.',
-    similarNextStepMany: 'Reuse one of them instead of creating another.',
-    openSimilar: 'Open {name}',
-    createdToast: 'Operation created.',
   },
 };

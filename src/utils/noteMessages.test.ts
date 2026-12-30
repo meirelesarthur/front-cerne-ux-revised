@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { emptyMessageLink, type NoteMessageLink } from './noteMessageLinks';
 import {
   assembleItemMessages,
   citesLegalBasis,
@@ -10,9 +11,12 @@ import {
   messageTokens,
   NOTE_MESSAGE_ITEM_LIMIT,
   type NoteMessageContext,
+  noteMessageMiss,
   type NoteMessageRule,
   resolveMessageText,
 } from './noteMessages';
+
+const link = (over: Partial<NoteMessageLink> = {}): NoteMessageLink => emptyMessageLink({ operation_uuid: 'venda', ...over });
 
 const message = (over: Partial<NoteMessageRule>): NoteMessageRule => ({
   uuid: 'm',
@@ -20,12 +24,9 @@ const message = (over: Partial<NoteMessageRule>): NoteMessageRule => ({
   is_enabled: true,
   text: 'Texto',
   scheduled: null,
-  issuer_uf: null,
-  destination: 'ambos',
-  product_uuid: null,
-  operation_uuids: ['venda'],
-  scope_kind: 'cliente',
-  scope_uuid: null,
+  xml_target: 'taxpayer',
+  product_uuids: [],
+  links: [link()],
   ...over,
 });
 
@@ -45,29 +46,50 @@ describe('noteMessages', () => {
   });
 
   it('vale só para a Operação e a UF de emissão escolhidas (aceite 1)', () => {
-    const m = message({ issuer_uf: 'TO' });
+    const m = message({ links: [link({ ufs: ['TO'] })] });
     expect(messageAppliesToNote(m, ctx)).toBe(true);
     expect(messageAppliesToNote(m, { ...ctx, issuer_uf: 'GO' })).toBe(false);
     expect(messageAppliesToNote(m, { ...ctx, operation_uuid: 'outra' })).toBe(false);
     expect(messageAppliesToNote({ ...m, is_enabled: false }, ctx)).toBe(false);
   });
 
-  it('dentro, fora ou ambos; exterior conta como fora', () => {
-    expect(messageAppliesToNote(message({ destination: 'fora' }), ctx)).toBe(false);
-    expect(messageAppliesToNote(message({ destination: 'fora' }), { ...ctx, scope: 'exterior' })).toBe(true);
-    expect(messageAppliesToNote(message({ destination: 'dentro' }), { ...ctx, scope: 'fora' })).toBe(false);
+  // 29/12/2026 (front oficial): destino e fazenda são da linha da Operação; o escopo por emissor saiu.
+  it('tipo Estadual, Interestadual ou Ambos; exterior conta como interestadual', () => {
+    const interstate = message({ links: [link({ scope: 'interstate' })] });
+    expect(messageAppliesToNote(interstate, ctx)).toBe(false);
+    expect(messageAppliesToNote(interstate, { ...ctx, scope: 'exterior' })).toBe(true);
+    expect(messageAppliesToNote(message({ links: [link({ scope: 'state' })] }), { ...ctx, scope: 'fora' })).toBe(false);
   });
 
-  it('escopo de emissor e de fazenda', () => {
-    expect(messageAppliesToNote(message({ scope_kind: 'emissor', scope_uuid: 'e1' }), { ...ctx, issuer_uuid: 'e1' })).toBe(true);
-    expect(messageAppliesToNote(message({ scope_kind: 'emissor', scope_uuid: 'e1' }), { ...ctx, issuer_uuid: 'e2' })).toBe(false);
-    expect(messageAppliesToNote(message({ scope_kind: 'fazenda', scope_uuid: 'f1' }), { ...ctx, farm_uuid: 'f1' })).toBe(true);
+  it('a linha de uma fazenda só vale para ela; basta uma linha valer', () => {
+    const farm = link({ farm_uuid: 'f1' });
+    expect(messageAppliesToNote(message({ links: [farm] }), { ...ctx, farm_uuid: 'f1' })).toBe(true);
+    expect(messageAppliesToNote(message({ links: [farm] }), { ...ctx, farm_uuid: 'f2' })).toBe(false);
+    expect(messageAppliesToNote(message({ links: [farm, link()] }), { ...ctx, farm_uuid: 'f2' })).toBe(true);
+  });
+
+  it('diz o motivo da linha que chegou mais perto de valer', () => {
+    const lines = [link({ operation_uuid: 'outra' }), link({ ufs: ['TO'], scope: 'interstate' })];
+    expect(noteMessageMiss(message({ links: lines }), ctx)).toBe('destination');
+    expect(noteMessageMiss(message({ links: lines }), { ...ctx, issuer_uf: 'GO' })).toBe('uf');
+    expect(noteMessageMiss(message({ links: [] }), ctx)).toBe('operation');
+    expect(noteMessageMiss(message({ is_enabled: false }), ctx)).toBe('inactive');
+  });
+
+  it('"Mensagem ST" só sai no item com ICMS por substituição tributária', () => {
+    const m = message({ links: [link({ used_as: 'st' })] });
+    const [plain, st] = assembleItemMessages([m], ctx, [
+      { key: '1', product_uuid: null, values: {} },
+      { key: '2', product_uuid: null, values: {}, has_st: true },
+    ]);
+    expect(plain.texts).toEqual([]);
+    expect(st.texts).toEqual(['Texto']);
   });
 
   it('monta por item, só no produto da mensagem, sem repetir texto igual (aceite 2)', () => {
     const messages = [
       message({ uuid: '1', title: 'A', text: 'Produto {produto}, NCM {ncm}.' }),
-      message({ uuid: '2', title: 'B', text: 'Só soja.', product_uuid: 'soja' }),
+      message({ uuid: '2', title: 'B', text: 'Só soja.', product_uuids: ['soja', 'trigo'] }),
       message({ uuid: '3', title: 'C', text: 'Produto {produto}, NCM {ncm}.' }),
     ];
     const items = [

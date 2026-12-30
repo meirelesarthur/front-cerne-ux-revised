@@ -1,8 +1,8 @@
 // src/pages/Fiscal/prototype/operationFiscalService.ts
 // -----------------------------------------------------------------------------
-// PROTÓTIPO FISCAL (onda F5, 03/12/2026; não portar enquanto a API não existir) — a Operação completa (T-05, T-06,
-// ESP-08, ESP-13): lista por intenção (uso em 90 dias, situação, completude, parecidas), detalhe com CFOP do
-// cenário, efeitos, tributação por regime e regras por UF, mensagens, onde é usada; gravar com motivo e vigência;
+// PROTÓTIPO FISCAL (onda F5, 03/12/2026; ficha igual à do front oficial em 29/12/2026; não portar enquanto a API não
+// existir) — a Operação: lista por intenção (uso em 90 dias, situação, completude, parecidas), ficha de oito abas
+// (`operationRecordRules.ts`), criar e gravar com motivo;
 // comparar com o modelo e restaurar o padrão; desativar cópias; pacote padrão ("Usar modelos"); prévia de um item
 // (CFOP pelo destino e tributação com a origem de cada valor). Só existe no simulador
 // (`mocks/dev-api/handlers/operationFiscalDemo.ts`), com `FISCAL_PROTOTYPE`. A lista de Operações continua sendo a
@@ -19,12 +19,13 @@ import type {
   TemplateReadiness,
   UnsupportedReason,
 } from '@/pages/CadastrosBase/OperacoesFiscais/operationFiscalRules';
+import type { OperationRecordFields } from '@/pages/CadastrosBase/OperacoesFiscais/operationRecordRules';
 import type { OperationDirection } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import type { OperationTypeLinkView, OperationTypeOption } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 import type { ChangeLogEntry } from '@/utils/changeLogRules';
 import type { CfopScenario } from '@/utils/cfopScenario';
 import type { FiscalScope, TaxRegime } from '@/utils/fiscalCodeRules';
-import type { ResolvedTaxField, TaxField, TaxValues } from '@/utils/taxPrecedence';
+import type { ResolvedTaxField } from '@/utils/taxPrecedence';
 
 import type { Response } from '@/@types/response-api';
 
@@ -82,40 +83,22 @@ export interface OperationIntentFilter {
   unused?: boolean;
 }
 
-/** Regra da Operação para uma UF de emissão, com a origem de cada valor (C-01). */
-export interface OperationUfRuleView {
-  uf: string;
-  regime: TaxRegime;
-  /** Emissores da UF (nome), para a aba "Regras por UF". */
-  issuers: string[];
-  /** `null` = a UF ainda não tem regra (vale o produto). */
-  values: TaxValues | null;
-  origins: Partial<Record<TaxField, 'package' | 'changed'>>;
-  /** Quem alterou cada valor e quando (dica da etiqueta "Alterado por você"). */
-  changed_by: Partial<Record<TaxField, { name: string; at: string }>>;
-  complete: boolean;
+/** Documentos dos últimos 90 dias por tipo (aba "Onde é usada"; 29/12/2026, igual ao front oficial). */
+export interface OperationUsageByKind {
+  nfe: number;
+  cte: number;
+  transfer_nfe: number;
+  return: number;
+  total: number;
 }
 
-export interface OperationMessageRef {
+/** Detalhe da Operação (29/12/2026: a ficha do front oficial, com as oito abas). */
+export interface OperationFiscalDetail extends OperationRecordFields {
   uuid: string;
-  title: string;
-  excerpt: string;
-  is_enabled: boolean;
-  uf: string | null;
-  product: string | null;
-}
-
-export interface OperationExceptionRef {
-  uuid: string;
+  /** Id que a pessoa vê (gerado ao salvar). */
+  code: string;
+  /** "Descrição" na tela. */
   name: string;
-  status: 'active' | 'scheduled' | 'ended' | 'inactive';
-}
-
-/** Detalhe da Operação completa (T-06, seções na ordem). */
-export interface OperationFiscalDetail {
-  uuid: string;
-  name: string;
-  description: string | null;
   is_enabled: boolean;
   template: (Ref & { usage: string; example: string; validated_by: OperationValidation | null }) | null;
   origin_kind: OperationOriginKind;
@@ -124,18 +107,15 @@ export interface OperationFiscalDetail {
   type_links: OperationTypeLinkView[];
   intent_group: IntentGroup;
   direction: OperationDirection | null;
-  /** "Gera financeiro" DA OPERAÇÃO (decisão 2-B, 19/12/2026: o Tipo não tem mais). */
+  /** Gera contas a pagar ou a receber (`financial_tax`); fica para quem só quer saber se há financeiro. */
   generates_financial: boolean;
   finality: string | null;
+  /** O CFOP do cenário (derivado de `cfops` e da linha de Exportação), para a prévia e a comparação. */
   cfop: CfopScenario;
   financial_category: FinancialCategoryOption | null;
   requires_purchase_order: boolean;
-  /** Padrão por regime, vindo do modelo (ponto de partida das regras por UF). */
-  regime_defaults: Partial<Record<TaxRegime, TaxValues | null>>;
-  uf_rules: OperationUfRuleView[];
-  messages: OperationMessageRef[];
-  exceptions: OperationExceptionRef[];
   usage_90d: number;
+  usage_by_kind: OperationUsageByKind;
   draft_invoices: number;
   missing: OperationMissing[];
   similar: Ref[];
@@ -148,26 +128,20 @@ export interface OperationFiscalDetail {
 }
 
 /** O que a tela edita (o simulador confere e recusa com a mesma frase). */
-export interface OperationFiscalEditable {
+export interface OperationFiscalEditable extends OperationRecordFields {
   name: string;
-  description: string | null;
   is_enabled: boolean;
   /** 19/12/2026 (decisão 22): Entrada/Saída da Operação, obrigatória e editável. */
   direction?: OperationDirection;
   /** 19/12/2026: o Tipo se troca na ficha, sem filtro por direção. */
   operation_type_uuid?: string;
   finality: string | null;
-  cfop: CfopScenario;
   financial_category_uuid: string | null;
   requires_purchase_order: boolean;
-  /** Uma entrada por UF com regra (UF sem entrada = sem regra, vale o produto). */
-  uf_rules: { uf: string; values: TaxValues }[];
-  message_uuids: string[];
 }
 
 export interface OperationImpact {
   drafts: number;
-  exceptions: number;
   messages: number;
   /** Notas em digitação, para o link do painel de impacto. */
   draft_link: string | null;
@@ -176,11 +150,11 @@ export interface OperationImpact {
 /** Uma linha da comparação com o modelo (valores já legíveis). */
 export interface OperationCompareRow {
   /**
-   * 'finality', 'cfop_inside', 'cfop_outside', 'cfop_export' (só com a exportação ligada) ou o campo de imposto
-   * (`TaxField`), este com `uf` preenchida. Os rótulos vêm de `operationFiscal.historyFields` e `taxFields`.
+   * 'finality', 'cfop_<campo>' (os quatro CFOPs), 'tax_default.<regime>.<campo>' (padrão do regime) ou o campo de
+   * imposto (`TaxField`), este com `uf` preenchida. Rótulos em `operationFiscal.historyFields` e `taxFields`.
    */
   field: string;
-  /** UF da regra (só nos campos de tributação). */
+  /** UF da regra (só nas regras por UF). */
   uf: string | null;
   current: string | null;
   template: string | null;
@@ -238,6 +212,8 @@ export interface OperationFiscalOptions {
   products: Ref[];
   ufs: string[];
   messages: (Ref & { is_enabled: boolean })[];
+  /** Fazendas da coluna "Fazenda" da aba Mensagens. */
+  farms: Ref[];
 }
 
 // ---- chamadas --------------------------------------------------------------------------------------------------
@@ -261,6 +237,16 @@ export async function getOperationFiscal(uuid: string): Promise<OperationFiscalD
 
 export async function getOperationFiscalOptions(): Promise<OperationFiscalOptions> {
   const { data } = await api.V2.get<Response<OperationFiscalOptions>>(`${BASE}/fiscal-options`);
+  return data.data;
+}
+
+/** "Nova Operação": cria pela ficha inteira (29/12/2026), com motivo. */
+export async function createOperationFiscal(payload: {
+  operation: OperationFiscalEditable;
+  reason: string | null;
+  effective_from: string;
+}): Promise<OperationFiscalDetail> {
+  const { data } = await api.V2.post<Response<OperationFiscalDetail>>(BASE, payload);
   return data.data;
 }
 

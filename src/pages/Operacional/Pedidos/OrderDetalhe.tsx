@@ -28,7 +28,10 @@
 //
 // `installment_details` é exibido tal como persistido (cronograma editável
 // NÃO roda aqui — dado congelado do backend, mirror `BudgetDetalhe.tsx`).
-// -----------------------------------------------------------------------------
+//
+// Fiscal do pedido (front oficial UT-001229, 29/12/2026): Operação do cabeçalho, selo do grupo ("Produtos" ou
+// "Serviços"), seção recolhível "Detalhar impostos" e "Tributos (informativo)" nos totais (o total não muda).
+//-----------------------------------------------------------------------------
 
 import { ElementType, useEffect, useState } from 'react';
 
@@ -48,8 +51,14 @@ import { useQuery } from '@tanstack/react-query';
 import { FiAlertTriangle, FiArrowLeft, FiEdit, FiFileText, FiShoppingCart } from 'react-icons/fi';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { budgetOperationLabel } from '@/pages/Operacional/Budget/budget-operation';
+
 import { Button } from '@/components/Button';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import {
+  savedItemsTaxesRows,
+  SalesItemsTaxesSection,
+} from '@/components/Sales/SalesItemsTaxesSection';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -190,7 +199,11 @@ export default function OrderDetalhe() {
 
   const items = order?.items ?? [];
   const details = order?.installment_details ?? null;
-  const showInstallmentDetails = order && order.installments > 1 && !!details;
+  const showInstallmentDetails =
+    !!order && !!details && (order.installments > 1 || details.has_input);
+  // `taxes_calculated_at` nulo = nunca calculados: mostra "Não calculado", não R$ 0,00.
+  const taxesNotCalculated = order?.taxes_calculated_at === null;
+  const showTaxesTotal = typeof order?.taxes_total === 'number' || taxesNotCalculated;
 
   return (
     <FormContainer
@@ -249,6 +262,11 @@ export default function OrderDetalhe() {
                 {detailText.originBudgetLabel}
               </Badge>
             )}
+            {order?.items_group?.label && (
+              <Badge colorPalette="gray" variant="subtle" data-testid="order-detail-items-group">
+                {order.items_group.label}
+              </Badge>
+            )}
           </Flex>
         </Skeleton>
 
@@ -281,6 +299,10 @@ export default function OrderDetalhe() {
                 value={order?.client.info ?? noData}
               />
               <InfoField label={text.list.table.columns.user} value={order?.user.name ?? noData} />
+              <InfoField
+                label={text.fiscal.operation}
+                value={order?.operation ? budgetOperationLabel(order.operation) : noData}
+              />
               <InfoField label={text.form.fields.header.note} value={order?.note ?? noData} />
             </SimpleGrid>
           </Box>
@@ -320,7 +342,7 @@ export default function OrderDetalhe() {
                       <Table.Row key={row.uuid}>
                         <Table.Cell>{row.product?.description ?? noData}</Table.Cell>
                         <Table.Cell>{row.product?.measurement ?? noData}</Table.Cell>
-                        <Table.Cell>{row.quantity.toFixed(4)}</Table.Cell>
+                        <Table.Cell>{Number(row.quantity ?? 0).toFixed(4)}</Table.Cell>
                         <Table.Cell>{formatCurrencyBRL(row.price)}</Table.Cell>
                         <Table.Cell>{formatCurrencyBRL(row.discount ?? 0)}</Table.Cell>
                         <Table.Cell>{formatCurrencyBRL(row.total)}</Table.Cell>
@@ -330,9 +352,18 @@ export default function OrderDetalhe() {
                 </Table.Root>
               </Box>
             )}
+
+            {/* Operação e tributos por item, recolhidos (a mesma seção do orçamento). */}
+            {items.length > 0 && (
+              <SalesItemsTaxesSection
+                rows={savedItemsTaxesRows(items, 'order-detail-item')}
+                storageKey="order.items.taxes"
+                testId="order-detail-taxes-section"
+              />
+            )}
           </Box>
 
-          {/* ---- Seção 3 — Pagamento/Parcelas (F-090..F-099,
+          {/* ---- Seção 3— Pagamento/Parcelas (F-090..F-099,
               `installment_details` exibido tal como persistido — sem
               recalcular, mirror `BudgetDetalhe.tsx`). ---- */}
           <Box>
@@ -428,10 +459,14 @@ export default function OrderDetalhe() {
                             // eslint-disable-next-line react/no-array-index-key
                             <Table.Row key={`${order?.uuid}-${index}`}>
                               <Table.Cell>
-                                {formatDate(installment.date_installment, 'dd/MM/yyyy')}
+                                {installment.date_installment
+                                  ? formatDate(installment.date_installment, 'dd/MM/yyyy')
+                                  : noData}
                               </Table.Cell>
                               <Table.Cell>
-                                {formatCurrencyBRL(installment.value_installment)}
+                                {typeof installment.value_installment === 'number'
+                                  ? formatCurrencyBRL(installment.value_installment)
+                                  : noData}
                               </Table.Cell>
                             </Table.Row>
                           ))}
@@ -476,7 +511,24 @@ export default function OrderDetalhe() {
                 label={text.form.fields.footer.total}
                 value={order ? formatCurrencyBRL(order.total) : noData}
               />
+              {showTaxesTotal && (
+                <Box data-testid="order-detail-taxes-total">
+                  <InfoField
+                    label={text.fiscal.taxesInformative}
+                    value={
+                      taxesNotCalculated
+                        ? text.fiscal.taxesNotCalculated
+                        : formatCurrencyBRL(order?.taxes_total ?? 0)
+                    }
+                  />
+                </Box>
+              )}
             </SimpleGrid>
+            {showTaxesTotal && !taxesNotCalculated && (
+              <Text fontSize="xs" color="fg.muted" mt={2}>
+                {text.fiscal.taxesInformativeHint}
+              </Text>
+            )}
           </Box>
 
           {/* ---- Seção 5 — Auditoria (created_at/updated_at). ---- */}

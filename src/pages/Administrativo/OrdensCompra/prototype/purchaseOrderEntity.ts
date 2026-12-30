@@ -15,6 +15,12 @@
 // de preço, a Ordem vai para a alçada (`approval.reason = 'invoice'`); a
 // "Conferência física" (`registerPurchaseOrderConference`) registra a chegada sem
 // mexer no saldo (só conclui serviço sem nota). ~~`registerPurchaseOrderReceipt`~~.
+// Novidades do front oficial (29/12/2026): total a pagar com IBS e CBS estimados e
+// recálculo; forma de pagamento por parcela e "Editar parcelas"; "Editar entrega"
+// com a previsão original; saldo cancelado por linha; tipo da linha (produto,
+// serviço, frete), saldo por documento e "Vincular CT-e"; safra; responsável;
+// lista com filtro lateral e página. ~~Trocar a Operação da linha na Ordem
+// (`setPurchaseOrderLineOperation`)~~ saiu: na Ordem a linha só mostra a Operação.
 // Tipos, chamadas e regras puras (testadas).
 // -----------------------------------------------------------------------------
 
@@ -40,7 +46,9 @@ import type {
 import { PURCHASE_ORDERS_PATH } from '../purchaseOrderViews';
 
 import type { ApportionmentRow, CostLineView, LineCostMode } from './costApportionment';
-import { lineBalance } from './purchaseOrderLines';
+import type { OrderLineGroup } from './orderGroups';
+import type { PurchaseHarvest } from './purchaseHarvest';
+import { cancelledQuantity, lineBalance } from './purchaseOrderLines';
 import type { ReceivingLine } from './purchaseOrderReceiving';
 import type { PurchaseStage, StageEntry } from './purchaseStage';
 
@@ -89,6 +97,8 @@ export interface PurchaseOrderSummary {
   items_count: number;
   /** Total FINANCEIRO: só as linhas cuja Operação gera financeiro (Onda 5; a bonificação fica fora). */
   total: number;
+  /** 29/12/2026 (front oficial): total a pagar, com despesas, IBS/CBS e sem o saldo cancelado (coluna "Total"). */
+  order_total?: number;
   /** Linhas que ainda têm saldo (coluna "Saldo" da lista; relatório de Ordens com saldo é backend). */
   pending_lines?: number;
 }
@@ -103,6 +113,10 @@ export interface PurchaseOrderEntityItem {
   total: number;
   received_quantity: number;
   cancelled: boolean;
+  /** 29/12/2026: quanto do saldo foi cancelado (coluna "Cancelado"). */
+  cancelled_quantity?: number;
+  /** 29/12/2026: tipo da linha pelo Tipo da operação dela (produto · NF-e, serviço · NFS-e, frete · CT-e). */
+  group?: OrderLineGroup;
   request_item_uuid: string | null;
   /**
    * Onda 5 (reunião de 01/12/2026): a Operação da LINHA (padrão = a da Ordem). O mesmo produto pode
@@ -139,15 +153,84 @@ export interface PurchaseOrderApprovalRound extends ApprovalRoundView {
   approved: number;
 }
 
+/** Imposto estimado de uma linha (do motor; no simulador, o cálculo de demonstração). */
+export interface OrderTaxLine {
+  item_uuid: string;
+  name: string;
+  /** Bonificação: o imposto é só informativo. */
+  bonus: boolean;
+  status: 'calculated' | 'no_product' | 'no_estimate';
+  ibs: number | null;
+  cbs: number | null;
+  /** IBS + CBS da quantidade pedida; `null` = sem estimativa (nunca zero). */
+  total: number | null;
+  /** Pendências do cálculo, em frase. */
+  pendencies: string[];
+}
+
+export interface OrderTaxes {
+  /** Quando foi calculado. */
+  at: string;
+  lines: OrderTaxLine[];
+}
+
+/** Entrega da Ordem: sem tipo de frete combinado, `null`; a primeira previsão fica guardada. */
+export type PurchaseOrderEntityDelivery = Omit<PurchaseOrderDelivery, 'freight_type'> & { freight_type: 'CIF' | 'FOB' | null };
+
+/** CT-e que baixou as linhas de frete da Ordem, por valor. */
+export interface PurchaseOrderCte {
+  uuid: string;
+  number: string;
+  series: string;
+  carrier: string;
+  issued_at: string;
+  value: number;
+  /** Quanto baixou do frete (nunca passa do saldo). */
+  linked_value: number;
+  linked_at: string;
+}
+
+/** CT-e recebido que ainda não baixou nenhuma ordem. */
+export interface OrderCteOption {
+  uuid: string;
+  key: string;
+  number: string;
+  series: string;
+  carrier: string;
+  carrier_document: string;
+  issued_at: string;
+  value: number;
+}
+
+/** Título a pagar da Ordem com o que já foi pago de cada parcela. */
+export type PurchaseOrderPayable = PayableRef & {
+  label: string;
+  installments?: { seq: number; due_date: string; value: number; balance: number }[];
+};
+
 /** Entrega, pagamento, NFs e recebimento são da ORDEM (fornecedor único), 26/11. */
 export interface PurchaseOrderEntity extends PurchaseOrderSummary {
+  /** 29/12/2026 (front oficial): safra da compra (opcional). */
+  harvest?: { uuid: string; description: string } | null;
+  /** 29/12/2026: quem cuida da compra; `null` = ninguém assumiu ("Assumir compra"). */
+  responsible?: { uuid: string; name: string } | null;
+  /** 29/12/2026: a primeira previsão de entrega, quando a atual foi trocada. */
+  original_forecast?: string | null;
+  /** 29/12/2026: impostos estimados; `null` = ainda não calculados. */
+  taxes?: OrderTaxes | null;
+  /** 29/12/2026: valor do saldo cancelado (sai do total a pagar) e IBS/CBS que somam nele. */
+  canceled_total?: number;
+  payable_taxes?: number;
+  bonus_total?: number;
+  /** 29/12/2026: CT-e vinculados às linhas de frete. */
+  ctes?: PurchaseOrderCte[];
   /**
    * 08/12/2026: as Ordens que o mesmo pedido gerou (o pai e os filhos por fornecedor), para o aviso "Esta
    * solicitação gerou N ordens" com o link de cada uma; `null` quando é uma só.
    */
   sibling_orders?: { born: PurchaseStage; orders: { uuid: string; code: string; provider: string }[] } | null;
   provider_contact: { email: string; phone: string };
-  delivery: PurchaseOrderDelivery | null;
+  delivery: PurchaseOrderEntityDelivery | null;
   payment: PurchaseOrderPayment | null;
   invoices: PurchaseOrderInvoice[];
   items: PurchaseOrderEntityItem[];
@@ -170,7 +253,7 @@ export interface PurchaseOrderEntity extends PurchaseOrderSummary {
    * Onda F7b da fila fiscal (03/12/2026): os títulos a pagar da Ordem — os das notas vinculadas e o do "Gerar
    * financeiro" (ordem sem nota). Um título só por documento.
    */
-  payables?: (PayableRef & { label: string })[];
+  payables?: PurchaseOrderPayable[];
 }
 
 /** Nota com divergência de preço esperando a alçada. */
@@ -189,7 +272,14 @@ export interface PurchaseOrderConference {
   checked_at: string;
   checked_by: { uuid: string; name: string };
   note: string | null;
-  items: { item_uuid: string; name: string; quantity: number; concluded: boolean }[];
+  items: {
+    item_uuid: string;
+    name: string;
+    quantity: number;
+    concluded: boolean;
+    /** 29/12/2026: o saldo da linha antes desta conferência (a diferença aparece na lista). */
+    balance_before?: number | null;
+  }[];
 }
 
 /**
@@ -238,8 +328,10 @@ export async function fetchPurchaseOrder(uuid: string): Promise<PurchaseOrderEnt
 export interface StandaloneOrderOptions {
   providers: { uuid: string; name: string }[];
   farms: { uuid: string; description: string }[];
-  /** Leva 2 (02/12/2026): pessoas para o "Conferido por" da conferência física. */
+  /** Pessoas (usadas pelas telas da Cotação). ~~"Conferido por" da conferência física~~: 29/12/2026, é do sistema. */
   people?: { uuid: string; name: string }[];
+  /** 29/12/2026: safras cadastradas; o campo mostra só as ativas na data da compra. */
+  harvests?: PurchaseHarvest[];
 }
 
 export async function fetchStandaloneOrderOptions(): Promise<StandaloneOrderOptions> {
@@ -255,9 +347,41 @@ export async function createStandaloneOrder(payload: StandaloneOrderPayload): Pr
 
 export const PURCHASE_ORDER_NEW_PATH = `${PURCHASE_ORDER_ENTITY_PATH}/nova`;
 
-export function setPurchaseOrderForecast(uuid: string, date: string) {
-  return api.V2.post(`/prototype/purchase-orders/${uuid}/forecast`, { date });
+/** As ações da Ordem devolvem o detalhe atualizado. */
+async function orderAction(uuid: string, action: string, payload: object = {}): Promise<PurchaseOrderEntity> {
+  const { data } = await api.V2.post<{ data: PurchaseOrderEntity }>(`/prototype/purchase-orders/${uuid}/${action}`, payload);
+  return data.data;
 }
+
+/** "Editar entrega" (29/12/2026): a previsão, o destino e o combinado. ~~"Alterar previsão", só a data~~. */
+export interface OrderDeliveryPayload {
+  delivery_forecast: string | null;
+  place: string;
+  carrier: string | null;
+  needs_unloading: boolean;
+  note: string | null;
+}
+
+export const updatePurchaseOrderDelivery = (uuid: string, payload: OrderDeliveryPayload) => orderAction(uuid, 'delivery', payload);
+
+/** "Editar parcelas" (29/12/2026): vencimento, forma e valor; a soma tem de fechar com o total a pagar. */
+export const updatePurchaseOrderInstallments = (
+  uuid: string,
+  installments: { due_date: string | null; value: number | null; payment_method: number | null }[]
+) => orderAction(uuid, 'installments', { installments });
+
+/** "Calcular estimativa" / "Recalcular" (29/12/2026): refaz o IBS e a CBS e ajusta as parcelas na mesma proporção. */
+export const recalculatePurchaseOrderTaxes = (uuid: string) => orderAction(uuid, 'tax-estimates');
+
+/** CT-e recebidos que ainda não baixaram ordem nenhuma. */
+export async function fetchOrderCtes(uuid: string, search: string): Promise<OrderCteOption[]> {
+  const { data } = await api.V2.get<{ data: OrderCteOption[] }>(`/prototype/purchase-orders/${uuid}/ctes`, { search });
+  return data.data ?? [];
+}
+
+/** "Vincular CT-e" (29/12/2026): o valor baixa as linhas de frete; acima do saldo, exige `accept`. */
+export const linkPurchaseOrderCte = (uuid: string, cteUuid: string, accept: boolean) =>
+  orderAction(uuid, 'link-cte', { cte_uuid: cteUuid, accept });
 
 // ~~`registerPurchaseOrderReceipt` ("Registrar recebimento", que baixava o saldo)~~ — decisão do dono de
 // 02/12/2026: o saldo só baixa pela nota vinculada; a chegada física virou a conferência.
@@ -273,10 +397,11 @@ export async function linkPurchaseOrderInvoice(uuid: string, payload: LinkInvoic
   return data.data;
 }
 
-/** "Conferência física" (02/12/2026): registra a chegada; só o serviço marcado "concluir" baixa o saldo. */
+/**
+ * "Conferência física" (02/12/2026): registra a chegada; só o serviço marcado "Dar baixa sem nota" baixa o saldo.
+ * 29/12/2026: quem conferiu e a hora são do sistema (não vão no envio).
+ */
 export interface ConferencePayload {
-  checked_by_uuid: string;
-  checked_at: string;
   note: string | null;
   items: { item_uuid: string; quantity: number; concludes: boolean }[];
 }
@@ -295,6 +420,7 @@ export function purchaseOrderReceivingLines(order: Pick<PurchaseOrderEntity, 'it
     quantity: item.quantity,
     received_quantity: item.received_quantity,
     cancelled: item.cancelled,
+    cancelled_quantity: item.cancelled_quantity,
     unit_price: item.unit_price,
     generates_financial: item.generates_financial,
   }));
@@ -313,20 +439,38 @@ export function purchaseOrderCostLines(order: Pick<PurchaseOrderEntity, 'items' 
   }));
 }
 
-/**
- * Onda F7b da fila fiscal (03/12/2026): Operação da linha na Ordem gerada pela Cotação (como na avulsa).
- * `operationUuid = null` volta à Operação da Ordem. Regra em `lineOperation.ts`.
- */
-export async function setPurchaseOrderLineOperation(uuid: string, itemUuid: string, operationUuid: string | null): Promise<PurchaseOrderEntity> {
-  const { data } = await api.V2.post<{ data: PurchaseOrderEntity }>(`/prototype/purchase-orders/${uuid}/line-operation`, {
-    item_uuid: itemUuid,
-    operation_uuid: operationUuid,
-  });
-  return data.data;
+/** "Cancelar saldo" (29/12/2026): a quantidade de cada linha e a justificativa. ~~O saldo inteiro da Ordem~~. */
+export const cancelPurchaseOrderBalance = (
+  uuid: string,
+  payload: { lines: { item_uuid: string; quantity: number }[]; justification: string }
+) => orderAction(uuid, 'cancel-balance', payload);
+
+/** Quantidade cancelada do item (coluna "Cancelado"). */
+export const purchaseOrderItemCancelled = (item: PurchaseOrderEntityItem): number => cancelledQuantity(item);
+
+/** Uma das ordens que a avulsa gera (29/12/2026: produto + serviço viram duas). */
+export interface StandaloneOrderPart {
+  group: 'product' | 'service';
+  /** Posições dos itens no envio. */
+  item_indexes: number[];
+  payable: number;
 }
 
-export function cancelPurchaseOrderBalance(uuid: string, justify: string) {
-  return api.V2.post(`/prototype/purchase-orders/${uuid}/cancel-balance`, { justify });
+/** Prévia da avulsa (29/12/2026): IBS e CBS estimados, o total a pagar e as ordens que ela gera. */
+export interface StandaloneOrderPreview {
+  taxes: OrderTaxes;
+  payable_taxes: number;
+  order_total: number;
+  orders: StandaloneOrderPart[];
+}
+
+export async function fetchStandaloneOrderPreview(payload: {
+  operation_uuid: string;
+  items: StandaloneOrderPayload['items'];
+  expenses: StandaloneOrderPayload['payment']['expenses'];
+}): Promise<StandaloneOrderPreview> {
+  const { data } = await api.V2.post<{ data: StandaloneOrderPreview }>('/prototype/purchase-orders/standalone-preview', payload);
+  return data.data;
 }
 
 /** Prévia do caminho da avulsa (direto ou alçada) pelo total financeiro, a fazenda e a operação. */
@@ -387,13 +531,58 @@ export function purchaseOrderOriginOf(
   return order.quotation ? 'cotacao' : 'avulsa';
 }
 
+/** Filtro lateral da lista (29/12/2026, front oficial). A busca e a origem ficam na barra. */
+export interface PurchaseOrderListFilter {
+  provider_uuid?: string | null;
+  /** O nome da situação ("Parcialmente recebida" é uma situação própria na lista). */
+  status_label?: string | null;
+  farm_uuid?: string | null;
+  operation_uuid?: string | null;
+  date_from?: string | null;
+  date_to?: string | null;
+}
+
+/** Quantos filtros estão aplicados: o período conta como um. */
+export function countPurchaseOrderFilters(filter: PurchaseOrderListFilter): number {
+  const { date_from, date_to, ...fields } = filter;
+  return Object.values(fields).filter(Boolean).length + (date_from || date_to ? 1 : 0);
+}
+
+export function matchesPurchaseOrderFilter(order: PurchaseOrderSummary, filter: PurchaseOrderListFilter): boolean {
+  const date = order.date.slice(0, 10);
+  return (
+    (!filter.provider_uuid || order.provider.uuid === filter.provider_uuid) &&
+    (!filter.status_label || order.status_label === filter.status_label) &&
+    (!filter.farm_uuid || order.farm.uuid === filter.farm_uuid) &&
+    (!filter.operation_uuid || order.operation?.uuid === filter.operation_uuid) &&
+    (!filter.date_from || date >= filter.date_from) &&
+    (!filter.date_to || date <= filter.date_to)
+  );
+}
+
+/** Ordens por página da lista. */
+export const PURCHASE_ORDER_PAGE_SIZE = 10;
+
+/** A página pedida (a partir de 1), presa ao que existe, e o total de páginas. */
+export function paginateOrders<T>(rows: T[], page: number, size = PURCHASE_ORDER_PAGE_SIZE): { rows: T[]; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const current = Math.min(Math.max(1, page), pages);
+  return { rows: rows.slice((current - 1) * size, current * size), page: current, pages };
+}
+
 export function filterPurchaseOrders(
   orders: PurchaseOrderSummary[],
-  { view, origin, search }: { view: PurchaseOrderEntityView; origin: PurchaseOrderOrigin; search: string }
+  {
+    view,
+    origin,
+    search,
+    filter = {},
+  }: { view: PurchaseOrderEntityView; origin: PurchaseOrderOrigin; search: string; filter?: PurchaseOrderListFilter }
 ): PurchaseOrderSummary[] {
   const term = search.trim().toLocaleLowerCase('pt-BR');
   return orders.filter((order) => {
     if (view !== 'todas' && !VIEW_STATUS[view].includes(order.status)) return false;
+    if (!matchesPurchaseOrderFilter(order, filter)) return false;
     // "Da cotação" inclui os filhos por fornecedor (saíram da mesma Cotação).
     const kind = purchaseOrderOriginOf(order);
     if (origin === 'cotacao' && kind === 'avulsa') return false;

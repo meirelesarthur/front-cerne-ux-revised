@@ -87,13 +87,15 @@ import type {
   CteData,
   CteEquipmentOptionItem,
   CteForm,
+  CteIbsCbsOrigin,
 } from '@/@types/v2/Fiscal/cte';
 import type { NatureOperationData } from '@/@types/v2/NatureOperations';
 import type { OperationOption, OperationOptionsFilterForm } from '@/@types/v2/Operations/operation-options';
 
 import { ChavesNfeFieldArray } from './ChavesNfeFieldArray';
-import { ComponentesFieldArray } from './ComponentesFieldArray';
-import { MedidasFieldArray } from './MedidasFieldArray';
+import { ComponentesFieldArray, emptyCteComponente } from './ComponentesFieldArray';
+import { CteIbsCbsNotice } from './CteIbsCbsNotice';
+import { emptyCteMedida, MedidasFieldArray } from './MedidasFieldArray';
 
 const CTE_LIST_ROUTE = '/fiscal/ctes';
 
@@ -264,11 +266,17 @@ export default function CreateOrUpdateCte() {
       globalizado: isEditing ? null : cteGlobalizadoOptions.getOption('0', languageGB),
       cst: isEditing ? null : cteCstOptions.getOption('00'),
       retira: isEditing ? null : cteRetiraOptions.getOption('1', languageGB),
+      // Medidas e componentes são obrigatórios: o CT-e novo já nasce com uma linha de cada (como no oficial).
+      medidas: isEditing ? [] : [emptyCteMedida()],
+      componentes: isEditing ? [] : [emptyCteComponente()],
     },
   });
 
-  // Campos RTC já editados pelo usuário (a natureza só preenche os NÃO editados).
+  // Campos IBS/CBS que o usuário digitou: só com algum deles os valores vão no envio (29/12/2026, como no oficial).
   const rtcEditedRef = useRef<Set<RtcFieldName>>(new Set());
+  // Origem do IBS/CBS gravado e recusa do servidor ao salvar (aviso na seção IBS/CBS).
+  const [ibsCbsOrigin, setIbsCbsOrigin] = useState<CteIbsCbsOrigin | null>(null);
+  const [serverIbsCbsError, setServerIbsCbsError] = useState<string | null>(null);
   const [docTab, setDocTab] = useState('0');
 
   const chavesNfeArray = useFieldArray({ control, name: 'chavesNfe' });
@@ -279,6 +287,7 @@ export default function CreateOrUpdateCte() {
   function fillCteForm(data: CteData, resetForce?: boolean) {
     if (!isEmpty(dirtyFields) || resetForce) {
       rtcEditedRef.current.clear();
+      setIbsCbsOrigin(data.ibs_cbs_origin ?? null);
       reset({
         // GAP-SEC-09 P0-B — `CteDetailResource.natureza` expõe
         // `{uuid, descricao}` (uuid REAL de `nature_operations`); hidrata
@@ -481,18 +490,23 @@ export default function CreateOrUpdateCte() {
       globalizado: Number(data.globalizado!.value) as 0 | 1,
       cst: data.cst!.value,
       perc_icms: data.percIcms!,
-      // UT-000776 — RTC opcional: vazio é omitido (a API copia da natureza).
-      c_class_trib: data.cClassTrib || undefined,
-      cst_ibs_cbs: data.cstIbsCbs?.value || undefined,
-      perc_ibs_uf: data.percIbsUf ?? undefined,
-      perc_ibs_mun: data.percIbsMun ?? undefined,
-      perc_cbs: data.percCbs ?? undefined,
-      perc_reducao_aliq_ibs_uf: data.percReducaoAliqIbsUf ?? undefined,
-      perc_reducao_aliq_ibs_mun: data.percReducaoAliqIbsMun ?? undefined,
-      perc_reducao_aliq_cbs: data.percReducaoAliqCbs ?? undefined,
-      perc_dif_ibs_uf: data.percDifIbsUf ?? undefined,
-      perc_dif_ibs_mun: data.percDifIbsMun ?? undefined,
-      perc_dif_cbs: data.percDifCbs ?? undefined,
+      // IBS/CBS só vai se o usuário digitou algum campo (vale como "digitado"); senão a API calcula pelos parâmetros
+      // da empresa, ou mantém o que já estava gravado. Vazio é omitido.
+      ...(rtcEditedRef.current.size > 0
+        ? {
+            c_class_trib: data.cClassTrib || undefined,
+            cst_ibs_cbs: data.cstIbsCbs?.value || undefined,
+            perc_ibs_uf: data.percIbsUf ?? undefined,
+            perc_ibs_mun: data.percIbsMun ?? undefined,
+            perc_cbs: data.percCbs ?? undefined,
+            perc_reducao_aliq_ibs_uf: data.percReducaoAliqIbsUf ?? undefined,
+            perc_reducao_aliq_ibs_mun: data.percReducaoAliqIbsMun ?? undefined,
+            perc_reducao_aliq_cbs: data.percReducaoAliqCbs ?? undefined,
+            perc_dif_ibs_uf: data.percDifIbsUf ?? undefined,
+            perc_dif_ibs_mun: data.percDifIbsMun ?? undefined,
+            perc_dif_cbs: data.percDifCbs ?? undefined,
+          }
+        : {}),
       remetente_id: data.remetente!.value,
       destinatario_id: data.destinatario!.value,
       chaves_nfe: data.chavesNfe.map((item) => item.value),
@@ -531,11 +545,15 @@ export default function CreateOrUpdateCte() {
       observacao: data.observacao || undefined,
     };
 
+    setServerIbsCbsError(null);
     try {
       return isEditing && uuid ? await updateCte(uuid, payload) : await createCte(payload);
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 422) {
         const fieldErrors = error.response.data?.errors as Record<string, string[]> | undefined;
+        // Recusa de regra (par que o CT-e não aceita, produtor rural, alíquotas ausentes): vem em `message`, sem campo.
+        const serverMessage = error.response.data?.message as string | undefined;
+        if (serverMessage && isEmpty(fieldErrors ?? {})) setServerIbsCbsError(serverMessage);
         Object.entries(fieldErrors ?? {}).forEach(([field, messages]) => {
           const mappedField = mapServerFieldToFormField(field);
           if (mappedField && messages?.[0]) {
@@ -690,8 +708,18 @@ export default function CreateOrUpdateCte() {
             <Text fontSize="sm" fontWeight="semibold">
               {text.form.rtcSectionTitle}
             </Text>
-            <HintIcon label={text.form.rtcSectionHint} size={14} />
+            <HintIcon
+              label={isEditing ? text.form.rtcSectionHint : `${text.ibsCbsNotice.createHint} ${text.form.rtcSectionHint}`}
+              size={14}
+            />
           </Flex>
+
+          <CteIbsCbsNotice
+            languageGB={languageGB}
+            origin={ibsCbsOrigin}
+            canOpenParameters={can('tax-rules_view')}
+            serverError={serverIbsCbsError}
+          />
 
           <Controller
             name="cClassTrib"

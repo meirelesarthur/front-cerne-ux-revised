@@ -3,26 +3,20 @@
 // PROTÓTIPO FISCAL (onda F5, 03/12/2026; não portar enquanto a API não existir) — detalhe e criação da MENSAGEM DA
 // NOTA (T-08, ESP-09, ESP-04 na mensagem). Rotas /cadastros-base/mensagens-da-nota/novo e /:messageUuid, só com
 // `FISCAL_PROTOTYPE`.
-//   - abre em leitura (modelo de origem com "Padrão Cerne" e quem validou; texto com as variáveis em destaque e a
-//     origem do valor, C-01; texto agendado; onde vale; Operações ligadas com link; pré-visualização) e "Editar" só
-//     com `additional-info_edit` (Contador e Faturista ficam em leitura);
-//   - a criação parte de um modelo (regra 1) e aceita `?operacao=<uuid>`, que já traz a Operação ligada (o mesmo
-//     vínculo aparece na Operação; regra 4, aceite 6);
-//   - salvar passa pelo `ChangeSaveDialog`: impacto (C-03: Operações ligadas e notas em digitação), vigência (C-15)
-//     e motivo obrigatório (ESP-04, regras 2 a 5); texto novo com data futura fica agendado;
-//   - aba "Histórico" (C-04) com antes, depois, autor, vigência e motivo.
-//   - 07/12/2026 (decisões do dono): ficha no padrão do kit — cabeçalho com abas (`RecordHeader` + `RecordTabList`):
-//     título, situação, onde vale, origem (modelo Padrão Cerne × criada em branco), texto agendado e última
-//     alteração (ações no rodapé fixo desde 08/12/2026, `ActionFooter`); abas Dados · Operações ligadas · Pré-visualização · Histórico, com contador de erros
-//     (a aba Operações ligadas some na leitura quando não há Operação ligada). A criação aceita "Em branco" além dos
-//     modelos (`BLANK_TEMPLATE`). A vigência futura continua agendando de verdade o texto novo.
+//   - abre em leitura; "Editar" só com `additional-info_edit` e "Excluir" só com `additional-info_delete`;
+//   - 29/12/2026 (front oficial): abas Dados e Histórico. Dados, na ordem do oficial: Origem, Texto, Destino no XML e
+//     produtos, Onde esta mensagem sai e Pré-visualização. Aviso fixo do texto com fundamento legal no topo;
+//   - a criação parte de um modelo ou de "Em branco" e aceita `?operacao=<uuid>`, que já traz a Operação ligada;
+//   - salvar passa pelo `ChangeSaveDialog`: impacto (C-03) e motivo obrigatório. A data do texto novo é o campo "Texto
+//     vale a partir de" da edição, e não mais uma pergunta do diálogo;
+//   - ficha no padrão do kit: `RecordHeader` + `RecordTabList` e ações no rodapé (`ActionFooter`).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
 
 import { Box, Flex, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { DetailGrid } from '@/components/Form/DetailGrid';
@@ -36,17 +30,17 @@ import { ChangeSaveDialog } from '@/components/ui/ChangeSaveDialog';
 import type { ImpactItem } from '@/components/ui/ImpactPanel';
 import { RecordHeader } from '@/components/ui/RecordHeader';
 import { type RecordTab, RecordTabList } from '@/components/ui/RecordTabList';
-import { SimpleTable } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
-import { ValueOrigin } from '@/components/ui/ValueOrigin';
 
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
 
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
+import { todayYmd } from '@/utils/fiscalCodeRules';
+import { emptyMessageLink } from '@/utils/noteMessageLinks';
+import { NOTE_MESSAGE_TEXT_MAX } from '@/utils/noteMessages';
 
-import { OPERATIONS_ROUTE } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
 import {
   createNoteMessage,
@@ -64,41 +58,41 @@ import {
 import { RecordHistory } from '@/pages/Fiscal/prototype/RecordHistory';
 import { RecordLastChange, useTabErrorLabel } from '@/pages/Fiscal/prototype/recordSheet';
 
+import { NoteMessageDeleteDialog } from './NoteMessageDeleteDialog';
 import { NoteMessageEditFields } from './NoteMessageEditFields';
-import { BLANK_TEMPLATE, hasNoteMessageFormErrors, type NoteMessageFormErrors, noteMessageFormErrors } from './noteMessageFormCheck';
+import {
+  BLANK_TEMPLATE,
+  countNoteMessageErrors,
+  hasNoteMessageFormErrors,
+  type NoteMessageFormErrors,
+  noteMessageFormErrors,
+} from './noteMessageFormCheck';
+import { NoteMessageLinksTable } from './NoteMessageLinksTable';
 import { NoteMessagePreviewPanel } from './NoteMessagePreviewPanel';
-import { appliesToLabel, scopeLabel, VariableText, ymdToBr } from './noteMessageView';
+import { NoteMessagesLegalNotice, originLabel, productsLabel, VariableText, ymdToBr } from './noteMessageView';
 
-type Tab = 'data' | 'operations' | 'preview' | 'history';
+type Tab = 'data' | 'history';
 
 const EMPTY: NoteMessageEditable = {
   title: '',
   text: '',
-  uf: null,
-  destination: 'ambos',
-  product_uuid: null,
-  operation_uuids: [],
-  scope_kind: 'cliente',
-  scope_uuid: null,
+  xml_target: 'taxpayer',
+  product_uuids: [],
+  links: [],
   is_enabled: true,
+  text_valid_from: null,
 };
 
-function editableOf(detail: NoteMessageDetailView): NoteMessageEditable {
-  return {
-    title: detail.title,
-    text: detail.text,
-    uf: detail.uf,
-    destination: detail.destination,
-    product_uuid: detail.product_uuid,
-    operation_uuids: [...detail.operation_uuids],
-    scope_kind: detail.scope_kind,
-    scope_uuid: detail.scope_uuid,
-    is_enabled: detail.is_enabled,
-  };
-}
-
-const sameEditable = (a: NoteMessageEditable, b: NoteMessageEditable) =>
-  JSON.stringify({ ...a, operation_uuids: [...a.operation_uuids].sort() }) === JSON.stringify({ ...b, operation_uuids: [...b.operation_uuids].sort() });
+/** Com texto agendado, a edição abre com ele e com a data dele. */
+const editableOf = (detail: NoteMessageDetailView): NoteMessageEditable => ({
+  title: detail.title,
+  text: detail.scheduled?.text ?? detail.text,
+  xml_target: detail.xml_target,
+  product_uuids: [...detail.product_uuids],
+  links: detail.links.map((link) => ({ ...link, ufs: [...link.ufs] })),
+  is_enabled: detail.is_enabled,
+  text_valid_from: detail.scheduled?.effective_from ?? null,
+});
 
 export default function NoteMessageDetail() {
   const { messageUuid } = useParams<{ messageUuid: string }>();
@@ -112,11 +106,11 @@ export default function NoteMessageDetail() {
   const S = text.detail.sections;
   const F = text.detail.fields;
   const H = text.detail.hints;
-  const kit = languageGB.fiscalKit;
   const tabErrorLabel = useTabErrorLabel();
 
   const canEdit = can('additional-info_edit');
   const canCreate = can('additional-info_create');
+  const canDelete = can('additional-info_delete');
 
   const detailQuery = useQuery({
     queryKey: [noteMessageQueryKey.detail, messageUuid],
@@ -148,15 +142,18 @@ export default function NoteMessageDetail() {
 
   const [mode, setMode] = useState<'view' | 'edit'>(isNew || (searchParams.get('editar') === '1' && canEdit) ? 'edit' : 'view');
   const [tab, setTab] = useState<Tab>('data');
-  const [draft, setDraft] = useState<NoteMessageEditable | null>(
-    isNew ? { ...EMPTY, operation_uuids: searchParams.get('operacao') ? [searchParams.get('operacao') as string] : [] } : null
-  );
+  const [draft, setDraft] = useState<NoteMessageEditable | null>(() => {
+    if (!isNew) return null;
+    const operation = searchParams.get('operacao');
+    return { ...EMPTY, links: operation ? [emptyMessageLink({ operation_uuid: operation })] : [] };
+  });
   const [template, setTemplate] = useState<NoteMessageTemplate | null>(null);
   /** "Em branco" escolhido no lugar de um modelo (07/12/2026). */
   const [blank, setBlank] = useState(false);
   const templateChoice = blank ? BLANK_TEMPLATE : (template?.uuid ?? null);
   const [errors, setErrors] = useState<NoteMessageFormErrors>({});
   const [saveOpen, setSaveOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
 
   useEffect(() => {
     if (detail) setDraft(editableOf(detail));
@@ -182,25 +179,24 @@ export default function NoteMessageDetail() {
     }
     if (!next || !draft) return;
     const keepTitle = draft.title.trim() && draft.title !== template?.title;
-    patch({ title: keepTitle ? draft.title : next.title, text: next.text, destination: next.destination });
+    patch({ title: keepTitle ? draft.title : next.title, text: next.text });
   }
 
   const otherTitles = useMemo(
     () => (titlesQuery.data?.data?.items ?? []).filter((row) => row.uuid !== messageUuid).map((row) => row.title),
     [titlesQuery.data, messageUuid]
   );
-  const issuerUf = (uuid: string) => options?.issuers.find((i) => i.uuid === uuid)?.uf ?? null;
 
   function startSave() {
     if (!draft) return;
-    const found = noteMessageFormErrors(draft, { otherTitles, issuerUf, creating: isNew ? { template_uuid: templateChoice } : undefined }, text.errors);
+    const found = noteMessageFormErrors(draft, { otherTitles, today: todayYmd(), creating: isNew ? { template_uuid: templateChoice } : undefined }, text.errors);
     if (hasNoteMessageFormErrors(found)) {
       setErrors(found);
       setTab('data');
       toaster.error({ title: isNew ? text.save.createTitle : text.save.title, description: text.errors.fixBefore });
       return;
     }
-    if (detail && sameEditable(editableOf(detail), draft)) {
+    if (detail && JSON.stringify(editableOf(detail)) === JSON.stringify(draft)) {
       setMode('view');
       return;
     }
@@ -208,18 +204,16 @@ export default function NoteMessageDetail() {
   }
 
   async function refresh() {
-    await queryClient.invalidateQueries({ queryKey: [noteMessageQueryKey.list] });
-    await queryClient.invalidateQueries({ queryKey: [noteMessageQueryKey.detail] });
-    await queryClient.invalidateQueries({ queryKey: [noteMessageQueryKey.templates] });
-    await queryClient.invalidateQueries({ queryKey: [noteMessageQueryKey.preview] });
-    await queryClient.invalidateQueries({ queryKey: ['prototype-change-log'] });
+    for (const key of [noteMessageQueryKey.list, noteMessageQueryKey.detail, noteMessageQueryKey.templates, noteMessageQueryKey.preview, 'prototype-change-log']) {
+      await queryClient.invalidateQueries({ queryKey: [key] });
+    }
   }
 
-  async function save(input: { reason: string | null; effective_from: string }): Promise<string | null> {
+  async function save(input: { reason: string | null }): Promise<string | null> {
     if (!draft) return null;
     try {
       if (isNew) {
-        const created = await createNoteMessage({ template_uuid: templateChoice ?? '', message: draft, reason: input.reason, effective_from: input.effective_from });
+        const created = await createNoteMessage({ template_uuid: templateChoice ?? '', message: draft, reason: input.reason });
         await refresh();
         toaster.success({ title: text.save.createdToast });
         setSaveOpen(false);
@@ -227,7 +221,7 @@ export default function NoteMessageDetail() {
         return null;
       }
       if (!detail) return null;
-      await saveNoteMessage(detail.uuid, { message: draft, reason: input.reason, effective_from: input.effective_from });
+      await saveNoteMessage(detail.uuid, { message: draft, reason: input.reason });
       await refresh();
       toaster.success({ title: text.save.savedToast });
       setSaveOpen(false);
@@ -249,70 +243,43 @@ export default function NoteMessageDetail() {
   }
 
   // ---- impacto (C-03): Operações ligadas (antes e depois) e as notas em digitação delas ----
-  const linked = [...new Set([...(detail?.operation_uuids ?? []), ...(draft?.operation_uuids ?? [])])];
+  const linked = [...new Set([...(detail?.links ?? []), ...(draft?.links ?? [])].map((link) => link.operation_uuid).filter(Boolean))];
   const drafts = linked.reduce((sum, uuid) => sum + (options?.operations.find((o) => o.uuid === uuid)?.draft_invoices ?? 0), 0);
   const impact: ImpactItem[] = [
     { key: 'operations', label: countLabel(linked.length, text.save.operationsOne, text.save.operationsMany), count: linked.length },
     ...(drafts ? [{ key: 'drafts', label: countLabel(drafts, text.save.draftsOne, text.save.draftsMany), count: drafts }] : []),
   ];
-  const scheduledWarning =
-    detail?.scheduled && draft && draft.text !== detail.text
+  const scheduling = !!draft?.text_valid_from && draft.text_valid_from > todayYmd();
+  const saveWarning =
+    detail?.scheduled && draft && (draft.text !== detail.scheduled.text || draft.text_valid_from !== detail.scheduled.effective_from)
       ? text.save.scheduledWarning.replace('{date}', ymdToBr(detail.scheduled.effective_from))
-      : undefined;
+      : linked.length === 0
+        ? text.save.noOperations
+        : undefined;
+  const effectNote = scheduling ? text.save.scheduledImpact.replace('{date}', ymdToBr(draft?.text_valid_from)) : text.save.nowImpact;
 
   // ---- leitura ----
-  const operationRows = (detail?.operations ?? []).map((op) => {
-    const option = options?.operations.find((o) => o.uuid === op.uuid);
-    return {
-      key: op.uuid,
-      cells: {
-        operation: (
-          <Link to={`${OPERATIONS_ROUTE}/${op.uuid}`}>
-            <Text as="span" fontSize="inherit" color="primaryMain" textDecoration="underline">
-              {op.name}
-            </Text>
-          </Link>
-        ),
-        direction: option?.direction ? text.detail.direction[option.direction] : text.detail.none,
-        status: option?.is_enabled === false ? text.detail.operationStatus.inactive : text.detail.operationStatus.active,
-      },
-    };
-  });
-
   const dataView = detail && (
     <Stack gap={6}>
-      {detail.template && (
-        <FormSection title={S.template} hint={H.template}>
-          <Stack gap={1}>
-            <Flex align="center" gap={2} wrap="wrap">
-              <Text fontSize="md" fontWeight="medium">
-                {detail.template.name}
-              </Text>
-              <Badge label={text.detail.standard} variant="info" />
-            </Flex>
-            {detail.template.validated_by && (
-              <Text fontSize="sm" color="fg.muted">
-                {text.templates.validatedBy.replace('{name}', detail.template.validated_by.name).replace('{date}', ymdToBr(detail.template.validated_by.at))}
-              </Text>
-            )}
-          </Stack>
-        </FormSection>
-      )}
+      <FormSection title={S.template} hint={detail.template ? H.template : H.blank}>
+        <Flex align="center" gap={2} wrap="wrap">
+          <Text fontSize="md" fontWeight="medium" data-testid="note-message-origin">
+            {originLabel(text, detail.template)}
+          </Text>
+          {detail.template && <Text fontSize="md">{detail.template.name}</Text>}
+        </Flex>
+        {detail.template?.validated_by && (
+          <Text fontSize="sm" color="fg.muted">
+            {text.templates.validatedBy.replace('{name}', detail.template.validated_by.name).replace('{date}', ymdToBr(detail.template.validated_by.at))}
+          </Text>
+        )}
+      </FormSection>
 
       <FormSection title={S.text}>
         <DetailGrid
           columns={{ base: 1 }}
           items={[
-            {
-              label: F.text,
-              hint: H.text,
-              value: (
-                <Stack gap={2} align="flex-start">
-                  <VariableText value={detail.text} ariaLabel={text.detail.textWithVariables} />
-                  <ValueOrigin origin={detail.text_origin} changedBy={detail.text_changed_by} />
-                </Stack>
-              ),
-            },
+            { label: F.text, value: <VariableText value={detail.text} ariaLabel={text.detail.textWithVariables} /> },
             ...(detail.scheduled
               ? [
                   {
@@ -325,55 +292,32 @@ export default function NoteMessageDetail() {
         />
       </FormSection>
 
-      <FormSection title={S.where}>
+      <FormSection title={S.target}>
         <DetailGrid
-          columns={{ base: 1, md: 2, lg: 4 }}
+          columns={{ base: 1, md: 3 }}
           items={[
-            { label: F.uf, hint: H.uf, value: detail.uf ?? text.allUfs },
-            { label: F.destination, hint: H.destination, value: text.destination[detail.destination] },
-            { label: F.product, hint: H.product, value: detail.product?.name ?? text.allProducts },
-            { label: F.scopeKind, hint: H.scope, value: scopeLabel(text, detail.scope_kind, detail.scope_name) },
+            { label: F.xmlTarget, hint: H.xmlTarget, value: text.xmlTarget[detail.xml_target] },
+            { label: F.products, hint: H.products, value: detail.products.map((p) => p.name).join(', ') || text.allProducts },
+            { label: F.status, value: detail.is_enabled ? text.status.active : text.status.inactive },
           ]}
         />
       </FormSection>
+
+      <FormSection title={S.operations} hint={text.links.hint}>
+        <NoteMessageLinksTable links={detail.links} options={options} />
+      </FormSection>
+
+      <NoteMessagePreviewPanel message={detail} options={options} />
     </Stack>
   );
-
-  const operationsView = (
-    <FormSection title={S.operations} hint={H.operations}>
-      <SimpleTable
-        ariaLabel={S.operations}
-        columns={[
-          { key: 'operation', header: text.detail.operationsTable.operation },
-          { key: 'direction', header: text.detail.operationsTable.direction },
-          { key: 'status', header: text.detail.operationsTable.status },
-        ]}
-        rows={operationRows}
-      />
-    </FormSection>
-  );
-
-  const editView = (part: 'data' | 'operations') =>
-    draft && (
-      <NoteMessageEditFields
-        part={part}
-        draft={draft}
-        onChange={patch}
-        errors={errors}
-        options={options}
-        creating={isNew ? { templates: templatesQuery.data ?? [], templateUuid: templateChoice, onTemplate: chooseTemplate } : undefined}
-      />
-    );
 
   // ---- cabeçalho com abas (padrão de ficha do kit, 07/12/2026) ----
   // Na leitura, o cabeçalho mostra o gravado; na edição e na criação, o rascunho.
   const shown = (editing ? draft : detail) ?? draft ?? null;
-  // Na leitura, a aba das Operações ligadas só aparece quando há Operação ligada (nenhuma aba vazia).
-  const showOperations = editing || operationRows.length > 0;
+  const shownProducts = (options?.products ?? []).filter((p) => shown?.product_uuids.includes(p.uuid));
+  const shownOperations = new Set((shown?.links ?? []).map((link) => link.operation_uuid).filter(Boolean)).size;
   const tabs: RecordTab[] = [
-    { value: 'data', label: text.detail.tabs.data, errorCount: editing ? Object.values(errors).filter(Boolean).length : 0 },
-    ...(showOperations ? [{ value: 'operations', label: S.operations }] : []),
-    { value: 'preview', label: S.preview },
+    { value: 'data', label: text.detail.tabs.data, errorCount: editing ? countNoteMessageErrors(errors) : 0 },
     ...(detail ? [{ value: 'history', label: text.detail.tabs.history }] : []),
   ];
   const activeTab: Tab = tabs.some((t) => t.value === tab) ? tab : 'data';
@@ -390,26 +334,18 @@ export default function NoteMessageDetail() {
         )
       }
       items={[
-        { key: 'where', label: S.where, value: shown ? appliesToLabel(text, shown.uf, shown.destination) : text.detail.none },
+        { key: 'target', label: F.xmlTarget, value: shown ? text.xmlTarget[shown.xml_target] : text.detail.none },
+        { key: 'products', label: F.products, value: productsLabel(text, shownProducts) },
         {
           key: 'origin',
-          label: kit.record.origin,
-          value: detail ? (
-            detail.template ? (
-              <Flex align="center" gap={2} wrap="wrap">
-                <Text>{detail.template.name}</Text>
-                <Badge label={text.detail.standard} variant="info" />
-              </Flex>
-            ) : (
-              text.templates.blank
-            )
-          ) : blank ? (
-            text.templates.blank
-          ) : (
-            (template?.title ?? text.detail.none)
-          ),
+          label: F.template,
+          value: detail ? originLabel(text, detail.template) : templateChoice ? originLabel(text, template) : text.detail.none,
         },
-        { key: 'operations', label: S.operations, value: countLabel(shown?.operation_uuids.length ?? 0, text.save.operationsOne, text.save.operationsMany) },
+        {
+          key: 'operations',
+          label: text.list.table.operations,
+          value: shownOperations ? countLabel(shownOperations, text.save.operationsOne, text.save.operationsMany) : text.list.noOperations,
+        },
         ...(detail?.scheduled
           ? [
               {
@@ -429,7 +365,7 @@ export default function NoteMessageDetail() {
   // Rodapé fixo (08/12/2026, dono): ações da ficha no rodapé, juntas à direita, a principal na ponta. "Voltar" é o
   // X do `FormContainer`.
   const footer =
-    (isNew || detail) && draft && (editing || (detail && canEdit)) ? (
+    (isNew || detail) && draft && (editing || canEdit || canDelete) ? (
       <ActionFooter>
         {editing ? (
           <>
@@ -437,7 +373,10 @@ export default function NoteMessageDetail() {
             <Button title={isNew ? text.actions.create : text.actions.save} type="button" onClick={startSave} />
           </>
         ) : (
-          <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />
+          <>
+            {canDelete && <Button title={text.actions.remove} variant="secondary" type="button" onClick={() => setRemoveOpen(true)} />}
+            {canEdit && <Button title={text.actions.edit} type="button" onClick={() => setMode('edit')} />}
+          </>
         )}
       </ActionFooter>
     ) : undefined;
@@ -472,17 +411,21 @@ export default function NoteMessageDetail() {
           <Tabs.Root value={activeTab} onValueChange={(details: { value: string }) => setTab(details.value as Tab)} variant="outline">
             {header}
             <Tabs.Content value="data">
-              <Box pt={4}>{editing ? editView('data') : dataView}</Box>
-            </Tabs.Content>
-            {showOperations && (
-              <Tabs.Content value="operations">
-                <Box pt={4}>{editing ? editView('operations') : operationsView}</Box>
-              </Tabs.Content>
-            )}
-            <Tabs.Content value="preview">
-              <Box pt={4}>
-                <NoteMessagePreviewPanel message={editing || !detail ? draft : editableOf(detail)} messageUuid={detail?.uuid ?? null} options={options} />
-              </Box>
+              <Stack gap={6} pt={4}>
+                <NoteMessagesLegalNotice />
+                {editing ? (
+                  <NoteMessageEditFields
+                    draft={draft}
+                    onChange={patch}
+                    errors={errors}
+                    options={options}
+                    detail={detail}
+                    creating={isNew ? { templates: templatesQuery.data ?? [], templateUuid: templateChoice, onTemplate: chooseTemplate } : undefined}
+                  />
+                ) : (
+                  dataView
+                )}
+              </Stack>
             </Tabs.Content>
             {detail && (
               <Tabs.Content value="history">
@@ -499,13 +442,21 @@ export default function NoteMessageDetail() {
         isOpen={saveOpen}
         onClose={() => setSaveOpen(false)}
         area="note_message"
+        effectiveDate={false}
         title={isNew ? text.save.createTitle : text.save.title}
         confirmLabel={isNew ? text.save.createConfirm : text.save.confirm}
         cancelLabel={text.actions.cancel}
         impact={impact}
         impactLoading={optionsQuery.isLoading}
-        warning={scheduledWarning}
+        impactFootnote={effectNote}
+        warning={saveWarning}
         onConfirm={save}
+      />
+
+      <NoteMessageDeleteDialog
+        message={removeOpen && detail ? detail : null}
+        onClose={() => setRemoveOpen(false)}
+        onDeleted={() => navigate(NOTE_MESSAGES_ROUTE, { replace: true })}
       />
     </FormContainer>
   );

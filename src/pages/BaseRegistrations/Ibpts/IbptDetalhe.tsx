@@ -16,7 +16,7 @@
 // grade de itens — somente leitura (RN-05: só a tabela inteira é excluída).
 // -----------------------------------------------------------------------------
 
-import { ElementType, useEffect, useMemo } from 'react';
+import { ElementType, type ReactNode, useEffect, useMemo } from 'react';
 
 import { Box, EmptyState, Flex, Icon, SimpleGrid, Skeleton, Text, VStack } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
@@ -39,6 +39,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { userPaginatedQuery } from '@/hooks/usePaginatedQueryStorage';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
+import formatDate from '@/utils/formatDate';
 import { isValidGuid } from '@/utils/guid';
 import { styleColumTable } from '@/utils/style-colum-table';
 
@@ -49,9 +50,11 @@ import { getIbptTable, listIbptItems } from '@/services/v2/BaseRegistrations/ibp
 
 import type { IbptItemListItem } from '@/@types/v2/BaseRegistrations/ibpt';
 
+import { IbptStatusBadge } from './IbptStatusBadge';
+
 const IBPTS_LIST_ROUTE = '/cadastros-base/ibpt';
 
-function InfoField({ label, value }: { label: string; value: string }) {
+function InfoField({ label, value }: { label: string; value: ReactNode }) {
   return (
     <Box>
       <Text
@@ -236,6 +239,15 @@ export default function IbptDetalhe() {
               label={text.detail.fields.itemsCount}
               value={item?.items_count != null ? String(item.items_count) : '—'}
             />
+            <InfoField
+              label={text.list.validity.label}
+              value={
+                item?.valid_until
+                  ? `${item.valid_from ? `${formatDate(item.valid_from)} → ` : ''}${formatDate(item.valid_until)}`
+                  : '—'
+              }
+            />
+            <InfoField label={text.list.validity.status} value={<IbptStatusBadge status={item?.status} />} />
           </SimpleGrid>
         </Skeleton>
 

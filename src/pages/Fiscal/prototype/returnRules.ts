@@ -16,10 +16,16 @@ const NFE_LIST_ROUTE = '/fiscal/nfe-emitidas';
 export const ENTRY_RETURN_ROUTE = '/administrativo/doc-fiscal/:invoiceId/devolver';
 export const SALE_RETURN_ROUTE = `${NFE_LIST_ROUTE}/:nfeId/devolver`;
 
-export function returnPath(kind: ReturnKind, sourceUuid: string): string {
-  return kind === 'entry'
-    ? `/administrativo/doc-fiscal/${encodeURIComponent(sourceUuid)}/devolver`
-    : `${NFE_LIST_ROUTE}/${encodeURIComponent(sourceUuid)}/devolver`;
+/** Parâmetro da devolução já gravada (29/12/2026, front oficial). */
+export const RETURN_PARAM = 'devolucao';
+
+/** A tela da devolução; com `returnUuid`, abre a devolução já gravada. */
+export function returnPath(kind: ReturnKind, sourceUuid: string, returnUuid?: string | null): string {
+  const path =
+    kind === 'entry'
+      ? `/administrativo/doc-fiscal/${encodeURIComponent(sourceUuid)}/devolver`
+      : `${NFE_LIST_ROUTE}/${encodeURIComponent(sourceUuid)}/devolver`;
+  return returnUuid ? `${path}?${RETURN_PARAM}=${encodeURIComponent(returnUuid)}` : path;
 }
 
 /** Onde abre a nota de origem (a nota de entrada ou a NF-e emitida). */

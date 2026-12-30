@@ -91,8 +91,6 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
     if (!s.received) return text.waiting;
     const notes: string[] = [];
     if (!s.complete) notes.push(text.partial.replace('{count}', String(s.quotedCount)).replace('{total}', String(map?.items.length ?? 0)));
-    // 27/11: o fornecedor avisou que NÃO TEM estoque de alguns itens (resposta explícita).
-    if (s.unavailableCount > 0) notes.push(text.unavailableCount.replace('{n}', String(s.unavailableCount)));
     return notes.join(' · ');
   };
 
@@ -138,10 +136,8 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
             map.suppliers.map((s) => {
               const price = s.received ? s.prices[i] : null;
               if (price === null || price === undefined) {
-                // "Sem estoque" (resposta explícita do fornecedor) é diferente de "—" (não cotou).
-                return s.received && s.unavailable?.[i]
-                  ? [s.uuid, <Text color="fg.muted">{text.unavailable}</Text>]
-                  : [s.uuid, <Text color="fg.muted">—</Text>];
+                // 29/12/2026 (front oficial): quem respondeu e não deu preço "Não cotou"; "—" é quem ainda não respondeu.
+                return [s.uuid, <Text color="fg.muted">{s.received ? text.notQuoted : '—'}</Text>];
               }
               const isCheapest = map.cheapest[item.uuid]?.supplierUuid === s.uuid;
               return [
@@ -177,7 +173,7 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
     line('discount', text.discount, (s) => (s.discount ? `− ${formatCurrencyBRL(s.discount)}` : formatCurrencyBRL(0)));
     line('total', text.total, (s) => formatCurrencyBRL(s.total), true);
     line('delivery', text.delivery, (s) => (s.delivery_days !== null ? text.days.replace('{value}', String(s.delivery_days)) : '—'));
-    line('payment', text.payment, (s) => s.payment_condition ?? '—');
+    line('payment', text.payment, (s) => s.payment_conditions?.join(' · ') || s.payment_condition || '—');
     // 08/12/2026 (aprovação por proposta): validade e "Aceita fornecimento parcial" de cada proposta.
     line('validUntil', text.validUntil, (s) => (s.valid_until ? formatDate(s.valid_until) : '—'));
     line('acceptsPartial', text.acceptsPartial, (s) => (s.accepts_partial ? text.yes : text.no));
@@ -232,11 +228,6 @@ export function QuotationMapDialog({ isOpen, onClose, requestPurchaseUuid, reque
           <Text fontSize="sm" color="fg.muted" mt={3}>
             {text.footnote}
           </Text>
-          {map.suppliers.some((s) => s.received && s.unavailableCount > 0) && (
-            <Text fontSize="sm" color="fg.muted" mt={1}>
-              {text.unavailableFootnote}
-            </Text>
-          )}
         </>
       )}
     </CustomDialog>

@@ -49,9 +49,13 @@
 // autoridade e recalcula, contrato-tela §3); `freight` é o único editável
 // do rodapé; `total = subtotal + freight − discount`. O client NUNCA
 // bloqueia o submit por divergência com o servidor (só espelha).
+//
+// Fiscal do pedido (front oficial UT-001229 e DEC-534, 29/12/2026): Operação no cabeçalho e por item (seção "Detalhar
+// impostos"), pedido de produtos OU de serviços, "Tributos (informativo)" no rodapé (o total e as parcelas não mudam) e
+// motivo obrigatório quando a mudança refaz o cálculo dos tributos.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   Box,
@@ -64,9 +68,18 @@ import {
   useDisclosure,
 } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { FiEdit, FiPlus } from 'react-icons/fi';
 import { useNavigate, useParams } from 'react-router-dom';
+
+import {
+  applyBudgetOperationErrors,
+  type BudgetOperationOption,
+  budgetOperationOption,
+  itemOperationFromApi,
+  itemOperationPayload,
+} from '@/pages/Operacional/Budget/budget-operation';
 
 import { Button } from '@/components/Button';
 import { ButtonSaveAndNext } from '@/components/ButtonSaveAndNext';
@@ -78,6 +91,14 @@ import { MoneyInput } from '@/components/Form/MoneyInput';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import {
+  applyTaxReasonError,
+  hasTaxSheet,
+  salesFiscalDirty,
+  taxReasonRequired,
+} from '@/components/Sales/sales-fiscal';
+import { SalesOperationSelect } from '@/components/Sales/SalesOperationSelect';
+import { TaxReasonField } from '@/components/Sales/TaxReasonField';
 import { toaster } from '@/components/ui/toaster';
 
 import { useAuth } from '@/hooks/useAuth';
@@ -95,10 +116,12 @@ import { computeOrderTotals } from '@/utils/orderTotals';
 import { regex } from '@/utils/regex-id';
 
 import { columnsForm } from '@/constants/coluns-form';
+import { FIELD_LIMITS } from '@/constants/fieldLimits.generated';
 import { queryKey } from '@/constants/query-key';
 
 import { orderSchemaResolver } from '@/validations/schemas/Orders/order-schema';
 
+import { getBudgetDefaults } from '@/services/v2/Budgets/budget-service';
 import {
   createOrder,
   getNextOrderCode,
@@ -119,11 +142,40 @@ import type {
 } from '@/@types/v2/Orders';
 
 import { InlineClientModal } from './dialogs/InlineClientModal';
+import { mapInstallmentDetailsToForm } from './order-form-mapper';
 import { createEmptyOrderItem } from './OrderItemRow';
 import { OrderItemsEditor } from './OrderItemsEditor';
 import { OrderPaymentsEditor } from './OrderPaymentsEditor';
 
 import type { FieldErrors, Control } from 'react-hook-form';
+
+/** Recusa 422 em `items`: a frase da API e se ela é a da mistura de produto e serviço. */
+export interface OrderItemsServerError {
+  message: string;
+  mixedGroups: boolean;
+}
+
+// A API não manda código próprio para a mistura: reconhece pelo código, se vier, ou pela frase.
+const MIXED_GROUPS_CODE = /mixed/i;
+const MIXED_GROUPS_PHRASE = /produtos?\s+e\s+servi[cç]os?/i;
+
+/**
+ * Recusa 422 em `items`: a frase da API e se é a mistura de produto e serviço.
+ * @param {unknown} error - erro do axios.
+ * @return {OrderItemsServerError|null} recusa, ou `null` se não houver.
+ */
+export function readOrderMixedItemsError(error: unknown): OrderItemsServerError | null {
+  if (!isAxiosError(error) || error.response?.status !== 422) return null;
+  const data = error.response.data ?? {};
+  const messages = (data.errors ?? {}).items as unknown;
+  const message = Array.isArray(messages) ? messages.find((m) => typeof m === 'string') : messages;
+  if (typeof message !== 'string') return null;
+  const code = typeof data.code === 'string' ? data.code : '';
+  return {
+    message,
+    mixedGroups: MIXED_GROUPS_CODE.test(code) || MIXED_GROUPS_PHRASE.test(message),
+  };
+}
 
 function mapClientOption(item: OrderClientOptionItem) {
   return { label: item.name ?? '—', value: item.uuid };
@@ -202,22 +254,32 @@ export default function CreateOrUpdateOrder() {
     }
   }, [uuid, navigate]);
 
+  // O schema lê `$taxReasonRequired` deste objeto (mutável, atualizado a cada render).
+  const validationContext = useRef({ taxReasonRequired: false });
+  // Recusa 422 em `items` (produto e serviço no mesmo pedido).
+  const [mixedItemsError, setMixedItemsError] = useState<OrderItemsServerError | null>(null);
+
   const {
     control,
     register,
     handleSubmit,
     reset,
+    setError,
     setValue,
+    getValues,
     setFocus,
     formState: { errors, dirtyFields, isSubmitting },
   } = useForm<OrderForm>({
     mode: 'onChange',
     resolver: orderSchemaResolver(languageGB, !isEditing),
+    context: validationContext.current,
     reValidateMode: 'onChange',
     defaultValues: {
       code: '',
       date: todayIso(),
       client: null,
+      operation: null,
+      tax_reason: null,
       freight: 0,
       discount: 0,
       note: null,
@@ -268,10 +330,13 @@ export default function CreateOrUpdateOrder() {
   // carga inicial (`useCustomFormQueryById` sempre chama com `true`).
   function fillOrderForm(data: OrderDetail, resetForce?: boolean) {
     if (!isEmpty(dirtyFields) || resetForce) {
+      const headerOperation = budgetOperationOption(data.operation);
       reset({
         code: data.code,
         date: data.date,
         client: data.client ? { label: data.client.info, value: data.client.uuid } : null,
+        operation: headerOperation,
+        tax_reason: null,
         freight: data.freight,
         discount: data.discount,
         note: data.note,
@@ -290,25 +355,16 @@ export default function CreateOrUpdateOrder() {
           discount: item.discount,
           discount_percent: computeItemDiscountPercent(item.discount, item.quantity, item.price),
           total_amount: item.total,
+          // A API devolve a Operação EFETIVA; igual à do cabeçalho = "a do cabeçalho" (`null`).
+          operation: itemOperationFromApi(item.operation, headerOperation?.value),
+          product_is_service: null,
+          taxes: item.taxes ?? null,
+          tax_sheet: item.tax_sheet ?? null,
         })),
         // PARADA-DEF-B (CLM-024, corrigir): `has_input` reidratado como
         // booleano real (nunca null/"Selecione") — a UI de PED-FE-05
         // consome este valor direto, sem reinterpretar `0`/`1`.
-        installment_details: data.installment_details
-          ? {
-              has_input: data.installment_details.has_input,
-              input_date: data.installment_details.input_date,
-              input_value: data.installment_details.input_value,
-              qtt_installments: data.installment_details.qtt_installments,
-              first_installment: data.installment_details.first_installment,
-              installment_interval: data.installment_details.installment_interval,
-              fiscal_document: data.installment_details.fiscal_document,
-              installments: data.installment_details.installments.map((entry) => ({
-                date: entry.date_installment,
-                value: entry.value_installment,
-              })),
-            }
-          : null,
+        installment_details: mapInstallmentDetailsToForm(data.installment_details),
       });
     }
   }
@@ -331,6 +387,33 @@ export default function CreateOrUpdateOrder() {
     refetchOnWindowFocus: false,
   });
 
+  // No NOVO, a Operação do cabeçalho vem do parâmetro da empresa (`GET /budgets/defaults`, o mesmo do orçamento). Só
+  // preenche se a pessoa ainda não escolheu outra.
+  const defaultsQuery = useQuery({
+    queryKey: [queryKey.budgets.budget, 'defaults'],
+    queryFn: async () => (await getBudgetDefaults()).data,
+    enabled: !isEditing && can('budgets_create'),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  useEffect(() => {
+    if (isEditing) return;
+    const suggested = budgetOperationOption(defaultsQuery.data?.operation);
+    if (suggested && !getValues('operation')) {
+      setValue('operation', suggested, { shouldDirty: false });
+    }
+  }, [isEditing, defaultsQuery.data]);
+
+  // Pedido já criado, com mudança fiscal e com foto fiscal em algum item, pede o motivo (DEC-534); pedido antigo sem
+  // foto edita como antes.
+  const savedOrder: OrderDetail | undefined = isEditing ? orderQuery.data : undefined;
+  const fiscalDirty = isEditing && salesFiscalDirty(dirtyFields as Record<string, unknown>);
+  const needsTaxReason = taxReasonRequired(
+    { kind: 'order', isEditing, hasTaxSheet: hasTaxSheet(savedOrder?.items) },
+    fiscalDirty
+  );
+  validationContext.current.taxReasonRequired = needsTaxReason;
+
   // `useCustomFormQueryById` devolve o `useQuery` cru mas TIPADO como
   // `Response<TData>` (mirror `CreateOrUpdateBudget.tsx`) — `as any` é o
   // idioma já usado nesta base para contornar essa divergência de tipo sem
@@ -344,6 +427,8 @@ export default function CreateOrUpdateOrder() {
     entityName: text.singularLabel,
     queryKey: queryKey.orders.order,
     queryKey2: queryKey.orders.orders,
+    // "Gerar Venda" reflete o pedido recém-editado.
+    queryKey3: queryKey.orders.saleDraft,
     typesRequest: isEditing ? 'update' : 'create',
     actionSuccess: () => {
       navigate(-1);
@@ -374,9 +459,14 @@ export default function CreateOrUpdateOrder() {
           }
         : null;
 
+    const headerUuid = data.operation?.value ?? null;
+
     const payload: CreateOrderRequest = {
       date: data.date,
       client_uuid: data.client!.value,
+      // Com Operação escolhida vai o uuid; na edição sem Operação, `null` (remove); no novo sem Operação, não vai.
+      ...(headerUuid ? { operation_uuid: headerUuid } : isEditing ? { operation_uuid: null } : {}),
+      ...(needsTaxReason ? { tax_reason: (data.tax_reason ?? '').trim() } : {}),
       freight: Number(data.freight) || 0,
       discount,
       note: data.note || null,
@@ -398,14 +488,44 @@ export default function CreateOrUpdateOrder() {
         quantity: Number(item.quantity),
         price: Number(item.price),
         discount: item.discount ?? null,
+        // `null` = a Operação do cabeçalho.
+        operation_uuid: itemOperationPayload(
+          { operation: (item.operation as BudgetOperationOption | null | undefined) ?? null },
+          headerUuid
+        ),
       })),
       installment_details: installmentDetailsPayload,
+      // A API lê a entrada e o "Dedutível" no nível do pedido (e monta o cronograma): o objeto aninhado acima não é
+      // lido, e "Possui entrada" voltava sempre "Não". Só vai quando o bloco existe.
+      ...(installmentDetailsPayload
+        ? {
+            has_input: installmentDetailsPayload.has_input,
+            input_date: installmentDetailsPayload.has_input
+              ? installmentDetailsPayload.input_date || null
+              : null,
+            input_value: installmentDetailsPayload.has_input
+              ? Number(installmentDetailsPayload.input_value) || 0
+              : null,
+            fiscal_document: installmentDetailsPayload.fiscal_document,
+          }
+        : {}),
     };
 
-    if (isEditing && uuid) {
-      return await updateOrder(uuid, payload);
+    try {
+      const response =
+        isEditing && uuid ? await updateOrder(uuid, payload) : await createOrder(payload);
+      setMixedItemsError(null);
+      return response;
+    } catch (error) {
+      // Recusa de Operação e de motivo no campo; mistura de produto e serviço no aviso da seção de itens. O toast de
+      // erro do `useRequest` continua.
+      applyBudgetOperationErrors(error, (field, fieldError) =>
+        setError(field as keyof OrderForm, fieldError)
+      );
+      setMixedItemsError(readOrderMixedItemsError(error));
+      applyTaxReasonError(error, (message) => setError('tax_reason', { type: 'server', message }));
+      throw error;
     }
-    return await createOrder(payload);
   }
 
   async function onSubmit(data: OrderForm) {
@@ -591,6 +711,33 @@ export default function CreateOrUpdateOrder() {
                   />
                 )}
               />
+
+              {/* Operação do cabeçalho — só saída, ativas; vale para os itens sem Operação própria. */}
+              <Box data-testid="order-header-operation">
+                <Controller
+                  name="operation"
+                  control={control}
+                  render={({ field, fieldState: { error } }) => (
+                    <SalesOperationSelect
+                      name={field.name}
+                      label={text.fiscal.operation}
+                      ariaLabel={text.fiscal.operation}
+                      tooltip={text.fiscal.operationHint}
+                      placeholder={text.fiscal.operationPlaceholder}
+                      value={(field.value as BudgetOperationOption | null) ?? null}
+                      onChange={(option) => field.onChange(option)}
+                      error={error?.message}
+                      disabled={!canSave}
+                      isClearable
+                    />
+                  )}
+                />
+              </Box>
+
+              {/* Grupo do pedido ("Produtos" ou "Serviços"). */}
+              {savedOrder?.items_group?.label && (
+                <InputReadOnly label={text.fiscal.itemsGroup} value={savedOrder.items_group.label} />
+              )}
             </SimpleGrid>
 
             {/* Seção de ITENS (`OrderItemsEditor`/`OrderItemRow`,
@@ -602,6 +749,8 @@ export default function CreateOrUpdateOrder() {
                 fields={itemFields}
                 append={appendItem}
                 remove={removeItem}
+                mixedItemsError={mixedItemsError?.message ?? null}
+                mixedGroups={mixedItemsError?.mixedGroups ?? false}
                 errors={errors}
                 languageGB={languageGB}
                 disabled={!canSave}
@@ -613,7 +762,20 @@ export default function CreateOrUpdateOrder() {
                 editável do rodapé (CV-007). Os 3 readonly são PREVIEW
                 client-side — nunca enviados como tal ao servidor (o payload
                 não tem `subtotal`/`total`, só `discount` agregado). */}
-            <OrderFooterTotals control={control} footerText={footerText} />
+            <OrderFooterTotals
+              control={control}
+              footerText={footerText}
+              taxesTotal={savedOrder?.taxes_total}
+              taxesCalculatedAt={savedOrder?.taxes_calculated_at}
+              taxesText={{
+                label: text.fiscal.taxesInformative,
+                hint: text.fiscal.taxesInformativeHint,
+                notCalculated: text.fiscal.taxesNotCalculated,
+              }}
+              staleText={
+                fiscalDirty ? languageGB.budgets.budget.form.fields.item.taxesStale : undefined
+              }
+            />
 
             <Box mt={6}>
               <Controller
@@ -641,6 +803,19 @@ export default function CreateOrUpdateOrder() {
                 disabled={!canSave}
               />
             </Box>
+
+            {/* Pedido já criado com mudança fiscal: motivo obrigatório (DEC-534). */}
+            {needsTaxReason && (
+              <TaxReasonField
+                {...register('tax_reason')}
+                label={text.fiscal.taxReasonLabel}
+                hint={text.fiscal.taxReasonHint}
+                maxLength={FIELD_LIMITS.OrderRequest.tax_reason}
+                error={errors.tax_reason?.message}
+                disabled={!canSave}
+                testId="order-tax-reason"
+              />
+            )}
 
             {/* Seção de PAGAMENTO/PARCELAS (`OrderPaymentsEditor`,
                 `useFieldArray('installment_details.installments')` DECLARADO
@@ -701,19 +876,52 @@ interface OrderFooterTotalsProps {
     discount: string;
     total: string;
   };
+  /** Tributos da última gravação (`taxes_total`); ausente = pedido novo (não mostra). */
+  taxesTotal?: number;
+  /** `taxes_calculated_at` gravado; `null` = nunca calculado (mostra "Não calculado", não R$ 0,00). */
+  taxesCalculatedAt?: string | null;
+  taxesText: { label: string; hint: string; notCalculated: string };
+  /** Aviso "valores da última gravação" quando houve mudança fiscal. */
+  staleText?: string;
 }
 
-function OrderFooterTotals({ control, footerText }: OrderFooterTotalsProps) {
+function OrderFooterTotals({
+  control,
+  footerText,
+  taxesTotal,
+  taxesCalculatedAt,
+  taxesText,
+  staleText,
+}: OrderFooterTotalsProps) {
   const items = useWatch({ control, name: 'items' }) ?? [];
   const freight = Number(useWatch({ control, name: 'freight' })) || 0;
 
   const { subtotal, discount, total } = computeOrderTotals(items, freight);
+  const notCalculated = taxesCalculatedAt === null;
+  const showTaxes = typeof taxesTotal === 'number' || notCalculated;
 
   return (
-    <SimpleGrid columns={columnsForm.default} gap={6} mt={6}>
-      <InputReadOnly label={footerText.subtotal} value={formatCurrencyBRL(subtotal)} />
-      <InputReadOnly label={footerText.discount} value={formatCurrencyBRL(discount)} />
-      <InputReadOnly label={footerText.total} value={formatCurrencyBRL(total)} />
-    </SimpleGrid>
+    <Box mt={6}>
+      <SimpleGrid columns={columnsForm.default} gap={6}>
+        <InputReadOnly label={footerText.subtotal} value={formatCurrencyBRL(subtotal)} />
+        <InputReadOnly label={footerText.discount} value={formatCurrencyBRL(discount)} />
+        <InputReadOnly label={footerText.total} value={formatCurrencyBRL(total)} />
+        {/* Tributos só informativos: o total do pedido e as parcelas não mudam. */}
+        {showTaxes && (
+          <Box data-testid="order-footer-taxes">
+            <InputReadOnly
+              label={taxesText.label}
+              tooltip={taxesText.hint}
+              value={notCalculated ? taxesText.notCalculated : formatCurrencyBRL(taxesTotal ?? 0)}
+            />
+          </Box>
+        )}
+      </SimpleGrid>
+      {showTaxes && !notCalculated && staleText && (
+        <Text fontSize="xs" color="fg.muted" mt={2}>
+          {staleText}
+        </Text>
+      )}
+    </Box>
   );
 }

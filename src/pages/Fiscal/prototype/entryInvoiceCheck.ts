@@ -23,8 +23,11 @@
 //     armazém; o valor fica a receber); simples remessa entra no estoque e não gera título, vinculada à entrega
 //     futura proposta (a mais antiga com saldo do mesmo fornecedor e produto) pela regra pura
 //     `utils/futureDeliveryBalance.ts`; o saldo nunca fica negativo. A Operação é sugerida pelo CFOP do documento
-//     (x922 entrega futura; x116 e x117 simples remessa; premissa PF8-5) quando não há linha de ordem.
-// -----------------------------------------------------------------------------
+//     (x922 entrega futura; x116 e x117 simples remessa; premissa PF8-5) quando não há linha de ordem;
+//   - 29/12/2026 (front oficial): o item de patrimônio pede a família do bem (a última usada para o produto já vem
+//     sugerida); quando o documento soma IBS/CBS/IS no total, as parcelas fecham com ou sem esses tributos, e o
+//     título nasce com o total que elas fecham.
+//-----------------------------------------------------------------------------
 
 import {
   type ApportionmentCheck,
@@ -81,6 +84,7 @@ import {
 } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving';
 import { type ProductFilterTexts, productNotAcceptedText } from '@/pages/CadastrosBase/OperacoesFiscais/productFilterText';
 
+import { entryItemRtc, entryItemTotal } from './entryInvoiceTaxes';
 import type {
   EntryApportionmentRow,
   EntryDocItem,
@@ -341,6 +345,49 @@ export function withProduct(
   };
 }
 
+// ---- itens da nota digitada (29/12/2026, front oficial) ----------------------------------------------------------
+
+/** O documento com a correção dos itens digitados aplicada (o XML nunca muda). */
+export function withManualItems(document: EntryDocument, edits: EntryDraft['manual_items']): EntryDocument {
+  if (document.source !== 'manual' || !edits || Object.keys(edits).length === 0) return document;
+  const items = document.items.map((item) => {
+    const edit = edits[item.key];
+    if (!edit) return item;
+    const next = {
+      ...item,
+      description: edit.description.trim(),
+      unit: edit.unit.trim(),
+      quantity: edit.quantity ?? 0,
+      unit_price: edit.unit_price ?? 0,
+      discount: edit.discount ?? 0,
+    };
+    return { ...next, total: entryItemTotal(next) };
+  });
+  return { ...document, items, value: round2(items.reduce((sum, item) => sum + item.total, 0)) };
+}
+
+/**
+ * O rascunho depois de incluir ou remover item da nota digitada: o que já foi escolhido fica; o item novo nasce como
+ * na abertura; as parcelas e o rateio voltam a ser calculados.
+ */
+export function withDocumentItems(draft: EntryDraft, detail: EntryDocumentDetail, options: EntryOptions): EntryDraft {
+  const order = detail.orders.find((candidate) => candidate.uuid === draft.order_uuid) ?? null;
+  const known = new Map(draft.items.map((item) => [item.key, item]));
+  const keys = new Set(detail.document.items.map((item) => item.key));
+  return {
+    ...draft,
+    items: detail.document.items.map(
+      (item) => known.get(item.key) ?? itemDraftFor(item, order, memoryHit(detail.memory, item.supplier_code), options)
+    ),
+    manual_items: draft.manual_items
+      ? Object.fromEntries(Object.entries(draft.manual_items).filter(([key]) => keys.has(key)))
+      : undefined,
+    installments: null,
+    apportionment: null,
+    apportionment_adjusted_by: null,
+  };
+}
+
 // ---- a conferência -----------------------------------------------------------------------------------------------
 
 export type EntryProblem =
@@ -357,8 +404,22 @@ export type EntryProblem =
   | { code: 'adjust'; count: number }
   | { code: 'empty' }
   | { code: 'warehouse'; count: number; keys: string[] }
-  | { code: 'installments'; problem: InstallmentsProblem; sum: number; total: number }
+  | { code: 'assetFamily'; count: number; keys: string[] }
+  | { code: 'installments'; problem: InstallmentsProblem; sum: number; total: number; without_rtc?: number }
   | { code: 'apportionment'; check: ApportionmentCheck };
+
+/** Tamanho máximo da descrição do bem (como na API). */
+export const ASSET_DESCRIPTION_MAX = 40;
+
+/** O bem que nasce do item de patrimônio (29/12/2026). */
+export interface EntryCheckAsset {
+  description: string;
+  family_uuid: string | null;
+  /** A família veio da última usada para este produto (não foi escolhida por quem confere). */
+  suggested: boolean;
+  /** Um bem por unidade inteira. */
+  units: number;
+}
 
 export interface EntryCheckItem {
   key: string;
@@ -382,6 +443,8 @@ export interface EntryCheckItem {
   future_delivery_uuid: string | null;
   /** Onda F8: a entrega futura veio da proposta (não foi escolhida por quem confere). */
   future_delivery_proposed: boolean;
+  /** 29/12/2026: o bem que nasce do item de patrimônio; `null` nos outros destinos. */
+  asset: EntryCheckAsset | null;
 }
 
 export interface EntryCheck {
@@ -389,8 +452,10 @@ export interface EntryCheck {
   conference: EntryConference;
   order: EntryOrderView | null;
   totals: DestinationTotals;
-  /** Valor da nota que gera financeiro (PR-8). */
+  /** Valor da nota que gera financeiro (PR-8): o total que as parcelas fecham, quando há dois. */
   value: number;
+  /** O documento soma IBS/CBS/IS no total: os dois totais a pagar. `null` = um total só. */
+  payable_rtc: { with_rtc: number; without_rtc: number } | null;
   installments: EntryInstallment[];
   apportionment: ApportionmentLine[];
   apportionment_check: ApportionmentCheck | null;
@@ -442,8 +507,30 @@ export function apportionmentLinesToRows(lines: readonly ApportionmentLine[]): E
   }));
 }
 
+/** O bem do item: a descrição do produto e a última família usada, até quem confere mudar. */
+function checkAsset(
+  doc: EntryDocItem,
+  draft: EntryDraftItem,
+  product: EntryProductOption | null,
+  options: EntryOptions
+): EntryCheckAsset {
+  const last = product?.last_asset_family_uuid ?? null;
+  const known = last && (options.asset_families ?? []).some((family) => family.uuid === last) ? last : null;
+  const family = draft.asset ? draft.asset.family_uuid : known;
+  return {
+    description: (draft.asset?.description ?? draft.product?.name ?? doc.description).slice(0, ASSET_DESCRIPTION_MAX),
+    family_uuid: family,
+    suggested: !!family && family === known,
+    units: Math.max(1, Math.floor(doc.quantity)),
+  };
+}
+
+const sumInstallments = (list: readonly EntryInstallment[]) =>
+  round2(list.reduce((sum, item) => sum + (Number(item.value) || 0), 0));
+
 export function entryCheck(input: EntryCheckInput): EntryCheck {
-  const { document, draft, options } = input;
+  const { draft, options } = input;
+  const document = withManualItems(input.document, draft.manual_items);
   const order = input.orders.find((candidate) => candidate.uuid === draft.order_uuid) ?? null;
   const drafts = new Map(draft.items.map((item) => [item.key, item]));
   const resolved = document.items.map((doc) => {
@@ -509,7 +596,7 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
       operation_moves_stock: operation?.moves_stock ?? false,
     });
     const financial = line ? line.generates_financial !== false : operation ? operation.generates_financial : true;
-    const value = row.enters && financial ? round2(doc.quantity * doc.unit_price) : 0;
+    const value = row.enters && financial ? entryItemTotal(doc) : 0;
     const typeRefused =
       !!product?.product_type && !!operation && !operation.accepted_product_types.includes(product.product_type);
     // Onda F8: entrega futura não mexe no estoque agora (sem armazém); a remessa usa a entrega futura escolhida ou a
@@ -537,6 +624,7 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
       delivery,
       future_delivery_uuid: delivery === 'shipment' ? (chosen === undefined ? proposed : chosen) : null,
       future_delivery_proposed: delivery === 'shipment' && chosen === undefined && !!proposed,
+      asset: destination === 'asset' && delivery !== 'future' ? checkAsset(doc, itemDraft, product, options) : null,
     };
   });
 
@@ -556,15 +644,24 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
   );
 
   const entering = items.filter((item) => item.row.enters);
-  const totals = destinationTotals(entering.map((item) => ({ destination: item.destination, value: item.value })));
-  const value = conference.value;
+  // 29/12/2026: o desconto do item digitado sai do valor; com IBS/CBS/IS no total do documento, há dois totais a pagar.
+  const withoutRtc = round2(entering.reduce((sum, item) => sum + item.value, 0));
+  const rtcOf = (item: EntryCheckItem) => (document.rtc_in_total && item.value > 0 ? entryItemRtc(item.doc) : 0);
+  const withRtc = round2(withoutRtc + entering.reduce((sum, item) => sum + rtcOf(item), 0));
+  const payableRtc = withRtc - withoutRtc > 0.01 ? { with_rtc: withRtc, without_rtc: withoutRtc } : null;
 
   // ---- parcelas: as do rascunho, ou herdadas (da ordem; sem ordem, das duplicatas do XML; sem elas, em branco) ----
   const installments =
-    value <= 0
+    withoutRtc <= 0
       ? []
       : (draft.installments ??
-        inheritInstallments(order ? order.installments : document.duplicates.map((d) => ({ ...d, status: 'open' as const })), value, null));
+        inheritInstallments(order ? order.installments : document.duplicates.map((d) => ({ ...d, status: 'open' as const })), withRtc, null));
+
+  // O total a pagar é o que as parcelas fecham; sem fechar nenhum, o total com os tributos.
+  const closesWithoutRtc = !!payableRtc && Math.abs(sumInstallments(installments) - withoutRtc) <= 0.01;
+  const value = closesWithoutRtc ? withoutRtc : withRtc;
+  const amountOf = (item: EntryCheckItem) => round2(item.value + (closesWithoutRtc ? 0 : rtcOf(item)));
+  const totals = destinationTotals(entering.map((item) => ({ destination: item.destination, value: amountOf(item) })));
 
   // ---- rateio: o ajustado (proporcional ao total de agora) ou o herdado da ordem e dos padrões ----
   const apportionedTotal = totals.apportioned;
@@ -577,7 +674,7 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
             entering
               .filter((item) => destinationInApportionment(item.destination) && item.value > 0)
               .map((item) => ({
-                value: item.value,
+                value: amountOf(item),
                 shares: item.line
                   ? item.line.apportionment.map((share) => ({ ...share, origin: 'document' as const }))
                   : (input.shares[item.key] ?? []),
@@ -621,13 +718,17 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
     }))
   );
   if (missing.length) problems.push({ code: 'warehouse', count: missing.length, keys: missing });
+  // 29/12/2026: o item de patrimônio pede a família do bem (o bem nasce no cadastro ao confirmar).
+  const familyless = items.filter((item) => item.row.enters && item.asset && !item.asset.family_uuid).map((item) => item.key);
+  if (familyless.length) problems.push({ code: 'assetFamily', count: familyless.length, keys: familyless });
   const installmentProblem = value > 0 ? installmentsProblem(installments, value) : null;
   if (installmentProblem)
     problems.push({
       code: 'installments',
       problem: installmentProblem,
-      sum: round2(installments.reduce((sum, item) => sum + (Number(item.value) || 0), 0)),
+      sum: sumInstallments(installments),
       total: value,
+      ...(payableRtc ? { without_rtc: payableRtc.without_rtc } : {}),
     });
   if (apportionmentCheck?.error) problems.push({ code: 'apportionment', check: apportionmentCheck });
 
@@ -638,6 +739,7 @@ export function entryCheck(input: EntryCheckInput): EntryCheck {
     order,
     totals,
     value,
+    payable_rtc: payableRtc,
     installments,
     apportionment,
     apportionment_check: apportionmentCheck,
@@ -715,11 +817,23 @@ export function entryProblemText(problem: EntryProblem, texts: EntryProblemTexts
       return B.empty;
     case 'warehouse':
       return { reason: countText(problem.count, B.warehouse.reasonOne, B.warehouse.reasonMany), nextStep: B.warehouse.nextStep };
+    case 'assetFamily':
+      return { reason: countText(problem.count, B.assetFamily.reasonOne, B.assetFamily.reasonMany), nextStep: B.assetFamily.nextStep };
     case 'installments':
-      return {
-        reason: fillText(B.installments[problem.problem], { sum: texts.money(problem.sum), total: texts.money(problem.total) }),
-        nextStep: B.installmentsNext,
-      };
+      // Dois totais possíveis (com e sem IBS/CBS/IS): a frase traz os dois.
+      return problem.problem === 'sum' && problem.without_rtc !== undefined
+        ? {
+            reason: fillText(B.installments.sumRtc, {
+              sum: texts.money(problem.sum),
+              withRtc: texts.money(problem.total),
+              withoutRtc: texts.money(problem.without_rtc),
+            }),
+            nextStep: B.installmentsNext,
+          }
+        : {
+            reason: fillText(B.installments[problem.problem], { sum: texts.money(problem.sum), total: texts.money(problem.total) }),
+            nextStep: B.installmentsNext,
+          };
     case 'apportionment':
       return { reason: apportionmentProblem(problem.check, texts.apportionment) ?? '', nextStep: B.apportionmentNext };
     default:

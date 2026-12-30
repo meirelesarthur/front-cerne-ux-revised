@@ -125,10 +125,19 @@ export interface SetupIssuerPayload {
   issues_invoice: boolean | null;
   regime: SetupRegime | null;
   uf: string | null;
-  city: string;
+  city: string | null;
   /** A fazenda do emissor (07/12/2026): a inscrição estadual é daquela propriedade. */
   farm_uuid: string | null;
+  /** Vazia herda a da fazenda (29/12/2026, front oficial). */
   state_registration: string;
+  street: string;
+  street_number: string;
+  district: string;
+  zip_code: string;
+  phone: string;
+  email: string;
+  perc_pis_padrao: number | null;
+  perc_cofins_padrao: number | null;
 }
 
 export interface SetupCertificateCheck {

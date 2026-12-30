@@ -99,8 +99,8 @@ describe('lista (ESP-18)', () => {
     // 04/12/2026 (decisão do dono, presunção 13): sem "Ignorar", a 011 fica na fila até ser lançada.
     expect(uuids).toContain('demo-rd-011');
     // Onda F8: mais 8 notas (012 a 019), 4 delas lançadas pela própria confirmação na carga da semente.
-    expect(result.counts).toMatchObject({ pending: 14, divergent: 3, launched: 5, awaitingApproval: 0, all: 19 });
-    expect(result.counts).not.toHaveProperty('ignored');
+    // 29/12/2026 (front oficial): mais a 020 (item de patrimônio); "Aguardando aprovação" sai e entra "Digitadas".
+    expect(result.counts).toEqual({ pending: 15, divergent: 3, launched: 5, all: 20, manual: 0 });
     expect(list({ view: 'divergent' }).rows.map((row) => row.uuid).sort()).toEqual(['demo-rd-002', 'demo-rd-004', 'demo-rd-006']);
     // 04/12/2026 (decisão do dono): sem CT-e; o frete municipal (008) é NFS-e.
     expect(list({ view: 'all', kind: 'nfse' }).rows.map((row) => row.uuid).sort()).toEqual(['demo-rd-008', 'demo-rd-009']);
@@ -202,9 +202,9 @@ describe('lista (ESP-18)', () => {
   });
 
   it('"Todos os emissores": sem emissor (ou vazio) a lista traz a fila inteira (07/12/2026)', () => {
-    expect(list({ view: 'all' }).rows).toHaveLength(19);
-    expect(list({ view: 'all', issuer: '' }).rows).toHaveLength(19);
-    expect(list({ issuer: '' }).counts).toMatchObject({ pending: 14, all: 19 });
+    expect(list({ view: 'all' }).rows).toHaveLength(20);
+    expect(list({ view: 'all', issuer: '' }).rows).toHaveLength(20);
+    expect(list({ issuer: '' }).counts).toMatchObject({ pending: 15, all: 20 });
     // Os documentos do XML dizem a origem.
     expect(rowOf('demo-rd-001').source).toBe('xml');
     expect(detail('demo-rd-001').document).toMatchObject({ source: 'xml', issuer: { name: 'Joaquim Ferreira Lima' } });
@@ -214,10 +214,11 @@ describe('lista (ESP-18)', () => {
 describe('nota sem XML (decisão do dono, 07/12/2026; substitui a PF7-7)', () => {
   const issuerOf = (name: string) => list({ view: 'all' }).issuers.find((issuer) => issuer.name === name)!.uuid;
   const manual = (over: Record<string, unknown> = {}) => ({
-    reason: 'producerNote',
+    reason: 'producer',
     reason_text: null,
     supplier_uuid: 'demo-prov-posto',
     issuer_uuid: issuerOf('Joaquim Ferreira Lima'),
+    document_type: 'product',
     number: '418',
     series: null,
     issued_at: '2026-12-01',
@@ -232,13 +233,14 @@ describe('nota sem XML (decisão do dono, 07/12/2026; substitui a PF7-7)', () =>
       PT.manual.errors.reasonText.replace('{min}', '10').replace('{max}', '255')
     );
     expect(call('post', `${BASE}/manual`, manual({ supplier_uuid: null })).message).toBe(PT.manual.errors.supplier);
+    expect(call('post', `${BASE}/manual`, manual({ document_type: null })).message).toBe(PT.manual.errors.documentType);
     expect(call('post', `${BASE}/manual`, manual({ number: '' })).message).toBe(PT.manual.errors.number);
     expect(call('post', `${BASE}/manual`, manual({ issued_at: '2999-01-01' })).message).toBe(PT.manual.errors.issuedFuture);
     expect(call('post', `${BASE}/manual`, manual({ items: [] })).message).toBe(PT.manual.errors.items);
     expect(
       call('post', `${BASE}/manual`, manual({ items: [{ description: 'Bezerros', unit: 'CB', quantity: 0, unit_price: 10 }] })).message
     ).toBe(PT.manual.errors.itemQuantity.replace('{row}', '1'));
-    expect(list({ view: 'all' }).rows).toHaveLength(19);
+    expect(list({ view: 'all' }).rows).toHaveLength(20);
   });
 
   it('cria o documento digitado, com a origem e o motivo, na fila a lançar; sem XML e sem manifestação', () => {
@@ -255,18 +257,63 @@ describe('nota sem XML (decisão do dono, 07/12/2026; substitui a PF7-7)', () =>
     });
     expect(list().rows.map((row) => row.uuid)).toContain(created.uuid);
     const opened = detail(created.uuid);
-    expect(opened.document).toMatchObject({ source: 'manual', manual_reason: 'producerNote', manual_reason_text: null });
-    expect(opened.history[0]).toMatchObject({ kind: 'typed', by: 'Helena Prado', params: { reason: 'producerNote' } });
+    expect(opened.document).toMatchObject({ source: 'manual', manual_reason: 'producer', manual_reason_text: null });
+    expect(opened.history[0]).toMatchObject({ kind: 'typed', by: 'Helena Prado', params: { reason: 'producer' } });
     expect(opened).toMatchObject({ updated_by: 'Helena Prado' });
     // A mesma conferência de sempre recebe o documento digitado.
     const draft = initialEntryDraft(opened, options());
     expect(draft.items).toHaveLength(1);
     expect(call('get', `${BASE}/${created.uuid}/xml`).message).toBe(PT.manual.notXml);
+    expect(call('get', `${BASE}/${created.uuid}/danfe`).message).toBe(PT.manual.notXml);
     expect(call('post', `${BASE}/manifest`, { uuids: [created.uuid], event: 'awareness', author }).message).toBe(PT.manual.notXml);
     // A mesma nota do mesmo fornecedor não entra duas vezes.
-    expect(call('post', `${BASE}/manual`, manual()).message).toBe(
-      PT.manual.errors.duplicate.replace('{document}', 'NF-e 418').replace('{supplier}', 'Posto Estrada Real')
-    );
+    // A recusa leva a nota que já existe (a tela oferece "Abrir a nota digitada").
+    expect(call('post', `${BASE}/manual`, manual())).toMatchObject({
+      message: PT.manual.errors.duplicate,
+      code: 'received.duplicate',
+      errorData: { document_uuid: created.uuid },
+    });
+  });
+
+  it('serviço entra como NFS-e e a visão "Digitadas" traz só as digitadas, em qualquer situação', () => {
+    const service = call('post', `${BASE}/manual`, manual({ document_type: 'service' })).body as ReceivedDocumentRow;
+    expect(service).toMatchObject({ kind: 'nfse', manual_reason: 'producer' });
+    expect(list({ view: 'manual' })).toMatchObject({ total: 1, counts: { manual: 1 } });
+    expect(list({ view: 'manual' }).rows[0].uuid).toBe(service.uuid);
+  });
+
+  it('inclui, corrige e remove item até confirmar; o último não sai e o XML não muda', () => {
+    const created = call('post', `${BASE}/manual`, manual()).body as ReceivedDocumentRow;
+    const path = `${BASE}/${created.uuid}`;
+    const freight = { description: 'Frete da entrega', unit: 'un', quantity: 1, unit_price: 200, discount: 50 };
+    expect(call('delete', `${path}/items/i1`).message).toBe(PT.entry.manualItems.errors.empty);
+    expect(call('post', `${path}/items`, { item: { ...freight, unit: '' } }).message).toBe(PT.entry.manualItems.invalidUnit);
+    const added = call('post', `${path}/items`, { item: freight }).body as EntryDocumentDetail;
+    expect(added.document.items.map((item) => item.key)).toEqual(['i1', 'i2']);
+    expect(added.document.items[1]).toMatchObject({ unit: 'UN', discount: 50, total: 150 });
+    expect(added.document.value).toBe(3250);
+    // A correção vai com o rascunho e já aparece no documento e no total da lista.
+    const draft: EntryDraft = {
+      ...initialEntryDraft(added, options()),
+      manual_items: { i1: { description: 'Diesel S10', unit: 'l', quantity: 100, unit_price: 6, discount: null } },
+    };
+    const saved = call('post', `${path}/draft`, { draft, author }).body as EntryDocumentDetail;
+    expect(saved.document.items[0]).toMatchObject({ description: 'Diesel S10', unit: 'L', quantity: 100, total: 600 });
+    expect(saved.draft).not.toHaveProperty('manual_items');
+    expect(rowOf(created.uuid).value).toBe(750);
+    const bad = { ...draft, manual_items: { i1: { description: 'Diesel S10', unit: 'L', quantity: 0, unit_price: 6, discount: null } } };
+    expect(call('post', `${path}/draft`, { draft: bad, author }).message).toBe(PT.entry.manualItems.invalidQuantity);
+    const removed = call('delete', `${path}/items/i1`).body as EntryDocumentDetail;
+    expect(removed.document.items.map((item) => item.key)).toEqual(['i2']);
+    expect(removed.draft?.items.map((item) => item.key)).toEqual(['i2']);
+    expect(call('post', `${BASE}/demo-rd-001/items`, { item: freight }).message).toBe(PT.entry.manualItems.errors.notEditable);
+  });
+
+  it('exclui a digitada não lançada; a de XML não sai', () => {
+    const created = call('post', `${BASE}/manual`, manual()).body as ReceivedDocumentRow;
+    expect(call('delete', `${BASE}/demo-rd-001`).asError).toBe(true);
+    expect(call('delete', `${BASE}/${created.uuid}`).asError).toBeFalsy();
+    expect(list({ view: 'all' }).rows.map((row) => row.uuid)).not.toContain(created.uuid);
   });
 
   it('o motivo "Outro" guarda o texto; as opções trazem fornecedores e unidades', () => {
@@ -281,6 +328,59 @@ describe('nota sem XML (decisão do dono, 07/12/2026; substitui a PF7-7)', () =>
     });
     expect(options().suppliers?.some((supplier) => supplier.uuid === 'demo-prov-posto')).toBe(true);
     expect(options().units).toContain('CB');
+  });
+});
+
+describe('lista e nota como no front oficial (29/12/2026)', () => {
+  it('pagina de 20 em 20; a página além da última mostra a última', () => {
+    expect(list({ view: 'all', page: 1 })).toMatchObject({ total: 20, pages: 1 });
+    const issuer = list().issuers[0].uuid;
+    for (let n = 0; n < 5; n += 1) {
+      call('post', `${BASE}/manual`, {
+        reason: 'talao',
+        supplier_uuid: 'demo-prov-posto',
+        issuer_uuid: issuer,
+        document_type: 'product',
+        number: `90${n}`,
+        issued_at: '2026-12-01',
+        items: [{ description: 'Item', unit: 'UN', quantity: 1, unit_price: 10 }],
+        author,
+      });
+    }
+    const first = list({ view: 'all', page: 1 });
+    expect(first).toMatchObject({ total: 25, pages: 2 });
+    expect(first.rows).toHaveLength(20);
+    expect(list({ view: 'all', page: 9 }).rows).toHaveLength(5);
+  });
+
+  it('a ordem escolhida no rascunho aparece como "Escolhida"', () => {
+    const { draft } = draftOf('demo-rd-001');
+    call('post', `${BASE}/demo-rd-001/draft`, { draft: { ...draft, order_origin: 'chosen' }, author });
+    expect(rowOf('demo-rd-001').order).toMatchObject({ code: '0031', relation: 'chosen' });
+  });
+
+  it('a captura diz o emissor que falhou, com a frase da consulta', () => {
+    const { capture, issuers } = list();
+    capture.failing_issuers.forEach((failing) => {
+      expect(issuers.map((issuer) => issuer.uuid)).toContain(failing.uuid);
+      expect(failing.name).not.toBe('—');
+      expect(failing.message).toBeTruthy();
+    });
+    expect(!!capture.failed_at).toBe(capture.failing_issuers.length > 0);
+  });
+
+  it('DANFE do documento em PDF', () => {
+    const file = call('get', `${BASE}/demo-rd-001/danfe`).body as { file_name: string; pdf: string };
+    expect(file.file_name).toMatch(/^danfe-\d{44}\.pdf$/);
+    expect(file.pdf.startsWith('%PDF-1.4')).toBe(true);
+    expect(file.pdf).toContain('NF-e 5612');
+  });
+
+  it('009 soma IBS e CBS no total: dois totais a pagar', () => {
+    const { detail: d, options: o, draft } = draftOf('demo-rd-009');
+    const check = entryCheck({ document: d.document, launched: false, draft, orders: d.orders, options: o, shares: {} });
+    expect(d.document).toMatchObject({ value: 17574, rtc_in_total: true });
+    expect(check.payable_rtc).toEqual({ with_rtc: 17574, without_rtc: 17400 });
   });
 });
 

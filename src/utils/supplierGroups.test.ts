@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  acceptGroupsPayload,
   acceptLayout,
   assignAll,
   assignPending,
@@ -8,10 +9,12 @@ import {
   defaultAssignment,
   type GroupableItem,
   groupBySupplier,
-  groupsNeedingOperation,
+  initialPrices,
+  missingPriceItems,
   moveItems,
   ordersCount,
   pendingCount,
+  pricedItems,
   searchGroupItems,
 } from './supplierGroups';
 
@@ -85,9 +88,25 @@ describe('agrupamento pelo fornecedor padrão', () => {
     expect(searchGroupItems(ITEMS, '  ')).toHaveLength(4);
   });
 
-  it('operação por ordem: só os grupos com item que a operação da solicitação não aceita', () => {
-    const groups = groupBySupplier(ITEMS, defaultAssignment(ITEMS), '0026');
-    expect(groupsNeedingOperation(groups, () => true)).toEqual([]);
-    expect(groupsNeedingOperation(groups, (i) => i.uuid !== 'i3')).toEqual(['posto']);
+  // 29/12/2026: a operação por ordem saiu do front oficial (e daqui); no lugar entrou o preço de cada item.
+  it('preço por item: começa pelo da solicitação, soma o grupo e trava o que está sem preço', () => {
+    const items = [{ ...ITEMS[0], quantity: 4 }, ITEMS[2], { ...ITEMS[3], amount: 0 }];
+    const prices = initialPrices(items);
+    expect(prices).toEqual({ i1: 100, i3: 6000, i4: null });
+    expect(missingPriceItems(items, prices).map((i) => i.uuid)).toEqual(['i4']);
+    expect(missingPriceItems(items, { ...prices, i4: 0 })).toHaveLength(1);
+
+    const next = { ...prices, i1: 2000, i4: 10 };
+    expect(missingPriceItems(items, next)).toEqual([]);
+    const groups = groupBySupplier(pricedItems(items, next), defaultAssignment(items), '0026');
+    expect(groups.map((g) => [g.supplierUuid, g.total])).toEqual([
+      ['tratormaq', 8000],
+      ['posto', 6000],
+      [null, 10],
+    ]);
+    expect(acceptGroupsPayload(groups, next)).toEqual([
+      { provider_uuid: 'tratormaq', items: [{ item_uuid: 'i1', unit_price: 2000 }] },
+      { provider_uuid: 'posto', items: [{ item_uuid: 'i3', unit_price: 6000 }] },
+    ]);
   });
 });

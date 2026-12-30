@@ -84,7 +84,78 @@ describe('Tabelas da reforma (simulador)', () => {
     expect(tr('post', '/tax-reform/cfop-rules', { ...pair, cfop: null, operation_uuid: null })).toMatchObject({ status: 422 });
     const created = tr('post', '/tax-reform/cfop-rules', { ...pair, cfop: '5102' });
     expect(created.status).toBe(201);
-    expect(created.meta).toMatchObject({ warnings: [{ code: 'tax_reform.common_sale_cfop', cfop: '5102' }] });
+    // 29/12/2026 (front oficial): além da venda comum, a API avisa o empate com outro par e as outras listas do par.
+    expect(created.meta).toMatchObject({
+      warnings: [
+        { code: 'tax_reform.tie', rules: [{ cst_code: '000', classification_code: '000001' }] },
+        { code: 'tax_reform.common_sale_cfop', cfop: '5102' },
+        { code: 'tax_reform.pair_has_lists', lists: ['ncm', 'group', 'recipient'] },
+      ],
+    });
+  });
+
+  it('alíquotas de 2027 como no padrão oficial: início em 01/03/2027, CBS 10,4% e "Soma no total" Sim', () => {
+    const list = tr('get', '/tax-reform/rates').body as TaxReformRow[];
+    expect(list.find((row) => row.year === 2026)).toMatchObject({ starts_on: '2026-01-01', cbs_rate: 0.9, sums_into_invoice_total: false });
+    expect(list.find((row) => row.year === 2027)).toMatchObject({
+      starts_on: '2027-03-01',
+      cbs_rate: 10.4,
+      ibs_state_rate: 0.05,
+      ibs_municipal_rate: 0.05,
+      sums_into_invoice_total: true,
+    });
+  });
+
+  it('duas linhas de alíquota não começam no mesmo dia; vazio vale 01/01 do ano', () => {
+    const base = { cbs_rate: 1, reason: REASON };
+    const taken = tr('post', '/tax-reform/rates', { ...base, year: 2028, starts_on: '2027-03-01' });
+    expect(taken).toMatchObject({ status: 422, code: 'tax_reform.duplicate_key' });
+    expect(Object.keys((taken.errorContext?.fields ?? {}) as Record<string, unknown>)).toEqual(['starts_on']);
+    expect(tr('post', '/tax-reform/rates', { ...base, year: 2026, starts_on: null })).toMatchObject({ status: 422 });
+    expect(tr('post', '/tax-reform/rates', { ...base, year: 2027, starts_on: null }).status).toBe(201);
+  });
+
+  it('histórico guarda o antes e o depois, e restaurar volta o valor (com motivo)', () => {
+    const cst = (tr('get', '/tax-reform/csts', null, { search: '550' }).body as TaxReformRow[])[0];
+    tr('put', `/tax-reform/csts/${cst.uuid}`, { description: 'Suspensão (teste)', reason: REASON });
+    const [entry] = tr('get', `/tax-reform/csts/${cst.uuid}/history`).body as Record<string, unknown>[];
+    expect(entry).toMatchObject({
+      event: 'updated',
+      reason: REASON,
+      restorable: true,
+      changes: [{ field: 'description', before: 'Suspensão', after: 'Suspensão (teste)' }],
+    });
+    const path = `/config-changes/${String(entry.uuid)}/restore`;
+    expect(tr('post', path, { reason: ' ' })).toMatchObject({ status: 422, code: 'tax_reform.reason_required' });
+    expect(tr('post', path, { reason: REASON }).body).toMatchObject({ description: 'Suspensão', row_state: 'standard' });
+    const table = tr('get', '/tax-reform/history', null, { resource: 'csts' });
+    expect((table.body as { event: string }[]).map((item) => item.event)).toEqual(['restored', 'updated']);
+  });
+
+  it('a atualização do padrão pela GB está no histórico e não se restaura', () => {
+    const entries = tr('get', '/tax-reform/history', null, { resource: 'product-groups' }).body as Record<string, unknown>[];
+    expect(entries).toEqual([expect.objectContaining({ event: 'default_update', restorable: false, author: null })]);
+    expect(tr('post', `/config-changes/${String(entries[0].uuid)}/restore`, { reason: REASON }).status).toBe(404);
+  });
+
+  it('uma linha da CST x Classe traz as contagens das regras de escolha do par', () => {
+    const rule = (tr('get', '/tax-reform/rules', null, { cst_code: '200', classification_code: '200003' }).body as TaxReformRow[])[0];
+    expect(tr('get', `/tax-reform/rules/${rule.uuid}`).body).toMatchObject({ choice_counts: { ncm: 0, group: 1, recipient: 0, cfop: 0 } });
+  });
+
+  it('alcance da regra por CFOP: a Operação com regra própria fica de fora', () => {
+    const pair = { cst_code: '200', classification_code: '200034', cfop: '5101' };
+    const reach = tr('get', '/tax-reform/cfop-rules/reach', null, pair).body as {
+      operations_reached: { total: number; items: { uuid: string }[] };
+      operations_with_own_rule: { items: { uuid: string }[] };
+      is_common_sale: boolean;
+      pair_has_lists: Record<string, boolean>;
+    };
+    expect(reach.is_common_sale).toBe(true);
+    expect(reach.pair_has_lists).toEqual({ ncm: true, group: true, recipient: true });
+    expect(reach.operations_reached.total).toBe(reach.operations_reached.items.length);
+    const own = reach.operations_with_own_rule.items.map((item) => item.uuid);
+    expect(reach.operations_reached.items.filter((item) => own.includes(item.uuid))).toEqual([]);
   });
 
   it('municípios aparecem com nome e UF', () => {

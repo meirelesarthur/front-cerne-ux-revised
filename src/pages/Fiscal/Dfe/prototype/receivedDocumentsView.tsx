@@ -21,7 +21,6 @@ export const LAUNCH_STATE_COLOR: Record<LaunchState, string> = {
   toLaunch: 'blue.600',
   draft: 'semanticNeutral.500',
   divergent: 'orange.600',
-  awaitingApproval: 'orange.500',
   launched: 'green.600',
   linked: 'green.600',
 };

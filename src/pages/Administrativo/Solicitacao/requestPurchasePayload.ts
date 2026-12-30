@@ -1,17 +1,21 @@
 // src/pages/Administrativo/Solicitacao/requestPurchasePayload.ts
 // -----------------------------------------------------------------------------
-// UT-000743 — montagem PURA do payload de POST/PUT da Solicitação de Compra, a
-// partir do form. Extraída de `CreateOrUpdateSolicitacao.tsx` para ser testável
-// sem render.
+// Montagem PURA do payload de POST/PUT da Solicitação de Compra, a partir do
+// form. Extraída de `CreateOrUpdateSolicitacao.tsx` para ser testável sem render.
 //
-// Contrato (API-743-UPDATE-PRESERVE): `harvest_uuid`, `parent_uuid` e `nfe`
-// NÃO fazem parte do payload — nem como `null`, nem vazios. A API preserva
-// esses dados quando a chave é omitida no PUT (enviar `null` os limparia).
+// `parent_uuid` e `nfe` NÃO fazem parte do payload — nem como `null`, nem vazios: a
+// API preserva esses dados quando a chave é omitida no PUT.
 //
-// `type` é IMUTÁVEL no update (regra 14), mas o backend o exige `required`
-// também no PUT: no update a fonte de verdade é o tipo PERSISTIDO
-// (`persistedType`), nunca o campo do form; no create vem do campo.
+// 29/12/2026 (front oficial): a Operação (`operation_uuid`) é o tipo da
+// Solicitação, IMUTÁVEL no update: ali vale a PERSISTIDA, nunca o campo do form.
+// O tipo legado (`type`) segue no envio só porque a API atual o pede: na criação
+// sai do "Produto ou serviço" da Operação; no update, o que já estava gravado.
+// A safra (`harvest_uuid`) vai sempre (uuid ou `null`, que tira a gravada) e cada
+// item leva a sua Operação (`null` = a mesma da solicitação). Os campos legados de
+// item (valor, nome, CPF, telefone, diárias, descrição do serviço) não vão mais.
 // -----------------------------------------------------------------------------
+
+import { requestPurchaseType } from '@/constants/RequestPurchases/request-purchase-type';
 
 import type {
   RequestAttachmentPayload,
@@ -21,39 +25,39 @@ import type {
 } from '@/@types/v2/RequestPurchases';
 
 import { dropEmptyAttachmentRows } from './itemRowGuards';
+import { legacyTypeOfOperationKind } from './prototype/requestItemKind';
 
 export interface BuildRequestPurchasePayloadOptions {
   isEditing: boolean;
   /** `requestPurchaseData.type` carregado do servidor (usado só no update). */
   persistedType?: string | null;
+  /** `requestPurchaseData.operation.uuid` carregado do servidor (usado só no update). */
+  persistedOperationUuid?: string | null;
 }
 
 export function buildRequestPurchasePayload(
   form: RequestPurchaseForm,
-  { isEditing, persistedType }: BuildRequestPurchasePayloadOptions
+  { isEditing, persistedType, persistedOperationUuid }: BuildRequestPurchasePayloadOptions
 ): RequestPurchasePayload {
-  const typeValue = isEditing ? (persistedType ?? form.type?.value) : form.type!.value;
+  const legacyType = legacyTypeOfOperationKind(form.operation?.item_kind) ?? requestPurchaseType.produto;
+  const formOperation = form.operation?.value ?? null;
 
   return {
-    type: typeValue!,
+    type: isEditing ? (persistedType ?? legacyType) : legacyType,
+    operation_uuid: isEditing ? (persistedOperationUuid ?? formOperation) : formOperation,
     request_date: form.request_date!,
     justification: form.justification.trim(),
     description: form.description.trim(),
     priority: form.priority?.value ?? null,
     authorizer_uuid: form.authorizer_uuid?.value ?? null,
     observation: form.observation?.trim() || null,
+    harvest_uuid: typeof form.harvest_uuid === 'string' && form.harvest_uuid ? form.harvest_uuid : null,
     items: form.items.map((row): RequestItemPayload => ({
       item_uuid: row.item_uuid ?? null,
       product_uuid: row.product_uuid?.value ?? null,
+      operation_uuid: row.operation?.value ?? null,
       quantity: row.quantity ?? null,
-      amount: row.amount ?? null,
-      name: row.name?.trim() || null,
-      nif: row.nif?.trim() || null,
-      phone: row.phone?.trim() || null,
-      // `description` do item: gap de caminho-de-escrita já corrigido (Doc Bruta §12).
       description: row.description?.trim() || null,
-      service_description: row.service_description?.trim() || null,
-      daily_quantity: row.daily_quantity ?? null,
       brand: row.brand?.trim() || null,
       observation: row.observation?.trim() || null,
       delivery_date: row.delivery_date || null,

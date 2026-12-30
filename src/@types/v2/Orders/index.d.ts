@@ -33,6 +33,7 @@
 // -----------------------------------------------------------------------------
 
 import type { Option } from '@/@types/option';
+import type { BudgetItemTaxes, BudgetOperationRef, SalesTaxSheet } from '@/@types/v2/Budgets';
 
 // ============================================
 // ENUMS (backed — mirror `OrderStatus`/`OrderPaymentMethod` do backend)
@@ -101,6 +102,20 @@ export interface OrderItemData {
   price: number;
   discount: number;
   total: number;
+  /** UT-001229 (V-3a): valor do item (VI-1); só no tipo — a coluna é da VI-4. Nulo = pedido antigo. */
+  item_value?: number | null;
+  /** UT-001229 (V-6): Operação EFETIVA do item (a dele ou a do cabeçalho). */
+  operation?: BudgetOperationRef | null;
+  /** IBS/CBS do item (mesmo formato do item do orçamento). */
+  taxes?: BudgetItemTaxes | null;
+  /** DEC-534: foto fiscal do item (copiada do orçamento na conversão: `origin.type = budget`). */
+  tax_sheet?: SalesTaxSheet | null;
+}
+
+/** Grupo do pedido (`SalesItemGroup`): `produto`/`servico`, com o rótulo da API. */
+export interface OrderItemsGroupRef {
+  value: string;
+  label: string | null;
 }
 
 export interface OrderInstallmentEntry {
@@ -159,6 +174,13 @@ export interface OrderDetail {
   interval: number;
   due_date: string;
   installment_details: OrderInstallmentDetails | null;
+  /** UT-001229 (V-3a, DEC-530 D12): Operação do cabeçalho. */
+  operation?: BudgetOperationRef | null;
+  /** Total dos tributos (informativo: NÃO entra em `total` nem nas parcelas). */
+  taxes_total?: number;
+  taxes_calculated_at?: string | null;
+  /** Grupo do pedido (`produto`/`servico`); nulo = pedido antigo. */
+  items_group?: OrderItemsGroupRef | null;
   items: OrderItemData[];
   created_at: string;
   updated_at: string;
@@ -243,6 +265,13 @@ export interface OrderItemForm {
    *  IG-004/005). */
   discount_percent: number | null;
   total_amount: number;
+  /** UT-001229: Operação do item; `null` = a do cabeçalho. */
+  operation?: Option<string> | null;
+  /** Client-only: produto de tipo fiscal `servico` (filtra as Operações). `null` = não sabido. */
+  product_is_service?: boolean | null;
+  /** Só leitura: tributos e foto fiscal da última gravação (nunca no payload). */
+  taxes?: BudgetItemTaxes | null;
+  tax_sheet?: SalesTaxSheet | null;
 }
 
 export interface OrderInstallmentEntryForm {
@@ -272,6 +301,10 @@ export interface OrderForm {
   installments: number | string;
   interval: number | string;
   due_date: string;
+  /** UT-001229: Operação do cabeçalho (só saída, ativas). */
+  operation?: Option<string> | null;
+  /** DEC-534: motivo do recálculo (pedido já criado com mudança fiscal). */
+  tax_reason?: string | null;
   items: OrderItemForm[];
   installment_details: OrderInstallmentDetailsForm | null;
 }
@@ -291,6 +324,8 @@ export interface OrderItemPayload {
   quantity: number;
   price: number;
   discount?: number | null;
+  /** UT-001229: ausente/`null` = a do cabeçalho. */
+  operation_uuid?: string | null;
 }
 
 export interface OrderInstallmentEntryPayload {
@@ -328,6 +363,15 @@ export interface CreateOrderRequest {
   due_date: string;
   items: OrderItemPayload[];
   installment_details?: OrderInstallmentDetailsPayload | null;
+  /** Campos PLANOS lidos por `OrderRequest`/`OrderData` da API (UT-000833). */
+  has_input?: boolean;
+  input_date?: string | null;
+  input_value?: number | null;
+  fiscal_document?: boolean;
+  /** UT-001229: Operação do cabeçalho (`null` remove). */
+  operation_uuid?: string | null;
+  /** DEC-534: motivo do recálculo (máx. `FIELD_LIMITS.OrderRequest.tax_reason`). */
+  tax_reason?: string;
 }
 
 export interface UpdateOrderRequest extends CreateOrderRequest {}

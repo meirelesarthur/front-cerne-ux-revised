@@ -3,9 +3,9 @@
 // PROTÓTIPO FISCAL (onda F5, 03/12/2026; não portar enquanto a API não existir) — lista das MENSAGENS DA NOTA (T-08,
 // ESP-09). Rota /cadastros-base/mensagens-da-nota (Cadastros Base › Fiscais, no lugar e no item de "Informações
 // Complementares"; a rota antiga redireciona), só com `FISCAL_PROTOTYPE`.
-//   - por linha: título e trecho do texto, Operações ligadas, "Vale para" (UF e destino), produto, escopo e
-//     situação, com o selo do texto agendado (T-08, informações prioritárias);
-//   - filtros: situação e Operação; busca por título ou texto;
+//   - por linha (29/12/2026, colunas do front oficial): título e trecho do texto, Operações, "Enviar para" (Contribuinte
+//     ou Fisco), produtos e situação, com o selo do texto agendado; ações Ver, Editar e Excluir;
+//   - filtro de situação e busca por título ou texto; aviso fixo do texto com fundamento legal;
 //   - sem nenhuma mensagem, o estado vazio guiado (C-08) com "Usar modelos" (ESP-13, regra 6); "Usar modelos" também
 //     fica no cabeçalho; "Nova" abre a criação a partir de um modelo (ESP-09, regra 1);
 //   - quem só consulta (Contador, Faturista) vê tudo em leitura: sem criar, sem editar.
@@ -14,16 +14,15 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { Box, Flex, Icon, Stack, Text } from '@chakra-ui/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { createColumnHelper } from '@tanstack/react-table';
-import { FiEdit, FiEye, FiMessageSquare } from 'react-icons/fi';
+import { FiEdit, FiEye, FiMessageSquare, FiTrash2 } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { Actions } from '@/components/Action';
 import { Button } from '@/components/Button';
 import { ButtonAdd } from '@/components/ButtonAdd';
 import { ContainerGrid } from '@/components/ContainerGrid';
-import { Select } from '@/components/Form/Select';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
 import { Badge } from '@/components/ui/Badge';
@@ -47,7 +46,6 @@ import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
 import { styleColumTable } from '@/utils/style-colum-table';
 
 import {
-  getNoteMessageOptions,
   listNoteMessageRows,
   type NoteMessageFilter,
   noteMessageQueryKey,
@@ -55,8 +53,9 @@ import {
   NOTE_MESSAGES_ROUTE,
 } from '@/pages/Fiscal/prototype/noteMessageService';
 
+import { NoteMessageDeleteDialog } from './NoteMessageDeleteDialog';
 import { NoteMessageTemplatesDialog } from './NoteMessageTemplatesDialog';
-import { appliesToLabel, scopeLabel, ymdToBr } from './noteMessageView';
+import { NoteMessagesLegalNotice, productsLabel, ymdToBr } from './noteMessageView';
 
 /** Abre o detalhe da linha clicada (mesmo padrão das listas do protótipo). */
 function RowOpener() {
@@ -82,13 +81,15 @@ export default function NoteMessagesList() {
 
   const canCreate = can('additional-info_create');
   const canEdit = can('additional-info_edit');
+  const canDelete = can('additional-info_delete');
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [removing, setRemoving] = useState<NoteMessageRow | null>(null);
 
   const defaultQueryOptions = useMemo(() => ({ pageSize: 25, storageKey: 'PrototypeNoteMessages' }), []);
   const { paginatedQuery, handlePaginatedQuery, handleFilterChange } = userPaginatedQuery<NoteMessageFilter>(defaultQueryOptions);
   const listSearch = useListSearch(paginatedQuery.filter, handleFilterChange);
   const filter = (paginatedQuery.filter ?? {}) as NoteMessageFilter;
-  const filtered = !!filter.search || !!filter.status || !!filter.operation_uuid;
+  const filtered = !!filter.search || !!filter.status;
 
   const rows = useCustomGridQuery<NoteMessageRow, NoteMessageFilter>({
     asyncFunction: listNoteMessageRows,
@@ -97,12 +98,6 @@ export default function NoteMessagesList() {
     setPaginatedQuery: handlePaginatedQuery,
     filterQuery: [],
     filter,
-  });
-  const optionsQuery = useQuery({
-    queryKey: [noteMessageQueryKey.options],
-    queryFn: getNoteMessageOptions,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
   });
   const items = rows.data?.data?.items;
 
@@ -138,25 +133,23 @@ export default function NoteMessagesList() {
         meta: { style: { width: 240, minWidth: 200 } },
       }),
       columnHelper.display({
-        id: 'applies',
-        header: list.table.appliesTo,
-        cell: ({ row }) => <Text lineClamp="2">{appliesToLabel(text, row.original.uf, row.original.destination)}</Text>,
+        id: 'xml_target',
+        header: list.table.xmlTarget,
+        cell: ({ row }) => <Text>{text.xmlTarget[row.original.xml_target]}</Text>,
         meta: styleColumTable.md,
       }),
       columnHelper.display({
-        id: 'product',
-        header: list.table.product,
+        id: 'products',
+        header: list.table.products,
         cell: ({ row }) => (
-          <Text color={row.original.product ? undefined : 'fg.muted'} lineClamp="1">
-            {row.original.product?.name ?? text.allProducts}
+          <Text
+            color={row.original.products.length ? undefined : 'fg.muted'}
+            lineClamp="1"
+            title={row.original.products.map((p) => p.name).join(', ')}
+          >
+            {productsLabel(text, row.original.products)}
           </Text>
         ),
-        meta: styleColumTable.md,
-      }),
-      columnHelper.display({
-        id: 'scope',
-        header: list.table.scope,
-        cell: ({ row }) => <Text lineClamp="2">{scopeLabel(text, row.original.scope_kind, row.original.scope_name)}</Text>,
         meta: styleColumTable.md,
       }),
       columnHelper.accessor('is_enabled', {
@@ -187,6 +180,11 @@ export default function NoteMessagesList() {
                   {list.edit}
                 </Actions.Item>
               )}
+              {canDelete && (
+                <Actions.Item icon={<Icon as={FiTrash2} />} onClick={() => setRemoving(row.original)}>
+                  {list.remove}
+                </Actions.Item>
+              )}
             </Actions>
           </Flex>
         ),
@@ -194,16 +192,12 @@ export default function NoteMessagesList() {
       }),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [text, canEdit]
+    [text, canEdit, canDelete]
   );
 
   const isLoading = checkLoadingStatus([rows]);
   const isEmpty = !isLoading && (items?.length ?? 0) === 0;
   const statusValue: StatusFilter = filter.status ?? 'all';
-  const operationOptions = [
-    { label: list.allOperations, value: '' },
-    ...(optionsQuery.data?.operations ?? []).map((o) => ({ label: o.name, value: o.uuid })),
-  ];
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: [noteMessageQueryKey.list] });
@@ -226,32 +220,23 @@ export default function NoteMessagesList() {
           <PageHeader title={text.pageTitle} description={list.pageSubtitle} />
         </HeaderGrid>
 
+        <NoteMessagesLegalNotice />
+
         <ListToolbar
           search={listSearch.value}
           onSearch={listSearch.onChange}
-          searchPlaceholder={languageGB.defaltStrings.searchList}
+          searchPlaceholder={list.searchPlaceholder}
           actions={
-            <Flex gap={3} align="center" wrap="wrap">
-              <SegmentedControl<StatusFilter>
-                ariaLabel={list.filterLabel}
-                options={[
-                  { key: 'all', label: list.filters.all },
-                  { key: 'active', label: list.filters.active },
-                  { key: 'inactive', label: list.filters.inactive },
-                ]}
-                value={statusValue}
-                onChange={(key) => handleFilterChange({ ...filter, status: key === 'all' ? undefined : key })}
-              />
-              <Box minW="240px">
-                <Select
-                  name="operation_filter"
-                  options={operationOptions}
-                  value={operationOptions.find((o) => o.value === (filter.operation_uuid ?? '')) ?? operationOptions[0]}
-                  onChange={(o) => handleFilterChange({ ...filter, operation_uuid: o?.value || undefined })}
-                  noClearable
-                />
-              </Box>
-            </Flex>
+            <SegmentedControl<StatusFilter>
+              ariaLabel={list.filterLabel}
+              options={[
+                { key: 'all', label: list.filters.all },
+                { key: 'active', label: list.filters.active },
+                { key: 'inactive', label: list.filters.inactive },
+              ]}
+              value={statusValue}
+              onChange={(key) => handleFilterChange({ ...filter, status: key === 'all' ? undefined : key })}
+            />
           }
         />
 
@@ -282,6 +267,7 @@ export default function NoteMessagesList() {
       </TableProvider>
 
       <NoteMessageTemplatesDialog isOpen={templatesOpen} onClose={() => setTemplatesOpen(false)} onCreated={refresh} />
+      <NoteMessageDeleteDialog message={removing} onClose={() => setRemoving(null)} />
     </ContainerGrid>
   );
 }

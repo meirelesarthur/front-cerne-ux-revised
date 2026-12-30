@@ -1,6 +1,8 @@
 // src/pages/Administrativo/Cotacoes/quotationQueueActions.test.ts
 // Cobre a ordem e as condições das ações da fila Cotações e o "x/y" de recebidas
 // (081, T-081-FE-08; LEGADO 05 AM-11..AM-14, P72).
+// 29/12/2026: a regra mudou — "Enviar para autorização" saiu da fila, como no front oficial (a compra segue pela
+// alçada da Cotação); por isso as listas esperadas não têm mais essa ação.
 
 import { describe, expect, it } from 'vitest';
 
@@ -33,7 +35,6 @@ describe('getQuotationQueueActions', () => {
       'slaReport',
       'transfer',
       'quote',
-      'sendToAuthorization',
       'createSub',
       'stepBack',
     ]);
@@ -45,7 +46,6 @@ describe('getQuotationQueueActions', () => {
       'slaReport',
       'transfer',
       'quote',
-      'sendToAuthorization',
       'createSub',
       'stepBack',
       'edit',

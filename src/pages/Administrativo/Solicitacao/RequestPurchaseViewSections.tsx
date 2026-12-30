@@ -34,7 +34,7 @@ import type { RequestPurchaseData } from '@/@types/v2/RequestPurchases';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import type { PurchaseOrderPrototypeFields } from './prototype/prototypeFields';
-import { classificationLabel, showReceiptSection } from './requestPurchaseViewRules';
+import { classificationLabel, hasAuthorizationData, showReceiptSection } from './requestPurchaseViewRules';
 import { RequestTabEmpty, RequestTabHeader } from './RequestTabParts';
 
 const EMPTY = '—';
@@ -53,7 +53,8 @@ export type RequestPurchaseViewSection =
 export function availableViewSections(data: RequestPurchaseData): RequestPurchaseViewSection[] {
   // 26/11: Entrega, Pagamento e Notas fiscais saíram da Solicitação — são da
   // ORDEM de compra (fornecedor único), na tela própria dela.
-  const sections: RequestPurchaseViewSection[] = ['authorization'];
+  const sections: RequestPurchaseViewSection[] = [];
+  if (hasAuthorizationData(data)) sections.push('authorization');
   if (showReceiptSection(data.status)) sections.push('receipt');
   if ((data.ratio ?? []).length > 0) sections.push('ratio');
   if (PURCHASE_ORDER_PROTOTYPE) {

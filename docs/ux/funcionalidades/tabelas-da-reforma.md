@@ -1,6 +1,6 @@
 # Tabelas da reforma
 
-Atualizado em 22/12/2026 · Status: protótipo (telas, serviço e regras puras portáveis; flag, rotas condicionadas e mock
+Atualizado em 30/12/2026 · Status: protótipo (telas, serviço e regras puras portáveis; flag, rotas condicionadas e mock
 não portar)
 
 Relacionados: [origem-da-mercadoria.md](origem-da-mercadoria.md), [kit-fiscal.md](kit-fiscal.md),
@@ -19,6 +19,21 @@ Relacionados: [origem-da-mercadoria.md](origem-da-mercadoria.md), [kit-fiscal.md
   Alterada por você, Criada por você, O padrão mudou) e, onde a tabela tem, a situação (Ativo, Editando, Inativo).
 - Toda gravação pede **Motivo**; a confirmação mostra o que muda (antes → depois) e os avisos do servidor, que não
   impedem gravar. Quem só consulta (`tax-reform_view` sem `tax-reform_edit`) vê as listas sem nenhuma ação de gravar.
+
+**29/12/2026 — o que faltava do front oficial (decisão do dono: cadastros fiscais iguais em função, nomes e posição)**
+
+- **Alíquotas: "Início da vigência"**, logo depois do Ano. Opcional: vazio vale 01/01 do ano. Data de outro ano só avisa.
+  A empresa pode ter duas linhas do mesmo ano, mas não duas começando no mesmo dia.
+- **Valores de demonstração como no padrão oficial:** 2026 desde 01/01/2026, CBS 0,9% e "Soma no total" Não; **2027
+  desde 01/03/2027, CBS 10,4%, IBS estadual e municipal 0,05% e "Soma no total" Sim**.
+- **Aba Histórico nas oito telas** (Dados | Histórico) e **"Histórico da linha"** no menu "⋮". Mostra o antes e o depois,
+  quem alterou, quando e o motivo. **Restaurar** pede motivo e volta os valores de antes daquela alteração. A
+  atualização do padrão pela GB aparece no histórico e não se restaura. Quem só consulta vê sem Restaurar.
+- **Detalhe da linha escolhida** na CST x Classe Tributária (grupos, documentos, RBSN, Doação e as contagens das regras
+  de escolha) e no Crédito presumido (lei complementar e configurações).
+- **Regras de escolha:** ao incluir uma regra por CFOP, a confirmação mostra as Operações alcançadas e as que têm regra
+  própria e por isso ficam de fora. Havendo empate, mostra os pares que empatam.
+- **O selo "Dado da lei" saiu** da lista e do diálogo. O aviso ao gravar um dado da lei continua.
 
 **Mudanças de 18-21/12/2026 (documento dos ajustes fiscais, telas 6 a 9)**
 
@@ -64,8 +79,8 @@ Relacionados: [origem-da-mercadoria.md](origem-da-mercadoria.md), [kit-fiscal.md
 
 - No **cabeçalho da lista**, "Ainda não usado pelo Cerne" vira **hint** (ícone "i" ao lado do rótulo, com o texto no
   tooltip); ~~a nota escrita embaixo do rótulo de cada coluna~~ (substituído em 22/12/2026: na Classe tributária ela
-  se repetia em quase todas as colunas e deixava o cabeçalho com 3 a 4 linhas). "Dado da lei" continua como etiqueta
-  visível (pede aviso e motivo ao alterar). No diálogo de alterar, a nota continua escrita.
+  se repetia em quase todas as colunas e deixava o cabeçalho com 3 a 4 linhas). ~~"Dado da lei" continua como etiqueta
+  visível (pede aviso e motivo ao alterar).~~ Substituída em 29/12/2026 (front oficial): sem o selo. No diálogo de alterar, a nota continua escrita.
 - **Código não quebra linha** (campo-chave ou texto de até 20 caracteres): o Id da classe "000001" aparecia partido em
   "0000" / "01". Texto longo continua quebrando com largura máxima de 360px (item 9 do documento).
 - A **primeira coluna** (o código) fica fixa ao rolar na horizontal as tabelas largas (Classe tributária,
@@ -81,6 +96,11 @@ Relacionados: [origem-da-mercadoria.md](origem-da-mercadoria.md), [kit-fiscal.md
 
 ## O que mudou
 
+- **29/12/2026 (front oficial):** `shared/TaxReformHistory.tsx` (nova; `EventTimeline`, `Select`, `QueryErrorState`),
+  `TaxReformRestoreDialog` em `shared/TaxReformDialogs.tsx`, abas em `shared/TaxReformScreenFrame.tsx`
+  (`SegmentedControl`), `rules/RuleDetail.tsx`, `credits/CreditDetail.tsx` e `choice/ConfirmExtras.tsx` (novas),
+  `rates/ratesConfig.ts` (`starts_on`), `shared/TaxReformMarks.tsx` (sem o selo). Serviço: `restoreTaxReformChange`.
+  Simulador: histórico, restaurar, alcance por CFOP e avisos na ordem da API; `demoTaxReformPairs()` continua.
 - **Casca e lista comuns** (`src/pages/BaseRegistrations/TaxReform/shared/`): `TaxReformScreenFrame.tsx`
   (`ContainerGrid` + `HeaderGrid` + `PageHeader`, versões do padrão e da cópia, linha de só leitura, nota de rodapé),
   `TaxReformListPanel.tsx` (`ListToolbar`, `Select`, `Input`, `SegmentedControl`, `SimpleTable`, `Actions`,
@@ -125,17 +145,22 @@ Relacionados: [origem-da-mercadoria.md](origem-da-mercadoria.md), [kit-fiscal.md
    a coluna e o filtro Operação; Nova linha → "Por CFOP" mostra só CFOP, "Por Operação" mostra só Operação; CFOP 5101 →
    aviso de venda comum na confirmação. O bloco de destinatário não tem Papel.
 5. Alíquotas e transição › IBS municipal › Nova linha: o município aparece como "Sorriso — MT".
-6. Testes: `npx vitest run src/pages/BaseRegistrations/TaxReform src/services/v2/TaxReform src/config/v2/menuLayout.test.ts`
-   e `npx tsc --noEmit -p .`.
+6. Testes: `npx vitest run src/pages/BaseRegistrations/TaxReform src/services/v2/TaxReform
+   src/mocks/dev-api/handlers/taxReformDemo.test.ts src/config/v2/menuLayout.test.ts` e `npx tsc --noEmit -p .`.
+7. (29/12) Alíquotas e transição: 2027 com início em 01/03/2027, CBS 10,4% e "Soma no total" Sim. Nova linha de 2027 com
+   o mesmo início acusa no campo "Início da vigência".
+8. (29/12) CST do CBS/IBS › Alterar a descrição › aba Histórico: antes, depois e motivo; Restaurar sem motivo acusa; com
+   motivo, o valor volta e o histórico ganha a linha da restauração.
+9. (29/12) CST x Classe Tributária: clicar na linha 200 / 200034 mostra os grupos, os documentos e as contagens. Regras de
+   escolha › par 200 / 200034 › Nova linha › CFOP 5101: a confirmação mostra o alcance e o empate, se houver.
 
 ## A fazer
 
-- [ ] **Front:** histórico das tabelas (aba Histórico, histórico da linha e Restaurar) — não portado nesta entrega.
-- [ ] **Front:** CST x Classe Tributária e Crédito presumido sem o painel de detalhe da linha escolhida (o oficial
-  mostra grupos, documentos, RBSN, Doação e as contagens das regras de escolha; e a lei complementar e as
-  configurações do crédito). Os dados estão no "Alterar".
-- [ ] **Front:** Regras de escolha sem o painel "Alcance desta regra por CFOP" e sem o detalhe do empate na confirmação
-  (os avisos do servidor continuam aparecendo).
+- [x] **Front (29/12/2026):** histórico das tabelas (aba Histórico, histórico da linha e Restaurar).
+- [x] **Front (29/12/2026):** detalhe da linha escolhida na CST x Classe Tributária e no Crédito presumido.
+- [x] **Front (29/12/2026):** "Alcance desta regra por CFOP" e o detalhe do empate na confirmação.
+- [ ] **Front (Vendas):** `salesFiscalDemo.ts` escolhe a alíquota só pelo ano e ignora o "Início da vigência": venda de
+  janeiro e fevereiro de 2027 deveria usar a linha de 2026.
 - [ ] **Front (navegador):** validação visual central (claro, escuro, 1280 e 768 px).
 - [ ] **Produto:** confirmar o grupo Fiscal › Tabelas da reforma no menu (decisão de UX acima).
 
@@ -151,3 +176,4 @@ lista Sim/Não do oficial.
 | 22/12/2026 | (varredura de interface, a commitar) | Subtítulos das oito telas sem o código do ERP (OBFI), nos 3 idiomas (o código segue só como apelido da busca). Regras de escolha: a frase da ordem de escolha saiu do corpo e virou dica (`HintIcon`) ao lado do título do par (`choice/index.tsx`). As notas de cada bloco e a nota das alíquotas passam de subtítulo a dica do `FormSection` (`shared/TaxReformListPanel.tsx`, `choice/OperationRulesBlock.tsx`). |
 | 22/12/2026 | (refino R3, a commitar) | "⋮" fixo à direita nas listas largas; Classificação do destinatário e Classe tributária com colunas de texto e Sim/Não mais estreitas; seletor do diálogo com a lista inteira; nome "Classificação do destinatário" completo em tooltip no menu. Validar em 1280x800: Classificação do destinatário rola com Id e "⋮" à vista; Regras de escolha › par 200/200034 › Nova linha › Por Operação abre a lista inteira. |
 | 22/12/2026 | (revisão visual das capturas, a commitar) | As notas escritas na tela viram dica do título: o `PageHeader` ganhou `hint` (ícone de ajuda ao lado do título) e a moldura `shared/TaxReformScreenFrame.tsx` recebe a regra de cada tabela (Crédito presumido, CST x Classe, Classificação do destinatário, Grupo fiscal) junto da nota "Cada empresa edita a sua cópia", que sai do rodapé. Regras de escolha: a caixa verde sem par escolhido vira uma linha curta e a explicação vai para a dica do título. Crédito presumido: a frase perde "como no ERP recebido" nos 3 idiomas. |
+| 30/12/2026 | (a commitar) | O que faltava do front oficial (decisão de 29/12/2026): "Início da vigência" nas alíquotas, 2027 com CBS 10,4% e "Soma no total" Sim, aba Histórico com Restaurar, detalhe da linha, alcance por CFOP e empate, sem o selo "Dado da lei". |

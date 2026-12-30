@@ -2,21 +2,23 @@
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (decisão do dono de 08/12/2026) — perfil Simples, "Aceitar e cotar"
 // por FORNECEDOR. O sistema agrupa os itens da Solicitação pelo fornecedor padrão
-// de cada produto (ficha do produto, D-50) e mostra só os grupos: ordem prevista,
-// fornecedor, nº de itens e total, mais o grupo "Sem fornecedor definido".
+// de cada produto (ficha do produto, D-50) e mostra só os grupos: fornecedor, nº
+// de itens e total, mais o grupo "Sem fornecedor definido".
 //   - Cada grupo abre com busca e seleção múltipla e a ação "Mover para outro
 //     fornecedor"; o grupo sem fornecedor tem "Atribuir todos a um fornecedor";
 //     o atalho "Mesmo fornecedor para todos" põe tudo numa Ordem só.
-//   - "Aceitar e gerar N ordens" só libera sem item pendente.
-//   - A Operação é UMA para a Solicitação; quando ela não aceita algum item, a
-//     tela pede a Operação de cada Ordem.
+//   - 29/12/2026 (front oficial): PREÇO unitário por item (começa pelo da
+//     Solicitação) e forma de pagamento opcional; o rodapé diz o que falta e
+//     "Aceitar e gerar N ordens" só libera com fornecedor e preço em todos.
+//   - 29/12/2026: a Operação é a da Solicitação, só para leitura. ~~"Ordem
+//     prevista" e a escolha da Operação de cada Ordem~~ saíram.
 //   - Depois de aceitar, abre a Ordem principal (a de maior valor mantém o
 //     código), com o aviso das Ordens geradas.
 // Abre em `SidePanel` largo a partir de 8 itens ou de 2 grupos (`acceptLayout`);
 // com um fornecedor e poucos itens continua o diálogo pequeno
 // (`AcceptAndQuoteDialog`). Regras puras em `@/utils/supplierGroups.ts` (com
 // teste). Rota simulada `/request-purchases/{uuid}/prototype/accept-and-quote`
-// (`groups`).
+// (`groups` e `payment_method`).
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
@@ -26,8 +28,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
+import { InputReadOnly } from '@/components/Form/InputReadOnly';
+import { MoneyInput } from '@/components/Form/MoneyInput';
 import { Select } from '@/components/Form/Select';
-import { BlockNotice } from '@/components/ui/BlockNotice';
 import { BulkActionBar } from '@/components/ui/BulkActionBar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ListToolbar } from '@/components/ui/ListToolbar';
@@ -44,33 +47,26 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import {
+  acceptGroupsPayload,
   assignAll,
   assignPending,
   canAcceptGroups,
   defaultAssignment,
   type GroupableItem,
   groupBySupplier,
-  groupsNeedingOperation,
+  initialPrices,
+  missingPriceItems,
   moveItems,
   ordersCount,
   pendingCount,
+  pricedItems,
   searchGroupItems,
   type SupplierAssignment,
+  type SupplierPrices,
 } from '@/utils/supplierGroups';
 
-import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
-
 import { queryKey } from '@/constants/query-key';
-
-import {
-  acceptsProductType,
-  type FiscalProductType,
-} from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
-import {
-  listOperationOptions,
-  type OperationOption,
-  operationQueryKey,
-} from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+import { requestQuotationPaymentMethodOptions } from '@/constants/RequestQuotations/options/request-quotation-payment-method-options';
 
 import { acceptAndQuote, quotationEntityQueryKey } from '../../Cotacoes/prototype/quotationEntity';
 import {
@@ -88,9 +84,7 @@ const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDi
 const NO_SUPPLIER = '__none__';
 
 /** Itens da Solicitação como as regras de agrupamento leem (sem os cancelados e os sem quantidade). */
-export function groupableItemsOf(
-  data: PrototypePurchaseOrder
-): (GroupableItem & { productType: string | null })[] {
+export function groupableItemsOf(data: PrototypePurchaseOrder): GroupableItem[] {
   return prototypeItemsOf(data)
     .filter((item) => !item.cancelled && (item.quantity ?? 0) > 0)
     .map((item) => ({
@@ -99,7 +93,6 @@ export function groupableItemsOf(
       quantity: item.quantity ?? 0,
       amount: item.amount ?? 0,
       defaultSupplierUuid: item.default_provider?.uuid ?? null,
-      productType: item.product_type ?? null,
     }));
 }
 
@@ -111,22 +104,22 @@ interface AcceptBySupplierPanelProps {
 
 export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplierPanelProps) {
   const { languageGB } = useLanguage();
-  const text = languageGB.requestPurchases.requestPurchase.form.prototype.quotationEntity;
+  const prototype = languageGB.requestPurchases.requestPurchase.form.prototype;
+  const text = prototype.quotationEntity;
   const labels = text.acceptGroups;
+  const simple = prototype.quotationFlow.simple;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const items = useMemo(() => groupableItemsOf(data), [data]);
   const [assignment, setAssignment] = useState<SupplierAssignment>({});
-  const [operation, setOperation] = useState<string | null>(null);
-  /** Operação escolhida para a Ordem de cada fornecedor (só quando a da Solicitação não aceita algum item). */
-  const [orderOperations, setOrderOperations] = useState<Record<string, string>>({});
+  const [prices, setPrices] = useState<SupplierPrices>({});
+  const [payment, setPayment] = useState<number | null>(null);
   const [sameSupplier, setSameSupplier] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [target, setTarget] = useState<string | null>(null);
-  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   // 08/12/2026 (dono): antes de gerar as Ordens, "Tem certeza que deseja…?".
   const [asking, setAsking] = useState(false);
@@ -136,29 +129,23 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
     queryFn: fetchStandaloneOrderOptions,
     enabled: isOpen,
   });
-  const { data: operations } = useQuery({
-    queryKey: [operationQueryKey.options, 'entrada'],
-    queryFn: () => listOperationOptions('entrada'),
-    enabled: isOpen,
-  });
 
   useEffect(() => {
     if (!isOpen) return;
     setAssignment(defaultAssignment(items));
-    setOperation(data.operation?.uuid ?? null);
-    setOrderOperations({});
+    setPrices(initialPrices(items));
+    setPayment(null);
     setSameSupplier(null);
     setExpanded(null);
     setSearch('');
     setSelected([]);
     setTarget(null);
-    setTried(false);
     // Só ao abrir: uma recarga dos dados com o painel aberto não pode desfazer o que a pessoa já moveu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   const providerOptions = (options?.providers ?? []).map((p) => ({ label: p.name, value: p.uuid }));
-  const operationOptions = (operations ?? []).map((o) => ({ label: o.name, value: o.uuid }));
+  const paymentOptions = requestQuotationPaymentMethodOptions.options(languageGB);
   const providerName = (uuid: string | null) =>
     uuid
       ? (providerOptions.find((o) => o.value === uuid)?.label ??
@@ -167,43 +154,12 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
         '')
       : labels.noSupplier;
 
-  const groups = groupBySupplier(items, assignment, data.code ?? '');
+  const operation = data.operation?.uuid ?? null;
+  const groups = groupBySupplier(pricedItems(items, prices), assignment, data.code ?? '');
   const pending = pendingCount(items, assignment);
   const orders = ordersCount(items, assignment);
-
-  // Operação por Ordem: a Solicitação tem UMA Operação; se ela não aceita algum item (tipo de produto fiscal,
-  // só com a flag fiscal), cada Ordem pede a sua. Item sem tipo conhecido passa, como no simulador.
-  const operationOf = (uuid: string | null | undefined): OperationOption | undefined =>
-    (operations ?? []).find((o) => o.uuid === uuid);
-  const accepts = (option: OperationOption | undefined, item: GroupableItem) => {
-    const type = (item as GroupableItem & { productType?: string | null }).productType;
-    if (!FISCAL_PROTOTYPE || !option || !type) return true;
-    return acceptsProductType(
-      { accepted_product_types: option.accepted_product_types ?? [] },
-      type as FiscalProductType
-    );
-  };
-  const requestOperation = operationOf(operation);
-  const notAccepted = items.filter((item) => !accepts(requestOperation, item)).length;
-  const perOrder = !!requestOperation && notAccepted > 0;
-  const needing = groupsNeedingOperation(groups, (item) => accepts(requestOperation, item));
-  /** Operação que vale para a Ordem do fornecedor: a escolhida, ou a da Solicitação quando ela aceita o grupo. */
-  const orderOperation = (supplierUuid: string) =>
-    orderOperations[supplierUuid] ?? (needing.includes(supplierUuid) ? null : operation);
-  const orderGroups = groups.filter((group) => group.supplierUuid !== null);
-  const badGroup = perOrder
-    ? orderGroups.find((group) => {
-        const option = operationOf(orderOperation(group.supplierUuid as string));
-        return !!option && group.items.some((item) => !accepts(option, item));
-      })
-    : undefined;
-  const error: 'operation' | 'groupOperation' | 'notAccepted' | null = !operation
-    ? 'operation'
-    : perOrder && orderGroups.some((group) => !orderOperation(group.supplierUuid as string))
-      ? 'groupOperation'
-      : badGroup
-        ? 'notAccepted'
-        : null;
+  const withoutPrice = missingPriceItems(items, prices);
+  const canAccept = !!operation && canAcceptGroups(items, assignment) && withoutPrice.length === 0;
 
   function change(next: SupplierAssignment) {
     setAssignment(next);
@@ -211,26 +167,25 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
     setTarget(null);
   }
 
-  // 1º clique: valida e pergunta. A pergunta confirmada é que gera as Ordens.
-  function confirm() {
-    setTried(true);
-    if (error || !operation || !canAcceptGroups(items, assignment)) return;
-    setAsking(true);
+  function openGroup(key: string | null) {
+    setExpanded(key);
+    setSearch('');
+    setSelected([]);
+    setTarget(null);
   }
 
+  // A pergunta confirmada é que gera as Ordens.
   async function accept() {
-    if (error || !operation || !canAcceptGroups(items, assignment)) return;
+    if (!canAccept || !operation) return;
     setBusy(true);
     try {
+      const payload = acceptGroupsPayload(groups, prices);
       const moved = await acceptAndQuote(data.uuid, {
-        provider_uuids: orderGroups.map((group) => group.supplierUuid as string),
+        provider_uuids: payload.map((group) => group.provider_uuid),
         operation_uuid: operation,
         deadline: null,
-        groups: orderGroups.map((group) => ({
-          provider_uuid: group.supplierUuid as string,
-          operation_uuid: perOrder ? orderOperation(group.supplierUuid as string) : null,
-          item_uuids: group.items.map((item) => item.uuid),
-        })),
+        groups: payload,
+        ...(payment !== null ? { payment_method: payment } : {}),
       });
       await Promise.all([
         queryClient.invalidateQueries({
@@ -252,7 +207,7 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
         toaster.success({
           title: labels.done
             .replace('{code}', moved.code)
-            .replace('{count}', String(orderGroups.length)),
+            .replace('{count}', String(payload.length)),
         });
         navigate(stagePath(moved.stage, moved.uuid));
       }
@@ -261,10 +216,9 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
     }
   }
 
-  // ---- Grupos: ordem prevista, fornecedor, nº de itens e total -------------------------------------
+  // ---- Grupos: fornecedor, nº de itens e total -----------------------------------------------------
   const keyOf = (supplierUuid: string | null) => supplierUuid ?? NO_SUPPLIER;
   const groupColumns: SimpleTableColumn[] = [
-    { key: 'order', header: labels.order },
     { key: 'supplier', header: labels.supplier },
     { key: 'items', header: labels.items, align: 'right' },
     { key: 'total', header: labels.total, align: 'right' },
@@ -272,14 +226,21 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
   ];
   const groupRows: SimpleTableRow[] = groups.map((group) => {
     const key = keyOf(group.supplierUuid);
+    const missing = missingPriceItems(group.items, prices).length;
     return {
       key,
       cells: {
-        order: group.code ?? '—',
         supplier: (
-          <Text fontWeight="medium" color={group.supplierUuid ? 'strongText' : 'orange.600'}>
-            {providerName(group.supplierUuid)}
-          </Text>
+          <Box>
+            <Text fontWeight="medium" color={group.supplierUuid ? 'strongText' : 'orange.600'}>
+              {providerName(group.supplierUuid)}
+            </Text>
+            {missing > 0 && (
+              <Text fontSize="sm" color="orange.600">
+                {simple.blockedNoPrice.replace('{n}', String(missing))}
+              </Text>
+            )}
+          </Box>
         ),
         items: group.items.length,
         total: <Text fontWeight="semibold">{formatCurrencyBRL(group.total)}</Text>,
@@ -289,19 +250,14 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
             variant="outline"
             size="sm"
             type="button"
-            onClick={() => {
-              setExpanded(expanded === key ? null : key);
-              setSearch('');
-              setSelected([]);
-              setTarget(null);
-            }}
+            onClick={() => openGroup(expanded === key ? null : key)}
           />
         ),
       },
     };
   });
 
-  // ---- Grupo aberto: busca, seleção múltipla e "Mover para outro fornecedor" ------------------------
+  // ---- Grupo aberto: busca, preço, seleção múltipla e "Mover para outro fornecedor" -----------------
   const open = groups.find((group) => keyOf(group.supplierUuid) === expanded);
   const visible = open ? searchGroupItems(open.items, search) : [];
   const allSelected = visible.length > 0 && visible.every((item) => selected.includes(item.uuid));
@@ -322,6 +278,7 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
     },
     { key: 'item', header: text.item },
     { key: 'quantity', header: text.quantity, align: 'right' },
+    { key: 'price', header: simple.unitPrice },
     { key: 'total', header: labels.total, align: 'right' },
   ];
   const itemRows: SimpleTableRow[] = visible.map((item) => ({
@@ -336,11 +293,38 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
       ),
       item: <Text fontWeight="medium">{item.name}</Text>,
       quantity: qty(item.quantity),
+      price: (
+        <Box w="150px">
+          <MoneyInput
+            name={`accept_groups_price_${item.uuid}`}
+            aria-label={`${simple.unitPrice}: ${item.name}`}
+            value={prices[item.uuid] ?? null}
+            onValueChange={(value) => setPrices((current) => ({ ...current, [item.uuid]: value }))}
+            disabled={busy}
+          />
+        </Box>
+      ),
       total: formatCurrencyBRL(item.amount),
     },
   }));
   // Para onde mover: qualquer fornecedor, menos o do próprio grupo.
   const moveOptions = providerOptions.filter((option) => option.value !== open?.supplierUuid);
+
+  // "Falta: …": cada pendência abre o grupo dela.
+  const priceGroup = groups.find((group) => missingPriceItems(group.items, prices).length > 0);
+  const missingLinks = [
+    ...(pending > 0
+      ? [{ label: simple.blockedNoSupplier.replace('{n}', String(pending)), key: NO_SUPPLIER }]
+      : []),
+    ...(priceGroup
+      ? [
+          {
+            label: simple.blockedNoPrice.replace('{n}', String(withoutPrice.length)),
+            key: keyOf(priceGroup.supplierUuid),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <>
@@ -364,41 +348,48 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
         size="xl"
         footer={
           <Flex gap={3} align="center" w="full" justify="flex-end" wrap="wrap">
-            {pending > 0 ? (
-              <Text fontSize="sm" color="orange.600" mr="auto">
-                {labels.pending.replace('{count}', String(pending))}
+            {!operation ? (
+              <Text fontSize="sm" color="fg.error" mr="auto">
+                {labels.errors.operation}
               </Text>
             ) : (
-              tried &&
-              error && (
-                <Text fontSize="sm" color="fg.error" mr="auto">
-                  {labels.errors[error].replace('{code}', badGroup?.code ?? '')}
-                </Text>
+              missingLinks.length > 0 && (
+                <Flex align="center" gap={2} wrap="wrap" mr="auto" role="status">
+                  <Text fontSize="sm" fontWeight="semibold" color="orange.600">
+                    {simple.footerMissing}
+                  </Text>
+                  {missingLinks.map((link) => (
+                    <Button
+                      key={link.key + link.label}
+                      title={link.label}
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      onClick={() => openGroup(link.key)}
+                    />
+                  ))}
+                </Flex>
               )
             )}
             <Button title={text.finishCancel} variant="secondary" type="button" onClick={onClose} />
             <Button
               title={labels.confirm.replace('{count}', String(orders))}
               type="button"
-              onClick={confirm}
+              onClick={() => setAsking(true)}
               loading={busy}
-              disabled={busy || !canAcceptGroups(items, assignment)}
+              disabled={busy || !canAccept}
             />
           </Flex>
         }
       >
         <SimpleGrid columns={{ base: 1, md: 2 }} columnGap={5} rowGap={4} alignItems="end">
+          <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
           <Select
-            name="accept_groups_operation"
-            label={text.operation}
-            options={operationOptions}
-            value={operationOptions.find((o) => o.value === operation) ?? null}
-            onChange={(option) => {
-              setOperation(option?.value ?? null);
-              setOrderOperations({});
-            }}
-            error={tried && error === 'operation' ? labels.errors.operation : undefined}
-            isRequired
+            name="accept_groups_payment"
+            label={simple.paymentMethod}
+            options={paymentOptions}
+            value={paymentOptions.find((o) => o.value === payment) ?? null}
+            onChange={(option) => setPayment(option?.value ?? null)}
             disablePortal
           />
           <Flex gap={2} align="flex-end">
@@ -422,51 +413,6 @@ export function AcceptBySupplierPanel({ isOpen, onClose, data }: AcceptBySupplie
             />
           </Flex>
         </SimpleGrid>
-
-        {/* A Operação da Solicitação não aceita algum item: cada Ordem pede a sua. */}
-        {perOrder && (
-          <>
-            <BlockNotice
-              reason={labels.operationNotAccepted
-                .replace('{operation}', requestOperation?.name ?? '')
-                .replace('{count}', String(notAccepted))}
-            />
-            <SimpleGrid columns={{ base: 1, md: 2 }} columnGap={5} rowGap={4} mt={4}>
-              {orderGroups.map((group) => {
-                const supplierUuid = group.supplierUuid as string;
-                const chosen = orderOperation(supplierUuid);
-                const refused =
-                  !!chosen && group.items.some((item) => !accepts(operationOf(chosen), item));
-                return (
-                  <Select
-                    key={supplierUuid}
-                    name={`accept_groups_operation_${supplierUuid}`}
-                    label={`${labels.operationOf.replace('{code}', group.code ?? '')} · ${providerName(supplierUuid)}`}
-                    options={operationOptions}
-                    value={operationOptions.find((o) => o.value === chosen) ?? null}
-                    onChange={(option) =>
-                      setOrderOperations((current) => {
-                        const next = { ...current };
-                        if (option) next[supplierUuid] = option.value;
-                        else delete next[supplierUuid];
-                        return next;
-                      })
-                    }
-                    error={
-                      refused
-                        ? labels.errors.notAccepted.replace('{code}', group.code ?? '')
-                        : tried && !chosen
-                          ? labels.errors.groupOperation
-                          : undefined
-                    }
-                    isRequired
-                    disablePortal
-                  />
-                );
-              })}
-            </SimpleGrid>
-          </>
-        )}
 
         <Box mt={6}>
           <SimpleTable columns={groupColumns} rows={groupRows} ariaLabel={labels.title} />

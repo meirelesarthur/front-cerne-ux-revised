@@ -1,9 +1,10 @@
 # Orçamento de venda: Operação e tributos (IBS/CBS)
 
-Atualizado em 22/12/2026 · Status: feito (telas e regras portadas do front oficial; portáveis) + dados de demonstração
-(não portar: `src/mocks/dev-api/handlers/budgetsDemo.ts` e a linha `installDevMocks` do serviço público)
+Atualizado em 29/12/2026 · Status: feito (telas e regras portadas do front oficial; portáveis) + dados de demonstração
+(não portar: `src/mocks/dev-api/handlers/{budgetsDemo,salesFiscalDemo}.ts` e a linha `installDevMocks` do serviço público)
 
-Relacionados: [kit-fiscal.md](kit-fiscal.md) (`PendencyList`), [nfe-emissao.md](nfe-emissao.md) (mesmas frases das
+Relacionados: [pedido-e-venda.md](pedido-e-venda.md) (pedido, venda e Parâmetros comerciais),
+[tabelas-da-reforma.md](tabelas-da-reforma.md) (chave "Soma no total da NF?" do ano), [kit-fiscal.md](kit-fiscal.md) (`PendencyList`), [nfe-emissao.md](nfe-emissao.md) (mesmas frases das
 pendências do motor), [operacoes-e-tipos-de-operacao.md](operacoes-e-tipos-de-operacao.md) (Operações que o seletor
 lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [menu-por-processo.md](menu-por-processo.md)
 (`ope-ven-orc`)
@@ -16,8 +17,24 @@ lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [m
 - **Operação no cabeçalho** (decisão "A" do dono, 19/12/2026): campo "Operação" logo depois de "Cliente", só com
   Operações de **saída** e **ativas** (`GET /fiscal-operations/options?direction=saida&is_active=true`), no formato
   "{número} - {nome}". A explicação do campo fica na dica (ícone de ajuda), com o texto do oficial.
-- **Operação padrão adiada** (decisão de 21/12/2026): o orçamento novo abre **sem Operação sugerida**. O formulário
-  continua lendo `GET /budgets/defaults` (contrato do oficial), que hoje devolve `operation: null`.
+- **Operação padrão da empresa** (29/12/2026, front oficial): o orçamento novo já abre com a Operação escolhida em
+  **Parâmetros comerciais** (`GET /budgets/defaults`); a pessoa pode trocar. Sem Operação padrão, abre vazio.
+  ~~Operação padrão adiada (21/12/2026): o orçamento novo abre sem Operação sugerida~~ — Substituída em 29/12/2026
+  (front oficial).
+- **Total a pagar** (29/12/2026, front oficial): quando o ano da data do orçamento tem "Soma no total da NF?" = Sim, o
+  valor em destaque é o **Total a pagar** (total sem tributos + tributos). Quando é Não, o Total fica em destaque e os
+  tributos são só informativos. Com item sem cálculo, a tela avisa que o total a pagar é parcial.
+- **Cada forma de pagamento é uma alternativa** (29/12/2026, front oficial) e fecha sozinha com o Total a pagar. Se não
+  fechar, a API recusa (422) e a tela mostra a recusa com o botão "Usar R$ X nas formas de pagamento"; o valor nunca
+  muda sozinho, e a pessoa salva de novo.
+- **Converter em pedido** (29/12/2026, front oficial): em "Aguardando Envio" ou "Enviado", com a permissão
+  `budgets_convert`. A pessoa escolhe a forma de pagamento; **produto e serviço viram pedidos separados**. O orçamento
+  passa a "Confirmado" e o detalhe mostra o bloco **Conversão**, com a origem e o link de cada pedido.
+- **Motivo da alteração dos tributos** (29/12/2026, front oficial): no orçamento já enviado e com a foto fiscal gravada,
+  uma mudança que refaz o cálculo (Operação, produto, quantidade, preço, desconto, cliente ou data) exige o motivo, que
+  fica no histórico. Mudar só a observação não pede.
+- **Foto fiscal** (29/12/2026, front oficial): cada item guarda a versão do cálculo, a data e o motivo, à vista em
+  "Detalhar impostos".
 - **Cabeçalho em duas linhas** (refino de 22/12/2026): Código, Responsável e Data em cima; Cliente e Operação embaixo,
   com metade da largura cada, para o nome do cliente e da Operação não serem cortados.
 - **Operação do item**: sem Operação própria, o campo mostra "Do cabeçalho: {Operação}"; a pessoa pode trocar. Regra
@@ -29,13 +46,12 @@ lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [m
   IBS UF, IBS município e Imposto Seletivo "Não calculado") com Base, Alíquota e Valor, e as Pendências. Item novo:
   "Calculado ao salvar". Item mudado depois da gravação: aviso de que os valores serão recalculados.
 - **Pendências** só avisam (não impedem salvar), com as frases do motor da NF-e (`taxEngineWarningText`).
-- **Rodapé**: Subtotal, Desconto, Frete, Total, Total dos tributos e Total com tributos, com a nota do oficial: o
-  Total do orçamento **não** inclui os tributos; "Total com tributos" é só informativo. Refino de 22/12/2026: Frete
-  (o único campo editável) à esquerda e, à direita, o resumo `TotalsSummary` — Subtotal, Desconto e Frete em linhas,
-  **Total em destaque** embaixo de um divisor e os dois totais de tributos num bloco cinza só informativo, com a nota
-  visível (como no oficial) e sem repetir a mesma frase em dica.
-- **Visualização**: Operação no cabeçalho, Operação e Tributos por item (com a mesma linha expansível) e o mesmo
-  resumo de totais. Situação no `StatusTag` da listagem; quantidade em pt-BR ("2.400", sem zeros à direita).
+- **Rodapé** (refino de 22/12/2026): Frete (o único campo editável) à esquerda e, à direita, o resumo `TotalsSummary`:
+  Subtotal, Desconto e Frete em linhas e o valor em destaque embaixo de um divisor (Total ou Total a pagar, pela regra
+  do ano). ~~O Total nunca inclui os tributos e "Total com tributos" é só informativo~~ — Substituída em 29/12/2026
+  (front oficial): vale só para o ano que não soma.
+- **Visualização**: Operação no cabeçalho, a mesma seção "Detalhar impostos", o bloco Conversão e o mesmo resumo de
+  totais. Situação no `StatusTag` da listagem; quantidade em pt-BR ("2.400", sem zeros à direita).
 - **Link público do cliente**: coluna "Tributos (estimativa)" por item **só quando o orçamento traz tributos** (como no
   oficial) e, no resumo, "Total dos tributos (estimativa)", "Total com tributos" e a nota. Sem CST, classe nem
   Operação. Refino de 22/12/2026 (cliente final leigo): Cliente, Código e Data em `ViewField`; itens na `SimpleTable`
@@ -45,22 +61,31 @@ lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [m
   cima e o CPF/CNPJ embaixo, esmaecido (o nome deixa de ser cortado pelo documento).
 - **Abas** "Itens" e "Pagamentos" embaixo do cabeçalho (ajuste de 18/12/2026), no visual das abas da Ordem de compra.
 - **Itens em tabela** no mesmo padrão da tabela de itens de Compras deste front (`SimpleTable`, cabeçalho "título +
-  contador"), com os campos Produto, Unidade, Quantidade, Valor Unitário, Desconto (%), Desconto, Total, Operação e
-  Tributos do documento (o % antes do R$; máximo 100%; desconto acima do total da linha é recusado com aviso).
-- **Operação e Tributos na linha complementar do item** (refino de 22/12/2026, decisão de UX para o dono validar): as
-  nove colunas não cabem lado a lado em 1280–1440px com campos legíveis. A linha do item fica com Produto, Unidade,
-  Quantidade, Valor Unitário, Desconto (%), Desconto e Total (números à direita); logo embaixo, sem divisor, vem
-  "Operação ⓘ [campo]" e "Tributos R$ … Ver tributos ▾" (mesmos rótulos do oficial). "Ver tributos" só aparece quando
-  há tributos gravados; item novo mostra "Calculado ao salvar". Produto fica preso à esquerda e, desde o refino R3
-  (22/12/2026), a lixeira fica presa à direita se a tabela ainda precisar rolar (1280px com o menu secundário aberto:
-  os campos de número precisam das larguras atuais para "150.000,0000" e "R$ 1.050,00" não cortarem).
+  contador"), com os campos Produto, Unidade, Quantidade, Valor Unitário, Desconto (%), Desconto e Total (o % antes do
+  R$; máximo 100%; desconto acima do total da linha é recusado com aviso).
+- **Detalhar impostos** (29/12/2026, front oficial): a Operação e os Tributos de cada item ficam numa seção recolhível
+  embaixo da tabela (Produto, Operação, Tributos e "Ver tributos"), a mesma do pedido. Nasce recolhida, lembra a escolha
+  da pessoa e abre sozinha quando a API recusa a Operação de um item. ~~Operação e Tributos na linha complementar do
+  item (refino de 22/12/2026)~~ — Substituída em 29/12/2026 (front oficial).
+- Produto fica preso à esquerda e a lixeira à direita se a tabela ainda precisar rolar (refino R3, 22/12/2026: os campos
+  de número precisam das larguras atuais para "150.000,0000" e "R$ 1.050,00" não cortarem).
 - **Lista em 1280px** (refino R3, 22/12/2026): `Table` compacto, Cliente com o nome em até duas linhas e Responsável e
   Vl. total mais estreitos — as 7 colunas cabem com o menu secundário aberto (antes Vl. total ficava fora da tela).
-- Os pagamentos seguem como estavam neste front: o parcelamento novo do oficial (UT-000834) não faz parte destes
-  ajustes.
+- ~~Os pagamentos seguem como estavam neste front: o parcelamento novo do oficial (UT-000834) não faz parte destes
+  ajustes~~ — Substituída em 29/12/2026 (front oficial): valem as formas de pagamento como alternativas (acima).
 
 ## O que mudou
 
+- **Alinhamento com o front oficial (29/12/2026)**:
+  - `BudgetConvertDialog.tsx` (novo): escolha da forma de pagamento (`ChoiceCardGroup`), aviso de pedidos separados e
+    pedidos gerados com link; ação na listagem e na visualização (`src/hooks/useBudgetActions.ts`).
+  - `BudgetTotals.tsx` e `budget-payable.ts` (novos): Total ou Total a pagar pela regra do ano, no formulário, na
+    visualização e no link público; `BudgetPaymentsEditor.tsx` e `BudgetPaymentRow.tsx`: cada forma fecha com ele.
+  - `src/components/Sales/**` (novo, comum com o pedido): `SalesOperationSelect`, `SalesItemsTaxesSection` (seção
+    "Detalhar impostos"), `SalesItemTaxesDetail` (com a foto fiscal), `TaxReasonField` e as regras de
+    `sales-fiscal.ts`. Saíram `BudgetOperationSelect.tsx`, `BudgetItemTaxesDetail.tsx` e `BudgetItemSubLine.tsx`.
+  - Dados fictícios: `budgetsDemo.ts` com 9 orçamentos (o 000009 é de 08/03/2027), conversão, recusa da forma de
+    pagamento que não fecha e envio que congela a foto fiscal; cálculo comum em `salesFiscalDemo.ts`.
 - **Formulário** (`src/pages/Operacional/Budget/CreateOrUpdateBudget.tsx`): portado do oficial; Operação no
   cabeçalho (`BudgetOperationSelect.tsx`), abas, rodapé com tributos, avisos de "nada a salvar" e de campos inválidos.
 - **Tabela de itens** (`BudgetItemsEditor.tsx`): reescrita com o kit — `SimpleTable` (com a linha `detail` nova),
@@ -105,21 +130,26 @@ lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [m
 ## Como validar
 
 1. `yarn dev` com os dados fictícios; Operacional › Vendas › Orçamentos (`/operacional/orcamentos`).
-2. Novo orçamento: o campo Operação está vazio; a lista traz só Operações de saída ativas ("15 - Venda de milho",
-   "17 - Venda de soja — Tocantins"…; a "Venda de soja" inativa não aparece).
-3. No item, escolha "Pulverização aérea (por hectare)": a Operação do item só oferece a de serviço. Salve e reabra: a
-   coluna Tributos mostra o valor e "Ver tributos" abre o detalhe.
+2. Novo orçamento: a Operação já vem com a padrão de Parâmetros comerciais; a lista traz só Operações de saída ativas
+   ("15 - Venda de milho", "17 - Venda de soja — Tocantins"…; a "Venda de soja" inativa não aparece).
+3. No item, escolha "Pulverização aérea (por hectare)" e abra "Detalhar impostos": a Operação do item só oferece a de
+   serviço. Salve e reabra: a coluna Tributos mostra o valor e "Ver tributos" abre o detalhe com a foto fiscal.
 4. Abra o orçamento 000002 (Cooperativa): pendência "Falta a classificação de destinatário…" no detalhe.
 5. Visualização e link público (`/orcamento-aprovacao/demo-orcamento-001`): coluna e totais de tributos.
-6. Em 1440x900 (menu secundário aberto): a tabela de itens cabe sem rolagem lateral; Operação e Tributos ficam embaixo
-   de cada item; o Total aparece em destaque no resumo à direita do Frete.
-7. Testes: `npx vitest run src/pages/Operacional/Budget src/mocks/dev-api/handlers/budgetsDemo.test.ts`.
+6. Orçamento enviado: mude a quantidade de um item; aparece o "Motivo da alteração dos tributos", obrigatório. Mude só a
+   observação: o motivo não aparece.
+7. Orçamento com produto e serviço: "⋮" › "Converter em pedido", escolha a forma de pagamento; são dois pedidos, e a
+   visualização mostra o bloco Conversão.
+8. Em Tabelas da reforma, ponha 2027 com "Soma no total da NF?" = Sim e abra o 000009 (08/03/2027): o destaque passa a
+   ser "Total a pagar". Uma forma de pagamento que não fecha com ele é recusada, com o botão para usar o valor certo.
+9. Testes: `npx vitest run src/pages/Operacional/Budget src/components/Sales src/mocks/dev-api/handlers/budgetsDemo.test.ts`.
 
 ## A fazer
 
 - [x] ~~Front (protótipo de Operações): criar as Operações de saída "Venda de mercadoria para revenda" e uma de
       prestação de serviço~~ — feito em 22/12/2026 (refino R1, cadastro de Operações); o lookup do orçamento lê de lá.
-- [ ] Backend: `GET /budgets/defaults` com a Operação do parâmetro da empresa, quando a decisão adiada voltar.
+- [x] ~~Backend: `GET /budgets/defaults` com a Operação do parâmetro da empresa, quando a decisão adiada voltar~~ — a
+      API oficial já devolve (29/12/2026).
 - [x] ~~Front (casca): em 1280px com o menu secundário aberto sobram ~730px para o conteúdo; a lista de orçamentos e a
       tabela de itens ainda rolam um pouco na horizontal~~ — refino R3 (22/12/2026): a lista cabe; a tabela de itens
       ainda rola ~140px, com Produto e lixeira presos (os campos de número não encolhem sem cortar o valor).
@@ -130,8 +160,10 @@ lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [m
 
 - Link público: tributos por item ou só os totais (a decisão de 19/12 dizia só totais; o oficial mostra por item, e
   é o que está aqui).
-- Operação e Tributos do item na linha complementar (embaixo dos números) em vez de duas colunas a mais (refino de
-  22/12/2026).
+- ~~Operação e Tributos do item na linha complementar (embaixo dos números) em vez de duas colunas a mais (refino de
+  22/12/2026)~~ — resolvida em 29/12/2026: seção "Detalhar impostos", como no oficial.
+- Link público, ao escolher a forma de pagamento: a opção mostra o total sem tributos (como no oficial). No ano que soma,
+  esse valor é menor que o "Total a pagar" do resumo: manter igual ao oficial ou mostrar o Total a pagar?
 - Título da listagem segue "Orçamento" (singular, como o oficial); o menu e a trilha dizem "Orçamentos".
 
 ## Registro de edições
@@ -143,3 +175,5 @@ lista), [cte-formulario.md](cte-formulario.md) (mesmo lookup de Operações), [m
 | 22/12/2026 | 8338c39 | Lista cabe em 1280px com o menu secundário aberto (`Table` compacto, Cliente e Responsável em até 2 linhas); lixeira do item presa à direita. Validar: 1280x800, Comercial › Vendas › Orçamentos (Vl. total e "⋮" à vista); editar 000004 (Produto e lixeira à vista ao rolar a tabela de itens) |
 | 22/12/2026 | (este commit) | Produto do item mostra o nome inteiro em até 3 linhas (`SelectAsyncPaginate` ganhou `wrapValue`, opt-in) e sem o "x" de limpar na coluna estreita (o item sai pela lixeira); Responsável na edição passa a ser o do orçamento, igual à lista e à visualização, e no orçamento novo é quem está criando |
 | 22/12/2026 | (revisão visual das capturas, a commitar) | Visualizar (`BudgetDetalhe.tsx`): o título passa a "Orçamento <código>" e as ações (WhatsApp, E-mail, PDF, link, Editar) saem do cabeçalho e vão para o rodapé do `FormContainer`. |
+| 29/12/2026 | (a commitar) | Alinhamento com o front oficial: Operação padrão da empresa, Total a pagar pela regra do ano, formas de pagamento como alternativas, "Converter em pedido" (produto e serviço separados), seção "Detalhar impostos", foto fiscal e motivo no orçamento já enviado |
+| 30/12/2026 | (a commitar) | A linha de 2027 das alíquotas vale a partir de 01/03/2027 (Início da vigência); o orçamento 000009 da demonstração passou para 08/03/2027. |

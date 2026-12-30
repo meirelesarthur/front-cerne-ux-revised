@@ -25,6 +25,7 @@ import { ContainerGrid } from '@/components/ContainerGrid';
 import { DateInput } from '@/components/DateInput';
 import { Field } from '@/components/Form/Field';
 import { Select } from '@/components/Form/Select';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -59,14 +60,10 @@ import { useXmlDocumentIssuers, useXmlDocumentList } from './useXmlDocuments';
 import { XmlBulkActionBar } from './XmlBulkActionBar';
 import { XmlDocumentGroup, type XmlSelectionKey } from './XmlDocumentGroup';
 
-// GAP-XML-03 (Opção A) / DEC-037 — decisão do dono: nesta fatia, MDFe e DFe
-// ainda não têm arquivo XML resolvido pela API (`ResolveXmlDocumentPathAction`
-// devolve `null` para os 2 tipos). A linha continua listada e somada
-// (fidelidade ao legado, `XmlDocumentGroup.tsx` não filtra/esconde nada); só
-// a AÇÃO de exportação (download ZIP / enviar e-mail) fica restrita a estes 2
-// tipos. Único ponto desta constante — a fatia seguinte (MDFe/DFe) troca 1
-// linha aqui, sem tocar `XmlDocumentGroup.tsx`/`XmlBulkActionBar.tsx`.
-const EXPORTABLE_TYPES: XmlDocumentType[] = ['nfe', 'nfse'];
+// Os 4 tipos exportam (baixar ZIP e enviar por e-mail), como no front oficial (29/12/2026): a API já acha o XML do
+// MDF-e e o da DF-e. DF-e ainda não baixada da SEFAZ não tem arquivo e fica fora do ZIP. Substitui a restrição a NF-e
+// e NFS-e (GAP-XML-03 / DEC-037).
+const EXPORTABLE_TYPES: XmlDocumentType[] = ['nfe', 'nfse', 'mdfe', 'dfe'];
 const isXmlDocumentExportable = (type: XmlDocumentType) => EXPORTABLE_TYPES.includes(type);
 
 interface XmlDocumentsFilterFormValues {
@@ -273,14 +270,9 @@ export default function ArquivosXml() {
   return (
     <>
       <ContainerGrid>
-        <VStack align="stretch" gap={1} mb={6}>
-          <Text fontSize="2xl" fontWeight="bold" color="brandColorText">
-            {text.pageTitle}
-          </Text>
-          <Text fontSize="sm" color="fg.muted">
-            {text.pageSubtitle}
-          </Text>
-        </VStack>
+        <Box mb={6}>
+          <PageHeader title={text.pageTitle} description={text.pageSubtitle} />
+        </Box>
 
         {/* `overflowY="auto"` + `minH={0}` — sem isso, a `ContainerGrid`
             (que já entrega `flex:'0 1 auto'; minHeight:0` ao seu último

@@ -8,7 +8,7 @@
 // Estados: recolhida, aberta, com valores alterados, com erro, foco (cabeçalho é um botão), desabilitada
 // (abre só para leitura; quem decide é o conteúdo).
 
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 
 import { Box, Flex } from '@chakra-ui/react';
 
@@ -37,6 +37,8 @@ export interface AdvancedSectionProps {
    * obrigatório para você" na reforma tributária do produto, Q-07).
    */
   badge?: string;
+  /** Aditivo (29/12/2026): abre sozinha quando vira verdadeiro (ex.: recusa da API num campo dentro dela). */
+  forceOpen?: boolean;
   children: ReactNode;
 }
 
@@ -69,12 +71,17 @@ export function AdvancedSection({
   hasChanges,
   hasErrors,
   badge,
+  forceOpen,
   children,
 }: AdvancedSectionProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.advanced;
-  const [open, setOpen] = useState<boolean>(() => readStored(storageKey) ?? defaultOpen);
+  const [open, setOpen] = useState<boolean>(() => !!forceOpen || (readStored(storageKey) ?? defaultOpen));
   const contentId = useId();
+
+  useEffect(() => {
+    if (forceOpen) setOpen(true);
+  }, [forceOpen]);
 
   const toggle = () =>
     setOpen((current) => {

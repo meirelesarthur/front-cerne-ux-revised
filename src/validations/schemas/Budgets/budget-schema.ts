@@ -159,6 +159,17 @@ export const budgetSchema = (languageGB: LanguageDate) => {
     client: v.option<string>().required(messages.clientRequired),
     freight: numberOrNull().min(0, messages.freightMin).default(0),
     note: yup.string().nullable().default(null),
+    // DEC-534 (front oficial, 29/12/2026): motivo obrigatório só com mudança fiscal depois do envio — a tela informa a
+    // condição pelo contexto do formulário (`$taxReasonRequired`). O limite de 500 fica no próprio campo (`maxLength`).
+    tax_reason: yup
+      .string()
+      .nullable()
+      .default(null)
+      .when('$taxReasonRequired', {
+        is: true,
+        then: (schema) => schema.trim().required(messages.taxReasonRequired),
+        otherwise: (schema) => schema.nullable(),
+      }),
 
     items: yup.array().of(itemRowSchema).min(1, messages.itemsMin).default([]),
 

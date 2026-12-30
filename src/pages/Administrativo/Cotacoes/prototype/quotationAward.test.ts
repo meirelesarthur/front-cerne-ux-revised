@@ -4,7 +4,7 @@ import { buildProposalPlan, numberProposalOrders, suggestLowestCost, validatePro
 
 import { buildQuotationMap } from '../../Solicitacao/prototype/quotationMap';
 
-import { mapItemUuids, proposalsFromMap } from './quotationAward';
+import { mapItemUuids, paymentChoices, paymentsMissing, proposalsFromMap } from './quotationAward';
 
 // Mesmo desenho da 0022 de demonstração, menor: 3 itens, 4 fornecedores (um ainda não respondeu).
 // 08/12/2026: a aprovação é por PROPOSTA (~~vencedor por item~~); AgroNutri aceita fornecimento parcial.
@@ -85,6 +85,24 @@ describe('finalizar a cotação por proposta', () => {
   it('duas propostas que não aceitam parcial e cotaram o mesmo item não finalizam juntas', () => {
     const strict = proposals.map((p) => ({ ...p, acceptsPartial: false }));
     expect(validateProposalPlan(buildProposalPlan(items, strict, ['q-agronutri', 'q-campo']))).toBe('impossible');
+  });
+
+  // 29/12/2026 (front oficial): a escolha da condição de pagamento por proposta.
+  it('pede a condição só da proposta marcada que ofereceu mais de uma', () => {
+    const [sementes, agronutri] = map.suppliers.map((s) => s.uuid);
+    const offers = {
+      ...map,
+      suppliers: map.suppliers.map((s) => ({
+        ...s,
+        payment_conditions: s.uuid === agronutri ? ['30 dias', '30/60 dias'] : ['À vista'],
+      })),
+    };
+    expect(paymentChoices(offers, [sementes])).toEqual({});
+    const choices = paymentChoices(offers, [sementes, agronutri]);
+    expect(choices).toEqual({ [agronutri]: ['30 dias', '30/60 dias'] });
+    expect(paymentsMissing(choices, {})).toEqual([agronutri]);
+    expect(paymentsMissing(choices, { [agronutri]: '90 dias' })).toEqual([agronutri]);
+    expect(paymentsMissing(choices, { [agronutri]: '30 dias' })).toEqual([]);
   });
 
   it('a ordem de maior valor mantém o código; a outra vira filha', () => {

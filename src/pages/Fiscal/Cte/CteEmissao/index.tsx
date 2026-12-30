@@ -316,6 +316,7 @@ export default function CteEmissao() {
             canEmit={canEmit}
             canCancel={canCancel}
             canView={canView}
+            canOpenIbsCbsParameters={can('tax-rules_view')}
             onGerarXml={handleGerarXml}
             isGeneratingXml={isGeneratingXml}
             onTransmitir={handleTransmitir}

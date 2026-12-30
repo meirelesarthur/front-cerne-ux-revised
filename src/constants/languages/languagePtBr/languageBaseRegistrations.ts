@@ -1100,6 +1100,7 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       pageSubtitle: 'Administre as tabelas fiscais de incidência tributária por UF.',
       deletedToast: 'Tabela IBPT removida com sucesso',
       table: { uf: 'UF', versao: 'Versão', itemsCount: 'N. Registros' },
+      validity: { label: 'Vigência', status: 'Situação', ok: 'Vigente', expiring: 'Vence em breve', expired: 'Vencida', missing: 'Sem tabela' },
       actions: { view: 'Visualizar', delete: 'Excluir' },
       emptyState: {
         titleEmpty: 'Nenhuma tabela IBPT cadastrada.',
@@ -2220,6 +2221,10 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       },
       fields: {
         calcIcmsDesonerado: 'Cálculo e dedução de ICMS desonerado',
+        budgetDefaultOperation: 'Operação padrão do orçamento',
+        budgetDefaultOperationHelper:
+          'Vem preenchida em todo orçamento de venda novo e calcula o IBS/CBS estimado. Só Operações de saída ativas. Em branco, o orçamento fica sem Operação até alguém escolher.',
+        budgetDefaultOperationPlaceholder: 'Sem Operação padrão',
       },
       booleanOptions: {
         yes: 'Sim',
@@ -2234,6 +2239,14 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
           'As parametrizações são compartilhadas por todas as fazendas do tenant, mas o acesso exige uma fazenda ativa selecionada.',
       },
       savedToast: 'Parametrizações atualizadas com sucesso.',
+    },
+    commercial: {
+      title: 'Parâmetros comerciais',
+      subtitle: 'Padrões usados nos documentos de venda desta empresa.',
+      sections: { budget: 'Orçamento' },
+      noFarmDescription:
+        'Os parâmetros comerciais valem para todas as fazendas da empresa, mas o acesso exige uma fazenda ativa selecionada.',
+      savedToast: 'Parâmetros comerciais atualizados com sucesso.',
     },
   },
   typeTitle: {

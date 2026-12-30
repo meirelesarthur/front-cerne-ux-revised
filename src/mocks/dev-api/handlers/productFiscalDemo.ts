@@ -41,7 +41,7 @@ import type {
   ProductRecordDetail,
   ProductRecordOptions,
 } from '@/pages/CadastrosBase/Produtos/Catalogo/prototype/productRecordService';
-import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
+import { acceptsProductType, type FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import { productFiscalProblemTexts } from '@/pages/Fiscal/prototype/fiscalTexts';
 import type {
   ProductFiscalDetail,
@@ -70,6 +70,7 @@ import {
   withGroupDefaults,
 } from '@/utils/productFiscalCompleteness';
 import {
+  defaultSupplierOf,
   EMPTY_AGRONOMIC,
   EMPTY_STOCK,
   effectiveTracking,
@@ -78,6 +79,7 @@ import {
   type ProductRecordData,
   productRecordLayout,
   productRecordProblems,
+  type ProductSupplierLink,
   supplierLinkFor,
   visibleRecordProblems,
 } from '@/utils/productRecordRules';
@@ -86,7 +88,13 @@ import type { ProductData } from '@/@types/v2/Products';
 
 import { demoChangeAuthor, recordDemoChange, seedDemoChanges } from './changeLogDemo';
 import { DEMO_FISCAL_CATALOGS } from './fiscalCatalogsDemo';
-import { DEMO_FINANCIAL_CATEGORIES, demoOperationsAcceptingProductType } from './fiscalOperationsDemo';
+import {
+  DEMO_FINANCIAL_CATEGORIES,
+  DEMO_OPERATION,
+  demoOperationRef,
+  demoOperationsAcceptingProductType,
+  demoOperationTypeRule,
+} from './fiscalOperationsDemo';
 import {
   DEMO_CATEGORIES,
   DEMO_CONCENTRATION_UNITS,
@@ -111,7 +119,7 @@ import {
   demoProductGroup,
   demoProductGroups,
 } from './productGroupsDemoStore';
-import { demoSupplierName, demoSupplierOptions } from './suppliersDemoStore';
+import { demoSupplier, demoSupplierName, demoSupplierOptions } from './suppliersDemoStore';
 
 const PROBLEM_TEXTS = productFiscalProblemTexts(languageProductFiscal, languageFiscalKit);
 
@@ -210,6 +218,17 @@ interface DemoProduct {
   updated_by: string | null;
 }
 
+/** A Operação da última nota de cada código de exemplo já usado (aba "Códigos nos fornecedores", 29/12/2026). */
+const LAST_OPERATION_BY_CODE: Record<string, string> = {
+  'DS10-A': DEMO_OPERATION.combustiveis,
+  'LUB-15W40-20': DEMO_OPERATION.combustiveis,
+  'AN-NPK200520': DEMO_OPERATION.fertilizantes,
+  'AN-UREIA45-BAG': DEMO_OPERATION.fertilizantes,
+  'CA-INS-LAG-1L': DEMO_OPERATION.defensivos,
+  'AN-GLI-WG5': DEMO_OPERATION.defensivos,
+  'FRT-TON': DEMO_OPERATION.freteInsumos,
+};
+
 /** A ficha de um produto de exemplo, a partir da semente. */
 function fromSeed(seed: DemoProductSeed): DemoProduct {
   const uuid = productUuid(seed.n);
@@ -270,6 +289,8 @@ function fromSeed(seed: DemoProductSeed): DemoProduct {
         conversion: 'multiply',
         factor,
         is_default: isDefault ?? false,
+        last_operation: demoOperationRef(LAST_OPERATION_BY_CODE[code])?.name ?? null,
+        updated_at: seed.updated?.[0] ?? '2026-11-20T12:00:00.000Z',
       })),
       agronomic: {
         ...EMPTY_AGRONOMIC,
@@ -760,11 +781,93 @@ const RECORD_CONTEXT = {
 };
 
 /**
+ * O que só o cadastro inteiro sabe: o código já ligado a outro produto do mesmo fornecedor e o fornecedor desativado
+ * marcado como padrão (o padrão que já era e foi desativado depois continua). Mesmas frases da API oficial.
+ */
+function supplierCodesRefusal(data: ProductRecordData, before: DemoProduct | null): ReturnType<typeof refuse> | null {
+  const others = products.filter((p) => p.uuid !== before?.uuid);
+  const taken = data.suppliers.findIndex((link) =>
+    others.some((p) => supplierLinkFor(p.data.suppliers, link.supplier_uuid, link.supplier_code) >= 0)
+  );
+  if (taken >= 0)
+    return refuse(RECORD_PROBLEMS.code_taken, { [`suppliers.${taken}.supplier_code`]: [RECORD_PROBLEMS.code_taken] });
+  const marked = defaultSupplierOf(data.suppliers);
+  const wasDefault = before ? defaultSupplierOf(before.data.suppliers) : null;
+  if (marked && marked !== wasDefault && demoSupplier(marked)?.data.is_enabled === false)
+    return refuse(RECORD_PROBLEMS.inactive_default, { 'suppliers.default': [RECORD_PROBLEMS.inactive_default] });
+  return null;
+}
+
+/** A última Operação e a data da mudança são do servidor: a linha igual mantém as dela; a mudada ganha a data de agora. */
+function withSupplierCodeHistory(links: ProductSupplierLink[], before: DemoProduct | null): ProductSupplierLink[] {
+  const now = new Date().toISOString();
+  return links.map((link) => {
+    const old = before?.data.suppliers.find((l) => l.key === link.key);
+    const same =
+      !!old &&
+      old.supplier_uuid === link.supplier_uuid &&
+      old.supplier_code === link.supplier_code &&
+      old.unit === link.unit &&
+      old.conversion === link.conversion &&
+      old.factor === link.factor;
+    return {
+      ...link,
+      last_operation: old?.last_operation ?? null,
+      updated_at: same ? (old?.updated_at ?? null) : now,
+    };
+  });
+}
+
+/**
+ * A nota de entrada confirmada ensina o código ao produto (como a API oficial, `RememberSupplierCodesAction`): código
+ * novo entra com fator 1, sem mexer no padrão; código já conhecido só atualiza a Operação e a data; se estava em outro
+ * produto, sai de lá (a pessoa corrigiu na conferência). Produto fora do cadastro ou código vazio: não faz nada.
+ */
+export function demoLearnSupplierCode(input: {
+  product_uuid: string | null;
+  supplier_uuid: string;
+  supplier_code: string;
+  unit: string | null;
+  operation_uuid: string | null;
+  at: string;
+}): void {
+  const product = input.product_uuid ? find(input.product_uuid) : undefined;
+  if (!product || !input.supplier_code.trim()) return;
+  products.forEach((p) => {
+    if (p.uuid === product.uuid) return;
+    const index = supplierLinkFor(p.data.suppliers, input.supplier_uuid, input.supplier_code);
+    if (index >= 0) p.data.suppliers = p.data.suppliers.filter((_, i) => i !== index);
+  });
+  const last_operation = demoOperationRef(input.operation_uuid)?.name ?? null;
+  const at = supplierLinkFor(product.data.suppliers, input.supplier_uuid, input.supplier_code);
+  product.data.suppliers =
+    at >= 0
+      ? product.data.suppliers.map((link, i) =>
+          i === at ? { ...link, last_operation: last_operation ?? link.last_operation, updated_at: input.at } : link
+        )
+      : [
+          ...product.data.suppliers,
+          {
+            key: `sp-nota-${input.supplier_uuid}-${input.supplier_code}`,
+            supplier_uuid: input.supplier_uuid,
+            supplier_code: input.supplier_code.trim(),
+            unit: input.unit,
+            conversion: 'multiply',
+            factor: 1,
+            is_default: false,
+            last_operation,
+            updated_at: input.at,
+          },
+        ];
+}
+
+/**
  * Confere e prepara a ficha como a tela: os problemas da ficha (`productRecordProblems`) e os da classificação, com
  * o tipo e a tributação que valem (do grupo escolhido). Devolve a ficha pronta para gravar ou a recusa.
  */
 function checkRecord(
-  raw: unknown
+  raw: unknown,
+  before: DemoProduct | null = null
 ): { data: ProductRecordData; defaults: GroupFiscalDefaults } | { error: ReturnType<typeof refuse> } {
   const read = readRecord(raw);
   const category = categoryOf(read.category_uuid);
@@ -781,6 +884,12 @@ function checkRecord(
     const errors = Object.fromEntries(keys.map((key) => [key, [RECORD_PROBLEMS[problems[key]]]]));
     return { error: refuse(RECORD_PROBLEMS[problems[keys[0]]], errors) };
   }
+  // Códigos nos fornecedores (29/12/2026, front e API oficiais): só com a aba à vista.
+  if (productRecordLayout(typeNow, agroKind).tabs.includes('suppliers')) {
+    const refused = supplierCodesRefusal(data, before);
+    if (refused) return { error: refused };
+  }
+  data.suppliers = withSupplierCodeHistory(data.suppliers, before);
   if (data.group_uuid && !demoProductGroup(data.group_uuid))
     return { error: refuse(RECORD_PROBLEMS.required, { group_uuid: [RECORD_PROBLEMS.required] }) };
   if (data.fiscal.product_type && !PRODUCT_FISCAL_TYPES.includes(data.fiscal.product_type)) {
@@ -825,7 +934,7 @@ function recordOptions(): ProductRecordOptions {
     financial_categories: DEMO_FINANCIAL_CATEGORIES.map((c) => ({ uuid: c.uuid, name: c.name })),
     // 08/12/2026: o cadastro único de fornecedores (`suppliersDemoStore.ts`); o inativo segue na lista para o
     // vínculo que já existe continuar com nome.
-    suppliers: demoSupplierOptions(),
+    suppliers: demoSupplierOptions().map((s) => ({ ...s, is_enabled: demoSupplier(s.uuid)?.data.is_enabled !== false })),
     ingredients: Object.values(DEMO_INGREDIENTS),
     concentration_units: DEMO_CONCENTRATION_UNITS,
     toxicological_classes: DEMO_TOXICOLOGICAL_CLASSES,
@@ -964,7 +1073,7 @@ export function demoCreatedProducts(): {
 
 /**
  * D-50 (07/12/2026): o produto cujo vínculo de fornecedor casa com o fornecedor e o código do item da nota, com o
- * fator do fornecedor. Pronto para a nota de entrada casar primeiro por aqui (ver "A fazer" em `produtos.md`).
+ * fator do fornecedor. A nota de entrada lê os mesmos vínculos desde 29/12/2026 (`receivedDocumentsDemo.ts`).
  */
 export function demoProductBySupplierCode(
   supplierUuid: string | null | undefined,
@@ -1260,7 +1369,7 @@ export const productFiscalDemoRoutes: MockRoute[] = [
       const product = find(match[1]);
       if (!product) return MISSING;
       const input = parseBody(body);
-      const checked = checkRecord(input.data);
+      const checked = checkRecord(input.data, product);
       if ('error' in checked) return checked.error;
       const refused = recordClassification(
         product,
@@ -1323,8 +1432,11 @@ export const productFiscalDemoRoutes: MockRoute[] = [
     pattern: /^\/products\/options$/,
     handler: ({ params }) => {
       const search = norm(params.search);
+      // 29/12/2026 (front oficial): com a Operação do item, só os produtos que o tipo dela aceita.
+      const operationRule = demoOperationTypeRule(params.fiscal_operation_uuid as string | undefined);
       const rows = products
         .filter((p) => p.data.is_enabled && (!search || norm(`${p.code} ${p.data.description}`).includes(search)))
+        .filter((p) => !operationRule || acceptsProductType(operationRule, effectiveFiscal(p).product_type))
         .sort((a, b) => a.code.localeCompare(b.code))
         .map((p) => ({
           uuid: p.uuid,

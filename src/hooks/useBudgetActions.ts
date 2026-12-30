@@ -32,6 +32,10 @@
 // leitura pura (GET, sem mutation) — o chamador recebe `onWhatsappOpened`
 // para decidir COMO refletir o novo status (grid: `refetch()` da listagem;
 // detalhe: `refetch()` do próprio registro).
+//
+// UT-001229 (V-5, P8): "Converter em pedido" — o hook guarda qual orçamento está no diálogo
+// (`openConvertToOrders`/`closeConvertToOrders`); a mutação vive no `BudgetConvertDialog`, que trata a recusa no
+// próprio diálogo. `canConvertBudget` diz quando o botão aparece (Aguardando envio ou Enviado).
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -62,9 +66,24 @@ export interface UseBudgetActionsOptions {
   onWhatsappOpened?: () => void;
 }
 
+/** Status em que o orçamento ainda pode virar pedido (`AguardandoEnvio = 1`, `Enviado = 2`), P8. */
+const BUDGET_CONVERTIBLE_STATUSES: ReadonlyArray<number> = [1, 2];
+
+/**
+ * O botão "Converter em pedido" aparece? Só com status Aguardando envio ou Enviado (P8); a permissão
+ * `budgets_convert` é conferida pelo chamador.
+ * @param {number|null|undefined} status - status numérico do orçamento.
+ * @return {boolean} `true` quando pode converter.
+ */
+export function canConvertBudget(status: number | null | undefined): boolean {
+  return typeof status === 'number' && BUDGET_CONVERTIBLE_STATUSES.includes(status);
+}
+
 export function useBudgetActions({ languageGB, onWhatsappOpened }: UseBudgetActionsOptions) {
   const text = languageGB.budgets.budget;
 
+  // UT-001229 (V-5): orçamento aberto no diálogo "Converter em pedido" (`null` = fechado).
+  const [convertingBudgetUuid, setConvertingBudgetUuid] = useState<string | null>(null);
   const [downloadingReportUuid, setDownloadingReportUuid] = useState<string | null>(null);
   const [openingWhatsappUuid, setOpeningWhatsappUuid] = useState<string | null>(null);
   const [copyingLinkUuid, setCopyingLinkUuid] = useState<string | null>(null);
@@ -141,7 +160,18 @@ export function useBudgetActions({ languageGB, onWhatsappOpened }: UseBudgetActi
     emailMutation.mutate({ budgetUuid });
   }
 
+  function openConvertToOrders(budgetUuid: string) {
+    setConvertingBudgetUuid(budgetUuid);
+  }
+
+  function closeConvertToOrders() {
+    setConvertingBudgetUuid(null);
+  }
+
   return {
+    convertingBudgetUuid,
+    openConvertToOrders,
+    closeConvertToOrders,
     downloadingReportUuid,
     openingWhatsappUuid,
     copyingLinkUuid,

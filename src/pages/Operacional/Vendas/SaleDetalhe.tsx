@@ -40,6 +40,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { FieldNote } from '@/components/ui/FieldNote';
+import { HintIcon } from '@/components/ui/HintIcon';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -57,19 +59,32 @@ import type { SaleDetail } from '@/@types/v2/Sales';
 
 const SALES_LIST_ROUTE = '/operacional/vendas';
 
-function InfoField({ label, value }: { label: string; value: string }) {
+function InfoField({
+  label,
+  value,
+  hint,
+  testId,
+}: {
+  label: string;
+  value: string;
+  /** Explicação curta no ícone de ajuda ao lado do rótulo. */
+  hint?: string;
+  testId?: string;
+}) {
   return (
-    <Box>
-      <Text
-        fontSize="xs"
-        fontWeight="semibold"
-        color="fg.muted"
-        textTransform="uppercase"
-        letterSpacing="wide"
-        mb={1}
-      >
-        {label}
-      </Text>
+    <Box data-testid={testId}>
+      <Flex align="center" gap={1} mb={1}>
+        <Text
+          fontSize="xs"
+          fontWeight="semibold"
+          color="fg.muted"
+          textTransform="uppercase"
+          letterSpacing="wide"
+        >
+          {label}
+        </Text>
+        {hint && <HintIcon label={hint} />}
+      </Flex>
       <Text fontSize="sm" color="fg.default">
         {value}
       </Text>
@@ -87,6 +102,7 @@ export default function SaleDetalhe() {
   const itemText = text.form.fields.item;
   const header = text.form.fields.header;
   const footerText = text.form.fields.footer;
+  const payableText = detailText.payable;
   const noData = '—';
 
   const hasValidUuid = isValidGuid(uuid ?? null);
@@ -265,7 +281,7 @@ export default function SaleDetalhe() {
                         <Table.Cell>{row.warehouse?.name ?? noData}</Table.Cell>
                         <Table.Cell>{row.product?.description ?? noData}</Table.Cell>
                         <Table.Cell>{row.product?.measurement ?? noData}</Table.Cell>
-                        <Table.Cell>{row.quantity.toFixed(4)}</Table.Cell>
+                        <Table.Cell>{Number(row.quantity ?? 0).toFixed(4)}</Table.Cell>
                         <Table.Cell>{formatCurrencyBRL(row.price)}</Table.Cell>
                         <Table.Cell>{formatCurrencyBRL(row.discount ?? 0)}</Table.Cell>
                         <Table.Cell>{formatCurrencyBRL(row.total)}</Table.Cell>
@@ -316,7 +332,40 @@ export default function SaleDetalhe() {
                 label={footerText.total}
                 value={sale ? formatCurrencyBRL(sale.total) : noData}
               />
+              {/* Ano da venda soma IBS/CBS/IS: total a receber e tributos (estimativa). */}
+              {sale?.taxes_in_total && (
+                <>
+                  <InfoField
+                    label={payableText.totalPayable}
+                    hint={payableText.totalPayableHint}
+                    value={formatCurrencyBRL(sale.total_payable ?? sale.total)}
+                    testId="sale-total-payable"
+                  />
+                  <InfoField
+                    label={payableText.taxes}
+                    value={
+                      typeof sale.taxes_total === 'number'
+                        ? formatCurrencyBRL(sale.taxes_total)
+                        : noData
+                    }
+                  />
+                </>
+              )}
+              {/* Ano que não soma, com tributos calculados: só informativo. */}
+              {sale && !sale.taxes_in_total && typeof sale.taxes_total === 'number' && (
+                <InfoField
+                  label={payableText.taxesInformative}
+                  hint={payableText.taxesInformativeHint}
+                  value={formatCurrencyBRL(sale.taxes_total)}
+                  testId="sale-taxes-informative"
+                />
+              )}
             </SimpleGrid>
+            {sale?.taxes_partial && (
+              <Box mt={3} data-testid="sale-taxes-partial">
+                <FieldNote text={payableText.taxesPartial} hint={payableText.taxesPartialHint} />
+              </Box>
+            )}
           </Box>
 
           {/* ---- Seção 4 — Auditoria (created_at/updated_at). ---- */}

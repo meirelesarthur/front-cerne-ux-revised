@@ -82,7 +82,7 @@ export const navAliases: Record<string, string[]> = {
   'fin-imp': ['Importación de Mov. Bancarios'],
   'fis-lcd': ['LCDPR — Libro Caja Digital'],
   'cad-fis-sin': ['Sincronización de Documentos Fiscales'],
-  'cad-fis-exc': ['Excepciones fiscales'],
+  'cad-fis-reg': ['Excepciones fiscales'],
   'cad-fis-ori': ['ORIGEM_MERCADORIA', 'origen', 'mercadería nacional', 'mercadería importada', 'importado', 'origen del ICMS', 'NF-e'],
   'cad-ref-gru': ['OBFI5050', 'grupo fiscal', 'reforma tributaria', 'IBS', 'CBS'],
   'cad-ref-ali': ['OBFI5060', 'alícuota del IBS', 'alícuota de la CBS', 'IBS estatal', 'IBS municipal', 'impuesto selectivo', 'transición tributaria', 'reforma tributaria'],

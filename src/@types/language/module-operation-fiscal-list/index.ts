@@ -1,7 +1,7 @@
 // src/@types/language/module-operation-fiscal-list/index.ts
 // -----------------------------------------------------------------------------
-// Textos da lista de Operações por intenção (T-05), de "Usar modelos" (pacote padrão, ESP-13), de "Desativar
-// cópias" (Operações parecidas, ESP-08, regra 10) e da criação com o seletor por intenção (C-11). Onda F5 da fila
+// Textos da lista de Operações por intenção (T-05), de "Usar modelos" (pacote padrão, ESP-13) e de "Desativar
+// cópias" (Operações parecidas, ESP-08, regra 10). Desde 29/12/2026 a criação é a ficha em branco. Onda F5 da fila
 // fiscal (03/12/2026; protótipo, não portar enquanto a API não existir). Os rótulos comuns (grupos, direção,
 // origem, situação, CFOP, completude, uso, recusas) ficam em `operationFiscal`.
 // -----------------------------------------------------------------------------
@@ -102,18 +102,5 @@ export interface ModuleOperationFiscalList {
     createdNone: string;
     selectAll: string;
     clearAll: string;
-  };
-  /** Criação a partir de um modelo (C-11). */
-  create: {
-    templateHint: string;
-    /** Uma parecida: "{names}". */
-    similarReason: string;
-    /** Duas ou mais: "{count}" e "{names}". */
-    similarReasonMany: string;
-    similarNextStep: string;
-    similarNextStepMany: string;
-    /** "Abrir {name}". */
-    openSimilar: string;
-    createdToast: string;
   };
 }

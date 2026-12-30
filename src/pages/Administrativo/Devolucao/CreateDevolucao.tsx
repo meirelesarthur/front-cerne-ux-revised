@@ -58,9 +58,10 @@ import { listEmployeeOptions } from '@/services/v2/CadastrosBase/Employee/employ
 import { createDevolution, listDevolutions } from '@/services/v2/Devolutions/devolution-service';
 
 import type { EmployeeOption } from '@/@types/v2/CadastrosBase/employee';
-import type { CreateDevolutionPayload, DevolutionCreateForm } from '@/@types/v2/Devolutions';
+import type { DevolutionCreateForm } from '@/@types/v2/Devolutions';
 
 import { DevolucaoItemsEditor } from './DevolucaoItemsEditor';
+import { buildCreateDevolutionPayload, emptyDevolutionItem } from './devolutionPayload';
 
 import type { DevolutionItemsFieldValues } from './DevolucaoItemsEditor';
 import type { UseFieldArrayAppend } from 'react-hook-form';
@@ -117,7 +118,8 @@ export default function CreateDevolucao() {
     defaultValues: {
       date: todayDateInputValue(),
       requester: null,
-      items: [],
+      // Já nasce com uma linha em branco: o grupo é obrigatório (29/12/2026, front oficial).
+      items: [emptyDevolutionItem()],
     },
   });
 
@@ -138,18 +140,8 @@ export default function CreateDevolucao() {
   // NUNCA entram no payload (client-only). Itens SEM `warehouse_uuid`
   // (`StoreDevolutionItemData` não tem esse campo, divergência #4).
   async function tryPersistDevolucao(data: DevolutionCreateForm) {
-    const payload: CreateDevolutionPayload = {
-      date: data.date,
-      requester: data.requester!.value,
-      items: data.items.map((item) => ({
-        stock_uuid: item.stock_id!.value,
-        quantity: Number(item.quantity),
-        amount: Number(item.amount),
-        cost_center_uuid: item.cost_center_id!.value,
-      })),
-    };
-
-    return await createDevolution(payload);
+    // A requisição de origem vai por item, só quando escolhida (`devolutionPayload.ts`).
+    return await createDevolution(buildCreateDevolutionPayload(data));
   }
 
   async function onSubmit(data: DevolutionCreateForm) {

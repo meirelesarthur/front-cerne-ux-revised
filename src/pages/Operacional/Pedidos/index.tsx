@@ -39,7 +39,7 @@
 
 import { useMemo, useState, type ElementType } from 'react';
 
-import { Box, Flex, Text, useDisclosure, VStack } from '@chakra-ui/react';
+import { Box, Flex, Text, useDisclosure } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { format } from 'date-fns';
 import { FiFileText } from 'react-icons/fi';
@@ -50,6 +50,7 @@ import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { HeaderGrid } from '@/components/HeaderGrid';
 import { Table } from '@/components/Table';
 import { ListToolbar } from '@/components/ui/ListToolbar';
+import { PageHeader } from '@/components/ui/PageHeader';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
 
@@ -349,11 +350,7 @@ export default function OrdersList() {
             />
           }
         >
-          <VStack align="flex-start" gap={1}>
-            <Text fontSize="2xl" fontWeight="bold" color="brandColorText">
-              {text.singularLabel}
-            </Text>
-          </VStack>
+          <PageHeader title={text.singularLabel} count={ordersList.data?.data?.pagination?.total} />
         </HeaderGrid>
 
         <ListToolbar

@@ -38,6 +38,8 @@ export interface SupplyRuleRow {
   is_authorizer?: boolean;
   approved_quotations_count?: number;
   has_financial?: boolean;
+  /** 29/12/2026: etapa do pedido (`solicitacao`, `cotacao`, `ordem`); ausente = não informada. */
+  stage?: string | null;
 }
 
 export interface SupplyActionContext {
@@ -116,6 +118,8 @@ export function canStepBack(
   if (options?.excludeFirstStatus && row.status === requestPurchaseStatus.solicitacao) {
     return false;
   }
+  // 29/12/2026 (front oficial): a Ordem de compra não volta para uma etapa anterior.
+  if (row.stage === 'ordem') return false;
   return isResponsible(row, ctx) && ctx.can('request-purchases_edit');
 }
 

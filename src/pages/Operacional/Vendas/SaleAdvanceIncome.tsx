@@ -20,7 +20,10 @@
 // `InputReadOnly` com valor fixo; NUNCA um Select real, NUNCA lidos do
 // payload (o servidor sempre grava esses 3 valores).
 //
-// `amount` default = `sale.total` (draft), editável (obrigatório `>0`).
+// `amount` default = total a receber previsto (`total_payable`: soma IBS/CBS/IS
+// quando a regra do ano soma) ou, sem ele, `sale.total`; editável (`>0`).
+// "Dedutível" (29/12/2026, front oficial): obrigatório, nasce Sim; empresa que
+// não usa fiscal = Não, só leitura.
 // `SE012` preservado — NENHUMA baixa automática; sucesso navega para
 // `/financeiro/receber/:incomeUuid` (PARADA-6, `writeoff_hint`/
 // `income.uuid`), onde vive `IncomeAutomaticWriteoffSection`.
@@ -30,7 +33,7 @@
 // `append`/`remove` por prop, nunca instancia o próprio array.
 // -----------------------------------------------------------------------------
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Box, SimpleGrid, Skeleton, Text, VStack } from '@chakra-ui/react';
 import {
@@ -54,9 +57,11 @@ import { Select } from '@/components/Form/Select';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { toaster } from '@/components/ui/toaster';
 
 import { AuthContext } from '@/contexts/AuthContext';
 
+import { useCurrentFarm } from '@/hooks/useCurrentFarm';
 import { useCustomFormQueryById } from '@/hooks/useCustomFormQueryById';
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -140,6 +145,20 @@ async function listProprietaryOptionsPaginated(params: ListProprietaryOptionsPag
   };
 }
 
+/**
+ * Valor sugerido do adiantamento: o total a receber previsto (com IBS/CBS/IS quando a regra do ano soma) ou, sem ele,
+ * o total da venda. Só sugere; a pessoa pode mudar.
+ * @param {object} sale - venda do rascunho.
+ * @return {number} valor a preencher.
+ */
+function advanceSuggestedAmount(sale: SaleAdvanceIncomeDraft['sale']): number {
+  const payable = Number(sale.total_payable);
+  if (sale.total_payable !== null && sale.total_payable !== undefined && Number.isFinite(payable)) {
+    return payable;
+  }
+  return Number(sale.total) || 0;
+}
+
 export default function SaleAdvanceIncome() {
   const { uuid } = useParams<{ uuid: string }>();
   const navigate = useNavigate();
@@ -172,7 +191,9 @@ export default function SaleAdvanceIncome() {
     handleSubmit,
     reset,
     setValue,
-    formState: { errors, dirtyFields, isSubmitting },
+    getValues,
+    trigger,
+    formState: { errors, dirtyFields, isSubmitting, isSubmitted },
   } = useForm<SaleAdvanceIncomeForm>({
     mode: 'onChange',
     resolver: saleAdvanceIncomeSchemaResolver(languageGB),
@@ -188,7 +209,7 @@ export default function SaleAdvanceIncome() {
       dt_emission: todayIso(),
       due_date: '',
       note: '',
-      fiscal_document: booleanOptions.getOption(false, languageGB),
+      fiscal_document: booleanOptions.getOption(true, languageGB),
       discount: 0,
       penalty: 0,
       interest: 0,
@@ -206,12 +227,32 @@ export default function SaleAdvanceIncome() {
     remove: removeAllocation,
   } = useFieldArray({ control, name: 'allocations' });
 
+  // Empresa que não usa fiscal: "Dedutível" fica Não, só leitura.
+  const tenantUseFiscal = useCurrentFarm().data?.tenant?.use_fiscal;
+  const isFiscalDocumentReadonly = tenantUseFiscal === false;
+
+  // Os `useWatch` vêm ANTES da carga do rascunho: com o cache quente o `reset` roda já na montagem, e sem a assinatura
+  // o valor do título ficaria R$ 0,00 na "Soma do rateio".
+  const amount = Number(useWatch({ control, name: 'amount' })) || 0;
+  const allocatedTotal = (useWatch({ control, name: 'allocations' }) ?? []).reduce(
+    (sum, row) => sum + (Number(row?.value) || 0),
+    0
+  );
+
+  // Preenchimento UMA vez por venda: não depende do fim da nova busca em segundo plano, nunca usa o rascunho de outra
+  // venda e nunca apaga o que a pessoa já digitou. A ref é a guarda na hora; o estado segura a tela.
+  const [hydratedUuid, setHydratedUuid] = useState<string | null>(null);
+  const hydratedRef = useRef<string | null>(null);
+
   // ✅ LEI 2 — função nomeada com guarda de `dirtyFields`, `resetForce` na
-  // carga inicial. Só pré-preenche `amount` (default = saldo/total da
+  // carga inicial. Só pré-preenche `amount` (default = total a receber da
   // venda) — os demais campos nascem em branco (não existe "edição" deste
   // form, é sempre criação a partir do draft).
   function fillAdvanceIncomeForm(data: SaleAdvanceIncomeDraft, resetForce?: boolean) {
+    if (hydratedRef.current === data.sale.uuid || data.sale.uuid !== uuid) return;
     if (!isEmpty(dirtyFields) || resetForce) {
+      hydratedRef.current = data.sale.uuid;
+      setHydratedUuid(data.sale.uuid);
       reset({
         number: '',
         type_title_uuid: null,
@@ -219,11 +260,11 @@ export default function SaleAdvanceIncome() {
         payment_type: 4,
         installment: 1,
         qtd_installments: 1,
-        amount: data.sale.total,
+        amount: advanceSuggestedAmount(data.sale),
         dt_emission: todayIso(),
         due_date: '',
         note: '',
-        fiscal_document: booleanOptions.getOption(false, languageGB),
+        fiscal_document: booleanOptions.getOption(tenantUseFiscal !== false, languageGB),
         discount: 0,
         penalty: 0,
         interest: 0,
@@ -243,11 +284,62 @@ export default function SaleAdvanceIncome() {
     fillForm: fillAdvanceIncomeForm,
   });
 
-  const isLoadingDraft = checkLoadingStatus([advanceIncomeQuery as any]);
-  const hasDraftLoadError = !isLoadingDraft && !!(advanceIncomeQuery as any)?.isError;
-  const draft = (advanceIncomeQuery as any)?.data as SaleAdvanceIncomeDraft | undefined;
+  const draftData = (advanceIncomeQuery as any)?.data as SaleAdvanceIncomeDraft | undefined;
+  // Só vale o rascunho DESTA venda.
+  const draft = draftData?.sale?.uuid === uuid ? draftData : undefined;
 
-  const amount = Number(useWatch({ control, name: 'amount' })) || 0;
+  // Cache quente com nova busca em andamento: o hook ainda não chamou o preenchimento.
+  useEffect(() => {
+    if (draft && hydratedRef.current !== draft.sale.uuid) fillAdvanceIncomeForm(draft, true);
+  }, [draft, hydratedUuid, uuid]);
+
+  // Trocou de venda no mesmo componente: descarta o preenchimento anterior.
+  useEffect(() => {
+    if (hydratedRef.current && hydratedRef.current !== uuid) {
+      hydratedRef.current = null;
+      setHydratedUuid(null);
+    }
+  }, [uuid]);
+
+  // O total mudou na API e a pessoa ainda não mexeu no Valor: acompanha.
+  useEffect(() => {
+    if (!draft || hydratedUuid !== draft.sale.uuid) return;
+    const suggested = advanceSuggestedAmount(draft.sale);
+    if (!dirtyFields.amount && Number(getValues('amount')) !== suggested) {
+      setValue('amount', suggested, { shouldDirty: false });
+    }
+  }, [draft?.sale.total, draft?.sale.total_payable, hydratedUuid]);
+
+  // A informação de uso do fiscal pode chegar depois do preenchimento.
+  useEffect(() => {
+    if (tenantUseFiscal === undefined || dirtyFields.fiscal_document) return;
+    setValue('fiscal_document', booleanOptions.getOption(tenantUseFiscal, languageGB), {
+      shouldDirty: false,
+    });
+  }, [tenantUseFiscal, hydratedUuid]);
+
+  const isHydrating = !!draft && hydratedUuid !== draft.sale.uuid;
+  const isLoadingDraft = checkLoadingStatus([advanceIncomeQuery as any]) || isHydrating;
+  const hasDraftLoadError = !isLoadingDraft && !!(advanceIncomeQuery as any)?.isError;
+
+  // Depois de tentar salvar, revalida a soma do rateio quando o Valor ou o rateio mudam.
+  useEffect(() => {
+    if (isSubmitted) void trigger('allocations');
+  }, [allocatedTotal, amount, isSubmitted, trigger]);
+
+  // Linha "Total a receber previsto": só quando a previsão difere do total da venda.
+  function advancePayableLine(): string | null {
+    if (!draft) return null;
+    const saleTotal = Number(draft.sale.total) || 0;
+    const payable = advanceSuggestedAmount(draft.sale);
+    if (Math.abs(payable - saleTotal) <= 0.005) return null;
+    const taxes = draft.sale.taxes_total ?? payable - saleTotal;
+    return advanceText.payableHint
+      .replace('{payable}', formatCurrencyBRL(payable))
+      .replace('{total}', formatCurrencyBRL(saleTotal))
+      .replace('{taxes}', formatCurrencyBRL(Number(taxes)));
+  }
+  const payableLine = advancePayableLine();
 
   const advanceIncomeMutation = useRequest({
     asyncFunction: tryPersistAdvanceIncome,
@@ -281,7 +373,7 @@ export default function SaleAdvanceIncome() {
       due_date: data.due_date,
       amount: Number(data.amount),
       note: data.note,
-      fiscal_document: !!data.fiscal_document?.value,
+      fiscal_document: data.fiscal_document?.value === true,
       discount: Number(data.discount) || 0,
       penalty: Number(data.penalty) || 0,
       interest: Number(data.interest) || 0,
@@ -290,7 +382,8 @@ export default function SaleAdvanceIncome() {
       categories: data.allocations.map((row) => ({
         category_uuid: row.category_uuid!.value,
         center_uuid: row.center_uuid!.value,
-        plan_account_uuid: row.plan_account_uuid?.value || null,
+        // A API resolve a conta pela categoria.
+        plan_account_uuid: null,
         value: Number(row.value),
       })),
     };
@@ -300,6 +393,13 @@ export default function SaleAdvanceIncome() {
 
   async function onSubmit(data: SaleAdvanceIncomeForm) {
     await advanceIncomeMutation.mutateAsync(data);
+  }
+
+  // Salvar barrado pela validação nunca é silencioso: a mensagem da soma do rateio, ou o aviso geral.
+  function onInvalid(formErrors: typeof errors) {
+    const allocationsMessage = (formErrors.allocations as { message?: string } | undefined)
+      ?.message;
+    toaster.warning({ description: allocationsMessage || advanceText.validation.invalidFields });
   }
 
   const isSaving = advanceIncomeMutation.isPending || isSubmitting;
@@ -350,7 +450,11 @@ export default function SaleAdvanceIncome() {
             />
           </VStack>
         ) : (
-          <Form noPadding id="sale-advance-income-form" onSubmit={handleSubmit(onSubmit)}>
+          <Form
+            noPadding
+            id="sale-advance-income-form"
+            onSubmit={handleSubmit(onSubmit, onInvalid)}
+          >
             {/* Identificação da Venda (display-only, `BuildAdvanceIncome
                 DraftAction`) — `client` NUNCA é campo do form/payload. */}
             <SimpleGrid columns={columnsForm.default} gap={6}>
@@ -364,6 +468,11 @@ export default function SaleAdvanceIncome() {
                 value={formatCurrencyBRL(draft?.sale.total ?? 0)}
               />
             </SimpleGrid>
+            {payableLine && (
+              <Text fontSize="sm" color="fg.muted" mt={2} data-testid="sale-advance-payable">
+                {payableLine}
+              </Text>
+            )}
 
             {/* `FM006` — cabeçalho do título. */}
             <SimpleGrid columns={columnsForm.default} gap={6} mt={6}>
@@ -492,14 +601,16 @@ export default function SaleAdvanceIncome() {
               <Controller
                 name="fiscal_document"
                 control={control}
-                render={({ field }) => (
+                render={({ field, fieldState: { error } }) => (
                   <Select
                     name={field.name}
                     label={advanceText.fields.fiscalDocument}
                     options={booleanOptions.options(languageGB)}
                     value={field.value ?? null}
                     onChange={(option) => field.onChange(option ?? null)}
-                    isDisabled={!canSave}
+                    error={error?.message}
+                    isRequired
+                    isDisabled={!canSave || isFiscalDocumentReadonly}
                     noClearable
                   />
                 )}
@@ -606,6 +717,7 @@ export default function SaleAdvanceIncome() {
                 }
                 remove={removeAllocation}
                 setValue={setValue}
+                getValues={getValues}
                 amount={amount}
                 errors={errors}
                 languageGB={languageGB}

@@ -1,3 +1,5 @@
+// 29/12/2026 (front oficial): "Em compra" e "Recebimento" saíram do hub (são da Ordem de compra), "Para eu aprovar"
+// aparece para qualquer pessoa e "Todas"/"Criadas por mim" pedem o escopo. Os casos antigos mudaram por isso.
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -9,74 +11,64 @@ import {
 } from './purchaseOrderViews';
 
 const canOnly = (...perms: string[]) => (permission: string) => perms.includes(permission);
+const byKey = Object.fromEntries(PURCHASE_ORDER_VIEWS.map((view) => [view.key, view]));
 
 describe('purchaseOrderViews', () => {
-  it('cobre as 7 listas atuais em 9 visões (Todas + rejeitadas e canceladas separadas)', () => {
-    expect(PURCHASE_ORDER_VIEWS).toHaveLength(9);
-    expect(new Set(PURCHASE_ORDER_VIEWS.map((v) => v.legacyPath)).size).toBe(7);
+  it('tem 7 visões, na ordem do oficial, sem "Em compra" nem "Recebimento"', () => {
+    expect(PURCHASE_ORDER_VIEWS.map((view) => view.key)).toEqual([
+      'todas',
+      'minhas',
+      'responsabilidade',
+      'aprovar',
+      'cotacao',
+      'rejeitadas',
+      'canceladas',
+    ]);
+    expect(new Set(PURCHASE_ORDER_VIEWS.map((view) => view.legacyPath)).size).toBe(5);
   });
 
-  it('abre em "Todas" por padrão, que pede o escopo completo', () => {
-    const visible = visiblePurchaseOrderViews(() => true);
-    expect(resolvePurchaseOrderView(null, visible)).toBe('todas');
-    expect(PURCHASE_ORDER_VIEWS.at(0)?.fixedFilter).toEqual({ scope: 'all' });
+  it('abre em "Todas" por padrão, com os pedidos do contratante; "Criadas por mim" só os da pessoa', () => {
+    expect(resolvePurchaseOrderView(null, visiblePurchaseOrderViews(() => true))).toBe('todas');
+    expect(byKey.todas.fixedFilter).toEqual({ scope: 'tenant' });
+    expect(byKey.minhas.fixedFilter).toEqual({ scope: 'mine' });
   });
 
   it('rejeitadas e canceladas fixam a situação na mesma lista', () => {
-    const byKey = Object.fromEntries(PURCHASE_ORDER_VIEWS.map((v) => [v.key, v]));
     expect(byKey.rejeitadas.fixedFilter).toEqual({ status: 5 });
     expect(byKey.canceladas.fixedFilter).toEqual({ status: 10 });
   });
 
   it('link antigo ?visao=encerradas abre Rejeitadas', () => {
-    const visible = visiblePurchaseOrderViews(() => true);
-    expect(resolvePurchaseOrderView('encerradas', visible)).toBe('rejeitadas');
+    expect(resolvePurchaseOrderView('encerradas', visiblePurchaseOrderViews(() => true))).toBe('rejeitadas');
   });
 
-  it('abre a tela com qualquer uma das 6 permissões de leitura', () => {
+  it('as permissões do menu são as das visões com perfil', () => {
     expect(PURCHASE_ORDER_PERMISSIONS).toEqual([
       'request-purchases_view',
-      'request-authorization_view',
       'request-quotation_view',
-      'request-buy_view',
-      'request-receipts_view',
       'rejected-requests_view',
     ]);
   });
 
-  it('mostra só as visões que a pessoa pode ver', () => {
-    const visible = visiblePurchaseOrderViews(canOnly('request-buy_view', 'request-receipts_view'));
-    expect(visible.map((v) => v.key)).toEqual(['compra', 'recebimento']);
+  it('"Para eu aprovar" aparece sem perfil nenhum', () => {
+    expect(visiblePurchaseOrderViews(() => false).map((view) => view.key)).toEqual(['aprovar']);
   });
 
-  it('request-purchases_view libera "Criadas por mim" e "Sob minha responsabilidade"', () => {
+  it('request-purchases_view libera Todas, Criadas por mim e Sob minha responsabilidade', () => {
     const visible = visiblePurchaseOrderViews(canOnly('request-purchases_view'));
-    expect(visible.map((v) => v.key)).toEqual(['todas', 'minhas', 'responsabilidade']);
+    expect(visible.map((view) => view.key)).toEqual(['todas', 'minhas', 'responsabilidade', 'aprovar']);
   });
 
-  it('respeita a visão da URL quando permitida', () => {
-    const visible = visiblePurchaseOrderViews(() => true);
-    expect(resolvePurchaseOrderView('aprovar', visible)).toBe('aprovar');
-  });
-
-  it('cai na primeira visão permitida quando a da URL é inválida ou proibida', () => {
-    const visible = visiblePurchaseOrderViews(canOnly('request-buy_view'));
-    expect(resolvePurchaseOrderView('aprovar', visible)).toBe('compra');
-    expect(resolvePurchaseOrderView('xyz', visible)).toBe('compra');
-    expect(resolvePurchaseOrderView(null, visible)).toBe('compra');
-  });
-
-  it('com o protótipo, "Em compra" e "Recebimento" saem (são da Ordem de compra, Onda 4)', () => {
-    const keys = visiblePurchaseOrderViews(() => true, true).map((v) => v.key);
-    expect(keys).toEqual(['todas', 'minhas', 'responsabilidade', 'aprovar', 'cotacao', 'rejeitadas', 'canceladas']);
-    expect(visiblePurchaseOrderViews(() => true, false)).toHaveLength(9);
-  });
-
-  it('sem nenhuma permissão não há visão', () => {
+  it('respeita a visão da URL quando permitida; senão, a primeira permitida', () => {
+    expect(resolvePurchaseOrderView('aprovar', visiblePurchaseOrderViews(() => true))).toBe('aprovar');
+    const visible = visiblePurchaseOrderViews(canOnly('request-quotation_view'));
+    expect(resolvePurchaseOrderView('todas', visible)).toBe('aprovar');
+    expect(resolvePurchaseOrderView('compra', visible)).toBe('aprovar');
+    expect(resolvePurchaseOrderView('cotacao', visible)).toBe('cotacao');
     expect(resolvePurchaseOrderView('minhas', [])).toBeUndefined();
   });
 
   it('monta o link da visão', () => {
-    expect(purchaseOrderViewPath('recebimento')).toBe('/administrativo/ordens-de-compra?visao=recebimento');
+    expect(purchaseOrderViewPath('aprovar')).toBe('/administrativo/ordens-de-compra?visao=aprovar');
   });
 });

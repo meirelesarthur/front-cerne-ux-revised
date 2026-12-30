@@ -11,6 +11,9 @@
 //
 // A ciência do encarregado de quem pediu (perfil Completo) aparece como etapa à parte e NÃO conta como aprovação
 // (`SCIENCE_COUNTS_AS_APPROVAL = false`, decisão do dono).
+//
+// 29/12/2026 (front oficial): a simulação recebe a ORIGEM (Cotação ou Ordem avulsa; na avulsa não há mínimo de
+// cotações nem ciência) e QUEM PEDE (fica fora da 1ª aprovação; a ciência só acontece se tiver encarregado ativo).
 // -----------------------------------------------------------------------------
 
 import {
@@ -18,13 +21,15 @@ import {
   bandRange,
   type FinishDecision,
   finishDecision,
+  needsScience,
   type QuoteBand,
   quoteRequirement,
   SCIENCE_COUNTS_AS_APPROVAL,
 } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/purchaseParameters';
-import type { Approver } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/approvers';
+import { type Approver, supervisorsOf } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/approvers';
 import {
   approvalWindowStart,
+  autoApprovalLimit,
   type AutoApprovalRule,
 } from '@/pages/Administrativo/Solicitacao/prototype/autoApprovalWindow';
 import type { PurchaseOrderFlowProfile } from '@/pages/Administrativo/Solicitacao/prototype/purchaseOrderSteps';
@@ -51,7 +56,14 @@ export function approvedInWindowOn(
   return { start, used };
 }
 
+/** De onde a compra simulada vem. */
+export type ApprovalSimulationKind = 'quotation' | 'standalone';
+
 export interface ApprovalSimulationInput {
+  /** Padrão: Cotação. */
+  kind?: ApprovalSimulationKind;
+  /** Quem pede (o solicitante da Cotação ou quem cria a Ordem avulsa). */
+  requesterUuid?: string | null;
   value: number;
   /** A data da compra (AAAA-MM-DD). */
   on: string;
@@ -71,10 +83,12 @@ export interface ApprovalSimulation {
   /** Faixa da alçada (em `approval` e `noApprover`). */
   band: { from: number | null; to: number | null } | null;
   window: { start: string; used: number; limit: number | null };
-  /** Mínimo de cotações respondidas da faixa do valor (0 = sem mínimo). */
-  quotesRequired: number;
+  /** Mínimo de cotações respondidas da faixa do valor (0 = sem mínimo; `null` = não se aplica à Ordem avulsa). */
+  quotesRequired: number | null;
   /** Ciência do encarregado de quem pediu antes da aprovação (perfil Completo, quando há encarregado). */
   science: boolean;
+  /** Quem dá a ciência (os encarregados ativos de quem pede); vazio quando ela não acontece. */
+  scienceBy: string[];
   /** A ciência conta como aprovação? Não (decisão do dono). */
   scienceCountsAsApproval: boolean;
   /** "Vale a partir de" das alçadas usadas (`null` = nenhuma alçada em vigor na data). */
@@ -96,14 +110,22 @@ export function simulateApproval(input: ApprovalSimulationInput): ApprovalSimula
     operationTypeUuid: input.operationTypeUuid,
     farmUuid: input.farmUuid,
     approvers: input.approvers,
+    requesterUuid: input.requesterUuid,
   });
+  const standalone = input.kind === 'standalone';
+  const supervisors = input.requesterUuid
+    ? supervisorsOf(input.approvers, input.requesterUuid).map((a) => a.user_uuid)
+    : [];
+  // A avulsa não tem cotação, então não tem ciência (decisão do dono de 02/12/2026).
+  const science = !standalone && decision.route === 'approval' && needsScience(input.profile, supervisors);
   const rule = rules.find((r) => r.operation_type_uuid === input.operationTypeUuid);
   return {
     decision,
     band: rule && decision.tierIndex >= 0 ? bandRange(rule.tiers, decision.tierIndex) : null,
-    window: { ...window, limit: input.auto.value ?? null },
-    quotesRequired: quoteRequirement(bands, input.value, 0, input.profile).required,
-    science: input.profile === 'completo' && decision.route === 'approval',
+    window: { ...window, limit: autoApprovalLimit(input.auto) },
+    quotesRequired: standalone ? null : quoteRequirement(bands, input.value, 0, input.profile).required,
+    science,
+    scienceBy: science ? supervisors : [],
     scienceCountsAsApproval: SCIENCE_COUNTS_AS_APPROVAL,
     rulesFrom: rulesVersion?.effective_from ?? null,
   };

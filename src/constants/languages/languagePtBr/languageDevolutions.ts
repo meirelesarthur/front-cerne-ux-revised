@@ -6,8 +6,8 @@ import { ModuleDevolutions } from '@/@types/language/module-devolutions';
 
 export const languageDevolutions: ModuleDevolutions = {
   devolution: {
-    singularLabel: 'Devolução/Entrada',
-    pluralLabel: 'Devoluções/Entradas',
+    singularLabel: 'Devolução interna ao estoque',
+    pluralLabel: 'Devoluções internas ao estoque',
     list: {
       columns: {
         code: 'Código',
@@ -28,17 +28,17 @@ export const languageDevolutions: ModuleDevolutions = {
         viewSignedDocument: 'Documento Assinado',
       },
       emptyState: {
-        titleEmpty: 'Nenhuma devolução cadastrada.',
-        descriptionEmpty: 'Comece adicionando a primeira devolução.',
-        titleFiltered: 'Nenhuma devolução encontrada.',
+        titleEmpty: 'Nenhuma devolução interna ao estoque cadastrada.',
+        descriptionEmpty: 'Comece adicionando a primeira devolução interna.',
+        titleFiltered: 'Nenhuma devolução interna encontrada.',
         descriptionFiltered: 'Tente ajustar os filtros ou limpar a busca.',
-        cta: 'Adicionar Devolução',
+        cta: 'Adicionar devolução interna',
       },
       deletedToast: 'Devolução removida com sucesso',
       documentErrorToast: 'Não foi possível abrir o documento. Tente novamente.',
     },
     filter: {
-      title: 'Filtrar devoluções',
+      title: 'Filtrar devoluções internas',
       product: 'Produto',
       productPlaceholder: 'Buscar por produto',
       warehouse: 'Armazém',
@@ -49,14 +49,14 @@ export const languageDevolutions: ModuleDevolutions = {
       dateTo: 'Data final',
     },
     detail: {
-      title: 'Devolução/Entrada',
+      title: 'Devolução interna ao estoque',
       invalidParamsToast: {
-        title: 'Devolução inválida',
+        title: 'Devolução interna inválida',
         description: 'O identificador informado não é válido.',
       },
       notFound: {
-        title: 'Devolução não encontrada',
-        description: 'A devolução solicitada não existe ou foi removida.',
+        title: 'Devolução interna não encontrada',
+        description: 'A devolução interna solicitada não existe ou foi removida.',
       },
       fields: {
         code: 'Código',
@@ -133,8 +133,8 @@ export const languageDevolutions: ModuleDevolutions = {
     },
     form: {
       title: {
-        create: 'Nova Devolução/Entrada',
-        edit: 'Devolução/Entrada',
+        create: 'Nova devolução interna ao estoque',
+        edit: 'Devolução interna ao estoque',
       },
       fields: {
         header: {
@@ -144,6 +144,12 @@ export const languageDevolutions: ModuleDevolutions = {
           requester: 'Responsável Devolução',
           classification: 'Classificação',
           area: 'Área',
+          originRequisition: 'Requisição de origem (opcional)',
+        },
+        hints: {
+          originRequisition:
+            'Com a requisição, a devolução abate o consumo na categoria e no centro de custo dela. Sem ela, vale a categoria do produto e o centro desta devolução.',
+          originRequisitionAvailable: 'saldo a devolver: {available}',
         },
         classificationOptions: {
           notClassified: 'Não Classificado',

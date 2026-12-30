@@ -167,6 +167,14 @@ export interface ModuleDevolutions {
           requester: string;
           classification: string;
           area: string;
+          /** Requisição de origem da devolução interna (opcional; 29/12/2026, front oficial). */
+          originRequisition: string;
+        };
+        /** Textos de apoio (hint) dos campos do formulário. */
+        hints: {
+          originRequisition: string;
+          /** Saldo na opção da requisição, ex.: "saldo a devolver: {available}". */
+          originRequisitionAvailable: string;
         };
         classificationOptions: {
           notClassified: string;

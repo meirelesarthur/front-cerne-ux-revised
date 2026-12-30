@@ -49,7 +49,6 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-ope': 'A antiga natureza de operação: o nome na ordem de compra e nas notas; a regra vem do tipo.',
   'cad-fis-tpo': 'O que cada tipo de operação faz e que produtos aceita.',
   'cad-fis-inf': 'Textos padrão que saem nas notas fiscais.',
-  'cad-fis-exc': 'Exceções de tributação por produto, Operação e UF.',
   'cad-fis-msg': 'Textos da nota por Operação, UF e produto.',
   // Ajustes fiscais 18-21/12/2026: textos do front oficial (descrição do menu e subtítulo de cada tabela, sem o OBFI).
   'cad-fis-ori': 'Diz se cada origem da NF-e conta como mercadoria nacional ou importada.',
@@ -260,4 +259,9 @@ export const navDescriptions: Record<string, string> = {
   'cfg-tst': 'Testeiras exibidas no sistema.',
   'cfg-hlp': 'Tutoriais de uso do sistema.',
   'cfg-trm': 'Termos e condições de uso.',
+  // 29/12/2026: telas novas trazidas do front oficial.
+  'cad-fis-ibscbs': 'Define onde o IBS e a CBS são calculados e os padrões da empresa.',
+  'ope-ven-par': 'Operação padrão do orçamento de venda.',
+  'adm-est-entrada': 'Lança entradas no estoque: com nota, sem nota ou devolução interna ao estoque.',
+  'cfg-imp': 'Abre o assistente de implantação fiscal e o checklist do que falta.',
 };

@@ -16,6 +16,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         branch: 'Filial',
         requiresFile: 'Exigir informações técnicas do produto',
         note: 'Observação',
+        acceptsPartial: 'Aceita fornecimento parcial',
+        acceptsPartialHint:
+          'Com esta opção, itens desta proposta podem ficar com outro fornecedor na aprovação.',
+        freight: 'Frete',
+        deliveryDays: 'Prazo de entrega',
+        deliveryDaysSuffix: 'dias',
       },
       placeholders: {
         provider: 'Busque um fornecedor',
@@ -29,6 +35,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       },
       validation: {
         providerRequired: 'Fornecedor é obrigatório',
+        deliveryDaysInvalid: 'Informe o prazo em dias inteiros (0 ou mais)',
+        deliveryDaysMax: 'O prazo de entrega pode ser de até 365 dias',
         requiresFileRequired: 'Requer Anexo é obrigatório',
       },
 
@@ -59,25 +67,25 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       sendEmailBatchButton: 'Enviar E-mail em Lote',
       compare: {
         sendEmailSelected: 'Enviar e-mail ({count})',
-        sendForAuthorization: 'Enviar para autorização',
         selectAllAriaLabel: 'Selecionar todas as cotações',
+        partialItems: 'Cotou {quoted} de {total} itens',
         summary: {
           providers: 'Fornecedores',
-          answered: 'Respondidas',
+          answered: 'Responderam',
           answeredOf: '{received} de {total}',
           bestPrice: 'Menor valor',
-          noAnswerYet: 'Aguardando respostas',
+          noAnswerYet: 'Sem resposta ainda',
         },
         columns: {
           provider: 'Fornecedor',
           status: 'Situação',
-          totalValue: 'Valor',
+          totalValue: 'Valor total',
           discount: 'Desconto',
           netValue: 'Valor final',
-          saving: 'Saving',
+          saving: 'Economia',
         },
-        bestTag: 'Menor valor',
-        quotedOn: 'Cotado em {date}',
+        bestTag: 'Melhor preço',
+        quotedOn: 'Cotada em {date}',
         quotedBy: 'por {name}',
       },
       emptyState: {
@@ -90,15 +98,14 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
           creator: 'Responsável',
           totalValue: 'Valor',
           netValue: 'Valor com Desconto',
-          saving: 'Saving',
-          savingResponsible: 'Responsável do Saving',
+          saving: 'Economia',
+          savingResponsible: 'Responsável pelo desconto',
         },
         actions: {
           view: 'Ver',
           edit: 'Editar',
           editObservation: 'Editar Observação',
-          applySaving: 'Aplicar Saving',
-          sendForAuthorization: 'Enviar para Autorização',
+          applySaving: 'Aplicar desconto negociado',
           delete: 'Excluir',
         },
       },
@@ -136,13 +143,6 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         city: 'Cidade',
         loading: 'Carregando dados do fornecedor...',
         loadError: 'Não foi possível carregar os dados do fornecedor.',
-      },
-      whatsAppModal: {
-        title: 'Enviar mensagens',
-        column: 'Fornecedor/Vendedor',
-        close: 'Fechar',
-        sendTo: 'Enviar mensagem para',
-        supplierTag: 'Fornecedor',
       },
       separate: {
         title: 'Criar Sub Solicitação',
@@ -209,12 +209,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
     },
 
     saving: {
-      title: 'Aplicar Saving',
+      title: 'Desconto negociado',
       fields: {
         responsible: 'Responsável',
         netValue: 'Valor com Desconto',
         netValueHelper: 'Valor final da cotação após o desconto negociado com o fornecedor.',
-        savingPreview: 'Saving (%)',
+        savingPreview: 'Economia (%)',
       },
       placeholders: {
         responsible: 'Busque um responsável',
@@ -226,9 +226,9 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         discountMustBeLessThanTotal:
           'Valor com Desconto deve ser menor que o valor total da cotação',
       },
-      applyButton: 'Aplicar Saving',
-      appliedToast: 'Saving aplicado com sucesso!',
-      errorFallback: 'Não foi possível aplicar o saving.',
+      applyButton: 'Aplicar desconto',
+      appliedToast: 'Desconto aplicado com sucesso!',
+      errorFallback: 'Não foi possível aplicar o desconto.',
     },
 
     authorizer: {
@@ -362,18 +362,22 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         itemService: 'Serviços',
         totalValue: 'Vl.Total',
         quotationNote: 'Observação',
-        quantity: 'Qtde pedida',
-        offeredQuantity: 'Qtde ofertada',
-        unavailable: 'Sem estoque',
+        quantity: 'Quantidade',
         brand: 'Marca',
         unitaryValue: 'Valor Unitário',
         amount: 'Valor Total',
         observation: 'Observação',
         reponsible: 'Responsável (Fornecedor)',
         expirationDate: 'Data de Validade da Cotação',
-        deliveryDate: 'Previsão de Entrega',
+        freight: 'Frete',
+        deliveryDays: 'Prazo de entrega (dias)',
         acceptsPartial: 'Aceita fornecimento parcial',
-        acceptsPartialHint: 'Marque se você entrega só parte dos itens cotados, caso o comprador não feche todos.',
+        acceptsPartialHint:
+          'Com esta opção, itens desta proposta podem ficar com outro fornecedor na aprovação.',
+        notQuoted: 'Não cotar',
+        notQuotedHint: 'Marque nos itens que você não fornece: eles vão sem marca e sem preço.',
+        priceWithoutTaxes:
+          'Informe os preços sem IBS e CBS: quando devidos, eles são somados à parte na ordem de compra.',
         file: 'Anexo',
       },
       requiresFileAlert:
@@ -398,15 +402,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
           paymentMethod: 'Forma de Pagamento',
           installments: 'Parcelas',
           interval: 'Intervalo (dias)',
-          interest: 'Juros (%)',
           total: 'Valor Total',
           amount: 'Valor/Parcela',
         },
         placeholders: {
           paymentMethod: 'Selecione a forma de pagamento',
-          interest: 'Opcional',
         },
-        interestNote: '+ {value} de juros',
       },
       fileUpload: {
         dropzoneTitle: 'Arraste um arquivo ou clique para selecionar',
@@ -424,9 +425,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         expirationDateRequired: 'Data de Validade é obrigatória',
         expirationDateInvalid: 'Data de Validade inválida',
         expirationDateMin: 'Data de Validade não pode ser anterior a hoje',
-        deliveryDateRequired: 'Previsão de Entrega é obrigatória',
-        deliveryDateInvalid: 'Previsão de Entrega inválida',
-        deliveryDateMin: 'Previsão de Entrega não pode ser anterior a hoje',
+        freightMin: 'Frete não pode ser negativo',
+        deliveryDaysInvalid: 'Prazo de entrega deve ser um número inteiro de 0 a 32767',
         fileRequired: 'Anexo é obrigatório',
         unitaryValueRequired: 'Valor Unitário é obrigatório',
         brandRequired: 'Marca é obrigatória',
@@ -493,12 +493,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         subtitle: 'Preencha a marca e o valor unitário. O total é calculado sozinho.',
         tableLabel: 'Itens para cotar',
         itemNumber: 'Item {n}',
-        partialOffer: 'Parcial',
-        unavailableTag: 'Sem estoque',
+      },
+      deliverySection: {
+        title: 'Entrega',
       },
       paymentsExtra: {
-        subtitle:
-          'Informe pelo menos uma forma de pagamento. Você pode adicionar mais de uma. Juros é opcional: o percentual é somado ao valor total da condição.',
+        subtitle: 'Informe pelo menos uma forma de pagamento. Você pode adicionar mais de uma.',
         conditionNumber: 'Condição {n}',
       },
       respondentSection: {
@@ -512,17 +512,17 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       submitBar: {
         totalLabel: 'Total da cotação',
         itemsProgress: '{filled} de {total} itens preenchidos',
-        unavailableCount: '{n} sem estoque',
+        notQuotedCount: '{n} não cotado(s)',
         missingPrice: 'Informe o valor de todos os itens para poder enviar.',
         ready: 'Tudo certo. Confira os dados e envie.',
-        noOffer: 'Informe o preço de ao menos um item para enviar (os outros podem ficar sem estoque).',
+        noOffer: 'Informe o preço de ao menos um item para enviar (os outros podem ficar como não cotados).',
       },
       successState: {
         title: 'Cotação enviada!',
         description: 'Recebemos os seus preços e condições.',
         totalLabel: 'Total enviado',
         notifiedNote: 'O comprador foi avisado e vai analisar a sua cotação.',
-        unavailableNote: '{n} item(ns) informado(s) sem estoque: o comprador verá isso na sua cotação.',
+        notQuotedNote: '{n} item(ns) não cotado(s): o comprador verá isso na sua cotação.',
         closeHint: 'Você já pode fechar esta página.',
         alreadyTitle: 'Esta cotação já foi enviada',
         alreadyDescription:

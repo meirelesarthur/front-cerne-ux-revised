@@ -123,6 +123,11 @@ describe('returnBalance — o que impede emitir', () => {
     expect(returnCheck(base({ partner: { changed: true, allowed: true, reason: ' ' } })).problems.map((p) => p.code)).toEqual([
       'partnerReason',
     ]);
+    // 29/12/2026 (front oficial): de 15 a 255 caracteres.
+    for (const reason of ['Filial.', 'x'.repeat(256)])
+      expect(returnCheck(base({ partner: { changed: true, allowed: true, reason } })).problems.map((p) => p.code)).toEqual([
+        'partnerReason',
+      ]);
     expect(returnCheck(base({ partner: { changed: true, allowed: true, reason: 'Filial do fornecedor.' } })).blocked).toBe(false);
   });
 

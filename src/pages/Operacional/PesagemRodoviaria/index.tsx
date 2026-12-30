@@ -167,7 +167,11 @@ export default function ModuleWeighingList() {
     try {
       const response = await getModuleWeighingNfeEligibility(item.uuid);
       navigate('/fiscal/nfe-emitidas/novo', {
-        state: { moduleWeighingNfePrefill: response.data, moduleWeighingUuid: item.uuid },
+        state: {
+          moduleWeighingNfePrefill: response.data,
+          moduleWeighingUuid: item.uuid,
+          sourceCode: item.code ?? null,
+        },
       });
     } catch (error) {
       toaster.error({

@@ -7,7 +7,7 @@
 //   - `SimpleTable`: uma linha por registro, campos na ordem do ERP; texto longo QUEBRA LINHA com largura máxima de
 //     360px (o texto completo segue no `title`), como no oficial (item 9 do documento de 18-21/12);
 //   - origem da linha (`Badge`), situação (`StatusTag`) e as ações da linha no menu `Actions` (Alterar, Ativar ou
-//     Inativar, Ver diferença, Adotar o padrão e as extras da tela);
+//     Inativar, Ver diferença, Adotar o padrão, Histórico da linha e as extras da tela);
 //   - filtros e paginação do SERVIDOR; resumo "1 a 25 de 40" e Anterior/Próxima.
 // Quem só consulta (`tax-reform_edit` ausente) não vê nenhuma ação de gravar; comparar segue aberto. Cópia da empresa
 // ainda não pronta (`meta.copy.status` ≠ `ready` ou 409): aviso C-16 e edição desligada.
@@ -20,6 +20,7 @@ import { Box, Flex, Spinner, Stack, Text } from '@chakra-ui/react';
 
 import { Actions } from '@/components/Action';
 import { Button } from '@/components/Button';
+import { CustomDialog } from '@/components/CustomDialog';
 import { FormSection } from '@/components/FormSection';
 import { Input } from '@/components/Form/Input';
 import { Select } from '@/components/Form/Select';
@@ -36,9 +37,10 @@ import type { TaxReformListParams, TaxReformRow, TaxReformRowState, TaxReformSta
 
 import { TaxReformAdoptDialog, TaxReformDiffDialog, TaxReformStatusDialog } from './TaxReformDialogs';
 import { isCopyNotReadyError, isForbiddenError } from './taxReformErrors';
-import { isFieldLaw, isFieldUnused, readFieldValue, type TaxReformField, type TaxReformResourceConfig } from './taxReformFields';
+import { isFieldUnused, readFieldValue, type TaxReformField, type TaxReformResourceConfig } from './taxReformFields';
 import { formatFieldValue } from './taxReformFormat';
-import { LawMark, OriginBadge, StatusBadge } from './TaxReformMarks';
+import { TaxReformHistory } from './TaxReformHistory';
+import { OriginBadge, StatusBadge } from './TaxReformMarks';
 import { TaxReformRowDialog, type TaxReformRowDialogProps } from './TaxReformRowDialog';
 import { useTaxReformList } from './useTaxReform';
 import { useTaxReformContext } from './useTaxReformContext';
@@ -123,6 +125,7 @@ export function TaxReformListPanel({
   const [editing, setEditing] = useState<{ row: TaxReformRow | null } | null>(null);
   const [statusAction, setStatusAction] = useState<{ row: TaxReformRow; target: TaxReformStatus } | null>(null);
   const [diffRow, setDiffRow] = useState<TaxReformRow | null>(null);
+  const [historyRow, setHistoryRow] = useState<TaxReformRow | null>(null);
   const [adopt, setAdopt] = useState<{ row: TaxReformRow | null } | null>(null);
 
   useEffect(() => {
@@ -173,20 +176,22 @@ export function TaxReformListPanel({
     field.kind === 'textarea' || (field.kind === 'text' && !field.key && (field.maxLength ?? Infinity) > 20);
 
   function header(field: TaxReformField): ReactNode {
-    const lawField = isFieldLaw(field, law);
     const unusedField = !hideUnusedInHeader && isFieldUnused(field, unused);
-    if (!lawField && !unusedField) return field.label;
+    if (!unusedField) return field.label;
     // Refino de 22/12/2026: no cabeçalho da lista, "Ainda não usado pelo Cerne" vira hint ao lado do rótulo (a nota
     // em texto repetida em quase todas as colunas deixava o cabeçalho com 3 a 4 linhas e alargava a tabela). No
     // diálogo de alterar a nota continua escrita (`TaxReformRowDialog`).
     return (
-      <Stack gap={1} align={isNumeric(field) ? 'flex-end' : 'flex-start'} data-testid={`col-${field.name}`}>
-        <Flex as="span" align="center" gap={1}>
-          {field.label}
-          {unusedField && <HintIcon label={text.notUsed} />}
-        </Flex>
-        {lawField && <LawMark text={text.lawMark} />}
-      </Stack>
+      <Flex
+        as="span"
+        align="center"
+        justify={isNumeric(field) ? 'flex-end' : 'flex-start'}
+        gap={1}
+        data-testid={`col-${field.name}`}
+      >
+        {field.label}
+        <HintIcon label={text.notUsed} />
+      </Flex>
     );
   }
 
@@ -243,6 +248,9 @@ export function TaxReformListPanel({
               {text.actions.adopt}
             </Actions.Item>
           )}
+          <Actions.Item icon={<Icon name="clock" />} onClick={() => setHistoryRow(row)}>
+            {text.actions.history}
+          </Actions.Item>
         </Actions>
       </Flex>
     );
@@ -250,7 +258,9 @@ export function TaxReformListPanel({
 
   function cell(field: TaxReformField, row: TaxReformRow, first: boolean): ReactNode {
     const raw = readFieldValue(field, row);
-    const shown = formatFieldValue(field, raw, format);
+    // Vazio com valor efetivo (ex.: início da vigência = 01/01 do ano): mostra o efetivo apagado.
+    const effective = raw === null || raw === undefined || raw === '' ? (field.emptyText?.(row) ?? null) : null;
+    const shown = effective ?? formatFieldValue(field, raw, format);
     const long = isLongText(field);
     const content = (
       <Text
@@ -261,6 +271,7 @@ export function TaxReformListPanel({
         wordBreak={long ? 'break-word' : undefined}
         title={long ? String(raw ?? '') : undefined}
         fontWeight={first ? 'medium' : undefined}
+        color={effective ? 'fg.muted' : undefined}
         data-testid={`cell-${field.name}`}
       >
         {shown}
@@ -513,6 +524,15 @@ export function TaxReformListPanel({
           setAdopt({ row });
         }}
       />
+      <CustomDialog
+        isOpen={!!historyRow}
+        onClose={() => setHistoryRow(null)}
+        title={historyRow ? text.history.rowTitle.replace('{row}', config.rowLabel(historyRow)) : ''}
+        size="lg"
+        footer={<Button title={text.actions.close} variant="secondary" type="button" onClick={() => setHistoryRow(null)} />}
+      >
+        {historyRow && <TaxReformHistory configs={[config]} rowUuid={historyRow.uuid} />}
+      </CustomDialog>
     </Stack>
   );
 

@@ -1,13 +1,15 @@
 // src/pages/Fiscal/NfeEmitidas/prototype/NfeItemFiscalDialog.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F6, 03/12/2026; não portar enquanto a API não existir) — "Ver detalhes fiscais" do item
-// da NF-e (T-10, ESP-15 regras 3, 4 e 6): cada valor com a origem (C-01: da Operação e UF, da exceção, do
+// da NF-e (T-10, ESP-15 regras 3, 4 e 6): cada valor com a origem (C-01: da Operação e UF, do
 // produto, do grupo, alterado), a classificação do produto e o ICMS desonerado do emissor. Quem pode (permissão
 // própria "Alterar tributação na nota", `nfe_tax_edit`, desde 07/12/2026; antes `natop_edit`) altera um valor com motivo; o valor ganha "Alterado" com quem e quando, e "Restaurar"
 // volta ao da ordem da tributação. A regra é a pura `fiscalValueOverride`, a mesma do simulador.
 // 22/12/2026 (ajustes fiscais de 18 a 21/12, tela 16): alíquotas de PIS/COFINS com a origem "Do emissor"; CST da NF-e
 // de devolução com "Da Operação de devolução"; bloco IBS/CBS do item (fonte "Parâmetro da Operação", "Parâmetro do
 // CFOP", "Padrão da empresa") e as pendências do motor (`NfeItemIbsCbsSection.tsx`).
+// 29/12/2026 (front oficial): entram a redução e o diferimento do ICMS, o motivo da desoneração e o FCP, cada um só no
+// CST que o aceita; a exceção fiscal sai da nota; na regra de 2027, PIS/COFINS zerados com a origem "Reforma 2027".
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -18,6 +20,7 @@ import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { Input } from '@/components/Form/Input';
 import { NumberInput } from '@/components/Form/NumberInput';
+import { Select } from '@/components/Form/Select';
 import { FiscalCodeSelect } from '@/components/ui/FiscalCodeSelect';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { SimpleTable } from '@/components/ui/SimpleTable';
@@ -29,10 +32,17 @@ import type { FiscalCodeEntry, FiscalCodeKind, FiscalScope } from '@/utils/fisca
 import {
   type FiscalOverrides,
   fiscalOverrideProblem,
+  isRateField,
   type OverridableField,
+  OVERRIDE_REASON_MAX,
+  OVERRIDE_REASON_MIN,
   restoreFiscalValue,
 } from '@/utils/fiscalValueOverride';
-import type { TaxValue } from '@/utils/taxPrecedence';
+import type { TaxField, TaxValue } from '@/utils/taxPrecedence';
+
+import { getMotDesIcmsOptions } from '@/constants/Fiscal/mot-des-icms-catalog';
+
+import type { Option } from '@/@types/option';
 
 import {
   codeText,
@@ -54,6 +64,10 @@ const CODE_KIND: Record<OverridableField, FiscalCodeKind | null> = {
   icms_cst: 'cst_icms',
   icms_csosn: 'csosn',
   icms_rate: null,
+  icms_reduction: null,
+  icms_deferral: null,
+  icms_exemption_reason: null,
+  fcp_rate: null,
   pis_cst: 'cst_pis_cofins',
   cofins_cst: 'cst_pis_cofins',
   ipi_cst: 'cst_ipi',
@@ -76,8 +90,17 @@ export function fiscalValueText(
   field: OverridableField,
   value: TaxValue | undefined,
   entries: FiscalCodeEntry[],
-  empty: string
+  empty: string,
+  icmsCst?: TaxValue
 ): string {
+  if (field === 'icms_exemption_reason') {
+    if (value === null || value === undefined || value === '') return empty;
+    return (
+      getMotDesIcmsOptions(icmsCst).find((option) => String(option.value) === String(value))
+        ?.label ?? String(value)
+    );
+  }
+  if (isRateField(field)) return percentText(value) || empty;
   if (field === 'cfop')
     return codeText(
       entries,
@@ -85,15 +108,13 @@ export function fiscalValueText(
       value === null || value === undefined ? null : String(value),
       empty
     );
-  return taxValueText(field, value, entries, empty);
+  return taxValueText(field as TaxField, value, entries, empty);
 }
 
 /** A etiqueta de origem (C-01) de um valor do item. */
 export function ResolvedOrigin({ value }: { value: NfeResolvedValue }) {
   if (value.origin === 'changed')
     return <ValueOrigin origin="changed" changedBy={value.override?.by ?? null} />;
-  // 07/12/2026: a exceção fiscal vale na nota (com o nome dela na dica) e o que o produto não guarda vem do grupo.
-  if (value.origin === 'exception') return <ValueOrigin origin="exception" name={value.exception?.name ?? null} />;
   if (value.origin === 'operation')
     return <ValueOrigin origin="operation" uf={value.uf} changedBy={value.changed_by} />;
   if (value.origin === 'group') return <ValueOrigin origin="group" />;
@@ -138,7 +159,10 @@ export function NfeItemFiscalDialog({
   const D = text.details;
   const O = text.override;
   const I = text.ibsCbs;
-  const taxLabels = languageGB.operationFiscal.taxFields as Record<string, string>;
+  const taxLabels = {
+    ...languageGB.operationFiscal.taxFields,
+    ...text.icmsFields,
+  } as Record<string, string>;
 
   const [editing, setEditing] = useState<OverridableField | null>(null);
   const [value, setValue] = useState<TaxValue>(null);
@@ -155,6 +179,12 @@ export function NfeItemFiscalDialog({
     field === 'cfop' ? text.fields.cfop : (taxLabels[field] ?? field);
   const values: NfeResolvedValue[] = [item.cfop, ...item.taxes];
   const current = editing ? values.find((v) => v.field === editing) : undefined;
+  const icmsCst = item.taxes.find((tax) => tax.field === 'icms_cst')?.value ?? null;
+  // Motivos de desoneração que o CST do item aceita.
+  const exemptionOptions: Option[] = getMotDesIcmsOptions(icmsCst).map((option) => ({
+    value: String(option.value),
+    label: option.label,
+  }));
 
   const startEdit = (field: OverridableField) => {
     const found = values.find((v) => v.field === field);
@@ -172,10 +202,19 @@ export function NfeItemFiscalDialog({
       resolved: current.resolved,
       value,
       reason,
+      allowedValues: exemptionOptions.map((option) => option.value),
     });
     if (problem) {
-      if (problem === 'reason' || problem === 'permission') setError({ reason: O.errors[problem] });
-      else setError({ value: O.errors[problem] });
+      const message = fill(O.errors[problem], {
+        min: OVERRIDE_REASON_MIN,
+        max: OVERRIDE_REASON_MAX,
+      });
+      const onReason =
+        problem === 'permission' ||
+        problem === 'reason' ||
+        problem === 'reasonMin' ||
+        problem === 'reasonMax';
+      setError(onReason ? { reason: message } : { value: message });
       return;
     }
     onChange({
@@ -193,7 +232,7 @@ export function NfeItemFiscalDialog({
     key: v.field,
     cells: {
       field: label(v.field),
-      value: fiscalValueText(v.field, v.value, entries, D.empty),
+      value: fiscalValueText(v.field, v.value, entries, D.empty, icmsCst),
       origin: <ResolvedOrigin value={v} />,
       actions:
         editable && canChange ? (
@@ -252,7 +291,12 @@ export function NfeItemFiscalDialog({
         cells: {
           field: row.field,
           value: row.value === null ? D.empty : percentText(row.value),
-          origin: <ValueOrigin origin="issuer" name={issuer?.name ?? null} />,
+          origin:
+            rates.origin === 'reform_2027' ? (
+              <ValueOrigin origin="reform_2027" name={D.zeroedByReform} />
+            ) : (
+              <ValueOrigin origin="issuer" name={issuer?.name ?? null} />
+            ),
           actions: null,
         },
       }))
@@ -298,9 +342,14 @@ export function NfeItemFiscalDialog({
               <Text fontWeight="semibold">{fill(O.title, { field: label(editing) })}</Text>
               <Text fontSize="sm" color="fg.muted">
                 {fill(O.current, {
-                  value: fiscalValueText(editing, current.resolved, entries, D.empty),
+                  value: fiscalValueText(editing, current.resolved, entries, D.empty, icmsCst),
                 })}
               </Text>
+              {editing === 'icms_exemption_reason' && exemptionOptions.length === 0 && (
+                <Text fontSize="sm">
+                  {fill(O.exemptionReasonNone, { cst: String(icmsCst ?? D.empty) })}
+                </Text>
+              )}
               <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} alignItems="start">
                 {kind ? (
                   <FiscalCodeSelect
@@ -320,6 +369,19 @@ export function NfeItemFiscalDialog({
                     error={error.value}
                     isRequired
                     loading={entriesLoading}
+                  />
+                ) : editing === 'icms_exemption_reason' ? (
+                  <Select
+                    name={`override.${editing}`}
+                    label={O.newValue}
+                    placeholder={O.exemptionReasonPlaceholder}
+                    isRequired
+                    disablePortal
+                    options={exemptionOptions}
+                    isDisabled={exemptionOptions.length === 0}
+                    value={exemptionOptions.find((o) => o.value === String(value ?? '')) ?? null}
+                    onChange={(selected) => setValue((selected as Option | null)?.value ?? null)}
+                    error={error.value}
                   />
                 ) : (
                   <NumberInput

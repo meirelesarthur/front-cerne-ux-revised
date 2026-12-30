@@ -23,6 +23,8 @@ export type CteEstado = 'novo' | 'aprovado' | 'rejeitado' | 'cancelado';
 export type CteModalCode = '01' | '02' | '03' | '04' | '05' | '06';
 export type CteTomadorCode = 0 | 1 | 2 | 3;
 export type CteTipoDocumentoCode = '00' | '10' | '59' | '65' | '99';
+/** De onde veio o IBS/CBS gravado no CT-e (29/12/2026, como no oficial). */
+export type CteIbsCbsOrigin = 'company' | 'company_off' | 'typed';
 
 // ---- Leitura (GET show) — CteDetailResource --------------------------------
 export interface CteMedidaData {
@@ -96,6 +98,8 @@ export interface CteData {
   perc_dif_cbs?: number | null;
   v_ibs?: number | null;
   v_cbs?: number | null;
+  /** `company` (parâmetros da empresa), `company_off` (empresa em "Não") ou `typed` (digitado). Nulo = CT-e antigo. */
+  ibs_cbs_origin?: CteIbsCbsOrigin | null;
   estado: CteEstado;
   created_at: string;
   updated_at: string;

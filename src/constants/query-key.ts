@@ -1315,6 +1315,8 @@ export const queryKey = {
     // (mesma entidade, filtro de negócio diferente server-side).
     myProcessesList: languageEnUs.US.requestPurchases.requestPurchase.myProcesses.titleModule,
     rejectedList: languageEnUs.US.requestPurchases.requestPurchase.rejected.titleModule,
+    // 29/12/2026 (front oficial) — "Para eu aprovar" (`GET /request-purchases/pending-my-approval`).
+    pendingMyApprovalList: 'request-purchases-pending-my-approval',
     // TASK-CQ-FE-13 — chave PRÓPRIA para o hub tenant-wide "Cotações"
     // (`/administrativo/cotacoes`, status IN [1,2]), evitando colisão de
     // cache com `requestPurchasesList` (mesma entidade, escopo diferente:
@@ -2789,6 +2791,14 @@ export const queryKey = {
   // Ajustes fiscais 18-21/12/2026 (porte do front oficial): Origem da mercadoria e Tabelas da reforma
   // (OBFI5050 a OBFI5130). Toda gravação das tabelas invalida `list`, `summary` e `diff`.
   // ============================================
+  // Entrada de estoque: lista única (29/12/2026, front oficial).
+  stockEntries: 'stock-entries',
+  // Parâmetros de cálculo IBS/CBS da empresa (29/12/2026, front oficial).
+  ibsCbsDefaults: {
+    detail: 'ibs-cbs-defaults-detail',
+    history: 'ibs-cbs-defaults-history',
+    pairs: 'ibs-cbs-defaults-pairs',
+  },
   goodsOrigins: {
     list: 'goods-origins-list',
   },

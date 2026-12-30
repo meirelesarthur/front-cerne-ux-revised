@@ -9,6 +9,8 @@
 //   aguardando, as mais recentes primeiro.
 // - Menor valor: a recebida de menor valor final maior que zero (empate: a
 //   primeira na ordem).
+// - 29/12/2026 (front oficial): valor final da PROPOSTA = itens + frete − desconto
+//   (~~itens − desconto~~).
 
 import { requestQuotationStatus } from '@/constants/RequestQuotations/request-quotation-status';
 
@@ -16,12 +18,12 @@ import type { RequestQuotationData } from '@/@types/v2/RequestQuotations';
 
 type QuotationLike = Pick<
   RequestQuotationData,
-  'uuid' | 'status' | 'total_value' | 'discount' | 'quotation_date' | 'created_at'
+  'uuid' | 'status' | 'total_value' | 'discount' | 'freight_value' | 'quotation_date' | 'created_at'
 >;
 
 export interface RankedQuotation<Q extends QuotationLike = QuotationLike> {
   quotation: Q;
-  /** `total_value - discount`; `null` enquanto a cotação não foi recebida. */
+  /** `total_value + freight_value - discount`; `null` enquanto a cotação não foi recebida. */
   netValue: number | null;
   isReceived: boolean;
   isBest: boolean;
@@ -48,7 +50,9 @@ export function rankQuotations<Q extends QuotationLike>(quotations: Q[]): Ranked
     return {
       quotation,
       isReceived,
-      netValue: isReceived ? quotation.total_value - quotation.discount : null,
+      netValue: isReceived
+        ? quotation.total_value + (quotation.freight_value ?? 0) - quotation.discount
+        : null,
       isBest: false,
     };
   });
@@ -74,4 +78,13 @@ export function summarizeQuotations<Q extends QuotationLike>(
     received: ranked.filter((row) => row.isReceived).length,
     best: ranked.find((row) => row.isBest) ?? null,
   };
+}
+
+/**
+ * Economia do desconto negociado (29/12/2026, front oficial): sem resposta ou sem desconto mostra "—"
+ * (não "0.00%"); com desconto, no formato brasileiro ("12,50%").
+ */
+export function formatSavingPercent(saving: number | null | undefined, isReceived: boolean): string {
+  if (!isReceived || !saving || saving <= 0) return '—';
+  return `${saving.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 }

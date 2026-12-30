@@ -189,6 +189,9 @@ export interface ListProductOptionsParams extends PaginationQueryParams {
    *  vazia é estado honesto (NUNCA cai para "sem filtro"). Sem o param o
    *  catálogo continua byte-a-byte o de antes. */
   purpose?: ProductOptionsPurpose;
+  /** 29/12/2026 (front oficial) — só os produtos que a Operação aceita (serviço ou frete: tipo Serviço;
+   *  as demais: os outros tipos). Sem o param, o catálogo inteiro. */
+  fiscal_operation_uuid?: string;
 }
 
 /** Valores aceitos por `purpose` em `GET /products/options`. */
@@ -210,6 +213,7 @@ async function listProductOptions(
     supply_only: params.supply_only ?? undefined,
     is_fiscal: params.is_fiscal ?? undefined,
     purpose: params.purpose ?? undefined,
+    fiscal_operation_uuid: params.fiscal_operation_uuid || undefined,
   });
 
   // Adaptação envelope ApiResponse::paginated → ResponsePagination (grid) —

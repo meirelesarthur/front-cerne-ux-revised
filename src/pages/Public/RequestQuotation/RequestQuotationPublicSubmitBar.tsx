@@ -17,10 +17,10 @@ import { formatCurrency } from './publicQuotationProgress';
 
 export interface RequestQuotationPublicSubmitBarProps {
   total: number;
-  /** Itens respondidos (com preço ou sem estoque). */
+  /** Itens respondidos (com preço ou marcados "Não cotar"). */
   filled: number;
-  /** Itens marcados "sem estoque" (27/11/2026). */
-  unavailable?: number;
+  /** Itens marcados "Não cotar". */
+  notQuoted?: number;
   /** Todos respondidos e ao menos um com preço. */
   canSubmit: boolean;
   count: number;
@@ -32,7 +32,7 @@ export interface RequestQuotationPublicSubmitBarProps {
 export function RequestQuotationPublicSubmitBar({
   total,
   filled,
-  unavailable = 0,
+  notQuoted = 0,
   canSubmit,
   count,
   isSubmitting,
@@ -44,7 +44,7 @@ export function RequestQuotationPublicSubmitBar({
   const complete = canSubmit;
   const progress =
     text.submitBar.itemsProgress.replace('{filled}', String(filled)).replace('{total}', String(count)) +
-    (unavailable > 0 ? ` · ${text.submitBar.unavailableCount.replace('{n}', String(unavailable))}` : '');
+    (notQuoted > 0 ? ` · ${text.submitBar.notQuotedCount.replace('{n}', String(notQuoted))}` : '');
   const hintId = 'public-quotation-submit-hint';
 
   return (

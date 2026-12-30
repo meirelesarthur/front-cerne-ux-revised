@@ -31,9 +31,10 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import { RequestTabEmpty } from '../../Solicitacao/RequestTabParts';
 
 import {
+  closedTopLimit,
   EMPTY_TIER_DRAFT,
   editTier,
-  ignoredTopLimit,
+  openTopFrom,
   removeTier,
   type TierDraft,
   type TierIssue,
@@ -44,7 +45,7 @@ import {
   validateTierDraft,
 } from './approvalTierLevels';
 import type { Approver } from './approvers';
-import { type ApprovalTier, requiredApprovers } from './purchaseParameters';
+import { type ApprovalTier, MAX_REQUIRED_APPROVALS, requiredApprovers } from './purchaseParameters';
 import { approverPath, bandLabel } from './purchaseParametersService';
 
 /** Estado da linha de cadastro de uma alçada. */
@@ -99,7 +100,10 @@ export function ApprovalRuleLevels({
 
   const draftError = validateTierDraft(draft);
   const ranges = tierRanges(tiers);
-  const topLimit = ignoredTopLimit(tiers);
+  // 29/12/2026 (front oficial): o limite do último nível vale; sem nível aberto, acima dele a compra é bloqueada.
+  const closedTop = closedTopLimit(tiers);
+  const openTop = openTopFrom(tiers);
+  const topHint = closedTop !== null ? text.closedTopHint : openTop !== null ? text.openTopHint : null;
 
   const setDraft = (change: Partial<TierDraft>) =>
     onEntryChange({ ...entry, draft: { ...draft, ...change }, mergedInto: null });
@@ -259,6 +263,7 @@ export function ApprovalRuleLevels({
             value={draft.required}
             onValueChange={(value) => setDraft({ required: value })}
             min={1}
+            max={MAX_REQUIRED_APPROVALS}
           />
         </Box>
         <Flex gap={2}>
@@ -290,9 +295,9 @@ export function ApprovalRuleLevels({
           ariaLabel={text.levelsAriaLabel.replace('{n}', String(ruleIndex + 1))}
         />
       )}
-      {topLimit !== null && (
+      {topHint && (
         <Text fontSize="sm" color="fg.muted">
-          {text.openTopHint.replace('{value}', money(topLimit)).replace('{t}', String(tiers.length))}
+          {topHint.replace('{value}', money(closedTop ?? openTop ?? 0)).replace('{t}', String(tiers.length))}
         </Text>
       )}
     </Flex>

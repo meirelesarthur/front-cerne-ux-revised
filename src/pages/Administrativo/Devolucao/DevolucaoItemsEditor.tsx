@@ -51,6 +51,9 @@ import type { DevolutionCreateForm, DevolutionItemForm } from '@/@types/v2/Devol
 import type { StockListItem } from '@/@types/v2/Stocks';
 import type { WarehouseListItem } from '@/@types/v2/Warehouses';
 
+import { emptyDevolutionItem } from './devolutionPayload';
+import { OriginRequisitionField } from './OriginRequisitionField';
+
 function mapWarehouseOption(item: WarehouseListItem) {
   return { label: `${item.initials} — ${item.description}`, value: item.uuid };
 }
@@ -156,6 +159,16 @@ function DevolutionItemRow({
     control,
     name: `items.${index}.cost_center_id`,
   });
+  // 29/12/2026 (front oficial): o produto do estoque escolhido (só da tela) e a requisição de origem desta linha,
+  // que zera quando o estoque ou o produto muda (a API só aceita requisição do mesmo produto).
+  const { field: productUuidField } = useController({
+    control,
+    name: `items.${index}.product_uuid`,
+  });
+  const { field: originRequisitionField } = useController({
+    control,
+    name: `items.${index}.origin_requisition`,
+  });
 
   const warehouseUuid = warehouseField.value?.value ?? null;
 
@@ -191,6 +204,8 @@ function DevolutionItemRow({
     lastEditedFieldRef.current = 'quantity_or_value';
     valueField.onChange(0);
     quantityField.onChange('');
+    productUuidField.onChange(null);
+    originRequisitionField.onChange(null);
   }
 
   // DEV-1 (CORRECAO-R2) — Cálculo DIRETO: `quantity × value → amount`
@@ -231,6 +246,8 @@ function DevolutionItemRow({
       lastEditedFieldRef.current = 'quantity_or_value';
       valueField.onChange(0);
       quantityField.onChange('');
+      productUuidField.onChange(null);
+      originRequisitionField.onChange(null);
       return;
     }
 
@@ -238,6 +255,9 @@ function DevolutionItemRow({
     const stock = option ? stockCacheRef.current.get(option.value) : undefined;
     measurementField.onChange(stock?.unit ?? '');
     stockQuantityField.onChange(stock?.quantity ?? 0);
+    // Produto novo: a requisição escolhida deixa de valer.
+    if ((stock?.product?.uuid ?? null) !== (productUuidField.value ?? null)) originRequisitionField.onChange(null);
+    productUuidField.onChange(stock?.product?.uuid ?? null);
     // DEV-1 (CORRECAO-R2) — `value` recebe o PREFILL de `Stock.average_cost`
     // (conveniência), mas é EDITÁVEL — o usuário pode sobrescrever. Troca de
     // estoque conta como edição de "quantity_or_value" (recalcula `amount`).
@@ -394,6 +414,20 @@ function DevolutionItemRow({
         />
       </Box>
 
+      {productUuidField.value && (
+        <Box flex="2" minW="220px">
+          <OriginRequisitionField
+            control={control as unknown as Control<any>}
+            name={`items.${index}.origin_requisition`}
+            label={text.form.fields.header.originRequisition}
+            hint={text.form.fields.hints.originRequisition}
+            availableTemplate={text.form.fields.hints.originRequisitionAvailable}
+            disabled={disabled}
+            productUuid={productUuidField.value}
+          />
+        </Box>
+      )}
+
       <Flex direction="column" gap="1.5">
         <Flex alignItems="center" fontSize="14px" visibility="hidden">
           {itemText.removeItem}
@@ -436,16 +470,7 @@ export function DevolucaoItemsEditor({
   const roundedGrandTotal = roundTo2(grandTotal);
 
   function handleAdd() {
-    append({
-      stock_id: null,
-      measurement: '',
-      stock_quantity: 0,
-      quantity: '',
-      value: 0,
-      amount: 0,
-      warehouse_id: null,
-      cost_center_id: null,
-    });
+    append(emptyDevolutionItem());
   }
 
   return (

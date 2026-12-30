@@ -95,6 +95,19 @@ export const languageSales: ModuleSales = {
       emptyItems: 'No items registered.',
       nfeLabel: 'NFe',
       originOrderLabel: 'Origin: Order',
+      // UT-001232 (P3-V): amount receivable and estimated taxes.
+      payable: {
+        totalPayable: 'Amount receivable (with IBS/CBS/IS)',
+        totalPayableHint:
+          'The rule for the sale year adds IBS/CBS/IS to the amount receivable. The NF-e and installments must add up to this amount.',
+        taxes: 'Taxes (estimate)',
+        taxesInformative: 'Taxes (informative)',
+        taxesInformativeHint:
+          'The rule for the sale year does not add IBS/CBS/IS to the amount receivable.',
+        taxesPartial: 'Partial amount receivable',
+        taxesPartialHint:
+          'Some items have no IBS/CBS calculation (no Operation or no issuer). The amount receivable may change.',
+      },
       dates: {
         createdAt: 'Created at',
         updatedAt: 'Updated at',
@@ -141,7 +154,7 @@ export const languageSales: ModuleSales = {
           product: 'Product',
           productPlaceholder: 'Search product',
           qtdStock: 'Stock',
-          um: 'Unit',
+          um: 'Meas. Unit',
           quantity: 'Qty.',
           price: 'Unit Price',
           discount: 'Discount',
@@ -200,7 +213,17 @@ export const languageSales: ModuleSales = {
       successToast: 'NFe linked successfully.',
     },
 
+    // UT-001231/UT-001232 (V-8): notices of the NF-e draft from the sale.
+    nfeDraft: {
+      suggestedOperation: 'Operation suggested by the Order: {operation}. You can change it.',
+      operationConflict:
+        'The items came from the Order with different Operations. Choose the Operation for the invoice.',
+      operationConflictHint: 'Order Operations:',
+      useOperation: 'Use this one',
+      serviceItems: 'The sale has service items: they are not included in the product NF-e.',
+    },
     advanceIncome: {
+      payableHint: 'Expected amount receivable: {payable} (sale {total} + taxes {taxes})',
       menuLabel: 'Generate Advance',
       pageTitle: 'Sale Advance',
       backButton: 'Back',
@@ -219,7 +242,7 @@ export const languageSales: ModuleSales = {
         installmentsFixedValue: '1/1',
         amount: 'Amount',
         dtEmission: 'Issue Date',
-        fiscalDocument: 'Fiscal Document',
+        fiscalDocument: 'Deductible',
         note: 'Note',
         discount: 'Discount',
         penalty: 'Penalty',
@@ -247,12 +270,16 @@ export const languageSales: ModuleSales = {
         emptyRows: 'No allocation rows registered.',
         sumLabel: 'Allocation sum',
         sumHint: 'The sum must equal the title amount.',
+        sumExceeds: 'The allocation sum exceeds the title amount.',
       },
       validation: {
         valueRequired: 'Enter the value.',
         categoryRequired: 'Select the category.',
         centerRequired: 'Select the cost center.',
         sumMismatch: 'The allocation sum must equal the title amount.',
+        sumExceeds: 'The allocation sum exceeds the title amount.',
+        fiscalDocumentRequired: 'Inform whether the title is deductible.',
+        invalidFields: 'Review the highlighted fields and try again.',
         numberType: 'Enter a valid number.',
         numberRequired: 'Enter the title number.',
         numberMax: 'The number must have at most 14 characters.',

@@ -9,6 +9,7 @@
 //     saldo zero conclui;
 //   - a semente (FD da AgroVale, NF-e 8801, com a remessa 8834; FD da Campo Forte, NF-e 30090) é lançada pela
 //     própria nota de entrada na carga de `receivedDocumentsDemo.ts`, para os dois lados contarem a mesma história;
+//     a 30090 traz também uma remessa estornada (NF-e 30117; 29/12/2026), que não conta no recebido;
 //   - as remessas sem entrega futura vêm de `receivedDocumentsDemo.ts` por `registerPendingShipments` (sem importar
 //     aquele arquivo daqui, para não fechar o ciclo).
 //
@@ -221,10 +222,26 @@ export function demoReceiveShipment(
       at: input.at,
       by: input.by,
       lines: lines.map((line) => ({ item_key: line.item_key, product: line.product, unit: line.unit, quantity: round3(line.quantity) })),
+      reversed_at: null,
     };
     stored.shipments.push(shipment);
   });
   return { deliveries: results.map(({ stored, concluded }) => ({ uuid: stored.uuid, label: stored.label, concluded })) };
+}
+
+/**
+ * Semente (29/12/2026, front oficial): a remessa que entrou e foi estornada fica no histórico da entrega futura do
+ * documento, sem mudar o recebido (o estorno já devolveu o saldo).
+ */
+export function demoSeedReversedShipment(
+  documentUuid: string,
+  shipment: Pick<FutureDeliveryShipment, 'document_uuid' | 'label' | 'issued_at' | 'at' | 'by'> & { quantity: number; reversed_at: string }
+): void {
+  const stored = deliveries.find((delivery) => delivery.document_uuid === documentUuid);
+  const item = stored?.items[0];
+  if (!stored || !item) return;
+  const { quantity, ...head } = shipment;
+  stored.shipments.push({ ...head, lines: [{ item_key: item.key, product: item.product, unit: item.unit, quantity: round3(quantity) }] });
 }
 
 /**

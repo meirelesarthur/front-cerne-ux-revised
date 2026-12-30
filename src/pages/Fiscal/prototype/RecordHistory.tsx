@@ -6,12 +6,14 @@
 // (nomes), então só o rótulo do campo vem da tela.
 // -----------------------------------------------------------------------------
 
+import type { ReactNode } from 'react';
+
 import { useQuery } from '@tanstack/react-query';
 
 import { ChangeHistory } from '@/components/ui/ChangeHistory';
 import { QueryErrorState } from '@/components/QueryErrorState';
 
-import type { ChangeArea } from '@/utils/changeLogRules';
+import type { ChangeArea, ChangeLogEntry } from '@/utils/changeLogRules';
 
 import { changeLogQueryKey, listChangeLog } from './changeLogService';
 
@@ -20,12 +22,15 @@ export function RecordHistory({
   recordUuid,
   fieldLabels,
   eventFields,
+  renderAction,
 }: {
   area: ChangeArea;
   recordUuid: string;
   fieldLabels: Record<string, string>;
   /** Campos que são um acontecimento, sem "antes" (ex.: "Tipo relacionado incluído: 12 – Nome", 21/12/2026). */
   eventFields?: readonly string[];
+  /** Ação de uma gravação (ex.: restaurar a versão, 29/12/2026); recebe também todas as gravações do registro. */
+  renderAction?: (entryUuid: string, entries: ChangeLogEntry[]) => ReactNode;
 }) {
   const query = useQuery({
     queryKey: [changeLogQueryKey.list, area, recordUuid],
@@ -41,6 +46,7 @@ export function RecordHistory({
       loading={query.isLoading}
       fieldLabel={(field) => fieldLabels[field] ?? field}
       eventFields={eventFields}
+      renderAction={renderAction ? (entry) => renderAction(entry.uuid, query.data ?? []) : undefined}
     />
   );
 }

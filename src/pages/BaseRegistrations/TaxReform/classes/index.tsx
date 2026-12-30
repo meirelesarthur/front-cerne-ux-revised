@@ -41,7 +41,7 @@ export default function TaxReformClasses() {
   );
 
   return (
-    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle}>
+    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle} historyConfigs={[config]}>
       <Stack gap={8}>
         <TaxReformEditExtraProvider render={renderEditExtra}>
           <TaxReformListPanel

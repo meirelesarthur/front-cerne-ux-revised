@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// "Propostas recebidas" (08/12/2026): cotando, as propostas lado a lado e o preço por item, com o menor marcado.
+// "Mapa de propostas" (08/12/2026; ~~"Propostas recebidas"~~ até 29/12/2026): cotando, as propostas lado a lado e o preço por item, com o menor marcado.
 import { ChakraProvider } from '@chakra-ui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -77,9 +77,10 @@ describe('QuotationProposalsOverview', () => {
     const section = screen.getByTestId('quotation-proposals-overview');
     expect(section.textContent).toContain('2 de 2');
     expect(section.textContent).toContain('1 de 2');
-    // i1: Cerrado (45) é o menor; i2: só a AgroVale cotou (sem marca, a outra "não cotou")
-    expect(screen.getAllByText('menor preço')).toHaveLength(1);
-    expect(screen.getByText('não cotou')).toBeTruthy();
+    // i1: Cerrado (45) é o menor; i2: só a AgroVale cotou (sem marca, a outra "Não cotou").
+    // 29/12/2026: só os nomes mudaram, como no front oficial (~~"menor preço"~~, ~~"não cotou"~~).
+    expect(screen.getAllByText('Melhor preço')).toHaveLength(1);
+    expect(screen.getByText('Não cotou')).toBeTruthy();
     expect(section.textContent).not.toContain('menor total');
   });
 

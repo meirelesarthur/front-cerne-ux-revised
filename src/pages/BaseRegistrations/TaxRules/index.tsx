@@ -1,7 +1,8 @@
 // src/pages/BaseRegistrations/TaxRules/index.tsx
 // -----------------------------------------------------------------------------
 // Tela de LISTAGEM (grid flat, sem hierarquia) de REGRAS FISCAIS — Cadastros
-// Base. Rota: /cadastros-base/regras-fiscais (guardada por `tax-rules_view`,
+// Base. 29/12/2026 (igual ao front oficial): voltou a ser a tela da rota, no lugar das ~~Exceções fiscais~~; criar e
+// editar ficam em `/modelos/*`. Rota: /cadastros-base/regras-fiscais (guardada por `tax-rules_view`,
 // registrada em src/router/index.tsx antes do catch-all /cadastros-base/*,
 // TASK-FE-114).
 //
@@ -186,7 +187,7 @@ export default function TaxRulesList() {
               {canEdit && (
                 <Actions.Item
                   icon={<Icon as={FiEdit} />}
-                  onClick={() => navigate(`/cadastros-base/regras-fiscais/${row.original.uuid}`)}
+                  onClick={() => navigate(`/cadastros-base/regras-fiscais/modelos/${row.original.uuid}`)}
                 >
                   {text.list.actions.edit}
                 </Actions.Item>
@@ -284,7 +285,7 @@ export default function TaxRulesList() {
             }
             canCreate={filtersApplied === 0 && canCreate}
             createLabel={text.list.emptyState.cta}
-            onCreate={() => navigate('/cadastros-base/regras-fiscais/novo')}
+            onCreate={() => navigate('/cadastros-base/regras-fiscais/modelos/novo')}
           />
         </Box>
       </TableProvider>

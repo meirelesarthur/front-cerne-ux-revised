@@ -203,7 +203,7 @@ export const languageRequestReceipts: ModuleRequestReceipts = {
         finalizationNote: 'Finalization Note',
       },
       statusOptions: {
-        pedidoFinalizado: 'Order Finalized',
+        pedidoFinalizado: 'Finished',
       },
       validation: {
         finalDateRequired: 'Finalization Date is required',

@@ -5,12 +5,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { languageFiscalIssuers as PT } from '@/constants/languages/languagePtBr/languageFiscalIssuers';
 import { languageFiscalKit as KIT } from '@/constants/languages/languagePtBr/languageFiscalKit';
 
-import type { IssuerDetailView, IssuerEditable, IssuerRow } from '@/pages/Fiscal/prototype/issuerService';
+import type { FarmIssuerDefaults } from '@/pages/Fiscal/prototype/issuerFarmDefaultsService';
+import type { IssuerDetailView, IssuerEditable, IssuerIbsCbsState, IssuerRow } from '@/pages/Fiscal/prototype/issuerService';
 
 import type { MockRequest, MockResult } from '../index';
 import { demoChangesOf } from './changeLogDemo';
 import { demoOutboundOperations } from './fiscalOperationsDemo';
-import { issuersDemoRoutes, resetIssuersDemo } from './issuersDemo';
+import { demoFarmDefaultIssuerUuid, demoMarkNfeTestInvoice, demoTakeNextNfeNumber, issuersDemoRoutes, resetIssuersDemo } from './issuersDemo';
 
 const TO = '0f4e0000-0000-4000-8000-000000000001';
 const GO = '0f4e0000-0000-4000-8000-000000000002';
@@ -27,27 +28,10 @@ function call(method: MockRequest['method'], path: string, body: unknown = null,
 const list = (params: Record<string, unknown> = {}) => call('get', '/prototype/issuers', null, params).body as IssuerRow[];
 const detail = (uuid: string) => call('get', `/prototype/issuers/${uuid}`).body as IssuerDetailView;
 
+/** O que a ficha manda: o detalhe sem o que não se edita. */
 function editable(issuer: IssuerDetailView): IssuerEditable {
-  const { name, trade_name, document, issues_invoice, regime, series, state_registrations, farm_uuids, accountant_uuid } = issuer;
-  const { capture_time, icms_relief, default_farm_uuids, default_user_uuids, is_enabled, perc_pis_padrao, perc_cofins_padrao } = issuer;
-  return {
-    name,
-    trade_name,
-    document,
-    issues_invoice,
-    regime,
-    series: series.map((s) => ({ ...s })),
-    state_registrations: [...state_registrations],
-    farm_uuids: [...farm_uuids],
-    accountant_uuid,
-    capture_time,
-    icms_relief,
-    default_farm_uuids: [...default_farm_uuids],
-    default_user_uuids: [...default_user_uuids],
-    is_enabled,
-    perc_pis_padrao,
-    perc_cofins_padrao,
-  };
+  const { uuid: _uuid, environment: _environment, certificate: _certificate, test_invoice: _test, draft_invoices: _drafts, ...rest } = issuer;
+  return rest;
 }
 
 const save = (uuid: string, change: Partial<IssuerEditable>, reason: string | null = 'Ajuste conferido com o contador.') =>
@@ -126,10 +110,103 @@ describe('salvar o emissor (aceite 3; recusas como a tela)', () => {
     expect(removed.message).toBe(PT.errors.seriesInUse.replace('{number}', '2'));
   });
 
-  it('emissor padrão por pessoa é único: marcar no GO tira do TO e muda o padrão de Parametrizações', () => {
+  it('29/12/2026: nome fantasia, contato e endereço são obrigatórios; CT-e e MDF-e aceitam vazio e recusam zero', () => {
+    expect(save(TO, { trade_name: ' ' }).message).toBe(PT.errors.tradeName);
+    expect(save(TO, { email: 'joaquim' }).message).toBe(PT.errors.email);
+    expect(save(TO, { street: '' }).errors).toEqual({ street: [PT.errors.street] });
+    expect(save(TO, { city: null, uf: null }).message).toBe(PT.errors.city);
+    expect(save(TO, { cte_series: 0 }).message).toBe(PT.errors.otherNumber);
+    expect(save(TO, { cte_series: 2, cte_last_number: 10, sped_profile: 'A' }).status).toBeUndefined();
+    expect(detail(TO)).toMatchObject({ cte_series: 2, cte_last_number: 10, sped_profile: 'A' });
+  });
+
+  it('sem venda a consumidor final, a fonte do tributo aproximado não fica gravada', () => {
+    save(GO, { sells_to_final_consumer: false });
+    expect(detail(GO).tax_burden_source).toBeNull();
+  });
+});
+
+// 29/12/2026 (front oficial): "Próximo número em produção" na primeira ativação da série.
+describe('próximo número em produção', () => {
+  const activate = (body: Record<string, unknown>) =>
+    call('post', `/prototype/issuers/${GO}/activate-production`, { reason: 'Testes concluídos.', ...body });
+
+  it('pede o número, recusa o inválido com a frase da tela e a primeira nota sai com ele', () => {
+    expect(demoTakeNextNfeNumber(GO, 1)).toBe(1);
+    demoMarkNfeTestInvoice(GO, 1, '2026-12-29T10:00:00.000Z');
+    expect(activate({}).message).toBe(PT.activation.productionNumber.errors.required);
+    expect(activate({ production_next_number: 0 }).message).toBe(PT.activation.productionNumber.errors.invalid);
+    expect(activate({ production_next_number: 1_000_000_000 }).message).toBe(PT.activation.productionNumber.errors.tooHigh);
+    expect(activate({ production_next_number: 501 }).status).toBeUndefined();
+    expect(demoTakeNextNfeNumber(GO, 1)).toBe(501);
+  });
+
+  it('voltar para homologação e ativar de novo não pergunta e retoma a numeração de produção', () => {
+    const last = detail(TO).series[0].last_number;
+    call('post', `/prototype/issuers/${TO}/back-to-homologation`, { reason: 'Troca do certificado.' });
+    demoTakeNextNfeNumber(TO, 1);
+    demoTakeNextNfeNumber(TO, 1);
+    call('post', `/prototype/issuers/${TO}/activate-production`, { reason: 'Certificado novo.' });
+    expect(detail(TO).series[0].last_number).toBe(last);
+  });
+});
+
+// 29/12/2026 (front oficial): condição IBS/CBS do emissor.
+describe('condição IBS/CBS', () => {
+  const path = (uuid: string) => `/prototype/issuers/${uuid}/ibs-cbs-condition`;
+  const state = (uuid: string, since?: string) => call('get', path(uuid), null, { since }).body as IssuerIbsCbsState;
+  const put = (body: Record<string, unknown>) => call('put', path(TO), { reason: 'Orientação do contador.', ...body });
+
+  it('sem registro vale o regime regular e falta declarar; registrado para 2027, o aviso some e entra no histórico', () => {
+    expect(state(TO)).toMatchObject({ requires_declaration: true, current: { source: 'default', condition: 'regular' } });
+    expect(state(GO)).toMatchObject({ requires_declaration: false, current: { source: 'issuer', condition: 'simples' } });
+    const result = put({ condition: 'rural_non_taxpayer', basis: 'below_limit', valid_from: '2027-01-01' });
+    expect(result.status).toBeUndefined();
+    expect(state(TO).requires_declaration).toBe(false);
+    const entry = demoChangesOf('issuer', TO).find((e) => e.reason === 'Orientação do contador.');
+    expect(entry?.changes[0]).toMatchObject({ field: 'ibs_cbs_condition', before: null });
+  });
+
+  it('recusa sem motivo, com base de outra condição e na data já usada, com as frases da tela', () => {
+    expect(put({ condition: 'regular', basis: 'simples_national', valid_from: '2027-01-01' }).message).toBe(PT.ibsCbs.errors.basisMismatch);
+    expect(put({ condition: 'regular', basis: 'regular_taxpayer', valid_from: '2027-01-01', reason: ' ' }).message).toBe(PT.ibsCbs.errors.reasonRequired);
+    put({ condition: 'regular', basis: 'regular_taxpayer', valid_from: '2027-01-01' });
+    expect(put({ condition: 'simples', basis: 'simples_national', valid_from: '2027-01-01' }).message).toBe(PT.ibsCbs.errors.dateTaken);
+  });
+
+  it('conta as notas já autorizadas desde a data', () => {
+    const year = new Date().getFullYear();
+    expect(state(TO, `${year}-11-01`).authorized_invoices_since).toBe(3);
+  });
+});
+
+// 29/12/2026 (front oficial): o emissor padrão saiu da ficha do emissor e fica na Fazenda.
+describe('emissor padrão por fazenda', () => {
+  const FARM = '00000000-0000-4000-8000-000000000001';
+  const path = `/farms/${FARM}/issuer-defaults`;
+
+  it('mostra o padrão da fazenda, o meu e só os emissores que servem', () => {
+    const data = call('get', path).body as FarmIssuerDefaults;
+    expect(data.farm).toMatchObject({ issuer: { uuid: TO }, eligible: true });
+    expect(data.mine?.issuer.uuid).toBe(TO);
+    // O Pedro é da mesma fazenda, mas não emite nota; a Boa Vista não é desta fazenda.
+    expect(data.options.map((o) => o.uuid)).toEqual([TO]);
+  });
+
+  it('recusa emissor que não serve, tira o padrão e avisa quando o gravado deixa de servir', () => {
+    expect(call('put', `${path}/farm`, { issuer_uuid: TO_PEDRO }).message).toBe(PT.farmDefaults.reasons.not_nfe);
+    expect(call('put', `${path}/farm`, { issuer_uuid: GO }).message).toBe(PT.farmDefaults.reasons.not_linked);
+    const cleared = call('put', `${path}/me`, { issuer_uuid: null }).body as FarmIssuerDefaults;
+    expect(cleared.mine).toBeNull();
+    expect(demoFarmDefaultIssuerUuid(FARM)).toBe(TO);
+    save(TO, { is_enabled: false });
+    expect((call('get', path).body as FarmIssuerDefaults).farm).toMatchObject({ eligible: false, reason: 'disabled' });
+    expect(demoFarmDefaultIssuerUuid(FARM)).toBeNull();
+  });
+
+  it('sem fazenda na conversa, o emissor padrão é o meu; sem ele, o primeiro que emite nota', () => {
     expect((call('get', '/prototype/issuers/default').body as { uuid: string }).uuid).toBe(TO);
-    save(GO, { default_user_uuids: ['demo-user-fiscal'] });
-    expect(detail(TO).default_user_uuids).not.toContain('demo-user-fiscal');
+    save(TO, { is_enabled: false });
     expect((call('get', '/prototype/issuers/default').body as { uuid: string }).uuid).toBe(GO);
   });
 });

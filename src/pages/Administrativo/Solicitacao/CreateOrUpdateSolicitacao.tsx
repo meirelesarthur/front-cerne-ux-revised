@@ -1,140 +1,58 @@
 // src/pages/Administrativo/Solicitacao/CreateOrUpdateSolicitacao.tsx
 // -----------------------------------------------------------------------------
-// Tela ÚNICA de CRIAÇÃO e EDIÇÃO de Solicitação de Compras (RequestPurchase —
-// Administrativo / Suprimentos, esteira 97-Esteiras/022, TASK-RP-FE-09).
-// MESMO arquivo para os dois casos (`isEditing = isValidGuid(requestPurchaseId)`,
-// mirror `CreateOrUpdateProduto.tsx`/`CreateOrUpdateEquipamento.tsx`). Rotas
-// previstas `/administrativo/solicitacao/novo` e `/:requestPurchaseId`
-// (`RequestPurchase-FrontEnd-contrato.md §4`) — wiring real de rota é
-// `TASK-RP-FE-10` (NÃO tocado aqui).
+// Tela ÚNICA de criação, edição e visualização da Solicitação de compra
+// (`/administrativo/solicitacao/novo`, `/:id` e `/:id/visualizar`).
 //
-// Dados Gerais (ESTE arquivo, inline) fica FIXO acima das abas (25/11); as
-// abas (`Tabs.Root`, `useCustomSearch(1)`, valores mantidos para não quebrar
-// `?tab=`): 1 "Itens" (`RequestItemRow`, TASK-RP-FE-07), 2
-// "Anexos" (`RequestAttachmentRow`, TASK-RP-FE-07), 3 "Histórico"
-// (`RequestMovementHistory`, TASK-RP-FE-07), 4 "Cotações"
-// (`RequestQuotationTab`, Pattern 12 — Cards em Tab, TASK-CQ-FE-03) — as
-// abas 3 e 4 ficam AUSENTES em modo criação (Modelo C Regra 1 do pattern:
-// não existe `movements[]`/`RequestQuotation` antes do 1º `POST`).
+// Dados Gerais fica FIXO acima das abas (25/11): linha 1, o que o sistema preenche
+// (Código, Data do Pedido, Solicitante); linha 2, as decisões da pessoa (Operação,
+// Encarregado, Safra; NF-e só na visualização); depois Descrição, Justificativa e
+// Observação. Abas (valores mantidos para não quebrar `?tab=`): 1 Itens, 2 Anexos,
+// 3 Histórico, 4 Cotações (só com cotação ou na etapa Cotação) e, na visualização,
+// as seções extras. Histórico e Cotações não existem na criação.
 //
-// `useCustomFormQueryByGuid` (mirror `DiagnosisPregnancy`, NÃO um wrapper
-// `useRequestPurchases.tsx` — mandato explícito da Tarefa) + `fillForm`
-// nomeada com guarda `!isEmpty(dirtyFields) || resetForce` (Lei 2 — o `!` é
-// OBRIGATÓRIO, `isEmpty()` é mal nomeada: retorna `true` quando HÁ chaves).
+// 29/12/2026 (front oficial):
+//   - a OPERAÇÃO é o tipo da Solicitação e faz parte do formulário; travada na edição.
+//     Trocar a Operação mantém os itens e só tira o produto que ela não aceita, com
+//     aviso. Registro anterior à Operação abre só para leitura;
+//   - rodapé: "Mais ações" (Transferir, Voltar Etapa, Justificativa de Cotação,
+//     Finalizar com confirmação e Duplicar), "Assumir compra" só quando "Aceitar e
+//     cotar" não está disponível, "Editar" na visualização, "Aceitar e cotar" e
+//     "Salvar". ~~"Reabrir" e o envio para autorização~~ saíram;
+//   - "Aceitar e cotar" usa os dados salvos: com alteração pendente, oferece "Salvar e
+//     continuar"; com item sem produto, avisa e não abre;
+//   - sair da criação sem salvar pede confirmação (a cópia do Duplicar, sempre).
 //
-// `type` é IMUTÁVEL após a criação (regra 14, contrato de API §4) — `disabled`
-// quando `isEditing`, com `helperText` explicando que é regra de negócio (não
-// falta de permissão) — ADITIVO de i18n `form.hints.typeLockedOnEdit`
-// (`TASK-RP-FE-03` não abriu essa chave, mesma classe de aditivo já registrada
-// em `attachmentsSection.fileUpload`/`itemStatusOptions`).
-//
-// ⚠️ ERRO-FE corrigido (2026-08-06): o backend (`RequestPurchaseRequest::
-// rules()`) exige `type` como `required` TAMBÉM no update (a imutabilidade é
-// validada DEPOIS, comparando com o valor persistido) — o payload de update
-// PRECISA carregar `type`, com o valor ORIGINAL/imutável. Como o campo fica
-// `isDisabled` na UI (regra 14 acima), `tryPersistRequestPurchase` NÃO confia
-// no valor submetido de `data.type` como fonte única — usa
-// `requestPurchaseData.type` (o dado cru carregado do servidor, nunca editável
-// pela UI) como fonte de verdade no update, com `data.type?.value` só como
-// fallback defensivo caso o detalhe ainda não tenha resolvido. Isso garante o
-// valor correto independente de qualquer comportamento de campo desabilitado
-// do React Hook Form.
-//
-// Multipart (`FormData`, por causa de `attachments[].file`) — `tryPersist
-// RequestPurchase` monta o `RequestPurchasePayload`, o SERVICE
-// (`buildRequestPurchaseFormData`, TASK-RP-FE-06) é quem converte para
-// `FormData` — este arquivo não duplica essa lógica, mas garante que `type`
-// chega preenchido no payload (create e update) antes de chamar o service.
-//
-// -- Ações de trâmite (receive/transfer/change-status/finish/quotation-
-//    justification) — leitura + divergência declarada (transparência) -------
-// O task-packet desta Tarefa descreve as 5 ações como "visíveis conforme
-// `available_status_transitions[]`" (DA-RP-11). Verificação real contra o
-// contrato de API (`RequestPurchase-contrato.md` DA-RP-08/09/10/11 + §5
-// Permissões): `available_status_transitions[]` é uma lista calculada
-// SÓ PARA a ação `change-status` (as opções de novo status já filtradas
-// server-side) — `receive`/`transfer`/`finish`/`quotation-justification` são
-// endpoints independentes, cada um com sua própria regra de idempotência/
-// permissão, sem depender do conteúdo desse array. Decisão adotada aqui (não
-// escolhida em silêncio):
-//   - "Mudar Status" só aparece quando `available_status_transitions.length >
-//     0` (uso literal do array, fiel a DA-RP-11) + `request-purchases_edit`.
-//   - "Receber" só aparece quando NINGUÉM assumiu ainda (`!responsible`,
-//     idempotência negativa real de DA-RP-08) + `request-purchases_edit`.
-//   - "Transferir" aparece com `request-purchases_transfer` (permissão
-//     dedicada, §5 do contrato).
-//   - "Finalizar"/"Justificativa de Cotação" aparecem com
-//     `request-purchases_edit` (mesma permissão do `update`, §5).
-//   - TODAS as 5 ficam ocultas quando o status atual já é terminal
-//     (`pedidoFinalizado`/`pedidoCancelado`) — nenhuma ação de trâmite faz
-//     sentido depois disso; guarda de UX, não uma regra literal do contrato.
-// `transfer`/`change-status`/`quotation-justification` abrem `CustomDialog`
-// (campo de justificativa/`Select` de novo status); `receive`/`finish` não
-// têm payload — disparo direto do `useRequest` correspondente, cada um com
-// `queryKey2: queryKey.requestPurchases.requestPurchase` para invalidar o
-// detalhe (nome real do namespace, confirmado em `query-key.ts`/`index.tsx`
-// desta mesma pasta — o task-packet cita "`queryKey.administrativo.
-// requestPurchase`", namespace que NÃO existe no projeto, mesma classe de
-// divergência já registrada no contrato de tela §2).
-//
-// UT-000743 — Safra, Solicitação pai e NF-e SAÍRAM do formulário de criar/editar
-// (paridade com o legado) e o payload não carrega `harvest_uuid`/`parent_uuid`/
-// `nfe` (a API preserva esses dados quando a chave é omitida no PUT). O Código
-// é SOMENTE LEITURA em todos os modos: no criar mostra o PRÓXIMO CÓDIGO
-// PREVISTO (`GET /request-purchases/next-code`, preview sem reserva — o
-// definitivo vem no 201 e é informado no toast); em editar/visualizar vem do
-// detalhe. Na visualização a NF-e continua visível, somente leitura.
-//
-// Guarda `onInvalid` (armadilha de formulário com abas — erro só visível numa
-// aba que não é a atual): cobre o FORM TODO, navega para a 1ª aba com erro e
-// mostra um toast com a mensagem REAL do 1º erro (mirror `CreateOrUpdate
-// Equipamento.tsx`/`CreateOrUpdateProduto.tsx`).
-//
-// Botão de submit FORA do `<form>` (`FormContainer footer`, mirror
-// `CreateOrUpdateTrough.tsx`): `<Form id="request-purchase-form">` + botão no
-// footer com `type="submit" form="request-purchase-form"` — "Cancelar" à
-// esquerda, "Salvar" à direita (regra global de UX nº2, botão SEMPRE
-// "Salvar", nunca "Criar"/"Atualizar"/"Salvar e Adicionar").
-//
-// Sem Zustand (itens/anexos vivem no próprio `useForm` via `useFieldArray`,
-// já implementado por `RequestItemRow`/`RequestAttachmentRow`, TASK-RP-FE-07)
-// e sem guarda de `hasFarm` (DA-RP-02 — tenancy TENANT INTEIRO, não fazenda
-// ativa; mesmo precedente já assumido pela listagem, `TASK-RP-FE-08`/
-// `index.tsx` desta pasta, que também não gateia por `hasFarm`).
-//
-// -- Execução 081 / T-081-FE-05 (paridade com o legado) -----------------------
-// - "Solicitante" e "Data do Pedido" SOMENTE LEITURA (data default = hoje);
-//   "Prioridade" nasce Média; "Descrição/Chamado" e observação com máx. 800.
-// - "Encarregado": opções de `GET request-purchases/authorizer-options`
-//   (limitadas aos chefes do solicitante), obrigatório quando
-//   `meta.requires_authorizer`; hidrata por `second_request_authorizer`.
-// - Trocar o tipo (só na criação) recomeça os itens (1 linha) e, em F/E/U, os
-//   anexos (1 linha), como as abas por tipo do legado.
-// - Barra de trâmite pelas regras de `supplyActionRules`: "Transferir" abre o
-//   `TransferResponsibleDialog` (novo responsável + justificativa), "Voltar
-//   Etapa" abre o `StepBackDialog` (justificativa obrigatória, máx. 800) e
-//   "Receber" não tem gate de permissão (T-081-API-03). O adaptador temporário
-//   da FE-01 (diálogo "Mudar Status" inline) foi removido.
-// - Visualização: seções extras em `RequestPurchaseViewSections`.
+// Regras que continuam: a edição só vale na situação inicial "Solicitação"; o Código é
+// somente leitura (na criação, o previsto por `next-code`; o definitivo vem no toast);
+// `parent_uuid` e `nfe` não vão no payload; `onInvalid` leva à primeira aba com erro;
+// "editar sem alterar nada" equivale a Cancelar. `isEmpty()` devolve `true` quando HÁ
+// chaves: o `!` é obrigatório.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Box, Flex, SimpleGrid, Tabs, Text, useDisclosure } from '@chakra-ui/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Controller, useForm, type FieldErrors } from 'react-hook-form';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
+import { Actions } from '@/components/Action';
 import { Button } from '@/components/Button';
+import { ConfirmLeaveDialog } from '@/components/ConfirmLeaveDialog';
 import { CustomDialog } from '@/components/CustomDialog';
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { Form } from '@/components/Form';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { Select } from '@/components/Form/Select';
 import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { findRejectedProducts, isRejectedPair } from '@/components/Suprimentos/productByOperation';
+import { PurchaseHarvestField } from '@/components/Suprimentos/PurchaseHarvestField';
+import { RequestOperationSelect } from '@/components/Suprimentos/RequestOperationSelect';
 import { StepBackDialog } from '@/components/Suprimentos/StepBackDialog';
 import {
+  canEdit as canEditRule,
   canReceive as canReceiveRule,
   canStepBack,
   canTransfer as canTransferRule,
@@ -142,6 +60,8 @@ import {
 } from '@/components/Suprimentos/supplyActionRules';
 import { TransferResponsibleDialog } from '@/components/Suprimentos/TransferResponsibleDialog';
 import { useSupplyActionContext } from '@/components/Suprimentos/useSupplyActionContext';
+import { ActionFooter } from '@/components/ui/ActionFooter';
+import { BlockNotice } from '@/components/ui/BlockNotice';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { toaster } from '@/components/ui/toaster';
 
@@ -159,10 +79,7 @@ import { isEmpty } from '@/utils/isEmpty';
 
 import { columnsForm } from '@/constants/coluns-form';
 import { queryKey } from '@/constants/query-key';
-import {
-  requestPurchasePriorityOptions,
-  requestPurchaseTypeOptions,
-} from '@/constants/RequestPurchases/options';
+import { requestPurchasePriorityOptions } from '@/constants/RequestPurchases/options';
 import { requestPurchasePriority } from '@/constants/RequestPurchases/request-purchase-priority';
 import {
   requestPurchaseStatus,
@@ -186,12 +103,31 @@ import type { AddQuotationJustificationPayload } from '@/services/v2/RequestPurc
 
 import type { Option } from '@/@types/option';
 import type {
+  RequestItemFormRow,
+  RequestOperationOption,
   RequestPurchaseData,
   RequestPurchaseForm as RequestPurchaseFormType,
 } from '@/@types/v2/RequestPurchases';
 
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
+
 import { getInitialRequestType } from './initialRequestType';
-import { attachmentsRequired, emptyAttachmentRow, emptyItemRow } from './itemRowGuards';
+import { operationOption, ownOperation } from './itemOperation';
+import { followOperation, withInitialAttachmentRow } from './itemRowGuards';
+import {
+  AcceptRequestDialog,
+  canAcceptRequest,
+  isAcceptBlocked,
+  isSimpleFlow,
+} from './prototype/AcceptRequestDialog';
+import { DuplicateOrderDialog } from './prototype/DuplicateOrderDialog';
+import { isDuplicateOrderState } from './prototype/duplicateOrder';
+import { PrototypeApprovalsTable } from './prototype/PrototypeApprovalsTable';
+import type { PrototypePurchaseOrder } from './prototype/prototypeFields';
+import { PrototypeItemsTable } from './prototype/PrototypeItemsTable';
+import { PurchaseOrderProcessBar } from './prototype/PurchaseOrderProcessBar';
+import { operationMatchesType, prototypeInitialRequestType } from './prototype/requestItemKind';
+import { StageNotice } from './prototype/StageNotice';
 import { RequestAttachmentRow } from './RequestAttachmentRow';
 import { RequestItemRow } from './RequestItemRow';
 import { RequestMovementHistory } from './RequestMovementHistory';
@@ -202,28 +138,11 @@ import {
   RequestPurchaseViewSections,
   type RequestPurchaseViewSection,
 } from './RequestPurchaseViewSections';
-import { RequestQuotationAuthorizerDialog } from './RequestQuotationAuthorizerDialog';
+import { canFinishRequest, isLegacyWithoutOperation, showQuotationsTab } from './requestPurchaseViewRules';
 import { RequestQuotationTab } from './RequestQuotationTab';
-import { PurchaseOrderProcessBar } from './prototype/PurchaseOrderProcessBar';
-import { PrototypeItemsTable } from './prototype/PrototypeItemsTable';
-import { PrototypeApprovalsTable } from './prototype/PrototypeApprovalsTable';
-import { DuplicateOrderDialog } from './prototype/DuplicateOrderDialog';
-import { PrototypeOrderActions } from './prototype/PrototypeOrderActions';
-import { StageNotice } from './prototype/StageNotice';
-import {
-  legacyTypeOfOperationKind,
-  operationMatchesType,
-  prototypeInitialRequestType,
-} from './prototype/requestItemKind';
-import { isDuplicateOrderState } from './prototype/duplicateOrder';
-import { setPrototypeRequestOperation } from './prototype/prototypeActions';
-import type { PrototypePurchaseOrder } from './prototype/prototypeFields';
-import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
-import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
-// Mapeamento de campo → aba (0 Dados Gerais / 1 Itens / 2 Anexos) — usado só
-// pelo `onInvalid` para navegar até a 1ª aba com erro. "Histórico" (3) nunca
-// tem erro (read-only).
+const QUOTATIONS_TAB = 4;
+
 // Abas extras da visualização (depois de Cotações = 4).
 const VIEW_SECTION_TAB: Record<RequestPurchaseViewSection, number> = {
   authorization: 5,
@@ -236,41 +155,43 @@ const VIEW_SECTION_TAB: Record<RequestPurchaseViewSection, number> = {
   invoices: 12, // protótipo
 };
 
+// Campo → aba (0 = Dados Gerais, fixo acima delas), usado pelo `onInvalid`.
 const FIELD_TAB_MAP: Partial<Record<keyof RequestPurchaseFormType, number>> = {
-  type: 0,
+  operation: 0,
   request_date: 0,
   justification: 0,
   description: 0,
   priority: 0,
   authorizer_uuid: 0,
+  harvest_uuid: 0,
   observation: 0,
   items: 1,
   attachments: 2,
 };
 
+/**
+ * Cada solicitação (e a criação) monta o próprio formulário: sem a `key`, "Duplicar" abriria a Nova
+ * Solicitação com o estado da original, porque a rota reaproveita a tela.
+ */
 export default function CreateOrUpdateSolicitacao() {
+  const { requestPurchaseId } = useParams<{ requestPurchaseId: string }>();
+  return <SolicitacaoForm key={requestPurchaseId ?? 'novo'} />;
+}
+
+function SolicitacaoForm() {
   const { requestPurchaseId } = useParams<{ requestPurchaseId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
 
-  // Modo somente-leitura: rota `/:id/visualizar` (paridade com a ação
-  // "Visualizar" do legado, sempre disponível independente do status). Reusa o
-  // mesmo componente, padrão dos módulos /visualizar do projeto.
   const isViewRoute = location.pathname.replace(/\/+$/, '').endsWith('/visualizar');
   const { languageGB } = useLanguage();
   const { can } = usePermissions();
 
-  // É edição quando existe um GUID válido na rota ("novo" não casa com
-  // `/:requestPurchaseId`).
+  // É edição quando existe um GUID válido na rota.
   const isEditing = isValidGuid(requestPurchaseId);
-  // Protótipo (decisão do dono de 02/12/2026): `?tipo=` só pré-escolhe produto ou serviço; Reembolso,
-  // Adiantamento e Despesa fixa saíram de vez da Solicitação (o formulário nasce vazio).
-  const urlRequestType = getInitialRequestType(location.search, isEditing);
-  const initialRequestType = PURCHASE_ORDER_PROTOTYPE ? prototypeInitialRequestType(urlRequestType) : urlRequestType;
 
-  // Guard de navegação: `requestPurchaseId` presente mas NÃO é um GUID válido
-  // (URL adulterada) — redireciona para a listagem (mirror
-  // `CreateOrUpdateProduto.tsx`/`CreateOrUpdateEquipamento.tsx`).
+  // Endereço adulterado (id que não é GUID): volta para a lista.
   useEffect(() => {
     if (requestPurchaseId && !isValidGuid(requestPurchaseId)) {
       navigate('/administrativo/solicitacao', { replace: true });
@@ -278,28 +199,24 @@ export default function CreateOrUpdateSolicitacao() {
   }, [requestPurchaseId, navigate]);
 
   const text = languageGB.requestPurchases.requestPurchase;
-  // Protótipo — decisão do dono (02/12/2026): o "tipo" da Solicitação é a OPERAÇÃO (~~"Produto ou
-  // serviço", Onda 2~~). Só as ativas de entrada; o atalho legado `?tipo=` restringe às de mesmo produto
-  // ou serviço. Por baixo, o tipo legado sai do Tipo de operação (produto → P, serviço → S, ambos → P).
-  const [operationUuid, setOperationUuid] = useState<string | null>(null);
-  const [operationMissing, setOperationMissing] = useState(false);
-  const operationsQuery = useQuery({
-    queryKey: [operationQueryKey.options, 'entrada'],
-    queryFn: () => listOperationOptions('entrada'),
-    enabled: PURCHASE_ORDER_PROTOTYPE && !isViewRoute,
-    refetchOnWindowFocus: false,
-  });
-  const operationOptions: Option<string>[] = (operationsQuery.data ?? [])
-    .filter((option) => operationMatchesType(option.item_kind, initialRequestType))
-    .map((option) => ({ label: option.name, value: option.uuid }));
+  const proto = text.form.prototype;
+  const flowText = proto.requestFlow;
+
+  // O atalho antigo `?tipo=` só restringe as Operações às de mesmo produto ou serviço.
+  const initialRequestType = prototypeInitialRequestType(getInitialRequestType(location.search, isEditing));
+  const acceptsOperation = useCallback(
+    (operation: { item_kind?: 'produto' | 'servico' | 'ambos' | null }) =>
+      operationMatchesType(operation.item_kind, initialRequestType),
+    [initialRequestType]
+  );
 
   const canCreate = can('request-purchases_create');
   const canEdit = can('request-purchases_edit');
   const { user: loggedUser } = useAuth();
   const supplyContext = useSupplyActionContext();
 
-  // Encarregados permitidos ao solicitante (DEP-API-04): `meta.requires_authorizer`
-  // diz se o campo é obrigatório. Sem consulta na visualização (campo só leitura).
+  // Encarregados permitidos ao solicitante: `requires_authorizer` diz se o campo é obrigatório. Sem
+  // consulta na visualização (campo só leitura).
   const authorizerOptionsQuery = useQuery({
     queryKey: [queryKey.requestPurchases.authorizerOptions],
     queryFn: listAuthorizerOptions,
@@ -308,9 +225,7 @@ export default function CreateOrUpdateSolicitacao() {
   });
   const requiresAuthorizer = authorizerOptionsQuery.data?.requiresAuthorizer ?? false;
 
-  // UT-000743 — Código PREVISTO (só no criar; preview sem reserva, fora do
-  // `useForm`: o código nunca entra no payload). Falha/403 → estado de erro
-  // local do campo, sem bloquear o salvar.
+  // Código PREVISTO (só na criação, sem reserva): nunca entra no payload; falha não bloqueia o salvar.
   const nextCodeQuery = useQuery({
     queryKey: [queryKey.requestPurchases.nextCode],
     queryFn: getNextRequestPurchaseCode,
@@ -318,6 +233,12 @@ export default function CreateOrUpdateSolicitacao() {
     refetchOnWindowFocus: false,
     staleTime: 0,
   });
+
+  // Duplicar: o estado de navegação montado pelo `DuplicateOrderDialog` é lido uma vez, na criação.
+  const [duplicateState] = useState(() =>
+    !isEditing && isDuplicateOrderState(location.state) ? location.state : null
+  );
+  const duplicateDisclosure = useDisclosure();
 
   const {
     control,
@@ -327,48 +248,39 @@ export default function CreateOrUpdateSolicitacao() {
     watch,
     setValue,
     getValues,
-    formState: { errors, dirtyFields },
+    formState: { errors, dirtyFields, isDirty },
   } = useForm<RequestPurchaseFormType>({
     mode: 'onChange',
     resolver: requestPurchaseSchemaResolver(languageGB, { requiresAuthorizer }) as any,
     reValidateMode: 'onChange',
     defaultValues: {
-      // Nova OS: `?tipo=S` (porta "O que você precisa?") pré-seleciona o tipo na criação.
-      type: initialRequestType
-        ? requestPurchaseTypeOptions.getOption(initialRequestType, languageGB)
-        : null,
-      // "Data do Pedido" somente leitura, default hoje (legado FM03).
+      operation: null,
+      // "Data do Pedido" somente leitura, hoje na criação.
       request_date: format(new Date(), 'yyyy-MM-dd'),
       justification: '',
       description: '',
-      // "Prioridade" nasce Média (legado FM04).
+      // Prioridade está fora da tela: nasce Média e segue no envio, porque a API a pede.
       priority:
         requestPurchasePriorityOptions
           .options(languageGB)
           .find((option) => option.value === requestPurchasePriority.media) ?? null,
       authorizer_uuid: null,
       observation: '',
+      harvest_uuid: null,
       items: [],
-      attachments: [],
+      ...duplicateState?.values,
+      attachments: withInitialAttachmentRow(duplicateState?.values.attachments),
     },
   });
 
-  // UT-000757 — o Encarregado salvo (`second_request_authorizer`, hidratado
-  // por `fillForm`/`buildAuthorizerOption`) pode não estar entre as opções de
-  // `authorizer-options` (chefes do USUÁRIO LOGADO agora, que podem divergir
-  // do solicitante original) — e em `/visualizar` as opções nem são buscadas
-  // (`authorizerOptionsQuery` tem `enabled: !isViewRoute`, options sempre
-  // `[]`). O `Select` (Chakra v3/zag) só exibe o rótulo quando o `value`
-  // bate com uma option da `collection` (`Select.tsx`) — sem essa opção
-  // injetada o campo aparece vazio mesmo com o form corretamente hidratado.
-  // Fix: compor a lista com o valor atualmente selecionado quando ele não
-  // estiver entre as opções carregadas, sem duplicar por `value`. NÃO muda a
-  // regra de quem aparece como opção (chefes do usuário logado) nem a API.
+  // O Encarregado salvo pode não estar entre as opções (chefes de quem está logado agora): entra na
+  // lista para o campo não abrir vazio.
   const selectedAuthorizerOption = watch('authorizer_uuid');
   const authorizerSelectOptions: Option<string>[] = useMemo(() => {
-    const baseOptions: Option<string>[] = (authorizerOptionsQuery.data?.options ?? []).map(
-      (item) => ({ label: item.name, value: item.uuid })
-    );
+    const baseOptions: Option<string>[] = (authorizerOptionsQuery.data?.options ?? []).map((item) => ({
+      label: item.name,
+      value: item.uuid,
+    }));
     if (
       selectedAuthorizerOption &&
       !baseOptions.some((option) => option.value === selectedAuthorizerOption.value)
@@ -378,18 +290,13 @@ export default function CreateOrUpdateSolicitacao() {
     return baseOptions;
   }, [authorizerOptionsQuery.data, selectedAuthorizerOption]);
 
-  // Abas (`useCustomSearch(0)`, mandato explícito da Tarefa) — 0 Dados
-  // Gerais / 1 Itens / 2 Anexos / 3 Histórico (só em edição).
   const { tabIndex, handleTabsChange } = useCustomSearch(1);
-  // Dados Gerais saiu das abas (fica fixo acima delas): `?tab=0` ou ausente
-  // abre Itens, a 1ª aba.
-  const activeTab = tabIndex === 0 ? 1 : tabIndex;
   const generalRef = useRef<HTMLDivElement>(null);
 
   function fillForm(data: RequestPurchaseData, resetForce?: boolean) {
     if (!isEmpty(dirtyFields) || resetForce) {
       reset({
-        type: { label: data.type_label, value: data.type },
+        operation: operationOption(data.operation),
         request_date: data.request_date,
         justification: data.justification,
         description: data.description,
@@ -397,60 +304,32 @@ export default function CreateOrUpdateSolicitacao() {
           data.priority !== null && data.priority !== undefined
             ? { label: data.priority_label, value: data.priority }
             : null,
-        // DD-078-04 — `authorizer` expõe `{uuid, name}` (`requestAuthorizer.
-        // user.name`). Sem `name` no payload → placeholder honesto, NUNCA o
-        // uuid; o `value` (uuid) segue preservado para salvar sem alterar.
         authorizer_uuid: buildAuthorizerOption(data),
         observation: data.observation ?? '',
+        harvest_uuid: data.harvest?.uuid ?? null,
         items: (data.items ?? []).map((row) => ({
           item_uuid: row.uuid,
           product_uuid: row.product
             ? { label: row.product.description, value: row.product.uuid }
             : null,
+          operation: operationOption(ownOperation(row, data.operation?.uuid)),
           quantity: row.quantity ?? null,
-          amount: row.amount ?? null,
-          name: row.name ?? null,
-          nif: row.nif ?? null,
-          phone: row.phone ?? null,
-          // ADITIVO — gap de caminho-de-escrita corrigido nesta Tarefa (Doc
-          // Bruta §12): `description` existia na LEITURA mas nunca chegava
-          // ao form (`fillForm`), mirror `service_description` abaixo.
           description: row.description ?? null,
-          service_description: row.service_description ?? null,
-          daily_quantity: row.daily_quantity ?? null,
           brand: row.brand ?? null,
           observation: row.observation ?? null,
           delivery_date: row.delivery_date ?? null,
         })),
-        // `attachments` vem eager-loaded no detalhe (T-081-API-04, PR-E05): a edição
-        // reenvia as linhas mantidas por `attachment_uuid`.
-        attachments: (data.attachments ?? []).map((row) => ({
-          attachment_uuid: row.uuid,
-          name: row.name ?? null,
-          file: null,
-        })),
+        // A edição reenvia as linhas mantidas por `attachment_uuid`.
+        attachments: withInitialAttachmentRow(
+          (data.attachments ?? []).map((row) => ({
+            attachment_uuid: row.uuid,
+            name: row.name ?? null,
+            file: null,
+          }))
+        ),
       });
     }
   }
-
-  // PROTÓTIPO — Duplicar: na CRIAÇÃO, vem preenchida com o estado de navegação
-  // montado pelo `DuplicateOrderDialog` (`buildDuplicateState`); o estado é
-  // limpo em seguida para não reaplicar ao recarregar. Roda a cada navegação
-  // (`location.key`): a rota /visualizar e a /novo reaproveitam esta instância.
-  const [isDuplicateOpen, setDuplicateOpen] = useState(false);
-  useEffect(() => {
-    if (!PURCHASE_ORDER_PROTOTYPE || isEditing || !isDuplicateOrderState(location.state)) return;
-    const { values, duplicateOf } = location.state;
-    reset({ ...getValues(), ...values });
-    // 02/12/2026: a cópia leva a Operação (o "tipo" da Solicitação).
-    setOperationUuid(duplicateOf.operation?.uuid ?? null);
-    toaster.info({
-      title: text.form.prototype.duplicate.toastTitle,
-      description: text.form.prototype.duplicate.toastDescription.replace('{code}', duplicateOf.code ?? '—'),
-    });
-    navigate(location.pathname + location.search, { replace: true, state: null });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.key]);
 
   const requestPurchaseQuery = useCustomFormQueryByGuid<RequestPurchaseData>({
     registrationId: isEditing ? requestPurchaseId : undefined,
@@ -460,43 +339,35 @@ export default function CreateOrUpdateSolicitacao() {
   });
 
   const isLoading = isEditing && checkLoadingStatus([requestPurchaseQuery as any]);
-  const requestPurchaseData = (requestPurchaseQuery as any)?.data as
-    RequestPurchaseData | undefined;
-  // PROTÓTIPO (02/12/2026, objeto único): a etapa atual e a Operação gravada.
+  const requestPurchaseData = (requestPurchaseQuery as any)?.data as RequestPurchaseData | undefined;
+  // Objeto único (02/12/2026): a etapa atual do pedido.
   const prototypeData = requestPurchaseData as PrototypePurchaseOrder | undefined;
   const currentStage = prototypeData?.stage ?? 'solicitacao';
-  const movedOn = PURCHASE_ORDER_PROTOTYPE && isEditing && !!prototypeData && currentStage !== 'solicitacao';
-  useEffect(() => {
-    if (PURCHASE_ORDER_PROTOTYPE && isEditing) setOperationUuid(prototypeData?.operation?.uuid ?? null);
-  }, [isEditing, prototypeData?.operation?.uuid]);
+  const movedOn = isEditing && !!prototypeData && currentStage !== 'solicitacao';
 
-  // Regra de negócio (paridade com o legado, index.blade.php:119): a edição só
-  // é permitida enquanto a solicitação estiver no status inicial "Solicitação".
-  // Fora dele o formulário fica somente leitura (campos e botão Salvar usam
-  // `canSave`); o trâmite/mudança de status segue disponível pela barra própria.
+  // A edição só vale na situação inicial "Solicitação". Registro anterior à Operação abre só para leitura.
   const isEditableStatus =
     !isEditing || requestPurchaseData?.status === requestPurchaseStatus.solicitacao;
-  const canSave = (isEditing ? canEdit : canCreate) && isEditableStatus && !isViewRoute;
+  const isLegacy = isEditing && !isLoading && isLegacyWithoutOperation(requestPurchaseData);
+  const canSave =
+    (isEditing ? canEdit : canCreate) && isEditableStatus && !isViewRoute && !isLegacy;
 
-  // -- Persistência (create/update, multipart via service TASK-RP-FE-06) --
+  // Aba Cotações só com cotação ou na etapa Cotação; `?tab=` de aba que não aparece abre Itens.
+  const hasQuotationsTab =
+    isEditing && showQuotationsTab(prototypeData ? { ...prototypeData, stage: currentStage } : null);
+  const activeTab =
+    tabIndex === 0 || (tabIndex === QUOTATIONS_TAB && !hasQuotationsTab) ? 1 : tabIndex;
+
+  // ---- Persistência (multipart montado no serviço) ----
   async function tryPersistRequestPurchase(data: RequestPurchaseFormType) {
-    // UT-000743 — montagem pura (sem `harvest_uuid`/`parent_uuid`/`nfe`; `type`
-    // imutável no update vem do dado persistido). Ver `requestPurchasePayload.ts`.
     const payload = buildRequestPurchasePayload(data, {
       isEditing,
       persistedType: requestPurchaseData?.type,
+      persistedOperationUuid: requestPurchaseData?.operation?.uuid,
     });
-
-    if (isEditing && requestPurchaseId) {
-      return await updateRequestPurchase(requestPurchaseId, payload);
-    }
-    const created = await createRequestPurchase(payload);
-    // PROTÓTIPO (02/12/2026): a Operação vai logo depois de criar (o serviço de produção não a manda).
-    const createdUuid = (created as { data?: { uuid?: string } })?.data?.uuid;
-    if (PURCHASE_ORDER_PROTOTYPE && createdUuid && operationUuid) {
-      await setPrototypeRequestOperation(createdUuid, operationUuid);
-    }
-    return created;
+    return isEditing && requestPurchaseId
+      ? updateRequestPurchase(requestPurchaseId, payload)
+      : createRequestPurchase(payload);
   }
 
   const requestPurchaseMutation = useRequest({
@@ -505,8 +376,7 @@ export default function CreateOrUpdateSolicitacao() {
     queryKey: queryKey.requestPurchases.requestPurchasesList,
     queryKey2: queryKey.requestPurchases.requestPurchase,
     typesRequest: isEditing ? 'update' : 'create',
-    // UT-000743 (P-FE-02) — no criar, o toast informa o código DEFINITIVO do
-    // 201 (o previsto pode divergir sob concorrência). Editar mantém o padrão.
+    // Na criação, o toast informa o código DEFINITIVO (o previsto pode divergir).
     resolveSuccessToast: (created) =>
       !isEditing && created?.code
         ? {
@@ -519,18 +389,7 @@ export default function CreateOrUpdateSolicitacao() {
     },
   });
 
-  // "editar sem alterar nada = Cancelar" (ERRO-FE-001: `isEmpty()` retorna
-  // `true` quando HÁ chaves — o `!` é OBRIGATÓRIO, mirror
-  // `CreateOrUpdateDiagnosisPregnancy.tsx`).
   async function onSubmit(data: RequestPurchaseFormType) {
-    // PROTÓTIPO (02/12/2026): a Operação é obrigatória na criação (o `?tipo=` legado pode ter escolhido o
-    // tipo sem a Operação).
-    if (PURCHASE_ORDER_PROTOTYPE && !isEditing && !operationUuid) {
-      setOperationMissing(true);
-      generalRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      toaster.error({ title: text.form.title.create, description: text.form.prototype.operation.required, duration: 6000 });
-      return;
-    }
     if (isEditing && !isEmpty(dirtyFields)) {
       navigate(-1);
     } else {
@@ -538,36 +397,25 @@ export default function CreateOrUpdateSolicitacao() {
     }
   }
 
-  // Guarda `onInvalid` (armadilha de formulário com abas) — cobre o FORM
-  // TODO, navega para a 1ª aba com erro e mostra a mensagem REAL do 1º erro
-  // (já 100% localizada pelo Yup, TASK-RP-FE-05).
+  // Leva até o primeiro erro (Dados Gerais ou a aba dele) e mostra a mensagem real.
   function onInvalid(formErrors: FieldErrors<RequestPurchaseFormType>) {
     const erroredFieldNames = Object.keys(formErrors) as (keyof RequestPurchaseFormType)[];
     if (erroredFieldNames.length === 0) return;
 
     const erroredTabs = erroredFieldNames.map((field) => FIELD_TAB_MAP[field]);
-
-    // 0 = Dados Gerais, fixo acima das abas: rola até ele em vez de trocar aba.
     if (erroredTabs.includes(0)) {
       generalRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else {
       const erroredTab = erroredTabs.find(
         (tab): tab is number => tab !== undefined && tab !== activeTab
       );
-      if (erroredTab !== undefined) {
-        handleTabsChange(erroredTab);
-      }
+      if (erroredTab !== undefined) handleTabsChange(erroredTab);
     }
 
-    // PROTÓTIPO (02/12/2026): sem tipo é sem Operação (o tipo legado sai dela) — a mensagem é a da Operação.
-    if (PURCHASE_ORDER_PROTOTYPE && formErrors.type) setOperationMissing(true);
-    const firstErrorMessage =
-      PURCHASE_ORDER_PROTOTYPE && formErrors.type
-        ? text.form.prototype.operation.required
-        : Object.values(formErrors).find(
-            (fieldError): fieldError is { message?: string } =>
-              !!fieldError && typeof fieldError === 'object' && 'message' in fieldError
-          )?.message;
+    const firstErrorMessage = Object.values(formErrors).find(
+      (fieldError): fieldError is { message?: string } =>
+        !!fieldError && typeof fieldError === 'object' && 'message' in fieldError
+    )?.message;
 
     toaster.error({
       title: isEditing ? text.form.title.edit : text.form.title.create,
@@ -576,30 +424,106 @@ export default function CreateOrUpdateSolicitacao() {
     });
   }
 
-  // Trocar o tipo (só na criação) recomeça os itens com 1 linha do tipo e, em
-  // F/E/U, os anexos com 1 linha — as abas por tipo do legado (IG01/IG02).
-  function handleTypeChange(option: Option<string> | null) {
-    setValue('items', [emptyItemRow(option?.value)], { shouldDirty: true });
-    setValue('attachments', attachmentsRequired(option?.value) ? [emptyAttachmentRow()] : [], {
-      shouldDirty: true,
+  // Trocar a Operação (só na criação): os itens ficam; o item sem Operação própria passa a seguir a nova
+  // e só perde o produto que ela não aceita. Linha ainda vazia recomeça no formato novo.
+  async function handleOperationChange(option: RequestOperationOption | null) {
+    setValue('operation', option, { shouldDirty: true, shouldValidate: true });
+    if (!option) return;
+    const previousItems = getValues('items') ?? [];
+    setValue('items', followOperation(previousItems, option.item_kind), { shouldDirty: true });
+
+    const rejected = await findRejectedProducts(
+      previousItems.flatMap((row) =>
+        row.product_uuid && !row.operation
+          ? [{ operationUuid: option.value, product: row.product_uuid }]
+          : []
+      )
+    );
+    // As linhas são relidas: a pessoa pode ter mexido nelas enquanto a API respondia.
+    const topUuid = getValues('operation')?.value;
+    const isRejected = (row: RequestItemFormRow) =>
+      isRejectedPair(rejected, row.operation?.value ?? topUuid, row.product_uuid);
+    const currentItems = getValues('items') ?? [];
+    if (!currentItems.some(isRejected)) return;
+    setValue(
+      'items',
+      currentItems.map((row) => (isRejected(row) ? { ...row, product_uuid: null } : row)),
+      { shouldDirty: true }
+    );
+    toaster.warning({
+      title: text.form.itemsSection.fields.product,
+      description: proto.orderFlow.standalone.incompatibleProduct,
     });
   }
 
   const isSubmitting = requestPurchaseMutation.isPending;
 
-  // ============================================
-  // Ações de trâmite (receive/transfer/change-status/finish/quotation-
-  // justification) — leitura + divergência declarada no cabeçalho do arquivo.
-  // ============================================
+  // ---- Ações de trâmite ----
   const transferDisclosure = useDisclosure();
   const changeStatusDisclosure = useDisclosure();
   const quotationJustificationDisclosure = useDisclosure();
-  // Encadeamento "Salvar e Enviar para Autorização" (AM-10, CL-042 fechado —
-  // `03-roteiro-frontend-cotacoes.md` §2): abre-se SÓ depois do `await` real
-  // do sucesso da justificativa (`quotationJustificationMutation.actionSuccess`
-  // abaixo, TASK-CQ-FE-14) — reaproveita o MESMO `RequestQuotationAuthorizerDialog`
-  // já pronto para isso (TASK-CQ-FE-07), sem recriar Dialog/lógica.
-  const quotationAuthorizerDisclosure = useDisclosure();
+  const finishDisclosure = useDisclosure();
+  const acceptDisclosure = useDisclosure();
+  const unsavedDisclosure = useDisclosure();
+  const leaveDisclosure = useDisclosure();
+
+  const acceptTitle = isSimpleFlow(prototypeData)
+    ? flowText.accept.generateOrders
+    : proto.quotationEntity.acceptButton;
+
+  // Item sem produto barra o aceite, com os dados SALVOS. `true` = barrou (e avisou).
+  function blockedByItemsWithoutProduct(purchase: RequestPurchaseData | undefined): boolean {
+    if (!purchase || !isAcceptBlocked(purchase)) return false;
+    toaster.warning({
+      title: acceptTitle,
+      description: languageGB.requestQuotations.requestQuotation.stage.itemsBlock.blockedNotice,
+    });
+    return true;
+  }
+
+  function handleAccept() {
+    // O aceite usa os dados salvos: com alteração pendente, avisa antes.
+    if (isEditing && canSave && isDirty) {
+      unsavedDisclosure.onOpen();
+      return;
+    }
+    if (!blockedByItemsWithoutProduct(requestPurchaseData)) acceptDisclosure.onOpen();
+  }
+
+  // "Salvar e continuar": grava, recarrega o detalhe e só então abre o aceite, sem voltar à lista.
+  const saveAndContinueMutation = useRequest({
+    asyncFunction: tryPersistRequestPurchase,
+    entityName: text.singularLabel,
+    queryKey: queryKey.requestPurchases.requestPurchasesList,
+    queryKey2: queryKey.requestPurchases.requestPurchase,
+    typesRequest: 'update',
+    actionSuccess: async () => {
+      try {
+        const fresh = await queryClient.fetchQuery({
+          queryKey: [queryKey.requestPurchases.requestPurchase, requestPurchaseId],
+          queryFn: async () => (await getRequestPurchase(requestPurchaseId as string)).data,
+          staleTime: 0,
+        });
+        fillForm(fresh, true);
+        unsavedDisclosure.onClose();
+        if (blockedByItemsWithoutProduct(fresh)) return;
+        // Espera o aviso sair: abrir junto fazia o foco devolvido fechar o diálogo novo.
+        window.setTimeout(acceptDisclosure.onOpen, 150);
+      } catch {
+        unsavedDisclosure.onClose();
+        toaster.error({ title: acceptTitle, description: flowText.duplicate.loadError });
+      }
+    },
+  });
+
+  // Erro de validação no "Salvar e continuar": fecha o aviso e mostra o erro como no "Salvar".
+  const handleSaveAndContinue = handleSubmit(
+    (data) => saveAndContinueMutation.mutate(data),
+    (formErrors) => {
+      unsavedDisclosure.onClose();
+      onInvalid(formErrors);
+    }
+  );
 
   const [quotationJustificationText, setQuotationJustificationText] = useState('');
 
@@ -620,7 +544,7 @@ export default function CreateOrUpdateSolicitacao() {
     queryKey2: queryKey.requestPurchases.requestPurchase,
     typesRequest: 'update',
     personalizedMessage: text.actions.finishToast,
-    actionSuccess: () => {},
+    actionSuccess: finishDisclosure.onClose,
   });
 
   const quotationJustificationMutation = useRequest({
@@ -634,12 +558,6 @@ export default function CreateOrUpdateSolicitacao() {
     actionSuccess: () => {
       quotationJustificationDisclosure.onClose();
       setQuotationJustificationText('');
-      // Fluxo legado "Salvar e Enviar para Autorização" (AM-10/CL-042): só
-      // avança para o envio ao autorizador DEPOIS do sucesso real (`onSuccess`
-      // do `useRequest` acima) — em erro, o próprio `useRequest` já mostra o
-      // toast e NÃO chama `actionSuccess`, então este Dialog nunca abre
-      // (correção consciente do defeito fire-and-forget do legado).
-      quotationAuthorizerDisclosure.onOpen();
     },
   });
 
@@ -652,26 +570,32 @@ export default function CreateOrUpdateSolicitacao() {
     requestPurchaseData?.status === requestPurchaseStatus.pedidoFinalizado ||
     requestPurchaseData?.status === requestPurchaseStatus.pedidoCancelado;
 
-  const availableStatusTransitions = requestPurchaseData?.available_status_transitions ?? [];
-  const hasStatusTransitions = availableStatusTransitions.length > 0;
-
-  // Regras de exibição das ações de trâmite (`supplyActionRules`, A-01): Receber
-  // sem gate de permissão; Transferir com `request-purchases_edit` + (responsável
-  // ou `_transfer`) fora dos status 3 e 4; Voltar Etapa só o responsável; a
-  // justificativa da cotação segue `request-quotation_view` + responsável (DA-4).
+  // Regras de exibição (`supplyActionRules`): Assumir compra sem gate; Transferir com
+  // `request-purchases_edit` + (responsável ou `_transfer`); Voltar Etapa só o responsável; a
+  // justificativa segue `request-quotation_view` + responsável.
   const ruleRow = requestPurchaseData
     ? {
         status: requestPurchaseData.status,
         type: requestPurchaseData.type,
         responsible: requestPurchaseData.responsible,
+        stage: currentStage,
       }
     : undefined;
-  const canReceive = !!ruleRow && canReceiveRule(ruleRow);
-  const canTransfer = !!ruleRow && canTransferRule(ruleRow, supplyContext);
-  const canStepBackAction =
-    !!ruleRow && canStepBack(ruleRow, supplyContext) && hasStatusTransitions;
-  const canQuotationJustification =
-    !!ruleRow && isResponsible(ruleRow, supplyContext) && can('request-quotation_view');
+  const showTramite = isEditing && !isViewRoute && !!ruleRow && !isTerminalStatus;
+  const acceptAvailable = isEditing && !isLegacy && canAcceptRequest(prototypeData, can);
+  const showReceive = showTramite && canReceiveRule(ruleRow) && !acceptAvailable;
+  const showTransfer = showTramite && canTransferRule(ruleRow, supplyContext);
+  const showStepBack =
+    showTramite &&
+    canStepBack(ruleRow, supplyContext) &&
+    (requestPurchaseData?.available_status_transitions ?? []).length > 0;
+  const showQuotationJustification =
+    showTramite && isResponsible(ruleRow, supplyContext) && can('request-quotation_view');
+  const showFinish = showTramite && canEdit && canFinishRequest(requestPurchaseData);
+  const showDuplicate = isEditing && !!requestPurchaseData && canCreate;
+  const showEdit = isViewRoute && !!ruleRow && canEditRule(ruleRow, supplyContext) && !isLegacy;
+  const hasMoreActions =
+    showTransfer || showStepBack || showQuotationJustification || showFinish || showDuplicate;
 
   function handleQuotationJustificationConfirm() {
     quotationJustificationMutation.mutate({
@@ -679,26 +603,31 @@ export default function CreateOrUpdateSolicitacao() {
     });
   }
 
+  // Sair da criação sem salvar: a cópia sempre confirma (ela ainda não existe); a comum, só com alterações.
+  const copyCode = duplicateState?.duplicateOf.code ?? null;
+  const needsLeaveConfirm = !isEditing && !isViewRoute && (!!duplicateState || isDirty);
+
+  function requestLeave() {
+    if (needsLeaveConfirm) {
+      leaveDisclosure.onOpen();
+      return;
+    }
+    navigate(-1);
+  }
+
   const viewSections: RequestPurchaseViewSection[] =
     isViewRoute && requestPurchaseData ? availableViewSections(requestPurchaseData) : [];
   const viewSectionText = text.form.viewSections;
   const viewSectionLabel: Record<RequestPurchaseViewSection, string> = {
-    delivery: text.form.prototype.delivery.tab,
-    links: text.form.prototype.links.tab,
-    payment: text.form.prototype.payment.tab,
-    invoices: text.form.prototype.invoices.tab,
+    delivery: proto.delivery.tab,
+    links: proto.links.tab,
+    payment: proto.payment.tab,
+    invoices: proto.invoices.tab,
     authorization: viewSectionText.authorizationTitle,
     receipt: viewSectionText.receiptTitle,
     ratio: viewSectionText.ratioTitle,
     children: viewSectionText.childrenTitle,
   };
-
-  const showTramiteBar =
-    isEditing &&
-    !isViewRoute &&
-    !!requestPurchaseData &&
-    !isTerminalStatus &&
-    (canReceive || canTransfer || canStepBackAction || canEdit || canQuotationJustification);
 
   return (
     <FormContainer
@@ -716,7 +645,7 @@ export default function CreateOrUpdateSolicitacao() {
             ? text.form.subtitle.edit
             : text.form.subtitle.create
       }
-      // Situação, código e responsável na linha do título (sem faixa própria).
+      // Responsável, código e situação na linha do título (sem faixa própria).
       headerActions={
         isEditing && requestPurchaseData ? (
           <Flex gap={3} align="center" wrap="wrap" justify="flex-end">
@@ -740,9 +669,6 @@ export default function CreateOrUpdateSolicitacao() {
           </Flex>
         ) : undefined
       }
-      // Rodapé no padrão de 08/12/2026: tudo junto à direita, por importância —
-      // Cancelar, as ações de trâmite (quando a pessoa pode executá-las) e, na
-      // ponta direita, a principal (Salvar). Cada botão informa a sua ação (ícone).
       footer={
         <>
           <Button
@@ -750,26 +676,43 @@ export default function CreateOrUpdateSolicitacao() {
             action="cancel"
             variant="secondary"
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={requestLeave}
             disabled={isSubmitting}
           />
-          <Flex gap={2} wrap="wrap" justify="flex-end">
-            {/* PROTÓTIPO: Duplicar a ordem (itens escolhidos), para quem pode criar. */}
-            {PURCHASE_ORDER_PROTOTYPE && isEditing && requestPurchaseData && canCreate && (
-              <Button
-                title={text.form.prototype.duplicate.button}
-                action="duplicate"
-                variant="outline"
-                type="button"
-                onClick={() => setDuplicateOpen(true)}
-                disabled={anyActionPending}
-              />
+          <Flex gap={2} wrap="wrap" justify="flex-end" align="center">
+            {hasMoreActions && (
+              <Actions text={flowText.moreActions} size="sm">
+                {showTransfer && (
+                  <Actions.Item onClick={transferDisclosure.onOpen} disabled={anyActionPending}>
+                    {text.actions.transferButton}
+                  </Actions.Item>
+                )}
+                {showStepBack && (
+                  <Actions.Item onClick={changeStatusDisclosure.onOpen} disabled={anyActionPending}>
+                    {text.actions.changeStatusButton}
+                  </Actions.Item>
+                )}
+                {showQuotationJustification && (
+                  <Actions.Item
+                    onClick={quotationJustificationDisclosure.onOpen}
+                    disabled={anyActionPending}
+                  >
+                    {text.actions.quotationJustificationButton}
+                  </Actions.Item>
+                )}
+                {showFinish && (
+                  <Actions.Item onClick={finishDisclosure.onOpen} disabled={anyActionPending}>
+                    {text.actions.finishButton}
+                  </Actions.Item>
+                )}
+                {showDuplicate && (
+                  <Actions.Item onClick={duplicateDisclosure.onOpen} disabled={isSubmitting}>
+                    {flowText.duplicate.action}
+                  </Actions.Item>
+                )}
+              </Actions>
             )}
-            {/* PROTÓTIPO (lote 4): registrar recebimento, cancelar saldo, reabrir. */}
-            {PURCHASE_ORDER_PROTOTYPE && isEditing && requestPurchaseData && (
-              <PrototypeOrderActions data={requestPurchaseData as PrototypePurchaseOrder} />
-            )}
-            {showTramiteBar && canReceive && !PURCHASE_ORDER_PROTOTYPE && (
+            {showReceive && (
               <Button
                 title={text.actions.receiveButton}
                 action="receive"
@@ -780,46 +723,18 @@ export default function CreateOrUpdateSolicitacao() {
                 disabled={anyActionPending}
               />
             )}
-            {showTramiteBar && canTransfer && (
+            {showEdit && (
               <Button
-                title={text.actions.transferButton}
-                action="transfer"
+                title={text.list.table.actions.edit}
+                action="edit"
                 variant="outline"
                 type="button"
-                onClick={transferDisclosure.onOpen}
-                disabled={anyActionPending}
+                onClick={() => navigate(`/administrativo/solicitacao/${requestPurchaseId}`)}
+                disabled={isSubmitting}
               />
             )}
-            {showTramiteBar && canStepBackAction && (
-              <Button
-                title={text.actions.changeStatusButton}
-                action="reopen"
-                variant="outline"
-                type="button"
-                onClick={changeStatusDisclosure.onOpen}
-                disabled={anyActionPending}
-              />
-            )}
-            {showTramiteBar && canQuotationJustification && (
-              <Button
-                title={text.actions.quotationJustificationButton}
-                action="justify"
-                variant="outline"
-                type="button"
-                onClick={quotationJustificationDisclosure.onOpen}
-                disabled={anyActionPending}
-              />
-            )}
-            {showTramiteBar && canEdit && (
-              <Button
-                title={text.actions.finishButton}
-                action="finish"
-                variant="outline"
-                type="button"
-                onClick={() => finishMutation.mutate(undefined)}
-                loading={finishMutation.isPending}
-                disabled={anyActionPending}
-              />
+            {acceptAvailable && (
+              <Button title={acceptTitle} action="accept-quote" type="button" onClick={handleAccept} />
             )}
             {canSave && (
               <Button
@@ -835,231 +750,165 @@ export default function CreateOrUpdateSolicitacao() {
         </>
       }
     >
-      {/* PROTÓTIPO (02/12/2026, objeto único): o pedido já andou para a Cotação ou a Ordem — esta tela
-          fica para leitura, com o link para a etapa atual (mesmo uuid). */}
-      {movedOn && prototypeData && (
-        <StageNotice stage={currentStage} uuid={prototypeData.uuid} />
-      )}
-      {/* PROTÓTIPO (só com dados de demonstração): etapas do processo,
-          fornecedor e comprador no topo da ordem já salva. */}
+      {/* Objeto único: o pedido já andou para a Cotação ou a Ordem — esta tela fica para leitura. */}
+      {movedOn && prototypeData && <StageNotice stage={currentStage} uuid={prototypeData.uuid} />}
       {PURCHASE_ORDER_PROTOTYPE && isEditing && requestPurchaseData && (
         <PurchaseOrderProcessBar data={requestPurchaseData} canChangeForecast={!isViewRoute} />
       )}
 
+      {copyCode && (
+        <Box mb={6}>
+          <BlockNotice tone="info" reason={flowText.duplicate.sourceNotice.replace('{code}', copyCode)} mt={0} />
+        </Box>
+      )}
+
+      {isLegacy && (
+        <Box mb={6}>
+          <BlockNotice reason={flowText.legacy.reason} nextStep={flowText.legacy.nextStep} mt={0} />
+        </Box>
+      )}
+
       <Form id="request-purchase-form" onSubmit={handleSubmit(onSubmit, onInvalid)} noPadding>
-        {/* Dados Gerais FIXO acima das abas (25/11): sempre visível como
-            cabeçalho da OC; as abas abaixo (Itens, Anexos, Histórico,
-            Cotações) só trocam o conteúdo de baixo. */}
         <Box ref={generalRef} mb={6}>
-            <Flex direction="column" pt={0}>
-            {/* Identificação sem título de seção (25/11): o bloco abre a tela. */}
-            {/* 3 colunas: Código/Tipo/Prioridade; Data/Solicitante/Encarregado. */}
-            {/* Visualização: 4 colunas (Código, Tipo, Prioridade, Data | Solicitante,
-                Encarregado, NF-e) — sem espaço vazio e as abas sobem. */}
-            <SimpleGrid
-              columns={isViewRoute ? columnsForm.default : columnsForm.threeColumns}
-              columnGap={5}
-              rowGap={6}
-              mb={6}
-            >
-              {/* `code` — SOMENTE LEITURA em todos os modos, gerado pelo servidor
-                  (fora do `useForm`/payload). Criar: código PREVISTO (hint avisa
-                  que o definitivo é atribuído ao salvar); editar/visualizar:
-                  código gravado. Primeiro campo: é o que a pessoa procura. */}
-              <InputReadOnly
-                label={text.form.fields.code}
-                value={
-                  isEditing ? (requestPurchaseData?.code ?? '—') : (nextCodeQuery.data?.code ?? '—')
-                }
-                tooltip={isEditing || nextCodeQuery.isError ? undefined : text.form.hints.codePreview}
-                helperText={!isEditing && nextCodeQuery.isError ? text.form.hints.codePreviewUnavailable : undefined}
-                loading={
-                  isEditing
-                    ? isLoading
-                    : nextCodeQuery.isPending && nextCodeQuery.fetchStatus !== 'idle'
-                }
-              />
+          {/* Linha 1: o que o sistema preenche. */}
+          <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6} mb={6}>
+            <InputReadOnly
+              label={text.form.fields.code}
+              value={
+                isEditing ? (requestPurchaseData?.code ?? '—') : (nextCodeQuery.data?.code ?? '—')
+              }
+              tooltip={isEditing || nextCodeQuery.isError ? undefined : text.form.hints.codePreview}
+              helperText={
+                !isEditing && nextCodeQuery.isError ? text.form.hints.codePreviewUnavailable : undefined
+              }
+              loading={
+                isEditing
+                  ? isLoading
+                  : nextCodeQuery.isPending && nextCodeQuery.fetchStatus !== 'idle'
+              }
+            />
 
-              <Controller
-                name="type"
-                control={control}
-                render={({ field, fieldState }) => {
-                  // PROTÓTIPO — decisão do dono (02/12/2026): o "tipo" da Solicitação é a OPERAÇÃO
-                  // (~~"Produto ou serviço", Onda 2~~). Por baixo grava o tipo legado derivado do Tipo
-                  // de operação (produto → P, serviço → S, ambos → P) para não quebrar a API; a
-                  // Operação vai depois de salvar (`setPrototypeRequestOperation`). Reembolso,
-                  // Adiantamento e Despesa fixa saíram de vez (02/12). Não muda depois de salva (o
-                  // tipo é imutável na API); na Cotação, pode trocar enquanto aberta.
-                  if (PURCHASE_ORDER_PROTOTYPE) {
-                    const savedOperation = prototypeData?.operation ?? null;
-                    const options =
-                      savedOperation && !operationOptions.some((option) => option.value === savedOperation.uuid)
-                        ? [{ label: savedOperation.name, value: savedOperation.uuid }, ...operationOptions]
-                        : operationOptions;
-                    return (
-                      <Select
-                        label={text.form.prototype.operation.label}
-                        placeholder={text.form.prototype.operation.placeholder}
-                        name="operation_uuid"
-                        value={options.find((option) => option.value === operationUuid) ?? null}
-                        onChange={(option: Option<string> | null) => {
-                          setOperationUuid(option?.value ?? null);
-                          setOperationMissing(false);
-                          const kind = (operationsQuery.data ?? []).find((o) => o.uuid === option?.value)?.item_kind;
-                          const legacyType = legacyTypeOfOperationKind(kind);
-                          const next = legacyType ? requestPurchaseTypeOptions.getOption(legacyType, languageGB) : null;
-                          // Só recomeça os itens quando o tipo legado muda (produto ↔ serviço).
-                          if ((next?.value ?? null) !== (field.value?.value ?? null)) {
-                            field.onChange(next ?? null);
-                            handleTypeChange(next ?? null);
-                          }
-                        }}
-                        options={options}
-                        error={
-                          fieldState.error || operationMissing ? text.form.prototype.operation.required : undefined
-                        }
-                        tooltip={isEditing ? text.form.prototype.operation.lockedOnEdit : undefined}
-                        isRequired
-                        noClearable
-                        isDisabled={isEditing || !canSave || isLoading}
-                        loading={isLoading || operationsQuery.isLoading}
-                      />
-                    );
+            <InputReadOnly
+              label={text.form.fields.requestDate}
+              value={formatDate(watch('request_date') ?? '')}
+              loading={isLoading}
+            />
+
+            {/* O logado na criação, o autor na edição. */}
+            <InputReadOnly
+              label={text.form.fields.requester}
+              value={(isEditing ? requestPurchaseData?.user?.name : loggedUser?.username) ?? '—'}
+              loading={isLoading}
+            />
+          </SimpleGrid>
+
+          {/* Linha 2: as decisões da pessoa. */}
+          <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6} mb={6}>
+            <Controller
+              name="operation"
+              control={control}
+              render={({ field, fieldState }) => (
+                <RequestOperationSelect
+                  name={field.name}
+                  label={proto.operation.label}
+                  placeholder={isLegacy ? '—' : proto.operation.placeholder}
+                  value={field.value ?? null}
+                  onChange={(option) => void handleOperationChange(option)}
+                  accepts={acceptsOperation}
+                  error={fieldState.error?.message}
+                  tooltip={isEditing ? proto.operation.lockedOnEdit : undefined}
+                  isRequired
+                  isDisabled={isEditing || !canSave || isLoading}
+                />
+              )}
+            />
+
+            <Controller
+              name="authorizer_uuid"
+              control={control}
+              render={({ field, fieldState }) => (
+                <Select
+                  label={text.form.fields.authorizer}
+                  placeholder={text.form.placeholders.authorizer}
+                  name={field.name}
+                  value={field.value ?? null}
+                  onChange={(option: Option<string> | null) => field.onChange(option ?? null)}
+                  options={authorizerSelectOptions}
+                  error={
+                    fieldState.error?.message ??
+                    (authorizerOptionsQuery.isError ? text.form.hints.authorizerLoadError : undefined)
                   }
-                  return (
-                    <Select
-                      label={text.form.fields.type}
-                      placeholder={text.form.placeholders.type}
-                      name={field.name}
-                      value={field.value}
-                      onChange={(option: Option<string> | null) => {
-                        field.onChange(option ?? null);
-                        handleTypeChange(option);
-                      }}
-                      options={requestPurchaseTypeOptions.options(languageGB)}
-                      error={fieldState.error?.message}
-                      tooltip={isEditing ? text.form.hints.typeLockedOnEdit : undefined}
-                      isRequired
-                      noClearable
-                      isDisabled={isEditing || !canSave || isLoading}
-                      loading={isLoading}
-                    />
-                  );
-                }}
-              />
-
-              {/* PROTÓTIPO (reunião de 01/12/2026, Onda 2): Prioridade sai do formulário
-                  (premissa revisável, pendência 3 do plano). O valor segue no envio (nasce
-                  Média ou o que já estava gravado), para não mudar o contrato da API. */}
-              {!PURCHASE_ORDER_PROTOTYPE && (
-                <Controller
-                  name="priority"
-                  control={control}
-                  render={({ field, fieldState }) => (
-                    <Select
-                      label={text.form.fields.priority}
-                      name={field.name}
-                      value={field.value}
-                      onChange={(option: Option<number> | null) => field.onChange(option ?? null)}
-                      options={requestPurchasePriorityOptions.options(languageGB)}
-                      error={fieldState.error?.message}
-                      isDisabled={!canSave || isLoading}
-                      loading={isLoading}
-                    />
-                  )}
+                  isRequired={requiresAuthorizer}
+                  isDisabled={!canSave || isLoading}
+                  loading={isLoading || (!isViewRoute && authorizerOptionsQuery.isPending)}
                 />
               )}
+            />
 
-              {/* "Data do Pedido" somente leitura (default hoje na criação). */}
-              <InputReadOnly
-                label={text.form.fields.requestDate}
-                value={formatDate(watch('request_date') ?? '')}
-                loading={isLoading}
-              />
-
-              {/* "Solicitante" (somente leitura): o logado na criação, o autor na edição. */}
-              <InputReadOnly
-                label={text.form.fields.requester}
-                value={(isEditing ? requestPurchaseData?.user?.name : loggedUser?.username) ?? '—'}
-                loading={isLoading}
-              />
-
-              {/* "Encarregado": só os chefes do solicitante (authorizer-options);
-                  obrigatório quando `meta.requires_authorizer`. */}
-              <Controller
-                name="authorizer_uuid"
-                control={control}
-                render={({ field, fieldState }) => (
-                  <Select
-                    label={text.form.fields.authorizer}
-                    placeholder={text.form.placeholders.authorizer}
-                    name={field.name}
-                    value={field.value ?? null}
-                    onChange={(option: Option<string> | null) => field.onChange(option ?? null)}
-                    options={authorizerSelectOptions}
-                    error={
-                      fieldState.error?.message ??
-                      (authorizerOptionsQuery.isError
-                        ? text.form.hints.authorizerLoadError
-                        : undefined)
-                    }
-                    isRequired={requiresAuthorizer}
-                    isDisabled={!canSave || isLoading}
-                    loading={isLoading || (!isViewRoute && authorizerOptionsQuery.isPending)}
-                  />
-                )}
-              />
-
-              {/* NF-e: só leitura, só na visualização (C-009) — o criar/editar
-                  não a edita e o PUT preserva o valor gravado. */}
-              {isViewRoute && (
-                <InputReadOnly
-                  label={text.form.fields.nfe}
-                  value={requestPurchaseData?.nfe || '—'}
-                  loading={isLoading}
+            <Controller
+              name="harvest_uuid"
+              control={control}
+              render={({ field, fieldState }) => (
+                <PurchaseHarvestField
+                  name={field.name}
+                  purchaseDate={watch('request_date') ?? null}
+                  value={field.value ?? null}
+                  onChange={field.onChange}
+                  error={fieldState.error?.message}
+                  isDisabled={!canSave || isLoading}
+                  isLoading={isLoading}
+                  selectedLabel={requestPurchaseData?.harvest?.description ?? null}
                 />
               )}
-            </SimpleGrid>
+            />
 
-            {/* Descrição, Justificativa e Observação sem título de seção (25/11). */}
-            <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
-              {/* Ordem de leitura: o que é pedido, por quê, e observações. */}
-              <Textarea
-                label={text.form.fields.description}
-                placeholder={text.form.placeholders.description}
-                maxLength={800}
-                rows={isViewRoute ? 2 : 3}
-                {...register('description')}
-                error={errors.description?.message}
-                isRequired
+            {/* NF-e: só na visualização; o PUT preserva o valor gravado. */}
+            {isViewRoute && (
+              <InputReadOnly
+                label={text.form.fields.nfe}
+                value={requestPurchaseData?.nfe || '—'}
                 loading={isLoading}
-                disabled={!canSave}
               />
+            )}
+          </SimpleGrid>
 
-              <Textarea
-                label={text.form.fields.justification}
-                placeholder={text.form.placeholders.justification}
-                maxLength={800}
-                rows={isViewRoute ? 2 : 3}
-                {...register('justification')}
-                error={errors.justification?.message}
-                isRequired
-                loading={isLoading}
-                disabled={!canSave}
-              />
+          {/* O que é pedido, por quê, e observações. */}
+          <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
+            <Textarea
+              label={text.form.fields.description}
+              placeholder={text.form.placeholders.description}
+              maxLength={800}
+              rows={isViewRoute ? 2 : 3}
+              {...register('description')}
+              error={errors.description?.message}
+              isRequired
+              loading={isLoading}
+              disabled={!canSave}
+            />
 
-              <Textarea
-                label={text.form.fields.observation}
-                placeholder={text.form.placeholders.observation}
-                maxLength={800}
-                rows={isViewRoute ? 2 : 3}
-                {...register('observation')}
-                error={errors.observation?.message}
-                loading={isLoading}
-                disabled={!canSave}
-              />
-            </SimpleGrid>
-            </Flex>
+            <Textarea
+              label={text.form.fields.justification}
+              placeholder={text.form.placeholders.justification}
+              maxLength={800}
+              rows={isViewRoute ? 2 : 3}
+              {...register('justification')}
+              error={errors.justification?.message}
+              isRequired
+              loading={isLoading}
+              disabled={!canSave}
+            />
+
+            <Textarea
+              label={text.form.fields.observation}
+              placeholder={text.form.placeholders.observation}
+              maxLength={800}
+              rows={isViewRoute ? 2 : 3}
+              {...register('observation')}
+              error={errors.observation?.message}
+              loading={isLoading}
+              disabled={!canSave}
+            />
+          </SimpleGrid>
         </Box>
 
         {/* @ts-ignore - custom variant */}
@@ -1068,28 +917,20 @@ export default function CreateOrUpdateSolicitacao() {
           onValueChange={(details: { value: string }) => handleTabsChange(Number(details.value))}
           variant="outline"
         >
-          {/* @ts-ignore - Tab List sticky no topo do body: abas sempre visíveis, só o conteúdo rola. */}
+          {/* @ts-ignore - abas fixas no topo do corpo: só o conteúdo rola. */}
           <Tabs.List position="sticky" top="0" zIndex={1} bg="formBG">
             {/* @ts-ignore */}
             <Tabs.Trigger value="1">{text.form.tabs.items}</Tabs.Trigger>
             {/* @ts-ignore */}
             <Tabs.Trigger value="2">{text.form.tabs.attachments}</Tabs.Trigger>
-            {/* Histórico — AUSENTE em modo criação (Modelo C Regra 1,
-                `get_pwa_complex_screen_compositions_pattern`): não existe
-                `movements[]` antes do 1º `POST`. */}
             {isEditing && (
               // @ts-ignore
               <Tabs.Trigger value="3">{text.form.tabs.history}</Tabs.Trigger>
             )}
-            {/* Cotações (`RequestQuotationTab`, TASK-CQ-FE-03) — AUSENTE em
-                modo criação, mesma regra de "Histórico": uma `RequestQuotation`
-                só existe amarrada a uma `RequestPurchase` já persistida. */}
-            {isEditing && (
+            {hasQuotationsTab && (
               // @ts-ignore
-              <Tabs.Trigger value="4">{text.form.tabs.quotations}</Tabs.Trigger>
+              <Tabs.Trigger value={String(QUOTATIONS_TAB)}>{text.form.tabs.quotations}</Tabs.Trigger>
             )}
-            {/* Visualização: seções extras do legado (show.blade) como abas,
-                só as que têm dado (`RequestPurchaseViewSections`). */}
             {viewSections.map((section) => (
               // @ts-ignore
               <Tabs.Trigger key={section} value={String(VIEW_SECTION_TAB[section])}>
@@ -1098,11 +939,9 @@ export default function CreateOrUpdateSolicitacao() {
             ))}
           </Tabs.List>
 
-
-          {/* ---- ABA 2: Itens (`RequestItemRow`, TASK-RP-FE-07) ---- */}
           {/* @ts-ignore */}
           <Tabs.Content value="1">
-            {/* PROTÓTIPO: na visualização, itens com unitário, recebido e saldo. */}
+            {/* Na visualização, itens com unitário, recebido e saldo. */}
             {PURCHASE_ORDER_PROTOTYPE && isViewRoute && requestPurchaseData ? (
               <PrototypeItemsTable data={requestPurchaseData as PrototypePurchaseOrder} />
             ) : (
@@ -1116,7 +955,6 @@ export default function CreateOrUpdateSolicitacao() {
             )}
           </Tabs.Content>
 
-          {/* ---- ABA 3: Anexos (`RequestAttachmentRow`, TASK-RP-FE-07) ---- */}
           {/* @ts-ignore */}
           <Tabs.Content value="2">
             <RequestAttachmentRow
@@ -1129,30 +967,21 @@ export default function CreateOrUpdateSolicitacao() {
             />
           </Tabs.Content>
 
-          {/* ---- ABA 4: Histórico (`RequestMovementHistory`, read-only,
-              SÓ EM EDIÇÃO — TASK-RP-FE-07) ---- */}
           {isEditing && (
             // @ts-ignore
             <Tabs.Content value="3">
-              {/* PROTÓTIPO: aprovações por nível de alçada, acima da linha do tempo. */}
-              {PURCHASE_ORDER_PROTOTYPE &&
-                !!(requestPurchaseData as PrototypePurchaseOrder | undefined)?.approvals?.length && (
-                  <PrototypeApprovalsTable
-                    approvals={(requestPurchaseData as PrototypePurchaseOrder).approvals ?? []}
-                  />
-                )}
+              {/* Aprovações por nível de alçada, acima da linha do tempo. */}
+              {PURCHASE_ORDER_PROTOTYPE && !!prototypeData?.approvals?.length && (
+                <PrototypeApprovalsTable approvals={prototypeData.approvals} />
+              )}
               <RequestMovementHistory movements={requestPurchaseData?.movements ?? []} />
             </Tabs.Content>
           )}
 
-          {/* ---- ABA 5: Cotações (`RequestQuotationTab`, Pattern 12 — Cards
-              em Tab, SÓ EM EDIÇÃO — TASK-CQ-FE-03) ---- */}
-          {isEditing && (
+          {hasQuotationsTab && (
             // @ts-ignore
-            <Tabs.Content value="4">
-              {/* PROTÓTIPO (02/12/2026, objeto único): o pedido seguiu para a Cotação (ou a Ordem) — o mapa
-                  de cotações, o envio e as respostas ficam na tela da etapa atual. ~~Resumo "Convertida em
-                  cotação" com o link COT-xxxx (Onda 4)~~. */}
+            <Tabs.Content value={String(QUOTATIONS_TAB)}>
+              {/* Objeto único (02/12/2026): o mapa, o envio e as respostas ficam na tela da etapa atual. */}
               {movedOn && prototypeData ? (
                 <StageNotice stage={currentStage} uuid={prototypeData.uuid} inTab />
               ) : (
@@ -1177,14 +1006,27 @@ export default function CreateOrUpdateSolicitacao() {
         </Tabs.Root>
       </Form>
 
-      {/* ---- Diálogo: Transferir Responsável (compartilhado, execução 081) ---- */}
+      {/* "Finalizar" encerra a solicitação: confirma antes. */}
+      <DeleteConfirmDialog
+        isOpen={finishDisclosure.open}
+        onClose={finishDisclosure.onClose}
+        onConfirm={() => finishMutation.mutate(undefined)}
+        isLoading={finishMutation.isPending}
+        title={flowText.finish.title}
+        description={flowText.finish.description}
+        confirmButtonText={flowText.finish.confirm}
+        cancelButtonText={flowText.finish.keep}
+        warningText=""
+        hideQuestionMark
+        tone="warning"
+      />
+
       <TransferResponsibleDialog
         isOpen={transferDisclosure.open}
         onClose={transferDisclosure.onClose}
         requestPurchaseUuid={requestPurchaseId ?? null}
       />
 
-      {/* ---- Diálogo: Voltar Etapa (compartilhado, execução 081) ---- */}
       <StepBackDialog
         isOpen={changeStatusDisclosure.open}
         onClose={changeStatusDisclosure.onClose}
@@ -1192,13 +1034,13 @@ export default function CreateOrUpdateSolicitacao() {
         onSuccess={changeStatusDisclosure.onClose}
       />
 
-      {/* ---- Diálogo: Justificativa de Cotação ---- */}
+      {/* Justificativa de Cotação. */}
       <CustomDialog
         isOpen={quotationJustificationDisclosure.open}
         onClose={quotationJustificationDisclosure.onClose}
         title={text.actions.quotationJustificationDialogTitle}
         footer={
-          <Flex gap={2}>
+          <ActionFooter>
             <Button
               title={languageGB.defaltStrings.cancel}
               action="cancel"
@@ -1215,7 +1057,7 @@ export default function CreateOrUpdateSolicitacao() {
               loading={quotationJustificationMutation.isPending}
               disabled={quotationJustificationMutation.isPending}
             />
-          </Flex>
+          </ActionFooter>
         }
       >
         <Textarea
@@ -1228,25 +1070,71 @@ export default function CreateOrUpdateSolicitacao() {
         />
       </CustomDialog>
 
-      {/* ---- Diálogo: Enviar para Autorização (encadeado após salvar a
-          justificativa — AM-10/CL-042, TASK-CQ-FE-14) — MESMO componente já
-          usado pelo card da cotação (`RequestQuotationTab`/AM-12,
-          TASK-CQ-FE-07), instância própria porque a disclosure daquele é
-          interna ao Tab e não é exposta ao pai. ---- */}
-      {isEditing && requestPurchaseId && (
-        <RequestQuotationAuthorizerDialog
-          isOpen={quotationAuthorizerDisclosure.open}
-          onClose={quotationAuthorizerDisclosure.onClose}
-          requestPurchaseUuid={requestPurchaseId}
-        />
+      {isEditing && prototypeData && (
+        <>
+          <AcceptRequestDialog
+            isOpen={acceptDisclosure.open}
+            onClose={acceptDisclosure.onClose}
+            data={prototypeData}
+          />
+          <DuplicateOrderDialog
+            isOpen={duplicateDisclosure.open}
+            onClose={duplicateDisclosure.onClose}
+            uuid={prototypeData.uuid}
+            data={prototypeData}
+          />
+          {/* Aceitar com alterações não salvas. */}
+          <CustomDialog
+            isOpen={unsavedDisclosure.open}
+            onClose={unsavedDisclosure.onClose}
+            title={flowText.accept.unsavedTitle}
+            size="md"
+            preventCloseOnOutside={saveAndContinueMutation.isPending}
+            footer={
+              <ActionFooter>
+                <Button
+                  title={flowText.accept.backToEditing}
+                  action="none"
+                  variant="secondary"
+                  type="button"
+                  onClick={unsavedDisclosure.onClose}
+                  disabled={saveAndContinueMutation.isPending}
+                />
+                <Button
+                  title={flowText.accept.saveAndContinue}
+                  action="save"
+                  type="button"
+                  onClick={() => void handleSaveAndContinue()}
+                  loading={saveAndContinueMutation.isPending}
+                  disabled={saveAndContinueMutation.isPending}
+                />
+              </ActionFooter>
+            }
+          >
+            <Text fontSize="sm" color="fg.muted">
+              {flowText.accept.unsavedDescription}
+            </Text>
+          </CustomDialog>
+        </>
       )}
 
-      {/* PROTÓTIPO: Duplicar ordem (escolha dos itens). */}
-      {PURCHASE_ORDER_PROTOTYPE && requestPurchaseData && (
-        <DuplicateOrderDialog
-          isOpen={isDuplicateOpen}
-          onClose={() => setDuplicateOpen(false)}
-          data={requestPurchaseData}
+      {/* "Sair sem salvar?" (criação com alterações ou cópia do Duplicar). */}
+      {!isEditing && !isViewRoute && (
+        <ConfirmLeaveDialog
+          isOpen={leaveDisclosure.open}
+          onStay={leaveDisclosure.onClose}
+          onLeave={() => {
+            leaveDisclosure.onClose();
+            navigate(-1);
+          }}
+          title={duplicateState ? flowText.duplicate.leaveTitle : flowText.leave.title}
+          description={
+            duplicateState
+              ? flowText.duplicate.leaveDescription.replace('{code}', copyCode ?? '—')
+              : flowText.leave.description
+          }
+          stayLabel={flowText.leave.stay}
+          leaveLabel={flowText.leave.discard}
         />
       )}
     </FormContainer>

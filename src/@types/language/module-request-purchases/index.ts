@@ -47,6 +47,8 @@ export interface ModuleRequestPurchases {
     list: {
       pageTitle: string;
       pageSubtitle: string;
+      /** 29/12/2026 (front oficial): a busca da lista olha só o código. */
+      searchByCode: string;
       table: {
         code: string;
         type: string;
@@ -161,6 +163,12 @@ export interface ModuleRequestPurchases {
       };
       /** Protótipo da OC, lote 2 (itens com saldo, previsão de entrega, entrega). */
       prototype: {
+        /** 29/12/2026: textos da Ordem de compra do front oficial. */
+        orderFlow: import('./purchase-order-flow').ModulePurchaseOrderFlow;
+        /** 29/12/2026: textos da Solicitação do front oficial. */
+        requestFlow: import('./purchase-request-flow').ModulePurchaseRequestFlow;
+        /** 29/12/2026: textos da Cotação do front oficial. */
+        quotationFlow: import('./quotation-flow').ModuleQuotationFlow;
         items: {
           product: string;
           quantity: string;
@@ -185,16 +193,8 @@ export interface ModuleRequestPurchases {
         };
         delivery: {
           tab: string;
-          freightType: string;
-          cif: string;
-          fob: string;
-          place: string;
-          carrier: string;
-          unloading: string;
           yes: string;
           no: string;
-          note: string;
-          empty: string;
         };
         approvals: {
           title: string;
@@ -224,7 +224,8 @@ export interface ModuleRequestPurchases {
           newButton: string;
           viewsAriaLabel: string;
           /** 02/12/2026 (objeto único): a finalizada já é Ordem; ~~`finalizadas`~~ deu lugar a `canceladas`. */
-          views: { andamento: string; canceladas: string; todas: string };
+          /** 29/12/2026 (front oficial): "Todas" abre primeiro e entrou "Para eu aprovar". */
+          views: { todas: string; andamento: string; aprovar: string; canceladas: string };
           originAriaLabel: string;
           origins: { todas: string; solicitacao: string; direta: string };
           searchPlaceholder: string;
@@ -245,10 +246,10 @@ export interface ModuleRequestPurchases {
             description: string;
             origin: string;
             operation: string;
-            invited: string;
             answered: string;
             lowest: string;
             deadline: string;
+            buyer: string;
           };
           direct: string;
           answeredOf: string;
@@ -349,7 +350,6 @@ export interface ModuleRequestPurchases {
             sameSupplier: string;
             supplierPlaceholder: string;
             apply: string;
-            order: string;
             supplier: string;
             items: string;
             total: string;
@@ -365,9 +365,7 @@ export interface ModuleRequestPurchases {
             viewItems: string;
             hideItems: string;
             itemsEmpty: string;
-            operationOf: string;
-            operationNotAccepted: string;
-            errors: { operation: string; groupOperation: string; notAccepted: string };
+            errors: { operation: string };
             done: string;
           };
           /** 08/12/2026: aviso na Ordem quando o mesmo pedido gerou mais de uma. */
@@ -382,7 +380,7 @@ export interface ModuleRequestPurchases {
           removeItem: string;
           create: string;
           created: string;
-          newErrors: { farm: string; operation: string; suppliers: string; items: string };
+          newErrors: { operation: string; suppliers: string; items: string };
           acceptButton: string;
           acceptTitle: string;
           acceptDescription: string;
@@ -409,7 +407,15 @@ export interface ModuleRequestPurchases {
           addProviderDone: string;
           addProviderNone: string;
           /** Onda 6 (02/12/2026): faixa de cotação, alçada e aprovação da Cotação. */
-          finishRoutes: { direct: string; auto: string; approval: string; noRule: string; noApprover: string };
+          finishRoutes: {
+            direct: string;
+            auto: string;
+            approval: string;
+            noRule: string;
+            noApprover: string;
+            /** 29/12/2026: acima do teto do último nível da alçada. */
+            aboveLimit: string;
+          };
           finishConfirmApproval: string;
           finishSentToApproval: string;
           parametersTitle: string;
@@ -508,91 +514,24 @@ export interface ModuleRequestPurchases {
           approvalSupervisorOf: string;
         };
         purchaseOrder: {
-          listTitle: string;
-          listSubtitle: string;
-          viewsAriaLabel: string;
-          /** 02/12/2026: "Em aprovação" — a avulsa acima da aprovação automática, enquanto aguarda a alçada. */
-          views: { abertas: string; aprovacao: string; recebidas: string; todas: string };
-          originAriaLabel: string;
-          /** Onda 4 (01/12/2026): a Ordem nasce de uma Cotação ou é avulsa. */
-          origins: { todas: string; cotacao: string; avulsa: string };
+          /** 29/12/2026 (front oficial): só o que as telas da Ordem ainda usam daqui; o resto está em `orderFlow`. */
           searchPlaceholder: string;
-          empty: string;
-          status: string;
           code: string;
-          provider: string;
-          // ~~`quotation` (coluna "Cotação", Onda 4)~~ — 02/12/2026: a coluna é "Origem" (`originTab`).
-          farm: string;
-          forecast: string;
           forecastPending: string;
-          total: string;
           standalone: string;
           detailTitle: string;
-          detailSubtitle: string;
           back: string;
-          generalTitle: string;
-          contact: string;
-          date: string;
-          changeForecast: string;
-          setForecast: string;
           forecastHint: string;
           originTitle: string;
           originFrom: string;
           originStandalone: string;
           /** 02/12/2026: o filho por fornecedor mostra o pai ("0022-2" → "0022"). */
-          originSplit: string;
           originSplitShort: string;
-          originParent: string;
-          itemsTitle: string;
-          item: string;
-          quantity: string;
-          unitPrice: string;
-          forecastDialogTitle: string;
-          cancel: string;
-          save: string;
-          forecastSaved: string;
-          newButton: string;
-          newTitle: string;
-          newSubtitle: string;
-          addItem: string;
-          removeItem: string;
-          create: string;
-          created: string;
-          deliveryHint: string;
-          paymentHint: string;
-          installmentsCount: string;
-          firstDue: string;
-          intervalDays: string;
-          /** Reunião de 01/12/2026 (Onda 2): Operação no lugar da categoria. */
-          operation: string;
           /** Onda 5 (02/12/2026): aba Origem no fim, com a Cotação de origem. */
-          originTab: string;
           originQuotation: string;
           originQuotationDate: string;
           originBuyer: string;
-          /** Onda 5: Operação por linha, compra + bonificação, total financeiro e saldo. */
-          itemOperation: string;
-          itemOperationSame: string;
-          /** Onda F7b fiscal (03/12/2026): Operação por linha também na Ordem gerada pela Cotação. */
-          lineOperationAria: string;
-          lineOperationSaved: string;
-          /** Recusas da regra `lineOperationProblem` (as mesmas do simulador). */
-          lineOperationLocked: string;
-          lineOperationClass: string;
           bonusTag: string;
-          bonusHint: string;
-          addBonus: string;
-          financialTotal: string;
-          bonusTotal: string;
-          balanceColumn: string;
-          withBalance: string;
-          noBalance: string;
-          /** Onda 5: parcelas em tabela editável na Ordem avulsa. */
-          installmentsTitle: string;
-          installmentsAuto: string;
-          installmentsEdited: string;
-          installmentsEmpty: string;
-          recalcInstallments: string;
           /**
            * Decisão do dono (02/12/2026): a avulsa acima da aprovação automática passa pela alçada — rodada
            * (resumo, recusa, histórico), o motivo da recusa e o caminho mostrado na criação, antes de salvar.
@@ -600,26 +539,19 @@ export interface ModuleRequestPurchases {
           approvalWaiting: string;
           rejectTitle: string;
           rejectDescription: string;
-          approvalLogTitle: string;
           approvalDone: string;
-          rejectionNote: string;
-          pathTitle: string;
           pathValue: string;
-          pathPending: string;
-          pathRoutes: { direct: string; auto: string; approval: string; noRule: string; noApprover: string };
-          pathNoScience: string;
-          createForApproval: string;
-          createdForApproval: string;
-          errors: {
-            provider: string;
-            farm: string;
-            operation: string;
-            items: string;
-            itemIncomplete: string;
-            paymentIncomplete: string;
-            installmentIncomplete: string;
-            installmentsMismatch: string;
+          pathRoutes: {
+            direct: string;
+            auto: string;
+            approval: string;
+            noRule: string;
+            noApprover: string;
+            /** 29/12/2026: acima do teto do último nível da alçada. */
+            aboveLimit: string;
           };
+          pathNoScience: string;
+          createdForApproval: string;
         };
         quotationMap: {
           title: string;
@@ -649,41 +581,11 @@ export interface ModuleRequestPurchases {
           answers: string;
           answersDetail: string;
           footnote: string;
-          unavailable: string;
-          unavailableCount: string;
-          unavailableFootnote: string;
-        };
-        duplicate: {
-          button: string;
-          dialogTitle: string;
-          description: string;
-          items: string;
-          confirm: string;
-          cancel: string;
-          toastTitle: string;
-          toastDescription: string;
+          /** 29/12/2026 (front oficial): ~~`unavailable*` ("Sem estoque")~~ → item sem preço é "Não cotou". */
+          notQuoted: string;
         };
         payment: {
           tab: string;
-          condition: string;
-          installments: string;
-          seq: string;
-          dueDate: string;
-          value: string;
-          status: string;
-          open: string;
-          paid: string;
-          expenses: string;
-          freight: string;
-          insurance: string;
-          other: string;
-          itemsTotal: string;
-          expected: string;
-          scheduled: string;
-          matches: string;
-          missing: string;
-          over: string;
-          empty: string;
         };
         invoices: {
           tab: string;
@@ -699,7 +601,7 @@ export interface ModuleRequestPurchases {
           items: string;
         };
         // ~~receipt ("Registrar recebimento")~~ — decisões do dono de 02/12/2026 (leva 2 da Ordem): o saldo
-        // só baixa pela nota vinculada (`invoiceLink`); a chegada física virou `conference`.
+        // só baixa pela nota vinculada (`invoiceLink`); a chegada física virou a Conferência física (`orderFlow.physicalConference`).
         costApportionment: {
           title: string;
           hint: string;
@@ -787,29 +689,6 @@ export interface ModuleRequestPurchases {
           rejectDescription: string;
           approvalDone: string;
         };
-        conference: {
-          button: string;
-          dialogTitle: string;
-          description: string;
-          checkedBy: string;
-          checkedAt: string;
-          note: string;
-          notePlaceholder: string;
-          items: string;
-          balance: string;
-          concludes: string;
-          concludesHint: string;
-          confirm: string;
-          cancel: string;
-          toast: string;
-          title: string;
-          empty: string;
-          when: string;
-          who: string;
-          what: string;
-          concluded: string;
-          errors: { person: string; date: string; items: string; overBalance: string };
-        };
         actions: {
           cancelBalance: string;
           cancelBalanceTitle: string;
@@ -817,9 +696,6 @@ export interface ModuleRequestPurchases {
           cancelItem: string;
           cancelItemTitle: string;
           cancelItemDescription: string;
-          reopen: string;
-          reopenTitle: string;
-          reopenDescription: string;
           justification: string;
           justificationPlaceholder: string;
           confirm: string;
@@ -866,7 +742,8 @@ export interface ModuleRequestPurchases {
           flowHint: string;
           flowCaption: { simples: string; padrao: string; completo: string };
           exceptionsTitle: string;
-          exceptions: { rejected: string; partial: string; cancel: string; reopen: string };
+          /** 29/12/2026 (front oficial): sem "Reabrir". */
+          exceptions: { rejected: string; partial: string; cancel: string };
           profileHint: string;
           /** Descrição longa de cada perfil, no hint do cartão do fluxo (08/12/2026). */
           profiles: { simples: string; padrao: string; completo: string };
@@ -877,7 +754,34 @@ export interface ModuleRequestPurchases {
           /** Onda 6 (02/12/2026): aviso ao trocar o perfil ("o que está pendente segue no fluxo novo"). */
           profileChanged: string;
           approvalTitle: string;
-          autoApprove: string;
+          /** 29/12/2026 (front oficial): confirmação ao salvar uma troca de perfil ("{from}" e "{to}"). */
+          profileConfirm: { title: string; description: string; confirm: string; keep: string };
+          /** 29/12/2026: saída da tela com alteração não salva. */
+          leave: { title: string; description: string; stay: string; leave: string };
+          /** "{count}" cotação(ões) passaram ao perfil "{profile}". */
+          pendingMovedOne: string;
+          pendingMovedMany: string;
+          /** 29/12/2026: chave liga/desliga da aprovação automática. */
+          autoSwitch: string;
+          autoValueRequired: string;
+          autoOffLabel: string;
+          autoOff: string;
+          /** "{value}" e "{period}" voltam ao ligar. */
+          autoSavedValue: string;
+          /** 29/12/2026: no perfil Simples não há aprovação; as regras guardadas ficam recolhidas. */
+          simpleNoApprovalTitle: string;
+          simpleNoApprovalText: string;
+          simpleSavedSummary: string;
+          simpleSavedAutoOn: string;
+          simpleSavedAutoOff: string;
+          simpleSavedRulesNone: string;
+          simpleSavedRulesOne: string;
+          simpleSavedRulesMany: string;
+          simpleShowSaved: string;
+          simpleHideSaved: string;
+          /** 29/12/2026: tipos de compra sem alçada ("{names}"), no Fluxo e nas Alçadas. */
+          typesWithoutRuleTitle: string;
+          typesWithoutRuleText: string;
           autoApproveHint: string;
           autoValue: string;
           autoPeriod: string;
@@ -961,7 +865,11 @@ export interface ModuleRequestPurchases {
             removeLevel: string;
             noLevels: string;
             merged: string;
+            /** 29/12/2026 (front oficial): último nível com teto e nível sem limite ("{value}" e "{t}"). */
+            closedTopHint: string;
             openTopHint: string;
+            /** 29/12/2026: alçadas alteradas e não salvas, no simulador. */
+            simulatorUnsavedText: string;
             openFile: string;
             draftErrors: { limit: string; approvers: string; required: string };
             /** Avisos na linha do nível (só `supervisor`/`supervisorChain` bloqueiam o salvar). */
@@ -989,15 +897,13 @@ export interface ModuleRequestPurchases {
             columns: {
               person: string;
               farms: string;
-              supervises: string;
-              places: string;
               organizer: string;
               status: string;
+              actions: string;
             };
-            supervisesCount: string;
-            nobody: string;
-            placesSummary: string;
-            noPlaces: string;
+            /** 29/12/2026 (front oficial): ações da lista. */
+            open: string;
+            deleteText: string;
             yes: string;
             no: string;
             active: string;
@@ -1072,31 +978,15 @@ export interface ModuleRequestPurchases {
         observation: string;
       };
       itemsSection: {
-        addButton: string;
         removeButton: string;
         emptyLabel: string;
-        /** Sem tipo escolhido não dá para adicionar item: diz onde escolher. */
-        chooseTypeFirst: string;
-        /** "Item {n}" — cabeçalho de cada linha. */
-        rowLabel: string;
+        /** 29/12/2026 (front oficial): só Produto, Quantidade, Descrição e Observação; a Operação e os
+         *  demais textos da seção estão em `prototype.requestFlow.items`. */
         fields: {
           product: string;
           quantity: string;
-          amount: string;
-          name: string;
-          nif: string;
-          phone: string;
-          /** ADITIVO — gap de caminho-de-escrita corrigido (Doc Bruta
-           *  `RequestPurchase-Doc-Bruta.md` §12): visível/obrigatório em 8 dos
-           *  11 tipos (P/M/U/S/A/R/F/E). */
           description: string;
-          /** ADITIVO — visível/OPCIONAL somente no tipo Serviço (S). */
           observation: string;
-          serviceDescription: string;
-          /** 081/FE-05 — rótulo de C/B (legado: "Descrição de serviços"). */
-          contractServiceDescription: string;
-          dailyQuantity: string;
-          deliveryDate: string;
         };
       };
       attachmentsSection: {
@@ -1176,15 +1066,7 @@ export interface ModuleRequestPurchases {
         approvedQuotationTitle: string;
         notInformed: string;
       };
-      /** ⚠️ ADITIVO (`TASK-RP-FE-09`) — mesma classe de aditivo já registrada
-       *  em `attachmentsSection.fileUpload`/`itemStatusOptions`: `TASK-RP-FE-03`
-       *  não abriu chave para o texto explicativo do campo `type` travado
-       *  (`disabled`) em modo edição (regra 14, imutabilidade) — sem ela, o
-       *  formulário exibiria o campo desabilitado SEM nenhuma explicação ao
-       *  usuário (violaria a leitura do dev da própria Tarefa: "não é
-       *  ausência de permissão, é regra de negócio"). */
       hints: {
-        typeLockedOnEdit: string;
         authorizerLoadError: string;
         /** UT-000743 — hint do código PREVISTO (modo criar). */
         codePreview: string;
@@ -1192,34 +1074,24 @@ export interface ModuleRequestPurchases {
         codePreviewUnavailable: string;
       };
       validation: {
-        typeRequired: string;
+        operationRequired: string;
         requestDateRequired: string;
         justificationRequired: string;
         justificationMaxLength: string;
         descriptionRequired: string;
         descriptionMaxLength: string;
         itemsMinOne: string;
-        productRequiredForType: string;
-        quantityRequiredForType: string;
-        amountRequiredForType: string;
-        nameRequiredForType: string;
-        nifRequiredForType: string;
-        phoneRequiredForType: string;
-        descriptionRequiredForType: string;
-        serviceDescriptionRequiredForType: string;
-        dailyQuantityRequiredForType: string;
-        attachmentFileRequiredForType: string;
+        itemProductRequired: string;
+        itemQuantityRequired: string;
+        itemQuantityPositive: string;
+        itemQuantityMax: string;
+        itemDescriptionRequired: string;
         attachmentNameRequiredWithFile: string;
-        nifMaxLength: string;
-        phoneMaxLength: string;
         fileMaxLength: string;
         observationMaxLength: string;
         itemDescriptionMaxLength: string;
-        itemServiceDescriptionMaxLength: string;
         itemObservationMaxLength: string;
         authorizerRequired: string;
-        attachmentsMinOne: string;
-        attachmentNameRequiredForType: string;
         attachmentNameMaxLength: string;
       };
     };
@@ -1392,8 +1264,6 @@ export interface ModuleRequestPurchases {
         responsabilidade: string;
         aprovar: string;
         cotacao: string;
-        compra: string;
-        recebimento: string;
         rejeitadas: string;
         canceladas: string;
       };

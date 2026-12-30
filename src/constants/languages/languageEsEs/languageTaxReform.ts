@@ -27,7 +27,6 @@ export const languageTaxReform: ModuleTaxReformBase = {
     no: 'No',
     noValue: '—',
     notUsed: 'Aún no usado por Cerne',
-    lawMark: 'Dato de la ley',
     footnote:
       'Cada empresa edita su copia. Lo que usted cambia vale solo para esta empresa; el estándar de GB y las otras empresas no cambian.',
     copy: {
@@ -235,6 +234,7 @@ export const languageTaxReform: ModuleTaxReformBase = {
     },
     fields: {
       year: 'Año',
+      starts_on: 'Inicio de vigencia',
       cbs_rate: '(%) CBS',
       is_rate: '(%) IS',
       ibs_state_rate: '(%) IBS UF',
@@ -251,6 +251,9 @@ export const languageTaxReform: ModuleTaxReformBase = {
       city: 'Municipio',
     },
     filters: { year: 'Año', uf: 'UF', ibge: 'Código IBGE' },
+    startsOnHint: 'Vacío = desde el 1 de enero del año. En 2027 el estándar empieza el 01/03/2027.',
+    startsOnOtherYear: 'La fecha es de un año diferente al de la línea ({year}).',
+    startsOnDefault: '01/01/{year}',
     yearProtected:
       'La fila del año no puede eliminarse ni inactivarse, solo modificarse: sin ella el cálculo cae en el estándar de GB y la nota avisa.',
     onlyRecord:

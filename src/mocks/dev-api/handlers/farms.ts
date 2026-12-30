@@ -49,6 +49,11 @@ const farm = (
 });
 
 const FARMS = [
+  // 29/12/2026: a fazenda dos emissores de demonstração (`DEMO_FARMS.SANTA_RITA`), para o "Emissor padrão de NF-e".
+  {
+    ...farm(13, 'Fazenda Santa Rita', '483.920.175-79', 'Porto Nacional', 'TO', 3, 'Misto', 2200),
+    uuid: '00000000-0000-4000-8000-000000000001',
+  },
   farm(1, 'Fazenda Santa Luzia', '12.345.678/0001-90', 'Sorriso', 'MT', 1, 'Agrícola', 2450),
   farm(2, 'Fazenda Bela Vista', '987.654.321-00', 'Rondonópolis', 'MT', 2, 'Pecuário', 1800),
   farm(3, 'Fazenda Cerrado Verde', '23.456.789/0001-11', 'Rio Verde', 'GO', 1, 'Agrícola', 3200),

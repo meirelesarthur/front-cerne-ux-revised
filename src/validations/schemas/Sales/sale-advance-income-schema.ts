@@ -58,7 +58,8 @@ export const saleAdvanceIncomeSchema = (languageGB: LanguageDate) => {
     dt_emission: v.date(),
     due_date: v.date(),
     note: yup.string().trim().required(messages.noteRequired).max(600, messages.noteMax),
-    fiscal_document: yup.object().nullable().default(null),
+    // "Dedutível" (Sim/Não) é obrigatório (front oficial, 29/12/2026).
+    fiscal_document: v.option<boolean>().required(messages.fiscalDocumentRequired),
     discount: numberOrNull().min(0, messages.numberType),
     penalty: numberOrNull().min(0, messages.numberType),
     interest: numberOrNull().min(0, messages.numberType),
@@ -76,7 +77,10 @@ export const saleAdvanceIncomeSchema = (languageGB: LanguageDate) => {
       .test('sale-advance-income-allocation-sum', messages.sumMismatch, (rows, ctx) => {
         const { amount } = ctx.parent as SaleAdvanceIncomeForm;
         const sum = (rows ?? []).reduce((acc, row) => acc + (Number(row?.value) || 0), 0);
-        return Math.abs(sum - (Number(amount) || 0)) < 0.01;
+        const diff = sum - (Number(amount) || 0);
+        if (Math.abs(diff) < 0.01) return true;
+        // Mensagem própria quando o rateio passa do valor do título.
+        return ctx.createError({ message: diff > 0 ? messages.sumExceeds : messages.sumMismatch });
       })
       .default([]),
   });

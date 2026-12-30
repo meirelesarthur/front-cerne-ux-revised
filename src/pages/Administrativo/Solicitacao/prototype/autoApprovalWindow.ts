@@ -18,6 +18,11 @@ export type ApprovalPeriod = 'diario' | 'semanal' | 'mensal' | 'anual';
 export type ApprovalCounting = 'corridos' | 'fechado';
 
 export interface AutoApprovalRule {
+  /**
+   * Chave da aprovação automática (front oficial, 29/12/2026): desligar NÃO apaga valor, prazo e contagem, que
+   * voltam ao religar. Ausente = ligada quando há valor.
+   */
+  enabled?: boolean;
   value: number | null;
   period: ApprovalPeriod;
   counting: ApprovalCounting;
@@ -53,8 +58,13 @@ export function approvalWindowStart(today: string, period: ApprovalPeriod, count
   return toIso(date);
 }
 
+/** O limite que vale: o valor quando a chave está ligada e ele é maior que zero; senão, `null` (sem automática). */
+export function autoApprovalLimit(rule: AutoApprovalRule): number | null {
+  return rule.enabled !== false && rule.value !== null && rule.value > 0 ? rule.value : null;
+}
+
 /** A ordem segue sem aprovador? Soma já aprovada no prazo + esta ordem não passa do valor. */
 export function canAutoApprove(orderValue: number, approvedInWindow: number, rule: AutoApprovalRule): boolean {
-  const limit = rule.value ?? 0;
-  return limit > 0 && approvedInWindow + orderValue <= limit;
+  const limit = autoApprovalLimit(rule);
+  return limit !== null && approvedInWindow + orderValue <= limit;
 }

@@ -7,6 +7,8 @@ import { languageNfeEmission as PT } from '@/constants/languages/languagePtBr/la
 import { languageOperationFiscal } from '@/constants/languages/languagePtBr/languageOperationFiscal';
 import { languageProductFiscal } from '@/constants/languages/languagePtBr/languageProductFiscal';
 
+import type { ComplementarySaved, ComplementarySource } from '@/@types/v2/ComplementaryNfe';
+
 import { danfeHtml, nfeXml } from '@/pages/Fiscal/NfeEmitidas/prototype/nfeFiles';
 import { nfeCheck, nfeIssueText } from '@/pages/Fiscal/prototype/nfeCheck';
 import type {
@@ -94,8 +96,10 @@ function transmit(uuid: string, draft?: NfeDraft) {
   return result;
 }
 
+// 29/12/2026 (front oficial): a forma de pagamento passou a ser obrigatória para emitir.
 const draft = (patch: Partial<NfeDraft>): NfeDraft => ({
   ...EMPTY_NFE_DRAFT,
+  payment_type: '15',
   financial: { ...EMPTY_NFE_DRAFT.financial },
   ...patch,
 });
@@ -143,7 +147,8 @@ describe('cenário pelo destino e origem dos valores (ESP-15, aceites 1 e 2)', (
     expect(d1.resolved.items[0].cfop).toMatchObject({ value: '6101', origin: 'operation' });
   });
 
-  it('dentro do estado: 5101; a exceção fiscal em vigor vence a regra da Operação para a UF, campo a campo (07/12/2026)', () => {
+  // 29/12/2026 (front oficial): a exceção fiscal deixou de entrar na tributação do item; substitui a regra de 07/12/2026.
+  it('dentro do estado: 5101; a exceção fiscal cadastrada não entra mais na nota', () => {
     const resolved = resolve(
       draft({
         operation_uuid: 'demo-op-017',
@@ -157,28 +162,12 @@ describe('cenário pelo destino e origem dos valores (ESP-15, aceites 1 e 2)', (
       origin: 'operation',
       uf: 'TO',
     });
-    // "Diferimento do ICMS — soja em grão (TO)" mexe só no CST do ICMS: a alíquota segue da Operação.
-    expect(item.taxes.find((t) => t.field === 'icms_cst')).toMatchObject({
-      value: '51',
-      origin: 'exception',
-      resolved_origin: 'exception',
-      exception: { name: 'Diferimento do ICMS — soja em grão (TO)' },
-    });
+    // "Diferimento do ICMS — soja em grão (TO)" continua cadastrada, mas o CST vem da Operação.
+    expect(item.taxes.map((t) => String(t.origin))).not.toContain('exception');
+    expect(item.taxes.find((t) => t.field === 'icms_cst')?.origin).toBe('operation');
   });
 
-  it('a exceção só vale no escopo dela: o emissor de Goiás segue a Operação e o produto', () => {
-    const resolved = resolve(
-      draft({
-        operation_uuid: 'demo-op-018',
-        issuer_uuid: DEMO_NFE_ISSUER.GO,
-        recipient_uuid: DEMO_NFE_RECIPIENT.valeVerde,
-        items: [{ key: 'a', product_uuid: SOJA, quantity: 100, unit_price: 2, overrides: {} }],
-      })
-    );
-    expect(resolved.items[0].taxes.some((t) => t.origin === 'exception')).toBe(false);
-  });
-
-  it('valor alterado na nota continua vencendo a exceção, e "Restaurar" devolve o da exceção', () => {
+  it('valor alterado na nota vence o da Operação, e "Restaurar" devolve o da Operação', () => {
     const by = { name: 'Helena Prado', at: '2026-12-07T10:00:00.000Z' };
     const resolved = resolve(
       draft({
@@ -190,17 +179,115 @@ describe('cenário pelo destino e origem dos valores (ESP-15, aceites 1 e 2)', (
             product_uuid: SOJA,
             quantity: 100,
             unit_price: 2,
-            overrides: { icms_cst: { value: '00', reason: 'Pedido do contador.', by } },
+            overrides: { icms_cst: { value: '51', reason: 'Pedido do contador.', by } },
           },
         ],
       })
     );
+    // Sem a exceção, a Operação resolve 00: o valor alterado do teste passa a ser outro (51).
     expect(resolved.items[0].taxes.find((t) => t.field === 'icms_cst')).toMatchObject({
-      value: '00',
-      resolved: '51',
+      value: '51',
+      resolved: '00',
       origin: 'changed',
-      resolved_origin: 'exception',
+      resolved_origin: 'operation',
     });
+  });
+});
+
+describe('regras do front oficial (29/12/2026)', () => {
+  const soja = { key: 'a', product_uuid: SOJA, quantity: 100, unit_price: 20, overrides: {} };
+  const sale = (patch: Partial<NfeDraft> = {}) =>
+    draft({ operation_uuid: 'demo-op-017', recipient_uuid: DEMO_NFE_RECIPIENT.cerealista, items: [soja], ...patch });
+
+  it('total a receber: em 2026 é o total da nota; a partir de 01/03/2027, IBS e CBS somam e as parcelas acompanham', () => {
+    const now = resolve(sale({ departure_date: '2026-12-29' }));
+    expect(now.totals.payable).toBe(now.totals.total);
+    // Janeiro e fevereiro de 2027 ainda seguem a regra de 2026, como no oficial.
+    const february = resolve(sale({ departure_date: '2027-02-28' }));
+    expect(february.totals.payable).toBe(february.totals.total);
+    const next = resolve(sale({ departure_date: '2027-03-01' }));
+    expect(next.totals.payable).toBeCloseTo(next.totals.total + (next.totals.ibs ?? 0) + (next.totals.cbs ?? 0), 2);
+    expect(next.financial.installments.reduce((sum, i) => sum + i.value, 0)).toBeCloseTo(next.totals.payable as number, 2);
+  });
+
+  it('sem forma de pagamento a nota não é emitida, com a mesma frase na tela e na transmissão', () => {
+    const note = create(sale({ payment_type: null }));
+    const issue = nfeCheck(note.resolved, LABELS).find((i) => i.code === 'payment_missing');
+    expect(issue?.blocking).toBe(true);
+    const result = transmit(note.uuid);
+    expect(result.status).toBe(422);
+    expect(result.message).toBe(nfeIssueText(issue as never, PT));
+  });
+
+  it('a origem que já gerou financeiro trava o da nota: autoriza sem título', () => {
+    const note = create(
+      sale({ source: { kind: 'stock_writeoff', uuid: 'b-1', code: '12', financial_locked: true } })
+    );
+    expect(note.resolved.financial.generates).toBe(false);
+    transmit(note.uuid);
+    expect(detail(note.uuid)).toMatchObject({ status: 'authorized', receivable: null });
+  });
+
+  it('a Venda entrega cliente, itens e a Operação do Pedido como sugestão', () => {
+    const handoff = call('get', '/sales/0b720000-0000-4000-8000-000000000001/nfe-draft').body as Record<string, any>;
+    expect(handoff.sale.uuid).toBe('0b720000-0000-4000-8000-000000000001');
+    expect(handoff.client?.uuid).toMatch(/^demo-cli-/);
+    expect(handoff.items.length).toBeGreaterThan(0);
+    // O cliente da venda existe entre os destinatários da nota.
+    const options = call('get', '/prototype/nfe/options').body as NfeOptions;
+    expect(options.recipients.some((r) => r.uuid === handoff.client.uuid)).toBe(true);
+  });
+});
+
+describe('nota complementar (29/12/2026, front oficial)', () => {
+  const sourceOf = (uuid: string) =>
+    call('get', `/prototype/complements/sources/nfe/${uuid}`).body as ComplementarySource;
+  const post = (body: Record<string, unknown>) => call('post', '/prototype/complements', { author, ...body });
+
+  it('só a nota autorizada é complementada; a cancelada é recusada com o motivo', () => {
+    const cancelled = byNumber(1245);
+    expect(sourceOf(cancelled.uuid)).toMatchObject({
+      can_complement: false,
+      block: { code: 'complement.source_cancelled' },
+    });
+    expect(byNumber(1247).complementable).toBe(true);
+    expect(cancelled.complementable).toBe(false);
+  });
+
+  it('preço: grava a diferença, transmite como NF-e e não aceita complementar a complementar', () => {
+    const origin = byNumber(1247);
+    const source = sourceOf(origin.uuid);
+    const line = source.lines[0];
+    const body = { source_uuid: origin.uuid, mode: 'price', lines: [{ source_line_uuid: line.uuid, difference: 500 }] };
+    const reduced = post({ ...body, lines: [{ source_line_uuid: line.uuid, difference: -1 }] });
+    expect(reduced.status).toBe(422);
+    expect((reduced.meta as { problems: { code: string }[] }).problems[0].code).toBe('complement.reduction');
+    const saved = post(body).body as ComplementarySaved;
+    expect(saved).toMatchObject({ state: 'draft', finnfe: 2, ref_nfe: origin.authorization?.access_key });
+    expect(saved.totals.total).toBe(500);
+    expect(sourceOf(origin.uuid).complements.map((c) => c.uuid)).toEqual([saved.nfe_uuid]);
+    // Até autorizar, a lista abre a tela da complementar.
+    expect(list().find((r) => r.uuid === saved.nfe_uuid)?.return_path).toContain(`/complementar?nota=${saved.nfe_uuid}`);
+    expect(transmit(saved.nfe_uuid).status).toBeUndefined();
+    const done = detail(saved.nfe_uuid);
+    expect(done.status).toBe('authorized');
+    expect(done.resolved.totals.total).toBe(500);
+    expect(done).toMatchObject({ complementable: false, returnable: false });
+    expect(sourceOf(saved.nfe_uuid).block?.code).toBe('complement.source_is_complement');
+    expect(list().find((r) => r.uuid === saved.nfe_uuid)?.return_path).toBeUndefined();
+  });
+
+  it('só imposto: não gera título a receber', () => {
+    const origin = byNumber(1247);
+    const line = sourceOf(origin.uuid).lines[0];
+    const saved = post({
+      source_uuid: origin.uuid,
+      mode: 'tax',
+      lines: [{ source_line_uuid: line.uuid, icms_base: 1000, icms_amount: 120 }],
+    }).body as ComplementarySaved;
+    expect(saved).toMatchObject({ generates_financial: false, totals: { products: 0, icms_base: 1000, icms: 120 } });
+    transmit(saved.nfe_uuid);
+    expect(detail(saved.nfe_uuid)).toMatchObject({ status: 'authorized', receivable: null });
   });
 });
 

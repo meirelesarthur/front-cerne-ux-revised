@@ -15,11 +15,16 @@
 //     fornecimento parcial. Duas que cotaram o mesmo item e não aceitam não podem
 //     ser aprovadas juntas (aviso no ato).
 //   - "Aceita fornecimento parcial" é campo da proposta: o fornecedor responde no
-//     link público ou o comprador marca aqui. Padrão: não.
+//     link público ou o comprador na resposta manual. Padrão: não. ~~O comprador
+//     marcava aqui~~: desde 29/12/2026 (front oficial), só leitura.
 //   - "Usar a sugestão de menor custo": a combinação de propostas de menor custo
 //     total que cobre o maior número de itens (`suggestLowestCost`).
-//   - Item sem cobertura vai para uma nova rodada de cotação (o servidor cria o
-//     filho na etapa Cotação); as Ordens das aprovadas não esperam.
+//   - ~~Item sem cobertura ia sozinho para uma nova rodada de cotação~~: desde
+//     29/12/2026 ele fica pendente, e o comprador escolhe a saída no detalhe.
+//   - 29/12/2026 (front oficial): "Ordens que serão geradas" (código, fornecedor,
+//     itens e total), a condição de pagamento de quem ofereceu mais de uma, e o
+//     caminho da aprovação em campos. `mode="pending"` é o "Seguir com fornecedor":
+//     as mesmas regras, só com os itens pendentes, para gerar novas Ordens.
 // Regras puras em `@/utils/quotationProposals.ts` (com teste).
 // Onda 6 (02/12/2026): pelo total aprovado, diz o caminho — gera direto (Simples
 // ou dentro da aprovação automática) ou vai para a alçada ("Enviar para
@@ -51,9 +56,12 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import formatDate from '@/utils/formatDate';
+import { type PendingProposal, pendingProposals } from '@/utils/quotationPending';
 import {
   blockingProposal,
   buildProposalPlan,
+  numberProposalOrders,
+  type Proposal,
   type ProposalKeep,
   proposalItemsTotal,
   proposalTotal,
@@ -69,7 +77,7 @@ import { buildQuotationMap } from '../../Solicitacao/prototype/quotationMap';
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
 import { purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
 import { ParameterNotice } from '../../OrdensCompra/parametrizacoes/ApprovalRoundPanel';
-import { bandRange, finishPlan } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
+import { bandRange, finishPlan, isBlockedRoute } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
 import {
   bandLabel,
   fetchApprovalRules,
@@ -78,12 +86,13 @@ import {
   purchaseParametersQueryKey,
 } from '../../OrdensCompra/parametrizacoes/purchaseParametersService';
 
-import { mapItemUuids, proposalsFromMap } from './quotationAward';
+import { type ParamField, ParamGroup } from './QuotationApprovalPanel';
+import { mapItemUuids, paymentChoices, paymentsMissing, proposalsFromMap } from './quotationAward';
 import {
   finishQuotation,
+  followSupplier,
   quotationEntityQueryKey,
   type QuotationEntity,
-  setProposalAcceptsPartial,
 } from './quotationEntity';
 
 const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -94,14 +103,32 @@ interface FinishQuotationDialogProps {
   quotation: QuotationEntity;
   /** Depois de gerar as Ordens (ex.: abrir a aba das Ordens). */
   onDone?: () => void;
+  /**
+   * `finish` = "Finalizar e gerar ordens"; `pending` (29/12/2026) = "Seguir com fornecedor já cotado", só com os itens
+   * pendentes de um pedido que já é Ordem.
+   */
+  mode?: 'finish' | 'pending';
+  /** Abre a "Nova rodada de cotação" (ação do aviso, quando ficou item sem cobertura). */
+  onOpenRequote?: () => void;
 }
 
 const money = (value: number) => formatCurrencyBRL(value);
 
-export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: FinishQuotationDialogProps) {
+export function FinishQuotationDialog({
+  isOpen,
+  onClose,
+  quotation,
+  onDone,
+  mode = 'finish',
+  onOpenRequote,
+}: FinishQuotationDialogProps) {
+  const pendingMode = mode === 'pending';
   const { languageGB } = useLanguage();
   const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
   const text = proto.quotationEntity;
+  const flow = proto.quotationFlow;
+  const planText = flow.finish.plan;
+  const followText = flow.pendingItems.followDialog;
   const labels = text.proposals;
   const templates = { ...proto.parameters, any: proto.parameters.anyValue };
   const queryClient = useQueryClient();
@@ -110,8 +137,9 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
   const [keep, setKeep] = useState<ProposalKeep>({});
   const [expanded, setExpanded] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [blockedMessage, setBlockedMessage] = useState('');
-  const [savingPartial, setSavingPartial] = useState<string | null>(null);
+  const [refusedMark, setRefusedMark] = useState<{ title: string; reason: string; next: string } | null>(null);
+  /** 29/12/2026: a condição de pagamento escolhida, por proposta (só quem ofereceu mais de uma). */
+  const [payments, setPayments] = useState<Record<string, string>>({});
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -124,8 +152,22 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
   });
   const map = useMemo(() => (data ? buildQuotationMap(data) : null), [data]);
   // Só as propostas com preço por item podem ser aprovadas (quem respondeu só o total fica de fora).
-  const proposals = useMemo(() => (map ? proposalsFromMap(map).filter((p) => p.items.length > 0) : []), [map]);
-  const itemUuids = useMemo(() => (map ? mapItemUuids(map) : []), [map]);
+  // 29/12/2026: o item que foi para uma nova rodada ou foi encerrado sai daqui; no "Seguir", só os itens pendentes.
+  const itemUuids = useMemo(() => {
+    if (!map) return [];
+    if (pendingMode) return (quotation.uncovered ?? []).map((item) => item.request_item_uuid);
+    const gone = new Set(quotation.items.filter((item) => item.round || item.closed).map((item) => item.uuid));
+    return mapItemUuids(map).filter((uuid) => !gone.has(uuid));
+  }, [map, pendingMode, quotation.uncovered, quotation.items]);
+  const proposals = useMemo<(Proposal & Partial<Pick<PendingProposal, 'heldCount' | 'blocked'>>)[]>(() => {
+    if (!map) return [];
+    const all = proposalsFromMap(map);
+    if (pendingMode) return pendingProposals(all, itemUuids);
+    return all
+      .map((p) => ({ ...p, items: p.items.filter((row) => itemUuids.includes(row.itemUuid)) }))
+      .filter((p) => p.items.length > 0);
+  }, [map, pendingMode, itemUuids]);
+  const selectable = useMemo(() => proposals.filter((p) => !p.blocked), [proposals]);
 
   // Abre sem nada aprovado: a sugestão é um ponto de partida que a pessoa escolhe usar.
   useEffect(() => {
@@ -134,13 +176,16 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
     setKeep({});
     setExpanded(null);
     setSearch('');
-    setBlockedMessage('');
+    setRefusedMark(null);
+    setPayments({});
     setTried(false);
   }, [isOpen]);
 
-  const plan = buildProposalPlan(itemUuids, proposals, approved, keep);
+  const plan = buildProposalPlan(itemUuids, selectable, approved, keep);
   const error = validateProposalPlan(plan);
-  const suggestion = useMemo(() => suggestLowestCost(itemUuids, proposals), [itemUuids, proposals]);
+  const suggestion = useMemo(() => suggestLowestCost(itemUuids, selectable), [itemUuids, selectable]);
+  const choices = map ? paymentChoices(map, plan.orders.map((order) => order.proposalUuid)) : {};
+  const missingPayments = paymentsMissing(choices, payments);
   const nameOf = (uuid: string) => proposals.find((p) => p.uuid === uuid)?.supplier ?? '';
   const itemOf = (uuid: string) => map?.items.find((item) => item.uuid === uuid);
   const itemName = (uuid: string) => itemOf(uuid)?.product ?? itemOf(uuid)?.description ?? '';
@@ -180,10 +225,12 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         quoteBands,
         answered: quotation.answered,
         supervisorUuids: parameters.science.supervisors.map((p) => p.uuid),
+        // 29/12/2026 (front oficial): quem pede não aprova a própria compra na 1ª aprovação.
+        requesterUuid: parameters.science.requester?.uuid,
       })
     : null;
   const decision = route?.decision ?? null;
-  const blocked = route?.path === 'quotes' || route?.path === 'noRule' || route?.path === 'noApprover';
+  const blocked = !!route && (route.path === 'quotes' || isBlockedRoute(route.decision.route));
   const quoteBandText = route
     ? route.quote.required === 0
       ? text.quoteNoMinimum
@@ -201,6 +248,7 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         quotes: text.finishQuotes,
         noRule: text.finishRoutes.noRule,
         noApprover: text.finishRoutes.noApprover,
+        aboveLimit: text.finishRoutes.aboveLimit,
       }[route.path]
     : '';
   const routeText = route
@@ -213,19 +261,22 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
 
   /** Marca ou desmarca a proposta; duas que cotaram o mesmo item e não aceitam parcial não vão juntas. */
   function toggleApproved(uuid: string) {
-    setBlockedMessage('');
+    setRefusedMark(null);
     if (approved.includes(uuid)) {
       setApproved(approved.filter((other) => other !== uuid));
       return;
     }
-    const block = blockingProposal(proposals, approved, uuid);
-    if (block) {
-      setBlockedMessage(
-        labels.blocked
+    // 29/12/2026 (front oficial): diz qual não foi marcada, por quê e o que desmarcar (todas as que impedem).
+    const blocks = approved.flatMap((other) => blockingProposal(selectable, [other], uuid) ?? []);
+    if (blocks.length > 0) {
+      setRefusedMark({
+        title: flow.finish.markRefusedTitle.replace('{provider}', nameOf(uuid)),
+        reason: labels.blocked
           .replace('{a}', nameOf(uuid))
-          .replace('{b}', nameOf(block.proposalUuid))
-          .replace('{count}', String(block.itemUuids.length))
-      );
+          .replace('{b}', nameOf(blocks[0].proposalUuid))
+          .replace('{count}', String(blocks[0].itemUuids.length)),
+        next: flow.finish.markRefusedNext.replace('{others}', blocks.map((block) => nameOf(block.proposalUuid)).join(', ')),
+      });
       return;
     }
     setApproved([...approved, uuid]);
@@ -233,29 +284,17 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
 
   function applySuggestion() {
     if (!suggestion) return;
-    setBlockedMessage('');
+    setRefusedMark(null);
     setApproved(suggestion.approved);
     setKeep(suggestion.keep);
   }
 
-  /** "Aceita fornecimento parcial" marcado pelo comprador: grava na proposta e recarrega o mapa. */
-  async function togglePartial(uuid: string, value: boolean) {
-    setSavingPartial(uuid);
-    setBlockedMessage('');
-    try {
-      await setProposalAcceptsPartial(quotation.uuid, uuid, value);
-      await queryClient.invalidateQueries({ queryKey: mapKey });
-    } finally {
-      setSavingPartial(null);
-    }
-  }
-
   async function confirm() {
     setTried(true);
-    if (error || blocked) return;
+    if (error || blocked || missingPayments.length > 0) return;
     setBusy(true);
     try {
-      const result = await finishQuotation(quotation.uuid, plan.orders);
+      const result = await (pendingMode ? followSupplier : finishQuotation)(quotation.uuid, plan.orders, payments);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list }),
         queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list }),
@@ -263,6 +302,10 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchasesList] }),
       ]);
       onClose();
+      if (pendingMode && result.follow_status) {
+        toaster.success({ title: followText.success });
+        return;
+      }
       if (result.status === 'aguardando_ciencia') {
         toaster.success({ title: text.finishSentToScience });
         return;
@@ -273,7 +316,17 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         });
         return;
       }
-      toaster.success({ title: text.finishDone.replace('{count}', String(result.orders.length || plan.orders.length)) });
+      // 29/12/2026 (front oficial): sobrou item sem fornecedor — o aviso já abre a nova rodada.
+      const uncovered = result.uncovered_items_count ?? 0;
+      toaster.success({
+        title: text.finishDone.replace('{count}', String(pendingMode ? plan.orders.length : result.orders.length)),
+        ...(uncovered > 0
+          ? {
+              description: flow.finish.successUncovered.replace('{n}', String(uncovered)),
+              ...(onOpenRequote ? { action: { label: flow.finish.openRequote, onClick: onOpenRequote } } : {}),
+            }
+          : {}),
+      });
       onDone?.();
     } finally {
       setBusy(false);
@@ -291,6 +344,7 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         <Checkbox
           checked={approved.includes(proposal.uuid)}
           onCheckedChange={() => toggleApproved(proposal.uuid)}
+          disabled={proposal.blocked}
           aria-label={`${labels.approve}: ${proposal.supplier}`}
         >
           <Text as="span" fontWeight="semibold" textTransform="none" letterSpacing="normal" fontSize="sm" color="strongText">
@@ -306,10 +360,30 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
     cells: { attribute: label, ...Object.fromEntries(proposals.map((proposal) => [proposal.uuid, cell(proposal.uuid)])) },
   });
   const proposalOf = (uuid: string) => proposals.find((p) => p.uuid === uuid)!;
+  /** Última recusa da proposta na alçada (no "Seguir"): quem, quando e o motivo. */
+  const rejectionOf = (uuid: string) =>
+    (quotation.uncovered ?? []).flatMap((item) => item.quotes).find((quote) => quote.quotation_uuid === uuid)?.rejection ?? null;
   const rows: SimpleTableRow[] = [
-    line('quoted', labels.quotedItems, (uuid) =>
-      labels.quotedOf.replace('{quoted}', String(proposalOf(uuid).items.length)).replace('{total}', String(itemUuids.length))
-    ),
+    line('quoted', labels.quotedItems, (uuid) => {
+      const { items, heldCount = 0, blocked: heldBlocked } = proposalOf(uuid);
+      const rejection = pendingMode ? rejectionOf(uuid) : null;
+      return (
+        <Box>
+          <Text>{labels.quotedOf.replace('{quoted}', String(items.length)).replace('{total}', String(itemUuids.length))}</Text>
+          {heldCount > 0 && (
+            <Text fontSize="sm" color={heldBlocked ? 'orange.600' : 'fg.muted'}>
+              {(heldBlocked ? followText.heldBlocked : followText.heldDropped).replace('{n}', String(heldCount))}
+            </Text>
+          )}
+          {rejection && (
+            <Text fontSize="sm" color="orange.600">
+              {followText.rejected.replace('{name}', rejection.user.name).replace('{date}', formatDate(rejection.at))}
+              {rejection.note ? ` ${followText.rejectedNote.replace('{note}', rejection.note)}` : ''}
+            </Text>
+          )}
+        </Box>
+      );
+    }),
     line('itemsTotal', labels.itemsTotal, (uuid) => money(proposalItemsTotal(proposalOf(uuid)))),
     line('freight', labels.freight, (uuid) => money(proposalOf(uuid).freight)),
     line('discount', labels.discount, (uuid) =>
@@ -320,7 +394,10 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
       const days = supplierOf(uuid)?.delivery_days;
       return days !== null && days !== undefined ? labels.days.replace('{value}', String(days)) : '—';
     }),
-    line('payment', labels.payment, (uuid) => supplierOf(uuid)?.payment_condition ?? '—'),
+    line('payment', labels.payment, (uuid) => {
+      const supplier = supplierOf(uuid);
+      return supplier?.payment_conditions?.join(' · ') || supplier?.payment_condition || '—';
+    }),
     line('validUntil', labels.validUntil, (uuid) => {
       const until = supplierOf(uuid)?.valid_until;
       return until ? formatDate(until) : '—';
@@ -333,16 +410,7 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
         </Text>
         <HintIcon label={labels.acceptsPartialHint} />
       </Flex>,
-      (uuid) => (
-        <Checkbox
-          checked={proposalOf(uuid).acceptsPartial}
-          onCheckedChange={() => togglePartial(uuid, !proposalOf(uuid).acceptsPartial)}
-          disabled={savingPartial !== null || busy}
-          aria-label={`${labels.acceptsPartial}: ${proposalOf(uuid).supplier}`}
-        >
-          {proposalOf(uuid).acceptsPartial ? labels.yes : labels.no}
-        </Checkbox>
-      )
+      (uuid) => (proposalOf(uuid).acceptsPartial ? labels.yes : labels.no)
     ),
     line('items', text.itemsTitle, (uuid) => (
       <Button
@@ -362,15 +430,13 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
   // ---- Conflitos: item cotado por mais de uma proposta aprovada ------------------------------------
   const conflictColumns: SimpleTableColumn[] = [
     { key: 'item', header: text.item },
-    { key: 'keep', header: labels.conflictKeep },
-    { key: 'leaves', header: labels.conflictLeaves },
+    { key: 'keep', header: flow.finish.conflictKeep },
   ];
   const conflictRows: SimpleTableRow[] = plan.conflicts.map((conflict) => {
     const options = conflict.keepOptions.map((uuid) => {
       const price = proposalOf(uuid).items.find((row) => row.itemUuid === conflict.itemUuid)?.unitPrice ?? 0;
       return { value: uuid, label: `${nameOf(uuid)} — ${money(price)}` };
     });
-    const leaving = conflict.kept ? conflict.proposalUuids.filter((uuid) => uuid !== conflict.kept).map(nameOf) : [];
     return {
       key: conflict.itemUuid,
       cells: {
@@ -392,7 +458,6 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
             />
           </Box>
         ),
-        leaves: leaving.length ? leaving.join(', ') : '—',
       },
     };
   });
@@ -436,19 +501,122 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
 
   const pendingNames = plan.pendingItemUuids.map(itemName).join(', ');
 
+  // ---- Ordens que serão geradas (29/12/2026): a de maior valor com o código do pedido -------------------
+  // No "Seguir", sem código: o número só sai quando a Ordem nasce (outras podem nascer antes).
+  const orderPreview = pendingMode
+    ? [...plan.orders].sort((a, b) => b.total - a.total).map((order) => ({ code: null, order }))
+    : numberProposalOrders(quotation.code, plan.orders);
+  const showPayments = Object.keys(choices).length > 0;
+  const orderColumns: SimpleTableColumn[] = [
+    ...(pendingMode ? [] : [{ key: 'code', header: flow.detail.ordersCode }]),
+    { key: 'provider', header: text.orderProvider },
+    { key: 'items', header: text.itemsTitle, align: 'right' as const },
+    ...(showPayments ? [{ key: 'payment', header: labels.payment, minWidth: '240px' }] : []),
+    { key: 'total', header: labels.total, align: 'right' as const },
+  ];
+  const orderRows: SimpleTableRow[] = orderPreview.map(({ code, order }) => {
+    const conditions = (choices[order.proposalUuid] ?? []).map((condition) => ({ value: condition, label: condition }));
+    const chosen = payments[order.proposalUuid];
+    const supplier = supplierOf(order.proposalUuid);
+    return {
+      key: order.proposalUuid,
+      cells: {
+        code: <Text fontWeight="semibold">{code}</Text>,
+        provider: nameOf(order.proposalUuid),
+        items: planText.items.replace('{n}', String(order.items.length)),
+        payment: conditions.length ? (
+          <Select
+            name={`payment_${order.proposalUuid}`}
+            ariaLabel={flow.finish.paymentOf.replace('{provider}', nameOf(order.proposalUuid))}
+            options={conditions}
+            value={conditions.find((option) => option.value === chosen) ?? null}
+            onChange={(option) => option && setPayments((current) => ({ ...current, [order.proposalUuid]: option.value }))}
+            error={
+              tried && !chosen
+                ? flow.finish.paymentRequired.replace('{provider}', nameOf(order.proposalUuid))
+                : undefined
+            }
+            noClearable
+          />
+        ) : (
+          supplier?.payment_condition ?? '—'
+        ),
+        total: <Text fontWeight="semibold">{money(order.total)}</Text>,
+      },
+    };
+  });
+
+  // Caminho da aprovação em campos, pelo TOTAL das propostas marcadas (a alçada é uma só para o conjunto).
+  const personOf = (uuid: string) => approvers.find((a) => a.user_uuid === uuid)?.name ?? uuid;
+  const excludedReasons = languageGB.governance.purchase.simulator.excludedReasons;
+  const rule = rules.find((r) => r.operation_type_uuid === parameters?.approval.operation_type?.uuid);
+  const pathFields: ParamField[] = [];
+  if (route && decision && parameters) {
+    if (decision.route === 'approval') {
+      pathFields.push(
+        { label: planText.whoApproves, value: decision.approver_uuids.map(personOf).join(', ') || '—' },
+        {
+          label: text.approvalRequiredLabel,
+          value: [
+            planText.required.replace('{n}', String(decision.required)),
+            rule && decision.tierIndex >= 0
+              ? planText.tier.replace('{tier}', bandLabel(bandRange(rule.tiers, decision.tierIndex), templates, money))
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        }
+      );
+      if (route.science) {
+        pathFields.push({ label: planText.science, value: parameters.science.supervisors.map((p) => p.name).join(', ') });
+      }
+    }
+    if ((decision.route === 'approval' || decision.route === 'noApprover') && decision.excluded_uuids.length > 0) {
+      pathFields.push({
+        label: planText.excluded,
+        value: decision.excluded_uuids
+          .map((uuid) => {
+            const reason = decision.excluded_reasons[uuid];
+            return reason ? `${personOf(uuid)} (${excludedReasons[reason]})` : personOf(uuid);
+          })
+          .join(', '),
+      });
+    }
+    if (route.quote.required > 0) {
+      pathFields.push({
+        label: planText.quotes,
+        value: (route.quote.missing > 0 ? planText.quotesMissing : planText.quotesOk)
+          .replace('{answered}', String(quotation.answered))
+          .replace('{required}', String(route.quote.required)),
+      });
+    }
+    if (decision.route !== 'direct' && (parameters.auto.value ?? 0) > 0) {
+      const limit = parameters.auto.value ?? 0;
+      pathFields.push({
+        label: planText.autoWindow,
+        value: [
+          planText.autoWindowValue.replace('{used}', money(parameters.auto.used)).replace('{limit}', money(limit)),
+          parameters.auto.used >= limit ? planText.autoWindowReached : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      });
+    }
+  }
+
   return (
     <CustomDialog
       isOpen={isOpen}
       onClose={onClose}
-      title={text.finishTitle}
+      title={pendingMode ? followText.title : text.finishTitle}
       subtitle={quotation.code}
       size="form"
       footer={
         <ActionFooter
           info={
-            tried && error ? (
+            tried && (error || missingPayments.length > 0) ? (
               <Text fontSize="sm" color="fg.error">
-                {labels.errors[error]}
+                {error ? labels.errors[error] : flow.finish.paymentMissing}
               </Text>
             ) : null
           }
@@ -474,9 +642,14 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
           <Spinner />
         </Flex>
       ) : proposals.length === 0 ? (
-        <Text color="fg.muted">{labels.noProposals}</Text>
+        <Text color="fg.muted">{pendingMode ? followText.noSuppliers : labels.noProposals}</Text>
       ) : (
         <>
+          {pendingMode && (
+            <Text color="fg.muted" mb={4}>
+              {followText.description}
+            </Text>
+          )}
           {/* Barra de cobertura, sempre visível (fica presa no topo ao rolar o diálogo). */}
           <Flex
             position="sticky"
@@ -498,7 +671,7 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
             aria-live="polite"
           >
             <Text fontWeight="semibold" color="strongText">
-              {labels.coverage
+              {(pendingMode ? followText.coverage : labels.coverage)
                 .replace('{covered}', String(plan.coveredItemUuids.length))
                 .replace('{total}', String(itemUuids.length))
                 .replace('{orders}', String(plan.orders.length))
@@ -516,18 +689,29 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
 
           <SimpleTable columns={columns} rows={rows} ariaLabel={text.finishTitle} />
 
-          {blockedMessage && (
+          {refusedMark && (
             <ParameterNotice tone="warn">
-              <Text fontSize="sm" fontWeight="medium">
-                {blockedMessage}
+              <Text fontSize="sm" fontWeight="semibold" mb={1}>
+                {refusedMark.title}
+              </Text>
+              <Text fontSize="sm">{refusedMark.reason}</Text>
+              <Text fontSize="sm" mt={1}>
+                {refusedMark.next}
               </Text>
             </ParameterNotice>
           )}
 
           {plan.conflicts.length > 0 && (
             <Box mt={6}>
-              <RequestTabHeader title={labels.conflictsTitle} count={plan.conflicts.length} />
-              <SimpleTable columns={conflictColumns} rows={conflictRows} ariaLabel={labels.conflictsTitle} />
+              <RequestTabHeader
+                title={flow.finish.conflictsTitle.replace('{n}', String(plan.conflicts.length))}
+                hint={flow.finish.conflictsHint}
+              />
+              <SimpleTable
+                columns={conflictColumns}
+                rows={conflictRows}
+                ariaLabel={flow.finish.conflictsTitle.replace('{n}', String(plan.conflicts.length))}
+              />
             </Box>
           )}
 
@@ -546,22 +730,45 @@ export function FinishQuotationDialog({ isOpen, onClose, quotation, onDone }: Fi
           )}
 
           {approved.length > 0 && plan.pendingItemUuids.length > 0 && (
-            <Text fontSize="sm" color="orange.600" mt={4} lineClamp="2" title={pendingNames}>
-              {labels.pending.replace('{count}', String(plan.pendingItemUuids.length)).replace('{items}', pendingNames)}
-            </Text>
-          )}
-
-          {routeText && plan.orders.length > 0 && (
-            // 02/12: faixa de cotação e caminho pelo TOTAL APROVADO (recalcula a cada marcação). Aviso comum
-            // com a Ordem avulsa (`ParameterNotice`).
-            <ParameterNotice tone={blocked ? 'warn' : 'ok'}>
-              <Text fontSize="sm" mb={1}>
-                {quoteBandText}
+            <ParameterNotice tone="warn">
+              <Text fontSize="sm" fontWeight="semibold" mb={1}>
+                {flow.finish.uncoveredTitle.replace('{n}', String(plan.pendingItemUuids.length))}
               </Text>
-              <Text fontSize="sm" fontWeight="medium">
-                {routeText}
+              <Text fontSize="sm" lineClamp="3" title={pendingNames}>
+                {pendingNames}
               </Text>
             </ParameterNotice>
+          )}
+
+          {plan.orders.length > 0 && (
+            <Box mt={6}>
+              <RequestTabHeader
+                title={planText.title.replace('{n}', String(plan.orders.length))}
+                hint={pendingMode ? undefined : flow.finish.ordersRule.replaceAll('{code}', quotation.code)}
+              />
+              <SimpleTable
+                columns={orderColumns}
+                rows={orderRows}
+                ariaLabel={planText.title.replace('{n}', String(plan.orders.length))}
+              />
+              {routeText && (
+                // 02/12: faixa de cotação e caminho pelo TOTAL APROVADO (recalcula a cada marcação). Aviso comum
+                // com a Ordem avulsa (`ParameterNotice`).
+                <ParameterNotice tone={blocked ? 'warn' : 'ok'}>
+                  <Text fontSize="sm" mb={1}>
+                    {quoteBandText}
+                  </Text>
+                  <Text fontSize="sm" fontWeight="medium">
+                    {routeText}
+                  </Text>
+                </ParameterNotice>
+              )}
+              {pathFields.length > 0 && (
+                <Box mt={5}>
+                  <ParamGroup title={text.approvalGroup} fields={pathFields} />
+                </Box>
+              )}
+            </Box>
           )}
         </>
       )}

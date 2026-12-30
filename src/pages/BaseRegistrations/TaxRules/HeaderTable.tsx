@@ -43,7 +43,7 @@ export function HeaderTable({
   useEffect(() => {
     const selected = table?.getSelectedRowModel()?.rows[0]?.original as any;
     if (selected?.uuid) {
-      navigate(`/cadastros-base/regras-fiscais/${selected.uuid}`);
+      navigate(`/cadastros-base/regras-fiscais/modelos/${selected.uuid}`);
     }
   }, [table?.getSelectedRowModel()?.rows[0]?.original]);
 
@@ -51,7 +51,7 @@ export function HeaderTable({
     <>
       {can('tax-rules_create') && (
         <ButtonAdd
-          onClick={() => navigate(`/cadastros-base/regras-fiscais/novo`)}
+          onClick={() => navigate(`/cadastros-base/regras-fiscais/modelos/novo`)}
           languageGB={languageGB}
         />
       )}

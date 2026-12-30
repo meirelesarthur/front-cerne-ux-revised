@@ -90,8 +90,60 @@ describe('devolução de compra (ESP-16)', () => {
     const src = source('entry', 'demo-rd-012');
     expect(src.items[0]).toMatchObject({ returned: 10 });
     expect(src.returns.map((item) => item.uuid)).toEqual([created.uuid]);
-    // Entra na lista de NF-e e abre na tela da devolução.
-    expect(nfeRows().find((row) => row.uuid === created.uuid)?.return_path).toBe('/administrativo/doc-fiscal/demo-rd-012/devolver');
+    // Entra na lista de NF-e e abre na tela da devolução (29/12/2026: na própria devolução gravada).
+    expect(nfeRows().find((row) => row.uuid === created.uuid)?.return_path).toBe(
+      `/administrativo/doc-fiscal/demo-rd-012/devolver?devolucao=${created.uuid}`
+    );
+  });
+
+  it('gravada em digitação reserva o saldo, sem número; editar não conta a própria reserva; transmitir numera', () => {
+    const draft = entryReturn(30, { draft: true }).body as ReturnView;
+    expect(draft).toMatchObject({ status: 'draft', number: null, effects: [] });
+    expect(source('entry', 'demo-rd-012').items[0].returned).toBe(30);
+    expect(entryReturn(25).message).toBe(
+      PT.blocks.overBalance.reason.replace('{item}', 'Herbicida pré-emergente').replace('{balance}', '20').replace('{unit}', 'UN')
+    );
+    const own = callOn(returns.returnsDemoRoutes, 'get', '/prototype/returns/source', null, {
+      kind: 'entry',
+      uuid: 'demo-rd-012',
+      return_uuid: draft.uuid,
+    }).body as ReturnSource;
+    expect(own.items[0].returned).toBe(0);
+    const put = (quantity: number) =>
+      callOn(returns.returnsDemoRoutes, 'put', `/prototype/returns/${draft.uuid}`, {
+        quantities: { i1: quantity },
+        reason: 'Quantidade revista.',
+        notes: '',
+        freight: 'issuer',
+      });
+    expect(put(51).status).toBe(422);
+    expect(put(40).body).toMatchObject({ uuid: draft.uuid, status: 'draft', reason: 'Quantidade revista.' });
+    const sent = callOn(returns.returnsDemoRoutes, 'post', `/prototype/returns/${draft.uuid}/transmit`).body as ReturnView;
+    expect(sent.status).toBe('processing');
+    expect(sent.number).not.toBeNull();
+    // Enviada, não muda mais.
+    expect(put(10).message).toBe(PT.errors.notDraft);
+  });
+
+  it('a prévia do rascunho é o que a autorização faz; o cancelamento desfaz e o título volta (29/12/2026)', () => {
+    const draft = entryReturn(10, { draft: true }).body as ReturnView;
+    const preview = draft.effects_preview;
+    expect(preview).toMatchObject({ stock_items: 1, title_label: expect.any(String) });
+    expect((preview?.compensation_amount ?? 0) + (preview?.credit?.amount ?? 0)).toBe(13020);
+    callOn(returns.returnsDemoRoutes, 'post', `/prototype/returns/${draft.uuid}/transmit`);
+    returns.finishReturnsDemoTransmissions();
+    const done = view(draft.uuid);
+    expect(done.effects_preview).toBeNull();
+    expect(done.effects[0]).toMatchObject({ kind: 'stock_out', quantity: 10, reversed: false });
+    const compensated = done.effects.filter((effect) => effect.kind === 'payable_compensation');
+    expect(compensated.reduce((sum, effect) => sum + (effect.amount ?? 0), 0)).toBeCloseTo(preview?.compensation_amount ?? 0, 2);
+    // A devolução seguinte já encontra o título menor: tudo devolvido não compensa mais que o saldo.
+    const rest = entryReturn(40, { draft: true }).body as ReturnView;
+    const cancelled = cancel(draft.uuid, 'Devolução registrada em duplicidade.').body as ReturnView;
+    expect(cancelled.effects.every((effect) => effect.reversed)).toBe(true);
+    expect(view(rest.uuid).effects_preview?.compensation_amount ?? 0).toBeGreaterThanOrEqual(
+      rest.effects_preview?.compensation_amount ?? 0
+    );
   });
 
   it('acima do saldo é recusada com a frase da tela', () => {
@@ -120,9 +172,11 @@ describe('devolução de compra (ESP-16)', () => {
 
   it('troca de parceiro só com permissão e motivo; Operação que não desfaz é recusada', () => {
     expect(entryReturn(5, { partner_uuid: 'demo-prov-agrovale' }).message).toBe(PT.blocks.partnerPermission.reason);
-    expect(entryReturn(5, { partner_uuid: 'demo-prov-agrovale', can_change_partner: true }).message).toBe(
-      PT.blocks.partnerReason.reason
-    );
+    // 29/12/2026 (front oficial): o motivo da troca passa a ter de 15 a 255 caracteres; antes só não podia ser vazio.
+    const partnerReason = PT.blocks.partnerReason.reason.replace('{min}', '15').replace('{max}', '255');
+    const change = { partner_uuid: 'demo-prov-agrovale', can_change_partner: true };
+    expect(entryReturn(5, change).message).toBe(partnerReason);
+    expect(entryReturn(5, { ...change, partner_reason: 'curto' }).message).toBe(partnerReason);
     const moved = entryReturn(5, {
       partner_uuid: 'demo-prov-agrovale',
       can_change_partner: true,

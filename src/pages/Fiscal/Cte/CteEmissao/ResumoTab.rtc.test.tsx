@@ -2,6 +2,7 @@
 // T-776-FE-02 — Resumo do CT-e exibe cClassTrib, CST IBS/CBS, IBS e CBS; nulos -> traço.
 import { ChakraProvider } from '@chakra-ui/react';
 import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { system } from '@/theme';
@@ -39,11 +40,13 @@ function baseData(overrides: Partial<CteEmissaoData> = {}): CteEmissaoData {
   } as CteEmissaoData;
 }
 
-function renderTab(data: CteEmissaoData) {
+function renderTab(data: CteEmissaoData, canOpenIbsCbsParameters = false) {
   const noop = vi.fn();
   return render(
     <ChakraProvider value={system}>
+      <MemoryRouter>
       <ResumoTab
+        canOpenIbsCbsParameters={canOpenIbsCbsParameters}
         data={data}
         languageGB={languageGB}
         control={{} as never}
@@ -67,6 +70,7 @@ function renderTab(data: CteEmissaoData) {
         onImprimirCancelamento={noop}
         isDownloadingCancelamentoImpressao={false}
       />
+      </MemoryRouter>
     </ChakraProvider>
   );
 }
@@ -100,5 +104,20 @@ describe('ResumoTab IBS/CBS', () => {
     expect(valueOf(text.cClassTrib)).toContain(text.noValue);
     expect(valueOf(text.vIbs)).toContain(text.noValue);
     expect(valueOf(text.vCbs)).toContain(text.noValue);
+    // CT-e anterior à regra (sem origem): nenhum aviso.
+    expect(screen.queryByTestId('cte-ibs-cbs-notice')).toBeNull();
+  });
+
+  it('mostra de onde veio o IBS/CBS; em "Não", o link para os parâmetros só com permissão', () => {
+    const notice = languageGB.ctes.cte.ibsCbsNotice;
+    renderTab(baseData({ ibs_cbs_origin: 'company' }));
+    expect(screen.getByText(notice.company)).toBeTruthy();
+    cleanup();
+    renderTab(baseData({ ibs_cbs_origin: 'company_off' }), true);
+    expect(screen.getByText(notice.openParameters).closest('a')?.getAttribute('href')).toBe('/cadastros-base/ibs-cbs-padrao');
+    cleanup();
+    renderTab(baseData({ ibs_cbs_origin: 'company_off' }));
+    expect(screen.queryByText(notice.openParameters)).toBeNull();
+    expect(screen.getByText(notice.noPermission)).toBeTruthy();
   });
 });

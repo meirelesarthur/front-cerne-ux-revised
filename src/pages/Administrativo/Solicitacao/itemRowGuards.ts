@@ -1,47 +1,42 @@
 // src/pages/Administrativo/Solicitacao/itemRowGuards.ts
 // -----------------------------------------------------------------------------
-// Regras PURAS das linhas de itens e anexos da Solicitação (execução 081,
-// T-081-FE-05; contrato LEGADO 03: IG07-IG10, FM24, PR-I14/PR-I15/PR-N01).
+// Regras PURAS das linhas de itens e anexos da Solicitação. Desde 29/12/2026
+// (front oficial) seguem a OPERAÇÃO, não os 11 tipos antigos:
 //
 //   - "Adicionar item" fica BLOQUEADO enquanto a última linha estiver incompleta
-//     (legado: swal "Atenção" / "Preencha todos os campos antes de adicionar
-//     novos.");
-//   - o último item não pode ser removido (legado: "Você deve ter ao menos um
-//     item na lista");
-//   - em F, E e U a lista de anexos é obrigatória (mín. 1 linha), então a última
-//     linha de anexo também não sai;
-//   - Serviço (S) nasce com quantidade 1 (legado: `quantity ?? 1`);
-//   - CPF da Diária é somente leitura na edição de uma linha já gravada (FM29).
+//     ("Preencha todos os campos antes de adicionar novos.");
+//   - sempre sobra ao menos um item; a última linha preenchida vira "Limpar";
+//   - Operação de serviço nasce com quantidade 1;
+//   - anexo é OPCIONAL em qualquer Operação (a lista pode ficar vazia).
 //
-// "Incompleta" usa a MESMA matriz de obrigatórios do schema
-// (`REQUIRED_ITEM_FIELDS_BY_TYPE`): campos com classe `ignore` no legado
-// (produto, observação do Serviço) não entram — igual ao JS do legado.
+// "Incompleta" usa a MESMA lista de obrigatórios do schema (`REQUIRED_ITEM_FIELDS`):
+// produto e observação não entram.
 // -----------------------------------------------------------------------------
 
-import { requestPurchaseType } from '@/constants/RequestPurchases/request-purchase-type';
+import { resolveItemLayout } from '@/constants/RequestPurchases/purchase-operation';
 
 import {
-  ATTACHMENT_FILE_REQUIRED_TYPES,
   isItemFieldEmpty,
-  REQUIRED_ITEM_FIELDS_BY_TYPE,
+  REQUIRED_ITEM_FIELDS,
 } from '@/validations/schemas/RequestPurchases/request-purchase-schema';
 import type { RequestItemRowShape } from '@/validations/schemas/RequestPurchases/request-purchase-schema';
 
-import type { RequestAttachmentFormRow, RequestItemFormRow } from '@/@types/v2/RequestPurchases';
+import type {
+  RequestAttachmentFormRow,
+  RequestItemFormRow,
+  RequestOperationItemKind,
+} from '@/@types/v2/RequestPurchases';
 
-// Linha de item vazia para o tipo (Serviço nasce com quantidade 1).
-export function emptyItemRow(type?: string | null): RequestItemFormRow {
+type AttachmentShape = { attachment_uuid?: string | null; name?: string | null; file?: File | null };
+
+// Linha de item vazia para o formato da Operação (serviço nasce com quantidade 1).
+export function emptyItemRow(itemKind?: RequestOperationItemKind | null): RequestItemFormRow {
   return {
     item_uuid: null,
     product_uuid: null,
-    quantity: type === requestPurchaseType.servico ? 1 : null,
-    amount: null,
-    name: null,
-    nif: null,
-    phone: null,
+    operation: null,
+    quantity: resolveItemLayout(itemKind) === 'servico' ? 1 : null,
     description: null,
-    service_description: null,
-    daily_quantity: null,
     brand: null,
     observation: null,
     delivery_date: null,
@@ -53,22 +48,18 @@ export function emptyAttachmentRow(): RequestAttachmentFormRow {
   return { attachment_uuid: null, name: '', file: null };
 }
 
-// `true` quando algum campo obrigatório do tipo está vazio na linha.
+// `true` quando algum campo obrigatório da linha está vazio (ou ainda não há Operação).
 export function isItemRowIncomplete(
-  type: string | null | undefined,
+  itemKind: RequestOperationItemKind | null | undefined,
   row: RequestItemRowShape | null | undefined
 ): boolean {
-  if (!type || !row) return true;
-  const required = REQUIRED_ITEM_FIELDS_BY_TYPE[type] ?? [];
-  return required.some((field) => isItemFieldEmpty(field, row));
+  if (!itemKind || !row) return true;
+  return REQUIRED_ITEM_FIELDS.some((field) => isItemFieldEmpty(field, row));
 }
 
 // `true` quando a linha de anexo não tem descrição ou arquivo (linha gravada
 // dispensa o arquivo novo).
-export function isAttachmentRowIncomplete(
-  row:
-    { attachment_uuid?: string | null; name?: string | null; file?: File | null } | null | undefined
-): boolean {
+export function isAttachmentRowIncomplete(row: AttachmentShape | null | undefined): boolean {
   if (!row) return true;
   const hasName = !!String(row.name ?? '').trim();
   const hasFile = !!row.file || !!row.attachment_uuid;
@@ -80,32 +71,73 @@ export function canRemoveItem(itemCount: number): boolean {
   return itemCount > 1;
 }
 
-// Anexos obrigatórios (F/E/U) mantêm ao menos uma linha; nos demais tipos a
-// lista pode ficar vazia.
-export function canRemoveAttachment(
-  type: string | null | undefined,
-  attachmentCount: number
-): boolean {
-  if (type && ATTACHMENT_FILE_REQUIRED_TYPES.has(type)) return attachmentCount > 1;
-  return true;
-}
-
-// Tipos em que a aba de anexos é obrigatória.
-export function attachmentsRequired(type: string | null | undefined): boolean {
-  return !!type && ATTACHMENT_FILE_REQUIRED_TYPES.has(type);
-}
-
-// CPF (`nif`) da Diária: somente leitura em linha já gravada.
-export function isDailyNifReadOnly(
-  row: Pick<RequestItemFormRow, 'item_uuid'> | undefined
-): boolean {
-  return !!row?.item_uuid;
-}
-
 // Remove linhas de anexo totalmente vazias (sem descrição, arquivo ou uuid) do
 // payload — a API exige arquivo em toda linha nova.
 export function dropEmptyAttachmentRows<T extends RequestAttachmentFormRow>(rows: T[]): T[] {
-  return rows.filter(
-    (row) => !!row.attachment_uuid || !!row.file || !!String(row.name ?? '').trim()
+  return rows.filter((row) => isAttachmentRowFilled(row));
+}
+
+// -- Limpar/Remover por linha -------------------------------------------------
+// Uma linha vazia: nenhum botão. Uma linha preenchida: "Limpar" (sem confirmação, a linha fica).
+// Duas ou mais: "Remover" (com confirmação) em cada uma. A última linha nunca some.
+export type RowAction = 'none' | 'clear' | 'remove';
+
+export function rowActionFor(rowCount: number, isFilled: boolean): RowAction {
+  if (canRemoveItem(rowCount)) return 'remove';
+  return isFilled ? 'clear' : 'none';
+}
+
+// Linha de anexo com algum dado (arquivo novo, anexo salvo ou descrição).
+export function isAttachmentRowFilled(row: AttachmentShape | null | undefined): boolean {
+  if (!row) return false;
+  return !!row.attachment_uuid || !!row.file || !!String(row.name ?? '').trim();
+}
+
+// Contador da aba Anexos: só linhas com arquivo (novo ou já salvo).
+export function countAttachmentsWithFile(rows: ReadonlyArray<AttachmentShape> | null | undefined): number {
+  return (rows ?? []).filter((row) => !!row.attachment_uuid || !!row.file).length;
+}
+
+// Sem anexos, a aba já abre com uma linha vazia pronta para escolher o arquivo (não vai no payload:
+// `dropEmptyAttachmentRows`). Usada no valor inicial do form, então não suja o formulário.
+export function withInitialAttachmentRow(
+  rows: RequestAttachmentFormRow[] | null | undefined
+): RequestAttachmentFormRow[] {
+  return rows && rows.length > 0 ? rows : [emptyAttachmentRow()];
+}
+
+// Linha de item com algum dado além do padrão do formato (serviço nasce com quantidade 1).
+export function isItemRowFilled(
+  itemKind: RequestOperationItemKind | null | undefined,
+  row: RequestItemFormRow | null | undefined
+): boolean {
+  if (!row) return false;
+  const empty = emptyItemRow(itemKind);
+  const hasText = (value: string | null | undefined) => !!String(value ?? '').trim();
+  return (
+    !!row.item_uuid ||
+    !!row.product_uuid?.value ||
+    !!row.operation?.value ||
+    (row.quantity !== null && row.quantity !== undefined && row.quantity !== empty.quantity) ||
+    hasText(row.description) ||
+    hasText(row.brand) ||
+    hasText(row.observation) ||
+    hasText(row.delivery_date)
   );
+}
+
+// Linhas depois de trocar a Operação de Dados Gerais. O que foi digitado fica; linha vazia recomeça no
+// formato novo, e a preenchida que passa a ser de serviço ganha quantidade 1 se não tinha. Linha com
+// Operação própria não muda.
+export function followOperation(
+  items: ReadonlyArray<RequestItemFormRow> | null | undefined,
+  itemKind: RequestOperationItemKind | null | undefined
+): RequestItemFormRow[] {
+  if (!items || items.length === 0) return [emptyItemRow(itemKind)];
+  return items.map((row) => {
+    if (row.operation) return row;
+    const isBlank = !isItemRowFilled('produto', row) || !isItemRowFilled('servico', row);
+    if (isBlank) return emptyItemRow(itemKind);
+    return { ...row, quantity: row.quantity ?? emptyItemRow(itemKind).quantity };
+  });
 }

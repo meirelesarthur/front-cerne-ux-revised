@@ -14,6 +14,8 @@ interface UseCustomFormQueryProps<TData = any> {
   asyncFunction: (registrationId: string) => Promise<Response<TData>>;
   queryKey: string | string[];
   registrationId: string;
+  /** Sobrescreve o `staleTime` global (5 min); `0` busca de novo a cada montagem. */
+  staleTime?: number;
 }
 
 export function useCustomFormQueryById<TData>({
@@ -21,6 +23,7 @@ export function useCustomFormQueryById<TData>({
   asyncFunction,
   fillForm,
   queryKey,
+  staleTime,
 }: UseCustomFormQueryProps<TData>) {
   const customQuery = useQuery({
     networkMode: "offlineFirst",
@@ -36,6 +39,7 @@ export function useCustomFormQueryById<TData>({
       return data.data;
     },
     retry: false,
+    ...(staleTime !== undefined ? { staleTime } : {}),
   });
 
   useEffect(() => {

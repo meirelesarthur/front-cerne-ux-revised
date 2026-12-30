@@ -504,13 +504,13 @@ export const catalogModules: NavModule[] = [
             path: '/cadastros-base/nfse-recebidas',
             icon: 'refresh',
           },
-          // Protótipo fiscal (onda F5, 03/12/2026; não portar): as Regras Fiscais viram a camada de exceção (D-03
-          // alternativa A). Mesmo lugar, mesmo nome e mesmo caminho; muda só a descrição do cartão (ESP-10, aceite 1),
-          // que vem pelo id `cad-fis-exc`. 07/12/2026 (decisão do dono): com o protótipo, o nome é um só, "Exceções
-          // fiscais" (título da tela, item de menu e seção na Operação); o lugar e o caminho não mudam (D-14).
-          FISCAL_PROTOTYPE
-            ? { id: 'cad-fis-exc', label: 'Exceções fiscais', path: '/cadastros-base/regras-fiscais', icon: 'scale' as IconName }
-            : { id: 'cad-fis-reg', label: 'Regras Fiscais', path: '/cadastros-base/regras-fiscais', icon: 'scale' as IconName },
+          { id: 'cad-fis-reg', label: 'Regras fiscais', path: '/cadastros-base/regras-fiscais', icon: 'scale' as IconName },
+          ...(FISCAL_PROTOTYPE
+            ? [
+                { id: 'cad-fis-ibscbs', label: 'Parâmetros de cálculo IBS/CBS', path: '/cadastros-base/ibs-cbs-padrao', icon: 'percent' } satisfies NavSubItem,
+                { id: 'cfg-imp', label: 'Implantação fiscal', path: '/cadastros-base/emissores/implantacao', icon: 'list-checks' } satisfies NavSubItem,
+              ]
+            : []),
           {
             id: 'cad-fis-cnt',
             label: 'Contador',
@@ -544,7 +544,7 @@ export const catalogModules: NavModule[] = [
                 },
                 {
                   id: 'cad-fis-tpo',
-                  label: 'Tipos de operação',
+                  label: 'Tipos de Operação',
                   path: '/cadastros-base/tipos-de-operacao',
                   icon: 'settings-sliders' as IconName,
                 },
@@ -1016,6 +1016,8 @@ export const catalogModules: NavModule[] = [
             path: '/fiscal/dfes',
             icon: 'inbox',
           },
+          // Lista única das entradas (com nota, sem nota, devolução interna), como no front oficial (29/12/2026).
+          { id: 'adm-est-entrada', label: 'Entrada de estoque', path: '/administrativo/entrada-estoque', icon: 'package-check' },
           // Protótipo fiscal (onda F8, 03/12/2026; T-27, ESP-20; não portar): o saldo de entrega futura, logo depois de
           // "DFe Recebidas". Só com `FISCAL_PROTOTYPE`; item novo em grupo existente (menu congelado, D-14).
           ...(FISCAL_PROTOTYPE
@@ -2294,6 +2296,8 @@ export const catalogModules: NavModule[] = [
             icon: 'clipboard-list',
           },
           { id: 'ope-ven-ven', label: 'Vendas', path: '/operacional/vendas', icon: 'shopping-bag' },
+          // Telas novas do front oficial (29/12/2026).
+          { id: 'ope-ven-par', label: 'Parâmetros comerciais', path: '/operacional/parametros-comerciais', icon: 'settings-sliders' },
         ],
       },
       // Ordens de Serviço DESLIGADAS no web (`SERVICE_ORDERS_ENABLED`, decisão do dono

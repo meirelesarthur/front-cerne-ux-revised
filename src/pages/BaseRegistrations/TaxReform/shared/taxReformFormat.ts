@@ -4,7 +4,7 @@
 // Percentual com 3 casas (como no ERP: `0,900`), data dd/MM/aaaa sem passar por fuso, Sim/Não por idioma.
 // -----------------------------------------------------------------------------
 
-import type { TaxReformRowState, TaxReformStatus } from '@/@types/v2/TaxReform';
+import type { TaxReformHistoryChange, TaxReformRowState, TaxReformStatus } from '@/@types/v2/TaxReform';
 
 import { type TaxReformField, yearOf } from './taxReformFields';
 
@@ -40,7 +40,8 @@ function referenceText(value: Record<string, unknown>): string {
   const code = value.code ?? value.uf ?? value.ibge_code;
   const label = value.description ?? value.name;
   if (code !== undefined && label) return `${String(code)} - ${String(label)}`;
-  return code !== undefined ? String(code) : '';
+  // Sem código (a Operação do ux-revised): vale o nome.
+  return code !== undefined && code !== null ? String(code) : String(label ?? '');
 }
 
 const optionLabel = (field: TaxReformField, code: string): string =>
@@ -101,7 +102,29 @@ export function formatFormValue(
   return text;
 }
 
-export const ROW_STATES: TaxReformRowState[] = [
+/**
+ * Uma alteração do histórico pronta para a tela: rótulo do campo e valores de antes e depois. A situação da linha não é
+ * campo da tabela, por isso tem rótulo e valores próprios.
+ */
+export function describeHistoryChange(
+  fields: TaxReformField[],
+  change: TaxReformHistoryChange,
+  text: { statusLabel: string; status: Record<TaxReformStatus, string> },
+  ctx: TaxReformFormatContext
+): { label: string; before: string; after: string } {
+  if (change.field === 'status') {
+    const value = (status: unknown) => text.status[status as TaxReformStatus] ?? formatFieldValue(null, status, ctx);
+    return { label: text.statusLabel, before: value(change.before), after: value(change.after) };
+  }
+  const field = fields.find((item) => item.name === change.field || item.inputName === change.field) ?? null;
+  return {
+    label: field?.label ?? change.field,
+    before: formatFieldValue(field, change.before, ctx),
+    after: formatFieldValue(field, change.after, ctx),
+  };
+}
+
+export const ROW_STATES:TaxReformRowState[] = [
   'standard',
   'customized',
   'created',

@@ -58,8 +58,8 @@ import { ApprovalRuleLevels, type LevelEntry, NEW_LEVEL_ENTRY } from './Approval
 import {
   type ApprovalRule,
   type MissingSupervisor,
-  normalizeBands,
   tiersMissingSupervisor,
+  typesWithoutRule,
   validateApprovalRules,
 } from './purchaseParameters';
 import { ParameterHistory, ParameterSaveDialog, ScheduledNotice } from './ParameterVersioning';
@@ -67,9 +67,11 @@ import {
   APPROVERS_PATH,
   fetchApprovalRules,
   fetchApprovers,
+  fetchFlowParameters,
   purchaseParametersQueryKey,
   saveApprovalRules,
 } from './purchaseParametersService';
+import { TypesWithoutRuleNotice } from './TypesWithoutRuleNotice';
 
 /** Alçada na tela, com uma chave estável (a linha de cadastro de cada uma não se perde ao trocar o tipo). */
 interface RuleRow {
@@ -96,6 +98,10 @@ export default function ApprovalTiersSettings() {
   const { data: types = [] } = useQuery({
     queryKey: [operationTypeQueryKey.options],
     queryFn: listOperationTypeOptions,
+  });
+  const { data: flow } = useQuery({
+    queryKey: purchaseParametersQueryKey.flow,
+    queryFn: fetchFlowParameters,
   });
   const nextKey = useRef(0);
   const [rows, setRows] = useState<RuleRow[]>([]);
@@ -170,8 +176,11 @@ export default function ApprovalTiersSettings() {
     if (key) setEntries(({ [key]: _removed, ...rest }) => rest);
   }
 
-  // O que vai gravado: o nível de cima vai aberto, como o servidor grava (o "até" dele só vale com um nível sem limite).
-  const toSave = () => rules.map((rule) => ({ ...rule, tiers: normalizeBands(rule.tiers) }));
+  // 29/12/2026 (front oficial): grava como está na tela, inclusive o limite do último nível (o teto da alçada).
+  // ~~O nível de cima ia sempre aberto~~: substituída em 29/12/2026.
+  const dirty = JSON.stringify(rules) !== JSON.stringify(saved);
+  // Fora do Simples, tipo de compra sem alçada para a compra: avisa (com o que está gravado).
+  const uncovered = flow && flow.profile !== 'simples' ? typesWithoutRule(entryTypes, saved) : [];
   const refreshRules = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: purchaseParametersQueryKey.approvalRules }),
@@ -188,7 +197,7 @@ export default function ApprovalTiersSettings() {
     }
     setBusy(true);
     try {
-      await saveApprovalRules(toSave());
+      await saveApprovalRules(rules);
       await refreshRules();
       toaster.success({ title: shared.saved });
     } catch (err) {
@@ -208,7 +217,7 @@ export default function ApprovalTiersSettings() {
         FISCAL_PROTOTYPE ? (
           <Flex align="center" gap={2}>
             {!canEdit && <HintIcon label={languageGB.governance.purchase.effective.readOnly} size={14} />}
-            <ApprovalSimulatorButton />
+            <ApprovalSimulatorButton unsavedNotice={dirty ? text.simulatorUnsavedText : undefined} />
             <GlossaryLink />
           </Flex>
         ) : undefined
@@ -239,6 +248,11 @@ export default function ApprovalTiersSettings() {
             onClick={() => navigate(APPROVERS_PATH)}
           />
         </RequestTabHeader>
+        {uncovered.length > 0 && (
+          <Box mb={4}>
+            <TypesWithoutRuleNotice types={uncovered} />
+          </Box>
+        )}
       </Box>
 
       <Flex
@@ -313,7 +327,7 @@ export default function ApprovalTiersSettings() {
           onClose={() => setSaving(false)}
           savedTitle={shared.saved}
           onSave={async (meta) => {
-            await saveApprovalRules(toSave(), meta);
+            await saveApprovalRules(rules, meta);
             await refreshRules();
             // A tela mostra o que vale hoje: com vigência futura, a resposta é igual à de antes (o cache não muda e o
             // efeito não roda), então o formulário volta ao que está valendo.

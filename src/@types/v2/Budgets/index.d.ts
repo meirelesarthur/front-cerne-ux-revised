@@ -124,6 +124,37 @@ export interface BudgetItemTaxes {
   pendencies: BudgetItemTaxPendency[];
 }
 
+/**
+ * DEC-534 (opção A) — foto fiscal copiada no item (`TaxSheetPayload`, mesmo formato no orçamento e no Pedido). Nula
+ * quando o item nunca foi calculado. Só leitura.
+ */
+export interface SalesTaxSheet {
+  version: number;
+  reason: string | null;
+  calculated_at: string;
+  /** Origem da cópia (`budget` = copiada do orçamento na conversão); nula = calculada no próprio documento. */
+  origin: { type: string; item_uuid: string | null } | null;
+  product: {
+    ncm: string | null;
+    group: string | null;
+    origin: string | number | null;
+    fiscal_type: string | null;
+  };
+  participant: { role: string | null; uf: string | null; city_code: string | number | null };
+  farm: { uf: string | null; city_code: string | number | null };
+  operation: {
+    code: string | number | null;
+    description: string | null;
+    cfop: string | number | null;
+  };
+  rule: {
+    id: string | number | null;
+    engine_version: string | null;
+    table_version: string | null;
+    rates_year: number | string | null;
+  };
+}
+
 export interface BudgetItemData {
   uuid: string;
   product: BudgetProductRef;
@@ -134,6 +165,8 @@ export interface BudgetItemData {
   /** Operação EFETIVA do item (a dele ou a do cabeçalho). */
   operation?: BudgetOperationRef | null;
   taxes?: BudgetItemTaxes | null;
+  /** DEC-534: foto fiscal do item (versão, motivo, NCM, CFOP...). */
+  tax_sheet?: SalesTaxSheet | null;
 }
 
 /** `GET /budgets/defaults` (permissão `budgets_create`). */
@@ -194,7 +227,19 @@ export interface BudgetData {
   /** `total + taxes_total`, só informativo. */
   total_with_taxes?: number;
   taxes_in_total?: boolean;
+  /** UT-001215 (VI-5): total a pagar (as formas de pagamento cobrem este valor); = `total` com a chave do ano Não. */
+  total_payable?: number;
+  /** Quantos itens ficaram sem cálculo de tributos. */
+  taxes_pending_items?: number;
+  /** Chave Sim com item sem cálculo: o total a pagar é parcial (aviso). */
+  taxes_partial?: boolean;
+  /** UT-001230 (V-7): aviso único de que os tributos são estimados. */
+  tax_notice?: string | null;
   taxes_calculated_at?: string | null;
+  /** UT-001229 (V-4): pedidos gerados pela conversão (um por grupo). */
+  orders?: BudgetGeneratedOrder[];
+  /** UT-001229 (V-5): quem converteu, quando e por onde; nulo = não convertido. */
+  conversion?: BudgetConversion | null;
   items: BudgetItemData[];
   payments: BudgetPaymentData[];
   /** GAP-BG-07 (revalidação 2026-08-25, ✅ CONCLUÍDO): campo real do
@@ -207,6 +252,28 @@ export interface BudgetData {
    *  prática só ocorreria se a Pessoa do usuário não tiver `people`
    *  vinculado). */
   responsavel: string | null;
+}
+
+/** Grupo do pedido gerado (`App\Enums\SalesItemGroup`). */
+export type SalesItemGroupValue = 'produto' | 'servico';
+
+/** Pedido gerado pela conversão do orçamento. */
+export interface BudgetGeneratedOrder {
+  uuid: string;
+  code: string;
+  items_group: SalesItemGroupValue | string | null;
+}
+
+/** Conversão do orçamento em pedido (`BudgetConversionSource`: `internal` = pelo sistema, `link` = pelo cliente). */
+export interface BudgetConversion {
+  by: { uuid: string | null; name: string | null } | null;
+  at: string;
+  source: 'internal' | 'link' | string | null;
+}
+
+/** `POST /budgets/{uuid}/convert` (permissão `budgets_convert`). */
+export interface BudgetConvertPayload {
+  payment_uuid: string;
 }
 
 /** Resposta de `GET /budgets` (índice) — mesma casca de `BudgetData` sem os
@@ -317,6 +384,8 @@ export interface BudgetItemForm {
   product_is_service?: boolean | null;
   /** Só leitura: imposto da última gravação (nunca no payload). */
   taxes?: BudgetItemTaxes | null;
+  /** Só leitura: foto fiscal da última gravação (DEC-534; nunca no payload). */
+  tax_sheet?: SalesTaxSheet | null;
 }
 
 export interface BudgetPaymentInstallmentDetailForm {
@@ -350,6 +419,8 @@ export interface BudgetForm {
   operation?: Option<string> | null;
   freight: number | null;
   note: string | null;
+  /** DEC-534: motivo do recálculo dos tributos (só com mudança fiscal depois do envio). */
+  tax_reason?: string | null;
   items: BudgetItemForm[];
   payments: BudgetPaymentForm[];
 }
@@ -400,6 +471,8 @@ export interface CreateOrUpdateBudgetPayload {
   operation_uuid?: string | null;
   freight: number;
   note?: string | null;
+  /** DEC-534: motivo do recálculo; só vai com mudança fiscal depois do envio (máx. `FIELD_LIMITS`). */
+  tax_reason?: string;
   items: BudgetItemPayload[];
   payments: BudgetPaymentPayload[];
 }
@@ -444,8 +517,12 @@ export interface PublicBudgetData extends Omit<BudgetData, 'payments' | 'items'>
   taxes_total?: number;
   /** `total + taxes_total`, só informativo. */
   total_with_taxes?: number;
-  /** Sempre `false`: o `total` NÃO inclui os tributos. */
+  /** Chave "Soma no total" do ano da data do orçamento. */
   taxes_in_total?: boolean;
+  /** UT-001215 (VI-5): total a pagar pelo cliente. */
+  total_payable?: number;
+  /** UT-001230 (V-7): aviso de que os tributos são estimados (substitui o texto fixo). */
+  tax_notice?: string | null;
 }
 
 /** `PUT /public/budgets/{hash}` — aprovar (`answer: true`) ou negar

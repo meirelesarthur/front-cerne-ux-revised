@@ -1,14 +1,12 @@
 // src/@types/language/module-operation-fiscal-detail/index.ts
 // -----------------------------------------------------------------------------
-// Textos do DETALHE da Operação completa (T-06; onda F5 da fila fiscal, 03/12/2026; protótipo, não portar enquanto
-// a API não existir): seções na ordem da T-06, tributação por regime e por UF, prévia de um item, mensagens, onde é
-// usada, comparar com o modelo e restaurar o padrão, excluir e gravar. Os rótulos comuns (grupos, impostos, CFOP,
-// efeitos, frase da ordem da tributação, recusas, histórico) ficam em `operationFiscal`.
+// Textos das AÇÕES da ficha da Operação (T-06; onda F5 da fila fiscal, 03/12/2026; protótipo, não portar enquanto a
+// API não existir): prévia de um item, comparar com o modelo e restaurar o padrão, excluir e gravar. Desde 29/12/2026
+// os campos e as abas da ficha ficam em `operationRecord` (iguais aos do front oficial); os rótulos comuns (grupos,
+// impostos, recusas, histórico) ficam em `operationFiscal`.
 // -----------------------------------------------------------------------------
 
 export interface ModuleOperationFiscalDetail {
-  newTitle: string;
-  tabs: { data: string; history: string };
   actions: {
     edit: string;
     save: string;
@@ -22,103 +20,12 @@ export interface ModuleOperationFiscalDetail {
     close: string;
     newMessage: string;
   };
-  sections: {
-    identification: string;
-    cfop: string;
-    effects: string;
-    products: string;
-    taxation: string;
-    messages: string;
-    usage: string;
-  };
-  /** Dicas (C-07) das seções. */
-  sectionHints: {
-    identification: string;
-    cfop: string;
-    effects: string;
-    products: string;
-    taxation: string;
-    messages: string;
-    usage: string;
-  };
-  fields: {
-    name: string;
-    description: string;
-    template: string;
-    origin: string;
-    operationType: string;
-    intentGroup: string;
-    direction: string;
-    finality: string;
-    status: string;
-    usageDescription: string;
-    example: string;
-    exportEnabled: string;
-    productTypes: string;
-    purchaseUse: string;
-    financialCategory: string;
-    requiresPurchaseOrder: string;
-    typeLinks: string;
-    messages: string;
-    usage90d: string;
-    drafts: string;
-    similar: string;
-    completeness: string;
-  };
   hints: {
     name: string;
-    template: string;
     origin: string;
-    operationType: string;
-    finality: string;
-    cfop: string;
-    exportEnabled: string;
-    productTypes: string;
-    financialCategory: string;
-    requiresPurchaseOrder: string;
-    messages: string;
-    usage90d: string;
-    drafts: string;
-    similar: string;
   };
-  placeholders: {
-    name: string;
-    description: string;
-    financialCategory: string;
-    messages: string;
-  };
-  empty: {
-    description: string;
-    template: string;
-    category: string;
-    purchaseUse: string;
-    messages: string;
-    exceptions: string;
-    similar: string;
-    value: string;
-  };
-  taxation: {
-    tabs: { regime: string; ufRules: string };
-    /** Dica da aba "Padrão por regime". */
-    regimeHint: string;
-    /** Dica da aba "Regras por UF". */
-    ufRulesHint: string;
-    noRegimeDefaults: string;
-    /** "{uf} · {regime}". */
-    ufTitle: string;
-    /** "Emissores: {names}". */
-    issuers: string;
-    /** "Usar a regra da Operação em {uf}". */
-    useRule: string;
-    /** "Em {uf}, vale a tributação do produto." */
-    usesProduct: string;
-    /** Dica do interruptor da regra por UF. */
-    useRuleHint: string;
-    noUfs: string;
-    exceptionsTitle: string;
-    exceptionsHint: string;
-    exceptionStatus: { active: string; scheduled: string; ended: string; inactive: string };
-  };
+  placeholders: { name: string };
+  empty: { value: string };
   preview: {
     title: string;
     hint: string;
@@ -146,12 +53,7 @@ export interface ModuleOperationFiscalDetail {
     noPendencies: string;
     pendencyTexts: { issuer_pis_cofins_rate_missing: string };
   };
-  messages: {
-    allUfs: string;
-    allProducts: string;
-    inactive: string;
-    active: string;
-  };
+  messages: { inactive: string };
   usage: {
     drafts: { none: string; one: string; many: string };
   };
@@ -184,8 +86,6 @@ export interface ModuleOperationFiscalDetail {
     impact: {
       draftsOne: string;
       draftsMany: string;
-      exceptionsOne: string;
-      exceptionsMany: string;
       messagesOne: string;
       messagesMany: string;
     };

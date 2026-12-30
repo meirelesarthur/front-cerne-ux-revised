@@ -112,10 +112,10 @@ function renderEdit(over: Record<string, unknown> = {}) {
   return render(
     <ChakraProvider value={system}>
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[`/cadastros-base/regras-fiscais/${EDIT_UUID}`]}>
+        <MemoryRouter initialEntries={[`/cadastros-base/regras-fiscais/modelos/${EDIT_UUID}`]}>
           <Routes>
             <Route
-              path="/cadastros-base/regras-fiscais/:taxRuleId"
+              path="/cadastros-base/regras-fiscais/modelos/:taxRuleId"
               element={<CreateOrUpdateTaxRules />}
             />
           </Routes>

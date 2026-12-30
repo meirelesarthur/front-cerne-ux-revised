@@ -11,16 +11,28 @@
 // (tenantParameters-schema.ts) + i18n.
 // -----------------------------------------------------------------------------
 
+import type { Option } from '@/@types/option';
+
+/** Operação de referência (leitura) — `{uuid, code, description}` da API. */
+export interface TenantParameterOperationRef {
+  uuid: string;
+  code: number | string | null;
+  description: string | null;
+}
+
 // Objeto TIPADO de settings (D3 do contrato) — não key-value genérico.
 export interface TenantParameterData {
   calc_icms_desonerado: boolean;
+  /** Decisão "A" do dono (19/12/2026): Operação padrão do orçamento de venda (só leitura); `null` = sem padrão
+   *  (ou a gravada deixou de ser de saída ativa). Opcional para tolerar a API anterior. */
+  budget_default_operation?: TenantParameterOperationRef | null;
 }
 
-// Payload do PUT — mesmo shape de TenantParameterData (backend aceita
-// `sometimes` por campo, mas o form sempre envia o objeto completo hoje —
-// só existe 1 campo, então o payload nunca é parcial na prática).
+// Payload do PUT — `sometimes` por campo no backend. `budget_default_operation_uuid`: `null` limpa o padrão.
+// UT-001227 (V-1): a tela "Parâmetros comerciais" envia SÓ `budget_default_operation_uuid` (o resto não muda).
 export interface TenantParameterPayload {
-  calc_icms_desonerado: boolean;
+  calc_icms_desonerado?: boolean;
+  budget_default_operation_uuid?: string | null;
 }
 
 // Form (react-hook-form) — booleano representado como string 'true'/'false'

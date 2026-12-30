@@ -7,7 +7,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { languageFiscalKit as KIT } from '@/constants/languages/languagePtBr/languageFiscalKit';
 import { languageOperationFiscal as PT } from '@/constants/languages/languagePtBr/languageOperationFiscal';
 
+import { languageOperationRecord as RT } from '@/constants/languages/languagePtBr/languageOperationRecord';
 import { INTENT_GROUPS } from '@/pages/CadastrosBase/OperacoesFiscais/operationFiscalRules';
+import {
+  blankOperationDraft,
+  draftOfOperation,
+  operationPayload,
+} from '@/pages/CadastrosBase/OperacoesFiscais/prototype/operationFiscalForm';
 import type {
   OperationCompareRow,
   OperationFiscalDetail,
@@ -19,14 +25,13 @@ import type {
   OperationPackageItem,
 } from '@/pages/Fiscal/prototype/operationFiscalService';
 import { todayYmd } from '@/utils/fiscalCodeRules';
-import type { TaxField } from '@/utils/taxPrecedence';
+import type { TaxField, TaxValues } from '@/utils/taxPrecedence';
 
 import type { MockRequest, MockResult } from '../index';
 import { demoChangesOf } from './changeLogDemo';
 import { demoOperations, resetFiscalOperationsDemo } from './fiscalOperationsDemo';
 import { resetNoteMessagesDemo } from './noteMessagesDemo';
 import { operationFiscalDemoRoutes, resetOperationFiscalDemo } from './operationFiscalDemo';
-import { resetTaxExceptionsDemo } from './taxExceptionsDemo';
 
 // O simulador só roda com o protótipo fiscal ligado: as Operações 15 a 20 e os modelos 28 a 38 só existem com a flag.
 vi.mock('@/config/v2/fiscalPrototype', () => ({ FISCAL_PROTOTYPE: true }));
@@ -55,17 +60,15 @@ const preview = (uuid: string, issuer: string, product: string, destination: str
   call('post', `${BASE}/${uuid}/preview`, { issuer_uuid: issuer, product_uuid: product, destination_uf: destination, on: todayYmd() })
     .body as OperationItemPreview;
 
-const editableOf = (d: OperationFiscalDetail): OperationFiscalEditable => ({
-  name: d.name,
-  description: d.description,
-  is_enabled: d.is_enabled,
-  finality: d.finality,
-  cfop: { ...d.cfop },
-  financial_category_uuid: d.financial_category?.uuid ?? null,
-  requires_purchase_order: d.requires_purchase_order,
-  uf_rules: d.uf_rules.flatMap((r) => (r.values ? [{ uf: r.uf, values: { ...r.values } }] : [])),
-  message_uuids: d.messages.map((m) => m.uuid),
+const editableOf = (d: OperationFiscalDetail): OperationFiscalEditable => operationPayload(draftOfOperation(d));
+
+/** Troca um valor do padrão do regime. */
+const withDefault = (current: OperationFiscalEditable, regime: 'normal' | 'simples', values: TaxValues): OperationFiscalEditable => ({
+  ...current,
+  taxation: current.taxation.map((row) => (row.regime === regime && row.uf === null ? { ...row, values: { ...row.values, ...values } } : row)),
 });
+const defaultOf = (d: OperationFiscalDetail, regime: 'normal' | 'simples') =>
+  d.taxation.find((row) => row.regime === regime && row.uf === null);
 
 const save = (uuid: string, operation: OperationFiscalEditable, reason: string | null = REASON) =>
   call('put', `${BASE}/${uuid}/fiscal`, { operation, reason, effective_from: todayYmd() });
@@ -76,7 +79,6 @@ beforeEach(() => {
   resetFiscalOperationsDemo();
   resetOperationFiscalDemo();
   resetNoteMessagesDemo();
-  resetTaxExceptionsDemo();
 });
 
 describe('lista por intenção (T-05)', () => {
@@ -112,9 +114,8 @@ describe('lista por intenção (T-05)', () => {
     expect(incomplete.map((r) => r.uuid)).toContain(op(13));
     expect(incomplete.every((r) => r.missing.length > 0)).toBe(true);
     expect(list().find((r) => r.uuid === op(13))?.missing).toEqual([{ kind: 'uf_rule', uf: 'GO' }]);
-    const go = detail(op(13)).uf_rules.find((r) => r.uf === 'GO');
-    expect(go?.values).toBeNull();
-    expect(go?.complete).toBe(false);
+    // Sem padrão para o regime do emissor de GO (Simples), a tributação vem do produto.
+    expect(defaultOf(detail(op(13)), 'simples')).toBeUndefined();
   });
 
   it('o filtro "sem uso" mostra só as Operações sem notas em 90 dias', () => {
@@ -144,14 +145,15 @@ describe('lista por intenção (T-05)', () => {
 });
 
 describe('detalhe e gravação (T-06)', () => {
-  it('a op 17 mostra a alíquota de TO alterada, quem alterou e o histórico semeado', () => {
+  it('a op 17 traz o código, a regra por UF de TO, o CFOP de exportação e o histórico semeado', () => {
     const d = detail(op(17));
-    const to = d.uf_rules.find((r) => r.uf === 'TO');
-    expect(to?.values?.icms_rate).toBe(7);
-    expect(to?.origins.icms_rate).toBe('changed');
-    expect(to?.origins.icms_cst).toBe('package');
-    expect(to?.changed_by.icms_rate?.name).toBe('Helena Prado');
-    expect(d.cfop.export_enabled).toBe(true);
+    expect(d.code).toBe('17');
+    expect(d.taxation.find((row) => row.uf === 'TO')).toEqual({ regime: 'normal', uf: 'TO', values: expect.objectContaining({ icms_rate: 7 }) });
+    expect(defaultOf(d, 'normal')?.values.icms_rate).toBe(12);
+    expect(d.special_cfops.map((row) => row.kind)).toEqual(['export']);
+    // O cenário que a NF-e lê sai dos dois CFOPs de contribuinte e da linha de Exportação.
+    expect(d.cfop).toEqual({ inside: '5101', outside: '6101', export: '7101', export_enabled: true });
+    expect(d.usage_by_kind.total).toBe(d.usage_90d);
     expect(d.missing).toEqual([]);
     // A semente é a entrada mais antiga da op 17.
     const history = demoChangesOf('operation', op(17));
@@ -159,36 +161,59 @@ describe('detalhe e gravação (T-06)', () => {
     expect(history.at(-1)?.author.name).toBe('Helena Prado');
   });
 
-  it('grava a alteração com o motivo, marca "Alterado por você" e registra o valor legível', () => {
+  it('grava a alteração com o motivo e registra o valor legível', () => {
     const current = editableOf(detail(op(15)));
     const before = demoChangesOf('operation', op(15)).length;
-    const rules = current.uf_rules.map((r) => (r.uf === 'TO' ? { ...r, values: { ...r.values, icms_rate: 7 } } : r));
-    const result = save(op(15), { ...current, uf_rules: rules });
+    const result = save(op(15), withDefault(current, 'normal', { icms_rate: 7 }));
     expect(result.status).toBeUndefined();
-    const to = (result.body as OperationFiscalDetail).uf_rules.find((r) => r.uf === 'TO');
-    expect(to?.origins.icms_rate).toBe('changed');
-    expect(to?.changed_by.icms_rate?.name).toBe('Helena Prado');
+    expect(defaultOf(result.body as OperationFiscalDetail, 'normal')?.values.icms_rate).toBe(7);
     // O registro de alterações não volta ao começo entre os testes: conta-se o que entrou.
     const history = demoChangesOf('operation', op(15));
     expect(history).toHaveLength(before + 1);
     expect(history[0].reason).toBe(REASON);
-    expect(history[0].changes).toEqual([{ field: 'tax.TO.icms_rate', before: '12%', after: '7%' }]);
+    expect(history[0].changes).toEqual([{ field: 'tax_default.normal.icms_rate', before: '12%', after: '7%' }]);
   });
 
-  it('recusa o CFOP de entrada numa saída com a frase do seletor', () => {
+  it('grava o resto da ficha: vínculos, SPED, CFOP de não contribuinte, CFOP especial e PIS/COFINS', () => {
     const current = editableOf(detail(op(15)));
-    const result = save(op(15), { ...current, cfop: { ...current.cfop, inside: '1101' } });
-    expect(result.status).toBe(422);
-    expect(result.errors?.['cfop.inside']).toEqual([KIT.codeSelect.problems.direction]);
-    expect(result.message).toBe(KIT.codeSelect.problems.direction);
-    expect(detail(op(15)).cfop.inside).toBe('5101');
+    const result = save(op(15), {
+      ...current,
+      settings: { ...current.settings, requires_vehicle_link: true, stock_control_code: 2 },
+      financial_tax: { ...current.financial_tax, sends_to_reinf: false },
+      pis_cofins: { ...current.pis_cofins, calculates: false },
+      cfops: { ...current.cfops, outside_non_contributor: '6107' },
+      special_cfops: [
+        { kind: 'st', inside_contributor: '5401', inside_non_contributor: null, outside_contributor: '6401', outside_non_contributor: null },
+      ],
+    });
+    expect(result.errors).toBeUndefined();
+    const d = result.body as OperationFiscalDetail;
+    expect(d.settings).toMatchObject({ requires_vehicle_link: true, stock_control_code: 2 });
+    expect(d.financial_tax.sends_to_reinf).toBe(false);
+    expect(d.pis_cofins.calculates).toBe(false);
+    expect(d.cfops.outside_non_contributor).toBe('6107');
+    expect(d.special_cfops.map((row) => row.kind)).toEqual(['st']);
+    expect(demoChangesOf('operation', op(15))[0].changes.map((change) => change.field).sort()).toEqual(
+      ['cfop_outside_non_contributor', 'financial_tax.sends_to_reinf', 'pis_cofins.calculates', 'settings.requires_vehicle_link', 'settings.stock_control_code', 'special_cfops.st'].sort()
+    );
   });
 
-  it('recusa o CFOP de importação como cenário que o Cerne não emite', () => {
-    const current = editableOf(detail(op(2)));
-    const result = save(op(2), { ...current, cfop: { ...current.cfop, inside: '3101' } });
+  it('recusa o CFOP de entrada numa saída e o CFOP vazio com a frase da tela', () => {
+    const current = editableOf(detail(op(15)));
+    const result = save(op(15), { ...current, cfops: { ...current.cfops, inside: '1101' } });
     expect(result.status).toBe(422);
-    expect(result.errors?.['cfop.inside']).toEqual([PT.errors.unsupported]);
+    expect(result.errors?.['cfops.inside']).toEqual([RT.validation.cfopDirection]);
+    expect(result.message).toBe(RT.validation.cfopDirection);
+    const empty = save(op(15), { ...current, cfops: { ...current.cfops, outside: null } });
+    expect(empty.errors?.['cfops.outside']).toEqual([RT.validation.required]);
+    expect(detail(op(15)).cfops.inside).toBe('5101');
+  });
+
+  it('recusa o CFOP de importação num campo de dentro do estado', () => {
+    const current = editableOf(detail(op(2)));
+    const result = save(op(2), { ...current, cfops: { ...current.cfops, inside: '3101' } });
+    expect(result.status).toBe(422);
+    expect(result.errors?.['cfops.inside']).toEqual([RT.validation.cfopDirection]);
   });
 
   it('recusa o nome repetido sem diferença de acento nem de maiúsculas', () => {
@@ -199,55 +224,51 @@ describe('detalhe e gravação (T-06)', () => {
     expect(result.errors?.name).toEqual([PT.errors.nameTaken]);
   });
 
-  it('recusa o campo obrigatório vazio na regra da UF, com a UF na frase', () => {
+  it('recusa a UF vazia ou repetida e a alíquota fora de 0% a 100%', () => {
     const current = editableOf(detail(op(15)));
-    const rules = current.uf_rules.map((r) => (r.uf === 'GO' ? { ...r, values: { ...r.values, pis_cst: null } } : r));
-    const result = save(op(15), { ...current, uf_rules: rules });
-    expect(result.status).toBe(422);
-    expect(result.errors?.['uf_rules.GO.pis_cst']).toEqual([PT.errors.taxRequired.replace('{uf}', 'GO')]);
+    const withRows = (rows: OperationFiscalEditable['taxation']) =>
+      save(op(15), { ...current, taxation: [...current.taxation, ...rows] }).errors ?? {};
+    const at = (index: number) => current.taxation.length + index;
+    expect(withRows([{ regime: 'normal', uf: '', values: {} }])[`taxation.${at(0)}.uf`]).toEqual([RT.validation.required]);
+    expect(
+      withRows([
+        { regime: 'normal', uf: 'TO', values: { icms_rate: 7 } },
+        { regime: 'normal', uf: 'TO', values: { icms_rate: 8 } },
+      ])[`taxation.${at(1)}.uf`]
+    ).toEqual([RT.validation.duplicatedTaxation]);
+    expect(withRows([{ regime: 'normal', uf: 'TO', values: { icms_rate: 120 } }])[`taxation.${at(0)}.icms_rate`]).toEqual([RT.validation.rate]);
   });
 
-  it('recusa a alíquota fora de 0% a 100% com a frase da tela', () => {
+  it('a substituição tributária grava: quem decide é a nota (igual ao front oficial, 29/12/2026)', () => {
     const current = editableOf(detail(op(15)));
-    const rules = current.uf_rules.map((r) => (r.uf === 'TO' ? { ...r, values: { ...r.values, icms_rate: 120 } } : r));
-    const result = save(op(15), { ...current, uf_rules: rules });
-    expect(result.status).toBe(422);
-    expect(result.errors?.['uf_rules.TO.icms_rate']).toEqual([PT.errors.rate]);
-  });
-
-  it('recusa a substituição tributária na regra da UF', () => {
-    const current = editableOf(detail(op(15)));
-    const rules = current.uf_rules.map((r) => (r.uf === 'TO' ? { ...r, values: { ...r.values, icms_cst: '60' } } : r));
-    const result = save(op(15), { ...current, uf_rules: rules });
-    expect(result.status).toBe(422);
-    expect(result.errors?.['uf_rules.TO.icms_cst']).toContain(PT.errors.unsupported);
+    expect(save(op(15), withDefault(current, 'normal', { icms_cst: '60' })).status).toBeUndefined();
+    expect(detail(op(15)).unsupported).toBe('substitution');
   });
 
   it('exige o motivo e não grava sem ele', () => {
     const current = editableOf(detail(op(15)));
     const before = demoChangesOf('operation', op(15)).length;
-    const result = save(op(15), { ...current, description: 'Milho da safrinha.' }, null);
+    const result = save(op(15), { ...current, name: 'Venda de milho da safrinha' }, null);
     expect(result.status).toBe(422);
     expect(result.message).toBe(KIT.changeLog.errors.reason);
-    expect(detail(op(15)).description).toBeNull();
+    expect(detail(op(15)).name).toBe(current.name);
     expect(demoChangesOf('operation', op(15))).toHaveLength(before);
   });
 
-  it('retirar a regra da UF faz a UF usar a tributação do produto', () => {
-    const current = editableOf(detail(op(15)));
-    const result = save(op(15), { ...current, uf_rules: current.uf_rules.filter((r) => r.uf !== 'GO') });
+  it('retirar a regra por UF volta para o padrão do regime e vira uma linha no histórico', () => {
+    const current = editableOf(detail(op(17)));
+    const result = save(op(17), { ...current, taxation: current.taxation.filter((row) => row.uf !== 'TO') });
     expect(result.status).toBeUndefined();
-    const d = result.body as OperationFiscalDetail;
-    expect(d.uf_rules.find((r) => r.uf === 'GO')?.values).toBeNull();
-    expect(d.missing).toEqual([{ kind: 'uf_rule', uf: 'GO' }]);
-    const history = demoChangesOf('operation', op(15));
-    expect(history[0].changes).toEqual([{ field: 'uf_rule.GO', before: PT.historyValues.ruleOn, after: PT.historyValues.ruleOff }]);
+    expect((result.body as OperationFiscalDetail).missing).toEqual([]);
+    expect(taxOf(preview(op(17), TO_ISSUER, SOJA, 'TO'), 'icms_rate')?.value).toBe(12);
+    expect(demoChangesOf('operation', op(17))[0].changes).toEqual([
+      { field: 'uf_rule.TO', before: PT.historyValues.ruleOn, after: PT.historyValues.ruleOff },
+    ]);
   });
 
-  it('impacto: notas em digitação, exceções ativas ou agendadas e mensagens ligadas', () => {
+  it('impacto: notas em digitação e mensagens ligadas', () => {
     const impact = call('get', `${BASE}/${op(17)}/impact`).body as OperationImpact;
-    // 3 exceções: a ativa da soja, a agendada do NPK e a agendada do grupo Insumos agrícolas (07/12/2026).
-    expect(impact).toEqual({ drafts: 2, exceptions: 3, messages: 2, draft_link: '/fiscal/nfe-emitidas' });
+    expect(impact).toEqual({ drafts: 2, messages: 2, draft_link: '/fiscal/nfe-emitidas' });
     const none = call('get', `${BASE}/${op(20)}/impact`).body as OperationImpact;
     expect(none.drafts).toBe(0);
     expect(none.draft_link).toBeNull();
@@ -255,10 +276,10 @@ describe('detalhe e gravação (T-06)', () => {
 });
 
 describe('comparar e restaurar o padrão', () => {
-  it('compara com o modelo e restaura a alíquota, guardando o histórico', () => {
+  it('compara com o modelo e restaurar tira a regra por UF, guardando o histórico', () => {
     const rows = call('get', `${BASE}/${op(17)}/compare`).body as OperationCompareRow[];
-    expect(rows.filter((r) => r.differs)).toEqual([{ field: 'icms_rate', uf: 'TO', current: '7%', template: '12%', differs: true }]);
-    expect(rows.some((r) => r.field === 'cfop_export')).toBe(true);
+    expect(rows.filter((r) => r.differs)).toEqual([{ field: 'icms_rate', uf: 'TO', current: '7%', template: null, differs: true }]);
+    expect(rows.some((r) => r.field === 'cfop_outside_non_contributor')).toBe(true);
 
     const refused = call('post', `${BASE}/${op(17)}/restore`, { reason: null, effective_from: todayYmd() });
     expect(refused.status).toBe(422);
@@ -267,15 +288,15 @@ describe('comparar e restaurar o padrão', () => {
     const before = demoChangesOf('operation', op(17)).length;
     const result = call('post', `${BASE}/${op(17)}/restore`, { reason: REASON, effective_from: todayYmd() });
     expect(result.status).toBeUndefined();
-    const to = (result.body as OperationFiscalDetail).uf_rules.find((r) => r.uf === 'TO');
-    expect(to?.values?.icms_rate).toBe(12);
-    expect(to?.origins.icms_rate).toBe('package');
-    expect(to?.changed_by).toEqual({});
+    expect((result.body as OperationFiscalDetail).taxation.some((row) => row.uf !== null)).toBe(false);
+    // Os CFOPs especiais não são do modelo: ficam.
     expect((result.body as OperationFiscalDetail).cfop.export_enabled).toBe(true);
     expect((result.body as OperationFiscalDetail).name).toBe('Venda de soja — Tocantins');
     const history = demoChangesOf('operation', op(17));
     expect(history).toHaveLength(before + 1);
-    expect(history[0].changes).toEqual([{ field: 'tax.TO.icms_rate', before: '7%', after: '12%' }]);
+    expect(history[0].changes).toEqual([
+      { field: 'uf_rule.TO', before: PT.historyValues.ruleOn, after: PT.historyValues.ruleOff },
+    ]);
     expect((call('get', `${BASE}/${op(17)}/compare`).body as OperationCompareRow[]).some((r) => r.differs)).toBe(false);
   });
 
@@ -363,9 +384,30 @@ describe('criação a partir do modelo', () => {
     expect(created.status).toBe(201);
     const uuid = (created.body as { uuid: string }).uuid;
     const d = detail(uuid);
-    expect(d.cfop.inside).toBe('5101');
+    expect(d.cfops.inside).toBe('5101');
     expect(d.usage_90d).toBe(0);
-    expect(d.uf_rules.every((r) => r.values !== null)).toBe(true);
+    expect(defaultOf(d, 'normal')).toBeDefined();
+    expect(defaultOf(d, 'simples')).toBeDefined();
+  });
+
+  it('"Nova Operação" cria pela ficha inteira, com o motivo; sem ele ou com campo faltando, nada é criado', () => {
+    const count = demoOperations().length;
+    const operation: OperationFiscalEditable = {
+      ...operationPayload({ ...blankOperationDraft(), direction: 'saida', operation_type_uuid: detail(op(15)).operation_type?.uuid ?? null }),
+      name: 'Venda de sorgo',
+      cfops: { inside: '5101', inside_non_contributor: null, outside: '6101', outside_non_contributor: '6107' },
+      message_lines: [],
+    };
+    const invalid = create({ operation: { ...operation, name: '', direction: null }, reason: REASON });
+    expect(invalid.errors).toMatchObject({ name: [PT.errors.nameRequired] });
+    expect(create({ operation, reason: null }).message).toBe(KIT.changeLog.errors.reason);
+    expect(demoOperations()).toHaveLength(count);
+    const created = create({ operation, reason: REASON });
+    expect(created.status).toBe(201);
+    const d = created.body as OperationFiscalDetail;
+    expect(d.template).toBeNull();
+    expect(d.cfops.outside_non_contributor).toBe('6107');
+    expect(demoChangesOf('operation', d.uuid)[0]).toMatchObject({ reason: REASON, changes: [{ field: 'name', before: null, after: 'Venda de sorgo' }] });
   });
 });
 
@@ -379,22 +421,20 @@ describe('prévia de um item', () => {
     expect(p.product_not_accepted).toBe(true);
   });
 
-  it('UF com regra: os valores vêm da Operação, com a UF', () => {
+  it('com padrão do regime na Operação, os valores vêm dela', () => {
     const p = preview(op(15), TO_ISSUER, MILHO, 'TO');
     expect(p.cfop).toBe('5101');
     expect(taxOf(p, 'icms_cst')).toMatchObject({ origin: 'operation', uf: 'TO', value: '00' });
     expect(p.product_not_accepted).toBe(false);
   });
 
-  it('a exceção de soja em TO vence a regra da Operação no campo que ela define (decisão de 07/12/2026); o CFOP segue o destino', () => {
+  it('a regra por UF vence o padrão do regime campo a campo; o CFOP segue o destino (sem exceção fiscal, 29/12/2026)', () => {
     const p = preview(op(17), TO_ISSUER, SOJA, 'GO');
     expect(p.scope).toBe('fora');
     expect(p.cfop).toBe('6101');
-    // CST do ICMS: da exceção "Diferimento do ICMS — soja em grão (TO)", com o nome dela para a etiqueta.
-    expect(taxOf(p, 'icms_cst')).toMatchObject({ origin: 'exception', value: '51' });
-    expect(taxOf(p, 'icms_cst')?.exception?.name).toContain('soja em grão');
-    // Os campos que a exceção não define seguem a regra da Operação para a UF.
     expect(taxOf(p, 'icms_rate')).toMatchObject({ origin: 'operation', uf: 'TO', value: 7 });
+    // O que a regra por UF não preenche vem do padrão do regime.
+    expect(taxOf(p, 'icms_cst')).toMatchObject({ origin: 'operation', value: '00' });
     expect(p.messages.length).toBeGreaterThan(0);
     expect(p.message_length).toBeGreaterThan(0);
     expect(preview(op(17), TO_ISSUER, SOJA, 'EX').cfop).toBe('7101');

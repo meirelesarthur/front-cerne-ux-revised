@@ -9,32 +9,29 @@ import { useQueries } from '@tanstack/react-query';
 
 import { queryKey } from '@/constants/query-key';
 
-import { listRequestAuthorizations } from '@/services/v2/RequestAuthorizations/request-authorization-service';
 import {
-  listInPurchase,
   listMyProcesses,
+  listPendingMyApproval,
   listRejectedRequestPurchases,
   listRequestPurchases,
   listRequestPurchasesInQuotation,
 } from '@/services/v2/RequestPurchases/request-purchase-service';
-import { listRequestReceipts } from '@/services/v2/RequestReceipts/request-receipt-service';
 
 import type { PurchaseOrderView, PurchaseOrderViewKey } from './purchaseOrderViews';
 
 type CountSource = {
   key: string;
   // Assinaturas dos serviços variam só nos filtros opcionais; aqui vão page/per_page.
-  fetch: (params: { page: number; per_page: number; status?: number; scope?: 'all' }) => Promise<unknown>;
+  fetch: (params: { page: number; per_page: number; status?: number; scope?: 'tenant' | 'mine' }) => Promise<unknown>;
 };
 
 const COUNT_SOURCES: Record<PurchaseOrderViewKey, CountSource> = {
   todas: { key: queryKey.requestPurchases.requestPurchasesList, fetch: listRequestPurchases as CountSource['fetch'] },
   minhas: { key: queryKey.requestPurchases.requestPurchasesList, fetch: listRequestPurchases as CountSource['fetch'] },
   responsabilidade: { key: queryKey.requestPurchases.myProcessesList, fetch: listMyProcesses as CountSource['fetch'] },
-  aprovar: { key: queryKey.requestAuthorizations.requestAuthorization, fetch: listRequestAuthorizations as CountSource['fetch'] },
+  // 29/12/2026 (front oficial): a mesma fila da lista, uma por proposta.
+  aprovar: { key: queryKey.requestPurchases.pendingMyApprovalList, fetch: listPendingMyApproval as CountSource['fetch'] },
   cotacao: { key: queryKey.requestPurchases.inQuotationList, fetch: listRequestPurchasesInQuotation as CountSource['fetch'] },
-  compra: { key: queryKey.requestPurchases.inPurchaseList, fetch: listInPurchase as CountSource['fetch'] },
-  recebimento: { key: queryKey.requestReceipts.requestReceiptsList, fetch: listRequestReceipts as CountSource['fetch'] },
   rejeitadas: { key: queryKey.requestPurchases.rejectedList, fetch: listRejectedRequestPurchases as CountSource['fetch'] },
   canceladas: { key: queryKey.requestPurchases.rejectedList, fetch: listRejectedRequestPurchases as CountSource['fetch'] },
 };
@@ -53,7 +50,8 @@ export function usePurchaseOrderViewCounts(
       queryKey: [COUNT_SOURCES[view.key].key, 'view-count', view.fixedFilter ?? null],
       queryFn: () =>
         COUNT_SOURCES[view.key].fetch({ page: 1, per_page: 1, ...(view.fixedFilter ?? {}) }),
-      staleTime: 60 * 1000,
+      // "Para eu aprovar" muda na tela do pedido (aprovar, recusar, ciência): ao voltar, conta de novo.
+      staleTime: view.key === 'aprovar' ? 0 : 60 * 1000,
       retry: false,
     })),
   });

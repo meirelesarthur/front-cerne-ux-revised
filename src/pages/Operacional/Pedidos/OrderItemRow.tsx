@@ -132,6 +132,11 @@ export function createEmptyOrderItem(): OrderItemForm {
     discount: 0,
     discount_percent: 0,
     total_amount: 0,
+    // Operação `null` = a do cabeçalho; tributos e foto fiscal só depois de gravar.
+    operation: null,
+    product_is_service: null,
+    taxes: null,
+    tax_sheet: null,
   };
 }
 

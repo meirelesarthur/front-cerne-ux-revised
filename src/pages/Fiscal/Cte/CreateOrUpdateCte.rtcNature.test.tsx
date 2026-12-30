@@ -143,6 +143,7 @@ describe('CreateOrUpdateCte — Operação de frete e IBS/CBS', () => {
         ...natureA,
         v_ibs: 1,
         v_cbs: 2,
+        ibs_cbs_origin: 'company_off',
         remetente: { uuid: 'r', nome: 'Rem' },
         destinatario: { uuid: 'd', nome: 'Dest' },
         chaves_nfe: [],
@@ -187,5 +188,21 @@ describe('CreateOrUpdateCte — Operação de frete e IBS/CBS', () => {
     expect(screen.queryAllByText('01')).toHaveLength(0);
     expect(screen.getAllByText('000 - Tributação integral').length).toBeGreaterThan(0);
     expect(input(container, 'percReducaoAliqCbs').value).toMatch(/30/);
+    // 29/12/2026: aviso da origem, com o link para os parâmetros da empresa.
+    const notice = languages.BR.ctes.cte.ibsCbsNotice;
+    expect(screen.getByText(notice.companyOff)).toBeTruthy();
+    expect(screen.getByText(notice.openParameters).closest('a')?.getAttribute('href')).toBe('/cadastros-base/ibs-cbs-padrao');
+  });
+
+  it('CT-e novo: sem aviso de origem e com uma linha de medida e uma de componente', () => {
+    render(
+      <Wrapper path="/fiscal/ctes/create">
+        <CreateOrUpdateCte />
+      </Wrapper>
+    );
+    const form = languages.BR.ctes.cte.form;
+    expect(screen.queryByTestId('cte-ibs-cbs-notice')).toBeNull();
+    expect(screen.queryByText(form.medidas.emptyText)).toBeNull();
+    expect(screen.queryByText(form.componentes.emptyText)).toBeNull();
   });
 });

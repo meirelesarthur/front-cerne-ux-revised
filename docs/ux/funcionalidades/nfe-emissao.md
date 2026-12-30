@@ -1,6 +1,6 @@
 # NF-e: emissão, eventos e inutilização de numeração
 
-Atualizado em 22/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-06 e `SidePanel` do
+Atualizado em 29/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-06 e `SidePanel` do
 kit e regras puras (portáveis)
 
 Relacionados: [kit-fiscal.md](kit-fiscal.md) (C-06, `SidePanel`, C-01, C-05, C-09, C-10, C-11, C-16, C-18),
@@ -17,8 +17,43 @@ Relacionados: [kit-fiscal.md](kit-fiscal.md) (C-06, `SidePanel`, C-01, C-05, C-0
 ## Regras vigentes
 
 **Protótipo, onda F6 (03/12/2026; ESP-15 e ESP-17).** Sem a flag, a lista, a nota e a visualização de produção ficam
-como estão. Com a flag, a nota aberta por outra tela (Pedidos, Vendas, Venda de animais, baixa de estoque, pesagem) e
-a nota que não é do protótipo continuam na nota de produção (ESP-15, "Não entra"; PF6-8).
+como estão. ~~Com a flag, a nota aberta por outra tela (Pedidos, Vendas, Venda de animais, baixa de estoque, pesagem) e
+a nota que não é do protótipo continuam na nota de produção (ESP-15, "Não entra"; PF6-8).~~ Substituída em 29/12/2026
+(front oficial): Vendas, Venda de animais, baixa de estoque e pesagem abrem a nota desta tela, já preenchida; só a nota
+que não é do protótipo segue na de produção.
+
+**Alinhamento ao front oficial (29/12/2026)**
+
+- **Nomes:** "Operação" no lugar de "Natureza de Operação"; "Transporte" vira "Pagamento e frete"; "Mensagens da nota"
+  vira "Informações complementares"; na inutilização, "Continuar" vira "Conferir".
+- **Total a receber:** em 2026, IBS e CBS só informam e o total a receber é o da nota; com data de saída a partir de 01/03/2027, os
+  dois somam ao que o cliente paga. As parcelas fecham o total a receber. Quando não fecham, "Redistribuir parcelas"
+  divide de novo, sem mudar os vencimentos.
+- **Resumo da conferência:** produtos, ICMS, PIS, COFINS, IPI (quando há), IBS, CBS, total da nota e total a receber.
+- **Vínculos exigidos pela Operação:** quando ela pede nota de origem, pedido ou veículo, o campo é obrigatório e a
+  nota não é emitida sem ele.
+- **Nota de débito ou de crédito** (finalidades 5 e 6): pede o tipo, na lista da finalidade.
+- **Forma de pagamento** é obrigatória para emitir. Nota gravada antes de o campo existir não vira pendência.
+- **Pesos e guia:** peso bruto e líquido, e a guia de trânsito (tipo, UF, série e número; GTA nos animais). Guia com
+  tipo pede a UF e o número. "Transporte e guia" aparece na venda de animais e na pesagem, ou quando a nota já tem dado.
+- **Nota que vem de outra tela:** traz cliente, itens e valores da origem; a Operação do Pedido só sugere, a pessoa
+  pode trocar. Se a origem já gerou financeiro, o da nota fica travado e a autorização não cria outro título.
+- **Ajuste do item:** além da alíquota, redução de base, diferimento, desoneração e FCP, com a permissão e o motivo de
+  sempre. Origens novas: "Condição do emissor" e "Reforma 2027".
+- **A exceção fiscal não entra na nota.** A tributação vem da Operação para a UF do emissor, do produto ou do grupo.
+
+**NF-e complementar (29/12/2026, front oficial; responde à Q-14)**
+
+- Aviso do prazo do reajuste de preço (não impede). Destinatário no Espírito Santo que pode ser cooperativa: só grava
+  com "Li e confirmo" marcado. Os dois textos vieram do front oficial; a base legal não foi conferida (especialista
+  fiscal).
+- Começa em "Emitir complementar", numa NF-e autorizada. Três motivos: preço, quantidade ou imposto; cada um com os seus campos
+  por item, sempre pela **diferença**. Diferença negativa é recusada (redução é devolução).
+- Nota cancelada, devolução e a própria complementar não são complementadas; a tela diz o motivo.
+- É uma NF-e de finalidade 2 que referencia a chave da origem. Usa a conferência, a transmissão e os eventos da NF-e.
+- A complementar só de imposto não gera financeiro; as outras seguem a Operação da nota de origem.
+- Em digitação ou rejeitada, abre na tela dela; autorizada ou cancelada, na tela da NF-e, sem "Duplicar", "Devolver"
+  nem "Emitir complementar".
 
 **Ficha da nota em abas (decisão do dono, 07/12/2026)**
 
@@ -53,13 +88,17 @@ a nota que não é do protótipo continuam na nota de produção (ESP-15, "Não 
   do dono, 04/12/2026 (presunção 6)). A exceção fiscal de Regras Fiscais não entra na nota até o especialista fiscal
   dizer onde ela entra. Origens: "Da Operação · TO", "Do produto", "Alterado por você".~~ Substituída em 07/12/2026
   pela regra abaixo.
-- Tributação do item, campo a campo, do mais específico ao mais geral (decisão do dono, 07/12/2026): a exceção fiscal
+- Tributação do item, campo a campo (vigente desde 29/12/2026, front oficial): a regra da Operação para a UF do
+  emissor vence o produto, que vence o grupo do produto. Cada item mostra uma linha (CFOP e tributos) com a origem
+  (C-01) e "Ver detalhes fiscais" com cada campo. O CFOP vem só da Operação.
+- ~~Tributação do item, campo a campo, do mais específico ao mais geral (decisão do dono, 07/12/2026): a exceção fiscal
   em vigor que cobre o item (produto, grupo ou tipo de produto, Operação e UF do emissor) vence a regra da Operação
   para a UF do emissor, que vence o produto, que vence o grupo do produto. Cada item mostra uma linha (CFOP e
   tributos) com a origem (C-01: "Da exceção", com o nome dela na dica, "Da Operação · TO", "Do produto", "Do grupo",
   "Alterado por você") e "Ver detalhes fiscais" com cada campo, a classificação do produto e o ICMS desonerado do
   emissor (regras 4 e 5; aceite 2; H-02). Duas exceções podem valer no mesmo item quando mexem em campos diferentes
-  ([regras-fiscais.md](regras-fiscais.md)). O CFOP continua vindo só da Operação.
+  ([regras-fiscais.md](regras-fiscais.md)). O CFOP continua vindo só da Operação.~~ Substituída em 29/12/2026 (front
+  oficial).
 - Trocar a Operação reaplica a regra e diz quais itens mudam; valor alterado à mão só é trocado se a pessoa escolher
   "Usar os da nova Operação" (regra 4).
 - Alterar um valor fiscal do item (CFOP ou tributação) exige a permissão própria "Alterar tributação na nota"
@@ -70,7 +109,8 @@ a nota que não é do protótipo continuam na nota de produção (ESP-15, "Não 
   da nota, com o limite de 500 caracteres por item; mais o texto livre "Informações complementares" (regra 7; ESP-09
   aceites 1 e 3; ESP-04 aceite 1).
 - "Gerar financeiro" segue a Operação (o tipo de operação diz se gera); mudar exige a mesma permissão
-  (`nfe_tax_edit`) e motivo, com a etiqueta "Alterado". Quando gera: parcelas que fecham o total (padrão em PF6-6) e o
+  (`nfe_tax_edit`) e motivo, com a etiqueta "Alterado". Quando gera: parcelas que fecham ~~o total da nota~~ o total a
+  receber (Substituída em 29/12/2026 (front oficial); padrão em PF6-6) e o
   rateio da receita (C-18). ~~O rateio nasce sem categoria, no centro padrão da fazenda do emissor, e a pessoa escolhe
   a categoria; sem ela, a nota não é emitida (presunção 12, 04/12/2026).~~ Substituída em 07/12/2026 (decisão do
   dono): o rateio nasce com a categoria financeira da Operação (ex.: "Venda de soja" → "Venda de grãos"), com a origem
@@ -142,8 +182,9 @@ a nota que não é do protótipo continuam na nota de produção (ESP-15, "Não 
 **Termos (ESP-07, aceite 1)**
 
 - Com a flag, "Natureza da operação" aparece só no campo legal do DANFE (e no `natOp` do XML), na ajuda do campo da
-  Operação ("É a antiga natureza de operação.") e no glossário. Ainda aparece como rótulo do campo na nota de produção
-  aberta pelos repasses e na visualização de produção, e no CT-e, fora da fila (PF6-11).
+  Operação ("É a antiga natureza de operação.") e no glossário. ~~Ainda aparece como rótulo do campo na nota de produção
+  aberta pelos repasses e na visualização de produção, e no CT-e, fora da fila (PF6-11).~~ Substituída em 29/12/2026
+  (front oficial): a nota e a visualização de produção também dizem "Operação"; o CT-e é de outra frente.
 
 ### Premissas revisáveis (decisões abertas assumidas na F6)
 
@@ -158,8 +199,11 @@ Decisão do **dono** (em destaque) e do **especialista fiscal** separadas; as de
 | PF6-14 | Revisável | Na ficha em abas, a Operação, a safra e o emissor ficam na aba Itens; cliente, destino, data de saída e frete ficam em "Destinatário e transporte"; os dados da autorização (chave e protocolo) abrem a aba Itens | `NfePage.tsx` |
 | PF6-15 | Revisável | O contador de erros da aba conta só as pendências que impedem a emissão e aparece depois da primeira conferência; pendência do emissor e da Operação conta na aba Itens | `NfePage.tsx` (`issueTab`) |
 | PF6-16 | Revisável | O simulador não confere a permissão `nfe_tax_edit` (não sabe quem está logado): a tela é quem esconde "Alterar"; a recusa do servidor fica com a API | `nfeDemo.ts` |
-| PF6-8 | **Dono** | As notas abertas pelos repasses (Pedidos, Vendas, Venda de animais, baixa de estoque, pesagem) e as que não são do protótipo seguem na nota de produção; duplicar começa sem valores alterados e sem financeiro ajustado | `NfePage.tsx` (`HANDOFF_KEYS`), `nfeDemo.ts` (`/duplicate`) |
-| PF6-11 | **Dono** | O rótulo "Natureza de Operação" da nota de produção (repasses), da visualização de produção e do CT-e não muda nesta onda: trocar exige renomear também o campo de direção que hoje se chama "Operação" | `languageNfes.ts`, `languageCtes.ts` (3 idiomas) |
+| PF6-8 | Decidida em parte pelo front oficial | ~~As notas abertas pelos repasses (Pedidos, Vendas, Venda de animais, baixa de estoque, pesagem) seguem na nota de produção~~ (Substituída em 29/12/2026 (front oficial)); as que não são do protótipo seguem na nota de produção; duplicar começa sem valores alterados e sem financeiro ajustado | `NfePage.tsx` (`HANDOFF_KEYS`), `nfeDemo.ts` (`/duplicate`) |
+| PF6-17 | Revisável | O ano da regra do total a receber sai da data de saída da nota; sem ela, vale a regra de 2026 | `utils/nfePayable.ts`, `nfeDemo.ts` |
+| PF6-18 | Revisável | No simulador, os vínculos exigidos por Operação vêm de um mapa próprio, porque o cadastro da Operação do protótipo não tem esses campos; as finalidades 5 e 6 entraram no catálogo fictício | `nfeDemo.ts` (`operationRequires`), `fiscalCatalogsDemo.ts` |
+| PF6-19 | Revisável | O desconto da Venda entra embutido no valor unitário do item da nota | `nfeDemo.ts`, `sourcePrefill.ts` |
+| PF6-11 | Decidida pelo front oficial | ~~O rótulo "Natureza de Operação" da nota de produção (repasses), da visualização de produção e do CT-e não muda nesta onda: trocar exige renomear também o campo de direção que hoje se chama "Operação"~~. Substituída em 29/12/2026 (front oficial): o rótulo é "Operação" na NF-e; o CT-e é de outra frente | `languageNfes.ts`, `languageCtes.ts` (3 idiomas) |
 | PF6-3 | **Especialista fiscal** | ICMS desonerado: a nota mostra se o emissor calcula ("Calculado pelo emissor" ou "Não calculado"); o valor e o campo no XML ficam com a API, então "sai com os mesmos valores de hoje" (ESP-12 aceite 6) só se prova na API | `NfeItemFiscalDialog.tsx`, `nfeFiles.ts` |
 | PF6-4 | **Especialista fiscal** | Na inutilização, número de nota rejeitada conta como usado ("à espera de correção"); inutilizar acima do último número faz a série pular a faixa | `voidNumberingRange.ts`, `issuersDemo.ts` (`demoSkipNfeNumbers`) |
 | PF6-6 | Revisável | Parcela padrão: uma só, com vencimento 30 dias depois da data da nota; mais parcelas pelo "Incluir parcela" | `nfeFinancialEffect.ts` (`defaultInstallments`), `nfeDemo.ts` |
@@ -189,6 +233,23 @@ Decisão do **dono** (em destaque) e do **especialista fiscal** separadas; as de
   quebra a linha livremente, sem truncar; nunca impedem emitir.
 
 ## O que mudou
+
+**Alinhamento ao front oficial (29/12/2026; não portar as telas e o simulador):**
+
+- Tela nova "NF-e complementar": `src/pages/Fiscal/Complementar/ComplementaryFromNfePage.tsx`,
+  `complementaryService.ts` e a regra pura `complementaryRules.ts` (com teste), com `FormContainer`, `RecordHeader`,
+  `RecordTabList`, `BlockNotice` e `ActionFooter`. Rota `/fiscal/nfe-emitidas/:nfeId/complementar` (`?nota=<uuid>` abre
+  a gravada), só com a flag.
+- `NfePage.tsx`, `NfeEmitDialog.tsx`, `NfeFinancialSection.tsx`, `NfeItemCard.tsx`, `NfeItemFiscalDialog.tsx` e
+  `nfeFiles.ts`: seções, resumo, total a receber, ajuste do item, vínculos, guia e pesos.
+- Regras puras (portáveis, com testes): `src/utils/nfePayable.ts` (nova), `nfePreValidation.ts` (vínculos, tipo da nota,
+  pagamento e guia), `nfeFinancialEffect.ts` (origem travada, redistribuir) e `fiscalValueOverride.ts`;
+  `prototype/noteTypes.ts` e `prototype/sourcePrefill.ts` (novas).
+- Telas de origem: `PesagemRodoviaria/index.tsx`, `BaixaEstoque/index.tsx` e `BaixaEstoqueDetalhe.tsx` passam o código
+  da origem; Vendas já passava.
+- Simulador: `nfeDemo.ts` (complementar e rotas de origem), `salesDemo.ts` (venda para a nota e o vínculo de volta) e
+  `fiscalCatalogsDemo.ts`.
+- Textos nos 3 idiomas e nos tipos (`languageNfeEmission`, `languageNfes`, `languageFiscalKit`).
 
 **Melhorias da análise do protótipo (decisões do dono, 07/12/2026; não portar):**
 
@@ -322,9 +383,9 @@ lista mostra só as notas dos emissores do contratante de demonstração de quem
 2. Nova nota: "O que você vai fazer?" buscando "vender soja"; cliente Cooperativa Agroindustrial Vale Verde (GO): o
    destino vira "outro estado" e o CFOP 6101 aparece com a descrição; o emissor, a inscrição e a série já vêm prontos.
 3. Incluir soja e um produto que a Operação não aceita (aparece desabilitado); o item mostra a linha fiscal com a
-   origem ("Da exceção", "Da Operação · TO", "Do produto" ou "Do grupo"). Na soja vendida dentro do Tocantins, o CST
+   origem ("Da Operação · TO", "Do produto" ou "Do grupo"). ~~Na soja vendida dentro do Tocantins, o CST
    do ICMS é 51 com "Da exceção" (dica: "Diferimento do ICMS — soja em grão (TO)") e a alíquota segue "Da Operação ·
-   TO". Na aba Financeiro, o rateio da receita nasce com a categoria da Operação ("Da Operação"); tirando a categoria,
+   TO".~~ Substituída em 29/12/2026 (front oficial): o CST também vem "Da Operação · TO". Na aba Financeiro, o rateio da receita nasce com a categoria da Operação ("Da Operação"); tirando a categoria,
    a conferência mostra um aviso e deixa emitir. "Ver detalhes fiscais" › Alterar (com `responsavel.fiscal`): pede o motivo e marca "Alterado por você";
    "Restaurar" volta. Com `faturista`, sem "Alterar" e com a ajuda.
 4. Salvar rascunho (a nota passa a ter endereço próprio) e Conferir e emitir: o resumo mostra totais, impostos e o
@@ -353,8 +414,21 @@ lista mostra só as notas dos emissores do contratante de demonstração de quem
 14. (07/12) Lista sem nenhuma nota (contratante sem notas) e sem filtro: "Nenhuma nota ainda" com "Emitir a
     primeira"; com `contador@cerne-demo.test`, a ação desabilitada com o motivo.
 
-Testes de 07/12/2026 (ajustados, ainda não rodados nesta edição): `nfeDemo.test.ts` (exceção vence a Operação campo a
-campo, fora do escopo não vale, valor alterado vence a exceção, rateio sem categoria é aviso e não impede, categoria
+15. (29/12) Nota em digitação com data de saída a partir de 01/03/2027: o total a receber passa a somar IBS e CBS e as parcelas deixam
+    de fechar; "Redistribuir parcelas" resolve. "Conferir e emitir" mostra IBS, CBS e o total a receber.
+16. (29/12) Nota sem forma de pagamento: a conferência impede e leva ao campo. Guia com tipo e sem UF ou número: idem.
+17. (29/12) Vendas, Venda de animais, baixa de estoque e pesagem › emitir nota: a nota abre preenchida, com a origem à
+    vista; quando a origem já gerou financeiro, a seção Financeiro fica travada.
+18. (29/12) Na 1247: "Emitir complementar" › preço, com uma diferença: gravar, conferir e transmitir; a complementar
+    aparece na lista e na tela de origem. Na 1245 (cancelada), sem o botão.
+
+Testes de 29/12/2026: os da NF-e, da complementar e da devolução passam (`src/pages/Fiscal/NfeEmitidas`,
+`src/pages/Fiscal/Complementar`, `nfeDemo.test.ts`, `nfeDemo.taxes.test.ts`, `returnsDemo.test.ts` e as regras puras em
+`src/utils`). Os da nota antiga estouram o tempo de 5 s com a máquina carregada e passam com `--testTimeout=40000`.
+Nenhum passo novo foi conferido no navegador.
+
+Testes de 07/12/2026 (ajustados, ainda não rodados nesta edição): `nfeDemo.test.ts` (~~exceção vence a Operação campo a
+campo, fora do escopo não vale, valor alterado vence a exceção~~ — desde 29/12/2026 a exceção não entra na nota —, rateio sem categoria é aviso e não impede, categoria
 sugerida pela Operação) e `nfePreValidation.test.ts` (aviso `apportionment_category`).
 
 Testes: `npx vitest run src/mocks/dev-api/handlers/nfeDemo.test.ts src/utils/nfePreValidation.test.ts
@@ -393,11 +467,14 @@ Ajustes fiscais de 18 a 21/12/2026 (não conferidos no navegador; a validação 
   [devolucao-a-partir-do-documento.md](devolucao-a-partir-do-documento.md)).
 - [ ] **Front (F10):** permissão por tarefa no lugar de `issue_edit` (inutilização); cancelar e carta de correção já
   pedem `nfe_edit` (presunção 14, 04/12/2026) e alterar tributação na nota já pede `nfe_tax_edit` (07/12/2026).
-- [ ] **Front (navegador):** conferir a ficha em abas, a origem "Da exceção" e "Do grupo", o aviso do rateio sem
+- [x] **Front (29/12/2026):** alinhamento ao front oficial (total a receber, vínculos, guia, origens, complementar).
+- [ ] **Front (navegador):** conferir os passos 15 a 18.
+- [ ] **Front:** ler os vínculos exigidos do cadastro da Operação quando ele tiver os campos (PF6-18).
+- [ ] **Front (navegador):** conferir a ficha em abas, a origem ~~"Da exceção" e~~ "Do grupo", o aviso do rateio sem
   categoria, o vazio guiado da lista e o Faturista cancelando (passos 3, 13 e 14).
 - [ ] **Front:** data de saída nas notas de exemplo (hoje aparece "—" em "Destinatário e transporte").
 - [ ] **Backend:** recusar a alteração de tributação na nota para quem não tem `nfe_tax_edit` (o simulador não
-  confere; PF6-16) e resolver a exceção fiscal e o grupo na ordem da tributação.
+  confere; PF6-16) e resolver ~~a exceção fiscal e~~ o grupo na ordem da tributação.
 - [ ] **Backend:** emissão com a ordem da tributação e a origem de cada valor, pré-validação igual à da transmissão,
   rejeição explicada, eventos e inutilização (rota nova), DANFE, XML e comprovantes, título a receber com o rateio na
   autorização, histórico da nota; cálculo do ICMS desonerado (PF6-3).
@@ -416,7 +493,7 @@ Ajustes fiscais de 18 a 21/12/2026 (não conferidos no navegador; a validação 
 **Pendência de decisão (dono, 22/12/2026):** selo "Inativa" na Operação gravada fora da lista (decisão de UX deste
 front; o oficial mantém a opção sem selo).
 
-**Pendências de decisão:** PF6-8 (dono); PF6-3 e PF6-4 (especialista fiscal); as demais (PF6-6, PF6-7, PF6-9, PF6-10,
+**Pendências de decisão:** ~~PF6-8 (dono);~~ PF6-3 e PF6-4 (especialista fiscal); as demais (PF6-6, PF6-7, PF6-9, PF6-10,
 PF6-12 a PF6-16) são revisáveis. PF6-1 decidida em 04/12/2026 (presunção 14); PF6-2 e PF6-5 e a entrada da exceção
 fiscal na nota, decididas em 07/12/2026. Da análise do protótipo de 07/12/2026, ficam sem implementar, à espera de
 decisão:
@@ -425,11 +502,13 @@ decisão:
 - ICMS por destino: regra por UF com dentro × fora do estado, percentual de diferimento e redução de base — especialista fiscal.
 - Produtor pessoa física × jurídica no emissor (muda PIS/COFINS, Funrural e reforma) — especialista fiscal.
 - Transporte da carga: transportador, placa, peso bruto e líquido, vínculo com o romaneio — dono e especialista fiscal.
-- Nota complementar (Q-14): venda a fixar e complemento de preço ou peso — especialista fiscal (leiaute).
-- GTA no grupo agropecuário da NF-e (Q-34 ampliada) — especialista fiscal.
+- ~~Nota complementar (Q-14): venda a fixar e complemento de preço ou peso — especialista fiscal (leiaute).~~ Substituída
+  em 29/12/2026 (front oficial): a tela existe; o leiaute do XML segue com a API.
+- ~~GTA no grupo agropecuário da NF-e (Q-34 ampliada) — especialista fiscal.~~ Substituída em 29/12/2026 (front oficial).
 - Destinatário contribuinte × não contribuinte (Q-03; quatro cenários, DIFAL) — especialista fiscal.
 - Consumo da própria produção sem NF-e e barter (item 7 da análise; D-17, Q-13) — dono.
-- "Natureza de Operação" nos repasses (item 17 da análise; PF6-11): renomear junto com o porte, numa UT só de vocabulário — dono.
+- ~~"Natureza de Operação" nos repasses (item 17 da análise; PF6-11): renomear junto com o porte, numa UT só de vocabulário — dono.~~
+  Substituída em 29/12/2026 (front oficial): renomeado para "Operação".
 
 ## Registro de edições
 
@@ -447,3 +526,5 @@ decisão:
 | 22/12/2026 | (a commitar) | Refino (tela 16): lista de Operações da NF-e sem as de serviço e frete (recorte `nfe_out` do oficial), conferência no navegador |
 | 22/12/2026 | (varredura de interface, a commitar) | Bloco IBS/CBS do item (`prototype/NfeItemIbsCbsSection.tsx`): nível, fonte, dono da regra e ano da alíquota saem da tabela e vão para a dica do título; sai o selo "Ainda não obrigatório para você" (a seção recolhida já diz). Pendências do cálculo com frases curtas (`taxWarnings`, 3 idiomas). Parcelas do formulário antigo: "A soma das parcelas pode diferir do total em centavos." (sem "comportamento do legado"; também em Contas a receber). |
 | 22/12/2026 | (revisão visual das capturas, a commitar) | Visualizar da ficha antiga (`NfeDetalhe.tsx`): o título passa a dizer o que é o registro ("Nota Fiscal Emitida <código>"). |
+| 29/12/2026 | (a commitar) | Alinhamento ao front oficial: tela "NF-e complementar"; total a receber com a regra de 2027 e "Redistribuir parcelas"; resumo com IPI, IBS e CBS; vínculos exigidos, tipo da nota de débito ou crédito, forma de pagamento, pesos e guia; nota a partir de Venda, Venda de animais, baixa e pesagem, com o financeiro travado quando a origem já gerou; ajuste do item ampliado; a exceção fiscal sai da nota; nomes ("Operação", "Pagamento e frete", "Informações complementares", "Conferir"); PF6-8 e PF6-11 substituídas; premissas PF6-17 a PF6-19 |
+| 30/12/2026 | (a commitar) | Regras de 2027 a partir de 01/03/2027, com CBS de 10,4%, como na API oficial (antes, 01/01/2027 e 8,8%); sai a origem "Da exceção". |

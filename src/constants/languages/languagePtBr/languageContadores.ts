@@ -109,6 +109,32 @@ export const languageContadores: ModuleContadores = {
             'Não foi possível consultar o CEP agora. Preencha o endereço manualmente, se necessário.',
         },
       },
+      documentLookup: {
+        personFound: {
+          title: 'Pessoa já cadastrada',
+          description: 'Os dados da pessoa cadastrada foram preenchidos; confira antes de salvar.',
+        },
+        cnpjInvalid: {
+          title: 'CNPJ inválido',
+          description: 'O CNPJ informado não é válido. Confira os dígitos ou preencha os dados manualmente.',
+        },
+        cnpjNotFound: {
+          title: 'CNPJ não encontrado',
+          description: 'A Receita não retornou dados para este CNPJ. Preencha os dados manualmente.',
+        },
+        unavailable: {
+          title: 'Consulta de CNPJ indisponível',
+          description: 'Não foi possível consultar a Receita agora. Preencha os dados manualmente.',
+        },
+        rateLimited: {
+          title: 'Muitas consultas seguidas',
+          description: 'Aguarde alguns instantes antes de consultar outro CNPJ.',
+        },
+        networkError: {
+          title: 'Falha ao consultar o documento',
+          description: 'Não foi possível buscar os dados agora. Preencha os dados manualmente.',
+        },
+      },
       validation: {
         razaoSocialRequired: 'A razão social é obrigatória',
         razaoSocialMaxLength: 'A razão social deve ter no máximo 80 caracteres',

@@ -32,6 +32,7 @@ import type {
   DevolutionDetail,
   DevolutionImportResult,
   DevolutionListItem,
+  DevolutionRequisitionOption,
   DevolutionsListEnvelope,
   UpdateDevolutionPayload,
 } from '@/@types/v2/Devolutions';
@@ -75,6 +76,15 @@ async function listDevolutions(
       },
     },
   };
+}
+
+// GET /devolutions/requisition-options?product_uuid= (29/12/2026, front oficial) — linhas de requisição do produto
+// com saldo a devolver, mais recentes primeiro, sem paginação nem busca. Um 404 sobe para quem consome.
+async function listDevolutionRequisitionOptions(productUuid: string): Promise<DevolutionRequisitionOption[]> {
+  const { data } = await api.V2.get<Response<DevolutionRequisitionOption[]>>('/devolutions/requisition-options', {
+    product_uuid: productUuid,
+  });
+  return data.data ?? [];
 }
 
 // GET /devolutions/{uuid} — `show()` expõe tudo (sem omissão equivalente a
@@ -169,6 +179,7 @@ export {
   getSignedDevolutionDocument,
   importDevolutionDocument,
   importDevolutions,
+  listDevolutionRequisitionOptions,
   listDevolutions,
   updateDevolution,
 };

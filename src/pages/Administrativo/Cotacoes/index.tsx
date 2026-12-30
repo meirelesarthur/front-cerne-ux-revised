@@ -50,8 +50,8 @@
 // Tipo, Status, Prioridade e a contagem total ficam pelo painel de colunas
 // (acréscimos do novo mantidos, D-01). Linha U (Emergencial) destacada por token.
 // Ações por `getQuotationQueueActions` (Visualizar, Relatório SLA, Receber,
-// Transferir, Cotar Pedido, Enviar Autorização, Criar Sub Solicitação e Voltar
-// Etapa; Editar/Excluir como acréscimo do novo). Voltar Etapa e Transferir usam
+// Transferir, Cotar Pedido, Criar Sub Solicitação e Voltar Etapa; "Enviar
+// Autorização" saiu em 29/12/2026, como no front oficial; Editar/Excluir como acréscimo do novo). Voltar Etapa e Transferir usam
 // os diálogos compartilhados; Criar Sub Solicitação usa o diálogo da cotação.
 // O modal de negadas é montado pela FE-11 (A-11). LACUNA: o indicador "Refazer"
 // (triângulo quando o status é 1/2 e a solicitação já passou pelo status 3)
@@ -73,7 +73,6 @@ import {
   FiEye,
   FiInbox,
   FiRepeat,
-  FiSend,
   FiTag,
   FiTrash2,
 } from 'react-icons/fi';
@@ -474,11 +473,6 @@ export default function CotacoesList() {
             quote: {
               label: actionLabels.quote,
               icon: FiTag,
-              onClick: () => navigate(quotationQueueRoutes.quotationTab(uuid)),
-            },
-            sendToAuthorization: {
-              label: actionLabels.sendToAuthorization,
-              icon: FiSend,
               onClick: () => navigate(quotationQueueRoutes.quotationTab(uuid)),
             },
             createSub: {

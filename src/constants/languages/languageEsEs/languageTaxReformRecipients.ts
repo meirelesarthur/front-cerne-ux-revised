@@ -13,7 +13,7 @@ export const languageTaxReformRecipients: ModuleTaxReformRecipients = {
     description: 'Descripción',
     is_taxpayer: '¿Contribuyente?',
     is_rural_producer: '¿Productor?',
-    is_simples_national: '¿Régimen simplificado?',
+    is_simples_national: '¿Simples Nacional?',
     is_cooperative: '¿Cooperativa?',
     declares_presumed_credit: '¿Decl. créd. presunto?',
   },

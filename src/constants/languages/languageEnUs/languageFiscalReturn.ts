@@ -76,10 +76,127 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
   returns: {
     ariaLabel: 'Returns of this invoice',
     empty: 'No returns of this invoice.',
-    columns: { number: 'NF-e', date: 'Date', operation: 'Operation', total: 'Total', status: 'Status' },
-    statuses: { processing: 'Sending', authorized: 'Authorized', rejected: 'Rejected', cancelled: 'Cancelled' },
+    columns: {
+      number: 'NF-e',
+      date: 'Date',
+      operation: 'Operation',
+      total: 'Total',
+      status: 'Status',
+      actions: 'Actions',
+    },
+    statuses: {
+      draft: 'Draft',
+      processing: 'Sending',
+      authorized: 'Authorized',
+      rejected: 'Rejected',
+      cancelled: 'Cancelled',
+    },
     numberPending: 'Sending',
+    open: 'Open',
+    openAria: 'Open the return {document}',
     cancel: 'Cancel return',
+    cancelAria: 'Cancel the return {document}',
+  },
+  draft: {
+    title: 'Return being drafted',
+    description:
+      'The invoice already reserves the balance.Check and issue it, or adjust the quantities.',
+    authorized: 'Return authorized: {document}.',
+    cancelled: 'Return cancelled: {document}. The balance went back to the source invoice.',
+  },
+  effects: {
+    title: 'Stock and payable',
+    hint: 'What authorizing this return did to stock and to the payable of the source invoice.',
+    preview: {
+      line: 'On authorization: {count} items leave stock and {amount} is deducted from payable {title}.',
+      none: 'No effect on stock or the payable.',
+      credit: 'On authorization: return credit of {amount}.',
+      compensation: 'On authorization: offset of {amount} on the open payable.',
+    },
+    empty: 'No effect on stock or the payable.',
+    columns: { effect: 'Effect', quantity: 'Quantity', amount: 'Amount', status: 'Status' },
+    kinds: {
+      stock_out: 'Stock write-off',
+      stock_in: 'Stock entry',
+      payable_compensation: 'Offset by return',
+      supplier_credit: 'Return credit',
+      income_reduction: 'Receivable deduction',
+      credit_pending: 'Credit to handle',
+    },
+    returnCredit: {
+      title: 'Return credit: {amount}',
+      body: 'The returned amount that went over the balance of the payable became a credit with {partner}. Use it in the Cross Settlement. It is kept apart from advances.',
+    },
+    compensationLine:
+      'Installment {installment} of payable {title} settled with no bank movement, linked to this return.',
+    applied: 'Applied',
+    reversed: 'Undone',
+    creditPending: {
+      title: 'Credit to handle: {amount}',
+      reason:
+        'This amount of the return did not reduce the payable of the source invoice (already paid, or the return covers the whole payable). No new payable was created: finance must handle the credit.',
+      nextStep:
+        'Careful: the payable of the source invoice may stay open for this amount. Do not pay what was returned.',
+    },
+  },
+  complementary: {
+    action: 'Issue complementary',
+    title: 'Complementary invoice',
+    eyebrow: 'Complements NF-e {number}/{series}',
+    saveAndCheck: 'Save and check',
+    issued: 'Complementaries of this invoice',
+    issuedColumns: { number: 'NF-e', mode: 'Type', status: 'Status' },
+    draftNumber: 'Being drafted',
+    sameCfop: 'The complementary uses the same CFOP and the same Operation as the source invoice.',
+    deadline:
+      'Deadline: the complementary for a price adjustment must be issued within 3 days of the adjustment. After that, the ICMS on the difference is paid by DUA, with surcharges (RICMS-ES, art. 542).',
+    created: 'Complementary saved. Check and issue the invoice.',
+    source: { recipient: 'Recipient', operation: 'Operation', issuer: 'Issuer' },
+    modes: {
+      title: 'What will you complement?',
+      price: {
+        label: 'Price',
+        when: 'The price went up after the invoice (e.g. sale to be priced later). Enter the new unit price; the invoice carries the difference.',
+      },
+      quantity: {
+        label: 'Quantity',
+        when: 'More left than the invoice says (e.g. weight difference). Enter only the extra quantity.',
+      },
+      tax: {
+        label: 'Tax only',
+        when: 'The tax on the invoice came out lower than due. Enter the base and the amount of the extra tax, always together.',
+      },
+    },
+    columns: {
+      item: 'Item',
+      original: 'On the source invoice',
+      newPrice: 'New price',
+      extraQuantity: 'Extra quantity',
+      extraIcms: 'Extra ICMS',
+      extraIpi: 'Extra IPI',
+      icmsBase: 'ICMS base',
+      ipiBase: 'IPI base',
+      difference: 'Difference',
+    },
+    fieldAria: '{field} of {item}',
+    originalLine: '{quantity} {unit} × {price}',
+    errors: {
+      reduction:
+        'A complementary invoice can only increase value. To reduce, use the return or talk to your accountant.',
+      ofComplementary:
+        'This invoice is already complementary. Issue the complementary from the original invoice.',
+      notAuthorized: 'Only an authorized invoice can be complemented.',
+      cancelled: 'A cancelled invoice cannot be complemented.',
+      nothing: 'Enter at least one item with an extra value.',
+      taxPair: 'Enter the tax base and amount together.',
+    },
+    cooperative: {
+      title: 'Cooperative accredited in ES?',
+      body: 'The recipient is in ES and may be an accredited cooperative. For a cooperative member producer, the RICMS-ES (art. 534-Z-Z-Z-L) waives the producer invoice on a shipment for storage: the cooperative issues the inbound NF-e. For price fixing the RICMS-ES has no express rule; confirm with your accountant before issuing the complementary invoice, to avoid duplicating the document.',
+      acknowledge: 'I have read and confirm',
+      required:
+        'Check "I have read and confirm" on the cooperative notice to save the complementary invoice.',
+    },
   },
   emptyState: 'All items of this invoice were already returned.',
   blocks: {
@@ -120,7 +237,7 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
       nextStep: 'Go back to the partner of the source invoice or ask someone with the permission.',
     },
     partnerReason: {
-      reason: 'The reason for changing the partner is missing.',
+      reason: 'The reason for changing the partner must have {min} to {max} characters.',
       nextStep: 'Enter why the return goes to another partner.',
     },
     reasonLength: {
@@ -131,20 +248,29 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
   actions: {
     back: 'Back',
     check: 'Check and issue',
+    save: 'Save',
     openSource: 'Open the source invoice',
     cancel: 'Cancel return',
   },
   cancel: {
     summaryReturn: 'Return NF-e {number} · {partner} · {total}',
     summaryBalance: 'The item balance goes back to the source invoice.',
+    summaryStockBack: 'The returned stock comes back.',
+    summaryStockOut: 'The stock that came in with this return goes out again.',
+    summaryIncome: 'The reduction on the receivable is undone.',
+    summaryCredit: 'The credit to be handled from this return is undone.',
+    summaryReturnCredit: 'The return credit of {amount} is cancelled.',
+    summaryCompensation: 'The offset of {amount} is undone and the installment goes back to being open.',
   },
   toasts: {
+    saved: 'Return saved. Check and issue the invoice.',
     authorized: 'Return authorized: NF-e {number}.',
     cancelled: 'Return cancelled. The balance went back to the source invoice.',
   },
   errors: {
     notFound: 'Source invoice not found.',
     notAuthorized: 'Only an authorized return can be cancelled.',
+    notDraft: 'Only a return being drafted can be changed.',
     cancelPermission: 'You do not have permission to cancel the return.',
   },
 };

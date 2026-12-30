@@ -10,7 +10,12 @@
 // Onda F8 (03/12/2026; ESP-20): a Operação sugerida pelo CFOP aparece como "Do documento"; o item de entrega futura
 // fica "A receber pelas remessas" (sem armazém); o item de simples remessa escolhe a entrega futura que baixa, com a
 // mais antiga com saldo já proposta (selo "Proposta").
+// 29/12/2026 (front oficial): o item digitado tem os campos editáveis (`EntryManualItems`); o de patrimônio, o bloco
+// "Patrimônio" (`EntryItemAsset`); todo item mostra os impostos em leitura (`EntryItemTaxes`), com o selo "Imposto
+// diferente do previsto" quando a nota não bate com o que a Ordem calculou.
 // -----------------------------------------------------------------------------
+
+import type { ReactNode } from 'react';
 
 import { Box, Flex, SimpleGrid, Stack } from '@chakra-ui/react';
 
@@ -26,12 +31,17 @@ import type { Option } from '@/@types/option';
 import type { ModuleReceivedDocuments } from '@/@types/language/module-received-documents';
 
 import { type EntryCheckItem, sameProductName } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
+import { entryItemTaxes, entryOrderTaxes } from '@/pages/Fiscal/prototype/entryInvoiceTaxes';
+import type { ReceivedKind } from '@/pages/Fiscal/prototype/receivedDocumentsRules';
 import type {
   EntryMemoryHit,
   EntryOperationOption,
   EntryProductRef,
   EntryWarehouseOption,
 } from '@/pages/Fiscal/prototype/receivedDocumentsService';
+
+import { EntryItemAsset } from './EntryItemAsset';
+import { EntryItemTaxes } from './EntryItemTaxes';
 
 const productValue = (ref: EntryProductRef) => ref.uuid ?? `line:${ref.name}`;
 
@@ -59,6 +69,14 @@ export interface EntryItemDetailProps {
   /** Onda F8: rótulo da entrega futura da remessa (leitura). */
   deliveryLabel?: string | null;
   onDelivery?: (uuid: string | null) => void;
+  /** 29/12/2026: tipo do documento e se foi digitado (de onde vêm os impostos do item). */
+  kind: ReceivedKind;
+  manual: boolean;
+  /** 29/12/2026: famílias de bens e a mudança do bem, para o item de patrimônio. */
+  assetFamilies?: readonly { uuid: string; name: string }[];
+  onAsset: (asset: { description: string; family_uuid: string | null }) => void;
+  /** 29/12/2026: os campos do item digitado (só na nota digitada ainda não lançada). */
+  manualFields?: ReactNode;
   text: ModuleReceivedDocuments;
 }
 
@@ -81,6 +99,11 @@ export function EntryItemDetail({
   deliveryOptions = [],
   deliveryLabel = null,
   onDelivery,
+  kind,
+  manual,
+  assetFamilies = [],
+  onAsset,
+  manualFields,
   text,
 }: EntryItemDetailProps) {
   const E = text.entry;
@@ -131,8 +154,35 @@ export function EntryItemDetail({
     item.draft.product_origin === 'changed' && !!memory && !!product && !sameProductName(memory.product.name, product.name);
   const incomplete = !!item.product && item.product.product_type === null;
 
+  const taxes = entryItemTaxes({ item: item.doc, kind, manual, operation_uuid: item.draft.operation_uuid });
+  const orderTaxes = entryOrderTaxes({ item: item.doc, kind, line: item.line, taxes });
+  /** O que fica acima e abaixo dos campos do item, igual em leitura e em edição. */
+  const framed = (fields: ReactNode) => (
+    <Stack gap={4}>
+      {orderTaxes.different && (
+        <Flex>
+          <Badge label={E.orderTaxes.different} variant="warning" />
+        </Flex>
+      )}
+      {manualFields}
+      {fields}
+      {item.asset && enters && (
+        <EntryItemAsset
+          itemKey={item.key}
+          asset={item.asset}
+          families={assetFamilies}
+          editable={editable}
+          showErrors={showErrors}
+          onChange={onAsset}
+          text={text}
+        />
+      )}
+      <EntryItemTaxes itemKey={item.key} itemName={item.doc.description} taxes={taxes} orderTaxes={orderTaxes} text={text} />
+    </Stack>
+  );
+
   if (!editable) {
-    return (
+    return framed(
       <DetailGrid
         columns={{ base: 1, md: 2, lg: 4 }}
         gap={4}
@@ -147,7 +197,7 @@ export function EntryItemDetail({
     );
   }
 
-  return (
+  return framed(
     <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap={4} alignItems="start">
       <Stack gap={2} minW={0}>
         <Select

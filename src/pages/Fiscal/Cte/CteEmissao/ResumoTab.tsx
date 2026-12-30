@@ -44,6 +44,8 @@ import type { LanguageDate } from '@/@types/language';
 import type { Option } from '@/@types/option';
 import type { CteEmissaoData } from '@/@types/v2/Fiscal/cteEmissao';
 
+import { CteIbsCbsNotice } from '../CteIbsCbsNotice';
+
 interface IssueSelectForm {
   issueId: Option<string> | null;
 }
@@ -63,6 +65,8 @@ export interface ResumoTabProps {
   canCancel: boolean;
   /** `cte_view` — DACTE e PDFs de correção/cancelamento. */
   canView: boolean;
+  /** `tax-rules_view` — link para os Parâmetros IBS/CBS no aviso "empresa em Não". */
+  canOpenIbsCbsParameters?: boolean;
   onGerarXml: () => void;
   isGeneratingXml: boolean;
   onTransmitir: () => void;
@@ -89,6 +93,7 @@ export function ResumoTab({
   canEmit,
   canCancel,
   canView,
+  canOpenIbsCbsParameters = false,
   onGerarXml,
   isGeneratingXml,
   onTransmitir,
@@ -144,7 +149,12 @@ export function ResumoTab({
         <InputReadOnly label={text.fields.natureza} value={data.natureza?.descricao || noValue} />
         <InputReadOnly label={text.fields.cst} value={data.cst || noValue} />
         <InputReadOnly label={text.fields.percIcms} value={`${data.perc_icms ?? 0}%`} />
-        {/* UT-000776 (M5) — IBS/CBS (snapshot da natureza), somente leitura. */}
+        {/* IBS/CBS gravado no CT-e (calculado pela empresa ou digitado), somente leitura, com o aviso da origem. */}
+        <CteIbsCbsNotice
+          languageGB={languageGB}
+          origin={data.ibs_cbs_origin}
+          canOpenParameters={canOpenIbsCbsParameters}
+        />
         <InputReadOnly label={text.fields.cClassTrib} value={data.c_class_trib || noValue} />
         <InputReadOnly
           label={text.fields.cstIbsCbs}

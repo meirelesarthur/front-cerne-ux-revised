@@ -82,6 +82,15 @@ describe('semente (ESP-20)', () => {
     expect(result.filters.harvests).toEqual(['Safra 2026/2027', 'Safra 2025/2026']);
   });
 
+  it('a remessa estornada fica no histórico com a data e não conta no recebido (29/12/2026, front oficial)', () => {
+    const npk = list().deliveries.find((delivery) => delivery.label.includes('30090')) as FutureDeliveryDetail;
+    expect(npk.shipments).toEqual([
+      expect.objectContaining({ label: 'NF-e 30117 · Série 1', reversed_at: '2026-08-06T16:05:00', lines: [expect.objectContaining({ quantity: 15 })] }),
+    ]);
+    expect(npk).toMatchObject({ status: 'open', items: [{ purchased: 40, received: 0 }] });
+    expect(soy(list()).shipments[0].reversed_at).toBeNull();
+  });
+
   it('a entrega futura gera título e não pede armazém; a remessa não gera título', () => {
     expect(payablesOf('demo-rd-013')).toHaveLength(1);
     expect(payablesOf('demo-rd-019')).toHaveLength(1);

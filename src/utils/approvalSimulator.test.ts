@@ -109,10 +109,53 @@ describe('simulateApproval (ESP-24, regra 6)', () => {
       profile: 'completo',
       value: 70000,
       on: '2026-12-15',
+      // 29/12/2026: a ciência depende de quem pede (o João tem a Marina como encarregada).
+      requesterUuid: 'joao',
     });
     expect(result.science).toBe(true);
+    expect(result.scienceBy).toEqual(['marina']);
     expect(result.scienceCountsAsApproval).toBe(false);
     expect(result.decision.required).toBe(1);
+  });
+
+  it('no Completo, quem pede sem encarregado aprovador não passa por ciência', () => {
+    const result = simulateApproval({
+      ...base,
+      profile: 'completo',
+      value: 70000,
+      on: '2026-12-15',
+      requesterUuid: 'ana',
+    });
+    expect(result.decision.route).toBe('approval');
+    expect(result.science).toBe(false);
+    expect(result.scienceBy).toEqual([]);
+  });
+
+  it('Ordem avulsa: sem mínimo de cotações e sem ciência, com a mesma decisão', () => {
+    const input = { ...base, profile: 'completo' as const, value: 70000, on: '2026-12-15', requesterUuid: 'joao' };
+    const result = simulateApproval({ ...input, kind: 'standalone' });
+    expect(result.quotesRequired).toBeNull();
+    expect(result.science).toBe(false);
+    expect(result.decision).toEqual(simulateApproval(input).decision);
+  });
+
+  it('acima do limite do último nível da alçada, bloqueia sem faixa', () => {
+    const ruleVersions = [
+      {
+        effective_from: '2026-01-01',
+        at: '2026-01-01T00:00:00.000Z',
+        value: [{ ...rulesA[0], tiers: rulesA[0].tiers.slice(0, 1) }],
+      },
+    ];
+    const result = simulateApproval({ ...base, ruleVersions, value: 70000, on: '2026-12-03' });
+    expect(result.decision.route).toBe('aboveLimit');
+    expect(result.band).toBeNull();
+  });
+
+  it('aprovação automática desligada: sem limite e tudo vai para a alçada', () => {
+    const result = simulateApproval({ ...base, auto: { ...auto, enabled: false }, value: 100, on: '2026-12-03' });
+    expect(result.window.limit).toBeNull();
+    expect(result.decision.route).toBe('approval');
   });
 
   it('responde igual à decisão do envio (aceite 2)', () => {

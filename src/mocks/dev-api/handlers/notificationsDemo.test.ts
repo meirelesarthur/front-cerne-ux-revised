@@ -83,8 +83,11 @@ describe('para quem vai e o que abre (ESP-27)', () => {
   it('aprovação pendente: só quem está na vez; abre a Cotação ou a Ordem', () => {
     const awaiting = orders.demoPurchasesAwaitingApproval().filter((p) => p.turn_uuids.length > 0);
     expect(awaiting.length).toBeGreaterThan(0);
-    // Quem não aprova (o usuário de dev e a Responsável fiscal) não recebe.
-    expect(ofKind(mine(), 'approval')).toEqual([]);
+    // 29/12/2026: o usuário de dev também aprova a Cotação 0024, e recebe só as compras em que está na vez.
+    const devTurn = awaiting.filter((p) => p.turn_uuids.includes('00000000-0000-4000-8000-0000000000aa'));
+    expect(devTurn).toHaveLength(1);
+    expect(ofKind(mine(), 'approval').map((item) => item.url)).toEqual([noticeRoutes.quotation(devTurn[0].uuid)]);
+    // Quem não aprova (a Responsável fiscal) não recebe.
     loginAs('responsavel_fiscal');
     expect(ofKind(mine(), 'approval')).toEqual([]);
     // A gerente recebe exatamente as compras em que está na vez.

@@ -16,6 +16,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         branch: 'Sucursal',
         requiresFile: 'Exigir información técnica del producto',
         note: 'Observación',
+        acceptsPartial: 'Acepta suministro parcial',
+        acceptsPartialHint:
+          'Con esta opción, ítems de esta propuesta pueden quedar con otro proveedor en la aprobación.',
+        freight: 'Flete',
+        deliveryDays: 'Plazo de entrega',
+        deliveryDaysSuffix: 'días',
       },
       placeholders: {
         provider: 'Busque un proveedor',
@@ -29,6 +35,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       },
       validation: {
         providerRequired: 'Proveedor es obligatorio',
+        deliveryDaysInvalid: 'Informe el plazo en días enteros (0 o más)',
+        deliveryDaysMax: 'El plazo de entrega puede ser de hasta 365 días',
         requiresFileRequired: 'Requiere Archivo es obligatorio',
       },
 
@@ -59,25 +67,25 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       sendEmailBatchButton: 'Enviar Correo en Lote',
       compare: {
         sendEmailSelected: 'Enviar correo ({count})',
-        sendForAuthorization: 'Enviar para autorización',
         selectAllAriaLabel: 'Seleccionar todas las cotizaciones',
+        partialItems: 'Cotizó {quoted} de {total} ítems',
         summary: {
           providers: 'Proveedores',
-          answered: 'Respondidas',
+          answered: 'Respondieron',
           answeredOf: '{received} de {total}',
           bestPrice: 'Menor valor',
-          noAnswerYet: 'Esperando respuestas',
+          noAnswerYet: 'Sin respuesta aún',
         },
         columns: {
           provider: 'Proveedor',
           status: 'Situación',
-          totalValue: 'Valor',
+          totalValue: 'Valor total',
           discount: 'Descuento',
           netValue: 'Valor final',
-          saving: 'Saving',
+          saving: 'Ahorro',
         },
-        bestTag: 'Menor valor',
-        quotedOn: 'Cotizado el {date}',
+        bestTag: 'Mejor precio',
+        quotedOn: 'Cotizada el {date}',
         quotedBy: 'por {name}',
       },
       emptyState: {
@@ -90,15 +98,14 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
           creator: 'Responsable',
           totalValue: 'Valor',
           netValue: 'Valor con Descuento',
-          saving: 'Saving',
-          savingResponsible: 'Responsable del Saving',
+          saving: 'Ahorro',
+          savingResponsible: 'Responsable del descuento',
         },
         actions: {
           view: 'Ver',
           edit: 'Editar',
           editObservation: 'Editar Observación',
-          applySaving: 'Aplicar Saving',
-          sendForAuthorization: 'Enviar para Autorización',
+          applySaving: 'Aplicar descuento negociado',
           delete: 'Eliminar',
         },
       },
@@ -136,13 +143,6 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         city: 'Ciudad',
         loading: 'Cargando datos del proveedor...',
         loadError: 'No fue posible cargar los datos del proveedor.',
-      },
-      whatsAppModal: {
-        title: 'Enviar mensajes',
-        column: 'Proveedor/Vendedor',
-        close: 'Cerrar',
-        sendTo: 'Enviar mensaje a',
-        supplierTag: 'Proveedor',
       },
       separate: {
         title: 'Crear Sub Solicitud',
@@ -209,13 +209,13 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
     },
 
     saving: {
-      title: 'Aplicar Saving',
+      title: 'Descuento negociado',
       fields: {
         responsible: 'Responsable',
         netValue: 'Valor con Descuento',
         netValueHelper:
           'Valor final de la cotización después del descuento negociado con el proveedor.',
-        savingPreview: 'Saving (%)',
+        savingPreview: 'Ahorro (%)',
       },
       placeholders: {
         responsible: 'Busque un responsable',
@@ -227,9 +227,9 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         discountMustBeLessThanTotal:
           'Valor con Descuento debe ser menor que el valor total de la cotización',
       },
-      applyButton: 'Aplicar Saving',
-      appliedToast: 'Saving aplicado con éxito!',
-      errorFallback: 'No fue posible aplicar el saving.',
+      applyButton: 'Aplicar descuento',
+      appliedToast: '¡Descuento aplicado con éxito!',
+      errorFallback: 'No fue posible aplicar el descuento.',
     },
 
     authorizer: {
@@ -364,18 +364,22 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         itemService: 'Servicios',
         totalValue: 'Vl.Total',
         quotationNote: 'Observación',
-        quantity: 'Cant. pedida',
-        offeredQuantity: 'Cant. ofrecida',
-        unavailable: 'Sin stock',
+        quantity: 'Cantidad',
         brand: 'Marca',
         unitaryValue: 'Valor Unitario',
         amount: 'Valor Total',
         observation: 'Observación',
         reponsible: 'Responsable (Proveedor)',
         expirationDate: 'Fecha de Validez de la Cotización',
-        deliveryDate: 'Previsión de Entrega',
+        freight: 'Flete',
+        deliveryDays: 'Plazo de entrega (días)',
         acceptsPartial: 'Acepta suministro parcial',
-        acceptsPartialHint: 'Marque si entrega solo parte de los ítems cotizados, en caso de que el comprador no cierre todos.',
+        acceptsPartialHint:
+          'Con esta opción, ítems de esta propuesta pueden quedar con otro proveedor en la aprobación.',
+        notQuoted: 'No cotizar',
+        notQuotedHint: 'Marque los ítems que usted no suministra: van sin marca y sin precio.',
+        priceWithoutTaxes:
+          'Informe los precios sin IBS ni CBS: cuando correspondan, se suman aparte en la orden de compra.',
         file: 'Adjunto',
       },
       requiresFileAlert:
@@ -400,15 +404,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
           paymentMethod: 'Forma de Pago',
           installments: 'Cuotas',
           interval: 'Intervalo (días)',
-          interest: 'Interés (%)',
           total: 'Valor Total',
           amount: 'Valor/Cuota',
         },
         placeholders: {
           paymentMethod: 'Seleccione la forma de pago',
-          interest: 'Opcional',
         },
-        interestNote: '+ {value} de interés',
       },
       fileUpload: {
         dropzoneTitle: 'Arrastre un archivo o haga clic para seleccionar',
@@ -426,9 +427,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         expirationDateRequired: 'Fecha de Validez es obligatoria',
         expirationDateInvalid: 'Fecha de Validez inválida',
         expirationDateMin: 'Fecha de Validez no puede ser anterior a hoy',
-        deliveryDateRequired: 'La Previsión de Entrega es obligatoria',
-        deliveryDateInvalid: 'Previsión de Entrega inválida',
-        deliveryDateMin: 'La Previsión de Entrega no puede ser anterior a hoy',
+        freightMin: 'Flete no puede ser negativo',
+        deliveryDaysInvalid: 'Plazo de entrega debe ser un número entero de 0 a 32767',
         fileRequired: 'Adjunto es obligatorio',
         unitaryValueRequired: 'Valor Unitario es obligatorio',
         brandRequired: 'Marca es obligatoria',
@@ -496,12 +496,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         subtitle: 'Complete la marca y el valor unitario. El total se calcula solo.',
         tableLabel: 'Ítems para cotizar',
         itemNumber: 'Ítem {n}',
-        partialOffer: 'Parcial',
-        unavailableTag: 'Sin stock',
+      },
+      deliverySection: {
+        title: 'Entrega',
       },
       paymentsExtra: {
-        subtitle:
-          'Informe al menos una forma de pago. Puede agregar más de una. El interés es opcional: el porcentaje se suma al valor total de la condición.',
+        subtitle: 'Informe al menos una forma de pago. Puede agregar más de una.',
         conditionNumber: 'Condición {n}',
       },
       respondentSection: {
@@ -515,17 +515,17 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       submitBar: {
         totalLabel: 'Total de la cotización',
         itemsProgress: '{filled} de {total} ítems completados',
-        unavailableCount: '{n} sin stock',
+        notQuotedCount: '{n} no cotizado(s)',
         missingPrice: 'Informe el valor de todos los ítems para poder enviar.',
         ready: 'Todo listo. Revise los datos y envíe.',
-        noOffer: 'Informe el precio de al menos un ítem para enviar (los demás pueden quedar sin stock).',
+        noOffer: 'Informe el precio de al menos un ítem para enviar (los demás pueden quedar como no cotizados).',
       },
       successState: {
         title: '¡Cotización enviada!',
         description: 'Recibimos sus precios y condiciones.',
         totalLabel: 'Total enviado',
         notifiedNote: 'El comprador fue avisado y analizará su cotización.',
-        unavailableNote: '{n} ítem(s) informado(s) sin stock: el comprador lo verá en su cotización.',
+        notQuotedNote: '{n} ítem(s) no cotizado(s): el comprador lo verá en su cotización.',
         closeHint: 'Ya puede cerrar esta página.',
         alreadyTitle: 'Esta cotización ya fue enviada',
         alreadyDescription:

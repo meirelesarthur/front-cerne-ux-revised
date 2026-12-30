@@ -18,6 +18,8 @@ import {
   reachableSetupStep,
   type SetupIssuerInput,
   setupIssuerErrors,
+  setupRegistrationDiffers,
+  setupStateRegistration,
   setupStepNumber,
 } from './fiscalSetupChecklist';
 
@@ -37,6 +39,16 @@ const ISSUER_TEXTS = {
   regime: 'Escolha o regime.',
   uf: 'Escolha a UF.',
   document: DOCUMENT_TEXTS,
+  extra: {
+    city: 'Escolha o município.',
+    street: 'Informe a rua.',
+    street_number: 'Informe o número.',
+    district: 'Informe o bairro.',
+    zip_code: 'Informe o CEP.',
+    email: 'E-mail inválido.',
+    perc_pis_padrao: 'Informe o PIS.',
+    perc_cofins_padrao: 'Informe a COFINS.',
+  },
 };
 
 const issuerInput = (extra: Partial<SetupIssuerInput> = {}): SetupIssuerInput => ({
@@ -137,6 +149,24 @@ describe('passo 1 — emissor e regime (T-02)', () => {
         ISSUER_TEXTS
       )
     ).toBeNull();
+  });
+
+  it('29/12/2026: quem emite informa município, endereço e PIS e COFINS; zero vale e o e-mail é opcional', () => {
+    const empty = { city: null, street: '', street_number: '', district: '', zip_code: '7889', email: '', perc_pis_padrao: null, perc_cofins_padrao: 0 };
+    expect(Object.keys(setupIssuerErrors(issuerInput(empty), ISSUER_TEXTS)).sort()).toEqual(
+      ['city', 'district', 'perc_pis_padrao', 'street', 'street_number', 'zip_code']
+    );
+    const full = { city: 'Sorriso', street: 'Estrada da Serra', street_number: '100', district: 'Zona rural', zip_code: '78890-000', email: 'nota', perc_pis_padrao: 1.655, perc_cofins_padrao: 7.6 };
+    expect(setupIssuerErrors(issuerInput(full), ISSUER_TEXTS)).toEqual({ email: 'E-mail inválido.', perc_pis_padrao: 'Informe o PIS.' });
+    expect(setupIssuerErrors(issuerInput({ ...empty, issues_invoice: false }), ISSUER_TEXTS)).toEqual({});
+  });
+
+  it('29/12/2026: a inscrição vazia herda a da fazenda; a diferente só avisa', () => {
+    const farm = { farm_uuid: 'farm-1', farm_state_registration: '290000012' };
+    expect(firstSetupIssuerMessage(issuerInput({ ...farm, state_registration: '' }), ISSUER_TEXTS)).toBeNull();
+    expect(setupStateRegistration({ ...farm, state_registration: '' })).toBe('290000012');
+    expect(setupRegistrationDiffers({ ...farm, state_registration: '13145896201' })).toBe(true);
+    expect(setupRegistrationDiffers({ ...farm, state_registration: '29.000.001-2' })).toBe(false);
   });
 
   it('pede a resposta de "Vai emitir nota?" e confere o formato da inscrição', () => {

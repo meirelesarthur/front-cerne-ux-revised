@@ -74,7 +74,7 @@ export type GovernanceTemplateKey =
   | 'gerente'
   | 'contador';
 
-export type GovernanceSimulationRoute = 'direct' | 'auto' | 'approval' | 'noRule' | 'noApprover';
+export type GovernanceSimulationRoute = 'direct' | 'auto' | 'approval' | 'noRule' | 'noApprover' | 'aboveLimit';
 
 
 export interface ModuleGovernance {
@@ -271,12 +271,26 @@ export interface ModuleGovernance {
       farm: string;
       farmPlaceholder: string;
       date: string;
+      /** 29/12/2026 (front oficial): só hoje ou adiante. */
+      dateHint: string;
+      datePastError: string;
+      /** 29/12/2026: a tela tem alteração não salva ("{profile}" e "{auto}" = o que está salvo). */
+      unsavedTitle: string;
+      unsavedText: string;
+      /** 29/12/2026: de onde a compra vem e quem pede. */
+      kind: string;
+      kinds: { quotation: string; standalone: string };
+      requester: string;
+      requesterPlaceholder: string;
+      requesterHint: string;
       run: string;
       resultTitle: string;
       empty: string;
       routes: Record<GovernanceSimulationRoute, string>;
       reasons: Record<GovernanceSimulationRoute, string>;
       rows: {
+        kind: string;
+        requester: string;
         route: string;
         why: string;
         band: string;
@@ -287,7 +301,13 @@ export interface ModuleGovernance {
         quotes: string;
         rulesFrom: string;
       };
-      scienceYes: string;
+      /** "{names}" = encarregados que dão a ciência. */
+      scienceBy: string;
+      /** Completo sem encarregado ativo de quem pede. */
+      scienceNo: string;
+      quotesNotApply: string;
+      excludedReasons: { inactive: string; other_farm: string; requester: string };
+      withoutChain: string;
       scienceHint: string;
       requiredOf: string;
       noQuotes: string;
@@ -308,6 +328,9 @@ export interface ModuleGovernance {
       readOnly: string;
       /** Dica de "Vale a partir de" nas faixas e alçadas (a do kit fala de notas). */
       dateHint: string;
+      /** 29/12/2026 (front oficial): restaurar pelo histórico da própria tela ("{date}" = data da versão). */
+      restoreVersion: string;
+      restoreTitle: string;
     };
   };
   notices: Record<GovernanceNoticeKind, { message: string; detail: string }>;

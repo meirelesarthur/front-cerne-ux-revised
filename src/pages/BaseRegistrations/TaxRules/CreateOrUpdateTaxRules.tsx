@@ -1,8 +1,8 @@
 // src/pages/BaseRegistrations/TaxRules/CreateOrUpdateTaxRules.tsx
 // -----------------------------------------------------------------------------
 // Tela de CRIAÇÃO e EDIÇÃO de REGRA FISCAL (mesmo arquivo para os dois casos).
-// Rotas: /cadastros-base/regras-fiscais/novo (criar) e
-// /cadastros-base/regras-fiscais/:taxRuleId (editar, GUID) — ambas
+// Rotas (29/12/2026, iguais às do front oficial): /cadastros-base/regras-fiscais/modelos/novo (criar) e
+// /cadastros-base/regras-fiscais/modelos/:taxRuleId (editar, GUID) — ambas
 // registradas em src/router/index.tsx (TASK-FE-114), guardadas por
 // `tax-rules_view`.
 //
@@ -48,6 +48,7 @@ import { Button } from '@/components/Button';
 import { ButtonSaveAndNext } from '@/components/ButtonSaveAndNext';
 import { Form } from '@/components/Form';
 import { Input } from '@/components/Form/Input';
+import { MaskedInput } from '@/components/Form/MaskedInput';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
@@ -60,6 +61,7 @@ import { useRequest } from '@/hooks/useRequest';
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
 import { isValidGuid } from '@/utils/guid';
 import { isEmpty } from '@/utils/isEmpty';
+import { isModalityBcPauta, withPautaDisabled } from '@/utils/modalityBcPauta';
 
 import {
   isMotDesIcmsVisible,
@@ -71,7 +73,13 @@ import {
 import { getMotDesIcmsOptions } from '@/constants/Fiscal/mot-des-icms-catalog';
 import { queryKey } from '@/constants/query-key';
 
-import { taxRuleSchemaResolver } from '@/validations/schemas/BaseRegistrations/tax-rule-schema';
+import {
+  C_CLASS_TRIB_LENGTH,
+  CBENEF_MAX_LENGTH,
+  CEST_LENGTH,
+  CST_IS_LENGTH,
+  taxRuleSchemaResolver,
+} from '@/validations/schemas/BaseRegistrations/tax-rule-schema';
 
 import {
   createTaxRule,
@@ -266,7 +274,9 @@ export default function CreateOrUpdateTaxRules() {
   const cstIpiOptions = options?.cst_ipi ?? [];
   const cenqIpiOptions = options?.cenq_ipi ?? [];
   const origemOptions = options?.origem ?? [];
-  const modalityBcOptions = options?.modality_bc ?? [];
+  // A Pauta (1) fica à vista, desabilitada e com o motivo: o sistema não a calcula.
+  const modalityBcOptions = withPautaDisabled(options?.modality_bc ?? [], text.form.fields.modalityBcPautaDisabled);
+  const watchedModalityBc = watch('modality_bc');
   // -- Parte 2 (TASK-FE-113) — mesmo `optionsQuery` acima, sem request novo --
   const cstIbsCbsOptions = options?.cst_ibs_cbs ?? [];
   const tpCredPresIbsZfmOptions = options?.tp_cred_pres_ibs_zfm ?? [];
@@ -801,9 +811,10 @@ export default function CreateOrUpdateTaxRules() {
               )}
             />
 
-            <Input
+            <MaskedInput
+              kind="digits"
               label={text.form.fields.cest}
-              maxLength={10}
+              maxLength={CEST_LENGTH}
               {...register('cest')}
               error={errors.cest?.message}
               loading={isLoading}
@@ -820,6 +831,7 @@ export default function CreateOrUpdateTaxRules() {
                   value={modalityBcOptions.find((o) => o.value === value) ?? null}
                   onChange={(opt: Option<number> | null) => onChange(opt?.value)}
                   options={modalityBcOptions}
+                  helperText={isModalityBcPauta(watchedModalityBc) ? text.form.fields.modalityBcPautaWarning : undefined}
                   error={error?.message}
                   isRequired
                   isDisabled={!canSave}
@@ -848,7 +860,7 @@ export default function CreateOrUpdateTaxRules() {
 
             <Input
               label={text.form.fields.cbenef}
-              maxLength={255}
+              maxLength={CBENEF_MAX_LENGTH}
               {...register('cbenef')}
               error={errors.cbenef?.message}
               loading={isLoading}
@@ -862,8 +874,10 @@ export default function CreateOrUpdateTaxRules() {
         </Heading>
         <Box borderWidth="1px" borderColor="border.default" borderRadius="md" p={6} mb={6}>
           <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
-            <Input
+            <MaskedInput
+              kind="digits"
               label={text.form.fields.cClassTrib}
+              maxLength={C_CLASS_TRIB_LENGTH}
               {...register('c_class_trib')}
               error={errors.c_class_trib?.message}
               loading={isLoading}
@@ -1049,8 +1063,10 @@ export default function CreateOrUpdateTaxRules() {
               )}
             />
 
-            <Input
+            <MaskedInput
+              kind="digits"
               label={text.form.fields.cstIs}
+              maxLength={CST_IS_LENGTH}
               {...register('cst_is')}
               error={errors.cst_is?.message}
               loading={isLoading}

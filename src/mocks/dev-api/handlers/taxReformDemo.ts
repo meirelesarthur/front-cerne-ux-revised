@@ -12,7 +12,13 @@
 //   GET    /fiscal/ibs-cbs/cst-classifications              pares CST x classe do padrão (seletor "Ligar CST")
 //   GET    /tax-reform/choice                               par da 5110 + Operações com regra própria
 //   GET    /tax-reform/options/municipalities               municípios (MT, GO, MS e PR) para o IBS municipal
-// Recusas como a API: motivo (`tax_reform.reason_required`), chave repetida, combinação de marcas repetida na
+//   GET    /tax-reform/{r}/{uuid}                           uma linha (a CST x Classe traz `choice_counts`)
+//   GET    /tax-reform/cfop-rules/reach                     Operações que a regra por CFOP alcança
+//   GET    /tax-reform/history  ·  GET /tax-reform/{r}/{uuid}/history   histórico da tabela e da linha
+//   POST   /config-changes/{uuid}/restore                   restaurar uma alteração do histórico (motivo obrigatório)
+// Alíquotas gerais como no padrão oficial (29/12/2026, `padrao-v5`): 2026 a partir de 01/01/2026; 2027 a partir de
+// 01/03/2027, com CBS 10,4% e "Soma no total" Sim (até 28/02/2027 vale a linha de 2026).
+// Recusas como a API: motivo (`tax_reform.reason_required`), chave repetida, início de alíquota repetido, combinação de marcas repetida na
 // Classificação do destinatário (no primeiro marcador ligado), CFOP e Operação juntos ou nenhum (5110), e o "Desligar"
 // do CST 200 da classe 200034, que está EM USO (`tax_reform.pair_in_use` com `errors.usages`), para a tela mostrar a
 // recusa legível. Em memória (recarregar a página volta ao início). Dados fictícios de demonstração: os percentuais,
@@ -23,6 +29,7 @@ import type { TaxReformResource, TaxReformRow, TaxReformRowState, TaxReformStatu
 
 import type { MockResult, MockRoute } from '../index';
 import { demoOperations } from './fiscalOperationsDemo';
+import { demoNfeOperations } from './operationFiscalDemo';
 
 type Row = TaxReformRow & { __standard?: Record<string, unknown> | null };
 
@@ -216,8 +223,24 @@ function seed() {
   changed.__standard = { code: 3, description: 'PRODUTOS HORTÍCOLAS, FRUTAS, OVOS E FLORES' };
 
   store.set('rates', [
-    base('rat', { year: 2026, cbs_rate: 0.9, is_rate: 0, ibs_state_rate: 0.1, ibs_municipal_rate: 0, sums_into_invoice_total: false }),
-    base('rat', { year: 2027, cbs_rate: 8.7, is_rate: 0, ibs_state_rate: 0.05, ibs_municipal_rate: 0.05, sums_into_invoice_total: false }),
+    base('rat', {
+      year: 2026,
+      starts_on: '2026-01-01',
+      cbs_rate: 0.9,
+      is_rate: 0,
+      ibs_state_rate: 0.1,
+      ibs_municipal_rate: 0,
+      sums_into_invoice_total: false,
+    }),
+    base('rat', {
+      year: 2027,
+      starts_on: '2027-03-01',
+      cbs_rate: 10.4,
+      is_rate: 0,
+      ibs_state_rate: 0.05,
+      ibs_municipal_rate: 0.05,
+      sums_into_invoice_total: true,
+    }),
   ]);
   store.set('transitions', [
     base('trn', { year: 2029, icms_percent: 90, iss_percent: 90, ibs_percent: 10 }),
@@ -380,12 +403,114 @@ function seed() {
       { status: 'draft' }
     ),
   ]);
+  seedHistory();
 }
 
 function rows(resource: TaxReformResource): Row[] {
   seed();
   if (!store.has(resource)) store.set(resource, []);
   return store.get(resource) as Row[];
+}
+
+// ---------------------------------------------------------------- histórico
+
+interface HistoryChange {
+  field: string;
+  before: unknown;
+  after: unknown;
+}
+
+interface HistoryEntry {
+  uuid: string;
+  resource: TaxReformResource;
+  record_uuid: string;
+  event: 'created' | 'updated' | 'status' | 'adopted' | 'restored' | 'default_update';
+  author: { name: string } | null;
+  reason: string | null;
+  created_at: string;
+  restorable: boolean;
+  changes: HistoryChange[];
+  /** Estado da linha antes da alteração (volta junto no restaurar); não sai na resposta. */
+  __state: TaxReformRowState | null;
+}
+
+/** Mais nova em cima. */
+const history: HistoryEntry[] = [];
+
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** Estado e município são chave da linha (só aparecem na criação): no histórico saem com o nome do campo da tela. */
+const HISTORY_NAMES: Record<string, string> = { state: 'uf', city: 'ibge_code' };
+
+/** Os campos da linha que entram no histórico (os da tabela mais a situação). */
+const historyFields = (row: Record<string, unknown>) => Object.keys(row).filter((key) => key === 'status' || !META_KEYS.has(key));
+
+function changesBetween(before: Record<string, unknown> | null, after: Record<string, unknown>): HistoryChange[] {
+  return historyFields(after)
+    .filter((field) => (before ? !sameValue(before[field], after[field]) : after[field] !== null && after[field] !== undefined))
+    .map((field) => ({ field: HISTORY_NAMES[field] ?? field, before: before?.[field] ?? null, after: after[field] ?? null }));
+}
+
+/** Registra a alteração de uma linha já gravada (`before` = foto de antes; `null` = linha nova). */
+function record(resource: TaxReformResource, event: HistoryEntry['event'], before: Row | null, row: Row, reason: string) {
+  history.unshift({
+    uuid: nextUuid('chg'),
+    resource,
+    record_uuid: row.uuid,
+    event,
+    author: AUTHOR,
+    reason,
+    created_at: new Date().toISOString(),
+    restorable: before !== null,
+    changes: changesBetween(before, row),
+    __state: before?.row_state ?? null,
+  });
+}
+
+/** O que já havia acontecido: a atualização do padrão pela GB e as linhas criadas pela empresa. */
+function seedHistory() {
+  const changed = rows('product-groups')[2];
+  history.push({
+    uuid: nextUuid('chg'),
+    resource: 'product-groups',
+    record_uuid: changed.uuid,
+    event: 'default_update',
+    author: null,
+    reason: null,
+    created_at: '2026-12-20T08:00:00-03:00',
+    restorable: false,
+    changes: [{ field: 'description', before: changed.description, after: changed.__standard?.description ?? null }],
+    __state: null,
+  });
+  store.forEach((tableRows, resource) => {
+    tableRows
+      .filter((row) => row.row_state === 'created')
+      .forEach((row) => {
+        history.push({
+          uuid: nextUuid('chg'),
+          resource,
+          record_uuid: row.uuid,
+          event: 'created',
+          author: AUTHOR,
+          reason: 'Pedido do contador da empresa.',
+          created_at: '2026-12-18T10:12:00-03:00',
+          restorable: false,
+          changes: changesBetween(null, row),
+          __state: null,
+        });
+      });
+  });
+}
+
+function historyPage(entries: HistoryEntry[], params: Record<string, unknown>): MockResult {
+  const perPage = Number(params.per_page) || 20;
+  const page = Math.max(1, Number(params.page) || 1);
+  return {
+    body: entries.slice((page - 1) * perPage, page * perPage).map((entry) => ({ ...entry, __state: undefined })),
+    meta: {
+      pagination: { page, per_page: perPage, total: entries.length, last_page: Math.max(1, Math.ceil(entries.length / perPage)) },
+    },
+  };
 }
 
 // ---------------------------------------------------------------- leitura
@@ -538,9 +663,21 @@ function toRowData(resource: TaxReformResource, input: Record<string, unknown>):
   return data;
 }
 
+/** Início efetivo de uma linha de alíquota: a data informada ou, vazia, 01/01 do ano. */
+const rateStart = (row: Record<string, unknown>) => String(row.starts_on || `${String(row.year)}-01-01`);
+
 /** As recusas de regra (as mesmas no `check` e na gravação). */
 function ruleProblem(resource: TaxReformResource, data: Record<string, unknown>, current: Row | null): MockResult | null {
   const all = rows(resource);
+  if (resource === 'rates' && (!current || 'starts_on' in data)) {
+    const start = rateStart({ ...(current ?? {}), ...data });
+    const other = all.find((row) => row.uuid !== current?.uuid && rateStart(row) === start);
+    if (other) {
+      const shown = start.split('-').reverse().join('/');
+      const message = `Já existe nesta empresa a linha de ${String(other.year)} começando em ${shown}. Escolha outra data de início.`;
+      return refuse(422, 'tax_reform.duplicate_key', message, { starts_on: message });
+    }
+  }
   if (resource === 'recipients') {
     const merged = { ...(current ?? {}), ...data } as Record<string, unknown>;
     const duplicate = all.find(
@@ -566,12 +703,120 @@ function ruleProblem(resource: TaxReformResource, data: Record<string, unknown>,
   return null;
 }
 
-function warningsFor(resource: TaxReformResource, data: Record<string, unknown>) {
-  const cfop = String(data.cfop ?? '');
-  if (resource === 'cfop-rules' && COMMON_SALE_CFOPS.includes(cfop)) {
-    return [{ code: 'tax_reform.common_sale_cfop', message: `O CFOP ${cfop} é de venda comum.`, cfop }];
+/** O que faz duas linhas da 5110 disputarem a mesma nota: o mesmo NCM, grupo, destinatário, CFOP ou Operação. */
+function choiceScope(resource: TaxReformResource, row: Record<string, unknown>): string | null {
+  const key = (value: unknown) => (value === null || value === undefined || value === '' ? null : String(value));
+  if (resource === 'ncm-rules') return key(codeOf(row.ncm));
+  if (resource === 'group-rules') return key(codeOf(row.group));
+  if (resource === 'recipient-rules') return key(codeOf(row.recipient));
+  if (resource === 'cfop-rules') return key((row.operation as { uuid?: string } | null)?.uuid) ?? key(row.cfop);
+  return null;
+}
+
+const samePair = (row: Row, cst: string, classification: string) =>
+  rowPair(row).cst === cst && rowPair(row).classification === classification;
+
+/** De quais listas (além do CFOP) o par tem linha ativa. */
+function pairLists(cst: string, classification: string): { ncm: boolean; group: boolean; recipient: boolean } {
+  const has = (resource: TaxReformResource) => rows(resource).some((row) => row.status === 'active' && samePair(row, cst, classification));
+  return { ncm: has('ncm-rules'), group: has('group-rules'), recipient: has('recipient-rules') };
+}
+
+function warningsFor(resource: TaxReformResource, data: Record<string, unknown>, current: Row | null = null) {
+  const merged = { ...(current ?? {}), ...data } as Row;
+  const { cst, classification } = rowPair(merged);
+  const warnings: Record<string, unknown>[] = [];
+
+  const scope = choiceScope(resource, merged);
+  const tied = scope
+    ? rows(resource).filter(
+        (row) =>
+          row.uuid !== current?.uuid && row.status === 'active' && !samePair(row, cst, classification) && choiceScope(resource, row) === scope
+      )
+    : [];
+  if (tied.length > 0) {
+    warnings.push({
+      code: 'tax_reform.tie',
+      message: 'Há regras ativas no mesmo nível para o mesmo produto ou cliente.',
+      rules: tied.map((row) => ({ uuid: row.uuid, cst_code: rowPair(row).cst, classification_code: rowPair(row).classification })),
+    });
   }
-  return [];
+
+  if (resource === 'cfop-rules') {
+    const cfop = String(merged.cfop ?? '');
+    if (COMMON_SALE_CFOPS.includes(cfop)) {
+      warnings.push({ code: 'tax_reform.common_sale_cfop', message: `O CFOP ${cfop} é de venda comum.`, cfop });
+    }
+    const lists = Object.entries(pairLists(cst, classification))
+      .filter(([, has]) => has)
+      .map(([name]) => name);
+    if (lists.length > 0) {
+      warnings.push({ code: 'tax_reform.pair_has_lists', message: 'Este par também tem lista de NCM, grupo ou destinatário.', lists });
+    }
+  }
+  return warnings;
+}
+
+/** Operações com regra própria no par (a tela "Operações com regra própria" e o alcance por CFOP usam as mesmas). */
+function ownRuleOperations(cst: string, classification: string) {
+  const operations = demoOperations().filter((operation) => operation.is_enabled !== false);
+  return cst === '200' && classification === '200034' && operations[1] ? [{ operation: operations[1], cfop: '5101' }] : [];
+}
+
+/** Operações ativas que usam o CFOP; a que tem regra própria no par fica de fora. */
+function cfopReach(params: Record<string, unknown>): MockResult {
+  const cfop = String(params.cfop ?? '');
+  const cst = String(params.cst_code ?? '');
+  const classification = String(params.classification_code ?? '');
+  const own = new Set(ownRuleOperations(cst, classification).map((item) => item.operation.uuid));
+  const users = demoNfeOperations().filter(
+    (operation) => operation.is_enabled && [operation.cfop.inside, operation.cfop.outside, operation.cfop.export].includes(cfop)
+  );
+  const group = (list: typeof users) => ({
+    total: list.length,
+    items: list.map((operation) => ({ uuid: operation.uuid, code: '', name: operation.name })),
+  });
+  return {
+    body: {
+      operations_reached: group(users.filter((operation) => !own.has(operation.uuid))),
+      operations_with_own_rule: group(users.filter((operation) => own.has(operation.uuid))),
+      is_common_sale: COMMON_SALE_CFOPS.includes(cfop),
+      pair_has_lists: pairLists(cst, classification),
+    },
+  };
+}
+
+function one(resource: TaxReformResource, uuid: string): MockResult {
+  const row = rows(resource).find((item) => item.uuid === uuid);
+  if (!row) return refuse(404, 'tax_reform.not_found', 'Linha não encontrada.');
+  if (resource !== 'rules') return { body: publicRow(row) };
+  const { cst, classification } = rowPair(row);
+  const count = (list: TaxReformResource) => rows(list).filter((item) => samePair(item, cst, classification)).length;
+  return {
+    body: {
+      ...publicRow(row),
+      choice_counts: { ncm: count('ncm-rules'), group: count('group-rules'), recipient: count('recipient-rules'), cfop: count('cfop-rules') },
+    },
+  };
+}
+
+/** Restaurar: os campos daquela alteração voltam ao valor de antes; o restaurar também entra no histórico. */
+function restore(uuid: string, input: Record<string, unknown>): MockResult {
+  seed();
+  const entry = history.find((item) => item.uuid === uuid);
+  const row = entry ? rows(entry.resource).find((item) => item.uuid === entry.record_uuid) : undefined;
+  if (!entry || !row || !entry.restorable) return refuse(404, 'tax_reform.not_found', 'Alteração não encontrada.');
+  if (!reasonOf(input)) return refuse(422, 'tax_reform.reason_required', REASON, { reason: REASON });
+  const before = { ...row };
+  const values = Object.fromEntries(entry.changes.map((change) => [change.field, change.before]));
+  const problem = ruleProblem(entry.resource, values, row);
+  if (problem) return problem;
+  Object.assign(row, values);
+  row.row_state = entry.__state ?? row.row_state;
+  row.updated_by = AUTHOR;
+  row.updated_at = new Date().toISOString();
+  record(entry.resource, 'restored', before, row, reasonOf(input));
+  return { body: publicRow(row) };
 }
 
 function create(resource: TaxReformResource, input: Record<string, unknown>): MockResult {
@@ -586,7 +831,8 @@ function create(resource: TaxReformResource, input: Record<string, unknown>): Mo
   row.updated_by = AUTHOR;
   row.updated_at = new Date().toISOString();
   rows(resource).push(row);
-  return { status: 201, body: publicRow(row), meta: { warnings: warningsFor(resource, data) } };
+  record(resource, 'created', null, row, reasonOf(input));
+  return { status: 201, body: publicRow(row), meta: { warnings: warningsFor(resource, data, row) } };
 }
 
 function update(resource: TaxReformResource, uuid: string, input: Record<string, unknown>): MockResult {
@@ -596,12 +842,14 @@ function update(resource: TaxReformResource, uuid: string, input: Record<string,
   const data = toRowData(resource, input);
   const problem = ruleProblem(resource, data, row);
   if (problem) return problem;
+  const before = { ...row };
   Object.assign(row, data);
   if (row.row_state !== 'created') row.row_state = 'customized';
   row.customized_at = new Date().toISOString();
   row.updated_by = AUTHOR;
   row.updated_at = row.customized_at;
-  return { body: publicRow(row), meta: { warnings: warningsFor(resource, data) } };
+  record(resource, 'updated', before, row, reasonOf(input));
+  return { body: publicRow(row), meta: { warnings: warningsFor(resource, data, row) } };
 }
 
 function diff(resource: TaxReformResource, uuid: string): MockResult {
@@ -609,7 +857,6 @@ function diff(resource: TaxReformResource, uuid: string): MockResult {
   if (!row) return refuse(404, 'tax_reform.not_found', 'Linha não encontrada.');
   const standard = row.__standard ?? null;
   const keys = standard ? Object.keys(standard).filter((key) => !META_KEYS.has(key)) : [];
-  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   return {
     body: {
       standard: standard ? { ...publicRow(row), ...standard } : null,
@@ -618,26 +865,34 @@ function diff(resource: TaxReformResource, uuid: string): MockResult {
         field,
         standard: standard?.[field] ?? null,
         mine: row[field] ?? null,
-        changed: !same(standard?.[field], row[field]),
+        changed: !sameValue(standard?.[field], row[field]),
         law: false,
       })),
     },
   };
 }
 
-function adopt(row: Row) {
+function adopt(resource: TaxReformResource, row: Row, reason: string) {
+  const before = { ...row };
   if (row.__standard) Object.assign(row, row.__standard);
   row.row_state = 'standard';
   row.customized_at = null;
   row.default_changed_at = null;
   row.updated_by = AUTHOR;
   row.updated_at = new Date().toISOString();
+  record(resource, 'adopted', before, row, reason);
 }
 
 // ---------------------------------------------------------------- rotas
 
 const RESOURCE =
   '(product-groups|rates|transitions|state-rates|city-rates|csts|classes|rules|ncm-rules|group-rules|recipient-rules|cfop-rules|recipients|credits)';
+
+/** Pares CST x classe do padrão, para os Parâmetros IBS/CBS (`ibsCbsDefaultsDemo.ts`). */
+export const demoTaxReformPairs = () =>
+  Object.entries(STANDARD_PAIRS).flatMap(([classification, csts]) =>
+    csts.map((cst) => ({ cst: cstRef(cst), classification: classRef(classification) }))
+  );
 
 export const taxReformDemoRoutes: MockRoute[] = [
   {
@@ -670,11 +925,11 @@ export const taxReformDemoRoutes: MockRoute[] = [
       seed();
       const cst = String(params.cst_code ?? '');
       const classification = String(params.classification_code ?? '');
-      const operations = demoOperations().filter((operation) => operation.is_enabled !== false);
-      const ownRule =
-        cst === '200' && classification === '200034' && operations[1]
-          ? [{ operation: { uuid: operations[1].uuid, code: '', name: operations[1].name }, cfop: '5101', active: true }]
-          : [];
+      const ownRule = ownRuleOperations(cst, classification).map(({ operation, cfop }) => ({
+        operation: { uuid: operation.uuid, code: '', name: operation.name },
+        cfop,
+        active: true,
+      }));
       return {
         body: {
           pair: { cst: CSTS.some((c) => c.code === cst) ? cstRef(cst) : null, classification: classRef(classification) },
@@ -711,6 +966,7 @@ export const taxReformDemoRoutes: MockRoute[] = [
         { state: 'created', status: 'draft' }
       );
       rows('rules').push(row);
+      record('rules', 'created', null, row, reasonOf(input));
       return { status: 201, body: publicRow(row) };
     },
   },
@@ -735,7 +991,9 @@ export const taxReformDemoRoutes: MockRoute[] = [
         all.filter((row) => !created.includes(row))
       );
       fromStandard.forEach((row) => {
+        const before = { ...row };
         row.status = 'inactive';
+        record('rules', 'status', before, row, reasonOf(parseBody(body)));
       });
       return {
         body: {
@@ -757,7 +1015,7 @@ export const taxReformDemoRoutes: MockRoute[] = [
       const data = toRowData(resource, input);
       const problem = ruleProblem(resource, data, current);
       if (problem) return problem;
-      return { body: null, meta: { warnings: warningsFor(resource, data) } };
+      return { body: null, meta: { warnings: warningsFor(resource, data, current) } };
     },
   },
   {
@@ -767,7 +1025,7 @@ export const taxReformDemoRoutes: MockRoute[] = [
       const resource = match[1] as TaxReformResource;
       if (!reasonOf(parseBody(body))) return refuse(422, 'tax_reform.reason_required', REASON, { reason: REASON });
       const changed = rows(resource).filter((row) => row.row_state === 'default_changed');
-      changed.forEach(adopt);
+      changed.forEach((row) => adopt(resource, row, reasonOf(parseBody(body))));
       return { body: { adopted: changed.length } };
     },
   },
@@ -779,7 +1037,7 @@ export const taxReformDemoRoutes: MockRoute[] = [
       const row = rows(resource).find((item) => item.uuid === match[2]);
       if (!row) return refuse(404, 'tax_reform.not_found', 'Linha não encontrada.');
       if (!reasonOf(parseBody(body))) return refuse(422, 'tax_reform.reason_required', REASON, { reason: REASON });
-      adopt(row);
+      adopt(resource, row, reasonOf(parseBody(body)));
       return { body: { row: publicRow(row) } };
     },
   },
@@ -792,10 +1050,47 @@ export const taxReformDemoRoutes: MockRoute[] = [
       if (!row) return refuse(404, 'tax_reform.not_found', 'Linha não encontrada.');
       const input = parseBody(body);
       if (!reasonOf(input)) return refuse(422, 'tax_reform.reason_required', REASON, { reason: REASON });
+      const before = { ...row };
       row.status = (input.status as TaxReformStatus) ?? row.status;
       row.updated_by = AUTHOR;
       row.updated_at = new Date().toISOString();
+      record(resource, 'status', before, row, reasonOf(input));
       return { body: publicRow(row) };
+    },
+  },
+  {
+    method: 'get',
+    pattern: /^\/tax-reform\/history$/,
+    handler: ({ params }) => {
+      seed();
+      return historyPage(
+        history.filter((entry) => !params.resource || entry.resource === params.resource),
+        params
+      );
+    },
+  },
+  {
+    method: 'get',
+    pattern: new RegExp(`^/tax-reform/${RESOURCE}/([^/]+)/history$`),
+    handler: ({ match, params }) => {
+      seed();
+      return historyPage(
+        history.filter((entry) => entry.resource === match[1] && entry.record_uuid === match[2]),
+        params
+      );
+    },
+  },
+  {
+    method: 'post',
+    pattern: /^\/config-changes\/(demo-tr-chg-[^/]+)\/restore$/,
+    handler: ({ match, body }) => restore(match[1], parseBody(body)),
+  },
+  {
+    method: 'get',
+    pattern: /^\/tax-reform\/cfop-rules\/reach$/,
+    handler: ({ params }) => {
+      seed();
+      return cfopReach(params);
     },
   },
   {
@@ -807,6 +1102,11 @@ export const taxReformDemoRoutes: MockRoute[] = [
     method: 'get',
     pattern: new RegExp(`^/tax-reform/${RESOURCE}$`),
     handler: ({ match, params }) => list(match[1] as TaxReformResource, params),
+  },
+  {
+    method: 'get',
+    pattern: new RegExp(`^/tax-reform/${RESOURCE}/([^/]+)$`),
+    handler: ({ match }) => one(match[1] as TaxReformResource, match[2]),
   },
   {
     method: 'post',

@@ -91,6 +91,7 @@ import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { SelectCultivation } from '@/components/Form/SelectCultivation';
+import { ignoreToastInteraction } from '@/components/ui/ignoreToastInteraction';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -537,6 +538,7 @@ export function InlineProductModal({
       onOpenChange={(details: { open: boolean }) => {
         if (!details.open) handleClose();
       }}
+      onInteractOutside={ignoreToastInteraction}
       size="xl"
       lazyMount
       unmountOnExit
@@ -563,8 +565,16 @@ export function InlineProductModal({
                 // Pattern 14, regra 3 (`get_pwa_complex_screen_compositions_pattern`)
                 // — `<form id>` no `Dialog.Body` + `Button type="submit" form="..."`
                 // no `Dialog.Footer` (evita `onClick={handleSubmit(...)}`, preserva
-                // validação nativa do form).
-                <form id="product-modal-form" onSubmit={handleSubmit(onSubmit)}>
+                // validação nativa do form). O modal vive dentro do `<Form>` do Pedido
+                // (`OrderItemRow`): sem o `stopPropagation`, o submit do produto
+                // subia pela árvore do React e salvava também o Pedido.
+                <form
+                  id="product-modal-form"
+                  onSubmit={(event) => {
+                    event.stopPropagation();
+                    handleSubmit(onSubmit)(event);
+                  }}
+                >
                   <SimpleGrid columns={columnsForm.threeColumns} gap={4}>
                     <Input
                       label={productText.form.fields.description}

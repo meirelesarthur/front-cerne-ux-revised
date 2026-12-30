@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { rankQuotations, summarizeQuotations } from './quotationRanking';
+import { formatSavingPercent, rankQuotations, summarizeQuotations } from './quotationRanking';
 
 const q = (
   uuid: string,
@@ -20,6 +20,16 @@ describe('rankQuotations', () => {
     ]);
     expect(ranked.map((r) => r.quotation.uuid)).toEqual(['d', 'c', 'a', 'b']);
     expect(ranked.map((r) => r.netValue)).toEqual([380, 440, 500, null]);
+  });
+
+  // 29/12/2026 (front oficial): o frete entra no valor final da proposta e pode mudar a de menor valor.
+  it('valor final = itens + frete − desconto', () => {
+    const ranked = rankQuotations([
+      { ...q('barata-com-frete', 3, 400, 0), freight_value: 150 },
+      { ...q('sem-frete', 3, 500, 0), freight_value: null },
+    ]);
+    expect(ranked.map((r) => [r.quotation.uuid, r.netValue])).toEqual([['sem-frete', 500], ['barata-com-frete', 550]]);
+    expect(ranked[0].isBest).toBe(true);
   });
 
   it('marca só a recebida de menor valor como menor valor', () => {
@@ -44,6 +54,14 @@ describe('rankQuotations', () => {
       q('c', 1, 0, 0, '2026-11-05'),
     ]);
     expect(ranked.map((r) => r.quotation.uuid)).toEqual(['b', 'c', 'a']);
+  });
+});
+
+describe('formatSavingPercent', () => {
+  it('"—" sem resposta ou sem desconto; com desconto, formato brasileiro', () => {
+    expect(formatSavingPercent(12.5, false)).toBe('—');
+    expect(formatSavingPercent(0, true)).toBe('—');
+    expect(formatSavingPercent(12.5, true)).toBe('12,50%');
   });
 });
 

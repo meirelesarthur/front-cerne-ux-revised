@@ -104,7 +104,7 @@ export function RequestQuotationPublicPage() {
 
   // Total enviado agora (só depois de um POST bem-sucedido) — mostra o cartão de
   // confirmação mesmo que a reconsulta do `GET` ainda esteja em andamento.
-  const [submitted, setSubmitted] = useState<{ total: number; unavailable: number } | null>(null);
+  const [submitted, setSubmitted] = useState<{ total: number; notQuoted: number } | null>(null);
 
   // PROTÓTIPO (Onda 3, 01/12/2026): o link pede senha antes de mostrar a cotação.
   // O token do desbloqueio fica só na sessão da aba (recarregar não pede de novo).
@@ -130,7 +130,7 @@ export function RequestQuotationPublicPage() {
     refetchOnWindowFocus: false,
   });
 
-  function handleSubmittedOrAlreadySubmitted(submitted?: { total: number; unavailable: number }) {
+  function handleSubmittedOrAlreadySubmitted(submitted?: { total: number; notQuoted: number }) {
     if (submitted) setSubmitted(submitted);
     query.refetch();
   }
@@ -197,7 +197,7 @@ export function RequestQuotationPublicPage() {
               description={text.notFoundState.description}
             />
           ) : submitted !== null ? (
-            <RequestQuotationPublicSuccess total={submitted.total} unavailable={submitted.unavailable} />
+            <RequestQuotationPublicSuccess total={submitted.total} notQuoted={submitted.notQuoted} />
           ) : locked ? (
             <StateCard
               icon="clock"

@@ -7,12 +7,15 @@
 // As recusas são as mesmas do simulador (mesma frase); a explicação de cada manifestação fica na dica.
 // 07/12/2026 (decisão do dono; substitui a PF7-7): "Nota sem XML" (`ManualEntryDialog`), caminho secundário com
 // motivo obrigatório; a conferência dos campos é a regra pura `manualEntryRules.ts`, a mesma do simulador.
+// 29/12/2026 (front oficial): a ordem dos campos é fornecedor, emissor, tipo, número, série, emissão, motivo e itens;
+// "Cadastrar fornecedor" abre em outra aba; o total aparece; a nota repetida oferece "Abrir a nota digitada".
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
 
-import { Box, Flex, SimpleGrid, Stack, Text } from '@chakra-ui/react';
+import { Box, Flex, Link, SimpleGrid, Stack, Text } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
+import { Link as RouterLink } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
@@ -22,6 +25,7 @@ import { MoneyInput } from '@/components/Form/MoneyInput';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { Textarea } from '@/components/Form/Textarea';
+import { BlockNotice } from '@/components/ui/BlockNotice';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { Radio, RadioGroup } from '@/components/ui/radio';
 import { RepeaterList } from '@/components/ui/RepeaterList';
@@ -36,13 +40,21 @@ import type { Option } from '@/@types/option';
 
 import {
   EMPTY_MANUAL_ITEM,
+  MANUAL_DESCRIPTION_MAX,
+  MANUAL_DOCUMENT_TYPES,
   MANUAL_ENTRY_REASONS,
+  MANUAL_NUMBER_MAX,
   MANUAL_REASON_TEXT_MAX,
+  MANUAL_SERIES_MAX,
+  MANUAL_UNIT_MAX,
+  type ManualDocumentType,
   type ManualEntryItemInput,
   type ManualEntryProblem,
   manualEntryProblems,
   manualEntryProblemText,
   type ManualEntryReason,
+  manualNoteItemTotal,
+  NEW_SUPPLIER_PATH,
 } from '@/pages/Fiscal/prototype/manualEntryRules';
 import {
   createManualDocument,
@@ -63,7 +75,7 @@ import {
   uploadDocumentXml,
 } from '@/pages/Fiscal/prototype/receivedDocumentsService';
 
-import { fill } from '../../NfeEmitidas/prototype/nfeView';
+import { fill, money } from '../../NfeEmitidas/prototype/nfeView';
 
 import { documentLabel } from './receivedDocumentsView';
 
@@ -350,6 +362,12 @@ export function UploadXmlDialog({
 
 // ---- nota sem XML (07/12/2026) -----------------------------------------------------------------------------------
 
+/** A nota que já existe, quando a recusa é de nota repetida. */
+function duplicateOf(error: unknown): string | null {
+  const data = (error as { response?: { data?: { code?: string; data?: { document_uuid?: string } } } })?.response?.data;
+  return data?.code === 'received.duplicate' ? (data.data?.document_uuid ?? null) : null;
+}
+
 /**
  * Nota de entrada sem XML: os dados do documento digitados e o motivo, obrigatório. O documento criado entra na fila
  * a lançar com a origem "Digitada" e segue pela mesma conferência (a tela que chama abre a ficha em `onCreated`).
@@ -358,6 +376,7 @@ export function ManualEntryDialog({
   isOpen,
   onClose,
   onCreated,
+  onOpenExisting,
   issuers,
   supplierUuid,
   author,
@@ -365,6 +384,8 @@ export function ManualEntryDialog({
   isOpen: boolean;
   onClose: () => void;
   onCreated: (row: ReceivedDocumentRow) => void | Promise<void>;
+  /** Abre a nota que já existe (recusa de nota repetida). */
+  onOpenExisting: (documentUuid: string) => void;
   /** Os emissores do contratante (quem recebeu a nota). */
   issuers: ReceivedIssuer[];
   /** Fornecedor já escolhido (ex.: o da ordem, quando a nota vem do "Vincular nota"). */
@@ -387,12 +408,14 @@ export function ManualEntryDialog({
   const [reasonText, setReasonText] = useState('');
   const [supplier, setSupplier] = useState<string | null>(supplierUuid ?? null);
   const [issuer, setIssuer] = useState<string | null>(null);
+  const [documentType, setDocumentType] = useState<ManualDocumentType | null>(null);
   const [number, setNumber] = useState('');
   const [series, setSeries] = useState('');
-  const [issuedAt, setIssuedAt] = useState(today);
+  const [issuedAt, setIssuedAt] = useState('');
   const [items, setItems] = useState<ManualEntryItemInput[]>([{ ...EMPTY_MANUAL_ITEM }]);
   const [problems, setProblems] = useState<ManualEntryProblem[]>([]);
   const [serverError, setServerError] = useState<string | undefined>();
+  const [existing, setExisting] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
@@ -401,12 +424,14 @@ export function ManualEntryDialog({
     setReasonText('');
     setSupplier(supplierUuid ?? null);
     setIssuer(issuers.length === 1 ? issuers[0].uuid : null);
+    setDocumentType(null);
     setNumber('');
     setSeries('');
-    setIssuedAt(today);
+    setIssuedAt('');
     setItems([{ ...EMPTY_MANUAL_ITEM }]);
     setProblems([]);
     setServerError(undefined);
+    setExisting(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
@@ -416,11 +441,12 @@ export function ManualEntryDialog({
     label: item.name,
   }));
   const issuerOptions: Option<string>[] = issuers.map((item) => ({ value: item.uuid, label: item.name }));
-  const unitOptions: Option<string>[] = (optionsQuery.data?.units ?? []).map((unit) => ({ value: unit, label: unit }));
+  const total = items.reduce((sum, item) => sum + manualNoteItemTotal({ ...item, discount: null }), 0);
 
   const clear = () => {
     setProblems([]);
     setServerError(undefined);
+    setExisting(null);
   };
   const errorOf = (code: ManualEntryProblem['code'], row?: number) => {
     const found = problems.find((problem) => problem.code === code && (row === undefined || problem.row === row));
@@ -437,10 +463,11 @@ export function ManualEntryDialog({
       reason_text: reason === 'other' ? reasonText.trim() : null,
       supplier_uuid: supplier,
       issuer_uuid: issuer,
+      document_type: documentType,
       number: number.trim(),
       series: series.trim() || null,
       issued_at: issuedAt,
-      items,
+      items: items.map((item) => ({ ...item, unit: item.unit.trim().toUpperCase() })),
     };
     const found = manualEntryProblems(input, today);
     setProblems(found);
@@ -448,11 +475,12 @@ export function ManualEntryDialog({
     setSending(true);
     try {
       const row = await createManualDocument(input, author);
-      toaster.success({ title: fill(M.done, { document: documentLabel(row, text), supplier: row.supplier.name }) });
+      toaster.success({ title: M.done });
       await onCreated(row);
       onClose();
     } catch (err) {
       setServerError(extractApiErrorMessage(err) ?? undefined);
+      setExisting(duplicateOf(err));
     } finally {
       setSending(false);
     }
@@ -463,6 +491,7 @@ export function ManualEntryDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={M.title}
+      subtitle={M.description}
       size="lg"
       footer={
         <>
@@ -472,6 +501,124 @@ export function ManualEntryDialog({
       }
     >
       <Stack gap={4}>
+        {serverError && (
+          <Box role="alert">
+            <BlockNotice
+              mt={0}
+              reason={serverError}
+              action={
+                existing
+                  ? {
+                      label: M.openExisting,
+                      onClick: () => {
+                        onClose();
+                        onOpenExisting(existing);
+                      },
+                    }
+                  : undefined
+              }
+            />
+          </Box>
+        )}
+        <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
+          <Stack gap={1}>
+            <Select
+              name="manual.supplier"
+              label={M.supplier}
+              placeholder={M.supplierPlaceholder}
+              isRequired
+              disablePortal
+              loading={optionsQuery.isLoading}
+              options={supplierOptions}
+              value={supplierOptions.find((option) => option.value === supplier) ?? null}
+              onChange={(picked) => {
+                setSupplier((picked as Option<string> | null)?.value ?? null);
+                clear();
+              }}
+              error={errorOf('supplier')}
+            />
+            <Link asChild fontSize="sm" alignSelf="flex-start">
+              <RouterLink to={NEW_SUPPLIER_PATH} target="_blank" rel="noopener noreferrer">
+                {M.createSupplier}
+              </RouterLink>
+            </Link>
+          </Stack>
+          <Select
+            name="manual.issuer"
+            label={M.issuer}
+            placeholder={M.issuerPlaceholder}
+            isRequired
+            disablePortal
+            options={issuerOptions}
+            value={issuerOptions.find((option) => option.value === issuer) ?? null}
+            onChange={(picked) => {
+              setIssuer((picked as Option<string> | null)?.value ?? null);
+              clear();
+            }}
+            error={errorOf('issuer')}
+          />
+        </SimpleGrid>
+        <Stack gap={2}>
+          <Text fontWeight="medium">{M.documentType}</Text>
+          <RadioGroup
+            value={documentType}
+            onValueChange={(details: { value: string | null }) => {
+              setDocumentType((details.value as ManualDocumentType | null) ?? null);
+              clear();
+            }}
+            aria-label={M.documentType}
+          >
+            <Flex gap={6} wrap="wrap">
+              {MANUAL_DOCUMENT_TYPES.map((key) => (
+                <Radio key={key} value={key}>
+                  {M.documentTypes[key]}
+                </Radio>
+              ))}
+            </Flex>
+          </RadioGroup>
+          {errorOf('documentType') && (
+            <Text color="feedBack.errorMain" fontSize="sm" role="alert">
+              {errorOf('documentType')}
+            </Text>
+          )}
+        </Stack>
+        <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
+          <Input
+            name="manual.number"
+            label={M.number}
+            isRequired
+            maxLength={MANUAL_NUMBER_MAX}
+            value={number}
+            onChange={(event) => {
+              setNumber(event.target.value);
+              clear();
+            }}
+            error={errorOf('number')}
+          />
+          <Input
+            name="manual.series"
+            label={M.series}
+            maxLength={MANUAL_SERIES_MAX}
+            value={series}
+            onChange={(event) => {
+              setSeries(event.target.value);
+              clear();
+            }}
+          />
+          <Input
+            name="manual.issued_at"
+            type="date"
+            label={M.issuedAt}
+            isRequired
+            max={today}
+            value={issuedAt}
+            onChange={(event) => {
+              setIssuedAt(event.target.value);
+              clear();
+            }}
+            error={errorOf('issuedAt') ?? errorOf('issuedFuture')}
+          />
+        </SimpleGrid>
         <Select
           name="manual.reason"
           label={M.reasonLabel}
@@ -499,78 +646,10 @@ export function ManualEntryDialog({
               setReasonText(event.target.value);
               clear();
             }}
+            helperText={fill(M.reasonCounter, { count: reasonText.trim().length, max: MANUAL_REASON_TEXT_MAX })}
             error={errorOf('reasonText')}
           />
         )}
-        <SimpleGrid columns={{ base: 1, md: 2 }} gap={4}>
-          <Select
-            name="manual.supplier"
-            label={M.supplier}
-            placeholder={M.supplierPlaceholder}
-            isRequired
-            disablePortal
-            loading={optionsQuery.isLoading}
-            options={supplierOptions}
-            value={supplierOptions.find((option) => option.value === supplier) ?? null}
-            onChange={(picked) => {
-              setSupplier((picked as Option<string> | null)?.value ?? null);
-              clear();
-            }}
-            error={errorOf('supplier')}
-          />
-          <Select
-            name="manual.issuer"
-            label={M.issuer}
-            placeholder={M.issuerPlaceholder}
-            isRequired
-            disablePortal
-            options={issuerOptions}
-            value={issuerOptions.find((option) => option.value === issuer) ?? null}
-            onChange={(picked) => {
-              setIssuer((picked as Option<string> | null)?.value ?? null);
-              clear();
-            }}
-            error={errorOf('issuer')}
-          />
-        </SimpleGrid>
-        <SimpleGrid columns={{ base: 1, md: 3 }} gap={4}>
-          <Input
-            name="manual.number"
-            label={M.number}
-            isRequired
-            maxLength={9}
-            inputMode="numeric"
-            value={number}
-            onChange={(event) => {
-              setNumber(event.target.value.replace(/\D/g, ''));
-              clear();
-            }}
-            error={errorOf('number')}
-          />
-          <Input
-            name="manual.series"
-            label={M.series}
-            maxLength={3}
-            value={series}
-            onChange={(event) => {
-              setSeries(event.target.value);
-              clear();
-            }}
-          />
-          <Input
-            name="manual.issued_at"
-            type="date"
-            label={M.issuedAt}
-            isRequired
-            max={today}
-            value={issuedAt}
-            onChange={(event) => {
-              setIssuedAt(event.target.value);
-              clear();
-            }}
-            error={errorOf('issuedAt') ?? errorOf('issuedFuture')}
-          />
-        </SimpleGrid>
 
         <Stack gap={2}>
           <Text fontWeight="medium">{M.items}</Text>
@@ -594,22 +673,21 @@ export function ManualEntryDialog({
                     name={`manual.items.${index}.description`}
                     label={M.item.description}
                     isRequired
-                    maxLength={120}
+                    maxLength={MANUAL_DESCRIPTION_MAX}
                     value={items[index].description}
                     onChange={(event) => patchItem(index, { description: event.target.value })}
                     error={errorOf('itemDescription', index + 1)}
                   />
                 </Box>
                 <Box gridColumn={{ md: 'span 2' }}>
-                  <Select
+                  <Input
                     name={`manual.items.${index}.unit`}
                     label={M.item.unit}
+                    placeholder={M.unitPlaceholder}
                     isRequired
-                    noClearable
-                    disablePortal
-                    options={unitOptions}
-                    value={unitOptions.find((option) => option.value === items[index].unit) ?? null}
-                    onChange={(picked) => patchItem(index, { unit: (picked as Option<string> | null)?.value ?? '' })}
+                    maxLength={MANUAL_UNIT_MAX}
+                    value={items[index].unit}
+                    onChange={(event) => patchItem(index, { unit: event.target.value })}
                     error={errorOf('itemUnit', index + 1)}
                   />
                 </Box>
@@ -642,13 +720,10 @@ export function ManualEntryDialog({
               {errorOf('items')}
             </Text>
           )}
-        </Stack>
-
-        {serverError && (
-          <Text color="feedBack.errorMain" fontSize="sm" role="alert">
-            {serverError}
+          <Text textAlign="right" fontWeight="semibold">
+            {fill(M.total, { value: money(total) })}
           </Text>
-        )}
+        </Stack>
       </Stack>
     </CustomDialog>
   );

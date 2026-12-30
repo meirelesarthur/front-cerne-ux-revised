@@ -9,14 +9,9 @@
 //     `SimpleTable` com cabeçalho em caixa-alta, campos sem rótulo próprio (só `aria-label`), lixeira à direita e o
 //     cabeçalho da aba "título + contador" (`RequestTabHeader`). Cada célula é um componente com o seu
 //     `useController`/`useWatch` (a tabela recebe células prontas);
-//   - colunas Produto, Unidade, Quantidade, Valor, Desconto (%), Desconto, Total, Operação e Tributos (o % ANTES do R$);
-//     refino de 22/12: Operação e Tributos vão na LINHA COMPLEMENTAR do item (`BudgetItemSubLine`), embaixo dos números,
-//     para a tabela caber sem rolagem lateral e Produto/Quantidade/Valor/Total ficarem em primeiro plano;
-//   - coluna Operação: sem Operação própria mostra "Do cabeçalho: {Operação}" e pode ser trocada; com o produto
-//     escolhido, o seletor oferece só Operações compatíveis (produto de tipo fiscal `servico` ↔ Tipo de serviço). A
-//     recusa 422 (`items.N.operation_uuid`) aparece na célula;
-//   - coluna Tributos: total do item (da última gravação) e "Ver tributos", que abre a linha de detalhe da tabela
-//     (`SimpleTable`, linha `detail`) com o `BudgetItemTaxesDetail`. Item novo: "Calculado ao salvar".
+//   - colunas Produto, Unidade, Quantidade, Valor, Desconto (%), Desconto e Total (o % ANTES do R$);
+//   - 29/12/2026 (front oficial): Operação e Tributos do item saem da linha e vão para a seção recolhível "Detalhar
+//     impostos" embaixo da tabela (`SalesItemsTaxesFormSection`, a mesma do Pedido), com a foto fiscal do item.
 //
 // Regras herdadas do oficial (UT-000940/942, GAP-BG-FE-08, AJUSTE #4): unidade do cache das opções; valor unitário
 // padrão pelo `las_price` do produto completo (`getProduct`) no change; total da linha calculado; desconto acima do
@@ -26,7 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Box, IconButton, Text, useDisclosure } from '@chakra-ui/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   type Control,
   type FieldArrayWithId,
@@ -34,7 +29,6 @@ import {
   type UseFieldArrayAppend,
   type UseFieldArrayRemove,
   useController,
-  useFormState,
   useWatch,
 } from 'react-hook-form';
 
@@ -47,6 +41,8 @@ import { NumberInput } from '@/components/Form/NumberInput';
 import { PercentInput } from '@/components/Form/PercentInput';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { IconButtonTable } from '@/components/IconButtonTable';
+import { isServiceProduct } from '@/components/Sales/sales-fiscal';
+import { SalesItemsTaxesFormSection } from '@/components/Sales/SalesItemsTaxesSection';
 import { Icon } from '@/components/ui/Icon';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
@@ -66,9 +62,6 @@ import type { BudgetForm, BudgetItemForm } from '@/@types/v2/Budgets';
 
 import { type BudgetOperationOption, operationFitsProduct } from './budget-operation';
 import { computeBudgetItemDiscountFromPercent, computeBudgetItemDiscountPercent } from './budget-item-discount';
-import { BudgetItemSubLine, BudgetItemTaxesInline } from './BudgetItemSubLine';
-import { BudgetItemTaxesDetail } from './BudgetItemTaxesDetail';
-import { BudgetOperationSelect } from './BudgetOperationSelect';
 
 import type { ProductFormModalSavedPayload } from '@/pages/CadastrosBase/Produtos/Catalogo/ProductFormModal';
 
@@ -119,18 +112,6 @@ export function measurementUnit(measurement?: { name?: string | null; descriptio
 }
 
 /**
- * O produto é de tipo fiscal `servico`? `null` = sem tipo fiscal informado na resposta.
- * @param {object|null|undefined} product - produto do item, com `fiscal_product_type`.
- * @return {boolean|null} `true` para serviço, `false` para os demais, `null` sem tipo fiscal.
- */
-export function isServiceProduct(
-  product: { fiscal_product_type?: { code?: string | null } | null } | null | undefined
-): boolean | null {
-  if (!product || product.fiscal_product_type === undefined) return null;
-  return product.fiscal_product_type?.code === 'servico';
-}
-
-/**
  * Shape default de uma linha de item NOVA (a mesma do botão "Adicionar Item"). A Operação nasce `null` (= a do
  * cabeçalho) e os tributos também ("Calculado ao salvar").
  * @return {BudgetItemForm} Objeto vazio, pronto para `append`/`defaultValues`.
@@ -147,6 +128,7 @@ export function createEmptyBudgetItem(): BudgetItemForm {
     operation: null,
     product_is_service: null,
     taxes: null,
+    tax_sheet: null,
   };
 }
 
@@ -394,94 +376,6 @@ function TotalCell({ control, index }: Pick<CellProps, 'control' | 'index'>) {
   );
 }
 
-/** Operação do item: a própria ou "Do cabeçalho: {Operação}"; só as compatíveis com o produto. */
-function OperationCell({
-  control,
-  index,
-  languageGB,
-  disabled,
-  headerOperation,
-}: CellProps & { headerOperation: BudgetOperationOption | null }) {
-  const itemText = languageGB.budgets.budget.form.fields.item;
-  const { field, fieldState } = useController({ control, name: `items.${index}.operation` });
-  const product = useWatch({ control, name: `items.${index}.product` }) as BudgetItemForm['product'];
-  const knownIsService = useWatch({ control, name: `items.${index}.product_is_service` }) as
-    | boolean
-    | null
-    | undefined;
-  // Item de orçamento já gravado: a API não manda o tipo fiscal do produto no item, então ele é lido do produto
-  // completo (`getProduct`, em cache por produto) só para filtrar as Operações compatíveis (como no oficial).
-  const productUuid = product?.value;
-  const fiscalTypeQuery = useQuery({
-    queryKey: [queryKey.budgets.budget, 'product-fiscal-type', productUuid],
-    queryFn: async () => isServiceProduct((await getProduct(productUuid as string)).data),
-    enabled: !!productUuid && (knownIsService === null || knownIsService === undefined),
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
-  const productIsService = knownIsService ?? fiscalTypeQuery.data ?? null;
-
-  return (
-    <Box data-testid={`budget-item-${index}-operation`} w={{ base: '100%', md: '440px' }}>
-      <BudgetOperationSelect
-        name={field.name}
-        ariaLabel={itemText.operation}
-        placeholder={
-          headerOperation ? `${itemText.operationFromHeader}: ${headerOperation.label}` : itemText.operationFromHeader
-        }
-        value={(field.value as BudgetOperationOption | null) ?? null}
-        onChange={(option) => field.onChange(option)}
-        error={fieldState.error?.message}
-        disabled={disabled}
-        isClearable
-        productIsService={productIsService}
-      />
-    </Box>
-  );
-}
-
-/** Total de tributos do item (última gravação) e o botão que abre o detalhe. */
-function TaxesCell({
-  control,
-  index,
-  languageGB,
-  open,
-  onToggle,
-}: Pick<CellProps, 'control' | 'index' | 'languageGB'> & { open: boolean; onToggle: () => void }) {
-  const itemText = languageGB.budgets.budget.form.fields.item;
-  const taxes = useWatch({ control, name: `items.${index}.taxes` }) as BudgetItemForm['taxes'];
-  return (
-    <BudgetItemTaxesInline
-      label={itemText.taxes}
-      value={taxes ? formatCurrencyBRL(taxes.total) : itemText.taxesOnSave}
-      muted={!taxes}
-      canToggle={!!taxes}
-      open={open}
-      onToggle={onToggle}
-      showLabel={itemText.showTaxes}
-      hideLabel={itemText.hideTaxes}
-      testIdPrefix={`budget-item-${index}`}
-    />
-  );
-}
-
-/** Linha de detalhe: o IBS/CBS estimado do item, com o aviso de valores antigos quando o item mudou. */
-function TaxesDetail({ control, index }: Pick<CellProps, 'control' | 'index'>) {
-  const taxes = useWatch({ control, name: `items.${index}.taxes` }) as BudgetItemForm['taxes'];
-  const { dirtyFields } = useFormState({ control });
-  const dirty = (dirtyFields.items?.[index] ?? {}) as Record<string, unknown>;
-  const changed = ['product', 'quantity', 'amount', 'discount', 'operation'].some((key) => hasDirtyLeaf(dirty[key]));
-  return <BudgetItemTaxesDetail taxes={taxes} stale={!!taxes && changed} testId={`budget-item-${index}-taxes`} />;
-}
-
-function hasDirtyLeaf(value: unknown): boolean {
-  if (value === true) return true;
-  if (Array.isArray(value)) return value.some(hasDirtyLeaf);
-  if (value && typeof value === 'object') return Object.values(value).some(hasDirtyLeaf);
-  return false;
-}
-
 // ---- Editor --------------------------------------------------------------------------------------------------------
 
 export function BudgetItemsEditor({
@@ -495,27 +389,14 @@ export function BudgetItemsEditor({
 }: BudgetItemsEditorProps) {
   const text = languageGB.budgets.budget;
   const itemText = text.form.fields.item;
-  const [openTaxes, setOpenTaxes] = useState<Set<string>>(new Set());
 
   // Cast local (não vaza na API pública) — mesmo racional do irmão `RequisitionItemsEditor`.
   const itemControl = control as unknown as ItemControl;
   const arrayError = (errors as { items?: { message?: string } })?.items?.message;
-  const headerOperation =
-    (useWatch({ control, name: 'operation' }) as BudgetOperationOption | null | undefined) ?? null;
-
-  function toggleTaxes(id: string) {
-    setOpenTaxes((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
 
   const cell = { control: itemControl, languageGB, disabled };
 
-  // Ordem das colunas (ajuste de 18/12: % antes de R$). Refino de 22/12: Operação e Tributos na linha complementar do
-  // item (`sub`), para os números caberem sem rolagem lateral; Produto fica preso à esquerda se ainda faltar espaço.
+  // Ordem das colunas (ajuste de 18/12: % antes de R$). Produto fica preso à esquerda se faltar espaço.
   const columns: SimpleTableColumn[] = [
     { key: 'product', header: itemText.product, minWidth: '196px', sticky: true },
     { key: 'unit', header: itemText.unit },
@@ -530,54 +411,32 @@ export function BudgetItemsEditor({
     { key: 'actions', header: '', align: 'right', stickyEnd: true },
   ];
 
-  const rows: SimpleTableRow[] = fields.flatMap((field, index): SimpleTableRow[] => {
-    const open = openTaxes.has(field.id);
-    const dataRow: SimpleTableRow = {
-      key: field.id,
-      sub: (
-        <BudgetItemSubLine
-          operationLabel={itemText.operation}
-          operationHint={itemText.operationHint}
-          operation={<OperationCell {...cell} index={index} headerOperation={headerOperation} />}
-          taxes={
-            <TaxesCell
-              control={itemControl}
-              index={index}
-              languageGB={languageGB}
-              open={open}
-              onToggle={() => toggleTaxes(field.id)}
-            />
-          }
-        />
+  const rows: SimpleTableRow[] = fields.map((field, index) => ({
+    key: field.id,
+    cells: {
+      product: <ProductCell {...cell} index={index} />,
+      unit: <UnitCell control={itemControl} index={index} />,
+      quantity: <NumberCell {...cell} index={index} name="quantity" />,
+      amount: <NumberCell {...cell} index={index} name="amount" />,
+      discount_percent: <DiscountPercentCell {...cell} index={index} />,
+      discount: <DiscountCell {...cell} index={index} />,
+      total: <TotalCell control={itemControl} index={index} />,
+      actions: (
+        <IconButtonTable
+          type="button"
+          aria-label={itemText.removeItem}
+          mensegerTooltip={itemText.removeItem}
+          size="sm"
+          color="fg.error"
+          variant="ghost"
+          disabled={disabled}
+          onClick={() => remove(index)}
+        >
+          <Icon name="delete" size="sm" />
+        </IconButtonTable>
       ),
-      cells: {
-        product: <ProductCell {...cell} index={index} />,
-        unit: <UnitCell control={itemControl} index={index} />,
-        quantity: <NumberCell {...cell} index={index} name="quantity" />,
-        amount: <NumberCell {...cell} index={index} name="amount" />,
-        discount_percent: <DiscountPercentCell {...cell} index={index} />,
-        discount: <DiscountCell {...cell} index={index} />,
-        total: <TotalCell control={itemControl} index={index} />,
-        actions: (
-          <IconButtonTable
-            type="button"
-            aria-label={itemText.removeItem}
-            mensegerTooltip={itemText.removeItem}
-            size="sm"
-            color="fg.error"
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => remove(index)}
-          >
-            <Icon name="delete" size="sm" />
-          </IconButtonTable>
-        ),
-      },
-    };
-    return open
-      ? [dataRow, { key: `${field.id}-taxes`, kind: 'detail', content: <TaxesDetail control={itemControl} index={index} /> }]
-      : [dataRow];
-  });
+    },
+  }));
 
   return (
     <Box data-testid="budget-items-table">
@@ -603,6 +462,17 @@ export function BudgetItemsEditor({
       ) : (
         <SimpleTable columns={columns} rows={rows} ariaLabel={itemText.sectionTitle} density="compact" />
       )}
+
+      <SalesItemsTaxesFormSection
+        control={control}
+        fields={fields}
+        errors={errors}
+        disabled={disabled}
+        storageKey="budget.items.taxes"
+        testIdPrefix="budget-item"
+        productQueryKey={queryKey.budgets.budget}
+        testId="budget-items-taxes-section"
+      />
     </Box>
   );
 }

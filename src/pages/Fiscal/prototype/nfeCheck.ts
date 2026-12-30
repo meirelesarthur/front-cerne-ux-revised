@@ -13,6 +13,7 @@ import {
   checkApportionment,
 } from '@/utils/apportionmentRules';
 import type { FiscalScope } from '@/utils/fiscalCodeRules';
+import { installmentsTarget } from '@/utils/nfePayable';
 import {
   type NfeIssue,
   type NfeIssueTexts,
@@ -25,6 +26,10 @@ import type { ProductFiscalField } from '@/utils/productFiscalCompleteness';
 import type { TaxField } from '@/utils/taxPrecedence';
 
 import type { NfeResolved } from './nfeService';
+
+/** O total que vira título: o total a receber quando ele difere do total da nota (29/12/2026, front oficial). */
+export const receivableTotal = (totals: NfeResolved['totals']): number =>
+  installmentsTarget(totals.total, totals.payable);
 
 export interface NfeCheckLabels {
   productField: Record<ProductFiscalField, string> | Partial<Record<string, string>>;
@@ -48,7 +53,8 @@ export function nfeCheckInput(
   }));
   // Decisão do dono, 07/12/2026: a linha sem categoria financeira é aviso (não impede a emissão). O resto do rateio é
   // conferido como se a categoria estivesse escolhida (um marcador por linha, para não acusar linha repetida).
-  const firstCheck = resolved.financial.generates ? checkApportionment(lines, resolved.totals.total) : null;
+  const total = receivableTotal(resolved.totals);
+  const firstCheck = resolved.financial.generates ? checkApportionment(lines, total) : null;
   const missingCategory = lines.some((line) => !line.category);
   const categoryWarning =
     firstCheck && missingCategory
@@ -61,7 +67,7 @@ export function nfeCheckInput(
               lines.map((line, index) =>
                 line.category ? line : { ...line, category: { uuid: `sem-categoria-${index}`, name: '', classification: null } }
               ),
-              resolved.totals.total
+              total
             )
           : firstCheck,
         labels.apportionment
@@ -69,6 +75,7 @@ export function nfeCheckInput(
     : null;
   return {
     today: resolved.on,
+    complementary: !!resolved.complement,
     issuer: resolved.issuer
       ? {
           uuid: resolved.issuer.uuid,
@@ -83,8 +90,10 @@ export function nfeCheckInput(
           name: resolved.operation.name,
           is_enabled: resolved.operation.is_enabled,
           unsupported: resolved.operation.unsupported,
+          requires: resolved.operation.requires,
         }
       : null,
+    links: resolved.links,
     recipient: resolved.recipient
       ? {
           name: resolved.recipient.name,
@@ -118,7 +127,7 @@ export function nfeCheckInput(
     })),
     financial: {
       generates: resolved.financial.generates,
-      total: resolved.totals.total,
+      total: receivableTotal(resolved.totals),
       installments: resolved.financial.installments,
       apportionment_problem: apportionment,
       apportionment_category_warning: categoryWarning,

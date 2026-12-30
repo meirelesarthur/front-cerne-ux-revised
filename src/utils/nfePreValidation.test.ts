@@ -67,6 +67,47 @@ const ready = (over: Partial<NfePreValidationInput> = {}): NfePreValidationInput
 
 const codes = (input: NfePreValidationInput) => nfePreValidation(input).map((i) => i.code);
 
+describe('vínculos, tipo da nota, pagamento e guia (29/12/2026, front oficial)', () => {
+  const links = {
+    ref_nfe: null,
+    order_number: null,
+    vehicle_plate: null,
+    note_type_required: false,
+    note_type: null,
+    payment_type: '15',
+    type_guide: null,
+    uf_guide: null,
+    number_guide: null,
+  };
+  const operation = { uuid: 'op', name: 'Remessa', is_enabled: true, unsupported: null };
+
+  it('a Operação exige nota de origem, pedido e veículo: cada falta impede, com o campo', () => {
+    const input = ready({ operation: { ...operation, requires: { invoice: true, order: true, vehicle: true } }, links });
+    const found = nfePreValidation(input).filter((i) => i.blocking);
+    expect(found.map((i) => i.code)).toEqual(['invoice_link_missing', 'order_link_missing', 'vehicle_link_missing']);
+    expect(found.map((i) => (i.target.kind === 'field' ? i.target.field : null))).toEqual([
+      'ref_nfe',
+      'order_number',
+      'vehicle_plate',
+    ]);
+    expect(
+      codes({ ...input, links: { ...links, ref_nfe: '1'.repeat(44), order_number: '12', vehicle_plate: 'ABC1D23' } })
+    ).toEqual([]);
+  });
+
+  it('nota de débito ou crédito sem o tipo e nota sem forma de pagamento são impedidas', () => {
+    expect(codes(ready({ links: { ...links, note_type_required: true } }))).toEqual(['note_type_missing']);
+    expect(codes(ready({ links: { ...links, payment_type: null } }))).toEqual(['payment_missing']);
+    // Nota gravada antes de o campo existir não vira pendência.
+    expect(codes(ready({ links: { ...links, payment_type: undefined } }))).toEqual([]);
+  });
+
+  it('guia com tipo pede a UF e o número', () => {
+    expect(codes(ready({ links: { ...links, type_guide: '1' } }))).toEqual(['guide_uf_missing', 'guide_number_missing']);
+    expect(codes(ready({ links: { ...links, type_guide: '1', uf_guide: 'TO', number_guide: '9' } }))).toEqual([]);
+  });
+});
+
 describe('nfePreValidation', () => {
   it('nota completa: nenhuma pendência, pode transmitir', () => {
     const issues = nfePreValidation(ready());

@@ -108,11 +108,44 @@ export interface ModuleProductRecord {
     emptyFarms: string;
     noStockControl: string;
   };
+  /** Aba "Códigos nos fornecedores" (29/12/2026: nomes, colunas e regras do front oficial). */
   suppliers: {
-    fields: { supplier: string; code: string; unit: string; conversion: string; factor: string; isDefault: string };
-    hints: { code: string; isDefault: string };
-    addSupplier: string;
-    emptySuppliers: string;
+    description: string;
+    ariaLabel: string;
+    columns: {
+      provider: string;
+      code: string;
+      unit: string;
+      factor: string;
+      lastOperation: string;
+      updated: string;
+      isDefault: string;
+      actions: string;
+    };
+    fields: { supplier: string; code: string; unit: string; factor: string };
+    placeholders: { supplier: string; code: string; unit: string };
+    hints: { factor: string; unit: string };
+    add: string;
+    saveRow: string;
+    editingRow: string;
+    /** `{name}` = o código da linha. */
+    editRow: string;
+    removeRow: string;
+    /** `{code}` = o código da linha. */
+    removeTitle: string;
+    removeDescription: string;
+    removeConfirm: string;
+    lastCodeWarning: string;
+    empty: string;
+    defaultBadge: string;
+    defaultBadgeInactive: string;
+    /** `{name}` = o fornecedor padrão. */
+    summaryNone: string;
+    summaryCurrent: string;
+    summaryInactive: string;
+    setDefault: string;
+    unsetDefault: string;
+    inactiveCannotDefault: string;
   };
   agronomic: {
     sections: { ingredients: string; registry: string; seed: string };
@@ -139,6 +172,8 @@ export interface ModuleProductRecord {
     weights: string;
     other_farm: string;
     one_default: string;
+    code_taken: string;
+    inactive_default: string;
     percent: string;
   };
   save: {

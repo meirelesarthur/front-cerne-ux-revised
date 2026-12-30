@@ -1,7 +1,8 @@
 // src/pages/CadastrosBase/Produtos/Catalogo/prototype/ProductRecordSections.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (07/12/2026; não portar enquanto a API não existir) — o conteúdo das abas da ficha do produto (Geral,
-// Unidades e embalagens, Estoque e rastreio, Fornecedores, Agronômico). Só compõe o kit (`FormSection`,
+// Unidades e embalagens, Estoque e rastreio, Agronômico; os códigos nos fornecedores ficam em
+// `ProductSupplierCodesSection.tsx`). Só compõe o kit (`FormSection`,
 // `RepeaterList`, `ToggleRow`, `Select`, `Input`, `NumberInput`, `ValueOrigin`, `FiscalCodeSelect`). Cada aba recebe a
 // ficha, devolve a ficha mudada e mostra a frase de cada campo recusado (as mesmas do simulador). Em leitura
 // (`readOnly`), os mesmos campos ficam desabilitados: o detalhe, a edição e a criação usam a mesma ficha.
@@ -41,7 +42,6 @@ import {
   type ProductPackaging,
   type ProductRecordData,
   productRecordProblems,
-  type ProductSupplierLink,
 } from '@/utils/productRecordRules';
 
 import type { Option } from '@/@types/option';
@@ -748,153 +748,7 @@ export function StockSection({
   );
 }
 
-// ---- Fornecedores (D-50) -----------------------------------------------------------------------------------------
-
-const EMPTY_LINK = (isDefault: boolean): ProductSupplierLink => ({
-  key: newRowKey('sp'),
-  supplier_uuid: null,
-  supplier_code: null,
-  unit: null,
-  conversion: 'multiply',
-  factor: 1,
-  is_default: isDefault,
-});
-
-export function SuppliersSection({ data, onChange, errors, options, readOnly }: RecordSectionProps) {
-  const text = useRecordText();
-  const F = text.suppliers.fields;
-  const suppliers: Option<string>[] = (options?.suppliers ?? []).map((s) => ({
-    value: s.uuid,
-    label: s.name,
-  }));
-  const units = unitOptions(options);
-  const conversions: Option<string>[] = (['multiply', 'divide'] as ConversionKind[]).map((value) => ({
-    value,
-    label: text.units.conversions[value],
-  }));
-  const setLink = (index: number, patch: Partial<ProductSupplierLink>) =>
-    onChange({
-      ...data,
-      suppliers: data.suppliers.map((s, i) => (i === index ? { ...s, ...patch } : s)),
-    });
-  /** Um só fornecedor padrão: marcar um desmarca os outros. */
-  const makeDefault = (index: number, checked: boolean) =>
-    onChange({
-      ...data,
-      suppliers: data.suppliers.map((s, i) => ({
-        ...s,
-        is_default: i === index ? checked : checked ? false : s.is_default,
-      })),
-    });
-
-  return (
-    <Stack gap={3}>
-      {errors['suppliers.default'] && (
-        <Text fontSize="sm" color="feedBack.errorMain" role="alert">
-          {errors['suppliers.default']}
-        </Text>
-      )}
-      <RepeaterList
-        count={data.suppliers.length}
-        rowKey={(index) => data.suppliers[index].key}
-        align="start"
-        addLabel={text.suppliers.addSupplier}
-        emptyText={text.suppliers.emptySuppliers}
-        disabled={readOnly}
-        onAdd={() =>
-          onChange({
-            ...data,
-            suppliers: [...data.suppliers, EMPTY_LINK(data.suppliers.length === 0)],
-          })
-        }
-        onRemove={(index) => {
-          const remaining = data.suppliers.filter((_, i) => i !== index);
-          // Saiu o padrão: o primeiro que sobrou passa a ser o padrão.
-          if (data.suppliers[index].is_default && remaining.length > 0)
-            remaining[0] = { ...remaining[0], is_default: true };
-          onChange({ ...data, suppliers: remaining });
-        }}
-        renderRow={(index) => {
-          const link = data.suppliers[index];
-          const at = `suppliers.${index}`;
-          return (
-            <Stack
-              gap={3}
-              pb={2}
-              borderBottomWidth="1px"
-              borderColor="semanticNeutral.200"
-              data-testid={`supplier-${index}`}
-            >
-              <SimpleGrid columns={{ base: 1, md: 5 }} gap={4}>
-                <Select
-                  name={`${at}.supplier_uuid`}
-                  label={F.supplier}
-                  placeholder={text.selectPlaceholder}
-                  options={suppliers}
-                  value={pick(suppliers, link.supplier_uuid)}
-                  onChange={(option: Option<string> | null) => setLink(index, { supplier_uuid: option?.value ?? null })}
-                  error={errors[`${at}.supplier_uuid`]}
-                  isRequired
-                  isDisabled={readOnly}
-                />
-                <Input
-                  name={`${at}.supplier_code`}
-                  label={F.code}
-                  tooltip={text.suppliers.hints.code}
-                  value={link.supplier_code ?? ''}
-                  onChange={(event) => setLink(index, { supplier_code: event.target.value || null })}
-                  error={errors[`${at}.supplier_code`]}
-                  isRequired
-                  disabled={readOnly}
-                />
-                <Select
-                  name={`${at}.unit`}
-                  label={F.unit}
-                  placeholder={text.selectPlaceholder}
-                  options={units}
-                  value={pick(units, link.unit)}
-                  onChange={(option: Option<string> | null) => setLink(index, { unit: option?.value ?? null })}
-                  error={errors[`${at}.unit`]}
-                  isRequired
-                  isDisabled={readOnly}
-                />
-                <Select
-                  name={`${at}.conversion`}
-                  label={F.conversion}
-                  options={conversions}
-                  value={pick(conversions, link.conversion)}
-                  onChange={(option: Option<string> | null) =>
-                    setLink(index, { conversion: (option?.value as ConversionKind) ?? 'multiply' })
-                  }
-                  noClearable
-                  isDisabled={readOnly}
-                />
-                <NumberInput
-                  name={`${at}.factor`}
-                  label={F.factor}
-                  allowDot
-                  decimalPlaces={4}
-                  value={link.factor}
-                  onValueChange={(factor) => setLink(index, { factor })}
-                  error={errors[`${at}.factor`]}
-                  isRequired
-                  disabled={readOnly}
-                />
-              </SimpleGrid>
-              <ToggleRow
-                label={F.isDefault}
-                hint={text.suppliers.hints.isDefault}
-                checked={link.is_default}
-                onChange={(checked) => makeDefault(index, checked)}
-                disabled={readOnly}
-              />
-            </Stack>
-          );
-        }}
-      />
-    </Stack>
-  );
-}
+// ---- Códigos nos fornecedores (D-50): em `ProductSupplierCodesSection.tsx` desde 29/12/2026 ------------------------
 
 // ---- Agronômico --------------------------------------------------------------------------------------------------
 

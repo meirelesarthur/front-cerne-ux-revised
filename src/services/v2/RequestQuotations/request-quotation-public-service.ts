@@ -121,19 +121,20 @@ function buildPublicSubmissionFormData(payload: PublicRequestQuotationSubmission
 
   fd.append('reponsible', payload.reponsible);
   fd.append('expiration_date', payload.expiration_date);
-  fd.append('delivery_date', payload.delivery_date); // 27/11: previsão de entrega da cotação
-  // 08/12/2026: "Aceita fornecimento parcial" (campo da proposta; API a fazer). Só vai quando a tela informa.
+  // 29/12/2026 (front oficial): frete, prazo em dias e fornecimento parcial. Ponto decimal; `1`/`0` no parcial;
+  // prazo vazio não vai (chave ausente não altera a proposta).
+  if (payload.freight_value !== undefined) fd.append('freight_value', payload.freight_value.toFixed(2));
+  if (payload.delivery_days !== undefined && payload.delivery_days !== null) {
+    fd.append('delivery_days', String(Math.trunc(payload.delivery_days)));
+  }
   if (payload.accepts_partial !== undefined) fd.append('accepts_partial', payload.accepts_partial ? '1' : '0');
   fd.append('total_value', String(payload.total_value));
 
   payload.items.forEach((item, index) => {
     fd.append(`items[${index}][request_item_uuid]`, item.request_item_uuid);
     fd.append(`items[${index}][unitary_value]`, String(item.unitary_value));
-    // 27/11: quantidade OFERTADA (o fornecedor pode ofertar menos que o pedido) e se o
-    // item está DISPONÍVEL (0 = sem estoque: não impede a cotação, mas fica explícito).
-    fd.append(`items[${index}][quantity]`, String(item.quantity));
-    fd.append(`items[${index}][available]`, item.available ? '1' : '0');
-    fd.append(`items[${index}][brand]`, item.brand);
+    // Item não cotado vai sem marca (a chave fica de fora).
+    if (item.brand !== null) fd.append(`items[${index}][brand]`, item.brand);
     if (item.observation) fd.append(`items[${index}][observation]`, item.observation);
   });
 
@@ -141,10 +142,6 @@ function buildPublicSubmissionFormData(payload: PublicRequestQuotationSubmission
     fd.append(`payments[${index}][payment_method]`, String(paymentRow.payment_method));
     fd.append(`payments[${index}][installments]`, String(paymentRow.installments));
     fd.append(`payments[${index}][interval]`, String(paymentRow.interval));
-    // Juros opcional (30/11/2026): só vai quando informado.
-    if (paymentRow.interest !== null) {
-      fd.append(`payments[${index}][interest]`, String(paymentRow.interest));
-    }
     fd.append(`payments[${index}][amount]`, String(paymentRow.amount));
     fd.append(`payments[${index}][total]`, String(paymentRow.total));
   });

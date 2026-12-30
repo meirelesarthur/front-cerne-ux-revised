@@ -13,7 +13,9 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     productAll: 'Todos los productos',
     harvest: 'Zafra',
     harvestAll: 'Todas las zafras',
+    clear: 'Limpiar filtros',
   },
+  pagination: { previous: 'Anterior', next: 'Siguiente', page: 'Página {page} de {pages}' },
   summary: {
     toReceive: 'Falta recibir {balance}',
     openCount: '1 factura abierta',
@@ -34,6 +36,7 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     shipments: 'Remesas vinculadas',
     shipmentsEmpty: 'Ninguna remesa recibida.',
     shipmentLine: '{document} · {date} · {quantity} {unit} de {product}',
+    shipmentReversed: 'revertida el {date}',
     closedInfo: 'Cerrada el {date} por {name}. Motivo: {reason}',
     concludedInfo: 'Concluida el {date}: todo el saldo fue recibido.',
   },

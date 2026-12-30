@@ -18,7 +18,7 @@
 //   GET    /tax-reform/summary · /tax-reform/history
 //   GET    /tax-reform/choice                    05-H: o par da 5110 e as Operações com regra própria
 //   GET    /tax-reform/cfop-rules/reach          05-H: alcance da regra geral por CFOP, antes de salvar
-// Restaurar usa o `POST /config-changes/{uuid}/restore` que já existe (`config-change-service`).
+//   POST   /config-changes/{uuid}/restore        restaura uma alteração do histórico; `{ reason }`
 // As recusas sobem como erro do axios; a tela lê `code`/`errors` (`taxReformErrors.ts`).
 // -----------------------------------------------------------------------------
 
@@ -404,6 +404,11 @@ export async function listTaxReformRowHistory(
     { page }
   );
   return toHistoryPage(data);
+}
+
+// Restaura uma alteração do histórico: a linha volta ao valor de antes dela (motivo obrigatório).
+export async function restoreTaxReformChange(changeUuid: string, reason: string): Promise<void> {
+  await api.V2.post(`/config-changes/${changeUuid}/restore`, { reason });
 }
 
 // ---------------------------------------------------------------------------- 05-H: regras de escolha (5110)

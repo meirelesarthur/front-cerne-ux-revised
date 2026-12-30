@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/services/api', () => ({ default: { V2: { get: vi.fn(), post: vi.fn() } } }));
 
 import {
+  countPurchaseOrderFilters,
   countPurchaseOrderViews,
   filterPurchaseOrders,
+  paginateOrders,
   purchaseOrderEntityPath,
   purchaseOrderHasBalance,
   purchaseOrderItemBalance,
@@ -107,6 +109,27 @@ describe('ordem de compra (etapa Ordem do objeto único)', () => {
     expect(purchaseOrderHasBalance({ status: 7, items: [item] })).toBe(true);
     expect(purchaseOrderHasBalance({ status: 8, items: [item] })).toBe(false);
     expect(purchaseOrderHasBalance({ status: 7, items: [{ ...item, received_quantity: 10 }] })).toBe(false);
+  });
+
+  // 29/12/2026 (front oficial): filtro lateral e dez ordens por página.
+  it('filtro lateral: fornecedor, situação, fazenda, operação e período; o período conta como um', () => {
+    const ids = (filter: Parameters<typeof countPurchaseOrderFilters>[0]) =>
+      filterPurchaseOrders(orders, { view: 'todas', origin: 'todas', search: '', filter }).map((o) => o.uuid);
+    expect(ids({ provider_uuid: 'p2' })).toEqual(['oc2']);
+    expect(ids({ farm_uuid: 'f2' })).toEqual(['oc3']);
+    expect(ids({ operation_uuid: 'op2' })).toEqual(['oc2']);
+    expect(ids({ status_label: 'Recebida' })).toEqual([]);
+    expect(ids({ date_from: '2026-11-26', date_to: '2026-11-26' })).toHaveLength(4);
+    expect(ids({ date_from: '2026-11-27' })).toEqual([]);
+    expect(countPurchaseOrderFilters({})).toBe(0);
+    expect(countPurchaseOrderFilters({ farm_uuid: 'f1', date_from: '2026-11-01', date_to: '2026-11-30' })).toBe(2);
+  });
+
+  it('página: dez por vez, presa ao que existe', () => {
+    const rows = Array.from({ length: 23 }, (_, index) => index);
+    expect(paginateOrders(rows, 1)).toEqual({ rows: rows.slice(0, 10), page: 1, pages: 3 });
+    expect(paginateOrders(rows, 9)).toEqual({ rows: [20, 21, 22], page: 3, pages: 3 });
+    expect(paginateOrders([], 1)).toEqual({ rows: [], page: 1, pages: 1 });
   });
 
   it('caminho e cor da situação', () => {

@@ -41,20 +41,21 @@ describe('mapa de cotações', () => {
     expect(map.bestByItem).toEqual({ total: 260, suppliers: 2, saving: 30, complete: true });
   });
 
-  it('sem estoque é resposta explícita: conta no fornecedor, mas ele segue parcial', () => {
+  // 29/12/2026 (front oficial): "sem estoque" saiu; o item sem preço é "não cotou" e o fornecedor segue parcial.
+  it('item não cotado deixa o fornecedor parcial, atrás de quem cotou tudo', () => {
     const map = buildQuotationMap({
       ...data,
       suppliers: [
-        { ...base, uuid: 'sem', name: 'Sem estoque', received: true, prices: [5, null], unavailable: [false, true], freight: 0, discount: 0 },
+        { ...base, uuid: 'sem', name: 'Não cotou tudo', received: true, prices: [5, null], freight: 0, discount: 0 },
         { ...base, uuid: 'completo', name: 'Completo', received: true, prices: [9, 105], freight: 0, discount: 0 },
       ],
     });
     const sem = map.suppliers.find((s) => s.uuid === 'sem')!;
-    expect(sem.unavailableCount).toBe(1);
+    expect(sem.quotedCount).toBe(1);
     expect(sem.complete).toBe(false);
     expect(map.suppliers.map((s) => s.uuid)).toEqual(['completo', 'sem']);
     expect(map.bestComplete?.uuid).toBe('completo');
-    expect(map.suppliers.find((s) => s.uuid === 'completo')!.unavailableCount).toBe(0);
+    expect(map.suppliers.find((s) => s.uuid === 'completo')!.quotedCount).toBe(2);
   });
 
   it('item que ninguém cotou deixa a combinação incompleta e sem economia', () => {

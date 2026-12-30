@@ -38,6 +38,7 @@ import { budgetsDemoRoutes } from './handlers/budgetsDemo';
 import { noteMessagesDemoRoutes } from './handlers/noteMessagesDemo';
 import { notificationsDemoRoutes } from './handlers/notificationsDemo';
 import { operationFiscalDemoRoutes } from './handlers/operationFiscalDemo';
+import { ordersDemoRoutes } from './handlers/ordersDemo';
 import { payablesDemoRoutes } from './handlers/payablesDemo';
 import { productFiscalDemoRoutes } from './handlers/productFiscalDemo';
 import { productGroupsDemoRoutes } from './handlers/productGroupsDemo';
@@ -45,10 +46,15 @@ import { receivedDocumentsDemoRoutes } from './handlers/receivedDocumentsDemo';
 import { requisitionsDemoRoutes } from './handlers/requisitionsDemo';
 import { returnsDemoRoutes } from './handlers/returnsDemo';
 import { rolesDemoRoutes } from './handlers/rolesDemo';
+import { salesDemoRoutes } from './handlers/salesDemo';
 import { suppliersDemoRoutes } from './handlers/suppliersDemo';
-import { taxExceptionsDemoRoutes } from './handlers/taxExceptionsDemo';
+import { taxRulesDemoRoutes } from './handlers/taxRulesDemo';
 import { goodsOriginsDemoRoutes } from './handlers/goodsOriginsDemo';
+import { ibsCbsDefaultsDemoRoutes } from './handlers/ibsCbsDefaultsDemo';
+import { devolutionsDemoRoutes } from './handlers/devolutionsDemo';
+import { stockEntriesDemoRoutes } from './handlers/stockEntriesDemo';
 import { taxReformDemoRoutes } from './handlers/taxReformDemo';
+import { tenantParametersDemoRoutes } from './handlers/tenantParametersDemo';
 import { loadSynthetic, syntheticHandle } from './synthetic';
 
 export const DEV_MOCKS =
@@ -80,12 +86,16 @@ export interface MockResult {
   code?: string;
   /** Contexto da recusa que não é lista de mensagens (ex.: `errors.usages` do Desligar CST); vai junto de `errors`. */
   errorContext?: Record<string, unknown>;
+  /** `data` da recusa, quando a API manda (ex.: `expected_total` das formas de pagamento do orçamento; 29/12/2026). */
+  errorData?: unknown;
 }
 
 export interface MockRoute {
   method: 'get' | 'post' | 'put' | 'patch' | 'delete';
   pattern: RegExp;
   handler: (req: MockRequest) => MockResult;
+  /** O handler lê o mock sintético: os formatos dele são carregados antes (29/12/2026). */
+  usesSynthetic?: boolean;
 }
 
 function headerReader(config: InternalAxiosRequestConfig) {
@@ -134,17 +144,27 @@ const routes: MockRoute[] = [
   // Protótipo fiscal (04/12/2026): Grupos de produto com o tipo de produto fiscal (o produto herda do grupo).
   ...(FISCAL_PROTOTYPE ? productGroupsDemoRoutes : []),
   ...(FISCAL_PROTOTYPE ? issuersDemoRoutes : []),
-  // Protótipo fiscal (onda F5, 03/12/2026): Mensagens da nota (T-08) e Regras Fiscais como camada de exceção (T-07).
+  // Protótipo fiscal (onda F5, 03/12/2026): Mensagens da nota (T-08). As Regras fiscais voltaram a ser o cadastro
+  // de Nome e Status em 29/12/2026, com o contrato do oficial.
   ...(FISCAL_PROTOTYPE ? noteMessagesDemoRoutes : []),
-  ...(FISCAL_PROTOTYPE ? taxExceptionsDemoRoutes : []),
+  ...(FISCAL_PROTOTYPE ? taxRulesDemoRoutes : []),
   // Ajustes fiscais 18-21/12/2026 (não portar): Origem da mercadoria e Tabelas da reforma, com o contrato do oficial.
   ...(FISCAL_PROTOTYPE ? goodsOriginsDemoRoutes : []),
+  // Parâmetros de cálculo IBS/CBS (29/12/2026) e a lista única de Entrada de estoque.
+  ...(FISCAL_PROTOTYPE ? ibsCbsDefaultsDemoRoutes : []),
+  ...stockEntriesDemoRoutes,
+  // Devolução interna ao estoque com a requisição de origem por item (29/12/2026).
+  ...devolutionsDemoRoutes,
   ...(FISCAL_PROTOTYPE ? taxReformDemoRoutes : []),
   // Protótipo fiscal (onda F6, 03/12/2026): NFe Emitidas — emissão (T-10) e eventos fiscais (T-11), sem SEFAZ.
   ...(FISCAL_PROTOTYPE ? nfeDemoRoutes : []),
   // Ajustes fiscais de 18–21/12/2026 (telas 17 a 20; não portar): Orçamentos de venda com Operação e IBS/CBS, o link
   // público do orçamento e o lookup `/fiscal-operations/options` (Orçamento e CT-e), lendo as Operações do protótipo.
   ...(FISCAL_PROTOTYPE ? budgetsDemoRoutes : []),
+  // Pedidos, Vendas e Parâmetros comerciais (29/12/2026; não portar): mesmas regras do oficial, ligados ao orçamento.
+  ...(FISCAL_PROTOTYPE ? ordersDemoRoutes : []),
+  ...(FISCAL_PROTOTYPE ? salesDemoRoutes : []),
+  ...(FISCAL_PROTOTYPE ? tenantParametersDemoRoutes : []),
   // Protótipo fiscal (onda F7a, 03/12/2026): documentos recebidos (T-12) e nota de entrada por conferência (T-13),
   // com a Ordem de compra como fonte única do saldo.
   ...(FISCAL_PROTOTYPE ? receivedDocumentsDemoRoutes : []),
@@ -215,6 +235,7 @@ export function installDevMocks(instance: AxiosInstance) {
       const match = path.match(route.pattern);
       if (route.method !== method || !match) continue;
 
+      if (route.usesSynthetic) await loadSynthetic();
       const out = route.handler({
         method,
         path,
@@ -230,7 +251,7 @@ export function installDevMocks(instance: AxiosInstance) {
           data: {
             success: false,
             message: out.message ?? 'dev-mock error',
-            data: null,
+            data: out.errorData ?? null,
             errors: out.errors || out.errorContext ? { ...(out.errors ?? {}), ...(out.errorContext ?? {}) } : null,
             meta: out.meta ?? null,
             ...(out.code ? { code: out.code } : {}),

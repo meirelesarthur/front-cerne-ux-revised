@@ -57,10 +57,6 @@ export interface ModuleOperationFiscal {
     stockFromThirdParty: string;
     noStock: string;
   };
-  /** Frase da ordem da tributação, no lugar das duas chaves de sobreposição (ESP-08, regra 3 e aceite 3). */
-  precedence: string;
-  /** Dica da frase: a exceção ativa (Regras Fiscais) vale antes. */
-  precedenceHint: string;
   /** Cenário que o Cerne não emite (ESP-08, regra 12; C-16). */
   unsupported: {
     title: string;
@@ -84,12 +80,6 @@ export interface ModuleOperationFiscal {
     nameTaken: string;
     templateRequired: string;
     templateUnavailable: string;
-    unsupported: string;
-    /** "{uf}". */
-    taxRequired: string;
-    rate: string;
-    /** Regra para UF sem emissor do cliente. */
-    ufNotIssuer: string;
     /** Restaurar uma Operação sem modelo de origem. */
     noTemplate: string;
     fixBefore: string;
@@ -103,21 +93,11 @@ export interface ModuleOperationFiscal {
    * Rótulos dos campos do histórico (C-04). As chaves da tributação são montadas pela tela: `tax.{UF}.{campo}` e
    * `uf_rule.{UF}`, com os moldes abaixo.
    */
-  historyFields: {
-    name: string;
+  historyFields: Record<string, string> & {
+    /** Observação gravada antes de 29/12/2026 (o campo saiu da tela; o histórico antigo continua legível). */
     description: string;
-    is_enabled: string;
-    /** 19/12/2026: Tipo e Entrada/Saída se editam na Operação. */
-    operation_type: string;
-    direction: string;
-    finality: string;
-    cfop_inside: string;
-    cfop_outside: string;
     cfop_export: string;
     export_enabled: string;
-    financial_category: string;
-    requires_purchase_order: string;
-    messages: string;
     /** "{uf} · {field}". */
     taxField: string;
     /** "Regra de {uf}". */

@@ -57,7 +57,8 @@ export interface ProductRecordOptions {
   warehouses: RecordOptionFarmRef[];
   cost_centers: RecordOptionFarmRef[];
   financial_categories: RecordOptionRef[];
-  suppliers: (RecordOptionRef & { document: string })[];
+  /** `is_enabled`: o fornecedor inativo continua na lista, mas não pode ser o padrão (29/12/2026). */
+  suppliers: (RecordOptionRef & { document: string; is_enabled: boolean })[];
   ingredients: RecordOptionRef[];
   /** Unidades da concentração do princípio ativo (g/kg, g/L, %). */
   concentration_units: RecordOptionUnit[];

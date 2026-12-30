@@ -12,8 +12,8 @@
 //     da nota.
 //   - O título tem fornecedor, valor maior que zero, parcelas que fecham o valor (`installmentsProblem`) e o rateio
 //     da parte que entra no custo agora (valor − parte de estoque), pela conferência única (`checkApportionment`).
-//   - `orderPayableBase`: o que a ordem já sabe — o valor recebido das linhas que geram financeiro, a parte de
-//     estoque, as parcelas da ordem na mesma proporção e o rateio das linhas (origem "Do documento").
+//   - `orderPayableBase`: o que a ordem já sabe — o valor recebido das linhas que geram financeiro mais as
+//     despesas e o IBS/CBS do que chegou (`extras`, 29/12/2026, como a API), a parte de estoque, as parcelas da ordem na mesma proporção e o rateio das linhas (origem "Do documento").
 // -----------------------------------------------------------------------------
 
 import {
@@ -181,21 +181,29 @@ const isFinancial = (line: PayableOrderLine) => line.generates_financial !== fal
 
 /**
  * A base do título da ordem sem nota: o valor RECEBIDO das linhas que geram financeiro (o serviço concluído pela
- * conferência física), a parte de estoque, as parcelas da ordem na mesma proporção (sem elas, uma parcela em
+ * conferência física) mais `extras` (`orderReceivedExtras`), a parte de estoque na proporção das linhas, as parcelas da ordem na mesma proporção (sem elas, uma parcela em
  * `fallbackDue`) e o rateio das linhas que entram no custo agora, com a origem "Do documento".
  */
 export function orderPayableBase(
-  order: { items: readonly PayableOrderLine[]; installments: readonly OrderInstallmentRef[] },
+  order: { items: readonly PayableOrderLine[]; installments: readonly OrderInstallmentRef[]; extras?: number },
   fallbackDue: string
 ): PayableOrderBase {
   const financial = order.items.filter(isFinancial);
-  const value = round2(financial.reduce((sum, line) => sum + lineValue(line), 0));
-  const stock = round2(financial.filter((line) => line.cost_mode === 'warehouse').reduce((sum, line) => sum + lineValue(line), 0));
+  const received = round2(financial.reduce((sum, line) => sum + lineValue(line), 0));
+  const value = received > 0 ? Math.max(0, round2(received + (order.extras ?? 0))) : 0;
+  const factor = received > 0 ? value / received : 0;
+  const stockLines = financial.filter((line) => line.cost_mode === 'warehouse').reduce((sum, line) => sum + lineValue(line), 0);
+  const stock = Math.min(value, round2(stockLines * factor));
+  // As despesas e o imposto se dividem pelas linhas na proporção do valor; a última leva o centavo que sobrar.
+  const costed = financial.filter((line) => line.cost_mode !== 'warehouse' && lineValue(line) > 0);
+  const parts = costed.map((line) => round2(lineValue(line) * factor));
+  if (parts.length > 0) {
+    parts[parts.length - 1] = round2(value - stock - parts.slice(0, -1).reduce((sum, part) => sum + part, 0));
+  }
   const apportionment = mergeApportionmentShares(
-    financial
-      .filter((line) => line.cost_mode !== 'warehouse')
-      .map((line) => ({
-        value: lineValue(line),
+    costed
+      .map((line, index) => ({
+        value: parts[index],
         shares: (line.apportionment ?? []).map((row) => ({
           category: row.category,
           cost_center: row.cost_center,

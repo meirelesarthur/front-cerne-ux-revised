@@ -51,6 +51,16 @@ describe('taxPrecedence', () => {
     expect(to.find((f) => f.field === 'icms_cst')).toMatchObject({ value: '41', origin: 'operation' });
   });
 
+  // Veio de `taxExceptionPrecedence.test.ts` (29/12/2026: as Exceções fiscais saíram e o arquivo delas também).
+  it('sem regra, o produto vence o grupo; campo que o produto não guarda vem do grupo', () => {
+    const taxes = Object.fromEntries(
+      resolveTaxation({ regime: 'normal', issuer_uf: 'MT', rules, product: { icms_cst: '40' }, group: { icms_cst: '51', pis_cst: '06' } }).map((f) => [f.field, f])
+    );
+    expect(taxes.icms_cst).toMatchObject({ value: '40', origin: 'product' });
+    expect(taxes.pis_cst).toMatchObject({ value: '06', origin: 'group' });
+    expect(taxes.cofins_cst).toMatchObject({ value: null, origin: 'product' });
+  });
+
   it('completude: obrigatórios por regime e alíquota só quando tributa', () => {
     expect(isTaxationComplete('normal', rules[0].values)).toBe(true);
     expect(missingTaxFields('normal', { icms_cst: '00', pis_cst: '01', cofins_cst: '01' })).toEqual(['icms_rate']);

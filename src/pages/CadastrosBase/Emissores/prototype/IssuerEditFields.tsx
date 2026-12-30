@@ -1,11 +1,13 @@
 // src/pages/CadastrosBase/Emissores/prototype/IssuerEditFields.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO FISCAL (onda F4, 03/12/2026; não portar enquanto a API não existir) — edição do emissor (T-04,
-// ESP-12): dados gerais com "Vai emitir nota?" e regime, séries, inscrições, fazendas, contador, horário da
-// captura, ICMS desonerado ("Vale para: este emissor"; D-18) e emissor padrão por fazenda ou pessoa (regra 7).
+// ESP-12): dados gerais com "Emite nota?" e regime, séries, inscrições, fazendas, contador, horário da
+// captura e ICMS desonerado ("Vale para: este emissor"; D-18).
 // Com "Não", os campos de emissão saem e a captura continua (regra 2). Ambiente e certificado não se editam aqui:
-// o ambiente muda pelas ações próprias (regra 3). Campos de escrituração (D-04) e padrões fiscais guardados no
-// emissor (CF-08) não aparecem.
+// o ambiente muda pelas ações próprias (regra 3).
+// 29/12/2026 (igual ao front oficial): contato e endereço, CNAE, perfil SPED, autorização XML, venda a consumidor final
+// e numeração de CT-e e MDF-e; o ICMS desonerado passa para "Ambiente e numeração" e o emissor padrão sai da ficha (é da
+// Fazenda). A aba Padrões fica com a condição IBS/CBS, que se registra à parte (`IssuerIbsCbsConditionSection`).
 // -----------------------------------------------------------------------------
 
 import { Box, Flex, SimpleGrid, Stack, Text } from '@chakra-ui/react';
@@ -14,7 +16,6 @@ import { Button } from '@/components/Button';
 import { Field } from '@/components/Form/Field';
 import { Input } from '@/components/Form/Input';
 import { MaskedInput } from '@/components/Form/MaskedInput';
-import { PercentInput } from '@/components/Form/PercentInput';
 import { Select } from '@/components/Form/Select';
 import { FormSection } from '@/components/FormSection';
 import { Badge } from '@/components/ui/Badge';
@@ -26,7 +27,17 @@ import { ToggleRow } from '@/components/ui/ToggleRow';
 import { useLanguage } from '@/hooks/useLanguage';
 
 import type { IssuerFormErrors } from '@/pages/Fiscal/prototype/issuerFormCheck';
-import type { IssuerEditable, IssuerOptions, IssuerRegime, IssuerSeriesView } from '@/pages/Fiscal/prototype/issuerService';
+import type {
+  IssuerEditable,
+  IssuerOptions,
+  IssuerRegime,
+  IssuerSeriesView,
+  IssuerSpedProfile,
+  IssuerTaxBurdenSource,
+} from '@/pages/Fiscal/prototype/issuerService';
+
+import { IssuerContactFields } from './IssuerContactFields';
+import { IssuerPisCofinsFields } from './IssuerPisCofinsFields';
 
 export interface IssuerEditFieldsProps {
   draft: IssuerEditable;
@@ -40,8 +51,8 @@ export interface IssuerEditFieldsProps {
 }
 
 /**
- * As abas de edição da ficha do emissor: Dados (identificação, contador, captura) · Numeração (séries) · Inscrições e
- * fazendas · Padrões (ICMS desonerado e padrões de emissão).
+ * As abas da ficha do emissor: Dados (identificação, contato, contador, captura) · Ambiente e numeração (séries, CT-e e
+ * MDF-e, ICMS desonerado) · Inscrições e fazendas · Padrões (condição IBS/CBS, que não se edita aqui).
  */
 export type IssuerPart = 'data' | 'numbering' | 'registrations' | 'defaults';
 
@@ -56,10 +67,16 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
   const S = text.detail.sections;
 
   const farmOptions: Option[] = (options?.farms ?? []).map((f) => ({ value: f.uuid, label: f.name }));
-  const linkedFarmOptions = farmOptions.filter((o) => draft.farm_uuids.includes(o.value));
-  const userOptions: Option[] = (options?.users ?? []).map((u) => ({ value: u.uuid, label: u.name }));
   const accountantOptions: Option[] = (options?.accountants ?? []).map((a) => ({ value: a.uuid, label: `${a.name} · ${a.email}` }));
   const regimeOptions: Option[] = (['normal', 'simples'] as IssuerRegime[]).map((r) => ({ value: r, label: text.regime[r] }));
+  const spedOptions: Option[] = (['A', 'B', 'C'] as IssuerSpedProfile[]).map((p) => ({ value: p, label: text.detail.spedProfiles[p] }));
+  const burdenOptions: Option[] = (['ibpt', 'own'] as IssuerTaxBurdenSource[]).map((s) => ({ value: s, label: text.detail.taxBurdenSources[s] }));
+  const otherNumbers = [
+    { field: 'cte_series', label: F.cteSeries },
+    { field: 'cte_last_number', label: F.cteLastNumber },
+    { field: 'mdfe_series', label: F.mdfeSeries },
+    { field: 'mdfe_last_number', label: F.mdfeLastNumber },
+  ] as const;
   const pick = (list: Option[], values: string[]) => list.filter((o) => values.includes(o.value));
   const values = (selected: Option[] | null) => (selected ?? []).map((o) => o.value);
 
@@ -84,7 +101,14 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
       {show('data') && (
       <FormSection title={S.general} columns={2}>
         <Input name="name" label={F.name} value={draft.name} onChange={(e) => onChange({ name: e.target.value })} error={errors.name} isRequired />
-        <Input name="trade_name" label={F.tradeName} value={draft.trade_name} onChange={(e) => onChange({ trade_name: e.target.value })} />
+        <Input
+          name="trade_name"
+          label={F.tradeName}
+          value={draft.trade_name}
+          onChange={(e) => onChange({ trade_name: e.target.value })}
+          error={errors.fields.trade_name}
+          isRequired
+        />
         <MaskedInput
           kind="cpfCnpj"
           name="document"
@@ -121,31 +145,64 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
             isRequired
           />
         )}
+        <Input name="cnae" label={F.cnae} value={draft.cnae} maxLength={20} onChange={(e) => onChange({ cnae: e.target.value })} />
         <ToggleRow label={F.status} checked={draft.is_enabled} onChange={(checked) => onChange({ is_enabled: checked })} />
-        {/* 21/12/2026 (front oficial): alíquotas padrão de PIS e de COFINS, juntas, só quando emite nota. A ajuda é
-            uma só para o par (no primeiro campo), para não repetir o mesmo texto. */}
+        {/* 21/12/2026 (front oficial): alíquotas padrão de PIS e de COFINS, juntas, só quando emite nota. */}
         {draft.issues_invoice && (
-          <SimpleGrid gridColumn={{ md: 'span 2' }} columns={{ base: 1, md: 2 }} gap={4}>
-            <PercentInput
-              name="perc_pis_padrao"
-              label={F.percPisPadrao}
-              tooltip={H.percPisCofins}
-              maxValue={100}
-              value={draft.perc_pis_padrao}
-              onValueChange={(rate) => onChange({ perc_pis_padrao: rate })}
-              onClear={() => onChange({ perc_pis_padrao: null })}
-            />
-            <PercentInput
-              name="perc_cofins_padrao"
-              label={F.percCofinsPadrao}
-              maxValue={100}
-              value={draft.perc_cofins_padrao}
-              onValueChange={(rate) => onChange({ perc_cofins_padrao: rate })}
-              onClear={() => onChange({ perc_cofins_padrao: null })}
-            />
-          </SimpleGrid>
+          <Box gridColumn={{ md: 'span 2' }}>
+            <IssuerPisCofinsFields regime={draft.regime} value={draft} onChange={onChange} />
+          </Box>
         )}
       </FormSection>
+      )}
+
+      {show('data') && (
+        <FormSection title={S.contact} hint={H.contact} columns={2}>
+          <IssuerContactFields value={draft} onChange={onChange} errors={errors.fields} addressRequired contactRequired />
+        </FormSection>
+      )}
+
+      {show('data') && (
+        <FormSection title={S.fiscalFiles} columns={2}>
+          <Select
+            name="sped_profile"
+            label={F.spedProfile}
+            placeholder={text.detail.spedPlaceholder}
+            options={spedOptions}
+            value={spedOptions.find((o) => o.value === draft.sped_profile) ?? null}
+            onChange={(option) => onChange({ sped_profile: ((option as Option | null)?.value as IssuerSpedProfile | undefined) ?? null })}
+          />
+          <MaskedInput
+            kind="cpfCnpj"
+            name="aut_xml"
+            label={F.autXml}
+            tooltip={H.autXml}
+            value={draft.aut_xml}
+            onChange={(event) => onChange({ aut_xml: event.target.value })}
+            error={errors.fields.aut_xml}
+          />
+          {draft.issues_invoice && (
+            <ToggleRow
+              label={F.sellsToFinalConsumer}
+              hint={H.sellsToFinalConsumer}
+              checked={draft.sells_to_final_consumer}
+              onChange={(checked) => onChange({ sells_to_final_consumer: checked, ...(checked ? {} : { tax_burden_source: null }) })}
+            />
+          )}
+          {draft.issues_invoice && draft.sells_to_final_consumer && (
+            <Select
+              name="tax_burden_source"
+              label={F.taxBurdenSource}
+              tooltip={H.taxBurdenSource}
+              placeholder={text.detail.taxBurdenPlaceholder}
+              options={burdenOptions}
+              value={burdenOptions.find((o) => o.value === draft.tax_burden_source) ?? null}
+              onChange={(option) =>
+                onChange({ tax_burden_source: ((option as Option | null)?.value as IssuerTaxBurdenSource | undefined) ?? null })
+              }
+            />
+          )}
+        </FormSection>
       )}
 
       {draft.issues_invoice && show('numbering') && (
@@ -235,6 +292,33 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
         </FormSection>
       )}
 
+      {draft.issues_invoice && show('numbering') && (
+        <FormSection title={S.otherDocuments} columns={2}>
+          {otherNumbers.map(({ field, label }) => (
+            <MaskedInput
+              key={field}
+              kind="integer"
+              name={field}
+              label={label}
+              value={draft[field]}
+              onValueChange={(value) => onChange({ [field]: value })}
+              error={errors.fields[field]}
+            />
+          ))}
+        </FormSection>
+      )}
+
+      {draft.issues_invoice && show('numbering') && (
+        <FormSection title={S.icmsRelief}>
+          <Stack gap={2} id="icms-desonerado">
+            <ToggleRow label={F.icmsRelief} hint={H.icmsRelief} checked={draft.icms_relief} onChange={(checked) => onChange({ icms_relief: checked })} />
+            <Flex>
+              <Badge label={F.appliesTo} variant="info" />
+            </Flex>
+          </Stack>
+        </FormSection>
+      )}
+
       {show('registrations') && (
       <FormSection title={S.registrations} hint={H.registrations}>
         <Stack gap={3}>
@@ -285,10 +369,7 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
             options={farmOptions}
             multiple
             value={pick(farmOptions, draft.farm_uuids)}
-            onChange={(selected) => {
-              const farms = values(selected as Option[] | null);
-              onChange({ farm_uuids: farms, default_farm_uuids: draft.default_farm_uuids.filter((uuid) => farms.includes(uuid)) });
-            }}
+            onChange={(selected) => onChange({ farm_uuids: values(selected as Option[] | null) })}
           />
         </FormSection>
         )}
@@ -320,40 +401,6 @@ export function IssuerEditFields({ draft, onChange, onRegimeChange, errors, opti
           />
         </Box>
       </FormSection>
-      )}
-
-      {draft.issues_invoice && show('defaults') && (
-        <FormSection title={S.icmsRelief}>
-          <Stack gap={2} id="icms-desonerado">
-            <ToggleRow label={F.icmsRelief} hint={H.icmsRelief} checked={draft.icms_relief} onChange={(checked) => onChange({ icms_relief: checked })} />
-            <Flex>
-              <Badge label={F.appliesTo} variant="info" />
-            </Flex>
-          </Stack>
-        </FormSection>
-      )}
-
-      {draft.issues_invoice && show('defaults') && (
-        <FormSection title={S.defaults} hint={H.defaults} columns={2}>
-          <Select
-            name="default_farm_uuids"
-            label={F.defaultFarms}
-            placeholder={text.detail.selectPlaceholder}
-            options={linkedFarmOptions}
-            multiple
-            value={pick(linkedFarmOptions, draft.default_farm_uuids)}
-            onChange={(selected) => onChange({ default_farm_uuids: values(selected as Option[] | null) })}
-          />
-          <Select
-            name="default_user_uuids"
-            label={F.defaultUsers}
-            placeholder={text.detail.selectPlaceholder}
-            options={userOptions}
-            multiple
-            value={pick(userOptions, draft.default_user_uuids)}
-            onChange={(selected) => onChange({ default_user_uuids: values(selected as Option[] | null) })}
-          />
-        </FormSection>
       )}
     </Stack>
   );

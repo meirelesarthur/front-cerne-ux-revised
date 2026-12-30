@@ -77,7 +77,7 @@ describe('cartão "Configuração fiscal incompleta" no Início (ESP-14, regra 1
 
 describe('passo do emissor: fazenda junto da inscrição estadual', () => {
   const document = { required: 'r', digits: 'd', invalid: 'i', registration_required: 'rr', registration_invalid: 'ri' } as unknown as SetupIssuerTexts['document'];
-  const texts: SetupIssuerTexts = { name: 'nome', issues_invoice: 'emite', regime: 'regime', uf: 'uf', farm: 'Escolha a fazenda.', document };
+  const texts: SetupIssuerTexts = { name: 'nome', issues_invoice: 'emite', regime: 'regime', uf: 'uf', farm: 'Escolha a fazenda.', document, extra: {} as SetupIssuerTexts['extra'] };
   const base = { name: 'Fazenda Santa Rita', document: '', issues_invoice: true as const, regime: 'normal' as const, uf: 'TO', state_registration: '' };
 
   it('quem emite nota e não escolheu a fazenda é recusado com a frase da fazenda', () => {

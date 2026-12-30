@@ -175,7 +175,7 @@ describe('lista de Operações por intenção', () => {
     renderList();
     expect(await screen.findByText('Venda de soja — Tocantins')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Usar modelos' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Nova operação' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nova Operação' })).toBeNull();
     // Linhas de grupo na ordem da T-05, com a contagem.
     expect(screen.getByText('Vender · 2')).toBeTruthy();
     expect(screen.getByText('Comprar e receber · 2')).toBeTruthy();

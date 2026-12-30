@@ -1,5 +1,10 @@
 // Shared texts of the complete Operation (fiscal wave F5, 03/12/2026; prototype, do not port).
 import type { ModuleOperationFiscal } from '@/@types/language/module-operation-fiscal';
+import { operationRecordHistoryLabels } from '@/utils/operationHistoryLabels';
+
+import { languageOperationRecord } from './languageOperationRecord';
+
+const REGIMES = { normal: 'Standard regime', simples: 'Simples Nacional' };
 
 export const languageOperationFiscal: ModuleOperationFiscal = {
   pageTitle: 'Operations',
@@ -17,7 +22,7 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
   directions: { entrada: 'Inbound', saida: 'Outbound' },
   originKind: { template: 'Template', renamed: 'Renamed copy', own: 'Own' },
   status: { active: 'Active', inactive: 'Inactive' },
-  regimes: { normal: 'Standard regime', simples: 'Simples Nacional' },
+  regimes: REGIMES,
   taxFields: {
     icms_cst: 'ICMS tax situation (CST)',
     icms_csosn: 'ICMS tax situation (CSOSN)',
@@ -26,7 +31,7 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     cofins_cst: 'COFINS tax situation',
     ipi_cst: 'IPI tax situation',
   },
-  cfopFields: { inside: 'Within the state', outside: 'To another state', export: 'Export' },
+  cfopFields: { inside: 'in-state for ICMS taxpayers', outside: 'interstate for ICMS taxpayers', export: 'for export' },
   missing: {
     cfop: 'CFOP {field}',
     finality: 'Invoice purpose',
@@ -42,9 +47,6 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     stockFromThirdParty: 'When the invoice is posted, moves back from stock held by a third party to the farm stock.',
     noStock: 'Does not move stock.',
   },
-  precedence:
-    "In this Operation, the CFOP comes from the Operation; taxation comes from the tax exception covering the item, then from the Operation's rule for the issuer's state and, when there is none, from the product or its group.",
-  precedenceHint: "The most specific wins: tax exception, the Operation's rule for the state, product and product group.",
   unsupported: {
     title: 'Cerne does not issue this scenario yet',
     reasons: {
@@ -66,10 +68,6 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     nameTaken: 'An Operation with this name already exists. Use another name or open the existing one.',
     templateRequired: 'Choose the Operation template.',
     templateUnavailable: 'Cerne does not issue this scenario yet. Choose another template.',
-    unsupported: 'Cerne does not issue this scenario yet. Choose another tax situation.',
-    taxRequired: "Fill in this field or let {uf} use the product's taxation.",
-    rate: 'Enter a rate between 0% and 100%.',
-    ufNotIssuer: 'This state has no active issuer. Choose an issuing state.',
     noTemplate: 'This Operation was not created from a template, so there is no default to restore.',
     fixBefore: 'Fix the highlighted fields before saving.',
     inUse: 'This Operation already has invoices. Deactivate it instead of deleting.',
@@ -79,26 +77,18 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     notFound: 'Operation not found.',
   },
   historyFields: {
-    name: 'Name',
-    description: 'Description',
-    is_enabled: 'Status',
-    operation_type: 'Operation type',
-    direction: 'Inbound/Outbound',
-    finality: 'Invoice purpose',
-    cfop_inside: 'CFOP within the state',
-    cfop_outside: 'CFOP to another state',
+    // 2026-12-29: the record labels come from the record texts (single source).
+    ...operationRecordHistoryLabels(languageOperationRecord, REGIMES),
+    description: 'Note',
     cfop_export: 'Export CFOP',
     export_enabled: 'Export',
-    financial_category: 'Default financial category',
-    requires_purchase_order: 'Requires a purchase order on receipt',
-    messages: 'Invoice messages',
     taxField: '{uf} · {field}',
     ufRule: '{uf} rule',
   },
   historyValues: {
     yes: 'Yes',
     no: 'No',
-    ruleOn: "With the Operation's rule",
-    ruleOff: "Uses the product's taxation",
+    ruleOn: 'With a rule by state',
+    ruleOff: 'No rule by state',
   },
 };

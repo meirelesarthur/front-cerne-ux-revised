@@ -115,6 +115,21 @@ export function eligibleApprovers(
   return { eligible, excluded };
 }
 
+/**
+ * Por que um aprovador da faixa fica de fora (front oficial, 29/12/2026): inativo (ou fora do cadastro), não controla
+ * a fazenda, ou é quem pede a compra (não aprova a própria compra na 1ª aprovação — `finishDecision`).
+ */
+export type ExcludedApproverReason = 'inactive' | 'other_farm' | 'requester';
+
+/** O motivo de um aprovador não valer na fazenda; `null` quando ele vale. */
+export function exclusionReason(
+  approver: Approver | undefined,
+  farmUuid: string | null | undefined
+): Exclude<ExcludedApproverReason, 'requester'> | null {
+  if (!approver || !approver.active) return 'inactive';
+  return approverValidAt(approver, farmUuid) ? null : 'other_farm';
+}
+
 /** Busca da lista: pela pessoa e pelos nomes das fazendas. */
 export function filterApprovers<T extends { name: string; farm_names: string[] }>(rows: T[], search: string): T[] {
   const term = search.trim().toLocaleLowerCase('pt-BR');

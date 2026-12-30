@@ -12,8 +12,7 @@
 //     decisão do dono de 21/12);
 //   - NCM (filtro e paginação do servidor).
 // As Operações do seletor e do filtro vêm do cadastro de Operações do protótipo fiscal (ativas, entrada e saída).
-// Versão do ux-revised sem o painel "Alcance desta regra por CFOP" e sem o detalhe do empate na confirmação: os avisos
-// do servidor (venda comum, empate, lista do par) continuam aparecendo na confirmação.
+// Na confirmação da gravação (`ConfirmExtras`): o alcance da regra por CFOP e com quais regras a linha empata.
 // -----------------------------------------------------------------------------
 
 import { useMemo } from 'react';
@@ -33,10 +32,12 @@ import { listOperationOptions } from '@/pages/CadastrosBase/OperacoesFiscais/ope
 import { TaxReformListPanel } from '../shared/TaxReformListPanel';
 import { TaxReformScreenFrame } from '../shared/TaxReformScreenFrame';
 import { isCopyNotReadyError } from '../shared/taxReformErrors';
+import type { TaxReformConfirmContext } from '../shared/TaxReformRowDialog';
 import { taxReformPath } from '../shared/taxReformRoutes';
 import { useTaxReformList } from '../shared/useTaxReform';
 import { useTaxReformContext } from '../shared/useTaxReformContext';
 import { buildChoiceConfigs, type ChoicePair, choiceParams, toOptions } from './choiceConfigs';
+import { CfopReachPanel, TieDetail } from './ConfirmExtras';
 import { OperationRulesBlock } from './OperationRulesBlock';
 import { PairPicker } from './PairPicker';
 import { useTaxReformChoice } from './useTaxReformChoice';
@@ -69,6 +70,18 @@ function ChoiceBlocks({ pair }: { pair: ChoicePair }) {
   );
   const configs = useMemo(() => buildChoiceConfigs(t, pair, options), [t, pair, options]);
   const fixed = useMemo(() => choiceParams(pair), [pair]);
+
+  const tieConfirm = (context: TaxReformConfirmContext) => <TieDetail warnings={context.warnings} texts={t.tie} />;
+  // O alcance é do CFOP: linha só com Operação não tem alcance.
+  const cfopConfirm = (context: TaxReformConfirmContext) => {
+    const cfop = String(context.values.cfop ?? '').trim();
+    return (
+      <>
+        {cfop && <CfopReachPanel pair={pair} cfop={cfop} warnings={context.warnings} texts={t.reach} />}
+        {tieConfirm(context)}
+      </>
+    );
+  };
 
   const cst = choice.data?.pair.cst;
   const classification = choice.data?.pair.classification;
@@ -113,6 +126,7 @@ function ChoiceBlocks({ pair }: { pair: ChoicePair }) {
             options: [{ value: '', label: t.blocks.cfop.operationFilterAll }, ...operationOptions],
           },
         ]}
+        confirmExtra={cfopConfirm}
         testId="tax-reform-choice-cfop"
       />
 
@@ -130,6 +144,7 @@ function ChoiceBlocks({ pair }: { pair: ChoicePair }) {
         note={t.blocks.groups.note}
         fixedParams={fixed}
         pageSize={10}
+        confirmExtra={tieConfirm}
         testId="tax-reform-choice-groups"
       />
 
@@ -139,6 +154,7 @@ function ChoiceBlocks({ pair }: { pair: ChoicePair }) {
         note={t.blocks.recipients.note}
         fixedParams={fixed}
         pageSize={10}
+        confirmExtra={tieConfirm}
         testId="tax-reform-choice-recipients"
       />
 
@@ -159,6 +175,7 @@ function ChoiceBlocks({ pair }: { pair: ChoicePair }) {
             ],
           },
         ]}
+        confirmExtra={tieConfirm}
         testId="tax-reform-choice-ncm"
       />
     </Stack>
@@ -175,6 +192,12 @@ export default function TaxReformChoice() {
   const classification = search.get('classe') ?? '';
   const pair: ChoicePair | null = cst && classification ? { cst, classification } : null;
 
+  // No histórico só valem as tabelas e os rótulos; o par não importa.
+  const historyConfigs = useMemo(() => {
+    const configs = buildChoiceConfigs(t, null, { groups: [], recipients: [] });
+    return [configs.cfop, configs.groups, configs.recipients, configs.ncm];
+  }, [t]);
+
   function changePair(nextCst: string, nextClassification: string) {
     const next = new URLSearchParams();
     if (nextCst) next.set('cst', nextCst);
@@ -187,6 +210,7 @@ export default function TaxReformChoice() {
       title={t.title}
       subtitle={t.subtitle}
       hint={t.empty.reason}
+      historyConfigs={historyConfigs}
       headerActions={
         <Button
           title={t.openRules}

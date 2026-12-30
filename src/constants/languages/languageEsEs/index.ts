@@ -163,6 +163,7 @@ import { languageServiceTypes } from './languageServiceTypes';
 import { languageFiscalOperations } from './languageFiscalOperations';
 import { languageFiscalKit } from './languageFiscalKit';
 import { languageGoodsOrigins } from './languageGoodsOrigins';
+import { languageIbsCbsDefaults } from './languageIbsCbsDefaults';
 import { languageTaxReform } from './languageTaxReform';
 import { languageTaxReformChoice } from './languageTaxReformChoice';
 import { languageTaxReformCredits } from './languageTaxReformCredits';
@@ -177,6 +178,7 @@ import { languageFiscalIssuers } from './languageFiscalIssuers';
 import { languageOperationFiscal } from './languageOperationFiscal';
 import { languageOperationFiscalDetail } from './languageOperationFiscalDetail';
 import { languageOperationFiscalList } from './languageOperationFiscalList';
+import { languageOperationRecord } from './languageOperationRecord';
 import { languageNoteMessages } from './languageNoteMessages';
 import { languageTaxExceptions } from './languageTaxExceptions';
 import { languageNfeEmission } from './languageNfeEmission';
@@ -424,6 +426,7 @@ export const languageEsEs: Pick<LanguagesDate, 'ES'> = {
     fiscalKit: languageFiscalKit,
     // Ajustes fiscais 18-21/12/2026 (porte do front oficial): Origem da mercadoria e Tabelas da reforma.
     goodsOrigins: languageGoodsOrigins,
+    ibsCbsDefaults: languageIbsCbsDefaults,
     taxReform: {
       ...languageTaxReform,
       rules: languageTaxReformRules,
@@ -440,6 +443,7 @@ export const languageEsEs: Pick<LanguagesDate, 'ES'> = {
     operationFiscal: languageOperationFiscal,
     operationFiscalList: languageOperationFiscalList,
     operationFiscalDetail: languageOperationFiscalDetail,
+    operationRecord: languageOperationRecord,
     noteMessages: languageNoteMessages,
     taxExceptions: languageTaxExceptions,
     nfeEmission: languageNfeEmission,

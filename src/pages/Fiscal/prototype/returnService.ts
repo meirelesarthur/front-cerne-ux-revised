@@ -9,6 +9,7 @@
 import api from '@/services/api';
 
 import type { ReturnSourceItem, ReturnSourceState, ReturnTaxes, ReturnTotals } from '@/utils/returnBalance';
+import type { ReturnEffect, ReturnEffectsPreview } from '@/utils/returnEffects';
 
 import type { Response } from '@/@types/response-api';
 
@@ -17,6 +18,7 @@ import type { ReturnKind } from './returnRules';
 
 export {
   ENTRY_RETURN_ROUTE,
+  RETURN_PARAM,
   type ReturnKind,
   returnPath,
   returnSourcePath,
@@ -52,7 +54,8 @@ export interface ReturnIssuer {
   series: number | null;
 }
 
-export type ReturnStatus = 'processing' | 'authorized' | 'rejected' | 'cancelled';
+/** `draft` (29/12/2026, front oficial): gravada e ainda não emitida; já reserva o saldo da origem. */
+export type ReturnStatus = 'draft' | 'processing' | 'authorized' | 'rejected' | 'cancelled';
 
 export interface ReturnLine {
   key: string;
@@ -86,6 +89,10 @@ export interface ReturnView {
   freight: NfeFreight;
   authorization: { access_key: string; protocol: string; authorized_at: string; environment: 'producao' | 'homologacao' } | null;
   cancellation: { at: string; by: string; reason: string; protocol: string } | null;
+  /** O que a autorização fez no estoque e no título; vazio antes de autorizar. */
+  effects: ReturnEffect[];
+  /** O que a autorização faria; só na devolução em digitação. */
+  effects_preview: ReturnEffectsPreview | null;
   created_at: string;
   created_by: string;
 }
@@ -136,14 +143,31 @@ export interface ReturnInput {
   author: ReturnAuthor;
 }
 
-export async function getReturnSource(kind: ReturnKind, uuid: string): Promise<ReturnSource> {
-  const { data } = await api.V2.get<Response<ReturnSource>>(`${BASE}/source`, { kind, uuid });
+/** A nota de origem com o saldo; `returnUuid` é a devolução aberta, cujo saldo reservado não conta em digitação. */
+export async function getReturnSource(kind: ReturnKind, uuid: string, returnUuid?: string | null): Promise<ReturnSource> {
+  const { data } = await api.V2.get<Response<ReturnSource>>(`${BASE}/source`, {
+    kind,
+    uuid,
+    ...(returnUuid ? { return_uuid: returnUuid } : {}),
+  });
   return data.data;
 }
 
-/** Confere de novo e transmite (responde em `processing`; o GET conclui). */
-export async function createReturn(input: ReturnInput): Promise<ReturnView> {
-  const { data } = await api.V2.post<Response<ReturnView>>(BASE, input);
+/**
+ * Grava a devolução em digitação (confere de novo); `returnUuid` regrava a que já existe. A nota só é numerada na
+ * transmissão.
+ */
+export async function saveReturn(input: ReturnInput, returnUuid?: string | null): Promise<ReturnView> {
+  const body = { ...input, draft: true };
+  const { data } = returnUuid
+    ? await api.V2.put<Response<ReturnView>>(`${BASE}/${returnUuid}`, body)
+    : await api.V2.post<Response<ReturnView>>(BASE, body);
+  return data.data;
+}
+
+/** Confere de novo e transmite a devolução gravada (responde em `processing`; o GET conclui). */
+export async function transmitReturn(uuid: string): Promise<ReturnView> {
+  const { data } = await api.V2.post<Response<ReturnView>>(`${BASE}/${uuid}/transmit`, {});
   return data.data;
 }
 

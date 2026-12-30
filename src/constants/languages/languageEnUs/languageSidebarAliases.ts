@@ -84,7 +84,7 @@ export const navAliases: Record<string, string[]> = {
   'fis-cte-man': ['Acknowledge CT-e'],
   'fis-lcd': ['LCDPR — Digital Cash Book'],
   'cad-fis-sin': ['e-Invoice Sync'],
-  'cad-fis-exc': ['Tax exceptions'],
+  'cad-fis-reg': ['Tax exceptions'],
   'cad-fis-ori': ['ORIGEM_MERCADORIA', 'origin', 'domestic goods', 'imported goods', 'imported', 'ICMS origin', 'NF-e'],
   'cad-ref-gru': ['OBFI5050', 'tax group', 'tax reform', 'IBS', 'CBS'],
   'cad-ref-ali': ['OBFI5060', 'IBS rate', 'CBS rate', 'state IBS', 'municipal IBS', 'selective tax', 'tax transition', 'tax reform'],

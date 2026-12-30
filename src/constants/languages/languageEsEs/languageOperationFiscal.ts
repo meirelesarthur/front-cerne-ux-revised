@@ -1,5 +1,10 @@
 // Textos compartidos de la Operación completa (ola fiscal F5, 03/12/2026; prototipo, no portar).
 import type { ModuleOperationFiscal } from '@/@types/language/module-operation-fiscal';
+import { operationRecordHistoryLabels } from '@/utils/operationHistoryLabels';
+
+import { languageOperationRecord } from './languageOperationRecord';
+
+const REGIMES = { normal: 'Régimen normal', simples: 'Simples Nacional' };
 
 export const languageOperationFiscal: ModuleOperationFiscal = {
   pageTitle: 'Operaciones',
@@ -17,7 +22,7 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
   directions: { entrada: 'Entrada', saida: 'Salida' },
   originKind: { template: 'Modelo', renamed: 'Copia renombrada', own: 'Propia' },
   status: { active: 'Activa', inactive: 'Inactiva' },
-  regimes: { normal: 'Régimen normal', simples: 'Simples Nacional' },
+  regimes: REGIMES,
   taxFields: {
     icms_cst: 'Situación tributaria del ICMS (CST)',
     icms_csosn: 'Situación tributaria del ICMS (CSOSN)',
@@ -26,7 +31,7 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     cofins_cst: 'Situación tributaria de la COFINS',
     ipi_cst: 'Situación tributaria del IPI',
   },
-  cfopFields: { inside: 'Dentro del estado', outside: 'Para otro estado', export: 'Exportación' },
+  cfopFields: { inside: 'estatal para contribuyente', outside: 'interestatal para contribuyente', export: 'de exportación' },
   missing: {
     cfop: 'CFOP {field}',
     finality: 'Finalidad de la NF-e',
@@ -42,9 +47,6 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     stockFromThirdParty: 'Al registrar la factura, vuelve del stock en poder de terceros al stock de la hacienda.',
     noStock: 'No mueve el stock.',
   },
-  precedence:
-    'En esta Operación, el CFOP viene de la Operación; la tributación viene de la excepción fiscal que cubre el ítem, después de la regla de la Operación para el estado del emisor y, a falta de ellas, del producto o del grupo.',
-  precedenceHint: 'Gana lo más específico: excepción fiscal, regla de la Operación para el estado, producto y grupo del producto.',
   unsupported: {
     title: 'Cerne todavía no emite este escenario',
     reasons: {
@@ -66,10 +68,6 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     nameTaken: 'Ya existe una Operación con este nombre. Use otro nombre o abra la existente.',
     templateRequired: 'Elija el modelo de la Operación.',
     templateUnavailable: 'Cerne todavía no emite este escenario. Elija otro modelo.',
-    unsupported: 'Cerne todavía no emite este escenario. Elija otra situación tributaria.',
-    taxRequired: 'Complete este campo o deje que {uf} use la tributación del producto.',
-    rate: 'Informe una alícuota entre 0% y 100%.',
-    ufNotIssuer: 'Este estado no tiene emisor activo. Elija un estado de emisión.',
     noTemplate: 'Esta Operación no nació de un modelo, así que no hay estándar para restaurar.',
     fixBefore: 'Corrija los campos destacados antes de guardar.',
     inUse: 'Esta Operación ya tiene facturas. Desactívela en lugar de eliminarla.',
@@ -79,26 +77,18 @@ export const languageOperationFiscal: ModuleOperationFiscal = {
     notFound: 'Operación no encontrada.',
   },
   historyFields: {
-    name: 'Nombre',
-    description: 'Descripción',
-    is_enabled: 'Situación',
-    operation_type: 'Tipo de operación',
-    direction: 'Entrada/Salida',
-    finality: 'Finalidad de la NF-e',
-    cfop_inside: 'CFOP dentro del estado',
-    cfop_outside: 'CFOP para otro estado',
+    // 29/12/2026: las etiquetas de la ficha salen de los textos de la propia ficha (fuente única).
+    ...operationRecordHistoryLabels(languageOperationRecord, REGIMES),
+    description: 'Observación',
     cfop_export: 'CFOP de exportación',
     export_enabled: 'Exportación',
-    financial_category: 'Categoría financiera estándar',
-    requires_purchase_order: 'Exige orden de compra en la entrada',
-    messages: 'Mensajes de la factura',
     taxField: '{uf} · {field}',
     ufRule: 'Regla de {uf}',
   },
   historyValues: {
     yes: 'Sí',
     no: 'No',
-    ruleOn: 'Con regla de la Operación',
-    ruleOff: 'Usa la tributación del producto',
+    ruleOn: 'Con regla por estado',
+    ruleOff: 'Sin regla por estado',
   },
 };

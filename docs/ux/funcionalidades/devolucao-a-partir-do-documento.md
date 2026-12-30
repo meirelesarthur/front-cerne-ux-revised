@@ -1,6 +1,6 @@
 # Devolução a partir do documento
 
-Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + acréscimo na C-17 do kit e
+Atualizado em 29/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + acréscimo na C-17 do kit e
 regra pura (portáveis)
 
 Relacionados: [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) ("Devolver" na nota lançada),
@@ -18,6 +18,26 @@ origem), [entrega-futura.md](entrega-futura.md) (a outra metade da onda), [fisca
 
 **Protótipo, onda F8 (03/12/2026; ESP-16).** Sem a flag, as rotas da devolução não existem e nenhuma tela mostra
 "Devolver". Não há item de menu: a devolução começa sempre num documento de origem.
+
+**Alinhamento ao front oficial (29/12/2026)**
+
+- **Devolução em digitação.** "Conferir e emitir" grava a devolução antes de abrir o resumo; ela fica "Em digitação",
+  sem número, com endereço próprio (`?devolucao=<uuid>`), e pode ser reaberta em "Devoluções emitidas" ("Abrir"). O
+  número sai só na transmissão. Gravada, a Operação e o parceiro ficam só para leitura; quantidades, motivo, frete e
+  observação mudam com "Salvar". Depois de enviada, nada muda.
+- **A devolução em digitação reserva o saldo** da origem: outra devolução só pega o que sobra. Ao reabrir, a tela não
+  conta a reserva da própria devolução.
+- **Painel "Estoque e título"** (aba Itens, na devolução gravada): os itens que saem do estoque (compra) ou voltam para
+  ele (venda), o título da origem com as parcelas compensadas e o crédito que sobra. Some enquanto há mudança por
+  gravar. Depois da autorização, mostra o que foi feito.
+- **Efeitos da autorização:** na compra, as parcelas em aberto do título são compensadas da última para a primeira, sem
+  passar pelo banco, e o que exceder vira "Crédito por devolução"; na venda, o título a receber é abatido e o que
+  exceder é crédito a tratar. Cancelar a devolução desfaz os dois (estoque e título), e o resumo do cancelamento diz
+  cada efeito.
+- **Trocar o parceiro** pede motivo de 15 a 255 caracteres (antes, só não podia ser vazio).
+- **"Devolver" continua nos três lugares**, como no oficial: nota de entrada lançada, menu da linha do documento
+  recebido e NF-e autorizada.
+- A complementar não é devolvida por esta tela.
 
 **Decisões do dono de 07/12/2026**
 
@@ -56,7 +76,7 @@ origem), [entrega-futura.md](entrega-futura.md) (a outra metade da onda), [fisca
   venda para a venda), com a primeira já escolhida; o CFOP vem da Operação para o destino, com "Da Operação" (C-01)
   (regra 3; aceite 3; ESP-03, aceite 4).
 - O parceiro é o da origem. "Trocar parceiro" só para quem tem a permissão (PF8-2); escolhido outro parceiro, o motivo
-  passa a ser obrigatório e vai na devolução. Sem a permissão, o controle não aparece e a dica diz por quê; o simulador
+  passa a ser obrigatório (15 a 255 caracteres desde 29/12/2026) e vai na devolução. Sem a permissão, o controle não aparece e a dica diz por quê; o simulador
   recusa a troca com a mesma frase (regra 4; aceite 7).
 - O produto é sempre o da origem; a troca de produto com permissão e motivo não é oferecida nesta onda (regra 4, em
   parte; ver "A fazer").
@@ -105,10 +125,25 @@ sem decisão nova. As premissas PF8-5, PF8-6, PF8-7, PF8-9, PF8-10 e PF8-13 (ent
 | PF8-3 | **Especialista fiscal** | Impostos espelhados da origem na proporção da quantidade, item a item; o IPI soma ao total da nota; a base do ICMS não aparece no resumo da devolução. A devolução que zera o saldo do item leva o que sobra dos impostos (sem resto de arredondamento) | `utils/returnBalance.ts` (`proportionalTaxes`), `NfeEmitDialog.tsx` |
 | PF8-8 | **Especialista fiscal** | O emissor da devolução de compra é o da fazenda do documento de origem; o da devolução de venda é o da NF-e de origem | `returnsDemo.ts` (`sourceFacts`) |
 | PF8-12 | **Especialista fiscal (ESP-16, regra 7)** | Cancelar a nota de origem depois de uma devolução: o protótipo não assume nada (a origem cancela como antes, a devolução fica como está) | `nfeDemo.ts` (cancelamento) |
-| PF8-11 | **Financeiro** | O crédito com o fornecedor e o abatimento do título da venda ficam fora desta onda; no protótipo, a devolução não mexe no estoque nem no financeiro | `returnsDemo.ts` |
+| PF8-11 | Decidida pelo front oficial | ~~O crédito com o fornecedor e o abatimento do título da venda ficam fora desta onda; no protótipo, a devolução não mexe no estoque nem no financeiro~~. Substituída em 29/12/2026 (front oficial): a autorização movimenta o estoque e compensa o título; o excedente vira crédito; cancelar desfaz | `utils/returnEffects.ts`, `returnsDemo.ts` |
+| PF8-15 | Revisável | No simulador, o saldo compensado do título fica guardado só na devolução: Contas a pagar e o saldo de estoque das outras telas não mudam | `returnsDemo.ts`, `payablesDemo.ts` (`demoPayableTitleOfDocument`) |
+| PF8-16 | Revisável | O frete continua na devolução em digitação; o oficial não tem esse campo nesta tela | `ReturnFromDocumentPage.tsx` |
 | PF8-14 | Revisável | Sem simulação de SEFAZ fora do ar nem de rejeição na devolução: a transmissão autoriza em menos de 2 segundos | `returnsDemo.ts` (`settle`) |
 
 ## O que mudou
+
+**Alinhamento ao front oficial (29/12/2026; não portar as telas e o simulador):**
+
+- Regra pura nova `src/utils/returnEffects.ts` (portável, com `returnEffects.test.ts`): estoque, compensação das
+  parcelas, crédito e o desfazer do cancelamento. `src/utils/returnBalance.ts`: motivo da troca do parceiro de 15 a 255
+  caracteres.
+- `src/pages/Fiscal/Devolucao/prototype/ReturnEffectsPanel.tsx` (novo) e `ReturnFromDocumentPage.tsx` (devolução
+  gravada, "Salvar", "Abrir", resumo do cancelamento).
+- `src/pages/Fiscal/prototype/returnRules.ts` (`?devolucao=`) e `returnService.ts` (`saveReturn`, `transmitReturn`; sai
+  `createReturn`).
+- Simulador `returnsDemo.ts`: gravar em digitação (`POST` com `draft`), alterar (`PUT /:uuid`), transmitir
+  (`POST /:uuid/transmit`), reserva do saldo e efeitos.
+- Textos nos 3 idiomas e no tipo (`languageFiscalReturn`).
 
 **Ficha com abas e cancelamento com `nfe_edit` (07/12/2026; não portar):**
 
@@ -195,6 +230,13 @@ menu, sem recarregar, para ver o efeito nas outras telas.
 12. (07/12/2026) Com `faturista`, depois de emitir uma devolução: "Cancelar devolução" aparece na aba "Devoluções
     emitidas" e cancela. Com `contador`: sem o botão; abas Itens, Devoluções emitidas (se houver) e Nota de origem.
 
+13. (29/12/2026) Devolver 10 da 30144 e "Conferir e emitir": o endereço ganha `?devolucao=`, a situação é "Em
+    digitação". Fechar o resumo: a aba Itens mostra "Estoque e título" (o que sai do estoque, as parcelas compensadas e
+    o crédito, se houver). Mudar a quantidade: o painel some até "Salvar". Abrir outra devolução da mesma nota: o saldo
+    já desconta as 10. Transmitir: o painel mostra o que foi feito. "Cancelar devolução": o resumo diz cada efeito que
+    será desfeito.
+14. (29/12/2026) "Trocar parceiro" com motivo de menos de 15 caracteres é recusado.
+
 Testes: `npx vitest run src/utils/returnBalance.test.ts src/mocks/dev-api/handlers/returnsDemo.test.ts
 src/mocks/dev-api/handlers/nfeDemo.test.ts src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts
 src/components/ui/fiscalKitPieces.test.tsx` e `npx tsc --noEmit -p .`, verificados em 03/12/2026. Em 04/12/2026
@@ -219,6 +261,10 @@ no navegador.
 - [ ] **Front:** DANFE e XML da devolução (hoje a linha da devolução não oferece os arquivos); SEFAZ fora do ar e
   rejeição na devolução (PF8-14); troca de produto com permissão e motivo (ESP-16, regra 4).
 - [x] **Front (07/12/2026):** ficha com cabeçalho e abas; cancelar a devolução com `nfe_edit`.
+- [x] **Front (29/12/2026):** devolução em digitação que reserva o saldo, "Estoque e título", motivo da troca com
+  mínimo (front oficial).
+- [ ] **Front (navegador):** conferir os passos 13 e 14.
+- [ ] **Front:** o título compensado aparecer também em Contas a pagar e em Contas a receber (PF8-15).
 - [ ] **Front (navegador):** conferir os passos 11 e 12 (cabeçalho, abas, contador e cancelamento pela Faturista).
 - [ ] **Front (F10):** permissão própria para trocar o parceiro e para devolver, no lugar de `issue_edit` e `nfe_create`
   (PF8-1, PF8-2).
@@ -250,3 +296,4 @@ revisável.
 | 04/12/2026 | (commit das presunções) | Presunção 19: motivo da devolução opcional (até 255 caracteres; vai na nota quando preenchido), PF8-4 decidida; PF8-2 sem a referência aos eventos da F6 (presunção 14); passo 2 |
 | 07/12/2026 | (a commitar) | Decisões do dono de 07/12/2026: ficha com cabeçalho e abas (`RecordHeader` + `RecordTabList`; Itens, Dados da nota, Devoluções emitidas, Nota de origem; contador de erros por aba; ações no cabeçalho, sem rodapé) e cancelar a devolução com `nfe_edit` (tela, serviço e simulador com a mesma frase; PF8-2 decidida em parte); textos `tabs`, `header` e `errors.cancelPermission` nos 3 idiomas; teste do simulador; pendências do especialista e Q-29 listadas |
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: "Conferir e emitir" no rodapé fixo (`ActionFooter`), não no cabeçalho; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |
+| 29/12/2026 | (a commitar) | Alinhamento ao front oficial: devolução em digitação que reserva o saldo, `?devolucao=`, número só na transmissão; "Estoque e título" com a prévia e o que foi feito; compensação do título e crédito, desfeitos no cancelamento (PF8-11 substituída); motivo da troca do parceiro de 15 a 255 caracteres; "Abrir" e "Cancelar" em "Devoluções emitidas"; premissas PF8-15 e PF8-16 |

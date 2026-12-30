@@ -1,6 +1,6 @@
 # Cotação pública do fornecedor (link sem login)
 
-Atualizado em 08/12/2026 · Status: feito (tela) + protótipo (dados de demonstração, não portar)
+Atualizado em 29/12/2026 (igualada ao front oficial) · Status: feito (tela) + protótipo (dados de demonstração, não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (aba
 Cotações, mapa de cotações e Solicitação × Ordem), [cotacao-de-compra.md](cotacao-de-compra.md) (aprovação por
@@ -8,8 +8,17 @@ proposta e fornecimento parcial)
 
 ## Regras vigentes
 
+- **29/12/2026 (front oficial) — "Não cotar" por item:** o fornecedor marca o item que não fornece; ele vai sem marca e
+  sem preço (valor 0) e aparece para o comprador como "Não cotou". O envio pede todos os itens respondidos (preço ou
+  "Não cotar") e ao menos um com preço.
+- **29/12/2026 (front oficial) — A quantidade é a do pedido**, só leitura. Os totais usam essa quantidade.
+- **29/12/2026 (front oficial) — Frete** (em reais, não negativo) e **Prazo de entrega em dias** (inteiro de 0 a 32767)
+  são opcionais e vão em `freight_value` e `delivery_days`.
+- **29/12/2026 (front oficial) — Preço sem IBS e CBS:** a tela avisa que os dois, quando devidos, são somados à parte na
+  Ordem.
+- **29/12/2026 (front oficial) — Sem juros** nas condições de pagamento.
 - **08/12/2026 (dono) — "Aceita fornecimento parcial":** o fornecedor diz, na resposta, se entrega só parte dos itens
-  cotados (interruptor depois da previsão de entrega; padrão **não**; o comprador também pode marcar na Cotação). É o
+  cotados (interruptor depois do prazo de entrega; padrão **não**; o comprador também marca na resposta manual). É o
   que permite tirar um item da proposta quando outra proposta aprovada também o cotou. Regra completa em
   [cotacao-de-compra.md](cotacao-de-compra.md). Arquivos: `src/pages/Public/RequestQuotation/RequestQuotationPublicForm.tsx`
   (`ToggleRow` do kit), `src/services/v2/RequestQuotations/request-quotation-public-service.ts` (`accepts_partial` no
@@ -31,8 +40,9 @@ proposta e fornecimento parcial)
     todos. Contato sem e-mail válido não pode ser marcado. A caixa do cabeçalho marca todos os que têm e-mail;
   - **histórico de envios** da cotação no próprio modal: quando, quem enviou, canal e destino (o mais novo primeiro).
     O WhatsApp entra no histórico ao abrir (o sistema não sabe se a mensagem foi de fato enviada).
-  - Sem o protótipo (`PURCHASE_ORDER_PROTOTYPE` desligado), a linha continua com o botão do WhatsApp de antes
-    (modal "Enviar mensagens"), sem histórico e sem aviso de senha.
+  - ~~Sem o protótipo (`PURCHASE_ORDER_PROTOTYPE` desligado), a linha continua com o botão do WhatsApp de antes
+    (modal "Enviar mensagens"), sem histórico e sem aviso de senha.~~ Substituída em 29/12/2026 (front oficial): o
+    modal antigo saiu; só existe o "Enviar".
 - **01/12/2026 (Onda 3, protótipo) — Senha no link público.** Antes de mostrar a cotação, `/orcamento/:hash` pede a
   senha: os **4 primeiros dígitos do CNPJ ou CPF do fornecedor, só números**. Quem confere é o servidor (no protótipo,
   o simulador); a senha certa nunca vai para o navegador antes de ser digitada. Senha errada mostra o erro no campo
@@ -50,42 +60,47 @@ proposta e fornecimento parcial)
   servidor recalcula tudo com a quantidade real.
 - **Além dos itens:** condição de pagamento (ao menos uma; parcelas e intervalo), responsável, validade da cotação e,
   só quando a cotação exige, anexo em PDF.
-- **27/11 — Envio só com todos os itens com preço maior que zero** (o campo de valor devolve 0 quando o fornecedor
-  apaga o preço); marca por item, condição, responsável e validade seguem obrigatórios.
+- **27/11 — Envio só com todos os itens com preço maior que zero** ou "Não cotar" (29/12/2026) (o campo de valor devolve
+  0 quando o fornecedor apaga o preço); marca por item, condição, responsável e validade seguem obrigatórios.
 - **27/11 — A observação do comprador aparece em destaque no resumo**, não mais dentro do formulário.
 - **27/11 — Os itens são sempre uma tabela com edição na própria linha** (marca, valor unitário e observação), para
   lançar muitos produtos sem rolar de cartão em cartão; no celular a tabela rola dentro do próprio quadro, sem rolar a
   página de lado. **Enter desce para o mesmo campo da linha de baixo** (marca → marca, valor → valor) e nunca envia o
   formulário. ~~Um cartão por item no celular (27/11, primeira versão)~~ — substituída no mesmo dia.
-- **27/11 — Quantidade ofertada:** o fornecedor nem sempre tem o total pedido, então a tabela tem a coluna **"Qtde
-  ofertada"**, que **já vem com a quantidade da solicitação** e ele pode alterar. Quando oferta menos, a linha ganha a
-  marca **"Parcial"**. O **valor da linha e o total** usam a quantidade **ofertada** (preço unitário × qtde ofertada).
-  "Qtde pedida" continua como coluna de leitura. O item só conta como preenchido com preço **e** quantidade ofertada
-  maiores que zero. A quantidade é inteira (só aceita casas quando o pedido já é fracionado).
+- ~~**27/11 — Quantidade ofertada:** coluna "Qtde ofertada" editável, com a marca "Parcial" quando menor que a pedida; a
+  linha e o total usavam a quantidade ofertada.~~ **Substituída em 29/12/2026 (front oficial):** a quantidade é a do
+  pedido, só leitura.
 - **27/11 — As condições de pagamento também são uma tabela com edição na linha:** forma de pagamento, parcelas e
   intervalo editáveis; valor total e valor da parcela calculados; remover (lixeira) no fim da linha e "Adicionar
   condição" embaixo. Regras de antes mantidas: adicionar só com a condição anterior completa, confirmação ao remover e
   nunca remover a última. ~~Uma condição por cartão numerado (`RepeaterList`, 27/11)~~ — substituída no mesmo dia.
-- **30/11 — Juros opcional por condição de pagamento.** Coluna **"Juros (%)"** entre Intervalo e Valor Total, vazia
-  com a dica "Opcional" (apagar ou 0 = sem juros; até 100%). O percentual incide sobre o **total da cotação**: o
-  **Valor Total da condição** passa a ser total + juros, com a linha "+ R$ X de juros" logo abaixo, e o **Valor/Parcela**
-  sai desse total. Não é obrigatório para adicionar outra condição. Vai no envio como `payments[i][interest]` só quando
-  informado; `total` e `amount` da condição já saem com os juros. A dica da seção explica a regra.
+- ~~**30/11 — Juros opcional por condição de pagamento:** coluna "Juros (%)" que somava ao valor total da condição e à
+  parcela.~~ **Substituída em 29/12/2026 (front oficial):** não há juros na cotação.
 - **27/11 — Uma única barra de rolagem lateral** nas tabelas (a do `SimpleTable`); a duplicada que apareceu nos itens
   saiu.
 - **27/11 — O cabeçalho usa a logo oficial do CERNE** (a mesma da barra lateral, versão clara ou escura conforme o
   tema) ao lado do título "Cotação de compra", no lugar do ícone genérico.
-- **27/11 — "Sem estoque" por item.** Coluna com caixa de seleção (ou zerar a Qtde ofertada e sair do campo): o item
-  segue na devolução como `available: false`, quantidade 0, com preço e marca dispensados. Não impede a cotação:
-  o envio exige todos os itens respondidos e ao menos um com preço. O comprador vê "Sem estoque" na célula do mapa
-  de cotações (diferente de "—", não cotou), "N sem estoque" no cabeçalho do fornecedor e na aba Cotações; o
-  fornecedor continua "parcial" e nunca vira o melhor total completo.
-- **27/11 — Previsão de entrega** (data, obrigatória, não pode ser passada) logo após a validade da cotação; vai no
-  envio como `delivery_date`.
+- ~~**27/11 — "Sem estoque" por item**, com `available: false`, e "N sem estoque" para o comprador.~~ **Substituída em
+  29/12/2026 (front oficial):** "Não cotar".
+- ~~**27/11 — Previsão de entrega** (data, obrigatória), em `delivery_date`.~~ **Substituída em 29/12/2026 (front
+  oficial):** Prazo de entrega em dias, opcional.
 - ~~Foco automático no primeiro valor unitário ao abrir~~ — **Substituída em 27/11:** com o resumo no topo, o foco
   empurrava a tela para baixo e abria o teclado no celular.
 
 ## O que mudou
+
+**Igualada ao front oficial (29/12/2026; a tela é portável, o simulador não):**
+
+- **Itens** (`RequestQuotationPublicItems.tsx`, `RequestQuotationPublicItemRow.tsx`, `publicQuotationProgress.ts`):
+  colunas #, Produto, Quantidade (leitura), Marca, Valor unitário, Total, Observação e "Não cotar" com hint; aviso de
+  preço sem IBS e CBS. Saem "Qtde ofertada", "Parcial" e "Sem estoque".
+- **Formulário** (`RequestQuotationPublicForm.tsx`, `request-quotation-public-schema.ts`): Frete e Prazo de entrega
+  (dias) no lugar da previsão em data.
+- **Condições de pagamento** (`RequestQuotationPublicPaymentRow.tsx`, `publicQuotationTotals.ts`): sem a coluna Juros.
+- **Regra comum** (`src/utils/quotationResponse.ts`, com teste): frete, prazo e total conferidos do mesmo jeito na tela, no
+  link público, na resposta manual e no simulador.
+- **Serviço e tipos** (`request-quotation-public-service.ts`, `src/@types/v2/RequestQuotations/index.d.ts`): envio com
+  `freight_value` e `delivery_days`; sem quantidade, juros, `available` e `delivery_date`.
 
 **Onda 3 (01/12/2026, protótipo — não portar enquanto a API não existir):**
 
@@ -183,17 +198,17 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
    aviso ao comprador.
 4. Em qualquer largura: tabela de itens (no celular rola dentro do quadro, sem rolar a página de lado) e barra fixa;
    no valor unitário do item 1 digitar e apertar Enter leva o cursor ao valor do item 2.
-5. Juros: com o item 1 a R$ 100,0000 (total R$ 4.500,00), na condição 1 digitar 12 parcelas e 3,00% de juros: Valor
-   Total R$ 4.635,00 com "+ R$ 135,00 de juros" e Valor/Parcela R$ 386,25. Apagar os juros volta a R$ 4.500,00 e
-   mostra "Opcional".
+5. ~~Juros~~ (saiu em 29/12/2026). **Não cotar (29/12/2026, não conferido no navegador):** marcar "Não cotar" num item
+   desliga marca e valor e conta como respondido; com todos marcados, não envia. Informar Frete e Prazo de entrega (dias)
+   e enviar: no Mapa de propostas o comprador vê os dois e "Não cotou" no item.
 6. ~~Copiar o link~~ (substituído em 01/12/2026). **Enviar:** na Solicitação 0022, aba Cotações, a linha da AgroVale
    tem "Enviar" (sem ícone de corrente). O modal lista AgroVale (Fornecedor), Renata Prado, Otávio Reis (sem e-mail:
    caixa travada) e Lúcia Moraes (sem telefone: sem WhatsApp); o histórico diz "Nenhum envio registrado ainda". Marcar
    AgroVale, Renata e Lúcia → "Enviar e-mail para 3 contatos" → aviso "E-mail enviado para 3 contatos." e 3 linhas
    no histórico. O WhatsApp do Otávio abre a mensagem com o link e o aviso da senha (sem os dígitos) e entra no
    histórico. Nas outras linhas da 0022 o histórico já vem com envios de 23 e 24/11.
-7. Sem o protótipo (`VITE_PURCHASE_ORDER_PROTOTYPE=false`): a linha volta a ter só o ícone do WhatsApp (modal "Enviar
-   mensagens", sem aviso de senha) e a página pública não pede senha.
+7. Sem o protótipo (`VITE_PURCHASE_ORDER_PROTOTYPE=false`): ~~a linha volta a ter só o ícone do WhatsApp~~ (o modal
+   antigo saiu em 29/12/2026) a página pública não pede senha.
 8. Testes: `npx vitest run src/pages/Public src/pages/Administrativo/Solicitacao src/utils
    src/validations/schemas/RequestQuotations` (inclui `requestQuotationPassword.test.ts`,
    `quotationSendContacts.test.ts`, `requestQuotationWhatsApp.test.ts`, `publicQuotationProgress.test.ts`,
@@ -215,17 +230,11 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
   quebra de linha.
 - [ ] **Validar com o negócio:** ver o estado "já enviada" e o 404 reais (o simulador não deixa a cotação como
   recebida e devolve 200 para hash desconhecido).
-- [ ] **Backend:** a Action da cotação pública hoje **descarta** `items[].quantity` e lê a quantidade do pedido; passar a
-  **gravar a quantidade ofertada** por item e recalcular o total da cotação com ela. O Form Request já aceita o campo.
-- [ ] **Produto:** o que o comprador vê no mapa de cotações quando a oferta é parcial (hoje o mapa de demonstração não
-  usa a quantidade ofertada) e se o fornecedor pode ofertar **mais** que o pedido (hoje não há limite).
-
-- [ ] **Backend:** gravar `items[].available` e `delivery_date` na cotação pública e expor `unavailable_items_count` e
-  a lista de itens sem estoque ao comprador (hoje só o simulador faz isso).
-
-- [ ] **Backend:** aceitar e gravar `payments[].interest` (nullable, 0–100) na cotação pública e devolvê-lo na leitura
-  das condições (`RequestQuotationPaymentResource`); `total`/`amount` já chegam com os juros.
-- [ ] **Front:** mostrar os juros da condição ao comprador (detalhe da cotação e mapa) quando a API devolver o campo.
+- [x] **Front (29/12/2026):** "Não cotar", Frete, Prazo de entrega em dias e aviso de preço sem IBS e CBS, como no front
+  oficial.
+- [ ] **Front:** conferir no navegador o passo 5.
+- ~~Backend e produto: gravar a quantidade ofertada, `available`, `delivery_date` e os juros por condição.~~ Sem objeto
+  desde 29/12/2026 (front oficial): esses campos saíram da cotação pública.
 
 - [ ] **Backend (Onda 3):** senha do link no servidor: `POST /public/request-quotations/{hash}/unlock` (ou equivalente)
   conferindo os 4 primeiros dígitos do CNPJ/CPF do fornecedor, com limite de tentativas por hash e por IP (429), e um
@@ -246,10 +255,10 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 - **Onda 3 — o WhatsApp registra ao abrir**, não ao enviar (o sistema não tem como saber se a mensagem saiu). Se o
   negócio quiser outra regra, muda só o momento do registro.
 - **Onda 3 — contato sem telefone não tem WhatsApp** no modal novo. O legado abria o WhatsApp mesmo sem número (a
-  pessoa escolhia o contato lá); fora do protótipo esse comportamento continua.
+  pessoa escolhia o contato lá); ~~fora do protótipo esse comportamento continua~~ (o modal antigo saiu em
+  29/12/2026).
 
-- **Produto:** juros é percentual **sobre o total** (escolha desta entrega, 30/11). Se o negócio preferir **% ao mês**
-  (parcela com juros compostos), muda só o cálculo em `publicQuotationTotals.ts` e o rótulo.
+- ~~**Produto:** juros sobre o total ou % ao mês.~~ Sem objeto desde 29/12/2026 (front oficial): não há juros.
 
 ## Registro de edições
 
@@ -265,3 +274,4 @@ Repaginação de apresentação (27/11); schema, `useMutation`, tratamento de 40
 | 01/12/2026 | (este commit) | Onda 3 (protótipo): "Enviar" por fornecedor (WhatsApp ou e-mail por contato, histórico), senha no link público (4 primeiros dígitos do CNPJ/CPF, 5 tentativas), aviso da senha nas mensagens, fornecedores de demonstração com documento e vendedores; "Copiar link" removido |
 | 08/12/2026 | (branch `cotacao-por-proposta`) | Decisão do dono: "Aceita fornecimento parcial" é campo da proposta — interruptor no formulário público (`ToggleRow`, padrão "não", hint), enviado como `accepts_partial`; textos nos 3 idiomas e no tipo; o simulador grava também a validade |
 | 22/12/2026 | (varredura de interface, a commitar) | Enviar cotação (`prototype/QuotationSendDialog.tsx`): saem o subtítulo e o aviso da senha; os dois textos viram dica (`HintIcon`) ao lado de "Contatos". |
+| 29/12/2026 | (migração do front oficial, a commitar) | Cotação pública igualada ao front oficial: "Não cotar" (~~Sem estoque~~), quantidade só leitura (~~Qtde ofertada~~), Frete, Prazo de entrega em dias (~~Previsão de entrega em data~~), aviso de preço sem IBS e CBS; ~~juros~~ e modal antigo de WhatsApp removidos |

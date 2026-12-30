@@ -1,6 +1,6 @@
 # Suprimentos — alinhamento da reunião de 01/12 e plano em ondas
 
-Atualizado em 02/12/2026 · Status: proposta + protótipo (Ondas 0 a 6 e as decisões do dono de 02/12 feitas no front;
+Atualizado em 29/12/2026 · Status: proposta + protótipo (Ondas 0 a 6 e as decisões do dono de 02/12 feitas no front;
 não portar)
 
 Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (regras de
@@ -16,6 +16,39 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 
 ## Regras vigentes
 
+### Solicitação igual ao front oficial (29/12/2026)
+
+O front oficial é a referência destas telas. Vale hoje:
+
+- **Operação por item.** Cada item pode ter a sua Operação; vazia, vale a de Dados Gerais ("Mesma da solicitação"). Ela
+  define os produtos da lista e o que é obrigatório. **Operação de produto exige o produto ao salvar**; em "produto ou
+  serviço" e em serviço ele é opcional. Para **cotar**, todo item de produto ou "produto ou serviço" precisa do produto.
+- **Trocar a Operação mantém o produto**, a não ser que a nova não o aceite.
+- **Item:** operação, produto, quantidade, descrição e observação. ~~Valor, nome, CPF, telefone, diárias e descrição do
+  serviço~~: Substituída em 29/12/2026 (front oficial). **Anexo é sempre opcional**; com arquivo, a descrição é
+  obrigatória.
+- **Safra** no formulário, opcional; só a que está ativa na data do pedido.
+- **Pedido anterior à Operação** (sem Operação gravada) abre só para leitura.
+- **Trâmites em "Mais ações".** Finalizar e excluir pedem confirmação. **Finalizar** só com a compra andada: Cotação em
+  andamento com proposta aprovada, ou Ordem com a compra efetuada ou recebida. **Excluir** só em "Solicitação".
+- **Sair sem salvar** pede confirmação, também na cópia de uma solicitação.
+- **Na lista:** "Aceitar e cotar" e "Duplicar" na linha; busca pelo código. ~~Colunas Tipo e Etapa~~: Substituída em
+  29/12/2026 (front oficial).
+- **Duplicar** copia a Operação (geral e por item) e o encarregado; não copia código, situação, prioridade, safra, anexos,
+  cotações nem histórico.
+- **Reabrir saiu**, com a justificativa.
+- **Visões da tela única:** Todas (pedidos do contratante, em qualquer etapa), Criadas por mim, Sob minha
+  responsabilidade, Para eu aprovar, Em cotação, Rejeitadas e Canceladas. "Em compra" e "Recebimento" são da Ordem.
+- **"Para eu aprovar"** tem lista própria, uma linha por **proposta** em decisão (o mesmo pedido pode aparecer mais de uma
+  vez), com a coluna Proposta (fornecedor e valor). Aparece para qualquer pessoa e só traz o que está na vez dela.
+- **Endereços antigos redirecionam:** Autorização → "Para eu aprovar" (o detalhe abre o pedido na etapa dele); Compras →
+  lista de Ordens; Recebimentos → Ordens abertas (confirmar → aba Notas fiscais; financeiro → aba Pagamento).
+- **Nomes:** "Receber" → "Assumir compra"; "Pedido Não Aprovado" → "Não aprovado"; "Pedido Finalizado" → "Finalizado";
+  "Pedido Cancelado" → "Cancelado"; "Duplicar ordem de compra" → "Duplicar solicitação"; coluna "Status" → "Situação".
+- **Devolução interna ao estoque:** cada item pode dizer a **Requisição de origem** (opcional). A lista traz só requisições
+  do mesmo produto com saldo a devolver; a quantidade não pode passar desse saldo. Sem produto na linha, o campo não
+  aparece.
+
 ### Decisões do dono (02/12/2026)
 
 - **02/12 — Solicitação, Cotação e Ordem de compra são etapas de UM MESMO OBJETO** (no banco, um registro só: hoje
@@ -25,7 +58,8 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
   etapa para Cotação (~~"Convertida em cotação"~~); "Finalizar e gerar ordens" muda para Ordem. Com mais de um
   fornecedor (premissa), o objeto fica com o de **maior valor** e os outros viram **filhos** "0022-2", "0022-3"… com
   vínculo com o pai. Abrir pelo endereço uma etapa que já passou mostra "Este pedido agora está em <etapa>" com o link;
-  "Criadas por mim" lista o solicitante em qualquer etapa, com a coluna "Etapa" (premissa). A Origem mostra o passo
+  "Criadas por mim" lista o solicitante em qualquer etapa, ~~com a coluna "Etapa" (premissa)~~ (Substituída em
+  29/12/2026 (front oficial): a coluna saiu). A Origem mostra o passo
   anterior (a Ordem, a Cotação; a Cotação, a Solicitação; o filho, o pai). Mapa etapa × situação da API e o que falta
   nela em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) ("Objeto único de
   compra").
@@ -132,6 +166,25 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 
 ## O que mudou
 
+- **Solicitação igual ao front oficial (29/12/2026, protótipo):** regras no começo deste documento. Arquivos:
+  - **Formulário:** `src/pages/Administrativo/Solicitacao/CreateOrUpdateSolicitacao.tsx`, `RequestItemRow.tsx`,
+    `RequestItemProductField.tsx`, `RequestAttachmentRow.tsx`, `RequestPurchaseViewSections.tsx`; regras em
+    `itemOperation.ts` (novo), `itemRowGuards.ts`, `requestPurchasePayload.ts`, `requestPurchaseViewRules.ts` e
+    `src/validations/schemas/RequestPurchases/request-purchase-schema.ts`.
+  - **Peças comuns:** `src/components/Suprimentos/RequestOperationSelect.tsx`, `PurchaseHarvestField.tsx` e
+    `productByOperation.ts` (novos) e `src/components/ConfirmLeaveDialog.tsx` (novo).
+  - **Lista e visões:** `Solicitacao/index.tsx`, `Solicitacao/prototype/AcceptAndQuoteFromList.tsx` (novo),
+    `OrdensCompra/index.tsx`, `purchaseOrderViews.ts`, `usePurchaseOrderViewCounts.ts`.
+  - **Para eu aprovar:** `OrdensCompra/ParaAprovar/PendingMyApprovalList.tsx` e `pendingColumns.tsx` (novos; `PageHeader`,
+    `SimpleTable`, `StatusTag`).
+  - **Redirecionamentos:** `OrdensCompra/LegacyRedirects.tsx` (novo) e `src/router/index.tsx`. As telas antigas ficaram no
+    código, sem rota.
+  - **Devolução interna:** `Devolucao/OriginRequisitionField.tsx` e `devolutionPayload.ts` (novos),
+    `DevolucaoItemsEditor.tsx`, `CreateDevolucao.tsx`, `UpdateDevolucao.tsx`.
+  - **Dados de demonstração:** `purchaseOrdersDemo.ts` (operação por item, safra, recusas, finalizar, excluir, escopo,
+    pendentes), `productFiscalDemo.ts` (produtos pela Operação) e `devolutionsDemo.ts` (novo).
+  - **Textos (3 idiomas + tipos):** `languagePurchaseRequestFlow.ts` (novo), `languageRequestPurchases.ts`,
+    `languageRequestReceipts.ts` e `languageDevolutions.ts`.
 - Este documento (plano). A Onda 0 (Operações e Tipos de operação) tem doc próprio.
 - **Onda 1 (01/12, protótipo):** com `PURCHASE_ORDER_PROTOTYPE`, Parâmetros SLA saem do menu e da rota e o "Relatório
   SLA" sai das listas; a Marcação sai da Solicitação, da Ordem avulsa, do detalhe da Ordem e do mock; a tela Fluxo
@@ -178,6 +231,15 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 
 ## Como validar
 
+- **Solicitação igual ao front oficial (29/12/2026; conferido só por testes, falta conferir no navegador):**
+  1. Nova solicitação: Operação de produto sem o produto → não salva; trocar a Operação de um item para serviço → o
+     produto deixa de ser obrigatório. Escolher a Safra, salvar e reabrir: continua lá. Mudar algo e sair → "Sair sem
+     salvar?".
+  2. Lista: "Mais ações" da linha com "Aceitar e cotar" e "Duplicar"; buscar "0015".
+  3. `/administrativo/ordens-de-compra?visao=aprovar`: uma linha por proposta; clicar abre o pedido na etapa dele.
+  4. `/administrativo/autorizacao`, `/administrativo/compras` e `/administrativo/recebimentos` redirecionam.
+  5. Nova devolução interna: escolher o produto → aparece "Requisição de origem"; quantidade acima do saldo → recusa.
+  6. Testes: `npx vitest run src/pages/Administrativo/Solicitacao src/pages/Administrativo/OrdensCompra src/pages/Administrativo/Devolucao src/components/Suprimentos src/validations/schemas/RequestPurchases src/mocks/dev-api/handlers/requestPurchaseDemo.test.ts src/mocks/dev-api/handlers/devolutionsDemo.test.ts`.
 - Cada onda abaixo traz a sua conferência. No fim, a apresentação percorre os três fluxos com os dados de
   demonstração: Solicitação → Cotação → Ordem; Cotação direta → Ordem; Ordem avulsa. Desde 02/12 é o **mesmo pedido**
   andando de tela em tela (roteiro em "A fazer › Objeto único de compra"). Os códigos COT-xxxx e OC-xxxx citados nas
@@ -187,6 +249,13 @@ Relacionados: [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unic
 
 Ondas em ordem de dependência. Cada onda é um commit (ou poucos) que deixa o protótipo apresentável. As ondas 1 e 3 não
 dependem uma da outra e podem andar juntas.
+
+### Solicitação igual ao front oficial (29/12/2026)
+
+- [ ] **Front:** conferir no navegador o roteiro de 29/12/2026 (acima).
+- [ ] **Front (Ordem):** o detalhe da Ordem ler `?tab=` e `?acao=financeiro`, e a lista ler `?visao=abertas` (destinos dos
+      endereços antigos).
+- [ ] **Front (menu):** liberar o item "Ordens de compra" para quem só tem `request-buy_view` (a rota já aceita).
 
 ### Onda 0 — Operações e Tipos de operação (feita em 01/12)
 
@@ -540,3 +609,4 @@ fixos do mock.
 | 02/12/2026 | (commit da Onda 4) | Onda 4 feita no front (Cotação como entidade e tela própria; "Aceitar e cotar" e "Convertida em cotação"; "Finalizar e gerar ordens" com o preço cotado; Ordem com a Cotação de origem; sem "Em compra" e "Recebimento" na tela única; etapas por perfil nas três telas; sobras da Onda 2) e premissas P4-1 a P4-8 |
 | 02/12/2026 | (commit das decisões de 02/12) | Decisões do dono de 02/12 registradas e feitas no front: Ordem avulsa com alçada (painel comum com a Cotação), Reembolso/Adiantamento/Despesa fixa fora de vez, perfil por contratante, Natureza de Operação → Operações (menu, rota e redirecionamentos); limpezas; pendências 2 e 6 decididas |
 | 02/12/2026 | (commit do objeto único) | Decisões do dono de 02/12: Solicitação, Cotação e Ordem como etapas de um mesmo objeto (um código só, filtros por etapa, filhos por fornecedor, aviso da etapa atual, "Criadas por mim" com Etapa) e a Operação como o "tipo" da Solicitação e da Cotação (coluna e filtro nas listas); regras antigas riscadas; pendência 2 decidida (Operação); pendência 8 (premissas PO-1 a PO-8) |
+| 29/12/2026 | (a commitar) | Solicitação igual ao front oficial: Operação por item, produto obrigatório por Operação, safra, trâmites em "Mais ações", saída sem salvar, "Aceitar e cotar" e "Duplicar" na lista, "Para eu aprovar" por proposta, endereços antigos redirecionados, nomes; requisição de origem na devolução interna ao estoque |

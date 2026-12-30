@@ -4,11 +4,13 @@ import {
   buildDirectQuotationPayload,
   canCancelQuotation,
   canFinishQuotation,
+  countQuotationFilters,
   countQuotationViews,
   type DirectQuotationForm,
   filterQuotations,
   legacyRequestStatusOf,
   type QuotationListRow,
+  quotationRowActions,
   quotationStatusColor,
   quotationStatusOf,
   validateDirectQuotation,
@@ -68,6 +70,48 @@ describe('cotação (entidade própria)', () => {
     expect(quotationStatusColor('em_analise')).toBe('blue.600');
   });
 
+  // 29/12/2026 (front oficial): "Para eu aprovar" e a finalizada que ainda tem item sem fornecedor.
+  it('"Para eu aprovar" mostra só o que a pessoa logada pode decidir agora', () => {
+    const waiting: QuotationListRow = { ...base, code: '0024', status: 'aguardando_aprovacao', deciders: ['u1'] };
+    const codes = (userUuid?: string) =>
+      filterQuotations([...rows, waiting], { view: 'aprovar', origin: 'todas', search: '', userUuid }).map((r) => r.code);
+    expect(codes('u1')).toEqual(['0024']);
+    expect(codes('u2')).toEqual([]);
+    expect(codes()).toEqual([]);
+  });
+
+  it('a finalizada com item pendente (ou proposta dele em aprovação) conta como em andamento', () => {
+    const done: QuotationListRow = { ...base, code: '0025', status: 'finalizada' };
+    const inProgress = (row: QuotationListRow) => countQuotationViews([row]).andamento;
+    expect(inProgress(done)).toBe(0);
+    expect(inProgress({ ...done, uncovered_items_count: 2 })).toBe(1);
+    expect(inProgress({ ...done, open_approval_rounds_count: 1 })).toBe(1);
+  });
+
+  it('ações da linha: finalizar com resposta, pendentes só quando dá, cancelar só a não finalizada', () => {
+    const can = { requote: true, close_pending_items: true };
+    expect(quotationRowActions({ status: 'aberta', answered: 0 })).toEqual(['view', 'cancel']);
+    expect(quotationRowActions({ status: 'em_analise', answered: 2 })).toEqual(['view', 'finish', 'cancel']);
+    expect(quotationRowActions({ status: 'aguardando_aprovacao', answered: 2 })).toEqual(['view', 'cancel']);
+    expect(quotationRowActions({ status: 'finalizada', answered: 2, can })).toEqual(['view', 'requote', 'closePending']);
+    expect(quotationRowActions({ status: 'cancelada', answered: 2 })).toEqual(['view']);
+  });
+
+  it('filtra por fazenda, operação, comprador e período', () => {
+    const list: QuotationListRow[] = [
+      { ...base, farm: { uuid: 'f1', description: 'A' }, operation: { uuid: 'o1', name: 'X' }, buyer: { uuid: 'b1', name: 'C' }, date: '2026-12-01' },
+      { ...base, code: '0023', farm: { uuid: 'f2', description: 'B' }, operation: null, buyer: null, date: '2026-12-10' },
+    ];
+    const codes = (filters: Parameters<typeof filterQuotations>[1]['filters']) =>
+      filterQuotations(list, { view: 'todas', origin: 'todas', search: '', filters }).map((r) => r.code);
+    expect(codes({ farm: 'f2' })).toEqual(['0023']);
+    expect(codes({ operation: 'o1' })).toEqual(['0013']);
+    expect(codes({ buyer: 'b1' })).toEqual(['0013']);
+    expect(codes({ from: '2026-12-02' })).toEqual(['0023']);
+    expect(codes({ to: '2026-12-02' })).toEqual(['0013']);
+    expect(countQuotationFilters({ farm: 'f1', from: '', to: undefined })).toBe(1);
+  });
+
   it('filtra por visão e origem (02/12/2026: Em andamento, Canceladas e Todas)', () => {
     const codes = (view: 'andamento' | 'canceladas' | 'todas', origin: 'todas' | 'solicitacao' | 'direta') =>
       filterQuotations(rows, { view, origin, search: '' }).map((r) => r.code);
@@ -86,39 +130,56 @@ describe('cotação (entidade própria)', () => {
   });
 
   it('conta as visões', () => {
-    expect(countQuotationViews(rows)).toEqual({ andamento: 2, canceladas: 1, todas: 3 });
+    expect(countQuotationViews(rows)).toEqual({ todas: 3, andamento: 2, aprovar: 0, canceladas: 1 });
   });
 });
 
 describe('cotação direta (sem solicitação)', () => {
   const form: DirectQuotationForm = {
     description: '  Lubrificantes  ',
-    farm_uuid: 'f1',
     operation_uuid: 'op1',
-    deadline: '',
+    deadline: '2027-01-10',
     provider_uuids: ['p1', 'p2'],
+    payment_method: null,
     items: [
       { key: 'a', description: 'Óleo 15W-40', quantity: 12 },
       { key: 'b', description: '', quantity: null },
     ],
   };
 
-  it('pede fazenda, operação, fornecedor e um item completo, nessa ordem', () => {
-    expect(validateDirectQuotation({ ...form, farm_uuid: null })).toBe('farm');
+  // 29/12/2026 (front oficial): saiu a fazenda (vale a ativa); descrição e prazo passaram a ser obrigatórios.
+  it('pede descrição, operação, prazo, fornecedor e um item completo, nessa ordem', () => {
+    expect(validateDirectQuotation({ ...form, description: ' ' })).toBe('description');
     expect(validateDirectQuotation({ ...form, operation_uuid: null })).toBe('operation');
+    expect(validateDirectQuotation({ ...form, deadline: '' })).toBe('deadline');
     expect(validateDirectQuotation({ ...form, provider_uuids: [] })).toBe('suppliers');
     expect(validateDirectQuotation({ ...form, items: [{ key: 'b', description: 'x', quantity: 0 }] })).toBe('items');
     expect(validateDirectQuotation(form)).toBeNull();
   });
 
-  it('envia só os itens completos e o prazo vazio como null', () => {
+  it('envia só os itens completos', () => {
     expect(buildDirectQuotationPayload(form)).toEqual({
       description: 'Lubrificantes',
-      farm_uuid: 'f1',
       operation_uuid: 'op1',
-      deadline: null,
+      deadline: '2027-01-10',
       provider_uuids: ['p1', 'p2'],
       items: [{ description: 'Óleo 15W-40', quantity: 12 }],
+    });
+  });
+
+  it('perfil Simples: sem prazo nem convidados; o item com fornecedor pede preço', () => {
+    const simple: DirectQuotationForm = { ...form, deadline: '', provider_uuids: [], payment_method: 3 };
+    const withItem = (patch: object): DirectQuotationForm => ({ ...simple, items: [{ ...form.items[0], ...patch }] });
+    expect(validateDirectQuotation(simple, true)).toBeNull();
+    expect(validateDirectQuotation(withItem({ provider_uuid: 'p1', unit_price: 0 }), true)).toBe('price');
+    expect(validateDirectQuotation(withItem({ provider_uuid: 'p1', unit_price: 10 }), true)).toBeNull();
+    expect(buildDirectQuotationPayload(withItem({ provider_uuid: 'p1', unit_price: 10 }), true)).toEqual({
+      description: 'Lubrificantes',
+      operation_uuid: 'op1',
+      deadline: null,
+      provider_uuids: [],
+      payment_method: 3,
+      items: [{ description: 'Óleo 15W-40', quantity: 12, provider_uuid: 'p1', unit_price: 10 }],
     });
   });
 });

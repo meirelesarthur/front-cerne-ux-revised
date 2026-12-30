@@ -64,6 +64,7 @@ import { isValidGuid } from '@/utils/guid';
 import { isEmpty } from '@/utils/isEmpty';
 import { shouldActivateCreatedFarm } from '@/utils/shouldActivateCreatedFarm';
 
+import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { queryKey } from '@/constants/query-key';
 
 import { listCountryOptions } from '@/services/v2/Countries/country-service';
@@ -72,6 +73,7 @@ import { createFarm, updateFarm } from '@/services/v2/Farms/farm-admin-service';
 import type { FarmDetail, FarmFormType, FarmPayload } from '@/@types/v2/Farms/farm-admin';
 
 import { farmSchemaResolver } from './farm-schema';
+import { IssuerDefaultsSection } from './IssuerDefaultsSection';
 import { StepConfiguracoes } from './steps/StepConfiguracoes';
 import { StepDemarcacao } from './steps/StepDemarcacao';
 import { StepDocumentacao } from './steps/StepDocumentacao';
@@ -491,15 +493,19 @@ export default function CreateOrUpdateFarm() {
         return <StepFinanceiro {...stepProps} />;
       case 'configuracoes':
         return (
-          <StepConfiguracoes
-            {...stepProps}
-            centerItems={centerOptionsQuery.data ?? []}
-            centerSearch={centerSearch}
-            onCenterSearchChange={setCenterSearch}
-            isLoadingCenters={centerOptionsQuery.isLoading}
-            isErrorCenters={centerOptionsQuery.isError}
-            onRetryCenters={() => centerOptionsQuery.refetch()}
-          />
+          <>
+            <StepConfiguracoes
+              {...stepProps}
+              centerItems={centerOptionsQuery.data ?? []}
+              centerSearch={centerSearch}
+              onCenterSearchChange={setCenterSearch}
+              isLoadingCenters={centerOptionsQuery.isLoading}
+              isErrorCenters={centerOptionsQuery.isError}
+              onRetryCenters={() => centerOptionsQuery.refetch()}
+            />
+            {/* 29/12/2026 (front oficial): emissor padrão de NF-e da fazenda; grava à parte. */}
+            {FISCAL_PROTOTYPE && isEditing && farmId && <IssuerDefaultsSection farmUuid={farmId} />}
+          </>
         );
       default:
         return null;

@@ -20,6 +20,7 @@
 import { documentNumberProblem, stateRegistrationProblems } from './documentNumberRules';
 import { cfopFacts, type FiscalScope } from './fiscalCodeRules';
 import { certificateStatus } from './issuerActivation';
+import { installmentsSumMatches } from './nfePayable';
 import type { ProductFiscalField } from './productFiscalCompleteness';
 import type { TaxField } from './taxPrecedence';
 
@@ -46,6 +47,13 @@ export type NfeIssueCode =
   | 'operation_inactive'
   | 'operation_unsupported'
   | 'cfop_missing'
+  | 'invoice_link_missing'
+  | 'order_link_missing'
+  | 'note_type_missing'
+  | 'payment_missing'
+  | 'vehicle_link_missing'
+  | 'guide_uf_missing'
+  | 'guide_number_missing'
   | 'recipient_missing'
   | 'recipient_document'
   | 'recipient_ie_missing'
@@ -68,7 +76,20 @@ export type NfeIssueCode =
 
 /** Campos do cabeçalho e do financeiro para onde o "Ir para o campo" leva. */
 export type NfeField =
-  'issuer' | 'operation' | 'recipient' | 'state_registration' | 'installments' | 'apportionment';
+  | 'issuer'
+  | 'operation'
+  | 'recipient'
+  | 'state_registration'
+  | 'installments'
+  | 'apportionment'
+  // 29/12/2026 (front oficial): vínculos exigidos pela Operação, tipo da nota de débito ou crédito e guia.
+  | 'ref_nfe'
+  | 'order_number'
+  | 'note_type'
+  | 'payment_type'
+  | 'vehicle_plate'
+  | 'uf_guide'
+  | 'number_guide';
 
 /** Campos do item. */
 export type NfeItemField = 'product' | 'quantity' | 'unit_price' | 'cfop' | 'taxes' | 'messages';
@@ -120,6 +141,8 @@ export interface NfePreValidationItem {
 export interface NfePreValidationInput {
   /** Data de referência (AAAA-MM-DD). */
   today: string;
+  /** Nota complementar (finalidade 2). */
+  complementary?: boolean;
   issuer: {
     uuid: string;
     name: string;
@@ -132,7 +155,23 @@ export interface NfePreValidationInput {
     name: string;
     is_enabled: boolean;
     unsupported: NfeUnsupportedReason | null;
+    /** Vínculos que a Operação exige (nota de origem, pedido, veículo); sem eles a nota não é emitida. */
+    requires?: { invoice: boolean; order: boolean; vehicle: boolean };
   } | null;
+  /** Vínculos, tipo da nota e guia informados (29/12/2026). Ausente = nota sem esses campos. */
+  links?: {
+    ref_nfe: string | null;
+    order_number: string | null;
+    vehicle_plate: string | null;
+    /** A finalidade pede o tipo de débito ou de crédito? */
+    note_type_required: boolean;
+    note_type: string | null;
+    /** `null` = falta escolher; ausente = nota gravada antes de o campo existir (não é pendência). */
+    payment_type?: string | null;
+    type_guide: string | null;
+    uf_guide: string | null;
+    number_guide: string | null;
+  };
   recipient: {
     name: string;
     document: string | null;
@@ -150,6 +189,7 @@ export interface NfePreValidationInput {
   items: NfePreValidationItem[];
   financial: {
     generates: boolean;
+    /** Total que as parcelas fecham: o total a receber (igual ao da nota quando a regra do ano não soma IBS/CBS). */
     total: number;
     installments: { due_date: string | null; value: number }[];
     /** Recusa do rateio (C-18), já em frase; `null` = fecha. */
@@ -158,8 +198,6 @@ export interface NfePreValidationInput {
     apportionment_category_warning?: string | null;
   };
 }
-
-const MONEY_TOLERANCE = 0.01;
 
 const round2 = (value: number) => Math.round((Number(value) || 0) * 100) / 100;
 
@@ -257,6 +295,62 @@ export function nfePreValidation(input: NfePreValidationInput): NfeIssue[] {
     );
   }
 
+  // ---- vínculos exigidos, tipo da nota e guia (29/12/2026, front oficial) ----
+  const empty = (value: string | null | undefined) => !(value ?? '').trim();
+  const requires = input.operation?.requires;
+  const links = input.links;
+  const operationName = { operation: input.operation?.name ?? '' };
+  if (requires?.invoice && empty(links?.ref_nfe)) {
+    issues.push(
+      issue(
+        'invoice_link_missing',
+        'operation',
+        { kind: 'field', field: 'ref_nfe' },
+        operationName
+      )
+    );
+  }
+  if (requires?.order && empty(links?.order_number)) {
+    issues.push(
+      issue(
+        'order_link_missing',
+        'operation',
+        { kind: 'field', field: 'order_number' },
+        operationName
+      )
+    );
+  }
+  if (links?.note_type_required && empty(links.note_type)) {
+    issues.push(
+      issue('note_type_missing', 'operation', { kind: 'field', field: 'note_type' }, operationName)
+    );
+  }
+  if (links && links.payment_type !== undefined && empty(links.payment_type)) {
+    issues.push(
+      issue('payment_missing', 'recipient', { kind: 'field', field: 'payment_type' })
+    );
+  }
+  if (requires?.vehicle && empty(links?.vehicle_plate)) {
+    issues.push(
+      issue(
+        'vehicle_link_missing',
+        'recipient',
+        { kind: 'field', field: 'vehicle_plate' },
+        operationName
+      )
+    );
+  }
+  if (links && !empty(links.type_guide)) {
+    if (empty(links.uf_guide))
+      issues.push(
+        issue('guide_uf_missing', 'recipient', { kind: 'field', field: 'uf_guide' })
+      );
+    if (empty(links.number_guide))
+      issues.push(
+        issue('guide_number_missing', 'recipient', { kind: 'field', field: 'number_guide' })
+      );
+  }
+
   // ---- destinatário ----
   const recipient = input.recipient;
   if (!recipient) {
@@ -342,12 +436,13 @@ export function nfePreValidation(input: NfePreValidationInput): NfeIssue[] {
         )
       );
     }
-    if (!(Number(item.quantity) > 0)) {
+    // A complementar leva só o valor a mais: quantidade e preço podem ir zerados (29/12/2026, front oficial).
+    if (!input.complementary && !(Number(item.quantity) > 0)) {
       issues.push(
         issue('item_quantity', 'items', { kind: 'item', key: item.key, field: 'quantity' }, base)
       );
     }
-    if (!(Number(item.unit_price) > 0)) {
+    if (!input.complementary && !(Number(item.unit_price) > 0)) {
       issues.push(
         issue('item_price', 'items', { kind: 'item', key: item.key, field: 'unit_price' }, base)
       );
@@ -413,7 +508,8 @@ export function nfePreValidation(input: NfePreValidationInput): NfeIssue[] {
       input.financial.installments.reduce((acc, i) => acc + (Number(i.value) || 0), 0)
     );
     const diff = round2(round2(input.financial.total) - sum);
-    if (input.financial.installments.length === 0 || Math.abs(diff) > MONEY_TOLERANCE) {
+    const count = input.financial.installments.length;
+    if (count === 0 || !installmentsSumMatches(sum, count, round2(input.financial.total))) {
       issues.push(
         issue(
           'installments_sum',

@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { receiptState } from './purchaseOrderLines';
 import {
   applyReceipt,
+  canConcludeLine,
+  conferenceDifference,
+  conferenceLines,
   conferEntryInvoice,
   conferenceReceipt,
   type EntryConferenceInput,
@@ -178,17 +181,41 @@ describe('conferência física — não mexe no saldo, salvo serviço sem nota',
     expect(conferenceReceipt(orderLines, [{ item_uuid: 's', quantity: 420 }])).toEqual({});
   });
 
-  it('validação: quem conferiu, data, alguma quantidade e o saldo do serviço concluído', () => {
-    const ok = { checked_by_uuid: 'u', checked_at: '2026-12-02', items: [{ item_uuid: 'p', quantity: 10 }] };
-    expect(validateConference(ok, orderLines)).toBeNull();
-    expect(validateConference({ ...ok, checked_by_uuid: null }, orderLines)).toBe('person');
-    expect(validateConference({ ...ok, checked_at: '' }, orderLines)).toBe('date');
-    expect(validateConference({ ...ok, items: [{ item_uuid: 'p', quantity: 0 }] }, orderLines)).toBe('items');
+  // 29/12/2026 (front oficial): quem conferiu e a hora são do sistema; os casos "person" e "date" saíram com os campos.
+  it('validação: alguma quantidade, e a baixa sem nota com quantidade até o saldo', () => {
+    expect(validateConference({ items: [{ item_uuid: 'p', quantity: 10 }] }, orderLines)).toBeNull();
+    expect(validateConference({ items: [{ item_uuid: 'p', quantity: 0 }] }, orderLines)).toBe('items');
+    expect(validateConference({ items: [{ item_uuid: 's', quantity: 500, concludes: true }] }, orderLines)).toBe('overBalance');
     expect(
-      validateConference({ ...ok, items: [{ item_uuid: 's', quantity: 500, concludes: true }] }, orderLines)
-    ).toBe('overBalance');
+      validateConference(
+        {
+          items: [
+            { item_uuid: 'p', quantity: 10 },
+            { item_uuid: 's', quantity: null, concludes: true },
+          ],
+        },
+        orderLines
+      )
+    ).toBe('concludeEmpty');
     // Produto acima do pedido na conferência não bloqueia (é só o registro da chegada).
-    expect(validateConference({ ...ok, items: [{ item_uuid: 'p', quantity: 6000, concludes: true }] }, orderLines)).toBeNull();
+    expect(validateConference({ items: [{ item_uuid: 'p', quantity: 6000, concludes: true }] }, orderLines)).toBeNull();
+  });
+
+  it('linhas da conferência: sai só a cancelada por inteiro; a concluída ainda aceita registro', () => {
+    const partial = { ...orderLines[0], cancelled_quantity: 1000 };
+    const canceled = { ...orderLines[1], cancelled: true };
+    const received = { ...orderLines[1], uuid: 'r', received_quantity: 420 };
+    expect(conferenceLines([partial, canceled, received]).map((row) => row.uuid)).toEqual(['p', 'r']);
+    expect(canConcludeLine(orderLines[1])).toBe(true);
+    expect(canConcludeLine(orderLines[0])).toBe(false);
+    expect(canConcludeLine(received)).toBe(false);
+  });
+
+  it('diferença do conferido para o saldo: só avisa; sem quantidade ou sem saldo não há', () => {
+    expect(conferenceDifference(4, 6)).toBe(-2);
+    expect(conferenceDifference(7, 6)).toBe(1);
+    expect(conferenceDifference(null, 6)).toBeNull();
+    expect(conferenceDifference(3, 0)).toBeNull();
   });
 });
 

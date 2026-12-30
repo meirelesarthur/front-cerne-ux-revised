@@ -14,6 +14,9 @@
 //     (`?secao=icms-desonerado`);
 //   - onda F6 (03/12/2026): na seção das séries, as faixas inutilizadas com o comprovante e "Inutilizar
 //     numeração" com este emissor (`IssuerNumberingVoids`; ESP-17, regra 4).
+//   - 29/12/2026 (igual ao front oficial): contato e endereço, dados fiscais e CT-e e MDF-e na ficha; ICMS desonerado em
+//     "Ambiente e numeração"; condição IBS/CBS em Padrões; `?aba=dados|ambiente|inscricoes|padroes|historico` abre na
+//     aba; o emissor padrão saiu daqui (fica na Fazenda).
 // -----------------------------------------------------------------------------
 
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -47,7 +50,13 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
-import { hasIssuerFormErrors, type IssuerFormErrors, issuerFormErrors, issuerFormTexts } from '@/pages/Fiscal/prototype/issuerFormCheck';
+import {
+  hasIssuerFormErrors,
+  ISSUER_OTHER_NUMBER_FIELDS,
+  type IssuerFormErrors,
+  issuerFormErrors,
+  issuerFormTexts,
+} from '@/pages/Fiscal/prototype/issuerFormCheck';
 import {
   getIssuer,
   getIssuerOptions,
@@ -66,9 +75,20 @@ import type { ModuleFiscalIssuers } from '@/@types/language/module-fiscal-issuer
 
 import { IssuerActivationPanel } from './IssuerActivationPanel';
 import { IssuerEditFields, type IssuerPart } from './IssuerEditFields';
+import { IssuerIbsCbsConditionSection } from './IssuerIbsCbsConditionSection';
+import { SimplesPisCofinsNotice } from './IssuerPisCofinsFields';
 import { CertificateBadge, EnvironmentBadge, ymdToBr } from './issuerView';
 
 type Tab = IssuerPart | 'history';
+
+/** `?aba=` abre direto numa aba (os mesmos nomes do front oficial). */
+const TAB_BY_PARAM: Record<string, Tab> = {
+  dados: 'data',
+  ambiente: 'numbering',
+  inscricoes: 'registrations',
+  padroes: 'defaults',
+  historico: 'history',
+};
 
 /**
  * O que falta para o emissor emitir nota (completude do cabeçalho, "Falta para emitir"): regime, inscrição estadual,
@@ -86,7 +106,10 @@ function issuerMissing(issuer: IssuerDetailView, text: ModuleFiscalIssuers): str
   ].filter(Boolean);
 }
 
-const NO_ERRORS: IssuerFormErrors = { registrations: {}, series: {} };
+const NO_ERRORS: IssuerFormErrors = { registrations: {}, series: {}, fields: {} };
+
+/** Erros da numeração de CT-e e MDF-e (aba Ambiente e numeração); os outros campos novos ficam em Dados. */
+const otherNumberErrors = (errors: IssuerFormErrors) => ISSUER_OTHER_NUMBER_FIELDS.filter((field) => errors.fields[field]).length;
 
 function editableOf(issuer: IssuerDetailView): IssuerEditable {
   return {
@@ -101,11 +124,26 @@ function editableOf(issuer: IssuerDetailView): IssuerEditable {
     accountant_uuid: issuer.accountant_uuid,
     capture_time: issuer.capture_time,
     icms_relief: issuer.icms_relief,
-    default_farm_uuids: [...issuer.default_farm_uuids],
-    default_user_uuids: [...issuer.default_user_uuids],
     is_enabled: issuer.is_enabled,
     perc_pis_padrao: issuer.perc_pis_padrao ?? null,
     perc_cofins_padrao: issuer.perc_cofins_padrao ?? null,
+    email: issuer.email,
+    phone: issuer.phone,
+    zip_code: issuer.zip_code,
+    street: issuer.street,
+    street_number: issuer.street_number,
+    district: issuer.district,
+    city: issuer.city,
+    uf: issuer.uf,
+    cnae: issuer.cnae,
+    sped_profile: issuer.sped_profile,
+    aut_xml: issuer.aut_xml,
+    sells_to_final_consumer: issuer.sells_to_final_consumer,
+    tax_burden_source: issuer.tax_burden_source,
+    cte_series: issuer.cte_series,
+    cte_last_number: issuer.cte_last_number,
+    mdfe_series: issuer.mdfe_series,
+    mdfe_last_number: issuer.mdfe_last_number,
   };
 }
 
@@ -145,7 +183,7 @@ export default function EmissorDetail() {
   const options = optionsQuery.data;
 
   const [mode, setMode] = useState<'view' | 'edit'>(searchParams.get('editar') === '1' && canEdit ? 'edit' : 'view');
-  const [tab, setTab] = useState<Tab>('data');
+  const [tab, setTab] = useState<Tab>(TAB_BY_PARAM[searchParams.get('aba') ?? ''] ?? 'data');
   const [draft, setDraft] = useState<IssuerEditable | null>(null);
   const [errors, setErrors] = useState<IssuerFormErrors>(NO_ERRORS);
   /** Regime escolhido que espera a confirmação reforçada (`undefined` = nenhum). */
@@ -159,8 +197,8 @@ export default function EmissorDetail() {
   // "Parametrizações do sistema" e outros atalhos abrem direto numa seção.
   useEffect(() => {
     if (!section || !detail) return;
-    // O ICMS desonerado fica na aba Padrões.
-    if (section === 'icms-desonerado') setTab('defaults');
+    // O ICMS desonerado fica na aba Ambiente e numeração.
+    if (section === 'icms-desonerado') setTab('numbering');
     const timer = window.setTimeout(() => document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
     return () => window.clearTimeout(timer);
   }, [section, detail]);
@@ -194,8 +232,9 @@ export default function EmissorDetail() {
     if (hasIssuerFormErrors(found)) {
       setErrors(found);
       // Abre a primeira aba com erro.
-      if (found.name || found.document || found.regime || found.capture_time) setTab('data');
-      else if (found.series_list || Object.keys(found.series).length) setTab('numbering');
+      const otherNumbers = otherNumberErrors(found);
+      if (found.name || found.document || found.regime || found.capture_time || Object.keys(found.fields).length > otherNumbers) setTab('data');
+      else if (found.series_list || Object.keys(found.series).length || otherNumbers) setTab('numbering');
       else setTab('registrations');
       toaster.error({ title: text.save.title, description: text.errors.fixBefore });
       return;
@@ -304,9 +343,9 @@ export default function EmissorDetail() {
         { label: F.name, value: detail.name },
         { label: F.tradeName, value: detail.trade_name || text.detail.none },
         { label: F.document, value: detail.document },
-        { label: F.city, value: detail.city ? `${detail.city} — ${detail.uf ?? ''}` : (detail.uf ?? text.detail.none) },
         { label: F.issuesInvoice, hint: H.issuesInvoice, value: detail.issues_invoice ? text.detail.yes : text.detail.no },
         ...(detail.issues_invoice ? [{ label: F.regime, hint: H.regime, value: detail.regime ? text.regime[detail.regime] : text.detail.none }] : []),
+        { label: F.cnae, value: detail.cnae || text.detail.none },
         { label: F.status, value: detail.is_enabled ? text.status.active : text.status.inactive },
         // 21/12/2026: as alíquotas padrão de PIS e de COFINS, juntas (ajuda única no par, no PIS).
         ...(detail.issues_invoice
@@ -318,12 +357,59 @@ export default function EmissorDetail() {
       ]
     : [];
 
+  const none = text.detail.none;
+  const contactItems: DetailItem[] = detail
+    ? [
+        { label: F.zipCode, value: detail.zip_code || none },
+        { label: F.city, value: detail.city ? `${detail.city} — ${detail.uf ?? ''}` : (detail.uf ?? none) },
+        { label: F.street, value: detail.street || none },
+        { label: F.streetNumber, value: detail.street_number || none },
+        { label: F.district, value: detail.district || none },
+        { label: F.phone, value: detail.phone || none },
+        { label: F.email, value: detail.email || none },
+      ]
+    : [];
+  const fiscalFileItems: DetailItem[] = detail
+    ? [
+        { label: F.spedProfile, value: detail.sped_profile ? text.detail.spedProfiles[detail.sped_profile] : none },
+        { label: F.autXml, hint: H.autXml, value: detail.aut_xml || none },
+        ...(detail.issues_invoice
+          ? [{ label: F.sellsToFinalConsumer, hint: H.sellsToFinalConsumer, value: detail.sells_to_final_consumer ? text.detail.yes : text.detail.no }]
+          : []),
+        ...(detail.issues_invoice && detail.sells_to_final_consumer
+          ? [{ label: F.taxBurdenSource, hint: H.taxBurdenSource, value: detail.tax_burden_source ? text.detail.taxBurdenSources[detail.tax_burden_source] : none }]
+          : []),
+      ]
+    : [];
+  const otherNumberItems: DetailItem[] = detail
+    ? [
+        { label: F.cteSeries, value: detail.cte_series ?? none },
+        { label: F.cteLastNumber, value: detail.cte_last_number ?? none },
+        { label: F.mdfeSeries, value: detail.mdfe_series ?? none },
+        { label: F.mdfeLastNumber, value: detail.mdfe_last_number ?? none },
+      ]
+    : [];
+  const ibsCbsSection = detail && (
+    <IssuerIbsCbsConditionSection issuerUuid={detail.uuid} issuerName={detail.trade_name || detail.name} canEdit={canEdit} />
+  );
+
   const readViews: Record<IssuerPart, ReactNode> | null = detail
     ? {
         data: (
     <Stack gap={6}>
       <FormSection title={S.general}>
-        <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={generalItems} />
+        <Stack gap={4}>
+          <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={generalItems} />
+          {detail.issues_invoice && <SimplesPisCofinsNotice regime={detail.regime} rates={detail} />}
+        </Stack>
+      </FormSection>
+
+      <FormSection title={S.contact} hint={H.contact}>
+        <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={contactItems} />
+      </FormSection>
+
+      <FormSection title={S.fiscalFiles}>
+        <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={fiscalFileItems} />
       </FormSection>
 
       <FormSection title={S.accountant} hint={H.accountant}>
@@ -364,21 +450,13 @@ export default function EmissorDetail() {
           </Stack>
         </FormSection>
       )}
-    </Stack>
-        ),
-        registrations: (
-    <Stack gap={6}>
-      <FormSection title={S.registrations} hint={H.registrations}>
-        <Text fontSize="md">{detail.state_registrations.join(', ') || text.detail.none}</Text>
-      </FormSection>
 
-      <FormSection title={S.farms} hint={H.farms}>
-        <Text fontSize="md">{names(detail.farm_uuids, options?.farms, text.detail.noFarms)}</Text>
-      </FormSection>
-    </Stack>
-        ),
-        defaults: (
-    <Stack gap={6}>
+      {detail.issues_invoice && (
+        <FormSection title={S.otherDocuments}>
+          <DetailGrid columns={{ base: 1, md: 2, lg: 4 }} items={otherNumberItems} />
+        </FormSection>
+      )}
+
       {detail.issues_invoice && (
         <FormSection title={S.icmsRelief}>
           <Stack gap={2} id="icms-desonerado">
@@ -398,20 +476,20 @@ export default function EmissorDetail() {
           </Stack>
         </FormSection>
       )}
-
-      {detail.issues_invoice && (
-        <FormSection title={S.defaults} hint={H.defaults}>
-          <DetailGrid
-            columns={{ base: 1, md: 2 }}
-            items={[
-              { label: F.defaultFarms, value: names(detail.default_farm_uuids, options?.farms, text.detail.noFarms) },
-              { label: F.defaultUsers, value: names(detail.default_user_uuids, options?.users, text.detail.noUsers) },
-            ]}
-          />
-        </FormSection>
-      )}
     </Stack>
         ),
+        registrations: (
+    <Stack gap={6}>
+      <FormSection title={S.registrations} hint={H.registrations}>
+        <Text fontSize="md">{detail.state_registrations.join(', ') || text.detail.none}</Text>
+      </FormSection>
+
+      <FormSection title={S.farms} hint={H.farms}>
+        <Text fontSize="md">{names(detail.farm_uuids, options?.farms, text.detail.noFarms)}</Text>
+      </FormSection>
+    </Stack>
+        ),
+        defaults: ibsCbsSection,
       }
     : null;
 
@@ -420,6 +498,7 @@ export default function EmissorDetail() {
     draft && (
       <Stack gap={6}>
         {part === 'numbering' && environmentSection}
+        {part === 'defaults' && ibsCbsSection}
         <IssuerEditFields part={part} draft={draft} onChange={patch} onRegimeChange={changeRegime} errors={errors} options={options} />
       </Stack>
     );
@@ -428,8 +507,11 @@ export default function EmissorDetail() {
   // Abas que não se aplicam ficam escondidas: quem não emite nota não tem numeração nem padrões de emissão.
   const issues = editing ? !!draft?.issues_invoice : !!detail?.issues_invoice;
   const errorCount: Record<IssuerPart, number> = {
-    data: [errors.name, errors.document, errors.regime, errors.capture_time].filter(Boolean).length,
-    numbering: (errors.series_list ? 1 : 0) + Object.keys(errors.series).length,
+    data:
+      [errors.name, errors.document, errors.regime, errors.capture_time].filter(Boolean).length +
+      Object.keys(errors.fields).length -
+      otherNumberErrors(errors),
+    numbering: (errors.series_list ? 1 : 0) + Object.keys(errors.series).length + otherNumberErrors(errors),
     registrations: (errors.registrations_list ? 1 : 0) + Object.keys(errors.registrations).length,
     defaults: 0,
   };

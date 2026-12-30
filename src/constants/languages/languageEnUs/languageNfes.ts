@@ -84,7 +84,7 @@ export const languageNfes: ModuleNfes = {
       },
       fields: {
         client: 'Client',
-        natureza: 'Nature of Operation',
+        natureza: 'Operation',
         stateRegistrationClient: 'Client State Registration',
         harvest: 'Harvest',
         emissor: 'Issuer',
@@ -189,7 +189,7 @@ export const languageNfes: ModuleNfes = {
       },
       placeholders: {
         client: 'Select the client',
-        natureza: 'Select the nature of operation',
+        natureza: 'Select the operation',
         harvest: 'Select the harvest',
         emissor: 'Select the issuer',
         provider: 'Select the provider',
@@ -295,7 +295,7 @@ export const languageNfes: ModuleNfes = {
       },
       validation: {
         clientRequired: 'Client is required',
-        naturezaRequired: 'Nature of operation is required',
+        naturezaRequired: 'Operation is required',
         stateRegistrationClientRequired: 'Client state registration is required',
         typePaymentRequired: 'Payment type is required',
         itemsRequired: 'Add at least 1 item',

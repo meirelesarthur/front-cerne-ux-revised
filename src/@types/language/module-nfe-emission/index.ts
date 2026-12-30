@@ -27,6 +27,9 @@ export type NfeHistoryKind =
   | 'cancelled'
   | 'correction';
 
+/** De onde a nota pode vir (29/12/2026). */
+export type NfeSourceKey = 'sale' | 'movement_sale' | 'stock_writeoff' | 'module_weighing';
+
 /** Campos de tributação do item (mesma ordem de `taxPrecedence`). */
 export interface NfeTaxLabels {
   cfop: string;
@@ -126,6 +129,8 @@ export interface ModuleNfeEmission {
     harvest: string;
     harvestPlaceholder: string;
     departureDate: string;
+    paymentType: string;
+    paymentTypePlaceholder: string;
     freight: string;
     issuer: string;
     issuerRegistration: string;
@@ -204,6 +209,8 @@ export interface ModuleNfeEmission {
     notIssuing: string;
     /** Resumo fiscal de uma linha: "{rate}%" na alíquota. */
     rate: string;
+    /** Nome curto do tributo no resumo ("ICMS 40 · PIS 07 · COFINS 07"). */
+    taxNames: { icms: string; pis: string; cofins: string };
     messagesEmpty: string;
     /** "{length} de {limit} caracteres" */
     messagesCount: string;
@@ -218,6 +225,8 @@ export interface ModuleNfeEmission {
     icmsReliefNo: string;
     noPermission: string;
     empty: string;
+    /** Dica do PIS e da COFINS zerados pela regra de 2027. */
+    zeroedByReform: string;
   };
   override: {
     /** "Alterar {field}" */
@@ -228,7 +237,20 @@ export interface ModuleNfeEmission {
     /** "Hoje: {value}" */
     current: string;
     confirm: string;
-    errors: { permission: string; reason: string; value: string; unchanged: string; rate: string };
+    errors: {
+      permission: string;
+      reason: string;
+      reasonMin: string;
+      reasonMax: string;
+      value: string;
+      format: string;
+      exemptionReason: string;
+      unchanged: string;
+      rate: string;
+    };
+    exemptionReasonPlaceholder: string;
+    /** "O CST {cst} do item não aceita motivo de desoneração." */
+    exemptionReasonNone: string;
   };
   financial: {
     yes: string;
@@ -300,6 +322,8 @@ export interface ModuleNfeEmission {
     /** Onda F8: nota de origem da devolução, no resumo (ESP-16, regra 10). */
     reference: string;
     ipi: string;
+    ibs: string;
+    cbs: string;
   };
   rejection: {
     title: string;
@@ -476,6 +500,59 @@ export interface ModuleNfeEmission {
       ncm_without_condition: string;
     };
     ruleOrigins: { company: string; default: string; gb: string };
+  };
+  // ---- 29/12/2026 (front oficial) ----
+  /** Total a receber quando difere do total da nota, e a redistribuição das parcelas. */
+  payable: {
+    amount: string;
+    amountHint: string;
+    noteTotal: string;
+    total: string;
+    hint: string;
+    redistribute: string;
+  };
+  /** Ajustes do ICMS que vêm do produto e podem ser alterados no item. */
+  icmsFields: {
+    icms_reduction: string;
+    icms_deferral: string;
+    icms_exemption_reason: string;
+    fcp_rate: string;
+  };
+  /** Vínculos que a Operação exige. */
+  noteLinks: {
+    title: string;
+    hint: string;
+    refNfe: string;
+    orderNumber: string;
+    vehicle: string;
+  };
+  /** Tipo da nota de débito (finalidade 6) ou de crédito (finalidade 5). */
+  noteTypes: { title: string; hint: string; typeDebt: string; typeCredit: string };
+  /** Pesos, guia de trânsito e GTA. */
+  transportGuide: {
+    title: string;
+    hint: string;
+    grossWeight: string;
+    netWeight: string;
+    typeGuide: string;
+    ufGuide: string;
+    numberGuide: string;
+    serieGuide: string;
+    gta: string;
+  };
+  /** Nota aberta a partir de Venda, Venda de animais, Baixa de estoque ou Pesagem. */
+  source: {
+    /** "Nota da {origin}" */
+    noteFrom: string;
+    /** "Venda nº {code}" */
+    labels: Record<NfeSourceKey, string>;
+    labelsNoCode: Record<NfeSourceKey, string>;
+    hint: string;
+    openOrigin: string;
+    /** `{group}`: grupo de Operações que combina com a origem. */
+    suggestedGroup: string;
+    financialLocked: Record<NfeSourceKey, string>;
+    lockedByOrigin: string;
   };
   /** Selo da Operacao gravada na nota que hoje esta inativa. */
   operationInactive: string;

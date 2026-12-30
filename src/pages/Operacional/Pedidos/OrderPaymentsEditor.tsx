@@ -58,8 +58,9 @@ import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { toaster } from '@/components/ui/toaster';
 
-import { adjustInstallmentsDifference, calcInstallments } from '@/utils/budgetInstallments';
+import { adjustInstallmentsDifference } from '@/utils/budgetInstallments';
 import type { BudgetInstallmentRow } from '@/utils/budgetInstallments';
+import { calcOrderInstallments } from '@/utils/orderInstallments';
 import { computeOrderTotals } from '@/utils/orderTotals';
 
 import { columnsForm } from '@/constants/coluns-form';
@@ -199,9 +200,12 @@ export function OrderPaymentsEditor({
   // total/freight/discount mudavam depois do cronograma já gerado).
   useEffect(() => {
     if (!details) return;
-    const rows = calcInstallments({
+    // Com entrada (valor e data), a 1ª linha é a entrada; as demais dividem o restante. A soma é o total do pedido.
+    const rows = calcOrderInstallments({
       total,
-      inputValue: details.has_input ? details.input_value : null,
+      hasInput: !!details.has_input,
+      inputDate: details.input_date,
+      inputValue: details.input_value,
       qtdInstallments: Number(details.qtt_installments) || 0,
       firstInstallment: details.first_installment,
       intervalDays: Number(details.installment_interval) || 0,
@@ -264,7 +268,8 @@ export function OrderPaymentsEditor({
       date: row.date,
       value: row.value,
     }));
-    const targetTotal = details?.has_input ? total - (Number(details.input_value) || 0) : total;
+    // O cronograma já inclui a linha da entrada: a soma é sempre o total do pedido.
+    const targetTotal = total;
 
     const result = adjustInstallmentsDifference(
       currentRows,

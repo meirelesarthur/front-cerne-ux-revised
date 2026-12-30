@@ -23,12 +23,13 @@ import type {
   FinancialOverride,
   NfeInstallment,
 } from '@/utils/nfeFinancialEffect';
-import type { NfeUnsupportedReason } from '@/utils/nfePreValidation';
+import type { NfePreValidationInput, NfeUnsupportedReason } from '@/utils/nfePreValidation';
 import type { ProductFiscalField } from '@/utils/productFiscalCompleteness';
 import type { TaxField, TaxValue } from '@/utils/taxPrecedence';
 import type { UsedNumber } from '@/utils/voidNumberingRange';
 
 import type { Response, ResponsePagination } from '@/@types/response-api';
+import type { ComplementaryMode, ComplementarySavedLine } from '@/@types/v2/ComplementaryNfe';
 
 export const NFE_ROUTE = '/fiscal/nfe-emitidas';
 const BASE = '/prototype/nfe';
@@ -63,8 +64,36 @@ export interface NfeDraftItem {
   overrides: FiscalOverrides;
 }
 
+/** As 4 origens que abrem a nota já preenchida (29/12/2026, front oficial). */
+export type NfeSourceKind = 'sale' | 'movement_sale' | 'stock_writeoff' | 'module_weighing';
+
+/** De onde a nota veio; fica gravado na nota. */
+export interface NfeSourceRef {
+  kind: NfeSourceKind;
+  uuid: string;
+  code: string | null;
+  /** A origem já gerou financeiro: a nota nasce sem financeiro e travada. */
+  financial_locked: boolean;
+}
+
 /** A nota em digitação, como a tela edita e o simulador guarda. */
 export interface NfeDraft {
+  /** 29/12/2026 (front oficial): forma de pagamento, placa, pesos, guia, vínculos, tipo da nota e origem. */
+  payment_type?: string | null;
+  vehicle_plate?: string | null;
+  gross_weight?: number | null;
+  net_weight?: number | null;
+  type_guide?: string | null;
+  uf_guide?: string | null;
+  number_guide?: string | null;
+  serie_guide?: string | null;
+  gta?: string | null;
+  /** Chave da nota de origem (44 dígitos). */
+  ref_nfe?: string | null;
+  order_number?: string | null;
+  /** Tipo da nota de débito (finalidade 6) ou de crédito (finalidade 5). */
+  note_type?: string | null;
+  source?: NfeSourceRef | null;
   operation_uuid: string | null;
   recipient_uuid: string | null;
   /** `null` = o emissor padrão (ESP-15, regra 9). */
@@ -84,6 +113,19 @@ export interface NfeDraft {
 }
 
 export const EMPTY_NFE_DRAFT: NfeDraft = {
+  payment_type: null,
+  vehicle_plate: null,
+  gross_weight: null,
+  net_weight: null,
+  type_guide: null,
+  uf_guide: null,
+  number_guide: null,
+  serie_guide: null,
+  gta: null,
+  ref_nfe: null,
+  order_number: null,
+  note_type: null,
+  source: null,
   operation_uuid: null,
   recipient_uuid: null,
   issuer_uuid: null,
@@ -168,11 +210,10 @@ export interface NfeOptions {
 // ---- nota resolvida ---------------------------------------------------------------------------------------------
 
 /**
- * Origem de um valor fiscal do item (C-01). Desde 07/12/2026 (decisão do dono; substitui a presunção 6 de
- * 04/12/2026) a exceção fiscal vale na nota e vence a Operação por UF, que vence o produto, que vence o grupo.
+ * Origem de um valor fiscal do item (C-01): a Operação por UF vence o produto, que vence o grupo. Desde 29/12/2026
+ * (front oficial) a exceção fiscal não entra mais na nota.
  */
 export type NfeValueOrigin =
-  | 'exception'
   | 'operation'
   | 'product'
   | 'group'
@@ -213,11 +254,14 @@ export interface NfeTaxPendency {
   context: Record<string, unknown>;
 }
 
-/** Alíquotas de PIS/COFINS do item: vêm do emissor (decisão do dono de 21/12/2026). `null` = não tributa. */
+/**
+ * Alíquotas de PIS/COFINS do item: vêm do emissor (decisão do dono de 21/12/2026). `null` = não tributa. Na regra de
+ * 2027 (29/12/2026, front oficial) vão a zero, com a origem "Reforma 2027".
+ */
 export interface NfeItemPisCofinsRates {
   pis: number | null;
   cofins: number | null;
-  origin: 'issuer';
+  origin: 'issuer' | 'reform_2027';
 }
 
 export interface NfeResolvedValue {
@@ -231,8 +275,6 @@ export interface NfeResolvedValue {
   resolved_origin: Exclude<NfeValueOrigin, 'changed'>;
   /** UF da regra da Operação (etiqueta "Da Operação · TO"). */
   uf: string | null;
-  /** A exceção fiscal que deu o valor (origem `exception`): o nome vai na dica da etiqueta "Da exceção". */
-  exception?: { uuid: string; name: string } | null;
   /** Quem alterou na Operação (regra por UF) ou na nota. */
   changed_by: { name: string; at: string } | null;
   override: FiscalValueOverride | null;
@@ -297,6 +339,10 @@ export interface NfeResolvedOperation {
   /** Remessa para armazém geral ou parceria rural: estoque com terceiro, não baixa o patrimônio (presunção 3). */
   stock_with_third_party?: boolean;
   cfop: CfopScenario;
+  /** 29/12/2026 (front oficial): vínculos que a Operação exige na nota. */
+  requires?: { invoice: boolean; order: boolean; vehicle: boolean };
+  /** 29/12/2026: tipo de nota de débito ou de crédito que a Operação traz (finalidades 6 e 5). */
+  note_type?: string | null;
   /** 22/12/2026: grupo de intenção, para a Operação gravada e hoje inativa continuar na lista do campo. */
   intent_group?: string;
 }
@@ -307,10 +353,30 @@ export interface NfeTotals {
   icms: number;
   pis: number;
   cofins: number;
+  /** 29/12/2026 (front oficial): IPI, IBS e CBS na conferência. */
+  ipi: number;
+  ibs: number;
+  cbs: number;
   total: number;
+  /** Total a receber: igual ao total da nota, ou maior quando a regra do ano soma IBS e CBS. */
+  payable: number;
+}
+
+/** Nota complementar (finalidade 2): a origem, o modo e as linhas com o valor a mais. */
+export interface NfeComplementInfo {
+  source_uuid: string;
+  source_number: number | null;
+  source_series: number | null;
+  source_key: string | null;
+  mode: ComplementaryMode;
+  lines: ComplementarySavedLine[];
 }
 
 export interface NfeResolved {
+  /** 29/12/2026: só na nota complementar. */
+  complement?: NfeComplementInfo | null;
+  /** 29/12/2026: vínculos, tipo da nota, forma de pagamento e guia, para a conferência. */
+  links?: NfePreValidationInput['links'];
   issuer: NfeResolvedIssuer | null;
   operation: NfeResolvedOperation | null;
   recipient: NfeRecipientOption | null;
@@ -419,6 +485,8 @@ export interface NfeDetail {
   updated_at: string;
   /** Onda F8 (ESP-16): a nota autorizada cuja Operação tem devolução, com saldo, oferece "Devolver". */
   returnable?: boolean;
+  /** 29/12/2026: a nota autorizada (e que não é complementar) oferece "Emitir complementar". */
+  complementable?: boolean;
 }
 
 export interface NfeRow {
@@ -432,7 +500,7 @@ export interface NfeRow {
   total: number;
   date: string;
   environment: 'producao' | 'homologacao' | null;
-  /** Onda F8: a devolução emitida a partir de nota abre na própria tela da devolução. */
+  /** Onda F8: a devolução (e, desde 29/12/2026, a complementar) emitida a partir de nota abre na própria tela. */
   return_path?: string | null;
 }
 

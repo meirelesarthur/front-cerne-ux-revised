@@ -9,8 +9,12 @@
 export type ReceivedKindKey = 'nfe' | 'nfse';
 export type ManifestStateKey = 'pending' | 'awareness' | 'confirmed' | 'unknown' | 'notPerformed';
 export type ManifestEventKey = 'awareness' | 'confirmed' | 'unknown' | 'notPerformed';
-export type LaunchStateKey = 'toLaunch' | 'draft' | 'divergent' | 'awaitingApproval' | 'launched' | 'linked';
-export type ReceivedViewKey = 'pending' | 'divergent' | 'awaitingApproval' | 'launched' | 'all';
+export type LaunchStateKey = 'toLaunch' | 'draft' | 'divergent' | 'launched' | 'linked';
+export type ReceivedViewKey = 'pending' | 'divergent' | 'launched' | 'all' | 'manual';
+/** 29/12/2026 (front oficial): os impostos do item da nota, na ordem da tabela. */
+export type EntryTaxKey = 'icms' | 'icms_st' | 'fcp' | 'fcp_st' | 'ipi' | 'pis' | 'cofins' | 'ibs_uf' | 'ibs_mun' | 'cbs';
+/** Os impostos comparados com a previsão da Ordem. */
+export type EntryOrderTaxKey = 'icms' | 'ipi' | 'pis' | 'cofins' | 'ibs' | 'cbs' | 'icms_st' | 'fcp' | 'fcp_st';
 export type EntryDestinationKey = 'stock' | 'asset' | 'expense';
 export type EntryCostTimingKey = 'now' | 'onExit' | 'asset';
 export type EntryHistoryKind =
@@ -22,9 +26,6 @@ export type EntryHistoryKind =
   | 'draft'
   | 'launched'
   | 'linked'
-  | 'approval'
-  | 'approved'
-  | 'rejected'
   | 'memory_learned'
   | 'memory_corrected'
   /** Onda F8: a nota abriu o saldo de entrega futura; a remessa baixou o saldo de uma entrega futura. */
@@ -69,6 +70,9 @@ export interface ModuleReceivedDocuments {
     searchPlaceholder: string;
     saveFilter: string;
     deleteFilter: string;
+    /** "{name}". */
+    deleteFilterTitle: string;
+    deleteFilterDescription: string;
     columns: {
       document: string;
       supplier: string;
@@ -80,7 +84,7 @@ export interface ModuleReceivedDocuments {
     };
     orderSuggested: string;
     orderLinked: string;
-    orderAwaiting: string;
+    orderChosen: string;
     manifestNotApplicable: string;
     selectRow: string;
     selectPage: string;
@@ -94,6 +98,10 @@ export interface ModuleReceivedDocuments {
     manual: string;
     /** `noPermission`: dica da ação desabilitada no vazio guiado (07/12/2026). */
     empty: { title: string; description: string; filteredTitle: string; filteredDescription: string; noPermission: string };
+    /** Paginação: "{page}" e "{pages}". */
+    pageInfo: string;
+    previousPage: string;
+    nextPage: string;
     actions: {
       launch: string;
       viewLaunch: string;
@@ -101,10 +109,21 @@ export interface ModuleReceivedDocuments {
       launchAnimal: string;
       manifest: string;
       downloadXml: string;
+      downloadDanfe: string;
+      deleteManual: string;
       /** Onda F8: devolução a partir do documento lançado (T-14). */
       returnDocument: string;
     };
-    toasts: { filterSaved: string; filterDeleted: string };
+    toasts: { filterSaved: string; filterDeleted: string; manualDeleted: string };
+    /** 29/12/2026: exclusão da nota digitada ("{document}"). */
+    deleteManualTitle: string;
+    deleteManualDescription: string;
+    /** 29/12/2026: falha da captura por emissor ("{issuer}", "{count}", "{time}", "{next}"). */
+    captureIssuerFailed: string;
+    captureIssuersFailed: string;
+    captureNoNext: string;
+    viewIssuer: string;
+    viewIssuerNamed: string;
   };
 
   manifest: {
@@ -156,25 +175,34 @@ export interface ModuleReceivedDocuments {
    */
   manual: {
     title: string;
+    description: string;
     reasonLabel: string;
     reasonPlaceholder: string;
-    reasons: Record<'producerNote' | 'animalsGta' | 'supplierWithoutNfe' | 'other', string>;
+    reasons: Record<'talao' | 'producer' | 'gta' | 'no_nfe' | 'other', string>;
     reasonTextLabel: string;
     reasonTextPlaceholder: string;
+    /** "{count} de {max} caracteres". */
+    reasonCounter: string;
     supplier: string;
     supplierPlaceholder: string;
+    createSupplier: string;
     issuer: string;
     issuerPlaceholder: string;
+    documentType: string;
+    documentTypes: Record<'product' | 'service', string>;
     number: string;
     series: string;
     issuedAt: string;
     items: string;
     item: { description: string; unit: string; quantity: string; unitPrice: string };
+    unitPlaceholder: string;
     addItem: string;
     removeItem: string;
+    /** "{value}". */
+    total: string;
     confirm: string;
-    /** "{document}", "{supplier}". */
     done: string;
+    openExisting: string;
     /** Origem do documento, no cabeçalho da ficha e na lista. */
     sources: Record<'xml' | 'manual', string>;
     /** Dica da origem digitada: "{reason}". */
@@ -185,6 +213,7 @@ export interface ModuleReceivedDocuments {
       | 'reasonText'
       | 'supplier'
       | 'issuer'
+      | 'documentType'
       | 'number'
       | 'issuedAt'
       | 'issuedFuture'
@@ -211,9 +240,15 @@ export interface ModuleReceivedDocuments {
     /** Cabeçalho fixo da ficha (`RecordHeader`, 07/12/2026). */
     header: {
       issuer: string;
+      /** "{name} · IE {ie}". */
+      issuerWithIe: string;
+      farm: string;
       operation: string;
+      /** "{count} Operações". */
       severalOperations: string;
       source: string;
+      /** De onde veio o documento: capturado, XML enviado ou digitado. */
+      origins: Record<'captured' | 'upload' | 'manual', string>;
       total: string;
       /** Rótulo do estado pronto da completude. */
       ready: string;
@@ -272,10 +307,74 @@ export interface ModuleReceivedDocuments {
     createProduct: string;
     completeProduct: string;
     correctionHint: string;
+    /** 29/12/2026 (front oficial): valores do documento na aba "Dados da nota"; o imposto por item fica no item. */
     taxes: {
-      columns: { item: string; icms: string; ipi: string; pis: string; cofins: string };
       hint: string;
+      totalsTitle: string;
+      taxesTotal: string;
+      fields: Record<'items' | 'freight' | 'insurance' | 'ipi' | 'st' | 'fcpSt' | 'other' | 'discount' | 'nf' | 'computed', string>;
+    };
+    /** Impostos do item (do documento × calculado). */
+    itemTaxes: {
+      title: string;
+      hint: string;
+      fromDocument: string;
+      calculated: string;
+      noCalculation: string;
+      empty: string;
+      ariaLabel: string;
       total: string;
+      columns: Record<'tax' | 'cst' | 'base' | 'rate' | 'amount', string>;
+      names: Record<EntryTaxKey, string>;
+    };
+    /** Imposto previsto na Ordem × nota (só informativo). */
+    orderTaxes: {
+      title: string;
+      hint: string;
+      ariaLabel: string;
+      different: string;
+      notEstimated: string;
+      noForecast: Record<'no_order' | 'no_estimate', string>;
+      columns: Record<'tax' | 'expected' | 'invoice' | 'difference', string>;
+      names: Record<EntryOrderTaxKey, string>;
+    };
+    /** O bem que nasce do item de patrimônio. */
+    asset: {
+      title: string;
+      description: string;
+      descriptionMax: string;
+      family: string;
+      familyPlaceholder: string;
+      suggested: string;
+      notice: string;
+      unitsOne: string;
+      unitsMany: string;
+    };
+    /** Itens da nota digitada, até confirmar. */
+    manualItems: {
+      editTitle: string;
+      description: string;
+      unit: string;
+      quantity: string;
+      unitPrice: string;
+      discount: string;
+      invalidDescription: string;
+      invalidUnit: string;
+      invalidQuantity: string;
+      invalidPrice: string;
+      invalidDiscount: string;
+      remove: string;
+      removeLastHint: string;
+      removeTitle: string;
+      removeBody: string;
+      cancel: string;
+      add: string;
+      addTitle: string;
+      addConfirm: string;
+      addedToast: string;
+      removedToast: string;
+      failed: string;
+      errors: Record<'notEditable' | 'empty' | 'notFound', string>;
     };
     payment: {
       stockPart: string;
@@ -287,6 +386,11 @@ export interface ModuleReceivedDocuments {
       addInstallment: string;
       removeInstallment: string;
       apportionmentTitle: string;
+      /** 29/12/2026 (front oficial): as parcelas fecham com ou sem IBS/CBS/IS. */
+      payableWithRtc: string;
+      payableWithRtcHint: string;
+      payableWithoutRtc: string;
+      useWithRtc: string;
     };
     blocks: {
       launched: EntryBlockText;
@@ -302,7 +406,10 @@ export interface ModuleReceivedDocuments {
       adjust: EntryCountBlockText;
       empty: EntryBlockText;
       warehouse: EntryCountBlockText;
-      installments: Record<'empty' | 'date' | 'value' | 'sum', string>;
+      /** Item de patrimônio sem a família do bem. */
+      assetFamily: EntryCountBlockText;
+      /** `sumRtc`: "{sum}", "{withRtc}" e "{withoutRtc}". */
+      installments: Record<'empty' | 'date' | 'value' | 'sum' | 'sumRtc', string>;
       installmentsNext: string;
       apportionmentNext: string;
     };
@@ -335,14 +442,11 @@ export interface ModuleReceivedDocuments {
     launchInfo: {
       launched: string;
       linked: string;
-      awaitingApproval: string;
-      rejectedBand: string;
     };
     toasts: {
       draftSaved: string;
       launched: string;
       linked: string;
-      awaitingApproval: string;
     };
     history: {
       ariaLabel: string;

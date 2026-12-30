@@ -161,6 +161,17 @@ export const orderSchema = (languageGB: LanguageDate, isCreating: boolean = true
     freight: numberOrNull().min(0, messages.freightMin).default(0),
     discount: numberOrNull().min(0, messages.numberType).default(0),
     note: yup.string().nullable().max(200, messages.noteMax).default(null),
+    // Motivo da alteração fiscal (DEC-534): só exigido quando a tela marca `$taxReasonRequired`.
+    tax_reason: yup
+      .string()
+      .nullable()
+      .default(null)
+      .when('$taxReasonRequired', {
+        is: true,
+        then: (schema) =>
+          schema.trim().required(languageGB.orders.order.fiscal.taxReasonRequired),
+        otherwise: (schema) => schema.nullable(),
+      }),
 
     // Bloco de pagamento (PED-FE-05, `OrderPaymentsEditor`/
     // `OrderInstallmentRow`, F-020/F-024/F-025 — `payment_method`/

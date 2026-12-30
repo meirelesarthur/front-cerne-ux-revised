@@ -35,6 +35,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useRequest } from '@/hooks/useRequest';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
+import formatDate from '@/utils/formatDate';
 import { styleColumTable } from '@/utils/style-colum-table';
 
 import { queryKey } from '@/constants/query-key';
@@ -44,6 +45,7 @@ import { deleteIbptTable, listIbpts } from '@/services/v2/BaseRegistrations/ibpt
 import type { IbptListItem } from '@/@types/v2/BaseRegistrations/ibpt';
 
 import { HeaderTable } from './HeaderTable';
+import { IbptStatusBadge } from './IbptStatusBadge';
 
 import { PageHeader } from '@/components/ui/PageHeader';
 
@@ -148,6 +150,22 @@ export default function IbptsList() {
             {row.original.items_count}
           </Text>
         ),
+      }),
+      columnHelper.display({
+        id: 'vigencia',
+        header: text.list.validity.label,
+        meta: { ...styleColumTable.sm, gridLabel: text.list.validity.label },
+        cell: ({ row }) => (
+          <Text fontSize="sm" color="fg.muted">
+            {row.original.valid_until ? formatDate(row.original.valid_until) : '—'}
+          </Text>
+        ),
+      }),
+      columnHelper.display({
+        id: 'situacao',
+        header: text.list.validity.status,
+        meta: { ...styleColumTable.sm, gridLabel: text.list.validity.status },
+        cell: ({ row }) => <IbptStatusBadge status={row.original.status} />,
       }),
       columnHelper.display({
         id: 'acoes',

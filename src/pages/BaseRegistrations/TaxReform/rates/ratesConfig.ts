@@ -1,6 +1,6 @@
 // src/pages/BaseRegistrations/TaxReform/rates/ratesConfig.ts
 // Fatia 05-G — tela 5060 (OBFI5060), "Alíquotas e transição" (imagem 7 do ERP): quatro tabelas da mesma tela.
-//   Parâmetros gerais:  Ano | (%) CBS | (%) IS | (%) IBS UF | (%) IBS Mun. | Soma no total da NF?      → `rates`
+//   Parâmetros gerais:  Ano | Início da vigência | (%) CBS | (%) IS | (%) IBS UF | (%) IBS Mun. | Soma no total da NF?      → `rates`
 //   Transição:          Ano | (%) ICMS | (%) ISS | (%) IBS                                              → `transitions`
 //   IBS estadual:       UF | Ano (vigência só pelo ano) | (%) IBS                                      → `state-rates`
 //   IBS municipal:      Código IBGE | Município | Ano (vigência só pelo ano) | (%) IBS                 → `city-rates`
@@ -58,6 +58,30 @@ const objectField = (row: TaxReformRow, key: string, prop: string): unknown => {
   return value && typeof value === 'object' ? (value as Record<string, unknown>)[prop] : undefined;
 };
 
+const fillYear = (template: string, year: string) => template.replace('{year}', year);
+
+// "Início da vigência" opcional da linha do ano (front oficial, 29/12/2026). Vazio = 01/01 do ano (a lista mostra esse
+// início apagado). Data fora do ano da linha só AVISA. O cálculo usa, para a data do documento, a linha de maior início
+// efetivo; início repetido na empresa volta 422 `tax_reform.duplicate_key` com a frase em `errors.fields.starts_on`.
+export const startsOnField = (t: RatesText): TaxReformField => ({
+  name: 'starts_on',
+  label: t.fields.starts_on,
+  kind: 'date',
+  align: 'right',
+  minWidth: '110px',
+  hint: t.startsOnHint,
+  emptyText: (row) => {
+    const year = yearOf(row.year);
+    return /^\d{4}$/.test(year) ? fillYear(t.startsOnDefault, year) : null;
+  },
+  warning: (values) => {
+    const start = typeof values.starts_on === 'string' ? values.starts_on.trim() : '';
+    const year = typeof values.year === 'string' ? values.year.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}$/.test(year)) return null;
+    return yearOf(start) === year ? null : fillYear(t.startsOnOtherYear, year);
+  },
+});
+
 export function buildRatesConfig(t: RatesText): TaxReformResourceConfig {
   return {
     resource: 'rates',
@@ -68,6 +92,7 @@ export function buildRatesConfig(t: RatesText): TaxReformResourceConfig {
     rowLabel: (row) => String(row.year ?? ''),
     fields: [
       yearField(t),
+      startsOnField(t),
       percent('cbs_rate', t.fields.cbs_rate),
       percent('is_rate', t.fields.is_rate),
       percent('ibs_state_rate', t.fields.ibs_state_rate),

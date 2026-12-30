@@ -4,8 +4,8 @@
 // tabela, em DOIS passos no mesmo diálogo (`CustomDialog` do kit):
 //   1. Formulário (campos do kit lado a lado, na ordem do ERP): `Input` (texto, número, percentual, data, ano),
 //      `Textarea`, `ToggleRow` (Sim/Não), `Select` (lista), `Checkbox` (escolha múltipla) e o seletor de município
-//      ("Nome — UF"). A chave natural só se digita ao criar. Campo que o Cerne ainda não usa leva a nota discreta;
-//      campo da lei leva a marca "Dado da lei".
+//      ("Nome — UF"). A chave natural só se digita ao criar. Campo que o Cerne ainda não usa leva a nota discreta.
+//      Campo da lei não tem mais selo (29/12/2026, front oficial): o aviso vem na confirmação.
 //   2. Confirmação: o que muda (antes → depois), os avisos do servidor (não impedem gravar) e o MOTIVO, obrigatório em
 //      toda gravação. A recusa do servidor volta para o campo certo (ex.: a combinação repetida da Classificação do
 //      destinatário cai no primeiro marcador ligado).
@@ -38,7 +38,6 @@ import {
   buildFormValues,
   buildPayload,
   changedFields,
-  isFieldLaw,
   isFieldUnused,
   joinMultiselect,
   multiselectCodes,
@@ -50,7 +49,7 @@ import {
   validateForm,
 } from './taxReformFields';
 import { formatFormValue } from './taxReformFormat';
-import { LawMark, UnusedNote } from './TaxReformMarks';
+import { UnusedNote } from './TaxReformMarks';
 import { TAX_REFORM_WARNING_CODES, warningKey, warningText } from './taxReformWarnings';
 import { useTaxReformCheck, useTaxReformMutations } from './useTaxReform';
 import { useTaxReformContext } from './useTaxReformContext';
@@ -119,7 +118,7 @@ export function TaxReformRowDialog({
   lockedFields = [],
   confirmExtra,
 }: TaxReformRowDialogProps) {
-  const { text, kit, format } = useTaxReformContext();
+  const { languageGB, text, kit, format } = useTaxReformContext();
   const mode: 'create' | 'edit' = row ? 'edit' : 'create';
   const mutations = useTaxReformMutations(config.resource);
   const check = useTaxReformCheck(config.resource);
@@ -292,13 +291,18 @@ export function TaxReformRowDialog({
   const title = (row ? text.form.editTitle : text.form.newTitle).replace('{table}', config.tableName);
 
   function marks(field: TaxReformField): ReactNode {
-    const law = isFieldLaw(field, lawFields);
     const unused = isFieldUnused(field, unusedFields);
     const keyLocked = mode === 'edit' && !!field.key;
-    if (!law && !unused && !keyLocked) return null;
+    // Só avisa; não impede seguir (a regra de verdade é do servidor).
+    const warning = errors[field.name] ? null : (field.warning?.(values) ?? null);
+    if (!unused && !keyLocked && !warning) return null;
     return (
       <Flex align="center" gap={2} wrap="wrap">
-        {law && <LawMark text={text.lawMark} />}
+        {warning && (
+          <Text fontSize="sm" color="feedBack.warnText" role="status" data-testid={`field-warning-${field.name}`}>
+            {warning}
+          </Text>
+        )}
         {unused && <UnusedNote text={text.notUsed} />}
         {keyLocked && (
           <Text fontSize="xs" color="fg.muted">
@@ -554,7 +558,7 @@ export function TaxReformRowDialog({
               reason={text.confirm.warningsTitle}
               items={shownWarnings.map((warning, index) => ({
                 key: warningKey(warning, index),
-                text: warningText(warning, text.warnings, labelOf),
+                text: warningText(warning, text.warnings, labelOf, languageGB.taxReform.choice.reach.lists),
               }))}
               mt={0}
             />

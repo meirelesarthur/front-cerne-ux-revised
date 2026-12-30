@@ -163,8 +163,21 @@ export const languageCtes: ModuleCtes = {
       },
     },
 
+    ibsCbsNotice: {
+      title: 'Waybill (CT-e) IBS/CBS',
+      company: "Calculated from the Operation rules and the company's IBS/CBS parameters.",
+      companyOff:
+        'The company is set to "No" for IBS/CBS calculation on the CT-e. This CT-e is issued without IBS/CBS unless you type the values.',
+      typed: 'Typed on this CT-e. It replaces the company calculation.',
+      createHint:
+        'IBS/CBS is calculated on save, from the company\'s IBS/CBS parameters. If the company is set to "No", the CT-e is issued without IBS/CBS.',
+      openParameters: 'Open IBS/CBS Parameters',
+      noPermission: 'Ask someone with access to the IBS/CBS Parameters to turn on CT-e calculation.',
+      serverErrorTitle: 'The server rejected the IBS/CBS of this CT-e',
+    },
+
     validation: {
-      naturezaRequired: 'Select the operation nature.',
+      naturezaRequired: 'Select the operation.',
       globalizadoRequired: 'Select whether it is globalized.',
       cstRequired: 'Select the CST.',
       percIcmsRequired: 'Enter the ICMS percentage.',

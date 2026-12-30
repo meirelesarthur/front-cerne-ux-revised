@@ -5,6 +5,8 @@ import {
   lineBalance,
   lineIsFinancial,
   nonFinancialTotal,
+  orderReceivedExtras,
+  orderTotals,
   pendingLines,
   receiptState,
 } from './purchaseOrderLines';
@@ -46,5 +48,21 @@ describe('purchaseOrderLines (Onda 5)', () => {
     expect(receiptState([{ ...purchase, received_quantity: 10 }, bonus])).toBe('partial');
     expect(receiptState([{ ...purchase, received_quantity: 10 }, { ...bonus, received_quantity: 2 }])).toBe('full');
     expect(receiptState([{ ...purchase, received_quantity: 10 }, { ...bonus, cancelled: true }])).toBe('full');
+  });
+});
+
+describe('orderReceivedExtras: o que o título soma além do recebido (29/12/2026, como a API)', () => {
+  const taxed = { ...purchase, unit_price: 100, received_quantity: 10, tax_value: 90 };
+
+  it('tudo recebido: igual às despesas e ao imposto do total a pagar', () => {
+    const expenses = { freight: 50, insurance: 0, other: -20 };
+    expect(orderReceivedExtras([taxed], expenses)).toBe(120);
+    expect(orderTotals([taxed], expenses).payable).toBe(1120);
+  });
+
+  it('metade recebida cobra metade; o saldo cancelado não volta', () => {
+    const expenses = { freight: 50, insurance: 0, other: 0 };
+    expect(orderReceivedExtras([{ ...taxed, received_quantity: 5 }], expenses)).toBe(70);
+    expect(orderReceivedExtras([{ ...taxed, received_quantity: 5, cancelled_quantity: 5 }], expenses)).toBe(95);
   });
 });

@@ -62,6 +62,10 @@ export interface ModuleTaxRules {
         origem: string;
         cest: string;
         modalityBc: string;
+        /** Motivo da Pauta desabilitada (fica no rótulo da opção). */
+        modalityBcPautaDisabled: string;
+        /** Aviso no cadastro antigo que já usa a Pauta. */
+        modalityBcPautaWarning: string;
         percentReduction: string;
         motDesIcms: string;
         motDesIcmsHint: string;
@@ -98,8 +102,10 @@ export interface ModuleTaxRules {
         nameMaxLength: string;
         requiredField: string;
         maxLength4: string;
-        maxLength10: string;
-        maxLength255: string;
+        maxLength191: string;
+        cestDigits: string;
+        cClassTribDigits: string;
+        cstIsDigits: string;
         percentageRange: string;
         percentageRange100: string;
         nonNegative: string;

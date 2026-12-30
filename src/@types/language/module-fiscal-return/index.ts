@@ -10,7 +10,15 @@ export interface FiscalReturnBlockText {
   nextStep: string;
 }
 
-export type FiscalReturnStatusKey = 'processing' | 'authorized' | 'rejected' | 'cancelled';
+export type FiscalReturnStatusKey = 'draft' | 'processing' | 'authorized' | 'rejected' | 'cancelled';
+
+export type FiscalReturnEffectKey =
+  | 'stock_out'
+  | 'stock_in'
+  | 'payable_compensation'
+  | 'supplier_credit'
+  | 'income_reduction'
+  | 'credit_pending';
 
 export interface ModuleFiscalReturn {
   pageTitle: string;
@@ -80,10 +88,78 @@ export interface ModuleFiscalReturn {
   returns: {
     ariaLabel: string;
     empty: string;
-    columns: { number: string; date: string; operation: string; total: string; status: string };
+    columns: {
+      number: string;
+      date: string;
+      operation: string;
+      total: string;
+      status: string;
+      actions: string;
+    };
     statuses: Record<FiscalReturnStatusKey, string>;
     numberPending: string;
+    open: string;
+    /** `{document}` nos dois rótulos de leitor de tela. */
+    openAria: string;
     cancel: string;
+    cancelAria: string;
+  };
+  /** Situação da devolução aberta (29/12/2026, front oficial): `{document}` nas duas últimas. */
+  draft: { title: string; description: string; authorized: string; cancelled: string };
+  /** Estoque e título (29/12/2026, front oficial): a prévia antes de emitir e o que a autorização fez. */
+  effects: {
+    title: string;
+    hint: string;
+    preview: { line: string; none: string; credit: string; compensation: string };
+    empty: string;
+    columns: { effect: string; quantity: string; amount: string; status: string };
+    kinds: Record<FiscalReturnEffectKey, string>;
+    returnCredit: { title: string; body: string };
+    /** `{installment}` e `{title}`. */
+    compensationLine: string;
+    applied: string;
+    reversed: string;
+    creditPending: { title: string; reason: string; nextStep: string };
+  };
+  /** NF-e complementar (29/12/2026, front oficial). */
+  complementary: {
+    action: string;
+    title: string;
+    /** `{number}` e `{series}`. */
+    eyebrow: string;
+    saveAndCheck: string;
+    issued: string;
+    issuedColumns: { number: string; mode: string; status: string };
+    draftNumber: string;
+    sameCfop: string;
+    deadline: string;
+    created: string;
+    source: { recipient: string; operation: string; issuer: string };
+    modes: { title: string } & Record<'price' | 'quantity' | 'tax', { label: string; when: string }>;
+    columns: {
+      item: string;
+      original: string;
+      newPrice: string;
+      extraQuantity: string;
+      extraIcms: string;
+      extraIpi: string;
+      icmsBase: string;
+      ipiBase: string;
+      difference: string;
+    };
+    /** `{field}` e `{item}`. */
+    fieldAria: string;
+    /** `{quantity}`, `{unit}` e `{price}`. */
+    originalLine: string;
+    errors: {
+      reduction: string;
+      ofComplementary: string;
+      notAuthorized: string;
+      cancelled: string;
+      nothing: string;
+      taxPair: string;
+    };
+    cooperative: { title: string; body: string; acknowledge: string; required: string };
   };
   emptyState: string;
   blocks: {
@@ -103,20 +179,31 @@ export interface ModuleFiscalReturn {
   actions: {
     back: string;
     check: string;
+    save: string;
     openSource: string;
     cancel: string;
   };
   cancel: {
     summaryReturn: string;
     summaryBalance: string;
+    // 29/12/2026: uma frase por efeito que o cancelamento desfaz.
+    summaryStockBack: string;
+    summaryStockOut: string;
+    summaryIncome: string;
+    summaryCredit: string;
+    /** `{amount}` */
+    summaryReturnCredit: string;
+    summaryCompensation: string;
   };
   toasts: {
+    saved: string;
     authorized: string;
     cancelled: string;
   };
   errors: {
     notFound: string;
     notAuthorized: string;
+    notDraft: string;
     /** Sem `nfe_edit` (07/12/2026): a mesma permissão do cancelamento da NF-e. */
     cancelPermission: string;
   };

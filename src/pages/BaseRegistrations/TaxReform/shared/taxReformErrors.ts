@@ -155,7 +155,8 @@ export function readTaxReformError(
   });
 
   const keyField = fields.find((field) => field.key);
-  if (parsed.code === TAX_REFORM_ERROR_CODES.DUPLICATE_KEY && keyField && !byField[keyField.name]) {
+  // Sem campo na resposta, a chave repetida cai no campo-chave; com campo (ex.: `starts_on`), vale só o que a API apontou.
+  if (parsed.code === TAX_REFORM_ERROR_CODES.DUPLICATE_KEY && keyField && Object.keys(byField).length === 0) {
     byField[keyField.name] = texts.duplicateKey;
   }
   // A API também manda recusa de chave (Id fora do formato, Id que não existe no padrão da GB) em `errors.fields.key`:

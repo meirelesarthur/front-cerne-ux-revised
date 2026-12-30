@@ -6,8 +6,8 @@
 // e efeito. As condições vêm de `supplyActionRules`.
 //
 // Ordem do dropdown do legado: Visualizar, Relatório SLA, Receber Solicitação,
-// Transferir Responsável, Cotar Pedido, Enviar Autorização, Criar Sub
-// Solicitação e Voltar Etapa. Editar e Excluir não existem nessa fila no legado;
+// Transferir Responsável, Cotar Pedido, Criar Sub Solicitação e Voltar Etapa
+// ("Enviar Autorização" saiu em 29/12/2026, como no front oficial). Editar e Excluir não existem nessa fila no legado;
 // ficam ao final como acréscimo do novo mantido (decisão D-01 do plano), com as
 // mesmas regras de status da Solicitação.
 // -----------------------------------------------------------------------------
@@ -18,7 +18,6 @@ import {
   canEdit,
   canQuote,
   canReceive,
-  canSendToAuthorization,
   canSeparate,
   canStepBack,
   canTransfer,
@@ -33,7 +32,6 @@ export type QuotationQueueActionId =
   | 'receive'
   | 'transfer'
   | 'quote'
-  | 'sendToAuthorization'
   | 'createSub'
   | 'stepBack'
   | 'edit'
@@ -49,7 +47,6 @@ export function getQuotationQueueActions(
     ['receive', canReceive(row)],
     ['transfer', canTransfer(row, ctx)],
     ['quote', canQuote(row, ctx)],
-    ['sendToAuthorization', canSendToAuthorization(row, ctx)],
     ['createSub', canSeparate(row, ctx, 'quotation')],
     ['stepBack', canStepBack(row, ctx)],
     ['edit', canEdit(row, ctx)],
@@ -62,7 +59,7 @@ export function getQuotationQueueActions(
 export const quotationQueueRoutes = {
   view: (uuid: string) => `/administrativo/solicitacao/${uuid}/visualizar`,
   edit: (uuid: string) => `/administrativo/solicitacao/${uuid}`,
-  // Cotar Pedido e Enviar Autorização levam à aba Cotações da solicitação.
+  // Cotar Pedido leva à aba Cotações da solicitação.
   quotationTab: (uuid: string) => `/administrativo/solicitacao/${uuid}?tab=4`,
 } as const;
 

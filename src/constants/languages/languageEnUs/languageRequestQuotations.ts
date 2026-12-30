@@ -16,6 +16,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         branch: 'Branch',
         requiresFile: 'Require the product technical information',
         note: 'Note',
+        acceptsPartial: 'Accepts partial supply',
+        acceptsPartialHint:
+          'With this option, items of this proposal may go to another supplier at approval.',
+        freight: 'Freight',
+        deliveryDays: 'Delivery time',
+        deliveryDaysSuffix: 'days',
       },
       placeholders: {
         provider: 'Search a provider',
@@ -29,6 +35,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       },
       validation: {
         providerRequired: 'Provider is required',
+        deliveryDaysInvalid: 'Enter the time in whole days (0 or more)',
+        deliveryDaysMax: 'Delivery time can be up to 365 days',
         requiresFileRequired: 'Requires File is required',
       },
 
@@ -59,24 +67,24 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       sendEmailBatchButton: 'Send Batch E-mail',
       compare: {
         sendEmailSelected: 'Send e-mail ({count})',
-        sendForAuthorization: 'Send for approval',
         selectAllAriaLabel: 'Select all quotations',
+        partialItems: 'Quoted {quoted} of {total} items',
         summary: {
           providers: 'Suppliers',
           answered: 'Answered',
           answeredOf: '{received} of {total}',
-          bestPrice: 'Lowest price',
-          noAnswerYet: 'Waiting for answers',
+          bestPrice: 'Lowest value',
+          noAnswerYet: 'No answer yet',
         },
         columns: {
           provider: 'Supplier',
           status: 'Status',
-          totalValue: 'Amount',
+          totalValue: 'Total value',
           discount: 'Discount',
-          netValue: 'Final amount',
-          saving: 'Saving',
+          netValue: 'Final value',
+          saving: 'Savings',
         },
-        bestTag: 'Lowest price',
+        bestTag: 'Best price',
         quotedOn: 'Quoted on {date}',
         quotedBy: 'by {name}',
       },
@@ -90,15 +98,14 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
           creator: 'Responsible',
           totalValue: 'Value',
           netValue: 'Value with Discount',
-          saving: 'Saving',
-          savingResponsible: 'Saving Responsible',
+          saving: 'Savings',
+          savingResponsible: 'Discount responsible',
         },
         actions: {
           view: 'View',
           edit: 'Edit',
           editObservation: 'Edit Observation',
-          applySaving: 'Apply Saving',
-          sendForAuthorization: 'Send for Authorization',
+          applySaving: 'Apply negotiated discount',
           delete: 'Delete',
         },
       },
@@ -136,13 +143,6 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         city: 'City',
         loading: 'Loading provider data...',
         loadError: 'Could not load the provider data.',
-      },
-      whatsAppModal: {
-        title: 'Send messages',
-        column: 'Provider/Seller',
-        close: 'Close',
-        sendTo: 'Send message to',
-        supplierTag: 'Provider',
       },
       separate: {
         title: 'Create Sub Request',
@@ -209,12 +209,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
     },
 
     saving: {
-      title: 'Apply Saving',
+      title: 'Negotiated discount',
       fields: {
         responsible: 'Responsible',
         netValue: 'Value with Discount',
         netValueHelper: 'Final quotation value after the discount negotiated with the provider.',
-        savingPreview: 'Saving (%)',
+        savingPreview: 'Savings (%)',
       },
       placeholders: {
         responsible: 'Search a responsible',
@@ -226,9 +226,9 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         discountMustBeLessThanTotal:
           'Value with Discount must be less than the quotation total value',
       },
-      applyButton: 'Apply Saving',
-      appliedToast: 'Saving applied successfully!',
-      errorFallback: 'Could not apply the saving.',
+      applyButton: 'Apply discount',
+      appliedToast: 'Discount applied successfully!',
+      errorFallback: 'Could not apply the discount.',
     },
 
     authorizer: {
@@ -362,18 +362,22 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         itemService: 'Services',
         totalValue: 'Total Amt.',
         quotationNote: 'Note',
-        quantity: 'Requested qty',
-        offeredQuantity: 'Offered qty',
-        unavailable: 'Out of stock',
+        quantity: 'Quantity',
         brand: 'Brand',
         unitaryValue: 'Unit Value',
         amount: 'Total Value',
         observation: 'Observation',
         reponsible: 'Responsible (Provider)',
         expirationDate: 'Quotation Expiration Date',
-        deliveryDate: 'Delivery Forecast',
+        freight: 'Freight',
+        deliveryDays: 'Delivery time (days)',
         acceptsPartial: 'Accepts partial supply',
-        acceptsPartialHint: 'Check if you deliver only part of the quoted items, in case the buyer does not close all of them.',
+        acceptsPartialHint:
+          'With this option, items of this proposal may go to another supplier at approval.',
+        notQuoted: 'Do not quote',
+        notQuotedHint: 'Check the items you do not supply: they are sent without brand and price.',
+        priceWithoutTaxes:
+          'Enter the prices without IBS and CBS: when due, they are added separately to the purchase order.',
         file: 'Attachment',
       },
       requiresFileAlert:
@@ -398,15 +402,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
           paymentMethod: 'Payment Method',
           installments: 'Installments',
           interval: 'Interval (days)',
-          interest: 'Interest (%)',
           total: 'Total Value',
           amount: 'Amount/Installment',
         },
         placeholders: {
           paymentMethod: 'Select the payment method',
-          interest: 'Optional',
         },
-        interestNote: '+ {value} interest',
       },
       fileUpload: {
         dropzoneTitle: 'Drag a file or click to select',
@@ -424,9 +425,8 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         expirationDateRequired: 'Expiration Date is required',
         expirationDateInvalid: 'Invalid Expiration Date',
         expirationDateMin: 'Expiration Date cannot be earlier than today',
-        deliveryDateRequired: 'Delivery Forecast is required',
-        deliveryDateInvalid: 'Invalid Delivery Forecast',
-        deliveryDateMin: 'Delivery Forecast cannot be earlier than today',
+        freightMin: 'Freight cannot be negative',
+        deliveryDaysInvalid: 'Delivery time must be a whole number from 0 to 32767',
         fileRequired: 'Attachment is required',
         unitaryValueRequired: 'Unit Value is required',
         brandRequired: 'Brand is required',
@@ -492,12 +492,12 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
         subtitle: 'Fill in the brand and the unit price. The total is calculated for you.',
         tableLabel: 'Items to quote',
         itemNumber: 'Item {n}',
-        partialOffer: 'Partial',
-        unavailableTag: 'Out of stock',
+      },
+      deliverySection: {
+        title: 'Delivery',
       },
       paymentsExtra: {
-        subtitle:
-          'Enter at least one payment method. You can add more than one. Interest is optional: the percentage is added to the total value of the condition.',
+        subtitle: 'Enter at least one payment method. You can add more than one.',
         conditionNumber: 'Condition {n}',
       },
       respondentSection: {
@@ -511,17 +511,17 @@ export const languageRequestQuotations: ModuleRequestQuotations = {
       submitBar: {
         totalLabel: 'Quotation total',
         itemsProgress: '{filled} of {total} items filled in',
-        unavailableCount: '{n} out of stock',
+        notQuotedCount: '{n} not quoted',
         missingPrice: 'Enter the price of every item to be able to submit.',
         ready: 'All set. Review the details and submit.',
-        noOffer: 'Enter the price of at least one item to submit (the others can be out of stock).',
+        noOffer: 'Enter the price of at least one item to submit (the others can be left as not quoted).',
       },
       successState: {
         title: 'Quotation submitted!',
         description: 'We received your prices and conditions.',
         totalLabel: 'Total submitted',
         notifiedNote: 'The buyer has been notified and will review your quotation.',
-        unavailableNote: '{n} item(s) reported out of stock: the buyer will see this in your quotation.',
+        notQuotedNote: '{n} item(s) not quoted: the buyer will see this in your quotation.',
         closeHint: 'You can now close this page.',
         alreadyTitle: 'This quotation was already submitted',
         alreadyDescription:

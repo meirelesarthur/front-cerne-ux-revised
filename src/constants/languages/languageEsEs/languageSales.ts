@@ -93,6 +93,18 @@ export const languageSales: ModuleSales = {
       emptyItems: 'Ningún ítem registrado.',
       nfeLabel: 'NFe',
       originOrderLabel: 'Origen: Pedido',
+      // UT-001232 (P3-V): total a cobrar y tributos estimados.
+      payable: {
+        totalPayable: 'Total a cobrar (con IBS/CBS/IS)',
+        totalPayableHint:
+          'La regla del año de la venta suma IBS/CBS/IS al total a cobrar. La NF-e y las cuotas deben sumar este valor.',
+        taxes: 'Tributos (estimación)',
+        taxesInformative: 'Tributos (informativo)',
+        taxesInformativeHint: 'La regla del año de la venta no suma IBS/CBS/IS al total a cobrar.',
+        taxesPartial: 'Total a cobrar parcial',
+        taxesPartialHint:
+          'Hay ítems sin cálculo de IBS/CBS (sin Operación o sin emisor). El total a cobrar puede cambiar.',
+      },
       dates: {
         createdAt: 'Creado el',
         updatedAt: 'Actualizado el',
@@ -139,7 +151,7 @@ export const languageSales: ModuleSales = {
           product: 'Producto',
           productPlaceholder: 'Buscar producto',
           qtdStock: 'Existencias',
-          um: 'UM',
+          um: 'Un. Medida',
           quantity: 'Cant.',
           price: 'Vl. Unit.',
           discount: 'Descuento',
@@ -200,7 +212,17 @@ export const languageSales: ModuleSales = {
       successToast: 'NFe vinculada con éxito.',
     },
 
+    // UT-001231/UT-001232 (V-8): avisos del borrador de la NF-e de la venta.
+    nfeDraft: {
+      suggestedOperation: 'Operación sugerida por el Pedido: {operation}. Puede cambiarla.',
+      operationConflict:
+        'Los ítems vinieron del Pedido con Operaciones diferentes. Elija la Operación de la nota.',
+      operationConflictHint: 'Operaciones del Pedido:',
+      useOperation: 'Usar esta',
+      serviceItems: 'La venta tiene ítems de servicio: no van en la NF-e de productos.',
+    },
     advanceIncome: {
+      payableHint: 'Total a cobrar previsto: {payable} (venta {total} + tributos {taxes})',
       menuLabel: 'Generar Anticipo',
       pageTitle: 'Anticipo de la Venta',
       backButton: 'Volver',
@@ -219,7 +241,7 @@ export const languageSales: ModuleSales = {
         installmentsFixedValue: '1/1',
         amount: 'Valor',
         dtEmission: 'Emisión',
-        fiscalDocument: 'Documento Fiscal',
+        fiscalDocument: 'Deducible',
         note: 'Observación',
         discount: 'Descuento',
         penalty: 'Multa',
@@ -247,12 +269,16 @@ export const languageSales: ModuleSales = {
         emptyRows: 'Ninguna línea de prorrateo registrada.',
         sumLabel: 'Suma del prorrateo',
         sumHint: 'La suma debe ser igual al valor del título.',
+        sumExceeds: 'La suma del prorrateo supera el valor del título.',
       },
       validation: {
         valueRequired: 'Informe el valor.',
         categoryRequired: 'Seleccione la categoría.',
         centerRequired: 'Seleccione el centro de costo.',
         sumMismatch: 'La suma del prorrateo debe ser igual al valor del título.',
+        sumExceeds: 'La suma del prorrateo supera el valor del título.',
+        fiscalDocumentRequired: 'Indique si el título es deducible.',
+        invalidFields: 'Revise los campos resaltados e intente de nuevo.',
         numberType: 'Informe un número válido.',
         numberRequired: 'Informe el número del título.',
         numberMax: 'El número debe tener como máximo 14 caracteres.',

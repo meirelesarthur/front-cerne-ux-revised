@@ -27,26 +27,31 @@
 // pedido anda para a Ordem: a tela fica para leitura, com o aviso "Este pedido
 // agora está em Ordem de compra" (`StageNotice`), e a aba das Ordens mostra o
 // pedido e os filhos por fornecedor ("0022-2"…).
+// 29/12/2026 (front oficial): ~~a operação trocava no cabeçalho~~, agora é "Corrigir operação" por item
+// (`EditItemOperationDialog`); "Itens pendentes" (`PendingItemsBlock`) com as três saídas dos itens que ficaram sem
+// fornecedor; "Nova rodada de cotação" no rodapé, quando a regra libera; o item diz para onde foi (nova rodada,
+// encerrado ou em aprovação) e a aba das Ordens mostra em qual ordem cada item saiu. O endereço aceita
+// `?acao=nova-rodada` (abre o diálogo, vindo da lista) e `?aba=mapa` (rola até o mapa de propostas).
 // Rota `/administrativo/ordens-de-compra/cotacoes/:uuid`.
 // -----------------------------------------------------------------------------
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Box, Flex, SimpleGrid, Spinner, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
-import { Select } from '@/components/Form/Select';
+import { IconButtonTable } from '@/components/IconButtonTable';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import { Icon } from '@/components/ui/Icon';
 import {
   SimpleTable,
   type SimpleTableColumn,
   type SimpleTableRow,
 } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
-import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -55,12 +60,6 @@ import formatDate from '@/utils/formatDate';
 
 import { columnsForm } from '@/constants/coluns-form';
 
-import {
-  listOperationOptions,
-  operationQueryKey,
-} from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
-
-import { itemCoverage } from '../../Solicitacao/prototype/generateOrders';
 import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
 import {
   CodeLink,
@@ -76,7 +75,9 @@ import {
   purchaseOrderStatusColor,
 } from '../../OrdensCompra/prototype/purchaseOrderEntity';
 
+import { EditItemOperationDialog } from './EditItemOperationDialog';
 import { FinishQuotationDialog } from './FinishQuotationDialog';
+import { PendingItemsBlock } from './PendingItemsBlock';
 import {
   QuotationApprovalRound,
   QuotationAwardedSection,
@@ -86,9 +87,9 @@ import {
 import { QuotationProposalsOverview } from './QuotationProposalsOverview';
 import {
   cancelQuotation,
-  changeQuotationOperation,
   fetchQuotation,
   QUOTATION_ENTITY_PATH,
+  type QuotationEntityItem,
   quotationEntityPath,
   quotationEntityQueryKey,
   requestViewPath,
@@ -99,8 +100,13 @@ import {
   legacyRequestStatusOf,
   quotationStatusColor,
 } from './quotationEntityRules';
+import { RequoteDialog } from './RequoteDialog';
 
 const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+
+/** Pedidos da lista e de atalhos: `?acao=nova-rodada` e `?aba=mapa`, os mesmos do front oficial. */
+const ACTION_PARAM = 'acao';
+const TAB_PARAM = 'aba';
 
 type QuotationTab = 'suppliers' | 'items' | 'orders';
 
@@ -108,11 +114,16 @@ export default function QuotationEntityDetail() {
   const { languageGB } = useLanguage();
   const form = languageGB.requestPurchases.requestPurchase.form;
   const text = form.prototype.quotationEntity;
+  const flow = form.prototype.quotationFlow;
   const { uuid = '' } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const [tab, setTab] = useState<QuotationTab>('suppliers');
   const [finishOpen, setFinishOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [requoteOpen, setRequoteOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<QuotationEntityItem | null>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -121,30 +132,23 @@ export default function QuotationEntityDetail() {
     enabled: !!uuid,
   });
 
-  // 02/12/2026: a Operação vem da Solicitação e pode ser trocada enquanto a Cotação está aberta.
-  const operationEditable =
-    !!data &&
-    data.stage === 'cotacao' &&
-    (data.status === 'aberta' || data.status === 'em_analise');
-  const { data: operations = [] } = useQuery({
-    queryKey: [operationQueryKey.options, 'entrada'],
-    queryFn: () => listOperationOptions('entrada'),
-    enabled: operationEditable,
-  });
-  const operationOptions = operations.map((o) => ({ label: o.name, value: o.uuid }));
-  const [changingOperation, setChangingOperation] = useState(false);
-
-  async function changeOperation(operationUuid: string) {
-    if (!data || operationUuid === data.operation?.uuid) return;
-    setChangingOperation(true);
-    try {
-      await changeQuotationOperation(uuid, operationUuid);
-      await queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list });
-      toaster.success({ title: text.operationChanged });
-    } finally {
-      setChangingOperation(false);
-    }
-  }
+  // Pedido do endereço: abre a nova rodada (só se a regra liberar) ou rola até o mapa de propostas, uma vez, e tira o
+  // parâmetro (voltar não reabre).
+  const action = searchParams.get(ACTION_PARAM);
+  const tabParam = searchParams.get(TAB_PARAM);
+  useEffect(() => {
+    if (!data || (!action && !tabParam)) return;
+    if (action === 'nova-rodada' && data.can?.requote) setRequoteOpen(true);
+    if (tabParam === 'mapa') mapRef.current?.scrollIntoView?.({ block: 'start' });
+    setSearchParams(
+      (params) => {
+        params.delete(ACTION_PARAM);
+        params.delete(TAB_PARAM);
+        return params;
+      },
+      { replace: true }
+    );
+  }, [data, action, tabParam, setSearchParams]);
 
   if (isLoading || !data) {
     return (
@@ -154,31 +158,89 @@ export default function QuotationEntityDetail() {
     );
   }
 
+  // 29/12/2026 (front oficial): a operação corrige por item, com a cotação aberta (Aberta ou Em análise).
+  const operationEditable =
+    data.stage === 'cotacao' && (data.status === 'aberta' || data.status === 'em_analise');
+  const itemName = (item: QuotationEntityItem) => item.product ?? item.description;
+  /** Para onde foi o item que não está em ordem: nova rodada (com link), encerrado sem compra ou em aprovação. */
+  const itemNote = (item: QuotationEntityItem) => {
+    if (item.in_approval) {
+      return (
+        <Text fontSize="sm" fontWeight="medium" color="orange.600">
+          {flow.detail.itemInApproval.replace('{provider}', item.in_approval)}
+        </Text>
+      );
+    }
+    if (item.round) {
+      return (
+        <CodeLink to={quotationEntityPath(item.round.uuid)}>
+          {flow.detail.itemMovedTo.replace('{code}', item.round.code)}
+        </CodeLink>
+      );
+    }
+    if (item.closed) {
+      return (
+        <Text fontSize="sm" color="fg.muted">
+          {flow.detail.itemCanceled.replace('{reason}', item.closed.reason)}
+        </Text>
+      );
+    }
+    return null;
+  };
+
   const itemColumns: SimpleTableColumn[] = [
     { key: 'index', header: '#' },
     { key: 'item', header: text.item },
+    { key: 'operation', header: text.operation },
     { key: 'quantity', header: text.quantity, align: 'right' },
   ];
-  const itemRows: SimpleTableRow[] = data.items.map((item, index) => ({
-    key: item.uuid,
-    cells: {
-      index: <Text color="fg.muted">{index + 1}</Text>,
-      item: (
-        <Box minW="220px">
-          <Text fontWeight="medium">{item.product ?? item.description}</Text>
-          {item.product && item.product !== item.description && (
-            <Text fontSize="sm" color="fg.muted">
-              {item.description}
+  const itemRows: SimpleTableRow[] = data.items.map((item, index) => {
+    const gone = !!item.round || !!item.closed;
+    return {
+      key: item.uuid,
+      cells: {
+        index: <Text color="fg.muted">{index + 1}</Text>,
+        item: (
+          <Box minW="220px">
+            <Text
+              fontWeight="medium"
+              color={gone ? 'fg.muted' : undefined}
+              textDecoration={gone ? 'line-through' : undefined}
+            >
+              {itemName(item)}
             </Text>
-          )}
-        </Box>
-      ),
-      quantity: qty(item.quantity),
-    },
-  }));
+            {item.product && item.product !== item.description && (
+              <Text fontSize="sm" color="fg.muted">
+                {item.description}
+              </Text>
+            )}
+            {itemNote(item)}
+          </Box>
+        ),
+        operation: (
+          <Flex align="center" gap={1}>
+            <Text>{(item.operation ?? data.operation)?.name ?? '—'}</Text>
+            {operationEditable && !gone && (
+              <IconButtonTable
+                aria-label={`${flow.detail.editItemOperation.button}: ${itemName(item)}`}
+                mensegerTooltip={flow.detail.editItemOperation.button}
+                size="sm"
+                variant="ghost"
+                type="button"
+                onClick={() => setEditingItem(item)}
+              >
+                <Icon name="edit" size="sm" />
+              </IconButtonTable>
+            )}
+          </Flex>
+        ),
+        quantity: qty(item.quantity),
+      },
+    };
+  });
 
   const orderColumns: SimpleTableColumn[] = [
-    { key: 'code', header: form.prototype.purchaseOrder.code },
+    { key: 'code', header: flow.detail.ordersCode },
     { key: 'provider', header: text.orderProvider },
     { key: 'items', header: text.orderItems, align: 'right' },
     { key: 'total', header: text.orderTotal, align: 'right' },
@@ -201,31 +263,24 @@ export default function QuotationEntityDetail() {
     },
   }));
 
-  // Itens em ordem: reaproveita a regra do antigo "Gerar ordens" (`itemCoverage`).
-  const coverage = itemCoverage(data.items, data.orders);
+  // Itens em ordem (29/12/2026, front oficial): se alguém cotou e em qual ordem o item saiu. ~~Quantidades cotada, em
+  // ordem e sem ordem (`itemCoverage`)~~: o item vai inteiro para uma ordem só.
   const coverageColumns: SimpleTableColumn[] = [
-    { key: 'item', header: text.item },
-    { key: 'requested', header: text.requested, align: 'right' },
-    { key: 'ordered', header: text.ordered, align: 'right' },
-    { key: 'pending', header: text.pending, align: 'right' },
+    { key: 'item', header: flow.detail.coverageItem },
+    { key: 'quoted', header: flow.detail.coverageQuoted },
+    { key: 'ordered', header: flow.detail.coverageOrdered },
   ];
-  const coverageRows: SimpleTableRow[] = data.items.map((item) => ({
-    key: item.uuid,
-    cells: {
-      item: item.product ?? item.description,
-      requested: qty(coverage[item.uuid].requested),
-      ordered: qty(coverage[item.uuid].ordered),
-      pending: (
-        <Text
-          as="span"
-          fontWeight="semibold"
-          color={coverage[item.uuid].pending > 0 ? 'orange.600' : 'green.700'}
-        >
-          {qty(coverage[item.uuid].pending)}
-        </Text>
-      ),
-    },
-  }));
+  const coverageRows: SimpleTableRow[] = data.items.map((item) => {
+    const order = data.orders.find((o) => o.items.some((row) => row.request_item_uuid === item.uuid));
+    return {
+      key: item.uuid,
+      cells: {
+        item: itemName(item),
+        quoted: item.priced ? flow.detail.yes : flow.detail.no,
+        ordered: order ? <CodeLink to={purchaseOrderEntityPath(order.uuid)}>{order.code}</CodeLink> : '—',
+      },
+    };
+  });
 
   // Aberta ou Em análise: ainda pode ser finalizada (com resposta e o mínimo da faixa).
   const awaitingFinish =
@@ -263,6 +318,14 @@ export default function QuotationEntityDetail() {
             type="button"
             onClick={() => navigate(QUOTATION_ENTITY_PATH)}
           />
+          {data.can?.requote && (
+            <Button
+              title={flow.requote.title}
+              variant="outline"
+              type="button"
+              onClick={() => setRequoteOpen(true)}
+            />
+          )}
           {/* Regra vigente de 02/12: o mínimo de cotações é o da faixa do TOTAL ESCOLHIDO, então o
               diálogo é quem decide (e bloqueia); o bloco "Faixa de cotação e alçada" só estima.
               ~~Desabilitado pelo mínimo da faixa do melhor preço de cada item (Onda 6).~~ */}
@@ -299,26 +362,15 @@ export default function QuotationEntityDetail() {
         }
       />
 
+      {/* 29/12/2026 (front oficial): itens sem fornecedor logo abaixo das etapas, em destaque. */}
+      <PendingItemsBlock quotation={data} onRequote={() => setRequoteOpen(true)} />
+
       <RequestTabHeader title={text.generalTitle} />
       <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
         <InputReadOnly label={text.description} value={data.description} />
         <InputReadOnly label={text.farm} value={data.farm.description} />
-        {/* 02/12/2026: herdada da Solicitação; troca enquanto a Cotação está aberta (o tipo acompanha). */}
-        {operationEditable ? (
-          <Select
-            name="quotation_operation"
-            label={text.operation}
-            options={operationOptions}
-            value={operationOptions.find((o) => o.value === data.operation?.uuid) ?? null}
-            onChange={(option) => option && changeOperation(option.value)}
-            tooltip={text.operationHint}
-            isDisabled={changingOperation}
-            loading={changingOperation}
-            noClearable
-          />
-        ) : (
-          <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
-        )}
+        {/* ~~Trocava aqui enquanto aberta (02/12/2026)~~: desde 29/12/2026, "Corrigir operação" é por item. */}
+        <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
         <InputReadOnly label={text.date} value={formatDate(data.date)} />
         <InputReadOnly
           label={text.deadline}
@@ -362,7 +414,9 @@ export default function QuotationEntityDetail() {
         <QuotationParametersBlock quotation={data} />
       )}
       {/* 08/12/2026 (dono): cotando, as propostas lado a lado e o preço por item (só leitura). */}
-      <QuotationProposalsOverview quotation={data} />
+      <Box ref={mapRef}>
+        <QuotationProposalsOverview quotation={data} />
+      </Box>
       {/* 08/12/2026 (dono): na ciência e na aprovação, o que está sendo aprovado, com os valores. */}
       <QuotationAwardedSection quotation={data} />
       {/* 02/12: ciência do encarregado do solicitante (perfil Completo), antes da aprovação. */}
@@ -395,7 +449,6 @@ export default function QuotationEntityDetail() {
               requestPurchaseCode={data.code}
               requestPurchaseDescription={data.description}
               requestPurchaseFarmDescription={data.farm.description}
-              hideSendToAuthorization
               itemsLocked={data.status !== 'aberta' && data.status !== 'em_analise'}
             />
           </Tabs.Content>
@@ -415,7 +468,7 @@ export default function QuotationEntityDetail() {
                     rows={orderRows}
                     ariaLabel={text.ordersTitle}
                   />
-                  {/* 08/12/2026: o que nenhuma proposta aprovada cobriu seguiu para uma nova rodada de cotação. */}
+                  {/* 08/12/2026: as novas rodadas de cotação desta (desde 29/12/2026, abertas pelo comprador). */}
                   {(data.next_rounds ?? [])
                     .filter((round) => round.stage === 'cotacao')
                     .map((round) => (
@@ -453,7 +506,10 @@ export default function QuotationEntityDetail() {
         onClose={() => setFinishOpen(false)}
         quotation={data}
         onDone={() => setTab('orders')}
+        onOpenRequote={() => setRequoteOpen(true)}
       />
+      <RequoteDialog isOpen={requoteOpen} onClose={() => setRequoteOpen(false)} quotation={data} />
+      <EditItemOperationDialog quotation={data} item={editingItem} onClose={() => setEditingItem(null)} />
       {/* Onda 5: cancelar com confirmação e justificativa; a lista e o detalhe recarregam juntos. */}
       <PrototypeJustifyDialog
         isOpen={cancelOpen}

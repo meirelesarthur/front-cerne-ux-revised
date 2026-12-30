@@ -230,7 +230,7 @@ export interface DemoFlowParameters {
 // para a alçada.
 let flow: DemoFlowParameters = {
   profile: 'padrao',
-  auto_approval: { value: 15000, period: 'mensal', counting: 'fechado' },
+  auto_approval: { enabled: true, value: 15000, period: 'mensal', counting: 'fechado' },
 };
 
 // Faixas de cotação: até R$ 10.000, 1 cotação; até R$ 50.000, 2; acima, 3.
@@ -299,6 +299,7 @@ export const purchaseParameters = {
 };
 
 const BAND_TEXT = languageRequestPurchases.requestPurchase.form.prototype.parameters;
+const FLOW_TEXT = languageRequestPurchases.requestPurchase.form.prototype.settings;
 const GOV = languageGovernance.history;
 
 /** Texto de uma faixa, como a tela mostra ("Até R$ X", "De R$ X a R$ Y", "Acima de R$ X"). */
@@ -393,21 +394,22 @@ function saveQuoteBandVersion(bands: QuoteBand[], meta: VersionMeta = {}): SaveR
   return { value: bands, entry: result.entry };
 }
 
-/** Alçadas lidas do pedido: só pessoas do cadastro de Aprovadores, níveis na ordem. */
+/**
+ * Alçadas lidas do pedido: só pessoas do cadastro de Aprovadores, níveis na ordem do valor. 29/12/2026 (front
+ * oficial): o limite do último nível vale (teto da alçada); ~~o último era sempre gravado aberto~~.
+ */
 function rulesFrom(list: unknown): ApprovalRule[] {
   const registered = new Set(approvers.map((a) => a.user_uuid));
   return (Array.isArray(list) ? list : []).map((rule: Record<string, any>) => ({
     operation_type_uuid: String(rule.operation_type_uuid ?? ''),
-    tiers: normalizeBands(
-      (Array.isArray(rule.tiers) ? rule.tiers : []).map((tier: Record<string, any>) => ({
-        up_to: num(tier.up_to),
-        required: num(tier.required),
-        // 02/12: só pessoas do cadastro de Aprovadores.
-        approver_uuids: (Array.isArray(tier.approver_uuids) ? tier.approver_uuids : [])
-          .map(String)
-          .filter((uuid: string) => registered.has(uuid)),
-      }))
-    ),
+    tiers: (Array.isArray(rule.tiers) ? rule.tiers : []).map((tier: Record<string, any>) => ({
+      up_to: num(tier.up_to),
+      required: num(tier.required),
+      // 02/12: só pessoas do cadastro de Aprovadores.
+      approver_uuids: (Array.isArray(tier.approver_uuids) ? tier.approver_uuids : [])
+        .map(String)
+        .filter((uuid: string) => registered.has(uuid)),
+    })),
   }));
 }
 
@@ -507,6 +509,10 @@ const num = (value: unknown) => (value === null || value === undefined || value 
 const PROFILES: PurchaseOrderFlowProfile[] = ['simples', 'padrao', 'completo'];
 const invalid = (message: string) => ({ status: 422, body: null, asError: true, message });
 
+/** A recusa ao excluir um aprovador em uso (a frase do front oficial, 29/12/2026). */
+export const APPROVER_IN_USE =
+  'Este aprovador está em uma alçada ou em aprovação em andamento. Tire-o das alçadas ou desative-o.';
+
 const APPROVER_ERRORS = {
   person: 'Escolha a pessoa.',
   duplicate: 'Esta pessoa já é aprovadora.',
@@ -531,7 +537,7 @@ function approverFrom(input: Record<string, any>, userUuid: string): Approver {
 const approverRoute = /^\/prototype\/purchase-parameters\/approvers\/([^/]+)$/;
 
 /** CRUD do cadastro de Aprovadores (02/12/2026). */
-const approverRoutes: MockRoute[] = [
+const approverRoutes = (isDeciding: (userUuid: string) => boolean): MockRoute[] => [
   {
     method: 'get',
     pattern: /^\/prototype\/purchase-parameters\/approver-options$/,
@@ -590,9 +596,10 @@ const approverRoutes: MockRoute[] = [
       }
       // Quem está em alguma alçada não sai: tire das alçadas antes (ou desative). F10: vale também para a
       // versão agendada (a que ainda vai valer).
+      // 29/12/2026 (front oficial): quem está numa aprovação em andamento também não sai.
       const current = [purchaseParameters.approvalRules(), ...scheduledVersions(approvalRuleVersions, todayYmd()).map((v) => v.value)];
-      if (current.some((rules) => rules.some((rule) => rule.tiers.some((tier) => tier.approver_uuids.includes(match[1]))))) {
-        return invalid('Este aprovador está em alçadas de aprovação: tire-o das alçadas antes de excluir, ou desative.');
+      if (current.some((rules) => rules.some((rule) => rule.tiers.some((tier) => tier.approver_uuids.includes(match[1])))) || isDeciding(match[1])) {
+        return invalid(APPROVER_IN_USE);
       }
       approvers = approvers.filter((a) => a.user_uuid !== match[1]);
       return { status: 204, body: null };
@@ -603,11 +610,13 @@ const approverRoutes: MockRoute[] = [
 /**
  * Rotas das parametrizações. `onProfileChange`: a Cotação aplica o perfil novo ao que está pendente
  * ("o que está pendente segue no fluxo novo", premissa P6-2). `awaitingApproval` (F10): quantas compras
- * aguardam aprovação agora (seguem com a alçada de quando foram enviadas).
+ * aguardam aprovação agora (seguem com a alçada de quando foram enviadas). `isDeciding` (29/12/2026): a
+ * pessoa é aprovadora de uma compra que espera aprovação agora (não pode ser excluída).
  */
 export function purchaseParametersRoutes(
-  onProfileChange: (profile: PurchaseOrderFlowProfile) => void,
-  awaitingApproval: () => number = () => 0
+  onProfileChange: (profile: PurchaseOrderFlowProfile) => number | void,
+  awaitingApproval: () => number = () => 0,
+  isDeciding: (userUuid: string) => boolean = () => false
 ): MockRoute[] {
   return [
     ...(FISCAL_PROTOTYPE
@@ -638,16 +647,23 @@ export function purchaseParametersRoutes(
         const profile = PROFILES.includes(input.profile) ? (input.profile as PurchaseOrderFlowProfile) : flow.profile;
         const auto = input.auto_approval ?? {};
         const changed = profile !== flow.profile;
+        // 29/12/2026 (front oficial): chave liga/desliga. Ligada exige valor maior que zero; desligar guarda o
+        // valor, o prazo e a contagem para quando religar.
+        const enabled = auto.enabled ?? flow.auto_approval.enabled ?? true;
+        const value = num(auto.value) ?? flow.auto_approval.value;
+        if (enabled && !(value !== null && value > 0)) return invalid(FLOW_TEXT.autoValueRequired);
         flow = {
           profile,
           auto_approval: {
-            value: num(auto.value) ?? flow.auto_approval.value,
+            enabled: !!enabled,
+            value,
             period: auto.period ?? flow.auto_approval.period,
             counting: auto.counting ?? flow.auto_approval.counting,
           },
         };
-        if (changed) onProfileChange(profile);
-        return { body: flow };
+        // Quantas cotações abertas ou em análise passaram ao perfil novo (o aviso da tela).
+        const moved = changed ? (onProfileChange(profile) ?? 0) : 0;
+        return { body: { ...flow, pending_moved: moved } };
       },
     },
     {
@@ -695,7 +711,7 @@ export function purchaseParametersRoutes(
         return { body: purchaseParameters.approvalRules() };
       },
     },
-    ...approverRoutes,
+    ...approverRoutes(isDeciding),
     // 02/12/2026: centros de custo da fazenda (o rateio da Ordem de compra escolhe entre eles).
     {
       method: 'get',

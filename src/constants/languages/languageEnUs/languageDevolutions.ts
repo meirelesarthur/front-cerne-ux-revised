@@ -6,8 +6,8 @@ import { ModuleDevolutions } from '@/@types/language/module-devolutions';
 
 export const languageDevolutions: ModuleDevolutions = {
   devolution: {
-    singularLabel: 'Return/Entry',
-    pluralLabel: 'Returns/Entries',
+    singularLabel: 'Internal return to stock',
+    pluralLabel: 'Internal returns to stock',
     list: {
       columns: {
         code: 'Code',
@@ -28,17 +28,17 @@ export const languageDevolutions: ModuleDevolutions = {
         viewSignedDocument: 'Signed Document',
       },
       emptyState: {
-        titleEmpty: 'No returns registered.',
-        descriptionEmpty: 'Start by adding the first return.',
-        titleFiltered: 'No returns found.',
+        titleEmpty: 'No internal returns to stock registered.',
+        descriptionEmpty: 'Start by adding the first internal return.',
+        titleFiltered: 'No internal returns found.',
         descriptionFiltered: 'Try adjusting the filters or clearing the search.',
-        cta: 'Add Return',
+        cta: 'Add internal return',
       },
       deletedToast: 'Return removed successfully',
       documentErrorToast: 'Could not open the document. Please try again.',
     },
     filter: {
-      title: 'Filter returns',
+      title: 'Filter internal returns',
       product: 'Product',
       productPlaceholder: 'Search by product',
       warehouse: 'Warehouse',
@@ -49,14 +49,14 @@ export const languageDevolutions: ModuleDevolutions = {
       dateTo: 'End date',
     },
     detail: {
-      title: 'Return/Entry',
+      title: 'Internal return to stock',
       invalidParamsToast: {
-        title: 'Invalid return',
+        title: 'Invalid internal return',
         description: 'The provided identifier is not valid.',
       },
       notFound: {
-        title: 'Return not found',
-        description: 'The requested return does not exist or was removed.',
+        title: 'Internal return not found',
+        description: 'The requested internal return does not exist or was removed.',
       },
       fields: {
         code: 'Code',
@@ -133,8 +133,8 @@ export const languageDevolutions: ModuleDevolutions = {
     },
     form: {
       title: {
-        create: 'New Return/Entry',
-        edit: 'Return/Entry',
+        create: 'New internal return to stock',
+        edit: 'Internal return to stock',
       },
       fields: {
         header: {
@@ -144,6 +144,12 @@ export const languageDevolutions: ModuleDevolutions = {
           requester: 'Requester',
           classification: 'Classification',
           area: 'Area',
+          originRequisition: 'Origin requisition (optional)',
+        },
+        hints: {
+          originRequisition:
+            "With the requisition, the return offsets the consumption in its category and cost center. Without it, the product category and this return's cost center apply.",
+          originRequisitionAvailable: 'balance to return: {available}',
         },
         classificationOptions: {
           notClassified: 'Not Classified',

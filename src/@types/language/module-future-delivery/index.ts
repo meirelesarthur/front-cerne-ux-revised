@@ -21,7 +21,10 @@ export interface ModuleFutureDelivery {
     productAll: string;
     harvest: string;
     harvestAll: string;
+    clear: string;
   };
+  /** Paginação da lista, 10 por página (29/12/2026, front oficial). */
+  pagination: { previous: string; next: string; page: string };
   summary: {
     /** "{supplier}: falta receber {balance}" por unidade */
     toReceive: string;
@@ -45,6 +48,8 @@ export interface ModuleFutureDelivery {
     shipments: string;
     shipmentsEmpty: string;
     shipmentLine: string;
+    /** Remessa estornada (29/12/2026, front oficial): a linha riscada e "estornada em {date}". */
+    shipmentReversed: string;
     closedInfo: string;
     concludedInfo: string;
   };

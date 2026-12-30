@@ -27,17 +27,27 @@ const base: RequestPurchasePayload = {
 };
 
 describe('buildRequestPurchaseFormData (UT-000743)', () => {
-  it('não envia harvest_uuid/parent_uuid/nfe mesmo se forçados por cast', () => {
-    const forced = {
-      ...base,
-      harvest_uuid: 'h-uuid',
-      parent_uuid: 'p-uuid',
-      nfe: '999',
-    } as unknown as RequestPurchasePayload;
+  it('não envia parent_uuid/nfe mesmo se forçados por cast', () => {
+    const forced = { ...base, parent_uuid: 'p-uuid', nfe: '999' } as unknown as RequestPurchasePayload;
     const fd = buildRequestPurchaseFormData(forced);
-    expect(fd.has('harvest_uuid')).toBe(false);
     expect(fd.has('parent_uuid')).toBe(false);
     expect(fd.has('nfe')).toBe(false);
+  });
+
+  // 29/12/2026 (front oficial): a safra voltou ao formulário; por isso saiu da lista de campos proibidos.
+  it('envia a safra; vazia tira a gravada', () => {
+    expect(buildRequestPurchaseFormData({ ...base, harvest_uuid: 'h-uuid' }).get('harvest_uuid')).toBe('h-uuid');
+    expect(buildRequestPurchaseFormData({ ...base, harvest_uuid: null }).get('harvest_uuid')).toBe('');
+  });
+
+  it('envia a Operação da solicitação e a de cada item', () => {
+    const fd = buildRequestPurchaseFormData({
+      ...base,
+      operation_uuid: 'op-1',
+      items: [{ item_uuid: null, product_uuid: null, operation_uuid: 'op-2', quantity: 1 } as never],
+    });
+    expect(fd.get('operation_uuid')).toBe('op-1');
+    expect(fd.get('items[0][operation_uuid]')).toBe('op-2');
   });
 
   it('mantém type, campos do cabeçalho, itens e anexos indexados', () => {

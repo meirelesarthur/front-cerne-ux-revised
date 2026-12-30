@@ -44,6 +44,7 @@ import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { toaster } from '@/components/ui/toaster';
 
+import { useAuth } from '@/hooks/useAuth';
 import { useCustomFormQueryById } from '@/hooks/useCustomFormQueryById';
 import { useLanguage } from '@/hooks/useLanguage';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -65,7 +66,11 @@ import { listProprietaryOptions } from '@/services/v2/CadastrosBase/Proprietary/
 import type { ProprietaryOption } from '@/services/v2/CadastrosBase/Proprietary/proprietary-service';
 import { listProviderOptions } from '@/services/v2/CadastrosBase/Provider/provider-service';
 import type { ProviderOptionItem } from '@/services/v2/CadastrosBase/Provider/provider-service';
-import { createSaleFromOrder, getOrderSaleDraft } from '@/services/v2/Orders/order-service';
+import {
+  createSaleFromOrder,
+  getOrder,
+  getOrderSaleDraft,
+} from '@/services/v2/Orders/order-service';
 import { listStockAvailability } from '@/services/v2/Stocks/stock-service';
 
 import type { LanguageDate } from '@/@types/language';
@@ -79,8 +84,10 @@ import type {
   SaleFromOrderItemForm,
 } from '@/@types/v2/Sales';
 
+import { buildSaleFromOrderValues, type SaleDraftWithOrder } from './sale-from-order-mapper';
 import { useSaleWarehouseOptions } from '../Vendas/useSales';
 
+import type { Response } from '@/@types/response-api';
 import type { Control, FieldErrors } from 'react-hook-form';
 
 const ORDERS_LIST_ROUTE = '/operacional/pedidos';
@@ -98,23 +105,6 @@ function roundTo2(value: number): number {
 // de estoque, 4 casas decimais).
 function formatQuantity4(value: number): string {
   return value.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
-}
-
-// Endurecimento defensivo (QA2, TASK-FE-063-SALE-FE-COM-10-D) — a correção
-// principal é na API (`SaleDraftResource` alinhado a `SaleItemResource`, que
-// já devolve `measurement` como STRING); esta função é rede de segurança
-// contra drift futuro de contrato, mirror do padrão já usado em
-// `SaleItemRow.tsx` (`stockItem.measurement?.name` /
-// `cached?.measurement?.description`) — aceita string, objeto `{name}`/
-// `{description}` ou vazio, nunca deixa objeto cru chegar ao form/
-// `InputReadOnly`.
-function normalizeMeasurement(measurement: unknown): string {
-  if (typeof measurement === 'string') return measurement;
-  if (measurement && typeof measurement === 'object') {
-    const candidate = measurement as { name?: string; description?: string };
-    return candidate.name ?? candidate.description ?? '';
-  }
-  return '';
 }
 
 function computeTotals(
@@ -384,6 +374,7 @@ export default function GerarVendaFromOrder() {
   const navigate = useNavigate();
   const { languageGB } = useLanguage();
   const { can } = usePermissions();
+  const { user: authUser } = useAuth();
 
   const text = languageGB.orders.order.generateSaleScreen;
   const saleText = languageGB.sales.sale.form;
@@ -435,43 +426,36 @@ export default function GerarVendaFromOrder() {
   // fechados, sem saldo não são exibidos nem submetidos).
   function fillSaleFromOrderForm(data: SaleDraft, resetForce?: boolean) {
     if (!isEmpty(dirtyFields) || resetForce) {
-      reset({
-        dt_sale: todayIso(),
-        dt_shipping: todayIso(),
-        due_date: null,
-        payment_method: null,
-        transporter: null,
-        proprietary: null,
-        driver: null,
-        note: null,
-        icms: 0,
-        freight: 0,
-        other_values: 0,
-        items: data.items
-          .filter((item) => item.remaining_quantity > 0)
-          .map((item): SaleFromOrderItemForm => ({
-            product: { label: item.product.description, value: item.product.uuid },
-            um: normalizeMeasurement(item.product.measurement),
-            ordered_quantity: item.ordered_quantity,
-            remaining_quantity: item.remaining_quantity,
-            warehouse: null,
-            quantity: item.remaining_quantity,
-            price: '',
-            discount: 0,
-            note: null,
-          })),
-      });
+      reset(buildSaleFromOrderValues(data as SaleDraftWithOrder, todayIso()));
     }
+  }
+
+  // O `sale-draft` não traz preço, desconto, vencimento, forma de pagamento nem observação: vêm do Pedido, buscado
+  // junto. Se essa 2ª busca falhar, a tela abre com esses campos vazios.
+  async function getSaleDraftWithOrder(orderUuid: string) {
+    const [draftResponse, orderResponse] = await Promise.all([
+      getOrderSaleDraft(orderUuid),
+      getOrder(orderUuid).catch(() => null),
+    ]);
+    return {
+      ...draftResponse,
+      data: { ...draftResponse.data, order_detail: orderResponse?.data ?? null },
+    } as unknown as Response<SaleDraft>;
   }
 
   const saleDraftQuery = useCustomFormQueryById<SaleDraft>({
     registrationId: hasValidUuid ? (uuid as string) : '',
-    asyncFunction: getOrderSaleDraft,
+    asyncFunction: getSaleDraftWithOrder,
     queryKey: queryKey.orders.saleDraft,
     fillForm: fillSaleFromOrderForm,
+    // Sempre busca de novo: o vencimento e o saldo mudam depois de editar o pedido ou de gerar outra venda.
+    staleTime: 0,
   });
 
-  const isLoading = hasValidUuid && checkLoadingStatus([saleDraftQuery as any]);
+  // Enquanto o rascunho é buscado de novo, o dado antigo não aparece.
+  const isLoading =
+    hasValidUuid &&
+    (checkLoadingStatus([saleDraftQuery as any]) || !!(saleDraftQuery as any)?.isFetching);
   const hasLoadError = hasValidUuid && !isLoading && !!(saleDraftQuery as any)?.isError;
   const draft = saleDraftQuery.data as unknown as SaleDraft | undefined;
 
@@ -737,6 +721,9 @@ export default function GerarVendaFromOrder() {
                   />
                 )}
               />
+
+              {/* Quem gera a venda é o responsável pela carga (a API grava a pessoa logada). */}
+              <InputReadOnly label={text.chargeResponsible} value={authUser?.username ?? '—'} />
 
               <Input
                 label={header.driver}

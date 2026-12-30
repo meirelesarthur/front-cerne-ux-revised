@@ -17,8 +17,10 @@
 // Limpeza de 02/12/2026 (o dono pediu menos etiquetas): a decisão é TEXTO, não
 // etiqueta — quem ainda não decidiu aparece "Aguardando" em texto simples.
 // Cada tela passa o resumo, o título do histórico, a recusa (título e texto) e
-// o que fazer ao decidir (chamada, recarga e aviso). No protótipo escolhe-se a
-// pessoa; na API, é quem está logado.
+// o que fazer ao decidir (chamada, recarga e aviso). ~~No protótipo escolhe-se a
+// pessoa~~: desde 29/12/2026 (front oficial), "Aprovar", "Recusar" e "Ajustar
+// rateio" são só da PESSOA LOGADA que está na vez; os outros da vez aparecem
+// "Aguardando <nome>".
 // Decisão do dono (02/12/2026, leva 2 da Ordem): com `apportionment`, quem está
 // NA VEZ e é ORDENADOR DE DESPESAS (ficha do Aprovador) ganha "Ajustar rateio"
 // antes de aprovar (`canAdjustApportionment`); os demais veem o rateio em
@@ -39,6 +41,7 @@ import {
   type SimpleTableRow,
 } from '@/components/ui/SimpleTable';
 
+import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 
 import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
@@ -138,6 +141,7 @@ export function ApprovalRoundPanel({
 }: ApprovalRoundPanelProps) {
   const text = useApprovalRoundTexts();
   const { languageGB } = useLanguage();
+  const { user } = useAuth();
   const costText = languageGB.requestPurchases.requestPurchase.form.prototype.costApportionment;
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<{ uuid: string; name: string } | null>(null);
@@ -210,7 +214,7 @@ export function ApprovalRoundPanel({
   const rows: SimpleTableRow[] = people.map((uuid) => {
     const person = { uuid, name: nameOf(uuid) };
     const entry = decisions.find((d) => d.user_uuid === uuid);
-    const open = turn.kind !== 'done' && turn.approvers.includes(uuid);
+    const open = inTurn(uuid) && uuid === user?.uuid;
     const waiting =
       !entry && turn.kind === 'tier' && approverUuids.includes(uuid)
         ? approvalWaitingFor(approverUuids, registry, decisions, uuid)
@@ -275,6 +279,10 @@ export function ApprovalRoundPanel({
         ) : waiting.length ? (
           <Text fontSize="sm" color="fg.muted">
             {text.approvalWaitingFor.replace('{names}', waiting.map(nameOf).join(', '))}
+          </Text>
+        ) : inTurn(uuid) ? (
+          <Text fontSize="sm" color="fg.muted">
+            {text.approvalWaitingFor.replace('{names}', person.name)}
           </Text>
         ) : null,
       },

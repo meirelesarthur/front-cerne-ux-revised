@@ -29,14 +29,12 @@ import { NfeItemTaxPendencies } from './NfeItemIbsCbsSection';
 import { fill, money, quantityBr } from './nfeView';
 
 /**
- * A etiqueta única do resumo: alterado vence; depois a exceção fiscal (07/12/2026, decisão do dono: a exceção vale
- * na nota), a Operação (com a UF), o produto e, quando nada é do produto, o grupo.
+ * A etiqueta única do resumo: alterado vence; depois a Operação (com a UF), o produto e, quando nada é do produto, o
+ * grupo. Desde 29/12/2026 (front oficial) a exceção fiscal não entra mais na nota.
  */
 function summaryOrigin(values: NfeResolvedValue[]) {
   const changed = values.find((v) => v.origin === 'changed');
   if (changed) return <ValueOrigin origin="changed" changedBy={changed.override?.by ?? null} />;
-  const exception = values.find((v) => v.origin === 'exception');
-  if (exception) return <ValueOrigin origin="exception" name={exception.exception?.name ?? null} />;
   const operation = values.find((v) => v.origin === 'operation');
   if (operation) return <ValueOrigin origin="operation" uf={operation.uf} />;
   // 22/12/2026: na NF-e de devolução, o CST vem da Operação de devolução.
@@ -80,7 +78,7 @@ export function NfeItemCard({
   const text = languageGB.nfeEmission;
   const F = text.fields;
   const I = text.item;
-  const M = text.emission;
+  const M = I.taxNames;
 
   const tax = (field: string) => item.taxes.find((t) => t.field === field)?.value;
   const icmsCode = filled(tax('icms_csosn')) ? tax('icms_csosn') : tax('icms_cst');

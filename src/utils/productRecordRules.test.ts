@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { EMPTY_PRODUCT_FISCAL } from './productFiscalCompleteness';
 import {
+  defaultSupplierOf,
   EMPTY_AGRONOMIC,
   EMPTY_STOCK,
   effectiveTracking,
@@ -19,6 +20,7 @@ import {
   supplierLinkFor,
   tabProblemCounts,
   visibleRecordProblems,
+  withDefaultSupplier,
   withGtinCheckDigit,
 } from './productRecordRules';
 
@@ -140,7 +142,8 @@ describe('problemas da ficha e a aba de cada um', () => {
     });
   });
 
-  it('fornecedores (D-50): código obrigatório, sem código repetido no mesmo fornecedor e um padrão só', () => {
+  // 29/12/2026 (front oficial): a unidade é opcional e o produto pode ficar sem fornecedor padrão; dois padrões não.
+  it('códigos nos fornecedores (D-50): código obrigatório, sem repetir no mesmo fornecedor e no máximo um padrão', () => {
     const link = {
       supplier_uuid: 's1',
       supplier_code: 'AN-1',
@@ -158,12 +161,42 @@ describe('problemas da ficha e a aba de cada um', () => {
       }),
       context
     );
-    expect(problems).toEqual({
-      'suppliers.1.supplier_code': 'duplicate',
+    expect(problems).toEqual({ 'suppliers.1.supplier_code': 'duplicate' });
+    const twoDefaults = productRecordProblems(
+      record({
+        suppliers: [
+          { key: 'a', ...link, is_default: true, unit: null },
+          { key: 'b', ...link, supplier_uuid: 's2', supplier_code: ' ', factor: 0, is_default: true },
+        ],
+      }),
+      context
+    );
+    expect(twoDefaults).toEqual({
+      'suppliers.1.supplier_code': 'required',
+      'suppliers.1.factor': 'positive',
       'suppliers.default': 'one_default',
     });
     expect(supplierLinkFor([link], 's1', ' an-1')).toBe(0);
     expect(supplierLinkFor([link], 's2', 'AN-1')).toBe(-1);
+  });
+
+  it('fornecedor padrão: a marca é do fornecedor, fica numa linha só e pode ser retirada', () => {
+    const line = (key: string, supplier_uuid: string, is_default = false) => ({
+      key,
+      supplier_uuid,
+      supplier_code: key,
+      unit: null,
+      conversion: 'multiply' as const,
+      factor: 1,
+      is_default,
+    });
+    const links = [line('a', 's1', true), line('b', 's2'), line('c', 's2')];
+    expect(defaultSupplierOf(links)).toBe('s1');
+    const changed = withDefaultSupplier(links, 's2');
+    expect(changed.map((l) => l.is_default)).toEqual([false, true, false]);
+    // Tirou a linha marcada: a marca passa para a outra linha do mesmo fornecedor.
+    expect(withDefaultSupplier(changed.slice(2), 's2')[0].is_default).toBe(true);
+    expect(defaultSupplierOf(withDefaultSupplier(links, null))).toBeNull();
   });
 
   it('agronômico: defensivo exige princípio ativo, registro MAPA e classe; semente exige cultivar', () => {
@@ -215,7 +248,7 @@ describe('abas conforme o tipo de produto fiscal (PR-12)', () => {
   it('uso e consumo, imobilizado, produção própria e serviço tiram as abas que não se aplicam', () => {
     expect(productRecordLayout('uso_consumo', 'semente').tabs).not.toContain('agronomic');
     const asset = productRecordLayout('imobilizado', 'defensivo');
-    expect(asset.tabs).toEqual(['general', 'units', 'stock', 'suppliers', 'fiscal', 'operations', 'history']);
+    expect(asset.tabs).toEqual(['general', 'units', 'stock', 'fiscal', 'suppliers', 'operations', 'history']);
     expect(asset.tracking).toBe(false);
     expect(productRecordLayout('producao_propria', 'fertilizante').tabs).toEqual([
       'general',
@@ -226,7 +259,7 @@ describe('abas conforme o tipo de produto fiscal (PR-12)', () => {
       'history',
     ]);
     const service = productRecordLayout('servico', null);
-    expect(service.tabs).toEqual(['general', 'suppliers', 'fiscal', 'operations', 'history']);
+    expect(service.tabs).toEqual(['general', 'fiscal', 'suppliers', 'operations', 'history']);
     expect(service.unitInGeneral).toBe(true);
   });
 

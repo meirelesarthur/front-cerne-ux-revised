@@ -105,11 +105,30 @@ export interface RequestResponsibleRef {
   name: string;
 }
 
+/** O que a Operação aceita como item ("Produto ou serviço" do Tipo de operação). */
+export type RequestOperationItemKind = 'produto' | 'servico' | 'ambos';
+
+/** Operação lida do pedido ou do item (29/12/2026, front oficial). */
+export interface RequestOperationRef {
+  uuid: string;
+  name: string;
+  item_kind?: RequestOperationItemKind | null;
+}
+
+/** Operação escolhida no formulário: o formato do item segue o `item_kind`. */
+export interface RequestOperationOption {
+  label: string;
+  value: string;
+  item_kind?: RequestOperationItemKind | null;
+}
+
 /** Linha de item dinâmico (leitura) — união dos 7 formatos possíveis
  *  (Produto/Serviço/Adiantamento/Reembolso/Diária/Empreitada/Frete), campos
  *  opcionais conforme o `type` da solicitação-pai (DA-RP-05). */
 export interface RequestItemRow {
   uuid: string;
+  /** 29/12/2026 (front oficial): Operação própria do item; `null`/ausente = a mesma da solicitação. */
+  operation?: RequestOperationRef | null;
   /** Opcional/ausente quando `items.product` não vem eager-loaded pelo
    *  backend (`show()` real hoje NÃO carrega, ver Gap no cabeçalho do
    *  arquivo) — tratar como "produto desconhecido nesta resposta", não como
@@ -233,6 +252,10 @@ export interface RequestPurchaseListItem {
   /** ADITIVO (T-081-API-04) — já existe lançamento financeiro (esconde
    *  "Gerar Financeiro"). Ausente = `false`. */
   has_financial?: boolean;
+  /** 29/12/2026 (front oficial) — "Aceitar e cotar" disponível nesta linha. Ausente = `false`. */
+  can_accept_and_quote?: boolean;
+  /** 29/12/2026 (front oficial) — Operação da solicitação (coluna da lista e campo do formulário). */
+  operation?: RequestOperationRef | null;
   created_at: string;
 }
 
@@ -338,19 +361,11 @@ export interface RequestItemPayload {
   /** `null`/ausente = item novo (DA-RP-07) — presente = item existente mantido. */
   item_uuid?: string | null;
   product_uuid?: string | null;
+  /** 29/12/2026: sempre enviada; `null` = a mesma da solicitação. */
+  operation_uuid?: string | null;
   quantity?: number | null;
-  /** Numérico puro — sem formatação de moeda aplicada no shape (DA-RP-16). */
-  amount?: number | null;
-  name?: string | null;
-  nif?: string | null;
-  phone?: string | null;
-  /** ADITIVO — existia no shape de LEITURA (`RequestItemRow`) mas nunca fora
-   *  adicionado ao caminho de ESCRITA (Doc Bruta `RequestPurchase-Doc-Bruta.md`
-   *  §12, gap corrigido nesta Tarefa). Visível/obrigatório (client-side) em 8
-   *  dos 11 tipos — matriz em `request-purchase-schema.ts`. */
+  /** Obrigatória em qualquer Operação (matriz em `request-purchase-schema.ts`). */
   description?: string | null;
-  service_description?: string | null;
-  daily_quantity?: number | null;
   brand?: string | null;
   observation?: string | null;
   delivery_date?: string | null;
@@ -370,12 +385,16 @@ export interface RequestAttachmentPayload {
  *  SEMPRE o envia, com o valor ORIGINAL persistido (ver
  *  `buildRequestPurchasePayload`).
  *
- *  UT-000743 — `harvest_uuid`, `parent_uuid` e `nfe` NÃO fazem parte do
- *  payload: o formulário não os edita e a API preserva esses dados quando a
- *  chave é omitida no PUT (API-743-UPDATE-PRESERVE). Enviar `null` LIMPARIA a
- *  coluna — por isso o tipo nem permite a chave. */
+ *  UT-000743 — `parent_uuid` e `nfe` NÃO fazem parte do payload: o formulário
+ *  não os edita e a API preserva esses dados quando a chave é omitida no PUT
+ *  (API-743-UPDATE-PRESERVE). Enviar `null` LIMPARIA a coluna — por isso o tipo
+ *  nem permite a chave. A safra voltou ao formulário em 29/12/2026 e vai sempre. */
 export interface RequestPurchasePayload {
   type: string;
+  /** 29/12/2026 (front oficial): a Operação vai no POST/PUT. */
+  operation_uuid?: string | null;
+  /** Safra: sempre enviada; vazia vai `null` e tira a gravada. */
+  harvest_uuid?: string | null;
   request_date: string;
   justification: string;
   description: string;
@@ -462,7 +481,45 @@ export interface RequestPurchaseFilterForm {
 }
 
 /** Shape efetivamente enviado à querystring de `GET /request-purchases`. */
-export interface RequestPurchaseFilterRequest extends RequestPurchaseFilterForm {}
+export interface RequestPurchaseFilterRequest extends RequestPurchaseFilterForm {
+  /** 29/12/2026 (front oficial): `code` = a busca olha só o código do pedido. */
+  search_by?: 'code';
+  /** `tenant` = todos os pedidos do contratante; `mine` = os de quem pede. Qualquer etapa. */
+  scope?: 'tenant' | 'mine';
+  /** Só a etapa pedida (a lista fora da tela única mostra a Solicitação). */
+  stage?: 'solicitacao' | 'cotacao' | 'ordem';
+}
+
+/** 29/12/2026 (front oficial): linha de "Para eu aprovar" (`GET /request-purchases/pending-my-approval`), uma por
+ *  proposta em decisão; a Ordem avulsa entra sem proposta. */
+export interface PendingMyApprovalRow {
+  uuid: string;
+  round_uuid: string;
+  code: string | null;
+  description: string | null;
+  stage: 'solicitacao' | 'cotacao' | 'ordem' | null;
+  kind: 'quotation' | 'standalone';
+  phase: 'science' | 'approval';
+  operation: { uuid: string; name: string } | null;
+  farm: { uuid: string; description: string } | null;
+  value: number | null;
+  tier: { from: number | null; to: number | null; required: number } | null;
+  waiting_since: string | null;
+  proposal?: { uuid: string; provider: { uuid: string | null; name: string | null } | null } | null;
+  duration_label?: string | null;
+  requester?: { uuid: string; name: string } | null;
+  responsible?: { uuid: string; name: string } | null;
+  request_date?: string | null;
+  /** Situação do pedido (o mesmo código da lista de Solicitações). */
+  status?: number | null;
+  status_label?: string | null;
+}
+
+export interface PendingMyApprovalFilter {
+  search?: string;
+  operation_uuid?: string;
+  kind?: PendingMyApprovalRow['kind'];
+}
 
 // ============================================
 // FORM (react-hook-form) — item/anexo mantêm shape RAW (mirror
@@ -470,19 +527,15 @@ export interface RequestPurchaseFilterRequest extends RequestPurchaseFilterForm 
 // exibição internamente (useFieldArray, TASK-RP-FE-07).
 // ============================================
 
+/** 29/12/2026 (front oficial): os campos legados (valor, nome, CPF, telefone, diárias, descrição do
+ *  serviço) saíram do formulário. */
 export interface RequestItemFormRow {
   item_uuid?: string | null;
   product_uuid?: Option<string> | null;
+  /** Operação própria da linha; vazia = "Mesma da solicitação". */
+  operation?: RequestOperationOption | null;
   quantity?: number | null;
-  amount?: number | null;
-  name?: string | null;
-  nif?: string | null;
-  phone?: string | null;
-  /** ADITIVO — ver nota em `RequestItemPayload.description` (gap de
-   *  caminho-de-escrita, corrigido nesta Tarefa). */
   description?: string | null;
-  service_description?: string | null;
-  daily_quantity?: number | null;
   brand?: string | null;
   observation?: string | null;
   delivery_date?: string | null;
@@ -495,14 +548,17 @@ export interface RequestAttachmentFormRow {
 }
 
 export interface RequestPurchaseForm {
-  /** Travado (`disabled`) na edição — imutável (regra 14, contrato §4). */
-  type: Option<string> | null;
+  /** A Operação é o "tipo" da Solicitação; travada na edição (imutável depois de criada). */
+  operation: RequestOperationOption | null;
   request_date: string | null;
   justification: string;
   description: string;
+  /** Fora da tela (nasce Média ou o que já estava gravado); segue no envio enquanto a API o pede. */
   priority: Option<number> | null;
   authorizer_uuid?: Option<string> | null;
   observation?: string | null;
+  /** Safra (29/12/2026, front oficial): opcional; só ativas com a Data do Pedido no período. */
+  harvest_uuid?: string | null;
   items: RequestItemFormRow[];
   attachments: RequestAttachmentFormRow[];
 }

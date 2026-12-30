@@ -59,12 +59,11 @@ import { listStocks } from '@/services/v2/Stocks/stock-service';
 
 import type { EmployeeOption } from '@/@types/v2/CadastrosBase/employee';
 import type { CostCenterRef } from '@/@types/v2/CostCenters';
-import type {
-  DevolutionDetail,
-  DevolutionUpdateForm,
-  UpdateDevolutionPayload,
-} from '@/@types/v2/Devolutions';
+import type { DevolutionDetail, DevolutionUpdateForm } from '@/@types/v2/Devolutions';
 import type { StockListItem } from '@/@types/v2/Stocks';
+
+import { buildUpdateDevolutionPatch, originRequisitionOption } from './devolutionPayload';
+import { OriginRequisitionField } from './OriginRequisitionField';
 
 const DEVOLUTION_LIST_ROUTE = '/administrativo/devolucao';
 
@@ -120,6 +119,7 @@ export default function UpdateDevolucao() {
       amount: '',
       // GAP de contrato #2 — nasce SEMPRE vazio, nunca pré-populado.
       stock_id: null,
+      origin_requisition: null,
     },
   });
 
@@ -139,6 +139,7 @@ export default function UpdateDevolucao() {
         quantity: data.quantity,
         amount: data.amount,
         stock_id: null,
+        origin_requisition: originRequisitionOption(data.origin_requisition),
       });
     }
   }
@@ -169,17 +170,8 @@ export default function UpdateDevolucao() {
   // TODOS `sometimes`). `stock_uuid` só entra quando o usuário efetivamente
   // trocou (GAP #2).
   async function tryPersistDevolucao(data: DevolutionUpdateForm) {
-    const patch: UpdateDevolutionPayload = {};
-    if (dirtyFields.date) patch.date = data.date;
-    if (dirtyFields.requester && data.requester) patch.requester = data.requester.value;
-    if (dirtyFields.cost_center_id && data.cost_center_id) {
-      patch.cost_center_uuid = data.cost_center_id.value;
-    }
-    if (dirtyFields.quantity) patch.quantity = Number(data.quantity);
-    if (dirtyFields.amount) patch.amount = Number(data.amount);
-    if (dirtyFields.stock_id && data.stock_id) patch.stock_uuid = data.stock_id.value;
-
-    return await updateDevolution(uuid as string, patch);
+    // A requisição de origem só entra se a pessoa mexeu no campo; limpar manda `null` (desfaz o vínculo).
+    return await updateDevolution(uuid as string, buildUpdateDevolutionPatch(data, dirtyFields));
   }
 
   async function onSubmit(data: DevolutionUpdateForm) {
@@ -404,6 +396,16 @@ export default function UpdateDevolucao() {
                   isDisabled={!canEdit || isLoading}
                 />
               )}
+            />
+
+            <OriginRequisitionField
+              control={control}
+              name="origin_requisition"
+              label={header.originRequisition}
+              hint={text.form.fields.hints.originRequisition}
+              availableTemplate={text.form.fields.hints.originRequisitionAvailable}
+              disabled={!canEdit || isLoading}
+              productUuid={item?.product?.uuid}
             />
           </SimpleGrid>
         </Box>

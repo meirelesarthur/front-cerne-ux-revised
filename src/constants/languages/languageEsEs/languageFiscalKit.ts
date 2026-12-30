@@ -18,6 +18,8 @@ export const languageFiscalKit: ModuleFiscalKit = {
     // 22/12/2026 (ajustes fiscais de 18 a 21/12): PIS/COFINS do emissor; CST da Operação de devolução.
     issuer: 'Del emisor',
     return_operation: 'De la Operación de devolución',
+    issuer_condition: 'Condición del emisor',
+    reform_2027: 'Reforma 2027',
     withUf: '{origin} · {uf}',
     changedBy: '{name} el {date}',
   },

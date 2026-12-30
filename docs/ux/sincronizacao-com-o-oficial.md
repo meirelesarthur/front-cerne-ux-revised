@@ -1,6 +1,6 @@
 # Sincronização do front revisado com o front oficial
 
-Atualizado em 02/12/2026 · Status: proposta
+Atualizado em 29/12/2026 · Status: em uso (porte por funcionalidade; o levantamento de 02/12 fica como histórico)
 
 Relacionados: [PORTING.md](PORTING.md) (como aplicar o design no oficial),
 [funcionalidades/tipos-de-servico-e-servicos.md](funcionalidades/tipos-de-servico-e-servicos.md) (esteira 115 já alinhada
@@ -11,6 +11,16 @@ na branch `suprimentos-servicos`)
 > feita lendo os arquivos, sem alterar nenhum repositório.
 
 ## Regras vigentes
+
+- **29/12/2026 — onde fica o oficial:** `cerne-oficial-referencia/GB.Cerne.FrontEnd`, `.../GB.Cerne.Api` e
+  `.../banco` (dump atualizado em 29/12/2026), na pasta do projeto, fora deste repositório. API e front são cópias de 29/12, sem
+  histórico do git. Os commits citados abaixo valem só para o levantamento de 02/12.
+- **29/12/2026 — o oficial é a regra** (pedido do dono): nome e posição no menu, Compras e Fiscal seguem o que o front
+  oficial tem. A apresentação continua a do kit deste repositório.
+- **29/12/2026 — porte por funcionalidade, sem copiar por cima.** `src/` tem 1.510 arquivos só no oficial, 2.092
+  diferentes e 691 só aqui. ~~Trazer o develop inteiro numa branch de integração~~ (proposta de 02/12, não aplicada).
+- **Banco:** `gbcerne_atualizado_2026-12-29.dump` é o dump de 21/12 com as 24 migrations de `2026_12_21_190000` a
+  `2026_12_28_230000` aplicadas (nenhuma pendente). O original de 21/12 continua na mesma pasta.
 
 - **De onde o revisado partiu:** a tag `ux-baseline` é exatamente o commit **`cc565eac`** do oficial (15/10/2026,
   branch `feature/102-ut-795-796-fidelidade-legado`), com 0 arquivos diferentes em `src/` (certeza muito alta). As
@@ -23,7 +33,7 @@ na branch `suprimentos-servicos`)
 - **Branch `suprimentos`:** só 7 arquivos também mudaram no oficial (menu, permissões, rotas, `languageSidebar` nos 3
   idiomas e `ui/SimpleTable.tsx`). O oficial não mexeu em Solicitação, Cotação nem Ordem de compra.
 
-### Mudanças do oficial, por grupo
+### Levantamento de 02/12: mudanças do oficial, por grupo
 
 | Grupo | Commits | Arquivos `src/` | Comum com o revisado | Leitura |
 |---|---|---|---|---|
@@ -49,7 +59,7 @@ na branch `suprimentos-servicos`)
 | Precificação só por quantidade (faixas removidas) | Contratação do revisado mostra faixas | Decisão de produto |
 | Depreciação lê `accumulated` | Dashboard de depreciação | Dashboards não podem ser tocados sem decisão |
 
-### Estratégia recomendada
+### Estratégia recomendada em 02/12 (substituída em 29/12/2026 pelo porte por funcionalidade)
 
 1. **Agora: trazer o develop inteiro para o revisado numa branch de integração**, com a base fixada à mão em
    `cc565eac` (as histórias não têm ancestral comum). Regra de resolução: **lógica e contrato vêm do oficial;
@@ -105,3 +115,4 @@ M, validação P a M, incremental/menu/infra P, Dashboards P.
 | Data | Commit | O que mudou |
 |---|---|---|
 | 02/12/2026 | (este commit) | Levantamento do oficial desde a `ux-baseline` e proposta de sincronização |
+| 29/12/2026 | (a commitar) | Novo local e versão do oficial; o porte passa a ser por funcionalidade: menu, Compras e Fiscal |

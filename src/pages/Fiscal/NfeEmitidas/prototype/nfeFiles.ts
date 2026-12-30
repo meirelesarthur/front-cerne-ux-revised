@@ -10,6 +10,7 @@
 // -----------------------------------------------------------------------------
 
 import { downloadBlob } from '@/utils/downloadBlob';
+import { payableDiffers } from '@/utils/nfePayable';
 
 import type { ModuleNfeEmission } from '@/@types/language/module-nfe-emission';
 
@@ -68,7 +69,9 @@ function page(title: string, body: string): string {
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PAGE_STYLE}</style></head><body>${body}</body></html>`;
 }
 
-function rows(pairs: [string, unknown][]): string {
+type Row = [string, unknown];
+
+function rows(pairs: Row[]): string {
   return `<table>${pairs.map(([label, value]) => `<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>`).join('')}</table>`;
 }
 
@@ -164,7 +167,18 @@ export function danfeHtml(
       [text.emission.icms, money(resolved.totals.icms)],
       [text.emission.pis, money(resolved.totals.pis)],
       [text.emission.cofins, money(resolved.totals.cofins)],
+      // Notas gravadas antes de 29/12/2026 não têm IPI, IBS e CBS.
+      ...(resolved.totals.ipi ? [[text.emission.ipi, money(resolved.totals.ipi)] as Row] : []),
+      ...(typeof resolved.totals.ibs === 'number'
+        ? [[text.emission.ibs, money(resolved.totals.ibs)] as Row]
+        : []),
+      ...(typeof resolved.totals.cbs === 'number'
+        ? [[text.emission.cbs, money(resolved.totals.cbs)] as Row]
+        : []),
       [text.emission.total, money(resolved.totals.total)],
+      ...(payableDiffers(resolved.totals.total, resolved.totals.payable)
+        ? [[text.payable.amount, money(resolved.totals.payable)] as Row]
+        : []),
       [F.freight, text.freight[detail.draft.freight]],
     ]),
   ].join('');

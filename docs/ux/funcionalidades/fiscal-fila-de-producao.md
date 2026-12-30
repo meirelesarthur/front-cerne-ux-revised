@@ -84,7 +84,7 @@ Cada premissa vale para o protótipo e é revisável: decidida de outro jeito, m
 | D-02, Q-01 | Ordem da tributação (ESP-08 regra 3, ESP-11, ESP-15) | Alternativa (a), a do ERP: regra da Operação para a UF do emissor; na falta, o produto | F4–F6 | Não |
 | D-16, Q-04 | Regras por UF | Entram na primeira versão; a aba lista as UFs dos emissores de demonstração (TO e GO) | F5 | Não |
 | Q-03 | CFOP por cenário | Dois campos (dentro do estado e para outro estado) + exportação quando habilitada | F5 | Não |
-| D-03 | Destino das Regras Fiscais (T-07) | Camada de exceção (alternativa A da T-07); item e título seguem "Regras Fiscais" até a decisão; descrição do cartão corrigida. Desde 04/12/2026 (decisão do dono, presunção 6), a exceção não muda a nota até o especialista dizer onde ela entra na ordem do ERP | F5 | Sim (o lugar da exceção espera o especialista) |
+| D-03 | Destino das Regras Fiscais (T-07) | Camada de exceção (alternativa A da T-07); item e título seguem "Regras Fiscais" até a decisão; descrição do cartão corrigida. Desde 04/12/2026 (decisão do dono, presunção 6), a exceção não muda a nota até o especialista dizer onde ela entra na ordem do ERP. **Substituída em 29/12/2026:** as exceções saíram e voltam as Regras fiscais, como no front oficial | F5 | Sim (o lugar da exceção espera o especialista) |
 | D-04 | Campos de escrituração | Não aparecem no emissor nem na Operação | F4, F5 | Não |
 | D-11, Q-02 | Conteúdo do pacote padrão | Tributação, mensagens e "validado por" de demonstração | F5, F9 | Não (o conteúdo real espera o especialista) |
 | D-18 | ICMS desonerado | Mantido, como opção do emissor | F4 | Não |
@@ -157,7 +157,8 @@ Cada premissa vale para o protótipo e é revisável: decidida de outro jeito, m
     Documentos recebidos e Entrega futura.
   - **Consistência:** frase padrão do impacto; "Vale a partir de" só onde agenda; completude "Falta para emitir" ×
     "Recomendado"; nome único "Exceções fiscais"; "Do grupo" como origem oficial ([kit-fiscal.md](kit-fiscal.md)).
-  - **Decisões aceitas pela recomendação da análise (07/12/2026):** exceção fiscal vale na nota e vence a regra da
+  - **Decisões aceitas pela recomendação da análise (07/12/2026; a da exceção foi substituída em 29/12/2026, sem
+    Exceções fiscais):** exceção fiscal vale na nota e vence a regra da
     Operação por UF, que vence o produto e o grupo, com escopo por grupo e conflito só no mesmo campo (itens 1, 9 e
     10; [regras-fiscais.md](regras-fiscais.md)); nota de entrada sem XML com motivo (4;
     [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md)); permissão "Alterar tributação na nota"
@@ -545,9 +546,10 @@ número; `*` = só o que falta.
 3. **Especialista fiscal (D-02, Q-01, Q-03, D-16, Q-04):** confirmar a ordem da tributação e os campos de CFOP antes
    da F5; se mudar, a regra `taxPrecedence` e as etiquetas de origem mudam nas F4 a F6. ~~Desde 04/12/2026 (presunção
    6): dizer também onde a exceção fiscal entra na ordem do ERP; até lá, as exceções não mudam a nota.~~ Substituída
-   em 07/12/2026: o dono decidiu que a exceção vence a regra da Operação por UF, que vence o produto e o grupo.
+   em 07/12/2026: ~~o dono decidiu que a exceção vence a regra da Operação por UF, que vence o produto e o grupo.~~
+   Substituída em 29/12/2026: as Exceções fiscais saíram, como no front oficial ([regras-fiscais.md](regras-fiscais.md)).
 4. ~~**Produto (D-03):** confirmar a camada de exceção (alternativa A) para as Regras Fiscais antes da F5.~~ Decidida
-   em 07/12/2026 (alternativa A, com o nome "Exceções fiscais").
+   em 07/12/2026 (~~alternativa A, com o nome "Exceções fiscais"~~); substituída em 29/12/2026: voltam as "Regras fiscais".
 5. **Produto (D-13):** entrada de estoque única; enquanto aberta, a UT-21/ESP-21 fica fora da fila.
 6. **Produto:** confirmar os lugares dos itens novos (Histórico em Administrativo › Sistema; Saldo de entrega futura em
    Administrativo › Estoque; Catálogo do plano de contas no módulo Configurações; Glossário em Cadastros Base › Gerais)
@@ -591,3 +593,4 @@ número; `*` = só o que falta.
 | 04/12/2026 | (commit da DFe sem CT-e e com emissor) | Onda F7a: o CT-e sai da DFe Recebidas e a lista ganha o filtro por emissor (decisões do dono; ver `documentos-recebidos.md`) |
 | 04/12/2026 | (commit das presunções) | Decisões do dono sobre as 23 presunções do protótipo e o tipo de produto fiscal pelo Grupo de produto: premissas D-03 (exceção fora da nota até o especialista) e D-17/Q-13 (25 tipos, com o tipo 24) atualizadas; detalhe em cada doc da funcionalidade (`produtos.md`, `operacoes-e-tipos-de-operacao.md`, `nota-de-entrada-por-conferencia.md`, `nfe-emissao.md`, `regras-fiscais.md`, `documentos-recebidos.md`, `entrega-futura.md`, `devolucao-a-partir-do-documento.md`, `perfis-de-acesso.md`, `avisos.md`, `parametrizacoes-de-compra.md`) |
 | 07/12/2026 | (a commitar) | Melhorias da análise do protótipo fiscal aplicadas (decisão do dono): padrão de ficha em oito fichas, listas e vazios guiados, consistência do kit e as decisões aceitas pela recomendação (itens 1, 4, 5, 6, 8, 9, 10, 12, 14, 15, 16, 18 e 19); pendências 3, 4 e 6 atualizadas; pendências novas 9 (especialista fiscal) e 10 (itens 2, 7, 13, 17 e 20, só registrados) |
+| 30/12/2026 | (a commitar) | As Exceções fiscais saíram do protótipo, como no front oficial: D-03 e as pendências 3 e 4 marcadas como substituídas. |

@@ -5,6 +5,8 @@
 // assistente é da F9).
 // -----------------------------------------------------------------------------
 
+import type { ModuleIssuerIbsCbs } from './ibs-cbs';
+
 export interface ModuleFiscalIssuers {
   list: {
     pageTitle: string;
@@ -60,7 +62,10 @@ export interface ModuleFiscalIssuers {
       accountant: string;
       capture: string;
       icmsRelief: string;
-      defaults: string;
+      /** 29/12/2026 (front oficial). */
+      contact: string;
+      otherDocuments: string;
+      fiscalFiles: string;
     };
     fields: {
       name: string;
@@ -87,8 +92,20 @@ export interface ModuleFiscalIssuers {
       captureTime: string;
       icmsRelief: string;
       appliesTo: string;
-      defaultFarms: string;
-      defaultUsers: string;
+      /** 29/12/2026 (front oficial): endereço, contato e dados fiscais do emitente. */
+      zipCode: string;
+      street: string;
+      streetNumber: string;
+      district: string;
+      cnae: string;
+      spedProfile: string;
+      autXml: string;
+      sellsToFinalConsumer: string;
+      taxBurdenSource: string;
+      cteLastNumber: string;
+      cteSeries: string;
+      mdfeLastNumber: string;
+      mdfeSeries: string;
       /** 21/12/2026 (front oficial): alíquotas padrão de PIS e de COFINS (%), só quando emite nota. */
       percPisPadrao: string;
       percCofinsPadrao: string;
@@ -106,7 +123,10 @@ export interface ModuleFiscalIssuers {
       accountant: string;
       captureTime: string;
       icmsRelief: string;
-      defaults: string;
+      contact: string;
+      autXml: string;
+      sellsToFinalConsumer: string;
+      taxBurdenSource: string;
       /** Ajuda única do par PIS/COFINS (21/12/2026). */
       percPisCofins: string;
     };
@@ -117,7 +137,13 @@ export interface ModuleFiscalIssuers {
     no: string;
     none: string;
     noFarms: string;
-    noUsers: string;
+    spedProfiles: Record<'A' | 'B' | 'C', string>;
+    taxBurdenSources: Record<'ibpt' | 'own', string>;
+    taxBurdenPlaceholder: string;
+    spedPlaceholder: string;
+    cityPlaceholder: string;
+    /** Aviso: emissor do Simples com alíquota padrão de PIS ou COFINS maior que zero. */
+    simplesPisCofins: { title: string; reason: string };
     addSeries: string;
     addRegistration: string;
     remove: string;
@@ -160,6 +186,18 @@ export interface ModuleFiscalIssuers {
     reasonPlaceholder: string;
     confirm: string;
     doneToast: string;
+    /** 29/12/2026: o número da primeira nota em produção, quando a numeração da série ainda não começou. */
+    productionNumber: {
+      label: string;
+      /** "{floor}". */
+      hint: string;
+      hintNone: string;
+      suggestionHint: string;
+      /** "{number}" e "{next}". */
+      summary: string;
+      /** `tooLow` leva "{floor}". */
+      errors: { required: string; invalid: string; tooLow: string; tooHigh: string };
+    };
   };
   backToHomologation: {
     title: string;
@@ -198,6 +236,18 @@ export interface ModuleFiscalIssuers {
   /** Recusas (a tela e o simulador usam as mesmas frases). */
   errors: {
     name: string;
+    tradeName: string;
+    emailRequired: string;
+    email: string;
+    phone: string;
+    zipCode: string;
+    street: string;
+    streetNumber: string;
+    district: string;
+    city: string;
+    autXml: string;
+    /** Séries e números de CT-e e MDF-e. */
+    otherNumber: string;
     regime: string;
     captureTime: string;
     /** "{number}": série com nota emitida não sai da lista. */
@@ -223,4 +273,24 @@ export interface ModuleFiscalIssuers {
   };
   /** Rótulos do histórico (C-04), por campo gravado. */
   historyFields: Record<string, string>;
+  /** Condição IBS/CBS do emissor (29/12/2026). */
+  ibsCbs: ModuleIssuerIbsCbs;
+  /** Emissor padrão de NF-e, na edição da Fazenda (29/12/2026; antes ficava na ficha do emissor). */
+  farmDefaults: {
+    title: string;
+    hint: string;
+    farmLabel: string;
+    mineLabel: string;
+    placeholder: string;
+    save: string;
+    clear: string;
+    saved: string;
+    cleared: string;
+    saveError: string;
+    noOptions: string;
+    farmReadOnly: string;
+    mineReadOnly: string;
+    noticeTitle: string;
+    reasons: Record<'disabled' | 'not_nfe' | 'no_series' | 'not_linked', string>;
+  };
 }

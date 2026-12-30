@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { approvalWindowStart, canAutoApprove } from './autoApprovalWindow';
+import { approvalWindowStart, autoApprovalLimit, canAutoApprove } from './autoApprovalWindow';
 
 // 26/11/2026 é uma quinta-feira.
 const TODAY = '2026-11-26';
@@ -30,5 +30,14 @@ describe('aprovação automática por valor, prazo e contagem', () => {
     expect(canAutoApprove(2000, 8000, rule)).toBe(true);
     expect(canAutoApprove(2001, 8000, rule)).toBe(false);
     expect(canAutoApprove(100, 0, { ...rule, value: null })).toBe(false);
+  });
+
+  it('a chave desligada guarda o valor, mas não aprova sozinha (29/12/2026, front oficial)', () => {
+    const rule = { value: 10000, period: 'mensal' as const, counting: 'fechado' as const };
+    expect(autoApprovalLimit(rule)).toBe(10000);
+    expect(autoApprovalLimit({ ...rule, enabled: true })).toBe(10000);
+    expect(autoApprovalLimit({ ...rule, enabled: false })).toBeNull();
+    expect(autoApprovalLimit({ ...rule, enabled: true, value: 0 })).toBeNull();
+    expect(canAutoApprove(100, 0, { ...rule, enabled: false })).toBe(false);
   });
 });

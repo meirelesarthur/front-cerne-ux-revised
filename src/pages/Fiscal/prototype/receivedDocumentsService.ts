@@ -12,13 +12,14 @@ import api from '@/services/api';
 import type { ApportionmentLine } from '@/utils/apportionmentRules';
 import type { ApportionmentShare, EntryInstallment } from '@/utils/entryInvoiceFinance';
 
+import type { EntryTaxKey } from '@/@types/language/module-received-documents';
 import type { Response } from '@/@types/response-api';
 
 import type { EntryDecision } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving';
 import type { FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import type { PayableRef } from '@/pages/Financeiro/ContasAPagar/prototype/payablesService';
 
-import type { EntrySource, ManualEntryInput, ManualEntryReason } from './manualEntryRules';
+import type { EntrySource, ManualEntryInput, ManualEntryReason, ManualNoteItemInput } from './manualEntryRules';
 import type { LaunchState, ManifestEvent, ManifestState, ReceivedKind, ReceivedView } from './receivedDocumentsRules';
 
 export type { EntrySource, ManualEntryInput, ManualEntryReason } from './manualEntryRules';
@@ -37,6 +38,7 @@ export {
   type ManifestEvent,
   type ManifestState,
   RECEIVED_DOCUMENTS_ROUTE,
+  RECEIVED_PER_PAGE,
   RECEIVED_VIEWS,
   type ReceivedKind,
   type ReceivedView,
@@ -82,7 +84,8 @@ export interface ReceivedDocumentRow {
   /** `null` = o tipo não recebe manifestação (NFS-e). */
   manifest: ManifestState | null;
   launch: LaunchState;
-  order: { uuid: string; code: string; relation: 'suggested' | 'linked' | 'awaiting' } | null;
+  /** Sugerida pelo casamento, escolhida no rascunho (29/12/2026) ou já vinculada. */
+  order: { uuid: string; code: string; relation: 'suggested' | 'linked' | 'chosen' } | null;
   /**
    * Onda F8 (ESP-16): a nota lançada oferece "Devolver" (NF-e lançada, não cancelada, com Operação que tem
    * devolução). O saldo de cada item é conferido na própria devolução.
@@ -90,6 +93,9 @@ export interface ReceivedDocumentRow {
   returnable?: boolean;
   /** 07/12/2026: de onde veio o documento (ausente = XML). O digitado não tem XML nem manifestação. */
   source?: EntrySource;
+  /** O motivo da nota digitada, para a dica da etiqueta. */
+  manual_reason?: ManualEntryReason | null;
+  manual_reason_text?: string | null;
 }
 
 export interface ReceivedListFilter {
@@ -100,10 +106,29 @@ export interface ReceivedListFilter {
   search?: string;
 }
 
+/** 29/12/2026 (front oficial): emissor com a captura falhando, com a frase da falha. */
+export interface CaptureFailingIssuer {
+  uuid: string;
+  name: string;
+  last_failure_at: string | null;
+  message: string | null;
+}
+
+export interface ReceivedCapture {
+  last_at: string;
+  failed_at: string | null;
+  next_at: string | null;
+  failing_issuers: CaptureFailingIssuer[];
+}
+
 export interface ReceivedList {
+  /** Os documentos da visão (só a página pedida, quando há `page`). */
   rows: ReceivedDocumentRow[];
+  /** Quantos documentos a visão tem ao todo. */
+  total: number;
+  pages: number;
   counts: Record<ReceivedView, number>;
-  capture: { last_at: string; failed_at: string | null; next_at: string | null };
+  capture: ReceivedCapture;
   /** Os emissores do contratante, para o filtro. */
   issuers: ReceivedIssuer[];
 }
@@ -127,6 +152,10 @@ export interface EntryDocItem {
   unit_price: number;
   total: number;
   taxes: { icms: number; ipi: number; pis: number; cofins: number };
+  /** 29/12/2026 (front oficial): o que o documento traz além dos quatro de cima (ausente = não traz). */
+  extra_taxes?: Partial<Record<Exclude<EntryTaxKey, 'icms' | 'ipi' | 'pis' | 'cofins'>, number>>;
+  /** Desconto do item (só na nota digitada). */
+  discount?: number;
 }
 
 export interface EntryDocument {
@@ -150,6 +179,12 @@ export interface EntryDocument {
   manual_reason?: ManualEntryReason | null;
   /** O texto do motivo "Outro". */
   manual_reason_text?: string | null;
+  /** XML que chegou pela captura ou enviado pela tela (ausente = capturado). */
+  uploaded?: boolean;
+  /** Valores do documento fora dos itens (ausente = zero). */
+  charges?: { freight?: number; insurance?: number; other?: number; discount?: number };
+  /** 29/12/2026 (front oficial): o emissor da nota soma IBS/CBS/IS no total (vNFTot). */
+  rtc_in_total?: boolean;
 }
 
 /** Linha da ordem como a nota lê (C-12 e C-17), com o rateio herdado. */
@@ -168,6 +203,8 @@ export interface EntryOrderLine {
   /** A linha tem produto cadastrado (sem ele, o "produto" é a descrição da linha de serviço). */
   registered: boolean;
   apportionment: ApportionmentShare[];
+  /** 29/12/2026 (front oficial): imposto previsto na Ordem para a quantidade pedida; `null` = sem cálculo. */
+  taxes?: { ibs: number | null; cbs: number | null } | null;
 }
 
 export interface EntryOrderView {
@@ -215,6 +252,11 @@ export interface EntryDraftItem {
    * do mesmo fornecedor e produto); com valor, a escolhida por quem confere.
    */
   future_delivery_uuid?: string | null;
+  /**
+   * 29/12/2026 (front oficial): o bem que nasce do item de patrimônio. Ausente = a descrição do produto e a última
+   * família usada para ele (`EntryProductOption.last_asset_family_uuid`).
+   */
+  asset?: { description: string | null; family_uuid: string | null } | null;
 }
 
 export interface EntryApportionmentRow {
@@ -239,6 +281,11 @@ export interface EntryDraft {
    * substitui o cálculo pela data de emissão, PF8-7). Opcional; vai para a entrega futura aberta pela nota.
    */
   harvest?: string | null;
+  /**
+   * 29/12/2026: a correção dos itens da nota digitada (por chave do item), ainda não gravada no documento. Gravar o
+   * rascunho ou confirmar leva para o documento.
+   */
+  manual_items?: Record<string, ManualNoteItemInput>;
 }
 
 export interface EntryMemoryHit {
@@ -256,9 +303,6 @@ export interface EntryHistoryEntry {
     | 'draft'
     | 'launched'
     | 'linked'
-    | 'approval'
-    | 'approved'
-    | 'rejected'
     | 'memory_learned'
     | 'memory_corrected'
     | 'delivery_opened'
@@ -271,7 +315,7 @@ export interface EntryHistoryEntry {
 export interface EntryLaunchRecord {
   at: string;
   by: string;
-  state: 'launched' | 'linked' | 'awaiting_approval';
+  state: 'launched' | 'linked';
   order: { uuid: string; code: string } | null;
   draft: EntryDraft;
   /** As ordens como estavam na conferência (o saldo de depois já inclui esta nota). */
@@ -282,7 +326,6 @@ export interface EntryDocumentDetail {
   document: EntryDocument;
   launch: LaunchState;
   launch_record: EntryLaunchRecord | null;
-  band_rejected_at: string | null;
   memory: EntryMemoryHit[];
   /** Ordens em aberto do fornecedor (e a vinculada, quando já lançada). */
   orders: EntryOrderView[];
@@ -291,7 +334,7 @@ export interface EntryDocumentDetail {
   history: EntryHistoryEntry[];
   /**
    * Onda F7b (03/12/2026; ESP-19, aceite 6): o título a pagar que nasceu desta nota (um só). `null` enquanto a nota
-   * não foi lançada ou espera a alçada.
+   * não foi lançada.
    */
   payable?: PayableRef | null;
   /**
@@ -340,6 +383,8 @@ export interface EntryProductOption {
   warehouse: boolean;
   /** Armazém padrão do produto (o tipo de armazém, por fazenda). */
   warehouse_kind: 'insumos' | 'oficina' | null;
+  /** 29/12/2026: a última família de bem usada para este produto (a sugestão do item de patrimônio). */
+  last_asset_family_uuid?: string | null;
 }
 
 export interface EntryWarehouseOption {
@@ -358,6 +403,8 @@ export interface EntryOptions {
   /** 07/12/2026: fornecedores e unidades para a nota sem XML. */
   suppliers?: { uuid: string; name: string; document: string }[];
   units?: string[];
+  /** 29/12/2026 (front oficial): famílias de bens, para o item de patrimônio. */
+  asset_families?: { uuid: string; name: string }[];
 }
 
 export interface EntryAuthor {
@@ -368,12 +415,14 @@ export interface EntryAuthor {
 
 const userHeader = (author: EntryAuthor) => ({ headers: { 'X-Prototype-User': author.name || 'anon' } });
 
-export async function listReceivedDocuments(filter: ReceivedListFilter): Promise<ReceivedList> {
+/** Sem `page`, todos os documentos da visão; com `page`, 20 por página. */
+export async function listReceivedDocuments(filter: ReceivedListFilter & { page?: number }): Promise<ReceivedList> {
   const { data } = await api.V2.get<Response<ReceivedList>>(BASE, {
     view: filter.view,
     kind: filter.kind,
     issuer: filter.issuer || undefined,
     search: filter.search || undefined,
+    page: filter.page,
   });
   return data.data;
 }
@@ -413,6 +462,31 @@ export async function createManualDocument(input: ManualEntryInput, author: Entr
   return data.data;
 }
 
+/** 29/12/2026 (front oficial): exclui a nota digitada que ainda não foi lançada. */
+export async function deleteManualDocument(uuid: string): Promise<void> {
+  await api.V2.delete(`${BASE}/${uuid}`);
+}
+
+/**
+ * 29/12/2026 (front oficial): os itens da nota digitada, até confirmar. Incluir e remover gravam na hora; a correção
+ * dos campos vai com o rascunho ou com a confirmação (`EntryDraft.manual_items`).
+ */
+export async function addManualItem(uuid: string, item: ManualNoteItemInput): Promise<EntryDocumentDetail> {
+  const { data } = await api.V2.post<Response<EntryDocumentDetail>>(`${BASE}/${uuid}/items`, { item });
+  return data.data;
+}
+
+export async function removeManualItem(uuid: string, key: string): Promise<EntryDocumentDetail> {
+  const { data } = await api.V2.delete(`${BASE}/${uuid}/items/${encodeURIComponent(key)}`);
+  return (data as Response<EntryDocumentDetail>).data;
+}
+
+/** 29/12/2026 (front oficial): o DANFE (ou DANFSe) do documento, em PDF. */
+export async function getDocumentDanfe(uuid: string): Promise<{ file_name: string; pdf: string }> {
+  const { data } = await api.V2.get<Response<{ file_name: string; pdf: string }>>(`${BASE}/${uuid}/danfe`);
+  return data.data;
+}
+
 export async function getDocumentXml(uuid: string): Promise<{ file_name: string; xml: string }> {
   const { data } = await api.V2.get<Response<{ file_name: string; xml: string }>>(`${BASE}/${uuid}/xml`);
   return data.data;
@@ -446,9 +520,9 @@ export async function confirmEntry(
   uuid: string,
   draft: EntryDraft,
   author: EntryAuthor
-): Promise<{ detail: EntryDocumentDetail; result: 'launched' | 'linked' | 'awaiting_approval'; order_code: string | null }> {
+): Promise<{ detail: EntryDocumentDetail; result: 'launched' | 'linked'; order_code: string | null }> {
   const { data } = await api.V2.post<
-    Response<{ detail: EntryDocumentDetail; result: 'launched' | 'linked' | 'awaiting_approval'; order_code: string | null }>
+    Response<{ detail: EntryDocumentDetail; result: 'launched' | 'linked'; order_code: string | null }>
   >(`${BASE}/${uuid}/confirm`, { draft, author });
   return data.data;
 }

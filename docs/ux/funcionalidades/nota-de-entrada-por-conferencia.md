@@ -1,6 +1,6 @@
 # Nota de entrada por conferência (Doc. Fiscal / Entrada)
 
-Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-12 e C-17 do kit e
+Atualizado em 29/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + peças C-12 e C-17 do kit e
 regras puras (portáveis)
 
 Relacionados: [documentos-recebidos.md](documentos-recebidos.md) (de onde a nota é lançada),
@@ -19,6 +19,29 @@ PR-1 a PR-10), [rateio-unico.md](rateio-unico.md) (C-18), [produtos.md](produtos
 > F-12 e F-13. O texto deles não é repetido aqui.
 
 ## Regras vigentes
+
+**Como no front oficial (29/12/2026)**
+
+- **Impostos do item** (em cada item, em leitura): imposto, CST, base, alíquota e valor, com "Do documento" (vem do XML)
+  ou "Calculado" (pela Operação do item) e o total. Inclui IBS (UF e município) e CBS.
+- **Previsto na Ordem × nota:** por imposto, o previsto na linha da Ordem para a quantidade desta nota, o da nota e a
+  diferença. É só informativo e não impede lançar. O que a Ordem não estima diz "Não estimado"; item sem linha na Ordem
+  diz o porquê.
+- **Total a pagar com e sem IBS/CBS/IS:** quando o documento soma esses tributos no total, a aba Pagamento mostra os dois
+  valores, com "Usar o total com IBS/CBS/IS". As parcelas podem fechar com qualquer um dos dois; fora deles, a recusa
+  cita os dois.
+- **Totais e impostos** na aba "Dados da nota": itens, frete, seguro, IPI, ICMS-ST, FCP-ST, outras despesas e desconto,
+  com "Total do XML" e "Total conferido". A seção se chama "Valores do documento" (~~"Impostos do documento"~~,
+  substituída em 29/12/2026).
+- **Item de patrimônio:** pede a **família do bem** (a última usada no produto vem sugerida) e aceita a descrição do
+  bem; diz quantos bens serão criados, um por unidade. Sem a família, a entrada não confirma.
+- **Itens da nota digitada:** até confirmar, dá para editar, incluir e remover itens; o último não sai. Itens de XML
+  continuam em leitura.
+- **Nota sem XML:** tipo Produto (vira NF-e) ou Serviço (vira NFS-e) e cinco motivos: nota de talão, nota avulsa de
+  produtor, animais com GTA, fornecedor que não emite NF-e e outro. O botão final é "Gravar e conferir".
+- **"Devolver"** fica no rodapé da nota lançada com saldo a devolver, para quem emite NF-e, e também no menu da linha
+  em Recebidos.
+- **"Recusar o item"** não existe na conferência (já havia saído em 04/12/2026).
 
 **Protótipo, onda F7a (03/12/2026; ESP-19).** Sem a flag, `/administrativo/doc-fiscal/novo` é a nota de produção e o
 "Vincular nota" da Ordem abre o diálogo da leva 2. Com a flag, a nota que chega pelo fluxo de DF-e de produção (com o
@@ -47,8 +70,9 @@ XML já lido) continua na nota de produção (PF7-8).
 
 - O XML continua o caminho principal. "Nota sem XML" é o caminho secundário (botão discreto ao lado de "Enviar XML",
   na lista de documentos a lançar e em DFe Recebidas): a pessoa digita fornecedor, emissor que recebeu, número, série,
-  emissão e os itens (descrição, unidade, quantidade e preço) e diz o **motivo, obrigatório**: nota de talão ou avulsa
-  de produtor, nota de animais com GTA, fornecedor não emite NF-e, ou outro (com texto de 10 a 255 caracteres).
+  emissão e os itens (descrição, unidade, quantidade e preço) e diz o **motivo, obrigatório**: ~~nota de talão ou avulsa
+  de produtor (um motivo só)~~ (substituída em 29/12/2026, front oficial: são dois motivos), nota de animais com GTA,
+  fornecedor não emite NF-e, ou outro (com texto de 10 a 255 caracteres).
 - O documento criado entra na fila a lançar com a origem "Digitada" e abre na mesma ficha, pela mesma conferência. Não
   tem XML para baixar nem manifestação; a mesma nota do mesmo fornecedor não entra duas vezes. O motivo fica no
   cabeçalho (dica da origem) e no histórico.
@@ -61,7 +85,7 @@ XML já lido) continua na nota de produção (PF7-8).
   XML" acima).
 - Fornecedor, número, série, chave, emissão, fazenda, valor, itens e impostos vêm do documento e ficam em leitura;
   nada do XML é redigitado (regra 1; aceite 1). Os campos que a pessoa preenche são só os do item (produto, Operação e
-  armazém), as parcelas e o rateio.
+  armazém; desde 29/12/2026, também a família do bem no patrimônio e os itens da nota digitada), as parcelas e o rateio.
 
 **Ordem e conferência (C-12 e C-17)**
 
@@ -133,7 +157,8 @@ XML já lido) continua na nota de produção (PF7-8).
 
 **Impostos, parcelas e rateio**
 
-- Impostos por item (ICMS, IPI, PIS, COFINS) e o total, em leitura, numa seção recolhida (C-14) (regra 7).
+- ~~Impostos por item (ICMS, IPI, PIS, COFINS) e o total, em leitura, numa seção recolhida (C-14) (regra 7).~~
+  Substituída em 29/12/2026 (front oficial): impostos em cada item e totais na aba "Dados da nota".
 - "Parcelas e rateio": a parte dos itens de estoque (fora do rateio, com a explicação na dica) e a parte no rateio
   (ESP-34, regra 3; PF7-3). As parcelas vêm da ordem, na mesma proporção, ajustadas ao valor da nota; sem ordem, das
   duplicatas do documento; ~~sem elas, uma parcela 30 dias depois da emissão~~ (substituída em 04/12/2026) sem elas,
@@ -211,7 +236,7 @@ Saída) em [custo-no-consumo.md](custo-no-consumo.md).
 |---|---|---|---|
 | PF7-1 | **Dono** | Decidida em 04/12/2026 (presunção 11): aceitar quantidade acima do saldo não passa pela alçada ~~(só o preço passa, PR-6)~~ (desde a presunção 9, nada passa): a linha da ordem fecha e o excedente entra no destino sem baixar mais saldo | `purchaseOrderReceiving.ts` (`conferEntryInvoice`), `purchaseOrdersDemo.ts` (`demoLinkEntryInvoice`) |
 | ~~PF7-7~~ | **Dono** | ~~`/administrativo/doc-fiscal/novo` sem documento mostra os documentos a lançar e "Enviar XML"; a digitação da nota à mão sai desta tela~~ Substituída em 07/12/2026 (decisão do dono): a nota sem XML existe como caminho secundário, com motivo obrigatório | `EntryInvoicePage.tsx` (`EntryDocumentPicker`), `ReceivedDocumentsDialogs.tsx` (`ManualEntryDialog`), `manualEntryRules.ts` |
-| PF7-33 | **Dono** | Nota sem XML (07/12/2026): entra como NF-e sem chave, com número só de dígitos e série opcional; o motivo "Outro" pede texto de 10 a 255 caracteres; a fazenda é a do emissor que recebeu; os itens nascem sem NCM, CFOP e impostos (a pessoa escolhe o produto e a Operação na conferência) | `manualEntryRules.ts`, `receivedDocumentsDemo.ts` (`POST /manual`) |
+| PF7-33 | **Dono** | Nota sem XML (07/12/2026): entra ~~como NF-e~~ como NF-e (Produto) ou NFS-e (Serviço), desde 29/12/2026, sem chave, com número só de dígitos e série opcional; o motivo "Outro" pede texto de 10 a 255 caracteres; a fazenda é a do emissor que recebeu; os itens nascem sem NCM, CFOP e impostos (a pessoa escolhe o produto e a Operação na conferência) | `manualEntryRules.ts`, `receivedDocumentsDemo.ts` (`POST /manual`) |
 | PF7-34 | **Dono** | Ficha em abas (07/12/2026): os impostos do documento saem do bloco recolhível e ficam na aba "Dados da nota"; o rótulo das pendências usa a peça de completude do kit com o texto da tela, "Falta para lançar · N" (`missingLabel`, feito em 07/12/2026) | `EntryInvoicePage.tsx` |
 | PF7-8 | **Dono** | A nota que chega pelo fluxo de DF-e de produção, com o XML já lido (`dfeXmlDraft`), segue na nota de produção | `EntryInvoicePage.tsx` (`hasHandoff`) |
 | PF7-3 | **Dono e financeiro** | O rateio da nota cobre os itens de despesa e os de patrimônio; os de estoque ficam à parte, com o valor, e as duas partes somam o valor a pagar | `invoiceItemDestination.ts` (`destinationInApportionment`), `EntryPaymentSection.tsx` |
@@ -234,6 +259,22 @@ Saída) em [custo-no-consumo.md](custo-no-consumo.md).
 | PF7-30 | **Especialista fiscal e financeiro** | Fornecedor do documento fora do cadastro: o título leva o nome e o CNPJ/CPF do documento | `receivedDocumentsDemo.ts` (`payableDraftOf`) |
 
 ## O que mudou
+
+**Front oficial, 29/12/2026 (não portar: o oficial já tem).** Em `src/pages/Invoices/prototype/`:
+
+- `EntryItemTaxes.tsx` (novo): impostos do item e "Previsto na Ordem × nota"; regra em
+  `src/pages/Fiscal/prototype/entryInvoiceTaxes.ts` (nova, com teste).
+- `EntryItemAsset.tsx` (novo): descrição e família do bem. `EntryManualItems.tsx` (novo): editar, incluir e remover
+  itens da nota digitada.
+- `EntryPaymentSection.tsx`: os dois totais a pagar. `EntryItemDetail.tsx` e `EntryInvoicePage.tsx`: juntam as partes;
+  "Devolver" pela condição do oficial.
+- `entryInvoiceCheck.ts`: família do bem obrigatória e parcelas que fecham com ou sem IBS/CBS/IS. `manualEntryRules.ts`:
+  tipo, cinco motivos e a regra dos itens.
+- **Simulador:** `receivedDocumentsDemo.ts` (incluir e remover item, total com IBS/CBS na 009, item de patrimônio na 020)
+  e `purchaseOrdersDemo.ts` (o imposto previsto de cada linha da Ordem). A nota confirmada também grava o código do
+  fornecedor na ficha do produto ([produtos.md](produtos.md)).
+- **Kit:** nenhuma peça nova. **Textos:** `receivedDocuments.entry` (`taxes`, `itemTaxes`, `orderTaxes`, `asset`,
+  `manualItems`, `payment`), nos 3 idiomas e no tipo.
 
 **Ficha em abas e nota sem XML (07/12/2026):** a conferência (`src/pages/Invoices/prototype/EntryInvoicePage.tsx`)
 passou a compor `RecordHeader` + `RecordTabList` do kit (os mesmos do Produto), com `StatusTag`,
@@ -371,7 +412,20 @@ novo no menu.
 `contador@cerne-demo.test` (qualquer senha). O simulador volta ao começo quando a página é recarregada: navegue pelo
 menu, sem recarregar, para ver o efeito na Ordem.
 
-**Ficha em abas e nota sem XML (07/12/2026):**
+**Front oficial (29/12/2026):**
+
+- 5612 › Lançar: cada item mostra "Impostos do item" e "Previsto na Ordem × nota"; "Dados da nota" tem "Totais e
+  impostos".
+- NFS-e 418 (TratorMaq): a aba Pagamento mostra o total com e sem IBS/CBS/IS; as parcelas fecham com qualquer um dos dois.
+- NF-e 2231 (TratorMaq): o pulverizador pede a "Família do bem"; sem ela, a entrada não confirma; "2 bens serão criados,
+  um por unidade".
+- "Nota sem XML" com um item: na conferência, "Incluir item", editar e "Remover item"; com um item só, remover fica
+  desabilitado.
+- NF-e 30144 (lançada): "Devolver" no rodapé.
+- Testes: `npx vitest run src/pages/Fiscal/prototype src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts`.
+
+**Ficha em abas e nota sem XML (07/12/2026):** (nas frases abaixo, "Escolha o motivo da nota sem XML." hoje é "Escolha o
+motivo." e "Criar e conferir" é "Gravar e conferir")
 
 - DFe Recebidas › 5612 › Lançar: o cabeçalho traz o resumo (NF-e 5612 · Série 1, Posto Estrada Real, "A lançar",
   emissor e fazenda, Operação, origem "XML", emissão, total, pendências e última alteração) e a ficha abre em
@@ -476,9 +530,12 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
   preço~~ (substituída em 04/12/2026: a nota nunca vai à alçada; a diferença de preço aceita fica registrada);
   destino pelo tipo do produto e custo na saída para o item de estoque; parcelas e rateio herdados (sem parcela
   inventada: só o XML ou a ordem); produto pela descrição a partir de 90% (API-13); rascunho; histórico.
-- [ ] **Front (limpeza):** tirar o que ficou sem uso com a saída da alçada na nota: `launchInfo.awaitingApproval` e
-  `toasts.awaitingApproval` (`EntryInvoicePage.tsx` e textos), os eventos de histórico "enviada à alçada", "aprovada" e
-  "recusada", `syncWithOrder` e o estado `awaiting_approval` em `receivedDocumentsDemo.ts`, e o "Recusado" da C-12 se o
+- [x] **Front (29/12/2026):** como no oficial: impostos do item, previsto na Ordem × nota, dois totais a pagar, dados do
+  bem e itens da nota digitada.
+- [ ] **Front (navegador):** conferir os passos de 29/12/2026.
+- [x] **Front (limpeza, 29/12/2026):** saiu o que sobrava da alçada na nota (textos, histórico e a situação
+  "Aguardando aprovação").
+- [ ] **Front (kit):** tirar o "Recusado" da C-12 (`ItemConference` e `fiscalKit`), que nenhuma tela usa, se o
   especialista fiscal não trouxer a recusa de volta.
 - [ ] **Especialista fiscal:** PF7-2 (se "Recusar o item" volta e com que efeito), PF7-9 e PF7-10 (Q-06, Q-27).
 - [x] **Front (07/12/2026):** ficha em abas com cabeçalho e contador de erros; nota sem XML com motivo.
@@ -491,6 +548,8 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
 
 **Pendências de decisão:**
 
+- **Produto (29/12/2026):** o oficial tem na conferência o "Tipo de título" e o proprietário e o estado do documento,
+  que não estavam no levantamento e não foram trazidos: trazer?
 - **Especialista fiscal [ESP]** (não viram regra sem a resposta): prazos de manifestação e de cancelamento mostrados
   na lista (PF7-21); nota de entrada própria, emitida pela fazenda, na compra de pessoa física sem nota (gado, grão);
   GTA no grupo agropecuário da NF-e e na nota de animais (Q-34 ampliada); energia elétrica com CFOP próprio de produtor
@@ -520,3 +579,4 @@ src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts src/mocks/dev-api/handlers
 | 07/12/2026 | (branch `produto-abas`) | "Cadastrar produto" abre a ficha do produto com abas num modal (`ProductRecordModal`, ver `produtos.md`), com a etapa Fiscal dentro e sugestões do item (descrição, unidade, NCM, fornecedor e código); sai o `CreateProductFromXmlModal` + painel de completar no produto novo; passo 7 de "Como validar" ajustado |
 | 07/12/2026 | (a commitar) | Decisões do dono ("aplicar todas as melhorias avaliadas"): ficha em abas com cabeçalho (`RecordHeader` + `RecordTabList`; Conferência por item primeiro, Pagamento, Rateio, Dados da nota, Histórico; aba sem conteúdo escondida; contador de erros por aba) e nota sem XML como caminho secundário com motivo obrigatório (PF7-7 substituída; PF7-33 e PF7-34 novas); pendências do especialista fiscal listadas |
 | 08/12/2026 | (branch `produto-ajustes-visuais`, a commitar) | Correção do dono: ações da ficha no rodapé fixo (`ActionFooter`), não no cabeçalho: Devolver · Salvar rascunho · Confirmar entrada; "Voltar" pelo X. Regra em [rodape-e-botoes-de-acao.md](rodape-e-botoes-de-acao.md) |
+| 29/12/2026 | (a commitar) | Como no front oficial: impostos de cada item (documento × calculado, com IBS/CBS), previsto na Ordem × nota, total a pagar com e sem IBS/CBS/IS, família do bem no patrimônio, itens da nota digitada editáveis, tipo e cinco motivos da nota sem XML; "Devolver" fica na nota lançada; sobras da alçada retiradas |

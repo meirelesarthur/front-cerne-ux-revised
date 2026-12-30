@@ -1,6 +1,6 @@
 # Parametrizações de compra (Fluxo de compra, Faixas de cotação e Alçadas de aprovação)
 
-Atualizado em 08/12/2026 · Status: protótipo (não portar) + proposta para a API
+Atualizado em 29/12/2026 · Status: protótipo (não portar) + proposta para a API
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano; esta é a Onda 6),
 [cotacao-de-compra.md](cotacao-de-compra.md) (onde as regras são aplicadas),
@@ -15,6 +15,22 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ## Regras vigentes
 
+- **29/12/2026 — O front oficial é a referência destas telas.** O que ele tem e este front não tinha:
+  - **O último nível da alçada pode ter teto.** O limite digitado no nível de cima vale: acima dele não há alçada e a
+    compra é **bloqueada** ("Acima da maior alçada"), até alguém cadastrar um nível que cubra o valor. O nível "sem
+    limite" é opcional. A tela avisa os dois casos: de cima com teto (o que passa dele não segue) e de cima sem limite
+    (aprova qualquer valor acima). Vale igual no simulador e nos dados de demonstração.
+  - **Aprovação automática tem chave liga/desliga.** Desligada, toda compra vai para a alçada; o valor, o prazo e a
+    contagem ficam guardados e voltam ao ligar. Ligar exige valor maior que zero.
+  - **Trocar o perfil pede confirmação** ao salvar (de qual para qual, e que vale na hora para todas as fazendas).
+  - **Sair com alteração não salva pede confirmação** ("Sair sem salvar?").
+  - **Tipos de compra sem alçada** aparecem num aviso no Fluxo de compra e nas Alçadas (fora do perfil Simples).
+  - **No perfil Simples**, aprovação automática e alçadas ficam guardadas e recolhidas ("Ver regras guardadas").
+  - **Simulador:** pergunta também a **Origem** (Cotação ou Ordem avulsa) e **Quem pede**; a data é de hoje em diante;
+    cada pessoa fora da compra aparece com o motivo; avisa quando a tela tem alteração não salva. Quem pede não dá a 1ª
+    aprovação da própria compra quando outro aprovador da faixa pode começar.
+  - **Histórico:** "Restaurar esta versão" nas Faixas e nas Alçadas grava uma versão nova, com vigência e motivo.
+  - **A exceção "Reabrir" saiu** do Fluxo de compra: pedido encerrado ou cancelado não reabre.
 - **08/12/2026 — No Fluxo de compra, o próprio fluxo é clicável (decisão do dono):** os três cartões com a linha de
   etapas (Simples, Padrão, Completo) são a escolha do perfil; clicar (ou Tab + setas/Espaço) escolhe. O escolhido fica
   com a borda verde; o perfil gravado tem a etiqueta **"Em uso"** e um perfil escolhido e ainda não salvo tem
@@ -121,8 +137,8 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   uma **linha de cadastro** (Até (valor) · Aprovadores, seleção múltipla · Aprovadores necessários, padrão 1 ·
   "Adicionar") **acima da tabela dos níveis**. "Até" vazio = nível **sem limite** (o de cima); só existe um. Ao
   adicionar, o sistema **ordena pelo valor e recalcula as faixas**; valor que **já tem nível junta** os aprovadores
-  nele (sem repetir pessoa) e fica com o "necessários" informado por último; sem nível sem limite, o de cima continua
-  aberto (como antes). Editar carrega o nível nos campos ("Salvar nível" + "Cancelar"); remover recalcula as faixas.
+  nele (sem repetir pessoa) e fica com o "necessários" informado por último; ~~sem nível sem limite, o de cima continua
+  aberto (como antes)~~ (Substituída em 29/12/2026 (front oficial): o limite do nível de cima vale). Editar carrega o nível nos campos ("Salvar nível" + "Cancelar"); remover recalcula as faixas.
   ~~Um cartão por nível com os três campos editáveis em linha e a lixeira~~.
 - **01/12 — Na Cotação:** dentro da aprovação automática, as Ordens nascem direto; acima dela, a Cotação fica
   **"Aguardando aprovação"** com os aprovadores da alçada (tipo da Operação da Cotação + faixa do valor) e as Ordens só
@@ -199,6 +215,24 @@ Proposta (a tela de produção **não foi apagada**):
 | `expense_organizer` | Fica (não é alçada). |
 
 ## O que mudou
+
+### Igual ao front oficial (protótipo, não portar, 29/12/2026)
+
+- **Regras puras:** `parametrizacoes/purchaseParameters.ts` (teto do último nível; caminho `aboveLimit` em
+  `finishDecision`; `isBlockedRoute` diz quais caminhos bloqueiam), `parametrizacoes/approvalTierLevels.ts`
+  (`closedTopLimit`, `openTopFrom`), `parametrizacoes/approvers.ts` e `src/utils/approvalSimulator.ts` (Origem, Quem pede e
+  motivo de cada pessoa fora da compra), `Solicitacao/prototype/autoApprovalWindow.ts` (chave da aprovação automática).
+- **Telas:** `PurchaseOrderFlowSettings.tsx` (chave, confirmação da troca de perfil, regras guardadas no Simples),
+  `parametrizacoes/ApprovalTiersSettings.tsx` e `ApprovalRuleLevels.tsx` (avisos do nível de cima),
+  `parametrizacoes/ApprovalSimulatorSection.tsx` e `ApprovalSimulatorButton.tsx`, `parametrizacoes/ParameterVersioning.tsx`
+  (restaurar versão) e `parametrizacoes/TypesWithoutRuleNotice.tsx` (novo, sobre o `BlockNotice` do kit).
+- **Peças comuns:** `src/components/ConfirmLeaveDialog.tsx` (novo: confirmação ao sair sem salvar) e a prop opcional
+  `renderAction` em `src/components/ui/ChangeHistory.tsx` e `src/pages/Fiscal/prototype/RecordHistory.tsx` (ação por
+  versão no histórico).
+- **Dados de demonstração:** `src/mocks/dev-api/handlers/purchaseParametersDemo.ts` aplica as mesmas recusas da tela.
+- **Textos (3 idiomas + tipos):** `languageRequestPurchases.ts` (`settings`, `approvalTiers`) e `languageGovernance.ts`
+  (`simulator`). No simulador, "Data da compra" virou **"Data prevista da compra"** e "Gera a ordem direto" virou **"Sem
+  aprovação"**; "Histórico de aprovações" virou **"Histórico de decisões"**.
 
 ### Fluxo clicável e áreas em caixa cinza (protótipo, não portar; peças do kit portáveis, 08/12/2026)
 
@@ -341,10 +375,11 @@ Proposta (a tela de produção **não foi apagada**):
   - **"O sistema se resolve por trás":** ordena os níveis pelo valor (sem limite por último) e recalcula as faixas
     ("Até R$ 10.000,00" / "De R$ 10.000,00 a R$ 50.000,00" / "Acima de R$ 50.000,00"); valor que já tem nível
     (inclusive "sem limite") **junta** os aprovadores nele, sem repetir pessoa, e fica com o "necessários" informado
-    agora — a tela avisa "Esse valor já tinha nível: os aprovadores foram juntados no nível N.". Sem nível sem limite, o
+    agora — a tela avisa "Esse valor já tinha nível: os aprovadores foram juntados no nível N.". ~~Sem nível sem limite, o
     de cima continua aberto (modelo de `normalizeBands`, inalterado para `finishDecision`, Cotação e Ordem avulsa); a
     tela avisa "O nível de cima fica sempre aberto: o limite de R$ X do nível N só passa a valer quando houver um nível sem
-    limite" e o salvar grava o de cima aberto (como o servidor).
+    limite" e o salvar grava o de cima aberto (como o servidor).~~ Substituída em 29/12/2026 (front oficial): o limite
+    do nível de cima vale e é gravado; acima dele a compra é bloqueada.
   - **Tabela dos níveis** (`SimpleTable` do kit, coluna Nível fixa e larguras mínimas, rola na horizontal no celular):
     **Nível** · **Faixa** · **Aprovadores** (um nome por linha; inativo "(inativo)"; sem etiquetas) · **Necessários** ·
     **Ações** (`IconButtonTable` do kit com os ícones `edit` e `delete` e dica). Alçada sem nível: "Nenhum nível nesta
@@ -402,6 +437,15 @@ Proposta (a tela de produção **não foi apagada**):
 
 ## Como validar
 
+- **Igual ao front oficial (29/12/2026; conferido só por testes, falta conferir no navegador):**
+  1. Fluxo de compra: desligar "Aprovação automática" → "Toda compra vai para a alçada de aprovação."; ligar de novo → o
+     valor guardado volta. Escolher outro perfil e "Salvar" → pede confirmação. Mudar algo e sair → "Sair sem salvar?".
+     Imobilizado e Frete aparecem em "Tipos de compra sem alçada".
+  2. Alçadas: numa alçada, deixar o nível de cima com limite e salvar; no simulador, um valor acima dele →
+     "Acima da maior alçada".
+  3. Simulador: trocar Origem e Quem pede; data de ontem → "Escolha hoje ou uma data futura.".
+  4. Histórico das Faixas ou das Alçadas: "Restaurar esta versão" → a versão restaurada entra como gravação nova.
+  5. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra/parametrizacoes src/utils/approvalSimulator.test.ts src/mocks/dev-api/handlers/purchaseParametersDemo.test.ts src/pages/Administrativo/Solicitacao/prototype/autoApprovalWindow.test.ts`.
 - **Fluxo clicável (08/12/2026):** `/administrativo/ordens-de-compra/parametros` (1440 px, `responsavel.fiscal@cerne-demo.test`,
   qualquer senha). Caixa cinza com "Escolha como funciona o fluxo da sua fazenda"; Padrão com borda verde e "Em uso".
   Clicar Simples → borda verde vai para Simples com "Selecionado", Padrão fica com "Em uso" cinza e aparece o aviso
@@ -453,9 +497,9 @@ Proposta (a tela de produção **não foi apagada**):
    para R$ 30.000 → "Salvar nível" → "De R$ 10.000,00 a R$ 30.000,00" e o seguinte "De R$ 30.000,00 a R$ 50.000,00";
    editar de novo para R$ 80.000 → o nível muda de lugar (vira o 3, "De R$ 50.000,00 a R$ 80.000,00", e o de cima "Acima
    de R$ 80.000,00"); remover esse nível → o de cima volta a "Acima de R$ 50.000,00". Serviço tomado: "Até" R$ 5.000
-   com João → "Adicionar" (nível 1 "Até R$ 5.000,00", nível 2 "Acima de R$ 5.000,00" Ana); remover o nível 2 → o nível 1
-   vira "Qualquer valor" e aparece "O nível de cima fica sempre aberto: o limite de R$ 5.000,00 do nível 1 só passa a
-   valer quando houver um nível sem limite…"; Salvar → "Parâmetros salvos" e o aviso some (gravado aberto).
+   com João → "Adicionar" (nível 1 "Até R$ 5.000,00", nível 2 "Acima de R$ 5.000,00" Ana); remover o nível 2 → ~~o nível 1
+   vira "Qualquer valor" e aparece "O nível de cima fica sempre aberto…"~~ (29/12/2026) o nível 1 continua "Até
+   R$ 5.000,00", com o aviso do teto; Salvar → "Parâmetros salvos" e o teto fica gravado.
 5. **Fluxo de compra:** "Quem aprova" mostra as 4 alçadas nível por nível (inclusive a nova); escolher "Completo" mostra
    o aviso "o que está pendente segue no fluxo novo"; sem as seções de cotação por faixa e de níveis fixos. (02/12) O
    Completo diz "Ciência do encarregado do solicitante depois da cotação".
@@ -474,6 +518,9 @@ Proposta (a tela de produção **não foi apagada**):
 
 ## A fazer
 
+- [ ] **Front:** conferir no navegador o que entrou em 29/12/2026 (roteiro acima).
+- [x] **Front (Cotação e Ordem avulsa, 29/12/2026):** o bloqueio "acima da maior alçada" ao finalizar a Cotação e ao
+      criar a Ordem avulsa (`isBlockedRoute`).
 - [ ] **Front (produto confirma):** avaliar a caixa cinza (`SettingsPanel`) nas telas irmãs — Faixas de cotação
       (lista de faixas), Alçadas de aprovação (linha de cadastro + tabela dos níveis) e Aprovadores — para separar as
       áreas do mesmo jeito do Fluxo de compra; não mexido em 08/12/2026.
@@ -549,3 +596,6 @@ Proposta (a tela de produção **não foi apagada**):
 | 08/12/2026 | — | Decisão do dono: o fluxo do Fluxo de compra é clicável (`RadioCardGroup`, novo; "Em uso"/"Selecionado"), sai a seção "Perfil do fluxo"; áreas do fluxo e da Aprovação em caixa cinza (`SettingsPanel`/`SettingsPanelCard`, novos; token `settingsPanelBG`); textos nos 3 idiomas + tipo |
 | 08/12/2026 | (branch `simulador-caixa-cinza`) | Decisão do dono: resultado do simulador de aprovação na caixa cinza com cartões brancos (`SettingsPanel` + `SettingsPanelCard`), no lugar do `SummaryPanel` verde-escuro (`ApprovalSimulatorSection.tsx`) |
 | 22/12/2026 | (varredura de interface, a commitar) | Fluxo de compra (`PurchaseOrderFlowSettings.tsx`): o bloco "Em qualquer perfil" (recusa, recebimento parcial, cancelamento, reabertura) saiu do corpo da tela e foi para a dica do título do fluxo (alta fidelidade). |
+| 29/12/2026 | (a commitar) | Igual ao front oficial: teto no último nível da alçada (acima dele, bloqueia), chave da aprovação automática, confirmação da troca de perfil e da saída sem salvar, tipos de compra sem alçada, simulador com Origem, Quem pede e motivos, restaurar versão no histórico; sai a exceção "Reabrir" |
+| 30/12/2026 | (a commitar) | Links antigos com `?tab=`, `?acao=financeiro`, `?visao=` e `?search=` abrem no lugar certo da Ordem de compra; a Cotação 0024 da demonstração aguarda também a pessoa conectada, para "Para eu aprovar" não nascer vazia. |
+| 30/12/2026 | (a commitar) | `/administrativo/solicitacao` leva à lista única de Solicitações, como no front oficial; a frase dos itens não cita mais "Dados Gerais"; campo de leitura longo mostra reticências e o texto inteiro na dica (`InputReadOnly`); espaço entre os itens e os impostos da ordem. |

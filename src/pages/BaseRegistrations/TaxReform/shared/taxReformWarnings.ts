@@ -29,12 +29,14 @@ export interface TaxReformWarningTexts {
  * @param {TaxReformWarning} warning aviso do servidor
  * @param {TaxReformWarningTexts} texts textos do idioma
  * @param {Function} [fieldLabel] rótulo de um campo (aviso de dado da lei)
+ * @param {Object} [listLabels] nome de cada lista do par (`ncm`, `group`, `recipient`; aviso de par com listas)
  * @return {string} texto para a pessoa
  */
 export function warningText(
   warning: TaxReformWarning,
   texts: TaxReformWarningTexts,
-  fieldLabel?: (field: string) => string
+  fieldLabel?: (field: string) => string,
+  listLabels?: Record<string, string>
 ): string {
   switch (warning.code) {
     case TAX_REFORM_WARNING_CODES.LAW_VALUE: {
@@ -51,7 +53,7 @@ export function warningText(
     case TAX_REFORM_WARNING_CODES.COMMON_SALE_CFOP:
       return texts.commonSaleCfop.replace('{cfop}', warning.cfop ?? '');
     case TAX_REFORM_WARNING_CODES.PAIR_HAS_LISTS:
-      return texts.pairHasLists.replace('{lists}', (warning.lists ?? []).join(', '));
+      return texts.pairHasLists.replace('{lists}', (warning.lists ?? []).map((name) => listLabels?.[name] ?? name).join(', '));
     case TAX_REFORM_WARNING_CODES.YEAR_FALLBACK:
       return texts.yearFallback.replace('{year}', String(warning.year ?? ''));
     default:

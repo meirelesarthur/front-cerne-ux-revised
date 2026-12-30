@@ -20,9 +20,12 @@
 //     conferência que falha abre a primeira aba com pendência. Aba que não se aplica não aparece (Eventos sem
 //     evento e sem nota autorizada; Histórico e Eventos na nota nova; Financeiro na nota lida que não gera título).
 //     Alterar tributação ou o financeiro na nota pede a permissão própria `nfe_tax_edit` (antes `natop_edit`).
-// As outras telas que abrem a nota com dados prontos (venda, venda de animais, baixa de estoque, pesagem) e as
-// notas que não são do protótipo continuam na nota de produção (`../CreateOrUpdateNfe.tsx`). Sem a flag, a rota
-// é a de produção (nada muda).
+//   - 29/12/2026 (front oficial): a nota também nasce de Venda, Venda de animais, Baixa de estoque e Pesagem
+//     (`sourcePrefill.ts`), com a faixa da origem, a Operação sugerida pelo Pedido e o financeiro travado quando a
+//     origem já o gerou; vínculos que a Operação exige, nota de débito ou de crédito, forma de pagamento, placa,
+//     pesos e guia; "Total a receber" quando difere do total da nota; "Emitir complementar" na nota autorizada.
+// Duplicar uma nota de produção e as notas que não são do protótipo continuam na nota de produção
+// (`../CreateOrUpdateNfe.tsx`). Sem a flag, a rota é a de produção (nada muda).
 // -----------------------------------------------------------------------------
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -30,12 +33,13 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Flex, SimpleGrid, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
 import { DetailGrid, type DetailItem } from '@/components/Form/DetailGrid';
 import { Input } from '@/components/Form/Input';
+import { MaskedInput } from '@/components/Form/MaskedInput';
 import { Select } from '@/components/Form/Select';
 import { Textarea } from '@/components/Form/Textarea';
 import { FormSection } from '@/components/FormSection';
@@ -68,16 +72,29 @@ import {
   operationChangeImpact,
 } from '@/utils/fiscalValueOverride';
 import { rescaleInstallments } from '@/utils/nfeFinancialEffect';
+import { payableDiffers } from '@/utils/nfePayable';
 import { canTransmit, groupIssues, type NfeIssue } from '@/utils/nfePreValidation';
 import type { TaxValue } from '@/utils/taxPrecedence';
+
+import { ufOptions } from '@/constants/BaseRegistrations/options/uf-options';
+import { nfeTypeGuideOptions, nfeTypePaymentOptions } from '@/constants/Fiscal/nfe-fiscal-catalogs';
+import { queryKey } from '@/constants/query-key';
+
+import { getStockWriteoffNfeDraft } from '@/services/v2/StockWriteoffs/stock-writeoff-service';
 
 import type { Option } from '@/@types/option';
 
 import { INTENT_GROUPS } from '@/pages/CadastrosBase/OperacoesFiscais/operationFiscalRules';
 import { OPERATIONS_ROUTE } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 import { codeText } from '@/pages/CadastrosBase/OperacoesFiscais/prototype/OperationDetailView';
+import { complementaryPath } from '@/pages/Fiscal/Complementar/complementaryRules';
 import { countLabel } from '@/pages/Fiscal/prototype/fiscalTexts';
-import { nfeCheck, type NfeCheckLabels, nfeIssueText } from '@/pages/Fiscal/prototype/nfeCheck';
+import {
+  nfeCheck,
+  type NfeCheckLabels,
+  nfeIssueText,
+  receivableTotal,
+} from '@/pages/Fiscal/prototype/nfeCheck';
 import {
   createNfe,
   duplicateNfe,
@@ -110,26 +127,38 @@ import { NFE_CATALOG_KINDS, NfeItemFiscalDialog } from './NfeItemFiscalDialog';
 import { intentItemsWithPersisted } from './nfeItemTaxation';
 import { NfeProductPanel } from './NfeProductPanel';
 import { dateBr, fill, money, NfeStatusTag, useNfeAuthor } from './nfeView';
+import { nextNoteTypeValue, noteTypeKind, noteTypeOptions, operationNoteType } from './noteTypes';
+import {
+  applyNoteSource,
+  type NoteSourcePrefill,
+  noteSourceLabel,
+  noteSourcePath,
+  prioritizeGroup,
+  readNoteSource,
+  readStockWriteoffSource,
+  showsTransportGuide,
+  stockWriteoffToNote,
+} from './sourcePrefill';
 
 const ProductionNfeForm = lazy(() => import('../CreateOrUpdateNfe'));
 
-/** Chaves com que as outras telas abrem a nota já preenchida: essas seguem na nota de produção. */
-const HANDOFF_KEYS = [
-  'stockWriteoffUuidForNfe',
-  'movementSaleHandoff',
-  'saleHandoff',
-  'moduleWeighingNfePrefill',
-  'duplicateFromUuid',
-];
+/** Duplicar uma nota de produção segue na nota de produção. */
+const duplicatesProductionNote = (state: unknown) =>
+  !!(state as { duplicateFromUuid?: string | null } | null)?.duplicateFromUuid;
 
-const hasHandoff = (state: unknown) =>
-  !!state &&
-  typeof state === 'object' &&
-  HANDOFF_KEYS.some(
-    (key) =>
-      (state as Record<string, unknown>)[key] !== undefined &&
-      (state as Record<string, unknown>)[key] !== null
-  );
+/** Tamanhos oficiais dos campos (tabela da NF-e). */
+const REF_NFE_LENGTH = 44;
+const ORDER_NUMBER_MAX = 15;
+const GUIDE_MAX = 20;
+
+/** Campos da aba Destinatário e transporte. */
+const RECIPIENT_TAB_FIELDS = [
+  'recipient',
+  'payment_type',
+  'vehicle_plate',
+  'uf_guide',
+  'number_guide',
+].map((field) => `nfe-field-${field}`);
 
 type Tab = 'items' | 'recipient' | 'financial' | 'messages' | 'events' | 'history';
 
@@ -144,7 +173,7 @@ function issueTab(issue: NfeIssue): Tab {
 
 /** A aba do elemento para onde "Ir para o campo" leva. */
 function tabOfElement(id: string): Tab {
-  if (id === 'nfe-field-recipient') return 'recipient';
+  if (RECIPIENT_TAB_FIELDS.includes(id)) return 'recipient';
   if (id === 'nfe-field-installments' || id === 'nfe-field-apportionment') return 'financial';
   return 'items';
 }
@@ -178,17 +207,47 @@ export default function NfePage() {
   const { nfeId } = useParams<{ nfeId: string }>();
   const location = useLocation();
 
-  if (!nfeId) {
-    if (hasHandoff(location.state)) {
-      return (
-        <Suspense fallback={null}>
-          <ProductionNfeForm />
-        </Suspense>
-      );
-    }
-    return <NfeEditor nfeId={null} />;
+  if (nfeId) return <NfeExisting key={nfeId} nfeId={nfeId} />;
+  if (duplicatesProductionNote(location.state)) {
+    return (
+      <Suspense fallback={null}>
+        <ProductionNfeForm />
+      </Suspense>
+    );
   }
-  return <NfeExisting key={nfeId} nfeId={nfeId} />;
+  const writeoff = readStockWriteoffSource(location.state);
+  if (writeoff) return <NfeFromStockWriteoff key={writeoff.uuid} {...writeoff} />;
+  return <NfeEditor nfeId={null} prefill={readNoteSource(location.state)} />;
+}
+
+/** Nota da Baixa de estoque: busca o rascunho dela antes de abrir a nota. */
+function NfeFromStockWriteoff({ uuid, code }: { uuid: string; code: string | null }) {
+  const { languageGB } = useLanguage();
+  const draftQuery = useQuery({
+    queryKey: [nfeQueryKey.options, 'stock-writeoff', uuid],
+    queryFn: () => getStockWriteoffNfeDraft(uuid),
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  if (draftQuery.data)
+    return (
+      <NfeEditor nfeId={null} prefill={stockWriteoffToNote(draftQuery.data.data, uuid, code)} />
+    );
+  return (
+    <FormContainer title={languageGB.nfeEmission.pageTitle}>
+      {draftQuery.isError ? (
+        <QueryErrorState
+          error={draftQuery.error}
+          onRetry={() => draftQuery.refetch()}
+          isRetrying={draftQuery.isFetching}
+        />
+      ) : (
+        <Flex justify="center" py={16}>
+          <Spinner />
+        </Flex>
+      )}
+    </FormContainer>
+  );
 }
 
 /** Nota que não é do protótipo (aberta de outra tela): segue na nota de produção, com a permissão de hoje. */
@@ -231,12 +290,24 @@ function NfeExisting({ nfeId }: { nfeId: string }) {
       </FormContainer>
     );
   }
+  // A complementar abre na tela dela, com os valores a mais por item; autorizada, abre aqui (eventos e cancelamento).
+  const { resolved: loaded, status } = detailQuery.data;
+  const { complement } = loaded;
+  if (complement && status !== 'authorized' && status !== 'cancelled')
+    return <Navigate to={complementaryPath(complement.source_uuid, nfeId)} replace />;
   return <NfeEditor nfeId={nfeId} />;
 }
 
 // ---- a nota ------------------------------------------------------------------------------------------------------
 
-function NfeEditor({ nfeId }: { nfeId: string | null }) {
+function NfeEditor({
+  nfeId,
+  prefill: initialPrefill = null,
+}: {
+  nfeId: string | null;
+  /** O que a origem (Venda, Venda de animais, Baixa ou Pesagem) trouxe para a nota nova. */
+  prefill?: NoteSourcePrefill | null;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -249,9 +320,13 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   const F = text.fields;
   const H = text.hints;
   const A = text.actions;
-  const taxLabels = languageGB.operationFiscal.taxFields as Record<string, string>;
+  const taxLabels: Record<string, string> = {
+    ...languageGB.operationFiscal.taxFields,
+    ...text.icmsFields,
+  };
 
   const isNew = !nfeId;
+  const [prefill] = useState(initialPrefill);
 
   // ---- dados ----
   const detailQuery = useQuery({
@@ -287,10 +362,10 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   const canReturn = can('nfe_create');
 
   // ---- rascunho ----
-  const [draft, setDraft] = useState<NfeDraft>(() => ({
-    ...EMPTY_NFE_DRAFT,
-    issuer_uuid: searchParams.get('emissor') || null,
-  }));
+  const [draft, setDraft] = useState<NfeDraft>(() => {
+    const empty = { ...EMPTY_NFE_DRAFT, issuer_uuid: searchParams.get('emissor') || null };
+    return prefill ? applyNoteSource(empty, prefill, newItemKey) : empty;
+  });
   const baseDraft = useRef<string>(JSON.stringify(draft));
   const loadedStamp = useRef<string | null>(null);
   const draftJson = JSON.stringify(draft);
@@ -314,6 +389,28 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
       items: current.items.map((item) => (item.key === key ? { ...item, ...next } : item)),
     }));
 
+  // A origem só sugere, uma vez, quando as opções chegam: a Operação do Pedido (se ainda pode ser usada); o cliente
+  // e os produtos que a nota não conhece ficam para a pessoa escolher.
+  const prefillApplied = useRef(false);
+  useEffect(() => {
+    if (!prefill || !options || prefillApplied.current) return;
+    prefillApplied.current = true;
+    const suggested = prefill.suggestedOperation?.uuid;
+    setDraft((current) => ({
+      ...current,
+      operation_uuid:
+        current.operation_uuid ??
+        options.operations.find((o) => o.uuid === suggested && !o.unsupported)?.uuid ??
+        null,
+      recipient_uuid: options.recipients.some((r) => r.uuid === current.recipient_uuid)
+        ? current.recipient_uuid
+        : null,
+      items: current.items.filter((item) =>
+        options.products.some((p) => p.uuid === item.product_uuid)
+      ),
+    }));
+  }, [prefill, options]);
+
   // ---- nota resolvida (viva em digitação; congelada depois) ----
   const debounced = useDebounced(draft, 300);
   const debouncedJson = JSON.stringify(debounced);
@@ -330,11 +427,12 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
     : (detail?.resolved ?? null);
   const resolving = editable && (resolveQuery.isFetching || debouncedJson !== draftJson);
 
-  // O total mudou: parcelas e rateio já ajustados acompanham na mesma proporção.
+  // O total a receber mudou: parcelas e rateio já ajustados acompanham na mesma proporção.
+  const titleTotal = resolved ? receivableTotal(resolved.totals) : null;
   const lastTotal = useRef<number | null>(null);
   useEffect(() => {
-    if (!editable || !resolved || resolving) return;
-    const total = resolved.totals.total;
+    if (!editable || titleTotal === null || resolving) return;
+    const total = titleTotal;
     if (lastTotal.current === null || lastTotal.current === total) {
       lastTotal.current = total;
       return;
@@ -370,7 +468,25 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
       return { ...current, financial: { ...current.financial, installments, apportionment } };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolved?.totals.total, resolving]);
+  }, [titleTotal, resolving]);
+
+  // Nota de débito ou de crédito: o tipo acompanha a Operação enquanto a pessoa não escolher outro.
+  const typeKind = noteTypeKind(resolved?.operation?.finality);
+  const appliedNoteType = useRef<string | null>(null);
+  useEffect(() => {
+    if (!editable || !resolved || resolving) return;
+    const fromOperation = typeKind
+      ? operationNoteType(typeKind, resolved.operation?.note_type)
+      : null;
+    const next = typeKind
+      ? nextNoteTypeValue(draft.note_type, appliedNoteType.current, fromOperation)
+      : draft.note_type
+        ? null
+        : undefined;
+    appliedNoteType.current = fromOperation;
+    if (next !== undefined) patch({ note_type: next });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typeKind, resolved?.operation?.uuid, resolving]);
 
   // ---- conferência (C-06) ----
   const checkLabels: NfeCheckLabels = useMemo(
@@ -589,6 +705,9 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
     void invalidateList();
     if (detail.status === 'authorized') {
       setCheckOpen(false);
+      // A venda passa a mostrar a nota dela.
+      if (detail.draft.source?.kind === 'sale')
+        void queryClient.invalidateQueries({ queryKey: [queryKey.sales.sale] });
       toaster.success({
         title: text.emission.authorizedToast,
         description: fill(text.emission.authorizedTitle, {
@@ -620,7 +739,12 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
     const next: NfeDraft = {
       ...draft,
       operation_uuid: uuid,
-      financial: { ...draft.financial, installments: null, apportionment: null },
+      // As parcelas que vieram da Venda valem até a primeira Operação escolhida, inclusive.
+      financial: {
+        ...draft.financial,
+        installments: draft.operation_uuid ? null : draft.financial.installments,
+        apportionment: null,
+      },
     };
     if (!uuid || !draft.operation_uuid || !draft.items.length || !resolved) {
       setDraft(next);
@@ -679,10 +803,13 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
 
   // ---- opções ----
   const operation = options?.operations.find((o) => o.uuid === draft.operation_uuid) ?? null;
-  const intentGroups = INTENT_GROUPS.map((group) => ({
-    key: group,
-    label: languageGB.operationFiscal.intentGroups[group],
-  }));
+  const intentGroups = prioritizeGroup(
+    INTENT_GROUPS.map((group) => ({
+      key: group,
+      label: languageGB.operationFiscal.intentGroups[group],
+    })),
+    prefill?.suggestedGroup ?? null
+  );
   // 22/12/2026 (ajustes fiscais de 18 a 21/12, tela 16): a lista só traz Operações de saída ativas, mas a GRAVADA na
   // nota continua nela mesmo inativa (front oficial: `persistedNatureOptionRef`), com o selo "Inativa".
   const savedOperation = detail?.resolved.operation ?? null;
@@ -744,6 +871,8 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   };
 
   // ---- leitura ----
+  /** A regra do ano soma IBS e CBS: o total a receber difere do total da nota. */
+  const hasPayable = payableDiffers(resolved?.totals.total, resolved?.totals.payable);
   const recipient = resolved?.recipient ?? null;
   const missingLabels = (item: NfeResolvedItem) =>
     item.fiscal_missing_fields.map(
@@ -777,6 +906,37 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   ];
 
   // Aba Destinatário e transporte: quem recebe, o destino e a saída.
+  const optionLabel = (list: Option[], value: string | null | undefined) =>
+    value ? (list.find((o) => o.value === value)?.label ?? value) : '—';
+  const weight = (value: number | null | undefined) =>
+    value === null || value === undefined
+      ? '—'
+      : value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+
+  // Pagamento e frete, e a guia (leitura).
+  const paymentItems: DetailItem[] = [
+    {
+      itemKey: 'payment',
+      label: F.paymentType,
+      value: optionLabel(nfeTypePaymentOptions, draft.payment_type),
+    },
+    { itemKey: 'freight', label: F.freight, value: text.freight[draft.freight] },
+    { itemKey: 'vehicle', label: text.noteLinks.vehicle, value: draft.vehicle_plate ?? '—' },
+  ];
+  const guideItems: DetailItem[] = [
+    { itemKey: 'net', label: text.transportGuide.netWeight, value: weight(draft.net_weight) },
+    { itemKey: 'gross', label: text.transportGuide.grossWeight, value: weight(draft.gross_weight) },
+    {
+      itemKey: 'type',
+      label: text.transportGuide.typeGuide,
+      value: optionLabel(nfeTypeGuideOptions, draft.type_guide),
+    },
+    { itemKey: 'uf', label: text.transportGuide.ufGuide, value: draft.uf_guide ?? '—' },
+    { itemKey: 'number', label: text.transportGuide.numberGuide, value: draft.number_guide ?? '—' },
+    { itemKey: 'serie', label: text.transportGuide.serieGuide, value: draft.serie_guide ?? '—' },
+    { itemKey: 'gta', label: text.transportGuide.gta, value: draft.gta ?? '—' },
+  ];
+
   const factItems: DetailItem[] = [
     ...(!editable
       ? [
@@ -805,7 +965,6 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
             label: F.departureDate,
             value: draft.departure_date ? dateBr(draft.departure_date) : '—',
           },
-          { itemKey: 'freight', label: F.freight, value: text.freight[draft.freight] },
         ]
       : []),
   ];
@@ -899,6 +1058,23 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
       : 'summary';
 
   // ---- seções ----
+  // O que a origem da nota nova sugere para a Operação.
+  const saleText = languageGB.sales.sale.nfeDraft;
+  const suggestedGroup = intentGroups.find((group) => group.key === prefill?.suggestedGroup);
+  const operationHint =
+    prefill?.suggestedOperation && draft.operation_uuid === prefill.suggestedOperation.uuid
+      ? fill(saleText.suggestedOperation, { operation: prefill.suggestedOperation.label })
+      : suggestedGroup && !draft.operation_uuid
+        ? fill(text.source.suggestedGroup, { group: suggestedGroup.label })
+        : null;
+  const operationChoices = (prefill?.operationChoices ?? []).filter((choice) =>
+    options?.operations.some((o) => o.uuid === choice.uuid)
+  );
+  // Aberta na nota de Venda de animais ou de Pesagem, ou com algum dado dela; não some quando a pessoa apaga o campo.
+  const guideOpened = useRef(false);
+  guideOpened.current = guideOpened.current || showsTransportGuide(draft);
+  const guideShown = guideOpened.current;
+
   const operationSection = (
     <FormSection title={S.operation} hint={H.operation}>
       <Stack gap={4}>
@@ -917,6 +1093,11 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
                 isRequired
                 loading={optionsQuery.isLoading}
               />
+              {operationHint && (
+                <Text fontSize="xs" color="fg.muted" mt={1}>
+                  {operationHint}
+                </Text>
+              )}
             </Box>
             <Select
               name="harvest"
@@ -930,8 +1111,116 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
             />
           </SimpleGrid>
         )}
+        {isNew && prefill?.operationConflict && (
+          <BlockNotice
+            mt={0}
+            title={saleText.operationConflict}
+            reason={operationChoices.length ? saleText.operationConflictHint : undefined}
+            items={operationChoices.map((choice) => ({
+              key: choice.uuid,
+              text: choice.label,
+              action: {
+                label: saleText.useOperation,
+                onClick: () => void changeOperation(choice.uuid),
+              },
+            }))}
+          />
+        )}
+        {isNew && prefill?.operationWarning && (
+          <BlockNotice mt={0} tone="info" title={prefill.operationWarning} />
+        )}
+        {isNew && prefill?.hasServiceItems && (
+          <BlockNotice mt={0} tone="info" title={saleText.serviceItems} />
+        )}
         <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={operationItems} />
       </Stack>
+    </FormSection>
+  );
+
+  // Vínculos que a Operação exige (ou que a nota já tem). O veículo fica em "Pagamento e frete".
+  const requires = resolved?.operation?.requires;
+  const showRefNfe = !!requires?.invoice || !!draft.ref_nfe;
+  const showOrder = !!requires?.order || !!draft.order_number;
+  const linksSection = (showRefNfe || showOrder) && (
+    <FormSection title={text.noteLinks.title} hint={text.noteLinks.hint}>
+      {editable ? (
+        <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} alignItems="start">
+          {showRefNfe && (
+            <Box id="nfe-field-ref_nfe" minW={0}>
+              <MaskedInput
+                kind="digits"
+                name="ref_nfe"
+                label={text.noteLinks.refNfe}
+                maxLength={REF_NFE_LENGTH}
+                isRequired={!!requires?.invoice}
+                value={draft.ref_nfe ?? ''}
+                onChange={(event) => patch({ ref_nfe: event.target.value || null })}
+              />
+            </Box>
+          )}
+          {showOrder && (
+            <Box id="nfe-field-order_number" minW={0}>
+              <Input
+                name="order_number"
+                label={text.noteLinks.orderNumber}
+                maxLength={ORDER_NUMBER_MAX}
+                isRequired={!!requires?.order}
+                value={draft.order_number ?? ''}
+                onChange={(event) => patch({ order_number: event.target.value || null })}
+              />
+            </Box>
+          )}
+        </SimpleGrid>
+      ) : (
+        <DetailGrid
+          columns={{ base: 1, md: 2 }}
+          items={[
+            ...(showRefNfe
+              ? [{ itemKey: 'ref', label: text.noteLinks.refNfe, value: draft.ref_nfe ?? '—' }]
+              : []),
+            ...(showOrder
+              ? [
+                  {
+                    itemKey: 'order',
+                    label: text.noteLinks.orderNumber,
+                    value: draft.order_number ?? '—',
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
+    </FormSection>
+  );
+
+  const noteTypeLabel =
+    typeKind === 'credit' ? text.noteTypes.typeCredit : text.noteTypes.typeDebt;
+  const noteTypeSection = typeKind && (
+    <FormSection title={text.noteTypes.title} hint={text.noteTypes.hint}>
+      {editable ? (
+        <Box id="nfe-field-note_type" maxW={{ base: 'full', md: '560px' }}>
+          <Select
+            name="note_type"
+            label={noteTypeLabel}
+            isRequired
+            options={noteTypeOptions(typeKind)}
+            value={noteTypeOptions(typeKind).find((o) => o.value === draft.note_type) ?? null}
+            onChange={(selected) =>
+              patch({ note_type: (selected as Option | null)?.value ?? null })
+            }
+          />
+        </Box>
+      ) : (
+        <DetailGrid
+          items={[
+            {
+              itemKey: 'note_type',
+              label: noteTypeLabel,
+              value: optionLabel(noteTypeOptions(typeKind), draft.note_type),
+            },
+          ]}
+        />
+      )}
     </FormSection>
   );
 
@@ -961,20 +1250,127 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
               value={draft.departure_date ?? ''}
               onChange={(event) => patch({ departure_date: event.target.value || null })}
             />
-            <Select
-              name="freight"
-              label={F.freight}
-              options={freightOptions}
-              noClearable
-              value={freightOptions.find((o) => o.value === draft.freight) ?? null}
-              onChange={(selected) =>
-                patch({ freight: ((selected as Option | null)?.value as NfeFreight) ?? 'none' })
-              }
-            />
           </SimpleGrid>
         )}
         <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={factItems} />
       </Stack>
+    </FormSection>
+  );
+
+  const paymentSection = (
+    <FormSection title={S.transport}>
+      {editable ? (
+        <SimpleGrid columns={{ base: 1, md: 3 }} gap={4} alignItems="start">
+          <Box id="nfe-field-payment_type" minW={0}>
+            <Select
+              name="payment_type"
+              label={F.paymentType}
+              placeholder={F.paymentTypePlaceholder}
+              isRequired
+              options={nfeTypePaymentOptions}
+              value={nfeTypePaymentOptions.find((o) => o.value === draft.payment_type) ?? null}
+              onChange={(selected) =>
+                patch({ payment_type: (selected as Option | null)?.value ?? null })
+              }
+            />
+          </Box>
+          <Select
+            name="freight"
+            label={F.freight}
+            options={freightOptions}
+            noClearable
+            value={freightOptions.find((o) => o.value === draft.freight) ?? null}
+            onChange={(selected) =>
+              patch({ freight: ((selected as Option | null)?.value as NfeFreight) ?? 'none' })
+            }
+          />
+          <Box id="nfe-field-vehicle_plate" minW={0}>
+            <MaskedInput
+              kind="plate"
+              name="vehicle_plate"
+              label={text.noteLinks.vehicle}
+              isRequired={!!requires?.vehicle}
+              value={draft.vehicle_plate ?? ''}
+              onChange={(event) => patch({ vehicle_plate: event.target.value || null })}
+            />
+          </Box>
+        </SimpleGrid>
+      ) : (
+        <DetailGrid columns={{ base: 1, md: 3 }} items={paymentItems} />
+      )}
+    </FormSection>
+  );
+
+  const G = text.transportGuide;
+  const guideSection = guideShown && (
+    <FormSection title={G.title} hint={G.hint}>
+      {editable ? (
+        <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap={4} alignItems="start">
+          <MaskedInput
+            kind="weight"
+            name="net_weight"
+            label={G.netWeight}
+            decimalPlaces={3}
+            value={draft.net_weight ?? null}
+            onValueChange={(value) => patch({ net_weight: value })}
+          />
+          <MaskedInput
+            kind="weight"
+            name="gross_weight"
+            label={G.grossWeight}
+            decimalPlaces={3}
+            value={draft.gross_weight ?? null}
+            onValueChange={(value) => patch({ gross_weight: value })}
+          />
+          <Select
+            name="type_guide"
+            label={G.typeGuide}
+            options={nfeTypeGuideOptions}
+            value={nfeTypeGuideOptions.find((o) => o.value === draft.type_guide) ?? null}
+            onChange={(selected) =>
+              patch({ type_guide: (selected as Option | null)?.value ?? null })
+            }
+          />
+          <Box id="nfe-field-uf_guide" minW={0}>
+            <Select
+              name="uf_guide"
+              label={G.ufGuide}
+              isRequired={!!draft.type_guide}
+              options={ufOptions}
+              value={ufOptions.find((o) => o.value === draft.uf_guide) ?? null}
+              onChange={(selected) =>
+                patch({ uf_guide: (selected as Option | null)?.value ?? null })
+              }
+            />
+          </Box>
+          <Box id="nfe-field-number_guide" minW={0}>
+            <Input
+              name="number_guide"
+              label={G.numberGuide}
+              isRequired={!!draft.type_guide}
+              maxLength={GUIDE_MAX}
+              value={draft.number_guide ?? ''}
+              onChange={(event) => patch({ number_guide: event.target.value || null })}
+            />
+          </Box>
+          <Input
+            name="serie_guide"
+            label={G.serieGuide}
+            maxLength={GUIDE_MAX}
+            value={draft.serie_guide ?? ''}
+            onChange={(event) => patch({ serie_guide: event.target.value || null })}
+          />
+          <Input
+            name="gta"
+            label={G.gta}
+            maxLength={GUIDE_MAX}
+            value={draft.gta ?? ''}
+            onChange={(event) => patch({ gta: event.target.value || null })}
+          />
+        </SimpleGrid>
+      ) : (
+        <DetailGrid columns={{ base: 1, md: 2, lg: 3 }} items={guideItems} />
+      )}
     </FormSection>
   );
 
@@ -1064,11 +1460,23 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
           />
         ))}
         {resolved.items.length > 0 && (
-          <Flex justify="flex-end" gap={3} align="baseline">
+          <Flex justify="flex-end" gap={3} align="baseline" wrap="wrap">
             <Text color="fg.muted">{F.total}</Text>
             <Text fontSize="xl" fontWeight="semibold" css={{ fontVariantNumeric: 'tabular-nums' }}>
               {money(resolved.totals.total)}
             </Text>
+            {hasPayable && (
+              <>
+                <Text color="fg.muted">{text.payable.total}</Text>
+                <Text
+                  fontSize="xl"
+                  fontWeight="semibold"
+                  css={{ fontVariantNumeric: 'tabular-nums' }}
+                >
+                  {money(resolved.totals.payable)}
+                </Text>
+              </>
+            )}
           </Flex>
         )}
       </Stack>
@@ -1167,6 +1575,19 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   // Avisos e conferência: acima das abas, à vista em qualquer uma.
   const notices = (
     <Stack gap={2}>
+      {draft.source && (
+        <BlockNotice
+          mt={0}
+          tone="info"
+          title={fill(text.source.noteFrom, { origin: noteSourceLabel(draft.source, text.source) })}
+          reason={isNew ? text.source.hint : undefined}
+          action={{
+            label: text.source.openOrigin,
+            to: noteSourcePath(draft.source),
+            newTab: true,
+          }}
+        />
+      )}
       {rejection && (
         <Box>
           <BlockNotice
@@ -1254,8 +1675,10 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
 
   // Ações no RODAPÉ fixo (08/12/2026, dono: nunca no cabeçalho da ficha), juntas à direita, "Conferir e emitir"
   // (principal) na ponta. "Voltar" é o X do `FormContainer`.
-  const showDuplicate = !isNew && canDuplicate && detail?.status !== 'processing';
+  const showDuplicate =
+    !isNew && canDuplicate && detail?.status !== 'processing' && !detail?.resolved.complement;
   const showReturn = detail?.status === 'authorized' && detail.returnable && canReturn;
+  const showComplement = !!detail?.complementable && can('nfe_create');
   const footerActions = (
     <>
       {showDuplicate && (
@@ -1272,6 +1695,14 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
           variant="secondary"
           type="button"
           onClick={() => navigate(returnPath('sale', detail.uuid))}
+        />
+      )}
+      {showComplement && detail && (
+        <Button
+          title={languageGB.fiscalReturn.complementary.action}
+          variant="secondary"
+          type="button"
+          onClick={() => navigate(complementaryPath(detail.uuid))}
         />
       )}
       {editable && (
@@ -1299,7 +1730,7 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
   const loading = (!isNew && !detail) || (editable && !resolved) || optionsQuery.isLoading;
   const detailsItem = resolved?.items.find((i) => i.key === detailsKey) ?? null;
   const fieldLabel = (field: string) => (field === 'cfop' ? F.cfop : (taxLabels[field] ?? field));
-  const hasFooter = !loading && (showDuplicate || showReturn || editable);
+  const hasFooter = !loading && (showDuplicate || showReturn || showComplement || editable);
 
   return (
     <FormContainer
@@ -1363,6 +1794,23 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
                     </Text>
                   ),
                 },
+                ...(hasPayable
+                  ? [
+                      {
+                        key: 'payable',
+                        label: text.payable.amount,
+                        value: (
+                          <Text
+                            fontSize="inherit"
+                            fontWeight="semibold"
+                            css={{ fontVariantNumeric: 'tabular-nums' }}
+                          >
+                            {money(resolved?.totals.payable)}
+                          </Text>
+                        ),
+                      },
+                    ]
+                  : []),
                 {
                   key: 'icms',
                   label: text.page.icms,
@@ -1403,12 +1851,18 @@ function NfeEditor({ nfeId }: { nfeId: string | null }) {
               <Stack gap={2} pt={2}>
                 {authorizedSection}
                 {operationSection}
+                {linksSection}
+                {noteTypeSection}
                 {issuerSection}
                 {itemsSection}
               </Stack>
             </Tabs.Content>
             <Tabs.Content value="recipient">
-              <Box pt={2}>{recipientSection}</Box>
+              <Stack gap={2} pt={2}>
+                {recipientSection}
+                {paymentSection}
+                {guideSection}
+              </Stack>
             </Tabs.Content>
             {hasFinancial && (
               <Tabs.Content value="financial">

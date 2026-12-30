@@ -6,8 +6,8 @@
 //     As partes 05-H e 05-I usam `languageGB.taxReform.common` e escrevem só o que é da tela delas nos arquivos
 //     próprios (`languageTaxReformRules`, `...Choice`, `...Recipients`, `...Credits`).
 //   - `groups`, `rates`, `csts`, `classes`: as quatro telas desta parte.
-// Nomes de campo e ordem iguais aos prints do ERP (imagens 6 a 10); "Dado da lei" e "Ainda não usado pelo Cerne" são
-// marcas discretas, como na ficha da Operação.
+// Nomes de campo e ordem iguais aos prints do ERP (imagens 6 a 10); "Ainda não usado pelo Cerne" é marca discreta. O
+// selo "Dado da lei" saiu em 29/12/2026 (front oficial); o aviso ao gravar um valor da lei continua.
 // -----------------------------------------------------------------------------
 
 export const languageTaxReform = {
@@ -35,7 +35,6 @@ export const languageTaxReform = {
     no: 'Não',
     noValue: '—',
     notUsed: 'Ainda não usado pelo Cerne',
-    lawMark: 'Dado da lei',
     footnote:
       'Cada empresa edita a sua cópia. O que você altera vale só para esta empresa; o padrão da GB e as outras empresas não mudam.',
     copy: {
@@ -241,6 +240,7 @@ export const languageTaxReform = {
     },
     fields: {
       year: 'Ano',
+      starts_on: 'Início da vigência',
       cbs_rate: '(%) CBS',
       is_rate: '(%) IS',
       ibs_state_rate: '(%) IBS UF',
@@ -257,6 +257,9 @@ export const languageTaxReform = {
       city: 'Município',
     },
     filters: { year: 'Ano', uf: 'UF', ibge: 'Código IBGE' },
+    startsOnHint: 'Vazio = a partir de 1º de janeiro do ano. Em 2027 o padrão começa em 01/03/2027.',
+    startsOnOtherYear: 'A data é de outro ano que o da linha ({year}).',
+    startsOnDefault: '01/01/{year}',
     yearProtected:
       'A linha do ano não pode ser excluída nem inativada, só alterada: sem ela o cálculo cai no padrão da GB e a nota avisa.',
     onlyRecord:

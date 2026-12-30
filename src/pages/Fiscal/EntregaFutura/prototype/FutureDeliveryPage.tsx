@@ -11,6 +11,8 @@
 // 07/12/2026: lista no padrão (`PageHeader` + `ListToolbar`): busca por nota, fornecedor ou produto, o botão
 // "Filtros" abre fornecedor, produto e safra (com a contagem dos aplicados) e a situação fica no seletor de visão da
 // mesma linha; sem nenhuma entrega futura e sem filtro, estado vazio guiado (C-08) com a próxima ação.
+// 29/12/2026 (front oficial): 10 notas por página (visão, filtro ou busca voltam à primeira), "Limpar filtros" e a
+// remessa estornada riscada, com a data do estorno.
 // A regra do saldo é a de `utils/futureDeliveryBalance.ts`, a mesma do simulador e da nota de entrada.
 // -----------------------------------------------------------------------------
 
@@ -73,6 +75,9 @@ const quantityText = (value: number) => value.toLocaleString('pt-BR', { maximumF
 /** Os três filtros lado a lado, que passam a menos por linha quando a peça é estreita (rodada final fiscal). */
 const FILTER_COLUMNS = { base: 'minmax(0, 1fr)', md: fitColumns(3, { minWidth: '12rem', gap: 4 }) };
 
+/** Notas por página (29/12/2026, front oficial). */
+const PER_PAGE = 10;
+
 const STATUS_COLOR: Record<FutureDeliveryStatus, string> = {
   open: 'blue.600',
   concluded: 'green.600',
@@ -99,6 +104,14 @@ export default function FutureDeliveryPage() {
   const [harvest, setHarvest] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  /** Mudou a visão, um filtro ou a busca: volta à primeira página. */
+  const refine =
+    <V,>(set: (value: V) => void) =>
+    (value: V) => {
+      set(value);
+      setPage(1);
+    };
 
   const listQuery = useQuery({
     queryKey: [futureDeliveryQueryKey.list, view, supplier, product, harvest],
@@ -115,6 +128,9 @@ export default function FutureDeliveryPage() {
         fold(text).includes(term)
       )
   );
+  const pages = Math.max(1, Math.ceil(deliveries.length / PER_PAGE));
+  const currentPage = Math.min(page, pages);
+  const pageDeliveries = deliveries.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE);
   const pending = data?.pending ?? [];
   const suppliers = data?.suppliers ?? [];
 
@@ -278,13 +294,20 @@ export default function FutureDeliveryPage() {
             delivery.shipments.flatMap((shipment) =>
               shipment.lines.map((line) => (
                 <Text key={`${shipment.document_uuid}-${line.item_key}`} css={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {fill(C.shipmentLine, {
-                    document: shipment.label,
-                    date: dateBr(shipment.issued_at),
-                    quantity: quantityText(line.quantity),
-                    unit: line.unit,
-                    product: line.product,
-                  })}
+                  <Box as="span" textDecoration={shipment.reversed_at ? 'line-through' : undefined}>
+                    {fill(C.shipmentLine, {
+                      document: shipment.label,
+                      date: dateBr(shipment.issued_at),
+                      quantity: quantityText(line.quantity),
+                      unit: line.unit,
+                      product: line.product,
+                    })}
+                  </Box>
+                  {shipment.reversed_at && (
+                    <Box as="span" color="fg.muted">
+                      {` (${fill(C.shipmentReversed, { date: dateBr(shipment.reversed_at) })})`}
+                    </Box>
+                  )}
                 </Text>
               ))
             )
@@ -310,7 +333,7 @@ export default function FutureDeliveryPage() {
 
       <ListToolbar
         search={search}
-        onSearch={setSearch}
+        onSearch={refine(setSearch)}
         searchPlaceholder={T.searchPlaceholder}
         onOpenFilter={() => setFiltersOpen((open) => !open)}
         filtersApplied={filtersApplied}
@@ -319,7 +342,7 @@ export default function FutureDeliveryPage() {
             ariaLabel={T.viewsLabel}
             options={FUTURE_DELIVERY_VIEWS.map((key) => ({ key, label: T.views[key], count: data?.counts[key] }))}
             value={view}
-            onChange={setView}
+            onChange={refine(setView)}
           />
         }
       />
@@ -333,7 +356,7 @@ export default function FutureDeliveryPage() {
               placeholder={T.filters.supplierAll}
               options={supplierOptions}
               value={pick(supplierOptions, supplier)}
-              onChange={(selected) => setSupplier((selected as Option | null)?.value ?? null)}
+              onChange={(selected) => refine(setSupplier)((selected as Option | null)?.value ?? null)}
             />
             <Select
               name="product"
@@ -341,7 +364,7 @@ export default function FutureDeliveryPage() {
               placeholder={T.filters.productAll}
               options={productOptions}
               value={pick(productOptions, product)}
-              onChange={(selected) => setProduct((selected as Option | null)?.value ?? null)}
+              onChange={(selected) => refine(setProduct)((selected as Option | null)?.value ?? null)}
             />
             <Select
               name="harvest"
@@ -349,9 +372,25 @@ export default function FutureDeliveryPage() {
               placeholder={T.filters.harvestAll}
               options={harvestOptions}
               value={pick(harvestOptions, harvest)}
-              onChange={(selected) => setHarvest((selected as Option | null)?.value ?? null)}
+              onChange={(selected) => refine(setHarvest)((selected as Option | null)?.value ?? null)}
             />
           </SimpleGrid>
+          {filtersApplied > 0 && (
+            <Flex justify="flex-end">
+              <Button
+                title={T.filters.clear}
+                variant="ghost"
+                size="sm"
+                type="button"
+                onClick={() => {
+                  setSupplier(null);
+                  setProduct(null);
+                  setHarvest(null);
+                  setPage(1);
+                }}
+              />
+            </Flex>
+          )}
 
           {listQuery.isError ? (
             <QueryErrorState error={listQuery.error} onRetry={() => listQuery.refetch()} isRetrying={listQuery.isFetching} />
@@ -364,7 +403,34 @@ export default function FutureDeliveryPage() {
               {pendingNotice}
               {view !== 'concluded' && view !== 'closed' && summary}
               {deliveries.length > 0 ? (
-                deliveries.map(deliveryCard)
+                <>
+                  {pageDeliveries.map(deliveryCard)}
+                  {pages > 1 && (
+                    <Flex mt={2} gap={3} justify="flex-end" align="center">
+                      <Text fontSize="sm" color="fg.muted" aria-live="polite">
+                        {fill(T.pagination.page, { page: currentPage, pages })}
+                      </Text>
+                      <Button
+                        title={T.pagination.previous}
+                        action="previous"
+                        variant="outline"
+                        size="sm"
+                        type="button"
+                        disabled={currentPage <= 1}
+                        onClick={() => setPage(currentPage - 1)}
+                      />
+                      <Button
+                        title={T.pagination.next}
+                        action="next"
+                        variant="outline"
+                        size="sm"
+                        type="button"
+                        disabled={currentPage >= pages}
+                        onClick={() => setPage(currentPage + 1)}
+                      />
+                    </Flex>
+                  )}
+                </>
               ) : nothingYet ? (
                 <GuidedEmptyState
                   icon="document"

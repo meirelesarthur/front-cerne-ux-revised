@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { languageGovernance as GOV } from '@/constants/languages/languagePtBr/languageGovernance';
 
+import {
+  draftOfOperation,
+  operationPayload,
+} from '@/pages/CadastrosBase/OperacoesFiscais/prototype/operationFiscalForm';
 import type {
   OperationFiscalDetail,
   OperationFiscalEditable,
@@ -80,15 +84,7 @@ const detail = () =>
   callOn(operations.operationFiscalDemoRoutes, 'get', `${BASE}/${OPERATION}/fiscal`)
     .body as OperationFiscalDetail;
 const editableOf = (d: OperationFiscalDetail): OperationFiscalEditable => ({
-  name: d.name,
-  description: d.description,
-  is_enabled: d.is_enabled,
-  finality: d.finality,
-  cfop: { ...d.cfop },
-  financial_category_uuid: d.financial_category?.uuid ?? null,
-  requires_purchase_order: d.requires_purchase_order,
-  uf_rules: d.uf_rules.flatMap((r) => (r.values ? [{ uf: r.uf, values: { ...r.values } }] : [])),
-  message_uuids: d.messages.map((m) => m.uuid),
+  ...operationPayload(draftOfOperation(d)),
 });
 const rename = (name: string) =>
   callOn(operations.operationFiscalDemoRoutes, 'put', `${BASE}/${OPERATION}/fiscal`, {

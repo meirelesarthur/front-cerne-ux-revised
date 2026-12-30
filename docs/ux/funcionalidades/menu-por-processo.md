@@ -1,11 +1,24 @@
 # Menu por processo
 
-Atualizado em 22/12/2026 · Status: proposta (aplicada na branch `feat/menu-por-processo`, aguardando análise do dev e decisões do dono)
+Atualizado em 29/12/2026 · Status: em uso (nomes e posições iguais aos do front oficial)
 
 Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome do grupo),
 [busca-global.md](busca-global.md) (busca e apelidos)
 
 ## Regras vigentes
+
+- **29/12/2026 — a regra do menu é o front oficial** (pedido do dono: "atualizar os nomes e posição das funcionalidades e
+  menu do ux revised levando como regra o que aplicamos no front oficial"). Nome, módulo, grupo e ordem das telas são os
+  do `menuLayout.ts` do oficial. Onde uma regra abaixo diz outra coisa, vale esta.
+- **29/12/2026 — cadastro usado por mais de um módulo fica em Cadastros:** entram ali os grupos **Fiscais** (Operações,
+  Tipos de Operação, Origem da mercadoria, Regras fiscais, Mensagens da nota) e **Financeiros** (antes em Financeiro ›
+  Cadastros).
+- **29/12/2026 — Estoque tem uma entrada só:** "Entrada de estoque" no lugar de Entrada por nota, Entrada de insumos e
+  Devolução ([entrada-de-estoque.md](entrada-de-estoque.md)).
+- **29/12/2026 — a linha-título "Parametrizações" recolhe e abre** (decisão do dono de 23/12 no oficial): começa fechada,
+  fica aberta quando a tela atual está dentro dela e o navegador lembra a escolha.
+- **29/12/2026 — saem do menu** (o endereço continua): Ordens de Serviço, Indexadores e Parâmetros gerais.
+- **Só existe aqui:** Identidade visual (`cfg-idv`), em Configurações; o oficial ainda não tem a tela.
 
 - **08/12/2026 — o menu é organizado por processo, não por tipo de tela** (pedido do dono). O cadastro que só serve a um
   processo fica junto do processo (ex.: cochos em Pecuária › Confinamento).
@@ -30,7 +43,7 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 - ~~Regras de compra é um grupo à parte, logo abaixo de Compras.~~ Substituída em 09/12/2026 pela regra abaixo.
 - **Parametrizações ficam dentro de Compras** (decisão do dono, 09/12/2026): o grupo Compras traz
   Solicitações, Cotações e Ordens de compra; depois uma linha-título "Parametrizações" e, abaixo dela, Fluxo, Faixas de
-  cotação, Aprovadores e Alçadas. A linha-título só separa (não abre nem fecha) e não conta como nível: o menu segue
+  cotação, Aprovadores e Alçadas. A linha-título ~~só separa (não abre nem fecha)~~ (substituída em 29/12/2026: recolhe e abre) e não conta como nível: o menu segue
   com no máximo 3 níveis. No arranjo, é o campo `sections` do grupo; a central do grupo mostra a mesma divisão e a
   busca mostra a trilha "Comercial › Compras › Parametrizações".
 - **A Central de trabalho e compras sai do menu** (decisão do dono, 14/12/2026): Comercial › Compras deixa de ter a
@@ -62,14 +75,20 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 
 | Módulo | Grupos |
 | --- | --- |
-| Cadastros | Estrutura, Produtos, Pessoas, Gerais |
+| Cadastros | Estrutura, Produtos, Pessoas, Gerais, Fiscais, Financeiros |
 | Comercial | Compras (com a linha-título Parametrizações), Vendas, Estoque, Fábrica de ração |
-| Agricultura | Campo, Expedição, Carregamento, Rastreabilidade, Cadastros |
+| Agricultura | Campo, Expedição, Carregamento, Rastreabilidade |
 | Pecuária | Rebanho, Movimentações, Transferências, Manejo, Reprodução, Confinamento, Cadastros |
-| Financeiro | Movimento, Conciliação, Planejamento, Cadastros |
-| Fiscal | Documentos, Obrigações, Configuração, Tabelas da reforma (só com o protótipo fiscal; 22/12/2026) |
+| Financeiro | Movimento, Conciliação, Planejamento |
+| Fiscal | Documentos, Obrigações, Configuração, Tabelas da reforma (só com o protótipo fiscal) |
 | Administrativo | Pessoal, Frota, Patrimônio, Documentos |
 | Configurações | Empresa e acesso, Integrações, Exportação Domínio, Auditoria, Plataforma |
+
+- **29/12/2026 — telas novas no menu:** Parâmetros comerciais (`ope-ven-par`), Entrada de estoque (`adm-est-entrada`),
+  Parâmetros de cálculo IBS/CBS (`cad-fis-ibscbs`) e Implantação fiscal (`cfg-imp`).
+- **29/12/2026 — linha-título recolhível:** `NavTitledSection` em `src/components/Layout/SecondaryNav.tsx`; a escolha
+  fica no navegador (chave `gb-cerne:menu-sections`). Teste em `SecondaryNav.test.tsx`.
+- **29/12/2026 — nomes trocados:** os do oficial, nos 3 idiomas; o nome antigo continua achando a tela na busca.
 
 ## Como validar
 
@@ -83,6 +102,9 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 
 ## A fazer
 
+- [ ] Front: telas do menu oficial que ainda não existem aqui: Primeiros passos, Central de configurações, Assinatura,
+      Integrações GIA e Stripe, Solicitações de contratação, Catálogo comercial, Assinaturas e Trocas de plano. Só entram
+      no menu quando a tela existir.
 - [x] Front: nomes de tela curtos, sem barra e sem abreviação (08/12/2026).
 - [x] Front: busca global sem depender de acento, plural e ordem das palavras, com apelidos (08/12/2026,
       [busca-global.md](busca-global.md)).
@@ -95,8 +117,8 @@ Relacionados: [central-de-agrupador.md](central-de-agrupador.md) (clique no nome
 
 Pendências de decisão:
 
-- Indexadores e Parâmetros Animais: nenhum outro cadastro usa. Seguem no menu (Financeiro › Cadastros e
-  Pecuária › Cadastros) até o dono decidir se saem.
+- ~~Indexadores e Parâmetros Animais: nenhum outro cadastro usa.~~ Decidida em 23/12/2026 (front oficial): Indexadores
+  sai do menu e Parâmetros Animais fica em Pecuária › Cadastros.
 - ~~Central de trabalho e compras: segue como a tela "Central" de Comercial › Compras até o dono decidir o destino.~~
   Decidida em 14/12/2026: sai do menu.
 - Frota como grupo de Administrativo (3 níveis) ou como módulo próprio (2 níveis, 13 no trilho).
@@ -118,3 +140,5 @@ Pendências de decisão:
 | 14/12/2026 | (este commit) | A tela "Central" (`ope-central`) sai de Comercial › Compras; vai para `MENU_DROPPED_IDS`. |
 | 22/12/2026 | (commit do pacote P1 dos ajustes fiscais) | Com o protótipo fiscal: grupo novo Fiscal › Tabelas da reforma (`fis-reforma`, as oito tabelas OBFI5050 a OBFI5130; `cad-ref` em `MENU_DROPPED_IDS`) e Origem da mercadoria (`cad-fis-ori`) no fim de Fiscal › Configuração. Detalhe em [tabelas-da-reforma.md](tabelas-da-reforma.md) e [origem-da-mercadoria.md](origem-da-mercadoria.md). |
 | 22/12/2026 | (refino R3, a commitar) | Nome de item que não cabe na linha de 36px mostra o nome completo em tooltip à direita (`NavLabel` em `SecondaryNav.tsx`); validar em 1280x800 passando o mouse em Fiscal › Tabelas da reforma › "Classificação do destinatário". |
+| 29/12/2026 | (a commitar) | Menu igual ao front oficial: grupos Fiscais e Financeiros em Cadastros, Entrada de estoque única, linha-título recolhível, quatro telas novas e nomes do oficial. |
+| 30/12/2026 | (a commitar) | Igual ao front oficial: "Exceções fiscais" (`cad-fis-exc`) vira "Regras fiscais" (`cad-fis-reg`) e "Tipos de Operação" ganha a maiúscula, nos mesmos lugares; "Documentos recebidos" aparece para quem vê DF-e, DF-e fiscal ou NFS-e; "Ordem de compra" também para quem solicita compra. |

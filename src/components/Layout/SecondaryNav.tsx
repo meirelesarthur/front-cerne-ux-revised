@@ -7,7 +7,7 @@
 // (activeItemId); aqui navegamos de verdade via React Router — o "ativo" é
 // derivado comparando `item.path` com `location.pathname`.
 
-import { Fragment, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Box, Flex, Text } from "@chakra-ui/react";
 
 import { Icon as GbIcon } from "@/components/ui/Icon";
@@ -253,6 +253,124 @@ function NavItemButton({
   );
 }
 
+/** Chave do `localStorage` com o aberto/fechado de cada seção do menu (`{ [idDaSeção]: boolean }`). */
+export const MENU_SECTIONS_STORAGE_KEY = "gb-cerne:menu-sections";
+
+// Lembrar a seção é conveniência: sem `localStorage` (modo privado, valor corrompido) ela só volta fechada.
+function readOpenSections(): Record<string, boolean> {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(MENU_SECTIONS_STORAGE_KEY) ?? "{}");
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeOpenSection(id: string, open: boolean) {
+  try {
+    window.localStorage.setItem(MENU_SECTIONS_STORAGE_KEY, JSON.stringify({ ...readOpenSections(), [id]: open }));
+  } catch {
+    // sem armazenamento: o estado vale só enquanto o menu estiver montado
+  }
+}
+
+// Parte o grupo em blocos seguidos da mesma seção (`section` ausente = telas sem linha-título).
+function splitSections(items: NavSubItem[]) {
+  const blocks: { section: NavSubItem["section"]; items: NavSubItem[] }[] = [];
+  items.forEach((item) => {
+    const last = blocks[blocks.length - 1];
+    if (last && last.section?.id === item.section?.id) last.items.push(item);
+    else blocks.push({ section: item.section, items: [item] });
+  });
+  return blocks;
+}
+
+/**
+ * Seção com linha-título (`sections` do arranjo), como no front oficial (decisão do dono, 23/12/2026): tem o visual de
+ * um item do grupo, recolhe e expande as telas e começa fechada. Com a tela atual dentro dela fica aberta (o item ativo
+ * nunca se esconde), e a preferência guardada não muda por isso.
+ */
+function NavTitledSection({
+  section,
+  items,
+  activePath,
+  onNavigate,
+}: {
+  section: NonNullable<NavSubItem["section"]>;
+  items: NavSubItem[];
+  activePath: string;
+  onNavigate: (path: string) => void;
+}) {
+  const { languageGB } = useLanguage();
+  const [chosenOpen, setChosenOpen] = useState(() => readOpenSections()[section.id] === true);
+  const holdsActive = items.some((item) => isItemActive(item, activePath));
+  const open = holdsActive || chosenOpen;
+
+  const toggle = () => {
+    if (holdsActive) return;
+    setChosenOpen(!open);
+    writeOpenSection(section.id, !open);
+  };
+
+  return (
+    <>
+      <Flex
+        as="button"
+        data-tour={`nav-${section.id}`}
+        onClick={toggle}
+        aria-expanded={open}
+        aria-disabled={holdsActive || undefined}
+        w="100%"
+        align="center"
+        justify="space-between"
+        h="36px"
+        pl={1}
+        pr={2.5}
+        borderRadius="md"
+        fontSize="base"
+        color="sidebarTextColor"
+        cursor={holdsActive ? "default" : "pointer"}
+        _hover={{
+          bg: holdsActive ? "transparent" : "sidebarItemHoverBG",
+          color: holdsActive ? "sidebarTextColor" : "sidebarTextHover",
+        }}
+        transition="background-color 0.12s ease, color 0.12s ease"
+      >
+        <Flex align="center" gap={2} minW={0}>
+          <Box as="span" display="flex" flexShrink={0} color="sidebarSubtitleColor">
+            <GbIcon name="settings-sliders" size={14} />
+          </Box>
+          <NavLabel>{languageGB.sidebar.navigation[section.id] ?? section.label}</NavLabel>
+        </Flex>
+        <Box
+          as="span"
+          display="flex"
+          flexShrink={0}
+          ml={1}
+          color="sidebarSubtitleColor"
+          transform={open ? "rotate(90deg)" : "rotate(0deg)"}
+          transition="transform 0.15s ease"
+        >
+          <GbIcon name="chevron-right" size={10} />
+        </Box>
+      </Flex>
+      {open && (
+        <Box pl={4}>
+          {items.map((item) => (
+            <NavItemButton
+              key={item.id}
+              item={item}
+              active={isItemActive(item, activePath)}
+              activePath={activePath}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </Box>
+      )}
+    </>
+  );
+}
+
 function NavGroupSection({
   group,
   open,
@@ -348,34 +466,21 @@ function NavGroupSection({
         // 2º nível colado à lateral (sem padding-left); itens de 36px sem folga entre si — passo de 36px,
         // igual ao menu do DS (pedido do dono).
         <Flex direction="column" gap={0} pb={2}>
-          {group.items.map((item, index) => {
-            // Linha-título dentro do grupo (ex.: "Parametrizações" em Compras): só separa, não abre nem fecha.
-            const startsSection = !!item.section && item.section.id !== group.items[index - 1]?.section?.id;
-            return (
-              <Fragment key={item.id}>
-                {startsSection && (
-                  <Text
-                    as="h4"
-                    mt="12px"
-                    pb="4px"
-                    pl={1}
-                    fontSize="11px"
-                    fontWeight="medium"
-                    color="sidebarSubtitleColor"
-                    lineClamp="1"
-                  >
-                    {languageGB.sidebar.navigation[item.section!.id] ?? item.section!.label}
-                  </Text>
-                )}
+          {splitSections(group.items).map(({ section, items }) =>
+            section ? (
+              <NavTitledSection key={section.id} section={section} items={items} activePath={activePath} onNavigate={onNavigate} />
+            ) : (
+              items.map((item) => (
                 <NavItemButton
+                  key={item.id}
                   item={item}
                   active={isItemActive(item, activePath)}
                   activePath={activePath}
                   onNavigate={onNavigate}
                 />
-              </Fragment>
-            );
-          })}
+              ))
+            ),
+          )}
         </Flex>
       )}
     </Box>

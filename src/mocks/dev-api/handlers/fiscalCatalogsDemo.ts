@@ -101,8 +101,15 @@ const CFOP: FiscalCodeEntry[] = [
     'Lançamento efetuado em decorrência de emissão de documento fiscal relativo a operação ou prestação também registrada em equipamento Emissor de Cupom Fiscal',
     '2025-12-31'
   ),
+  // 29/12/2026 (ficha da Operação igual à do front oficial): não contribuinte e os CFOPs especiais.
+  cfop('6107', 'Venda de produção do estabelecimento, destinada a não contribuinte'),
+  cfop('6108', 'Venda de mercadoria adquirida ou recebida de terceiros, destinada a não contribuinte'),
+  ...inAndOut('1403', 'Compra para comercialização em operação com mercadoria sujeita ao regime de substituição tributária'),
+  ...inAndOut('5401', 'Venda de produção do estabelecimento em operação com produto sujeito ao regime de substituição tributária'),
+  ...inAndOut('5403', 'Venda de mercadoria adquirida de terceiros em operação sujeita ao regime de substituição tributária'),
+  ...inAndOut('5656', 'Venda de combustível ou lubrificante adquirido ou recebido de terceiros, destinada a consumidor ou usuário final'),
   cfop('7101', 'Venda de produção do estabelecimento'),
-  cfop('7102', 'Venda de mercadoria adquirida ou recebida de terceiros'),
+  cfop('7102','Venda de mercadoria adquirida ou recebida de terceiros'),
 ];
 
 const plain = (kind: FiscalCodeKind, rows: [string, string][], extra: Partial<FiscalCodeEntry> = {}): FiscalCodeEntry[] =>
@@ -283,6 +290,8 @@ const FINALIDADE_NFE = plain('finalidade_nfe', [
   ['2', 'NF-e complementar'],
   ['3', 'NF-e de ajuste'],
   ['4', 'Devolução de mercadoria'],
+  ['5', 'Nota de crédito'],
+  ['6', 'Nota de débito'],
 ]);
 
 const UF = plain('uf', [

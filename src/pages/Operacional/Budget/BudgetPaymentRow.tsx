@@ -7,8 +7,9 @@
 // Campos-base (`FLD-20..26`, mirror ESTRUTURAL `RequestQuotationPublicPaymentRow`):
 //   payment_method · installments · interval (dias, sincronizado
 //   bidirecionalmente com `due_date` a partir de `budgetDate`, IG-08/09) ·
-//   due_date · total (EDITÁVEL — servidor valida a soma, GAP-BG-04, mas o
-//   campo não é readonly, fiel ao legado).
+//   due_date · total (UT-000834: SOMENTE LEITURA — cada forma é uma
+//   ALTERNATIVA que cobre o total do orçamento, fiel ao legado `tt_value[]`
+//   readonly = `#inp-total`; sincronizado com o total do orçamento).
 //
 // Bloco financeiro condicional (`installments > 1`, `FLD-27..34`, sem
 // precedente 1:1 — composição NOVA sobre primitivos JÁ usados no resto da
@@ -43,6 +44,7 @@ import {
 import { FiTrash2 } from 'react-icons/fi';
 
 import { DateInput } from '@/components/DateInput';
+import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { MoneyInput } from '@/components/Form/MoneyInput';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
@@ -54,6 +56,7 @@ import {
   calcInstallments,
   type BudgetInstallmentRow,
 } from '@/utils/budgetInstallments';
+import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 
 import { budgetPaymentMethodOptions } from '@/constants/Budgets/options';
 import { columnsForm } from '@/constants/coluns-form';
@@ -70,6 +73,11 @@ export interface BudgetPaymentRowProps {
   /** `date` do orçamento (form PAI) — base do sincronismo `interval`<->
    *  `due_date` (IG-08/09). */
   budgetDate: string | null;
+  /** Valor que cada forma cobre (somente leitura, UT-000834). UT-001215: é o TOTAL A PAGAR do orçamento
+   *  (`budgetPayableBase`); com a chave do ano Não, igual ao total calculado (itens + frete). */
+  budgetTotal: number;
+  /** UT-001215: rótulo do valor quando ele inclui os tributos ("Total a pagar"); ausente = rótulo de sempre. */
+  totalLabel?: string;
   errors: FieldErrors<BudgetForm>;
   languageGB: LanguageDate;
   disabled: boolean;
@@ -108,6 +116,8 @@ export function BudgetPaymentRow({
   index,
   remove,
   budgetDate,
+  budgetTotal,
+  totalLabel,
   errors,
   languageGB,
   disabled,
@@ -165,6 +175,19 @@ export function BudgetPaymentRow({
 
   const details = installmentDetailsField.value as BudgetPaymentInstallmentDetailForm | null;
   const totalValue = Number(totalField.value) || 0;
+
+  // UT-000834 — cada forma cobre o total do orçamento: sincroniza
+  // `payments.*.total` com o total calculado (também corrige orçamentos
+  // antigos gravados com valores "particionados"; só escreve se divergir, então
+  // `dirtyFields` só é sujo quando houve correção real). Mudar `totalValue`
+  // reaciona a regeneração das parcelas logo abaixo.
+  // UT-001215 (VI-5): `budgetTotal` agora é o TOTAL A PAGAR (`budgetPayableBase` no editor), não o total sem
+  // tributos — em 2027 com a chave Sim, sincronizar com o total sem tributos provocava sempre o 422 da API.
+  useEffect(() => {
+    if (Math.abs(totalValue - budgetTotal) > 0.005) {
+      totalField.onChange(budgetTotal);
+    }
+  }, [budgetTotal, totalValue]);
 
   // FLD-27..34 — seeda o bloco financeiro na 1ª vez que fica visível
   // (`installments` passa de <=1 para >1) — nunca reseta um bloco já
@@ -315,12 +338,12 @@ export function BudgetPaymentRow({
 
   const paymentMethodOptions = budgetPaymentMethodOptions.options(languageGB);
   const yesNoOptions = [
-    { label: languageGB.defaltStrings.yes, value: true },
-    { label: languageGB.defaltStrings.no, value: false },
+    { label: languageGB.defaltStrings.yes, value: 'true' },
+    { label: languageGB.defaltStrings.no, value: 'false' },
   ];
   const fiscalDocumentOptions = [
-    { label: languageGB.defaltStrings.yes, value: true },
-    { label: languageGB.defaltStrings.no, value: false },
+    { label: languageGB.defaltStrings.yes, value: 'true' },
+    { label: languageGB.defaltStrings.no, value: 'false' },
   ];
 
   return (
@@ -393,14 +416,11 @@ export function BudgetPaymentRow({
         </Box>
 
         <Box w={{ base: 'full', sm: '160px' }}>
-          <MoneyInput
+          <InputReadOnly
             name={totalField.name}
-            label={paymentText.total}
-            value={totalValue}
-            onValueChange={(value) => totalField.onChange(value)}
+            label={totalLabel ?? paymentText.total}
+            value={formatCurrencyBRL(budgetTotal)}
             error={totalFieldState.error?.message}
-            isRequired
-            disabled={disabled}
           />
         </Box>
 
@@ -443,8 +463,10 @@ export function BudgetPaymentRow({
               name={`payments.${index}.installment_details.has_input`}
               label={financialText.hasInput}
               options={yesNoOptions}
-              value={yesNoOptions.find((option) => option.value === details.has_input) ?? null}
-              onChange={(option) => handleHasInputChange(!!option?.value)}
+              value={
+                yesNoOptions.find((option) => option.value === String(details.has_input)) ?? null
+              }
+              onChange={(option) => handleHasInputChange(option?.value === 'true')}
               isDisabled={disabled}
             />
 
@@ -521,10 +543,13 @@ export function BudgetPaymentRow({
               label={financialText.fiscalDocument}
               options={fiscalDocumentOptions}
               value={
-                fiscalDocumentOptions.find((option) => option.value === details.fiscal_document) ??
-                null
+                fiscalDocumentOptions.find(
+                  (option) => option.value === String(details.fiscal_document)
+                ) ?? null
               }
-              onChange={(option) => patchInstallmentDetails({ fiscal_document: !!option?.value })}
+              onChange={(option) =>
+                patchInstallmentDetails({ fiscal_document: option?.value === 'true' })
+              }
               isDisabled={disabled}
             />
           </SimpleGrid>

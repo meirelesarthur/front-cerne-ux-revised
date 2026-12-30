@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { languagePayables as PT } from '@/constants/languages/languagePtBr/languagePayables';
 
 import type { PurchaseOrderEntity } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderEntity';
+import { orderReceivedExtras } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderLines';
 import type { PayableDetail, PayableRow } from '@/pages/Financeiro/ContasAPagar/prototype/payablesService';
 import { initialEntryDraft } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
 import type { EntryDocumentDetail, EntryOptions } from '@/pages/Fiscal/prototype/receivedDocumentsService';
@@ -46,7 +47,11 @@ const author = { name: 'Helena Prado' };
 
 /** O envio do diálogo "Gerar financeiro", com as parcelas e o rateio herdados da ordem. */
 function inheritedPayload(o: PurchaseOrderEntity) {
-  const base = orderPayableBase({ items: o.items, installments: o.payment?.installments ?? [] }, defaultPayableDue(todayYmd()));
+  const extras = orderReceivedExtras(
+    o.items.map((item) => ({ ...item, tax_value: o.taxes?.lines.find((line) => line.item_uuid === item.uuid)?.total ?? null })),
+    o.payment?.expenses
+  );
+  const base = orderPayableBase({ items: o.items, installments: o.payment?.installments ?? [], extras }, defaultPayableDue(todayYmd()));
   return {
     base,
     body: {

@@ -24,13 +24,24 @@ export function setupIssuerTexts(
   text: ModuleFiscalSetup,
   issuers: ModuleFiscalIssuers
 ): SetupIssuerTexts {
+  const { errors } = text.issuer;
   return {
-    name: text.issuer.errors.name,
-    issues_invoice: text.issuer.errors.issuesInvoice,
-    regime: text.issuer.errors.regime,
-    uf: text.issuer.errors.uf,
-    farm: text.issuer.errors.farm,
+    name: errors.name,
+    issues_invoice: errors.issuesInvoice,
+    regime: errors.regime,
+    uf: errors.uf,
+    farm: errors.farm,
     document: issuerDocumentTexts(issuers),
+    extra: {
+      city: errors.city,
+      street: errors.street,
+      street_number: errors.streetNumber,
+      district: errors.district,
+      zip_code: errors.zipCode,
+      email: errors.email,
+      perc_pis_padrao: errors.pis,
+      perc_cofins_padrao: errors.cofins,
+    },
   };
 }
 

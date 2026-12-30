@@ -34,13 +34,19 @@
 //
 // `category_percent_values[]` do legado nunca é lido pelo servidor — a
 // coluna `(%)` é UI PURO, jamais vai ao payload (`allocations[].value`
-// apenas). `(%)` recalculado SÓ no BLUR (evita flicker).
+// apenas). Desde 29/12/2026 (front oficial), `(%)` e Valor acompanham um ao
+// outro ENQUANTO a pessoa digita: digitar no Valor deriva o `(%)`; digitar no
+// `(%)` recalcula o Valor na hora e, quando a soma fecha 100%, ajusta os
+// centavos (`saleAdvanceAllocationMath.ts`).
 //
-// Reidratação de rótulos na edição — o Resource só devolve `uuid` cru nas 3
+// Conta Contábil em LEITURA: vem da categoria e não vai no payload (a API
+// resolve pela categoria e recusa conta diferente).
+//
+// Reidratação de rótulos na edição — o Resource só devolve `uuid` cru nas
 // colunas de lookup; ao montar com linhas pré-populadas, o rótulo nasce como
 // o PRÓPRIO uuid (nunca inventado) e é resolvido por 1 lookup cada
-// (`getFinancialCategory`/`getCostCenter`/`getPlanAccount`). Roda 1x ao
-// montar (dependências vazias).
+// (`getFinancialCategory`/`getCostCenter`). Roda 1x ao montar (dependências
+// vazias).
 //
 // Alinhamento das linhas com `align="flex-start"` (nunca `flex-end` —
 // `flex-end` faz a mensagem de erro torcer a linha, mirror
@@ -50,12 +56,14 @@
 import { ElementType, useEffect, useState } from 'react';
 
 import { Alert, Badge, Box, Flex, Icon, Text } from '@chakra-ui/react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Control,
   FieldArrayWithId,
   FieldErrors,
   UseFieldArrayAppend,
   UseFieldArrayRemove,
+  UseFormGetValues,
   UseFormSetValue,
   useController,
   useWatch,
@@ -64,11 +72,14 @@ import { FiPlus, FiTrash2 } from 'react-icons/fi';
 
 import { Button } from '@/components/Button';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
+import { InputReadOnly } from '@/components/Form/InputReadOnly';
 import { MoneyInput } from '@/components/Form/MoneyInput';
 import { PercentInput } from '@/components/Form/PercentInput';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { IconButtonTable } from '@/components/IconButtonTable';
 import { toaster } from '@/components/ui/toaster';
+
+import { queryKey } from '@/constants/query-key';
 
 import {
   getCostCenter,
@@ -79,18 +90,15 @@ import {
   getFinancialCategory,
   listFinancialCategoryOptions,
 } from '@/services/v2/FinancialCategories/financial-category-service';
-import {
-  getPlanAccount,
-  getPlanAccountByCategory,
-  listPlanAccountOptions,
-} from '@/services/v2/PlanAccounts/plan-account-service';
+import { getPlanAccountByCategory } from '@/services/v2/PlanAccounts/plan-account-service';
 
 import type { LanguageDate } from '@/@types/language';
 import type { Option } from '@/@types/option';
 import type { CostCenterRef } from '@/@types/v2/CostCenters';
 import type { FinancialCategoryOption } from '@/@types/v2/FinancialCategories';
-import type { PlanAccountRef } from '@/@types/v2/PlanAccounts';
 import type { SaleAdvanceIncomeAllocationRowForm, SaleAdvanceIncomeForm } from '@/@types/v2/Sales';
+
+import { applyPercentChange, CENT_TOLERANCE, percentOf } from './saleAdvanceAllocationMath';
 
 export interface SaleAdvanceIncomeAllocationFieldValues {
   allocations: SaleAdvanceIncomeAllocationRowForm[];
@@ -103,6 +111,8 @@ export interface SaleAdvanceIncomeAllocationProps {
   remove: UseFieldArrayRemove;
   /** Necessário para a auto-seleção do 1º Centro de Custo da cascata. */
   setValue: UseFormSetValue<SaleAdvanceIncomeForm>;
+  /** Leitura na hora das linhas (o `useWatch` pode estar um passo atrás). */
+  getValues?: UseFormGetValues<SaleAdvanceIncomeForm>;
   /** `amount` do título (`SaleAdvanceIncome.tsx`) — só para o cálculo
    *  cosmético de percentual/fechamento (IG013/IG016). */
   amount: number;
@@ -133,10 +143,6 @@ function mapCostCenterToOption(item: CostCenterRef): Option<string> {
   return { label: `${item.code} — ${item.description}`, value: item.uuid };
 }
 
-function mapPlanAccountToOption(item: PlanAccountRef): Option<string> {
-  return { label: `${item.code} — ${item.description}`, value: item.uuid };
-}
-
 interface SaleAdvanceIncomeAllocationRowProps {
   control: Control<SaleAdvanceIncomeAllocationFieldValues>;
   index: number;
@@ -149,6 +155,8 @@ interface SaleAdvanceIncomeAllocationRowProps {
   farmUuid?: string | null;
   onCategoryChange: (rowId: string, index: number, categoryUuid: string | null) => void;
   onCenterTouched: (rowId: string) => void;
+  /** `(%)` digitado na linha (0 a 100, 2 casas). */
+  onPercentChange: (index: number, percent: number) => void;
   onRequestRemove: (index: number) => void;
 }
 
@@ -166,6 +174,7 @@ function SaleAdvanceIncomeAllocationRow({
   farmUuid,
   onCategoryChange,
   onCenterTouched,
+  onPercentChange,
   onRequestRemove,
 }: SaleAdvanceIncomeAllocationRowProps) {
   const { field: categoryField, fieldState: categoryFieldState } = useController({
@@ -176,31 +185,31 @@ function SaleAdvanceIncomeAllocationRow({
     control,
     name: `allocations.${index}.center_uuid`,
   });
-  // Conta Contábil, OPCIONAL (sem `fieldState.error` relevante — nunca
-  // `.required()` no schema).
-  const { field: planAccountField } = useController({
-    control,
-    name: `allocations.${index}.plan_account_uuid`,
+  // Conta Contábil da categoria, só leitura.
+  const categoryUuid = categoryField.value?.value ?? null;
+  const accountQuery = useQuery({
+    queryKey: [queryKey.planAccounts.detail, 'by-category', categoryUuid],
+    queryFn: async () => (await getPlanAccountByCategory(categoryUuid as string))?.data ?? null,
+    enabled: !!categoryUuid,
+    staleTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
   });
+  const account = accountQuery.data;
   const { field: valueField, fieldState: valueFieldState } = useController({
     control,
     name: `allocations.${index}.value`,
   });
 
-  // Percentual — UI PURO, bidirecional com `value`, recalculado SÓ no BLUR
-  // (buffer local enquanto o usuário digita, evita flicker).
-  // `category_percent_values[]` do legado nunca é lido pelo servidor — nunca
-  // entra no payload.
+  // Percentual — UI PURO. `percentDraft` só existe enquanto a pessoa digita NO
+  // percentual (campo de origem, evita laço); fora disso, é derivado do Valor.
   const [percentDraft, setPercentDraft] = useState<number | null>(null);
   const rowValue = Number(valueField.value) || 0;
-  const derivedPercent = amount > 0 ? (rowValue / amount) * 100 : 0;
-  const displayedPercent = percentDraft ?? derivedPercent;
+  const displayedPercent = percentDraft ?? percentOf(rowValue, amount);
 
-  function commitPercentDraft() {
-    if (percentDraft === null) return;
-    const nextValue = amount > 0 ? Number(((percentDraft / 100) * amount).toFixed(2)) : 0;
-    valueField.onChange(nextValue);
-    setPercentDraft(null);
+  function handlePercentTyping(nextPercent: number) {
+    setPercentDraft(nextPercent);
+    onPercentChange(index, nextPercent);
   }
 
   return (
@@ -266,25 +275,12 @@ function SaleAdvanceIncomeAllocationRow({
       </Box>
 
       <Box flex="1" minW="220px">
-        {/* Conta Contábil — select pesquisável sobre `/plan-accounts/
-            options` (sem gate de permissão), com autofill por cascata ao
-            trocar a Categoria; OPCIONAL, o usuário pode sobrescrever a
-            qualquer momento. */}
-        <SelectAsyncPaginate
-          name={planAccountField.name}
-          label={allocationText.planAccount}
-          placeholder={allocationText.planAccountPlaceholder}
-          service={listPlanAccountOptions}
-          mapOptions={(item: PlanAccountRef) => mapPlanAccountToOption(item)}
-          findParams={(search: string | { search: string }) => ({
-            search: typeof search === 'string' ? search : search.search,
-          })}
-          value={planAccountField.value ?? null}
-          onChange={(option: any) => planAccountField.onChange(option ?? null)}
-          isDisabled={disabled}
-          menuPortalTarget={document.body}
-          menuPosition="fixed"
-        />
+        <Box data-testid={`advance-allocation-account-${index}`}>
+          <InputReadOnly
+            label={allocationText.planAccount}
+            value={account ? `${account.code} — ${account.description}` : '—'}
+          />
+        </Box>
       </Box>
 
       <Box w={{ base: 'full', sm: '160px' }}>
@@ -292,7 +288,11 @@ function SaleAdvanceIncomeAllocationRow({
           name={valueField.name}
           label={allocationText.value}
           value={valueField.value ?? null}
-          onValueChange={(nextValue) => valueField.onChange(nextValue)}
+          onValueChange={(nextValue) => {
+            // Digitou no Valor: o percentual volta a ser derivado.
+            setPercentDraft(null);
+            valueField.onChange(nextValue);
+          }}
           error={valueFieldState.error?.message}
           isRequired
           disabled={disabled}
@@ -306,8 +306,8 @@ function SaleAdvanceIncomeAllocationRow({
           value={displayedPercent}
           maxValue={100}
           disabled={disabled || amount <= 0}
-          onValueChange={setPercentDraft}
-          onBlur={commitPercentDraft}
+          onValueChange={handlePercentTyping}
+          onBlur={() => setPercentDraft(null)}
         />
       </Box>
 
@@ -337,6 +337,7 @@ export function SaleAdvanceIncomeAllocation({
   append,
   remove,
   setValue,
+  getValues,
   amount,
   errors,
   languageGB,
@@ -352,6 +353,7 @@ export function SaleAdvanceIncomeAllocation({
   const totalAllocated = watchedRows.reduce((sum, row) => sum + (Number(row?.value) || 0), 0);
   const difference = totalAllocated - amount;
   const isBalanced = Math.abs(difference) < 0.01;
+  const exceeds = difference > CENT_TOLERANCE && !isBalanced;
 
   // TASK-FE-VENDAS-ADV-01 — a cascata Categoria→Centro de Custo NÃO alimenta
   // mais a lista de opções (agora `SelectAsyncPaginate`/`listCostCenterOptions`,
@@ -364,19 +366,12 @@ export function SaleAdvanceIncomeAllocation({
     setTouchedCenterByRow((prev) => ({ ...prev, [rowId]: true }));
   }
 
-  // Cascata — SÓ pré-seleção (`center_uuid`) + autofill de Conta Contábil
-  // (`plan_account_uuid`) vinculados à Categoria. NUNCA mais popula/filtra a
-  // lista de opções do Select de Centro de Custo (bug corrigido — a lista é
+  // Cascata — SÓ pré-seleção (`center_uuid`) vinculada à Categoria. NUNCA
+  // popula/filtra a lista de opções do Select de Centro de Custo (a lista é
   // sempre o universo farm-scoped completo, ver `listCostCenterOptions` na
-  // Row). `plan_account_uuid` é sempre reescrito ao trocar de categoria
-  // (autofill do NOVO vínculo, ou `null` se não houver — sem "touched", o
-  // usuário pode sobrescrever manualmente depois, mas uma TROCA de categoria
-  // sempre reflete o vínculo mais recente).
+  // Row). A Conta Contábil é leitura da categoria, na própria linha.
   async function runCascade(rowId: string, index: number, categoryUuid: string) {
-    const [costCentersResponse, planAccountResponse] = await Promise.all([
-      listCostCentersByCategory(categoryUuid),
-      getPlanAccountByCategory(categoryUuid),
-    ]);
+    const costCentersResponse = await listCostCentersByCategory(categoryUuid);
 
     const centers = costCentersResponse.data ?? [];
 
@@ -387,23 +382,29 @@ export function SaleAdvanceIncomeAllocation({
         shouldDirty: true,
       });
     }
+  }
 
-    const planAccount = planAccountResponse.data;
-    setValue(
-      `allocations.${index}.plan_account_uuid`,
-      planAccount ? mapPlanAccountToOption(planAccount) : null,
-      { shouldDirty: true }
+  // `(%)` digitado: o Valor da linha muda na hora. Quando a soma fecha 100%,
+  // todas as linhas recebem a distribuição com o ajuste de centavos.
+  function handlePercentChange(index: number, percent: number) {
+    const rows = (getValues?.('allocations') ?? watchedRows) as Array<{ value?: number | null }>;
+    const { values, distributed } = applyPercentChange(
+      rows.map((row) => row?.value),
+      index,
+      percent,
+      amount
     );
+    const options = { shouldDirty: true, shouldValidate: true } as const;
+    if (distributed) {
+      values.forEach((value, i) => setValue(`allocations.${i}.value`, value, options));
+    } else {
+      setValue(`allocations.${index}.value`, values[index], options);
+    }
   }
 
   function handleCategoryChange(rowId: string, index: number, categoryUuid: string | null) {
-    if (!categoryUuid) {
-      // Universo do Select de Centro de Custo é farm-scoped, independente da
-      // Categoria — limpar a categoria só reseta o autofill de Conta
-      // Contábil (papel que já tinha), NUNCA esvazia a lista de centros.
-      setValue(`allocations.${index}.plan_account_uuid`, null);
-      return;
-    }
+    // Limpar a categoria nunca esvazia a lista de centros.
+    if (!categoryUuid) return;
     void runCascade(rowId, index, categoryUuid);
   }
 
@@ -431,18 +432,6 @@ export function SaleAdvanceIncomeAllocation({
           setValue(`allocations.${index}.center_uuid`, {
             label: `${detail.code} — ${detail.description}`,
             value: center.value,
-          });
-        });
-      }
-
-      const planAccount = (field as unknown as SaleAdvanceIncomeAllocationRowForm)
-        .plan_account_uuid;
-      if (planAccount && planAccount.label === planAccount.value) {
-        getPlanAccount(planAccount.value).then((response) => {
-          const detail = response.data;
-          setValue(`allocations.${index}.plan_account_uuid`, {
-            label: `${detail.code} — ${detail.description}`,
-            value: planAccount.value,
           });
         });
       }
@@ -514,7 +503,9 @@ export function SaleAdvanceIncomeAllocation({
         <Alert.Root status="warning" borderRadius="md" mt={3} mb={2}>
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>{allocationText.sumHint}</Alert.Title>
+            <Alert.Title>
+              {exceeds ? allocationText.sumExceeds : allocationText.sumHint}
+            </Alert.Title>
           </Alert.Content>
         </Alert.Root>
       )}
@@ -545,6 +536,7 @@ export function SaleAdvanceIncomeAllocation({
               farmUuid={farmUuid}
               onCategoryChange={handleCategoryChange}
               onCenterTouched={handleCenterTouched}
+              onPercentChange={handlePercentChange}
               onRequestRemove={handleRequestRemove}
             />
           ))}

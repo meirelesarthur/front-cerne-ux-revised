@@ -10,6 +10,9 @@
 //   dentro do grupo e não conta como nível;
 // - todo id do catálogo está num grupo daqui ou em `MENU_DROPPED_IDS` (`menuLayout.test.ts` cobra);
 // - id que só existe com uma flag ligada ou desligada pode ficar listado: o que não existir é ignorado.
+//
+// 29/12/2026: nomes e posições seguem o front oficial (`menuLayout.ts` de lá, decisões do dono de 23/12). Cadastro usado
+// por mais de um módulo fica em Cadastros. Só `cfg-idv` (Identidade visual) existe aqui e ainda não lá.
 
 import type { IconName } from '@/components/ui/Icon';
 
@@ -22,7 +25,9 @@ export interface MenuLayoutGroup {
   items: string[];
   /**
    * Telas do mesmo grupo que vêm depois de uma linha-título (ex.: "Parametrizações" dentro de Compras).
-   * Não é nível novo: a linha-título não abre nem fecha, só separa. As telas contam como telas do grupo.
+   * Não é nível novo: as telas contam como telas do grupo. No menu, a linha-título recolhe e expande a seção (decisão
+   * do dono de 23/12, que revoga a de 09/12): começa fechada, fica aberta com a tela atual dentro dela e o navegador
+   * lembra a escolha (`SecondaryNav`).
    */
   sections?: MenuLayoutSection[];
 }
@@ -58,7 +63,7 @@ export const menuLayout: MenuLayoutModule[] = [
         id: 'cad-estrutura',
         label: 'Estrutura',
         icon: 'layers',
-        items: ['cad-est-faz', 'cad-est-cc', 'cad-est-saf', 'cad-est-arm', 'cad-est-end', 'cfg-mrc'],
+        items: ['cad-est-faz', 'cad-est-cc', 'cad-est-saf', 'cad-agr-cul', 'cad-agr-cic', 'cad-est-arm', 'cad-est-end', 'cfg-mrc'],
       },
       {
         id: 'cad-produtos',
@@ -70,9 +75,40 @@ export const menuLayout: MenuLayoutModule[] = [
         id: 'cad-pessoas',
         label: 'Pessoas',
         icon: 'users',
-        items: ['cad-pes-uni', 'cad-pes-cli', 'cad-for-lis', 'cad-pes-fun', 'cad-pes-prp'],
+        items: ['cad-pes-uni', 'cad-pes-cli', 'cad-for-lis', 'cad-pes-fun', 'adm-gp-fun', 'adm-gp-equ', 'cad-pes-prp', 'cad-pes-contr'],
       },
-      { id: 'cad-gerais', label: 'Gerais', icon: 'filter-advanced', items: ['cad-ger-cid', 'cad-ger-est'] },
+      {
+        id: 'cad-gerais',
+        label: 'Gerais',
+        icon: 'filter-advanced',
+        // `cad-agr-ope` e `cad-agr-ati` só existem sem o protótipo da ordem de compra.
+        items: ['cad-ger-cid', 'cad-ger-est', 'cad-agr-tpserv', 'cad-agr-serv', 'cad-agr-ope', 'cad-agr-ati'],
+      },
+      {
+        id: 'cad-fiscais',
+        label: 'Fiscais',
+        icon: 'receipt',
+        // Sem o protótipo fiscal entram `cad-fis-nat` e `cad-fis-inf` no lugar dos equivalentes.
+        items: ['cad-fis-ope', 'cad-fis-nat', 'cad-fis-tpo', 'cad-fis-ori', 'cad-fis-reg', 'cad-fis-msg', 'cad-fis-inf'],
+      },
+      // Os cadastros do financeiro ficam no módulo Cadastros (decisão do dono, 23/12). O id do grupo não mudou.
+      {
+        id: 'fin-cadastros',
+        label: 'Financeiros',
+        icon: 'layers',
+        items: [
+          'cad-fin-bco',
+          'cad-fin-cat',
+          'cad-fis-pla',
+          'cad-fin-agr',
+          'cad-fin-acg',
+          'cad-fin-cty',
+          'cad-fin-tt',
+          'cad-fin-bnk',
+          'cad-fin-mba',
+          'cad-fin-cnd',
+        ],
+      },
     ],
   },
   {
@@ -100,7 +136,7 @@ export const menuLayout: MenuLayoutModule[] = [
         id: 'ope-vendas',
         label: 'Vendas',
         icon: 'shopping-bag',
-        items: ['ope-ven-orc', 'ope-ven-ped', 'ope-ven-ven', 'cad-fin-cnd'],
+        items: ['ope-ven-orc', 'ope-ven-ped', 'ope-ven-ven', 'ope-ven-par'],
       },
       {
         id: 'adm-estoque',
@@ -109,11 +145,9 @@ export const menuLayout: MenuLayoutModule[] = [
         items: [
           'adm-est-sal',
           'cad-est-sal-ini',
-          'adm-est-dfe',
+          'adm-est-entrada',
           'adm-est-ent',
-          'adm-est-eis',
           'adm-est-req',
-          'adm-est-dev',
           'adm-est-bai',
           'adm-est-cor',
           'adm-est-trm',
@@ -140,13 +174,6 @@ export const menuLayout: MenuLayoutModule[] = [
         icon: 'grain',
         items: ['ope-agr-pla', 'ope-agr-apo', 'ope-agr-mar', 'ope-agr-col', 'ope-plu'],
       },
-      // Ordens de Serviço: só com `SERVICE_ORDERS_ENABLED`.
-      {
-        id: 'ope-ordens',
-        label: 'Ordens de Serviço',
-        icon: 'clipboard-check',
-        items: ['ope-os-min', 'ope-os-lis', 'ope-os-mon', 'ope-os-ava'],
-      },
       {
         id: 'agr-expedicao',
         label: 'Expedição',
@@ -164,13 +191,6 @@ export const menuLayout: MenuLayoutModule[] = [
         label: 'Rastreabilidade',
         icon: 'route',
         items: ['ope-agr-ras-pro', 'ope-agr-ras-cfg', 'ope-agr-ras-site'],
-      },
-      {
-        id: 'agr-cadastros',
-        label: 'Cadastros',
-        icon: 'layers',
-        // `cad-agr-ope` e `cad-agr-ati` só existem sem o protótipo da ordem de compra.
-        items: ['cad-agr-tpserv', 'cad-agr-serv', 'cad-agr-ope', 'cad-agr-ati', 'cad-agr-cul', 'cad-agr-cic'],
       },
     ],
   },
@@ -258,10 +278,11 @@ export const menuLayout: MenuLayoutModule[] = [
           'cad-pec-esc',
           'cad-pec-obn',
           'cad-pec-tid',
+          'cfg-tst',
           'cad-pec-par',
           'cad-pec-for',
           'cad-pec-mod',
-          // Aguarda decisão do dono: nenhuma outra tabela usa este cadastro.
+          // Fica no menu por decisão do dono (23/12).
           'cad-pec-pan',
         ],
       },
@@ -286,24 +307,6 @@ export const menuLayout: MenuLayoutModule[] = [
         icon: 'calendar-clock',
         items: ['fin-pre', 'fin-cng', 'cad-fin-sal'],
       },
-      {
-        id: 'fin-cadastros',
-        label: 'Cadastros',
-        icon: 'layers',
-        items: [
-          'cad-fin-bco',
-          'cad-fin-cat',
-          'cad-fis-pla',
-          'cad-fin-agr',
-          'cad-fin-acg',
-          'cad-fin-cty',
-          'cad-fin-tt',
-          'cad-fin-bnk',
-          'cad-fin-mba',
-          // Aguarda decisão do dono: nenhuma outra tabela usa este cadastro.
-          'cad-fin-idx',
-        ],
-      },
     ],
   },
   {
@@ -323,25 +326,10 @@ export const menuLayout: MenuLayoutModule[] = [
         id: 'fis-configuracao',
         label: 'Configuração',
         icon: 'settings-sliders',
-        // Sem o protótipo fiscal entram `cad-fis-reg`, `cad-fis-nat` e `cad-fis-inf` no lugar dos equivalentes.
-        items: [
-          'cad-fis-emi',
-          'cad-fis-sin',
-          'cad-fis-ope',
-          'cad-fis-nat',
-          'cad-fis-tpo',
-          'cad-fis-exc',
-          'cad-fis-reg',
-          'cad-fis-msg',
-          'cad-fis-inf',
-          'cad-fis-cnt',
-          'cfg-ibp',
-          // Ajustes fiscais 18-21/12/2026 (só com o protótipo fiscal): por último, colada ao grupo Tabelas da reforma.
-          'cad-fis-ori',
-        ],
+        items: ['cad-fis-emi', 'cad-fis-sin', 'cad-fis-ibscbs', 'cad-fis-cnt', 'cfg-ibp', 'cfg-imp'],
       },
       // Ajustes fiscais 18-21/12/2026 (só com o protótipo fiscal): as OITO tabelas da reforma (OBFI5050 a OBFI5130) num
-      // grupo próprio, na ordem do ERP. Oito telas não cabem bem dentro de Configuração (que já tem 11) e o menu não tem
+      // grupo próprio, na ordem do ERP. O menu não tem
       // 4º nível: o grupo dá a central `/central/fis-reforma` com os cartões das oito (como "Parametrizações" virou
       // grupo). O item `cad-ref` do catálogo virou este grupo (`MENU_DROPPED_IDS`).
       {
@@ -362,7 +350,7 @@ export const menuLayout: MenuLayoutModule[] = [
         id: 'adm-pessoal',
         label: 'Pessoal',
         icon: 'user-check',
-        items: ['adm-gp-fal', 'adm-gp-adi', 'adm-gp-reg', 'adm-gp-apu', 'adm-gp-fxe', 'adm-gp-eve', 'adm-gp-fun', 'adm-gp-equ'],
+        items: ['adm-gp-fal', 'adm-gp-adi', 'adm-gp-reg', 'adm-gp-apu', 'adm-gp-fxe', 'adm-gp-eve'],
       },
       { id: 'adm-frota', label: 'Frota', icon: 'truck', items: ['fro-man', 'fro-pre', 'fro-rev', 'fro-aba', 'fro-tra'] },
       {
@@ -378,13 +366,13 @@ export const menuLayout: MenuLayoutModule[] = [
     id: 'configuracoes',
     label: 'Configurações',
     emoji: '🔧',
-    icon: 'wrench',
+    icon: 'settings',
     groups: [
       {
         id: 'cfg-empresa',
         label: 'Empresa e acesso',
         icon: 'building',
-        items: ['cad-pes-usr', 'cad-pes-per', 'cfg-per', 'cfg-par', 'cad-ger-par', 'cfg-cnf', 'cfg-idv', 'cfg-pln'],
+        items: ['cad-pes-usr', 'cad-pes-per', 'cfg-per', 'cfg-par', 'cfg-cnf', 'cfg-idv', 'cfg-pln'],
       },
       {
         id: 'cfg-integracoes',
@@ -408,7 +396,7 @@ export const menuLayout: MenuLayoutModule[] = [
         id: 'cfg-plataforma',
         label: 'Plataforma',
         icon: 'blocks',
-        items: ['cad-pes-contr', 'cad-pes-afi', 'cfg-tst', 'cfg-hlp', 'cfg-trm', 'cfg-cpc'],
+        items: ['cad-pes-afi', 'cfg-hlp', 'cfg-trm', 'cfg-cpc'],
       },
     ],
   },
@@ -419,8 +407,8 @@ export const menuLayout: MenuLayoutModule[] = [
  * A central do grupo mostra as telas lado a lado: cada cartão precisa de um ícone só dele (`menuLayout.test.ts` cobra).
  */
 export const MENU_ICON_OVERRIDES: Record<string, IconName> = {
-  // Comercial › Estoque
-  'adm-est-eis': 'package-check',
+  // Pecuária › Cadastros
+  'cfg-tst': 'crown',
   // Agricultura › Carregamento
   'ope-agr-car-cbi': 'arrow-down-circle',
   'ope-agr-car-cbe': 'arrow-up-circle',
@@ -442,7 +430,9 @@ export const MENU_ICON_OVERRIDES: Record<string, IconName> = {
   'cad-pec-dtc': 'document-search',
   'cad-pec-dia': 'check-circle',
   'cad-pec-pan': 'settings-sliders',
-  // Financeiro › Cadastros
+  // Cadastros › Pessoas
+  'adm-gp-equ': 'user-check',
+  // Cadastros › Financeiros
   'cad-fin-bnk': 'building',
   'cad-fin-cty': 'layers',
   'cad-fin-agr': 'folder',
@@ -465,9 +455,18 @@ export const MENU_DROPPED_IDS: Record<string, string> = {
   'adm-est-dfe2': 'Segunda entrada da mesma tela (/fiscal/dfes).',
   'fis-cte-nov': 'Repete o botão Novo da lista de CT-e.',
   'fis-mdf-nov': 'Repete o botão Novo da lista de MDF-e.',
+  'adm-est-dfe': 'Virou o tipo Com nota de Entrada de estoque.',
+  'adm-est-eis': 'Virou o tipo Sem nota de Entrada de estoque.',
+  'adm-est-dev': 'Virou o tipo Devolução interna de Entrada de estoque.',
+  'cad-fin-idx': 'Nenhum outro cadastro usa (decisão do dono 23/12); endereço continua.',
+  'cad-ger-par': 'Saiu do menu no front oficial: redireciona para Emissores.',
+  'ope-os-min': 'Ordens de Serviço saíram do menu (decisão do dono 23/12).',
+  'ope-os-lis': 'Ordens de Serviço saíram do menu (decisão do dono 23/12).',
+  'ope-os-mon': 'Ordens de Serviço saíram do menu (decisão do dono 23/12).',
+  'ope-os-ava': 'Ordens de Serviço saíram do menu (decisão do dono 23/12).',
   'cfg-contratar': 'Repete o botão da tela Planos.',
   'ope-central': 'Saiu do menu por decisão do dono (14/12/2026): Apontamentos e Ordens de compra já têm entrada própria.',
-  'adm-sup-par': 'Virou o grupo Regras de compra.',
+  'adm-sup-par': 'Virou a linha-título Parametrizações dentro de Compras.',
   'adm-est-fab': 'Virou o grupo Fábrica de ração.',
   'ope-agr-car': 'Virou o grupo Carregamento.',
   'ope-agr-ras': 'Virou o grupo Rastreabilidade.',

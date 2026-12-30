@@ -73,7 +73,8 @@ describe('FilterSideSolicitacao — execução 081, T-081-FE-01', () => {
     setup();
     expect(screen.getByPlaceholderText('Pesquisar por descrição/chamado/código')).toBeTruthy();
     expect(screen.getByTestId('select-Tipo')).toBeTruthy();
-    expect(screen.getByTestId('select-Status')).toBeTruthy();
+    // 29/12/2026 (front oficial): o campo "Status" passou a se chamar "Situação".
+    expect(screen.getByTestId('select-Situação')).toBeTruthy();
     expect(screen.getAllByTestId('date').length).toBe(2);
     expect(screen.getByTestId('async-Fazenda')).toBeTruthy();
     expect(screen.getByTestId('async-Solicitante')).toBeTruthy();
@@ -86,7 +87,7 @@ describe('FilterSideSolicitacao — execução 081, T-081-FE-01', () => {
     expect(screen.getByPlaceholderText('Pesquisar por descrição/chamado/código')).toBeTruthy();
     expect(screen.getByTestId('select-Tipo')).toBeTruthy();
     expect(screen.getAllByTestId('date').length).toBe(2);
-    expect(screen.queryByTestId('select-Status')).toBeNull();
+    expect(screen.queryByTestId('select-Situação')).toBeNull();
     expect(screen.queryByTestId('async-Fazenda')).toBeNull();
     expect(screen.queryByTestId('async-Solicitante')).toBeNull();
     expect(screen.queryByTestId('select-Prioridade')).toBeNull();

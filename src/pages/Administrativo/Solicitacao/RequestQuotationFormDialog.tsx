@@ -61,9 +61,13 @@
 //     social, fantasia, e-mail, telefone, celular, cidade) com o detalhe que a
 //     cascata de filiais já busca (sem requisição extra). O celular vem de
 //     `GET /providers/{uuid}` (`cellphone`, T-081-API-10 / FE-11 complemento).
+//
+// -- 29/12/2026 (front oficial) -- Frete, Prazo de entrega (dias inteiros, até 365) e "Aceita fornecimento
+//    parcial" na resposta digitada pelo comprador. Na criação, o parcial começa pelo padrão da ficha do
+//    fornecedor escolhido; na edição vale o que a proposta já tem.
 // -----------------------------------------------------------------------------
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { Box, Dialog, Portal, SimpleGrid, Skeleton, Table, Text } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -72,12 +76,19 @@ import { Controller, useForm } from 'react-hook-form';
 
 import { Button } from '@/components/Button';
 import { Form } from '@/components/Form';
+import { MaskedInput } from '@/components/Form/MaskedInput';
+import { MoneyInput } from '@/components/Form/MoneyInput';
 import { Select } from '@/components/Form/Select';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { Textarea } from '@/components/Form/Textarea';
 import { toaster } from '@/components/ui/toaster';
+import { ToggleRow } from '@/components/ui/ToggleRow';
+
+import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import { useLanguage } from '@/hooks/useLanguage';
+
+import { MANUAL_DELIVERY_DAYS_MAX } from '@/utils/quotationResponse';
 
 import { queryKey } from '@/constants/query-key';
 import { requestQuotationRequiresFileOptions } from '@/constants/RequestQuotations/options';
@@ -100,6 +111,13 @@ import type {
   RequestQuotationForm as RequestQuotationFormValues,
   RequestQuotationPayload,
 } from '@/@types/v2/RequestQuotations';
+
+import {
+  getSupplierRecord,
+  supplierRecordQueryKey,
+} from '@/pages/CadastrosBase/Fornecedores/prototype/supplierRecordService';
+
+import { quotationEntityQueryKey } from '../Cotacoes/prototype/quotationEntity';
 
 import { buildProviderBoard, getLockedQuotationFields } from './quotationGuards';
 
@@ -153,6 +171,9 @@ export function RequestQuotationFormDialog({
         languageGB
       ),
       note: source?.note ?? '',
+      freight_value: source?.freight_value ?? null,
+      delivery_days: source?.delivery_days ?? null,
+      accepts_partial: source?.accepts_partial ?? false,
     };
   }
 
@@ -189,7 +210,27 @@ export function RequestQuotationFormDialog({
     enabled: !!providerUuid,
   });
 
-  const branchOptions: Option<string>[] = (providerDetailQuery.data?.branches ?? []).map(
+  // Proposta nova nasce com o "Aceita fornecimento parcial" da ficha do fornecedor: uma vez por fornecedor
+  // escolhido; depois a pessoa ajusta à vontade.
+  const supplierRecordQuery = useQuery({
+    queryKey: [supplierRecordQueryKey.record, providerUuid],
+    queryFn: () => getSupplierRecord(providerUuid as string),
+    enabled: PURCHASE_ORDER_PROTOTYPE && isOpen && !isEditing && !!providerUuid,
+  });
+  const appliedPartialFor = useRef<string | null>(null);
+  const supplierAcceptsPartial = supplierRecordQuery.data?.data.commercial.accepts_partial ?? false;
+  useEffect(() => {
+    if (!isOpen) {
+      appliedPartialFor.current = null;
+      return;
+    }
+    if (isEditing || !providerUuid || !supplierRecordQuery.isSuccess) return;
+    if (appliedPartialFor.current === providerUuid) return;
+    appliedPartialFor.current = providerUuid;
+    setValue('accepts_partial', supplierAcceptsPartial, { shouldDirty: true });
+  }, [isOpen, isEditing, providerUuid, supplierRecordQuery.isSuccess, supplierAcceptsPartial]);
+
+  const branchOptions: Option<string>[] =(providerDetailQuery.data?.branches ?? []).map(
     (branch) => ({ label: buildBranchLabel(branch), value: branch.uuid })
   );
 
@@ -207,6 +248,9 @@ export function RequestQuotationFormDialog({
       // criar/editar — mesma invalidação já usada na exclusão
       // (`RequestQuotationTab.tsx`).
       queryClient.invalidateQueries({ queryKey: [queryKey.requestPurchases.requestPurchasesList] });
+      // Frete e fornecimento parcial mudam o mapa e a menor proposta da Cotação.
+      queryClient.invalidateQueries({ queryKey: ['prototype-quotation-map', requestPurchaseUuid] });
+      queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list });
       toaster.success({
         title: text.singularLabel,
         description: isEditing ? text.form.updatedToast : text.form.createdToast,
@@ -253,6 +297,9 @@ export function RequestQuotationFormDialog({
       branch_uuid: data.branch_uuid?.value ?? null,
       requires_file: !!data.requires_file?.value,
       note: data.note?.trim() || null,
+      freight_value: data.freight_value ?? null,
+      delivery_days: data.delivery_days ?? null,
+      accepts_partial: !!data.accepts_partial,
     };
 
     quotationMutation.mutate(payload);
@@ -402,6 +449,57 @@ export function RequestQuotationFormDialog({
                     disabled={quotationMutation.isPending}
                   />
                 </SimpleGrid>
+
+                {/* 29/12/2026 (front oficial): atributos da proposta. */}
+                <SimpleGrid columns={{ base: 1, md: 2 }} gap={4} mt={4}>
+                  <Controller
+                    name="freight_value"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <MoneyInput
+                        name={field.name}
+                        label={text.form.fields.freight}
+                        value={field.value ?? null}
+                        onValueChange={(value) => field.onChange(value)}
+                        error={fieldState.error?.message}
+                        disabled={quotationMutation.isPending}
+                      />
+                    )}
+                  />
+                  <Controller
+                    name="delivery_days"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <MaskedInput
+                        kind="integer"
+                        min={0}
+                        max={MANUAL_DELIVERY_DAYS_MAX}
+                        suffix={text.form.fields.deliveryDaysSuffix}
+                        name={field.name}
+                        label={text.form.fields.deliveryDays}
+                        value={field.value ?? null}
+                        onValueChange={(value) => field.onChange(value)}
+                        error={fieldState.error?.message}
+                        disabled={quotationMutation.isPending}
+                      />
+                    )}
+                  />
+                </SimpleGrid>
+                <Box mt={4}>
+                  <Controller
+                    name="accepts_partial"
+                    control={control}
+                    render={({ field }) => (
+                      <ToggleRow
+                        label={text.form.fields.acceptsPartial}
+                        hint={text.form.fields.acceptsPartialHint}
+                        checked={!!field.value}
+                        onChange={field.onChange}
+                        disabled={quotationMutation.isPending}
+                      />
+                    )}
+                  />
+                </Box>
 
                 {/* P04 — quadro "Sobre o fornecedor" (legado `#data_provider`). */}
                 {providerUuid && (

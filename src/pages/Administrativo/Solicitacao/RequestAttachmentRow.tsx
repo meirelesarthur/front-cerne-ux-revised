@@ -1,73 +1,32 @@
 // src/pages/Administrativo/Solicitacao/RequestAttachmentRow.tsx
 // -----------------------------------------------------------------------------
-// Bloco de UI "Anexos" do formulário único de Solicitação de Compras
-// (RequestPurchase — Administrativo/Suprimentos, esteira 97-Esteiras/022,
-// TASK-RP-FE-07). Mirror ESTRUTURAL de
-// `EquipamentoAnexosTab.tsx` (`useFieldArray({name:'attachments'})` +
-// `FileUpload` + `Input` de nome + 3 estados visuais vazio/novo/já-existente)
-// — mesma leitura de "seção completa" registrada no cabeçalho de
-// `RequestItemRow.tsx`. `TASK-RP-FE-09` (formulário único, ainda não
-// construído) CONSOME este componente na aba "Anexos".
+// Aba "Anexos" do formulário da Solicitação (`useFieldArray` de `attachments`).
 //
-// Diff por `uuid` é responsabilidade do BACKEND (mesmo padrão de
-// `SyncEquipmentAttachmentsAction`, aplicado aqui a
-// `SyncRequestPurchaseAttachmentsAction`, contrato de API §... store/update):
-// o front sempre envia o array `attachments` COMPLETO e atual
-// (`RequestPurchasePayload.attachments`), uma linha removida do
-// `useFieldArray` simplesmente some do array submetido — o backend
-// interpreta ausência de `attachment_uuid` como remoção. Não há necessidade
-// de rastrear "removidos" separadamente no front.
+// O front sempre envia a lista completa: linha removida some do array e a API
+// entende a ausência do `attachment_uuid` como remoção. O `file_url` do anexo já
+// gravado vem do detalhe (`requestPurchaseData.attachments`), por `attachment_uuid`.
 //
-// `file_url` do anexo já persistido vem de `RequestPurchaseData.attachments`
-// (`GET /request-purchases/{uuid}`, contrato §4) — o campo do `useForm`
-// (`attachments.*`, `RequestAttachmentFormRow`) só guarda
-// `{attachment_uuid, name, file}` (shape de escrita), então o estado
-// "já-existente" do `FileUpload` é resolvido aqui por um lookup
-// `attachment_uuid → file_url` contra `requestPurchaseData`, nunca
-// inventado/mockado — mesma técnica de `persistedFileUrlByUuid` em
-// `EquipamentoAnexosTab.tsx`.
+// 29/12/2026 (front oficial): anexo é opcional em qualquer Operação (sem `*`). A
+// aba já abre com uma linha para preencher; a linha única vazia não tem botão, a
+// linha única preenchida tem "Limpar" e, com duas ou mais, "Remover" pede
+// confirmação. Só leitura e sem nenhum anexo mostra o estado vazio.
+// O contador conta só os anexos que têm arquivo.
 //
-// -- i18n do `FileUpload` (ADITIVO, ver `@/@types/language/module-request-
-//    purchases`) — `TASK-RP-FE-03` não abriu chaves para os textos internos
-//    do componente (dropzone/troca/substituição/erros); acrescentadas nesta
-//    Tarefa em `attachmentsSection.fileUpload.*` (3 idiomas + tipo), mesma
-//    classe de ADITIVO documentada já usada em `itemStatusOptions`
-//    (TASK-RP-FE-02) — sem isso, o componente cairia nos defaults em inglês
-//    hard-coded do `FileUpload.tsx` (violaria zero string literal).
-//
-// -- Execução 081 / T-081-FE-05 -----------------------------------------------
-// Em F, E e U a lista de anexos é OBRIGATÓRIA (mín. 1 linha, descrição e
-// arquivo por linha — PR-N01); os rótulos ganham asterisco e a última linha não
-// sai. "Adicionar" fica bloqueado com a última linha incompleta e remover pede
-// confirmação (legado IG10, textos literais). Descrição com máximo de 120.
-// O comentário antigo sobre `attachments` ausente no detalhe caiu: a API passou
-// a eager-load dos anexos (PR-E05).
-//
-// -- Aceite de arquivo (client-side) -----------------------------------------
-// Contrato de API não fecha uma lista de extensões aceitas para anexo de
-// Solicitação de Compra (`RequestPurchase-contrato.md` não documenta
-// `mimes:` no Form Request de anexo) — lista abaixo é a mesma amplitude
-// deliberada de `EquipamentoAnexosTab` (fotos, nota fiscal, contrato, laudo),
-// sem travar o usuário; validação definitiva permanece no backend. Tamanho
-// máximo (10MB) é o mesmo default do componente `FileUpload` — o contrato
-// de API RequestPurchase (regra `attachments.*.file`) não abre uma chave de
-// mensagem de tamanho dedicada (mesma lacuna de i18n já documentada em
-// `request-purchase-schema.ts`, TASK-RP-FE-05, para o campo `nif`/`phone` —
-// aqui não há sequer o limite normativo confirmado, então o default do
-// componente é mantido sem reforço adicional).
+// Extensões aceitas: a mesma amplitude de `EquipamentoAnexosTab`; a validação
+// definitiva é do backend. Tamanho máximo: o padrão do `FileUpload` (10 MB).
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
 
-import { Box, Icon, Text } from '@chakra-ui/react';
+import { Box, Text } from '@chakra-ui/react';
 import { Controller, useFieldArray } from 'react-hook-form';
-import { FiTrash2 } from 'react-icons/fi';
 
 import { Button } from '@/components/Button';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { FileUpload } from '@/components/Form/FileUpload';
 import { Input } from '@/components/Form/Input';
 import { IconButtonTable } from '@/components/IconButtonTable';
+import { Icon } from '@/components/ui/Icon';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 
@@ -82,10 +41,11 @@ import type {
 } from '@/@types/v2/RequestPurchases';
 
 import {
-  attachmentsRequired,
-  canRemoveAttachment,
+  countAttachmentsWithFile,
   emptyAttachmentRow,
+  isAttachmentRowFilled,
   isAttachmentRowIncomplete,
+  rowActionFor,
 } from './itemRowGuards';
 import { RequestTabEmpty, RequestTabHeader } from './RequestTabParts';
 
@@ -100,7 +60,6 @@ export interface RequestAttachmentRowProps {
   requestPurchaseData?: RequestPurchaseData;
 }
 
-// Mesma amplitude deliberada de `EquipamentoAnexosTab` (ver cabeçalho).
 const ATTACHMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,.gif,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.rar';
 
 export function RequestAttachmentRow({
@@ -114,20 +73,19 @@ export function RequestAttachmentRow({
   const { languageGB } = useLanguage();
   const text = languageGB.requestPurchases.requestPurchase.form;
   const attachmentText = text.attachmentsSection;
+  const flowText = text.prototype.requestFlow.attachments;
   const fileUploadText = attachmentText.fileUpload;
+  const guardText = text.guards;
 
-  const { fields, append, remove } = useFieldArray({ control, name: 'attachments' });
+  const { fields, append, remove, update } = useFieldArray({ control, name: 'attachments' });
 
   const isDisabled = !canSave || isLoading;
 
-  const selectedType = watch('type')?.value ?? null;
-  const isRequired = attachmentsRequired(selectedType);
-  const guardText = text.guards;
+  const currentRows = watch('attachments') ?? [];
+  const hasAnyFilled = currentRows.some((row) => isAttachmentRowFilled(row));
   const [indexToRemove, setIndexToRemove] = useState<number | null>(null);
 
-  // Lookup `attachment_uuid → file_url` do `GET /request-purchases/{uuid}`
-  // (eager-loaded) — a linha do RHF não carrega `file_url` (shape de
-  // escrita); resolvido aqui contra o dado real do detalhe, nunca inventado.
+  // `attachment_uuid → file_url` do detalhe: a linha do formulário não carrega o endereço do arquivo.
   const persistedFileUrlByUuid = useMemo(() => {
     const map: Record<string, string | null> = {};
     (requestPurchaseData?.attachments ?? []).forEach((row: RequestAttachmentRowData) => {
@@ -136,7 +94,7 @@ export function RequestAttachmentRow({
     return map;
   }, [requestPurchaseData]);
 
-  // IG10 — bloqueia "Adicionar" com a última linha incompleta.
+  // "Adicionar" fica bloqueado com a última linha incompleta.
   function handleAdd() {
     const rows = watch('attachments') ?? [];
     if (rows.length > 0 && isAttachmentRowIncomplete(rows[rows.length - 1])) {
@@ -149,122 +107,107 @@ export function RequestAttachmentRow({
     append(emptyAttachmentRow());
   }
 
-  // IG10 — remover confirma; em F/E/U a última linha não sai.
-  function handleRemoveRequest(index: number) {
-    if (!canRemoveAttachment(selectedType, fields.length)) {
-      toaster.warning({
-        title: guardText.lastItemTitle,
-        description: guardText.lastItemDescription,
-      });
-      return;
-    }
-    setIndexToRemove(index);
-  }
-
+  // Remover confirma e só existe com duas ou mais linhas (a última nunca some).
   function handleRemoveConfirm() {
-    if (indexToRemove !== null) remove(indexToRemove);
+    if (indexToRemove !== null && fields.length > 1) remove(indexToRemove);
     setIndexToRemove(null);
   }
 
-  const requiredMark = (label: string) => (isRequired ? `${label} *` : label);
-
   const columns: SimpleTableColumn[] = [
-    { key: 'index', header: '#' },
-    { key: 'name', header: requiredMark(attachmentText.fields.name) },
-    { key: 'file', header: requiredMark(attachmentText.fields.file) },
-    { key: 'actions', header: '', align: 'right' },
+    { key: 'file', header: attachmentText.fields.file, minWidth: '320px' },
+    { key: 'name', header: attachmentText.fields.name, minWidth: '240px' },
+    { key: 'remove', header: '', align: 'right', minWidth: '56px' },
   ];
 
   const rows: SimpleTableRow[] = fields.map((field, index) => {
-    // `attachment_uuid`/`name` lidos via `watch` (não `field` do
-    // useFieldArray direto) para refletir edições ao vivo do próprio
-    // Controller de `name` na resolução do `currentFileName` abaixo — mesma
-    // técnica de `EquipamentoAnexosTab`.
+    // Lidos por `watch` para refletir a edição do nome no arquivo já gravado.
     const rowAttachmentUuid = watch(`attachments.${index}.attachment_uuid`);
     const rowName = watch(`attachments.${index}.name`);
     const currentFileUrl = rowAttachmentUuid
       ? (persistedFileUrlByUuid[rowAttachmentUuid] ?? null)
       : null;
+    const action = rowActionFor(fields.length, isAttachmentRowFilled(currentRows[index]));
 
     return {
       key: field.id,
       cells: {
-        index: (
-          <Text color="fg.muted" fontWeight="medium">
-            {index + 1}
-          </Text>
+        file: (
+          <Controller
+            name={`attachments.${index}.file`}
+            control={control}
+            render={({ field: fileField, fieldState: fileState }) => (
+              <FileUpload
+                compact
+                error={fileState.error?.message}
+                file={fileField.value ?? null}
+                onFileSelected={(file) => fileField.onChange(file)}
+                onRemove={() => fileField.onChange(null)}
+                currentFileUrl={currentFileUrl}
+                currentFileName={rowName || undefined}
+                accept={ATTACHMENT_ACCEPT}
+                disabled={isDisabled}
+                dropzoneTitle={fileUploadText.dropzoneTitle}
+                dropzoneDraggingTitle={fileUploadText.dropzoneDraggingTitle}
+                changeLabel={fileUploadText.changeFileLabel}
+                removeLabel={fileUploadText.removeFileLabel}
+                replaceLabel={fileUploadText.replaceFileLabel}
+                existingFileLabel={fileUploadText.existingFileLabel}
+                errorTypeMessage={fileUploadText.errorTypeMessage}
+                errorSizeMessage={fileUploadText.errorSizeMessage}
+              />
+            )}
+          />
         ),
         name: (
-          <Box minW="220px">
-            <Controller
-              name={`attachments.${index}.name`}
-              control={control}
-              render={({ field: nameField, fieldState }) => (
-                <Input
-                  aria-label={attachmentText.fields.name}
-                  name={nameField.name}
-                  maxLength={ATTACHMENT_NAME_MAX}
-                  value={nameField.value ?? ''}
-                  onChange={(event) => nameField.onChange(event.target.value)}
-                  error={fieldState.error?.message}
-                  disabled={isDisabled}
-                />
-              )}
-            />
-          </Box>
+          <Controller
+            name={`attachments.${index}.name`}
+            control={control}
+            render={({ field: nameField, fieldState }) => (
+              <Input
+                aria-label={attachmentText.fields.name}
+                name={nameField.name}
+                maxLength={ATTACHMENT_NAME_MAX}
+                value={nameField.value ?? ''}
+                onChange={(event) => nameField.onChange(event.target.value)}
+                error={fieldState.error?.message}
+                disabled={isDisabled}
+              />
+            )}
+          />
         ),
-        file: (
-          <Box minW="280px">
-            <Controller
-              name={`attachments.${index}.file`}
-              control={control}
-              render={({ field: fileField, fieldState: fileState }) => (
-                <FileUpload
-                  compact
-                  error={fileState.error?.message}
-                          file={fileField.value ?? null}
-                          onFileSelected={(file) => fileField.onChange(file)}
-                          onRemove={() => fileField.onChange(null)}
-                          currentFileUrl={currentFileUrl}
-                          currentFileName={rowName || undefined}
-                          accept={ATTACHMENT_ACCEPT}
-                          disabled={isDisabled}
-                          dropzoneTitle={fileUploadText.dropzoneTitle}
-                          dropzoneDraggingTitle={fileUploadText.dropzoneDraggingTitle}
-                          changeLabel={fileUploadText.changeFileLabel}
-                          removeLabel={fileUploadText.removeFileLabel}
-                          replaceLabel={fileUploadText.replaceFileLabel}
-                          existingFileLabel={fileUploadText.existingFileLabel}
-                          errorTypeMessage={fileUploadText.errorTypeMessage}
-                  errorSizeMessage={fileUploadText.errorSizeMessage}
-                />
-              )}
-            />
-          </Box>
-        ),
-        actions: (
-          <IconButtonTable
-            aria-label={attachmentText.removeButton}
-            mensegerTooltip={attachmentText.removeButton}
-            size="sm"
-            color="red.500"
-            variant="ghost"
-            type="button"
-            disabled={isDisabled}
-            onClick={() => handleRemoveRequest(index)}
-          >
-            <Icon as={FiTrash2} />
-          </IconButtonTable>
-        ),
+        remove:
+          action === 'none' ? null : (
+            <IconButtonTable
+              aria-label={action === 'remove' ? attachmentText.removeButton : flowText.clearButton}
+              mensegerTooltip={action === 'remove' ? attachmentText.removeButton : flowText.clearButton}
+              size="sm"
+              color={action === 'remove' ? 'fg.error' : undefined}
+              variant="ghost"
+              type="button"
+              disabled={isDisabled}
+              onClick={() =>
+                action === 'remove' ? setIndexToRemove(index) : update(index, emptyAttachmentRow())
+              }
+            >
+              <Icon name={action === 'remove' ? 'delete' : 'undo'} />
+            </IconButtonTable>
+          ),
       },
     };
   });
 
+  const attachmentsError = errors.attachments?.message as string | undefined;
+
   return (
     <Box pt={4}>
-      <RequestTabHeader title={text.tabs.attachments} count={fields.length}>
+      <RequestTabHeader
+        title={text.tabs.attachments}
+        count={countAttachmentsWithFile(currentRows)}
+        hint={flowText.hint}
+      >
         <Button
           title={attachmentText.addButton}
+          iconName="add"
           variant="outline"
           size="sm"
           type="button"
@@ -273,16 +216,16 @@ export function RequestAttachmentRow({
         />
       </RequestTabHeader>
 
-      {(errors.attachments?.message as string | undefined) && (
-        <Text fontSize="xs" color="fg.error" mb={4}>
-          {errors.attachments?.message as string}
+      {attachmentsError && (
+        <Text fontSize="xs" color="fg.error" mb={4} role="alert">
+          {attachmentsError}
         </Text>
       )}
 
-      {fields.length === 0 ? (
+      {fields.length === 0 || (isDisabled && !hasAnyFilled) ? (
         <RequestTabEmpty>{attachmentText.emptyLabel}</RequestTabEmpty>
       ) : (
-        <SimpleTable columns={columns} rows={rows} ariaLabel={text.tabs.attachments} />
+        <SimpleTable columns={columns} rows={rows} ariaLabel={flowText.tableLabel} />
       )}
 
       <DeleteConfirmDialog

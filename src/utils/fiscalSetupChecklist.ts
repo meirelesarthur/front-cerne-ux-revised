@@ -7,7 +7,8 @@
 // dígito, inscrição estadual) e `issuerActivation` (certificado e séries).
 //
 //   - os sete passos, nesta ordem (regra 2); "não vou emitir nota" encerra no passo 1 (regra 3);
-//   - passo 1: nome, documento com dígito, "Vai emitir nota?", regime, UF e inscrição estadual quando emite (T-02);
+//   - passo 1: nome, documento com dígito, "Vai emitir nota?" e, quando emite, regime, município, fazenda, inscrição
+//     estadual (vazia herda a da fazenda), endereço e PIS e COFINS (T-02; front oficial, 29/12/2026);
 //   - passo 2: certificado válido (o vencido impede seguir, com a correção; aceite 3) e uma série padrão (T-02);
 //   - checklist por área, com situação (feito, pendente, não se aplica) e consequência; "Resolver" leva ao lugar certo;
 //     100% só com emissor ativo, pacote aceito, nota de teste autorizada e produção ativada, ou com "não vou emitir
@@ -82,11 +83,39 @@ export interface SetupIssuerInput {
    * emite escolhe a fazenda junto com a inscrição. `null` = não escolheu (recusa); ausente = quem chama não pede.
    */
   farm_uuid?: string | null;
+  /** Inscrição cadastrada na fazenda escolhida (29/12/2026): a inscrição vazia herda esta. */
+  farm_state_registration?: string | null;
   state_registration: string;
+  /**
+   * 29/12/2026 (front oficial): município, endereço e PIS e COFINS, obrigatórios para quem emite (0 vale nas alíquotas;
+   * telefone e e-mail são opcionais). Ausentes = quem chama não pede (chamada antiga não é recusada).
+   */
+  city?: string | null;
+  street?: string;
+  street_number?: string;
+  district?: string;
+  zip_code?: string;
+  email?: string;
+  perc_pis_padrao?: number | null;
+  perc_cofins_padrao?: number | null;
 }
 
+/** Os campos que chegaram com o front oficial (29/12/2026), na ordem da tela. */
+export const SETUP_ISSUER_ADDRESS_FIELDS = ['zip_code', 'street', 'street_number', 'district', 'email'] as const;
+export const SETUP_ISSUER_RATE_FIELDS = ['perc_pis_padrao', 'perc_cofins_padrao'] as const;
+
+type SetupIssuerExtraField =
+  'city' | (typeof SETUP_ISSUER_ADDRESS_FIELDS)[number] | (typeof SETUP_ISSUER_RATE_FIELDS)[number];
+
 export type SetupIssuerField =
-  'name' | 'document' | 'issues_invoice' | 'regime' | 'uf' | 'farm_uuid' | 'state_registration';
+  | 'name'
+  | 'document'
+  | 'issues_invoice'
+  | 'regime'
+  | 'uf'
+  | 'farm_uuid'
+  | 'state_registration'
+  | SetupIssuerExtraField;
 
 export interface SetupIssuerTexts {
   name: string;
@@ -96,6 +125,37 @@ export interface SetupIssuerTexts {
   /** "Escolha a fazenda." (ausente = usa a frase da UF). */
   farm?: string;
   document: DocumentNumberTexts;
+  extra: Record<SetupIssuerExtraField, string>;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Alíquota de 0 a 100, com até 2 casas (0 vale). */
+export const setupRateValid = (value: number | null | undefined): boolean =>
+  typeof value === 'number' && value >= 0 && value <= 100 && Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+
+/** A inscrição que vale: a digitada ou, vazia, a da fazenda. */
+export const setupStateRegistration = (input: Pick<SetupIssuerInput, 'state_registration' | 'farm_state_registration'>): string =>
+  input.state_registration?.trim() || input.farm_state_registration?.trim() || '';
+
+/** A inscrição digitada é diferente da cadastrada na fazenda (só avisa). */
+export function setupRegistrationDiffers(input: Pick<SetupIssuerInput, 'state_registration' | 'farm_state_registration'>): boolean {
+  const digits = (value: string | null | undefined) => (value ?? '').replace(/\D/g, '');
+  const typed = digits(input.state_registration);
+  const farm = digits(input.farm_state_registration);
+  return !!typed && !!farm && typed !== farm;
+}
+
+function extraIssuerErrors(input: SetupIssuerInput, texts: SetupIssuerTexts): SetupIssuerErrors {
+  const errors: SetupIssuerErrors = {};
+  if (input.city !== undefined && (!input.city?.trim() || !input.uf)) errors.city = texts.extra.city;
+  for (const field of ['street', 'street_number', 'district'] as const)
+    if (input[field] !== undefined && !input[field]?.trim()) errors[field] = texts.extra[field];
+  if (input.zip_code !== undefined && input.zip_code.replace(/\D/g, '').length !== 8) errors.zip_code = texts.extra.zip_code;
+  if (input.email?.trim() && !EMAIL_PATTERN.test(input.email.trim())) errors.email = texts.extra.email;
+  for (const field of SETUP_ISSUER_RATE_FIELDS)
+    if (input[field] !== undefined && !setupRateValid(input[field])) errors[field] = texts.extra[field];
+  return errors;
 }
 
 export type SetupIssuerErrors = Partial<Record<SetupIssuerField, string>>;
@@ -112,9 +172,11 @@ export function setupIssuerErrors(
   if (input.issues_invoice === null) errors.issues_invoice = texts.issues_invoice;
   if (input.issues_invoice === true) {
     if (!input.regime) errors.regime = texts.regime;
-    if (!input.uf) errors.uf = texts.uf;
+    // Com o município (busca), a UF vem junto; sem ele (chamada antiga), a UF é conferida sozinha.
+    if (input.city === undefined && !input.uf) errors.uf = texts.uf;
     if (input.farm_uuid !== undefined && !input.farm_uuid) errors.farm_uuid = texts.farm ?? texts.uf;
-    const registrations = stateRegistrationProblems([input.state_registration ?? ''], true);
+    Object.assign(errors, extraIssuerErrors(input, texts));
+    const registrations = stateRegistrationProblems([setupStateRegistration(input)], true);
     if (registrations.list)
       errors.state_registration = stateRegistrationMessage('required', texts.document);
     else if (registrations.items[0])
@@ -129,8 +191,11 @@ const FIELD_ORDER: SetupIssuerField[] = [
   'issues_invoice',
   'regime',
   'uf',
+  'city',
   'farm_uuid',
   'state_registration',
+  ...SETUP_ISSUER_ADDRESS_FIELDS,
+  ...SETUP_ISSUER_RATE_FIELDS,
 ];
 
 /** A primeira recusa do passo 1; `null` = pode seguir. */
@@ -220,8 +285,6 @@ export interface SetupAccountantTexts {
   name: string;
   email: string;
 }
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function setupAccountantErrors(
   input: SetupAccountantInput,

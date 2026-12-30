@@ -17,20 +17,25 @@
 //   - 07/12/2026 (decisões do dono): "Todos os emissores" é opção explícita do filtro (substitui a PF7-32); "Nota sem
 //     XML" é o caminho secundário, com motivo obrigatório (substitui a PF7-7; o documento digitado aparece com a
 //     etiqueta "Digitada", sem XML para baixar e sem manifestação); a fila vazia sem filtro mostra o vazio guiado
-//     com a próxima ação ("Enviar XML" e "Nota sem XML").
+//     com a próxima ação ("Enviar XML" e "Nota sem XML");
+//   - 29/12/2026 (front oficial): "Aguardando aprovação" sai; visão "Digitadas"; 20 por página; "Baixar DANFE" e
+//     "Excluir nota digitada" (só a não lançada, `invoices_delete`); "Nota sem XML" pede `invoices_create`; a ordem
+//     abre pelo código e a que foi escolhida no rascunho aparece como "Escolhida"; a falha da captura diz o emissor
+//     (`CaptureFailureNotice`); excluir o filtro salvo pede confirmação.
 // Quem só consulta (Contador) vê tudo e abre o documento em leitura; as ações seguem as permissões de hoje.
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
 
-import { Box, Flex, Icon, Spinner, Stack, Text } from '@chakra-ui/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FiCheckSquare, FiCornerUpLeft, FiDownload, FiEye, FiFileText } from 'react-icons/fi';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Box, Flex, Icon, Link, Spinner, Stack, Text } from '@chakra-ui/react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FiCheckSquare, FiCornerUpLeft, FiDownload, FiEye, FiFileText, FiTrash2 } from 'react-icons/fi';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Actions } from '@/components/Action';
 import { Button } from '@/components/Button';
 import { ContainerGrid } from '@/components/ContainerGrid';
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { Select } from '@/components/Form/Select';
 import { QueryErrorState } from '@/components/QueryErrorState';
 import { Badge } from '@/components/ui/Badge';
@@ -53,9 +58,12 @@ import type { Option } from '@/@types/option';
 import { downloadBlob } from '@/utils/downloadBlob';
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 
+import { purchaseOrderEntityPath } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderEntity';
 import {
+  deleteManualDocument,
   deleteSavedFilter,
   entryInvoicePath,
+  getDocumentDanfe,
   getDocumentXml,
   isPendingLaunch,
   listReceivedDocuments,
@@ -72,6 +80,7 @@ import { returnPath } from '@/pages/Fiscal/prototype/returnRules';
 
 import { dateBr, dateTimeBr, fill, money, useNfeAuthor } from '../../NfeEmitidas/prototype/nfeView';
 
+import { CaptureFailureNotice } from './CaptureFailureNotice';
 import { ManifestDialog, ManualEntryDialog, SaveFilterDialog, UploadXmlDialog } from './ReceivedDocumentsDialogs';
 import { documentLabel, LaunchStateTag, ManifestCell } from './receivedDocumentsView';
 
@@ -95,7 +104,11 @@ export default function ReceivedDocumentsList() {
   const canManifest = can('dfe_manifest') || can('dfe_fiscal_manifest');
   const canLaunch = can('dfe_launch') || can('dfe_fiscal_launch') || can('nfse_launch');
   const canXml = can('dfe_xml') || can('dfe_fiscal_xml') || can('nfse_xml');
+  const canDanfeNfe = can('dfe_danfe') || can('dfe_fiscal_danfe');
+  const canDanfeNfse = can('nfse_danfe');
   const canUpload = can('dfe_create') || can('dfe_fiscal_create') || can('nfse_create');
+  const canManual = can('invoices_create');
+  const canDeleteManual = can('invoices_delete');
   // Devolução a partir do documento (onda F8, premissa PF8-1): quem emite NF-e devolve.
   const canReturn = can('nfe_create');
 
@@ -106,8 +119,14 @@ export default function ReceivedDocumentsList() {
   const [search, setSearch] = useState('');
   const [activeSaved, setActiveSaved] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
 
   const resetSelection = () => setSelected([]);
+  /** Todo filtro que muda volta à primeira página, sem seleção. */
+  const restart = () => {
+    setPage(1);
+    resetSelection();
+  };
   // O tipo fica no endereço (`?tipo=`): recarregar a página ou voltar mantém o que a pessoa escolheu.
   const chooseKind = (next: KindFilter) => {
     setKind(next);
@@ -124,12 +143,14 @@ export default function ReceivedDocumentsList() {
   const changeView = (next: ReceivedView) => {
     setView(next);
     setActiveSaved(null);
-    resetSelection();
+    restart();
   };
 
   const listQuery = useQuery({
-    queryKey: [receivedDocumentsQueryKey.list, view, kind, issuer, search],
-    queryFn: () => listReceivedDocuments({ view, kind: kind === 'all' ? undefined : kind, issuer: issuer ?? undefined, search }),
+    queryKey: [receivedDocumentsQueryKey.list, view, kind, issuer, search, page],
+    queryFn: () =>
+      listReceivedDocuments({ view, kind: kind === 'all' ? undefined : kind, issuer: issuer ?? undefined, search, page }),
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
   const savedQuery = useQuery({
@@ -140,6 +161,9 @@ export default function ReceivedDocumentsList() {
   const rows = listQuery.data?.rows ?? [];
   const counts = listQuery.data?.counts;
   const capture = listQuery.data?.capture;
+  const pages = listQuery.data?.pages ?? 1;
+  // Excluir a última nota da última página leva para a página que sobrou.
+  const currentPage = Math.min(page, pages);
   const saved = savedQuery.data ?? [];
   // 07/12/2026 (decisão do dono): "Todos os emissores" é opção explícita, a primeira da lista (valor vazio).
   const issuerOptions: Option[] = [
@@ -158,18 +182,24 @@ export default function ReceivedDocumentsList() {
     setIssuer(filter.filter.issuer ?? null);
     setSearch(filter.filter.search ?? '');
     setActiveSaved(filter.uuid);
-    resetSelection();
+    restart();
   };
 
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const removeSaved = async () => {
     if (!activeSaved) return;
+    setRemoving(true);
     try {
       await deleteSavedFilter(activeSaved, author);
       setActiveSaved(null);
+      setConfirmRemove(false);
       toaster.success({ title: L.toasts.filterDeleted });
       await queryClient.invalidateQueries({ queryKey: [receivedDocumentsQueryKey.filters] });
     } catch (error) {
       toaster.error({ title: L.deleteFilter, description: extractApiErrorMessage(error) });
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -212,6 +242,33 @@ export default function ReceivedDocumentsList() {
       downloadBlob(new Blob([file.xml], { type: 'application/xml' }), file.file_name);
     } catch (error) {
       toaster.error({ title: L.actions.downloadXml, description: extractApiErrorMessage(error) });
+    }
+  };
+
+  const downloadDanfe = async (row: ReceivedDocumentRow) => {
+    try {
+      const file = await getDocumentDanfe(row.uuid);
+      downloadBlob(new Blob([file.pdf], { type: 'application/pdf' }), file.file_name);
+    } catch (error) {
+      toaster.error({ title: L.actions.downloadDanfe, description: extractApiErrorMessage(error) });
+    }
+  };
+
+  // Nota digitada ainda não lançada: a recusa (ex.: já lançada) aparece com a frase do servidor.
+  const [toDelete, setToDelete] = useState<ReceivedDocumentRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const removeManual = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      await deleteManualDocument(toDelete.uuid);
+      setToDelete(null);
+      toaster.success({ title: L.toasts.manualDeleted });
+      await refresh();
+    } catch (error) {
+      toaster.error({ title: L.actions.deleteManual, description: extractApiErrorMessage(error) });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -258,6 +315,19 @@ export default function ReceivedDocumentsList() {
               {L.actions.downloadXml}
             </Actions.Item>
           )}
+          {!typed && (isNfe ? canDanfeNfe : canDanfeNfse) && (
+            <Actions.Item icon={<Icon as={FiFileText} />} onClick={() => void downloadDanfe(row)}>
+              {L.actions.downloadDanfe}
+            </Actions.Item>
+          )}
+          {typed && pending && canDeleteManual && (
+            <>
+              <Actions.Separator />
+              <Actions.Item icon={<Icon as={FiTrash2} />} tone="danger" onClick={() => setToDelete(row)}>
+                {L.actions.deleteManual}
+              </Actions.Item>
+            </>
+          )}
         </Actions>
       </Flex>
     );
@@ -286,24 +356,27 @@ export default function ReceivedDocumentsList() {
     { key: 'issuer', header: L.columns.issuer, minWidth: '160px' },
     { key: 'value', header: L.columns.value, align: 'right' },
     { key: 'manifest', header: L.columns.manifest },
-    // A ordem (sugerida, vinculada ou na alçada) fica sob a situação do lançamento: uma coluna a menos em 1366 px.
+    // A ordem (sugerida, escolhida ou vinculada) fica sob a situação do lançamento: uma coluna a menos em 1366 px.
     { key: 'launch', header: L.columns.launch },
     { key: 'actions', header: '' },
   ];
 
   const orderLine = (row: ReceivedDocumentRow) => {
     if (!row.order) return null;
-    const tag =
-      row.order.relation === 'linked' ? L.orderLinked : row.order.relation === 'awaiting' ? L.orderAwaiting : L.orderSuggested;
+    const { relation, uuid, code } = row.order;
+    const tag = relation === 'linked' ? L.orderLinked : relation === 'chosen' ? L.orderChosen : L.orderSuggested;
     return (
-      <Flex gap={1} align="center" wrap="nowrap" aria-label={`${L.columns.order}: ${row.order.code} · ${tag}`}>
-        <Text as="span" fontSize="sm" color="fg.muted" whiteSpace="nowrap">
-          {row.order.code}
-        </Text>
-        <Badge
-          label={tag}
-          variant={row.order.relation === 'linked' ? 'success' : row.order.relation === 'awaiting' ? 'warning' : 'info'}
-        />
+      <Flex gap={1} align="center" wrap="nowrap">
+        <Link asChild fontSize="sm" whiteSpace="nowrap">
+          <RouterLink
+            to={purchaseOrderEntityPath(uuid)}
+            aria-label={`${L.columns.order}: ${code}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {code}
+          </RouterLink>
+        </Link>
+        <Badge label={tag} variant={relation === 'linked' ? 'success' : relation === 'chosen' ? 'neutral' : 'info'} />
       </Flex>
     );
   };
@@ -331,8 +404,15 @@ export default function ReceivedDocumentsList() {
             {dateBr(row.issued_at)}
           </Text>
           {row.source === 'manual' && (
-            <Flex mt={1}>
+            <Flex mt={1} gap={1} align="center">
               <Badge label={text.manual.sources.manual} variant="neutral" />
+              {row.manual_reason && (
+                <HintIcon
+                  label={fill(text.manual.sourceReason, {
+                    reason: row.manual_reason_text ?? text.manual.reasons[row.manual_reason],
+                  })}
+                />
+              )}
             </Flex>
           )}
         </Stack>
@@ -376,7 +456,12 @@ export default function ReceivedDocumentsList() {
   }));
 
   const viewOptions = [
-    ...RECEIVED_VIEWS.map((key) => ({ key: key as string, label: L.views[key], count: counts?.[key] })),
+    // "Digitadas" corta a lista pela origem, não pela situação: aparece sem contagem, como no front oficial.
+    ...RECEIVED_VIEWS.map((key) => ({
+      key: key as string,
+      label: L.views[key],
+      count: key === 'manual' ? undefined : counts?.[key],
+    })),
     ...saved.map((filter) => ({ key: `${SAVED_PREFIX}${filter.uuid}`, label: filter.name, icon: 'star' as const })),
   ];
   // A visão de abertura ("A lançar") e "Todos" não contam como filtro: vazias, mostram o vazio guiado (07/12/2026).
@@ -385,16 +470,21 @@ export default function ReceivedDocumentsList() {
   return (
     <ContainerGrid>
       <Flex mb={1} justify="space-between" align="flex-start" gap={4} wrap="wrap">
-        <PageHeader title={L.pageTitle} description={L.pageSubtitle} count={listQuery.data ? rows.length : undefined} />
-        {canUpload && (
-          <Flex gap={2} wrap="wrap">
-            {/* O XML é o caminho principal; a nota sem XML é o secundário, com motivo (07/12/2026). */}
-            <Button title={L.manual} action="add" variant="ghost" type="button" onClick={() => setManualOpen(true)} />
+        <PageHeader title={L.pageTitle} description={L.pageSubtitle} count={listQuery.data?.total} />
+        <Flex gap={2} wrap="wrap">
+          {/* O XML é o caminho principal; a nota sem XML é o secundário, com motivo (07/12/2026). */}
+          {canManual && <Button title={L.manual} action="add" variant="ghost" type="button" onClick={() => setManualOpen(true)} />}
+          {canUpload && (
             <Button title={L.upload} action="upload" variant="secondary" type="button" onClick={() => setUploadOpen(true)} />
-          </Flex>
-        )}
+          )}
+        </Flex>
       </Flex>
-      {capture && (
+      {capture && capture.failing_issuers.length > 0 && (
+        <Box mb={3}>
+          <CaptureFailureNotice capture={capture} canEditIssuer={can('issue_edit')} text={text} />
+        </Box>
+      )}
+      {capture && capture.failing_issuers.length === 0 && (
         <Flex align="center" gap={1} mb={3} color={capture.failed_at ? 'feedBack.warnMain' : 'fg.muted'} fontSize="sm">
           <Text as="span">
             {capture.failed_at
@@ -411,7 +501,7 @@ export default function ReceivedDocumentsList() {
         onSearch={(value) => {
           setSearch(value);
           setActiveSaved(null);
-          resetSelection();
+          restart();
         }}
         searchPlaceholder={L.searchPlaceholder}
         quickFilters={
@@ -436,7 +526,7 @@ export default function ReceivedDocumentsList() {
           onChange={(key) => {
             chooseKind(key);
             setActiveSaved(null);
-            resetSelection();
+            restart();
           }}
         />
         <Box role="group" aria-label={L.issuerLabel} w={{ base: 'full', md: '18rem' }}>
@@ -449,7 +539,7 @@ export default function ReceivedDocumentsList() {
             onChange={(picked) => {
               setIssuer(((picked as Option | null)?.value as string | undefined) || null);
               setActiveSaved(null);
-              resetSelection();
+              restart();
             }}
           />
         </Box>
@@ -457,7 +547,7 @@ export default function ReceivedDocumentsList() {
         }
         actions={
           activeSaved ? (
-            <Button title={L.deleteFilter} variant="ghost_danger" size="sm" type="button" onClick={() => void removeSaved()} />
+            <Button title={L.deleteFilter} variant="ghost_danger" size="sm" type="button" onClick={() => setConfirmRemove(true)} />
           ) : (
             <Button title={L.saveFilter} variant="ghost" size="sm" type="button" onClick={() => setSaveOpen(true)} />
           )
@@ -481,12 +571,45 @@ export default function ReceivedDocumentsList() {
             <Spinner />
           </Flex>
         ) : tableRows.length ? (
-          <SimpleTable
-            columns={columns}
-            rows={tableRows}
-            ariaLabel={L.pageTitle}
-            onRowClick={(uuid) => navigate(entryInvoicePath({ document: uuid }))}
-          />
+          <>
+            <SimpleTable
+              columns={columns}
+              rows={tableRows}
+              ariaLabel={L.pageTitle}
+              onRowClick={(uuid) => navigate(entryInvoicePath({ document: uuid }))}
+            />
+            {pages > 1 && (
+              <Flex mt={4} gap={3} justify="flex-end" align="center">
+                <Text fontSize="sm" color="fg.muted" aria-live="polite">
+                  {fill(L.pageInfo, { page: currentPage, pages })}
+                </Text>
+                <Button
+                  title={L.previousPage}
+                  action="previous"
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  disabled={currentPage <= 1 || listQuery.isFetching}
+                  onClick={() => {
+                    setPage(currentPage - 1);
+                    resetSelection();
+                  }}
+                />
+                <Button
+                  title={L.nextPage}
+                  action="next"
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  disabled={currentPage >= pages || listQuery.isFetching}
+                  onClick={() => {
+                    setPage(currentPage + 1);
+                    resetSelection();
+                  }}
+                />
+              </Flex>
+            )}
+          </>
         ) : filtered ? (
           <Stack align="center" gap={1} py={10} textAlign="center">
             <Text fontWeight="semibold">{L.empty.filteredTitle}</Text>
@@ -498,12 +621,37 @@ export default function ReceivedDocumentsList() {
             icon="inbox"
             title={L.empty.title}
             description={L.empty.description}
-            action={{ label: L.upload, onClick: () => setUploadOpen(true) }}
-            secondaryAction={{ label: L.manual, onClick: () => setManualOpen(true) }}
-            disabledReason={canUpload ? undefined : L.empty.noPermission}
+            action={
+              canUpload || !canManual
+                ? { label: L.upload, onClick: () => setUploadOpen(true) }
+                : { label: L.manual, onClick: () => setManualOpen(true) }
+            }
+            secondaryAction={canUpload && canManual ? { label: L.manual, onClick: () => setManualOpen(true) } : undefined}
+            disabledReason={canUpload || canManual ? undefined : L.empty.noPermission}
           />
         )}
       </Box>
+
+      <DeleteConfirmDialog
+        isOpen={confirmRemove}
+        onClose={() => setConfirmRemove(false)}
+        onConfirm={() => void removeSaved()}
+        isLoading={removing}
+        title={fill(L.deleteFilterTitle, { name: saved.find((filter) => filter.uuid === activeSaved)?.name ?? '' })}
+        description={L.deleteFilterDescription}
+        confirmButtonText={L.deleteFilter}
+        hideQuestionMark
+      />
+      <DeleteConfirmDialog
+        isOpen={!!toDelete}
+        onClose={() => setToDelete(null)}
+        onConfirm={() => void removeManual()}
+        isLoading={deleting}
+        title={fill(L.deleteManualTitle, { document: toDelete ? documentLabel(toDelete, text) : '' })}
+        description={L.deleteManualDescription}
+        confirmButtonText={L.actions.deleteManual}
+        hideQuestionMark
+      />
 
       <ManifestDialog
         rows={manifestRows}
@@ -542,6 +690,7 @@ export default function ReceivedDocumentsList() {
           // A nota digitada segue direto para a conferência, na mesma ficha.
           navigate(entryInvoicePath({ document: row.uuid }));
         }}
+        onOpenExisting={(uuid) => navigate(entryInvoicePath({ document: uuid }))}
         author={author}
       />
     </ContainerGrid>

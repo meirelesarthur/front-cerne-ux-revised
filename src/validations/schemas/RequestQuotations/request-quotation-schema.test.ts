@@ -71,6 +71,16 @@ describe('requestQuotationSchema — FIELD-01..04 (Dialog Criar/Editar Cotação
     await expect(schema.validate(payload)).resolves.toBeTruthy();
   });
 
+  it('frete, prazo e fornecimento parcial são opcionais; prazo de 0 a 365 dias inteiros', async () => {
+    const messages = languageGB.requestQuotations.requestQuotation;
+    const check = (patch: object) => schema.validate({ ...validPayload, ...patch });
+    await expect(check({ freight_value: null, delivery_days: null, accepts_partial: true })).resolves.toBeTruthy();
+    await expect(check({ freight_value: 120.5, delivery_days: 365 })).resolves.toBeTruthy();
+    await expect(check({ freight_value: -1 })).rejects.toThrow(messages.publicForm.validation.freightMin);
+    await expect(check({ delivery_days: 1.5 })).rejects.toThrow(messages.form.validation.deliveryDaysInvalid);
+    await expect(check({ delivery_days: 366 })).rejects.toThrow(messages.form.validation.deliveryDaysMax);
+  });
+
   it('note ausente PASSA (FIELD-04, opcional, sem limite server-side)', async () => {
     const payload = { ...validPayload, note: null };
 

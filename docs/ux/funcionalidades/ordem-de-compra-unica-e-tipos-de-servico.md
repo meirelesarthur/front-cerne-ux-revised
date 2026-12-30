@@ -1,6 +1,6 @@
 # Solicitação e Ordem de compra, Tipos de serviço e Operações
 
-Atualizado em 08/12/2026 (aprovação da Cotação por proposta, nova rodada e Ordens por fornecedor no perfil Simples; decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto; onda F2: rateio sobre a C-18; onda F7a: "Vincular nota" pela nota de entrada por conferência; onda F7b: "Gerar financeiro", Operação por linha na Ordem da Cotação e permissões) · Status: feito + protótipo (não portar) + proposta
+Atualizado em 29/12/2026 (Ordem igual à do front oficial: total a pagar com IBS e CBS, parcelas por forma, saldo por linha, CT-e, safra e filtro da lista) · antes, em 08/12/2026 (aprovação da Cotação por proposta, nova rodada e Ordens por fornecedor no perfil Simples; decisões do dono de 02/12, incluindo o objeto único de compra; Tipos de serviço e Serviços; leva 2 da Ordem: rateio do custo, "Vincular nota" e conferência física; onda F1 da fila fiscal: busca de itens pelo tipo de produto; onda F2: rateio sobre a C-18; onda F7a: "Vincular nota" pela nota de entrada por conferência; onda F7b: "Gerar financeiro", Operação por linha na Ordem da Cotação e permissões) · Status: feito + protótipo (não portar) + proposta
 
 Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md) (fim da OS, Apontamento, Web × App),
 [central-de-agrupador.md](central-de-agrupador.md) (centrais do menu),
@@ -11,6 +11,36 @@ Relacionados: [ordem-de-servico-apontamento.md](ordem-de-servico-apontamento.md)
 > **Solicitações de compra** e a **Ordem de compra** é outra coisa (ver "Regras vigentes").
 
 ## Regras vigentes
+
+**Ordem de compra igual à do front oficial (29/12/2026; protótipo, não portar: as regras já existem no oficial)** — onde
+um texto mais antigo deste documento disser diferente sobre a Ordem, vale este bloco
+
+- **Total a pagar** = itens (sem a bonificação) − saldo cancelado + despesas + **IBS e CBS**. A linha de bonificação
+  mostra o imposto, mas ele não entra no total. A faixa da alçada continua pelo total dos itens.
+- **Impostos:** IBS e CBS por item, com o cálculo de demonstração do orçamento (nenhuma alíquota nova). "Recalcular" só
+  em "Aguardando aprovação" ou "Aguardando a compra"; as parcelas acompanham o novo total na mesma proporção.
+- **Parcelas:** cada uma tem vencimento, percentual, valor e **forma de pagamento** (a do topo vale para as novas e para
+  as que a seguiam). A soma tem de ser igual ao total a pagar (um centavo de arredondamento passa), nenhuma vence antes da
+  data da Ordem e sem valor a pagar não há parcela. "Editar parcelas" só em "Aguardando a compra". Com título gerado, a
+  situação de cada uma (paga, paga em parte, vencida, em aberto) vem do Contas a pagar.
+- **Entrega:** "Editar entrega" muda previsão, local, transportadora, descarga e observação enquanto a Ordem aguarda a
+  compra ou está parcialmente recebida; trocar a previsão guarda a **previsão original**.
+- **Cancelar saldo é por linha:** a quantidade vai até o saldo da linha e a justificativa é obrigatória. A coluna
+  "Cancelado" mostra o que saiu.
+- **A Operação da linha é só leitura na Ordem:** quem escolhe é a Cotação ou a criação da avulsa.
+- **Frete e serviço:** a linha é de produto (NF-e), serviço (NFS-e) ou frete (CT-e), pelo Tipo da operação. Com serviço ou
+  frete, a Ordem mostra o saldo por documento. **"Vincular CT-e"** baixa as linhas de frete na proporção do saldo; CT-e
+  acima do saldo só com aceite (fecha o frete), e um CT-e não baixa duas ordens.
+- **Conferência física:** quem conferiu e a hora são do sistema. **"Dar baixa sem nota"** só na linha de serviço, com
+  quantidade até o saldo. Quantidade diferente do saldo só avisa.
+- **Avulsa com produto e serviço gera duas ordens:** a de produto fica com o código, o frete e as despesas; a de serviço
+  leva "-2". Cada parcela é repartida na proporção das duas.
+- **Avulsa:** a fazenda é a **ativa no topo do sistema** (sem campo); a **safra** é opcional e só oferece as ativas na data
+  da compra; produto repetido com a mesma Operação é recusado; valor **acima da maior alçada** do tipo não cria a Ordem.
+- **"Mais ações":** transferir (desabilitado em aprovação), assumir (só sem responsável), informar situação, PDF da ordem e
+  enviar ordem ao fornecedor, conforme a situação e a permissão de editar.
+- **Lista:** filtro lateral (fornecedor, situação, fazenda, operação e período), 10 por página e total a pagar com frete e
+  impostos.
 
 **Aprovação por proposta e Ordens por fornecedor (decisões do dono de 08/12/2026; protótipo, não portar)** — detalhe,
 premissas PP-1 a PP-9 e roteiros em [cotacao-de-compra.md](cotacao-de-compra.md)
@@ -177,10 +207,10 @@ Base: `CORE_WORKSPACE/06-Propostas_Evolucao/convergencia-suprimentos-fiscal.md` 
     (decisão do dono, presunções 9 e 10): com a flag, a nota de entrada nunca vai à alçada, sem a tolerância de 2%; o
     preço acima aceito só fica registrado, e "Recusar o item" saiu. Sem a flag fiscal, o diálogo desta
     leva. Detalhe em [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md).
-- **02/12/2026 — "Conferência física"** (o antigo recebimento): registro da **chegada física sem mexer no saldo** — quem
-  conferiu, quando, observação e as quantidades conferidas; **opcional**. Premissa PR-9: para **serviço sem nota**, é o
-  único jeito de **concluir** a linha (o interruptor "Serviço sem nota: concluir a linha com esta conferência" baixa o
-  saldo dela).
+- **02/12/2026 — "Conferência física"** (o antigo recebimento): registro da **chegada física sem mexer no saldo** — ~~quem
+  conferiu, quando~~, observação e as quantidades conferidas; **opcional**. Premissa PR-9: para **serviço sem nota**, é o
+  único jeito de **concluir** a linha (~~"Serviço sem nota: concluir a linha com esta conferência"~~ "Dar baixa sem nota"
+  baixa o saldo dela). Quem conferiu, a data e o nome do interruptor: Substituída em 29/12/2026 (front oficial).
 - **02/12/2026 — "Parcialmente recebida" continua**, agora movida pela nota vinculada (e pela conclusão do serviço sem
   nota).
 
@@ -197,18 +227,19 @@ Base: `CORE_WORKSPACE/06-Propostas_Evolucao/convergencia-suprimentos-fiscal.md` 
 - **Um título só** (ESP-25, aceite 4): a ordem que já tem título, ou que tem nota vinculada (o título nasce da nota),
   não gera outro; a recusa tem a mesma frase na tela e no simulador (`payableFromPurchase`). Se outra pessoa gerou o
   título enquanto o diálogo estava aberto, a recusa aparece e a ordem recarrega com "Ver título".
-- **Operação por linha na Ordem gerada pela Cotação** (ESP-23, regra 2): com a ordem "Aguardando a Compra" (6), a linha
+- ~~**Operação por linha na Ordem gerada pela Cotação** (ESP-23, regra 2): com a ordem "Aguardando a Compra" (6), a linha
   que não recebeu nada troca a Operação na coluna "Operação", só entre as Operações da mesma classe (gera financeiro ou
-  bonificação), para o total não mudar; a recusa tem a mesma frase na tela e no simulador (`lineOperation`) (PF7-26).
-- **Quem faz o quê na Ordem** (PF7-29): cancelar saldo, conferência física e trocar a Operação da linha pedem
-  `request-purchases_edit`; "Vincular nota", `request-purchases_edit` ou `invoices_create` (a Faturista vincula a nota);
+  bonificação), para o total não mudar; a recusa tem a mesma frase na tela e no simulador (`lineOperation`) (PF7-26).~~
+  Substituída em 29/12/2026 (front oficial): a coluna é só leitura.
+- **Quem faz o quê na Ordem** (PF7-29): cancelar saldo, conferência física ~~e trocar a Operação da linha~~, editar entrega e
+  parcelas, recalcular impostos e vincular CT-e (29/12/2026) pedem `request-purchases_edit`; "Vincular nota", `request-purchases_edit` ou `invoices_create` (a Faturista vincula a nota);
   "Gerar financeiro", `request-purchases_financial`. O Contador só consulta: a Ordem abre sem botões além de "Voltar".
   Sem a flag fiscal, como antes.
 
 | Código | Quem decide | Premissa | Onde mexe se mudar |
 |---|---|---|---|
-| PF7-26 | **Dono** | A Operação da linha da Ordem da Cotação só muda com a ordem "Aguardando a Compra" (6), na linha sem nada recebido, e para a mesma classe (gera financeiro ou bonificação) | `OrdensCompra/prototype/lineOperation.ts`, `purchaseOrdersDemo.ts` (`/line-operation`) |
-| PF7-27 | **Financeiro** | "Gerar financeiro" só na ordem recebida (8 e 9) sem nota; valor = recebido × preço das linhas que geram financeiro; parcelas da ordem na mesma proporção ou uma a 30 dias; rateio herdado da ordem | `src/utils/payableFromPurchase.ts` (`orderPayableBase`, `orderFinancialAction`, `defaultPayableDue`) |
+| ~~PF7-26~~ | **Dono** | ~~A Operação da linha da Ordem da Cotação só muda com a ordem "Aguardando a Compra" (6), na linha sem nada recebido, e para a mesma classe (gera financeiro ou bonificação)~~ Substituída em 29/12/2026 (front oficial) | ~~`lineOperation.ts`, `/line-operation`~~ (removidos) |
+| PF7-27 | **Financeiro** | "Gerar financeiro" só na ordem recebida (8 e 9) sem nota; valor = recebido × preço das linhas que geram financeiro, mais frete, seguro, outras despesas e IBS/CBS na parte recebida (29/12/2026, como a API); parcelas da ordem na mesma proporção ou uma a 30 dias; rateio herdado da ordem | `src/utils/payableFromPurchase.ts` (`orderPayableBase`, `orderFinancialAction`, `defaultPayableDue`) |
 | PF7-29 | **Dono** | Permissões da Ordem como acima; a Faturista vincula a nota e o Contador só consulta. O mapa definitivo de perfis é da UT-05 | `PurchaseOrderEntityDetail.tsx` (`canEdit`, `canLinkInvoice`, `canFinancial`) |
 
 **Solicitação de compra × Ordem de compra (conceito de 26/11, depois da conversa do dono com o CEO)**
@@ -277,8 +308,8 @@ Base: `CORE_WORKSPACE/06-Propostas_Evolucao/convergencia-suprimentos-fiscal.md` 
   **Completo** Pedido → Cotação → Ciência → Aprovação → Ordem (dupla ciência depois da cotação), mostradas na
   Solicitação, na Cotação e na Ordem. Recebimento e encerramento são de cada Ordem, na tela dela. ~~Padrão e Completo com as mesmas etapas, a "ciência da diretoria" depois da aprovação e
   a linha indo até Recebimento e Encerrada~~ — substituída em 27/11.
-- **27/11 — A previsão de entrega da Ordem é só leitura** (sem "Alterar previsão"). ~~"Definir/Alterar previsão" no
-  detalhe da Ordem (26/11)~~ — substituída em 27/11.
+- ~~**27/11 — A previsão de entrega da Ordem é só leitura** (sem "Alterar previsão"). "Definir/Alterar previsão" no
+  detalhe da Ordem (26/11) — substituída em 27/11.~~ Substituída em 29/12/2026 (front oficial): "Editar entrega".
 - **27/11 — Mapa de cotações abre em pop-up, no lugar do Excel:** compara os fornecedores item a item, com o **mais
   barato no geral primeiro** (quem cotou todos os itens, do menor para o maior total; depois quem cotou parte; por
   último quem não respondeu), o **menor preço de cada item** em destaque e ~~o "**melhor de cada item**" (total,
@@ -304,6 +335,32 @@ Base: `CORE_WORKSPACE/06-Propostas_Evolucao/convergencia-suprimentos-fiscal.md` 
   `supplyEmergencyRowBg`).
 
 ## O que mudou
+
+### Ordem igual à do front oficial (protótipo, não portar, 29/12/2026)
+
+| Onde | O que a pessoa vê |
+|---|---|
+| Lista | "Filtros" abre o filtro lateral; 10 ordens por página; o total é o total a pagar |
+| Detalhe, aba Itens | Colunas "Cancelado" e IBS/CBS, etiqueta do tipo da linha, totais ("Total dos itens", "Bonificação (informativo)", "Total a pagar"), saldo por documento e a seção de impostos com "Recalcular" |
+| Detalhe, abas Entrega e Pagamento | "Editar entrega", "Previsão original", forma e situação de cada parcela, "Editar parcelas", "Soma das parcelas" × total a pagar |
+| Detalhe, aba Histórico | "Histórico (n)": decisões e movimentações numa aba só (~~histórico acima das abas~~) |
+| Detalhe, ações | "Mais ações", "Cancelar saldo" por linha, "Vincular CT-e", "Conferência física" com "O que chegou" e "Dar baixa sem nota" |
+| Nova ordem avulsa | Safra, forma de pagamento, gerador e editor de parcelas, prévia dos impostos e do total a pagar, aviso das duas ordens e bloqueio acima da maior alçada |
+
+- **Nomes trocados:** "Total financeiro" → "Total dos itens"; "Total da ordem com despesas" → "Total a pagar"; "Total
+  parcelado" → "Soma das parcelas"; "Pedido-pai" → "Pedido de origem"; "Nova ordem de compra avulsa" → "Nova ordem
+  avulsa"; "Condição de pagamento" → "Forma de pagamento"; "1º vencimento" → "Vencimento da 1ª parcela"; "Dias entre
+  parcelas" → "Intervalo entre parcelas (dias)"; "Vlr. unitário" → "Unitário"; "Produto / descrição" → "Item"; "Conferido
+  por" → "Quem conferiu"; "Itens conferidos" → "O que chegou"; "concluiu a linha" → "baixa sem nota".
+- **Telas (`src/pages/Administrativo/OrdensCompra/prototype/`):** `PurchaseOrderEntityDetail`, `PurchaseOrderEntityList`,
+  `PurchaseOrderStandaloneForm`, `PhysicalConferenceDialog` e `Solicitacao/prototype/PrototypeFinancePanels` refeitas; novos
+  `OrderActionDialogs`, `OrderMoreActions`, `OrderInstallmentsEditor`, `OrderTaxes`, `OrderDetailParts`,
+  `StandaloneOrderPanels` e `FilterSidePurchaseOrders`. Saíram `StandaloneInstallmentsTable` e `lineOperation`.
+- **Regras puras (mesma pasta):** `orderInstallments`, `orderGroups`, `orderMoreActionItems`, `purchaseHarvest`,
+  `purchaseOrderLines`, `purchaseOrderReceiving` e `standaloneOrder`; a tela e o simulador usam as mesmas funções e frases.
+- **Simulador (não portar):** rotas novas em `purchaseOrdersDemo.ts` (entrega, parcelas, impostos, CT-e, cancelar por
+  linha, prévia da avulsa, "Mais ações"), dados em `purchaseOrderFlowDemo.ts` e a Ordem **0028** (NPK com frete).
+- **Textos:** módulo `orderFlow` (`languagePurchaseOrderFlow.ts` nos 3 idiomas e no tipo); as chaves antigas sem uso saíram.
 
 ### Tela única de Solicitações de compra (feito, 25/11; nome corrigido em 26/11)
 
@@ -515,13 +572,13 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
   **"Adicionar bonificação"** cria uma linha com a primeira operação que não gera financeiro e a descrição da última
   linha preenchida (o mesmo produto). Na bonificação o valor unitário é opcional. O envio leva `operation_uuid` em
   cada item. Total financeiro e "Bonificação (informativo)" embaixo dos itens.
-- **Ordem avulsa — parcelas em tabela:** com a condição de pagamento, as parcelas aparecem numa **tabela editável**
+- ~~**Ordem avulsa — parcelas em tabela:** com a condição de pagamento, as parcelas aparecem numa **tabela editável**
   (vencimento e valor na própria linha, como as condições de pagamento da cotação pública), nascidas iguais do nº de
   parcelas, do 1º vencimento e do intervalo sobre **total financeiro + despesas**. Ajustar uma parcela deixa a tabela
   "à mão" ("Recalcular parcelas" volta às iguais; mudar nº, 1º vencimento, intervalo ou despesas gera de novo).
   Embaixo, a mesma conferência "soma das parcelas × total" da aba Pagamento (`PaymentCheckBanner`, extraído de
-  `PrototypePaymentPanel`). Não grava com parcela sem vencimento/valor nem com a soma diferente do total. ~~Frase de
-  prévia "N parcela(s) de R$ X — total R$ Y" (26/11)~~ — substituída (chave `installmentsPreview` removida).
+  `PrototypePaymentPanel`). Não grava com parcela sem vencimento/valor nem com a soma diferente do total.~~ Substituída
+  em 29/12/2026 (front oficial): `OrderInstallmentsEditor` (ver "Ordem igual à do front oficial", acima).
 - **Recebimento por linha e "Parcialmente recebida":** ~~o "Registrar recebimento" lista cada linha com saldo (compra e
   bonificação separadas, com a operação e a etiqueta)~~ — desde a leva 2 de 02/12/2026, o saldo baixa pelo **"Vincular
   nota"** (casamento item a item, compra e bonificação separadas) e a chegada é a **"Conferência física"** (ver "Leva 2
@@ -573,7 +630,7 @@ Plano em [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md
 - **Detalhe:** situação **"Aguardando aprovação"** (roxo, a mesma cor da Cotação que aguarda a alçada) e o painel
   **"Aprovação da alçada"** — o mesmo da Cotação (`ApprovalRoundPanel`): a vez de cada um, "Aguardando <nome>" para o
   encarregado que espera, "Agora: 2ª aprovação, de <encarregado>…", "Aprovar como <pessoa>" / "Recusar" (motivo) só
-  para quem está na vez e o **"Histórico de aprovações"**. Sem "Registrar recebimento" nem "Cancelar saldo" até
+  para quem está na vez e o ~~"Histórico de aprovações"~~ **"Histórico de decisões"** (29/12/2026, front oficial). Sem "Registrar recebimento" nem "Cancelar saldo" até
   aprovar. Completa a aprovação, a Ordem fica **"Aguardando a Compra"**; recusada, **"Recusada"** (vermelho) com o
   campo **"Motivo da recusa"**.
 - **Lista:** visão nova **"Em aprovação"** (entre Abertas e Recebidas); a recusada só aparece em "Todas". Na coluna
@@ -909,7 +966,7 @@ tipo; ~~`prototype.receipt`~~). Kit: `SimpleTable`, `RepeaterList`, `RemainingBa
 | Rodapé da Ordem recebida sem nota | "Gerar financeiro" (com `request-purchases_financial`); depois do título, "Ver título" |
 | Diálogo "Gerar financeiro" | `CustomDialog` de formulário com o título, a ordem e o fornecedor e a dica de que os dados vêm da ordem (`HintIcon`); fornecedor, fazenda e valor (`DetailGrid`); parcelas (vencimento em `Input`, valor em `MoneyInput`, "Adicionar parcela", o total das parcelas); rateio (C-18 editável); recusa pela C-16; "Cancelar" e "Gerar título" |
 | Aba Pagamento | "Títulos a pagar" (`RequestTabHeader` com a contagem e a dica) com o código ligado (`CodeLink`), o tipo e a origem |
-| Aba Itens (Ordem da Cotação, "Aguardando a Compra") | A coluna "Operação" vira seletor (`Select`) na linha que não recebeu nada, só com as Operações da mesma classe |
+| ~~Aba Itens (Ordem da Cotação, "Aguardando a Compra")~~ | ~~A coluna "Operação" vira seletor (`Select`) na linha que não recebeu nada, só com as Operações da mesma classe~~ Substituída em 29/12/2026 (front oficial): só leitura; `lineOperation.ts`, o serviço e a rota do simulador saíram |
 
 - **Telas (não portar):** `OrdensCompra/prototype/PurchaseOrderEntityDetail.tsx` (botões pelas permissões, "Gerar
   financeiro"/"Ver título", aba Pagamento com os títulos, seletor da Operação da linha) e
@@ -943,6 +1000,19 @@ tipo; ~~`prototype.receipt`~~). Kit: `SimpleTable`, `RepeaterList`, `RemainingBa
   "A fazer" abaixo e o doc acima).
 
 ## Como validar
+
+**Ordem igual à do front oficial (29/12/2026)**
+
+1. Ordem **0028** (NPK com frete, "Aguardando a compra"): total dos itens R$ 35.100,00, IBS e CBS somados no total a
+   pagar, e a soma das parcelas igual a ele; saldo por documento com NF-e e CT-e.
+2. "Editar parcelas": mude um valor → a diferença aparece e não grava até fechar; troque a forma de uma parcela.
+3. "Editar entrega": troque a previsão → aparece a "Previsão original".
+4. "Vincular CT-e": o de R$ 900,00 baixa 7,2 do frete e some da busca; o de R$ 3.400,00 pede o aceite.
+5. "Cancelar saldo": quantidade acima do saldo ou sem justificativa é recusada; com 2 do NPK, o total e as parcelas caem.
+6. Nova ordem avulsa com um produto e um serviço: aviso de duas ordens; ao criar, nascem a do código e a "-2".
+7. Lista: filtro lateral por fornecedor e período, contador de filtros e troca de página.
+8. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra/prototype
+   src/mocks/dev-api/handlers/purchaseOrderFlowDemo.test.ts`. Ainda não conferido no navegador.
 
 **Tela única de Ordens de compra**
 
@@ -1114,9 +1184,9 @@ recarregar entre os passos de um mesmo roteiro)**
    Boa Vista" com a conta "4.1.3.01.004 · Mão de obra temporária e avulsa" e "Do documento" → "Gerar título": "Título
    CP-xxxx gerado.", a aba Pagamento lista o título e o botão vira "Ver título", que abre o título (origem "Ordem de
    compra · Ordem 0020").
-2. Ordem **0016** (da Cotação, "Aguardando a Compra") → aba Itens → "Operação da linha 1" → "Mão de obra de terceiros
+2. ~~Ordem **0016** (da Cotação, "Aguardando a Compra") → aba Itens → "Operação da linha 1" → "Mão de obra de terceiros
    (diárias)": a Operação fica gravada e o "Total financeiro" não muda (R$ 54.600,00); "Bonificação de fornecedor" não
-   aparece na lista.
+   aparece na lista.~~ Substituída em 29/12/2026 (front oficial): a coluna "Operação" é só leitura.
 3. Com `contador@cerne-demo.test`: 0020 e 0016 só com "Voltar", sem o seletor da Operação. Com
    `faturista@cerne-demo.test`: a 0016 com "Vincular nota", sem "Gerar financeiro" e sem o seletor.
 4. Testes: `npx vitest run src/pages/Administrativo/OrdensCompra/prototype/lineOperation.test.ts
@@ -1170,6 +1240,12 @@ recarregar entre os passos de um mesmo roteiro)**
 - `npx tsc --noEmit -p .`
 
 ## A fazer
+
+**Ordem igual à do front oficial (29/12/2026)**
+
+- [x] **Front (protótipo):** as diferenças da Ordem (detalhe, lista e avulsa) e os nomes novos.
+- [ ] **Front:** conferir as telas no navegador (1366 px e celular), nos 3 idiomas.
+- [x] **Front (fiscal):** "Gerar financeiro" soma as despesas e o IBS/CBS do que chegou (`orderReceivedExtras`), como a API.
 
 **Ordens por proposta aprovada e por fornecedor (decisões de 08/12/2026)**
 
@@ -1238,7 +1314,7 @@ recarregar entre os passos de um mesmo roteiro)**
   protótipo).
 - [ ] **Front:** a Central "Trabalho e compras" ainda tem o card "Ordem de compra" abrindo o formulário de
   Solicitação; renomear para "Solicitação de compra" ou levar à Ordem (ver doc do Apontamento).
-- [ ] **Front:** editar entrega e pagamento depois de criada a Ordem (hoje só na criação da avulsa).
+- [x] **Front:** editar entrega e pagamento depois de criada a Ordem (29/12/2026: "Editar entrega" e "Editar parcelas").
 - [ ] **Backend (Onda 5):** `operation_uuid` por item da Ordem; total financeiro e parcelas só com as linhas cuja
   Operação gera financeiro; saldo por linha; situação "Parcialmente recebida"; parcelas com vencimento e valor livres
   (validar a soma); `date` e `buyer` da Cotação de origem no detalhe da Ordem.
@@ -1247,8 +1323,8 @@ recarregar entre os passos de um mesmo roteiro)**
   falta a API e a leitura do XML.)
 - [x] **Front:** Operação por linha também nas Ordens geradas pela Cotação ~~(hoje herdam a da Cotação; só a avulsa
   escolhe por linha)~~ — feito no protótipo em 03/12/2026 (onda F7b, com `FISCAL_PROTOTYPE`; PF7-26).
-- [ ] **Backend (F7b):** troca da Operação da linha da Ordem com a mesma regra (situação 6, linha sem recebimento,
-  mesma classe); "Gerar financeiro" da ordem recebida sem nota, com as parcelas e o rateio herdados e o título único
+- [ ] **Backend (F7b):** ~~troca da Operação da linha da Ordem com a mesma regra (situação 6, linha sem recebimento,
+  mesma classe)~~ (sem objeto desde 29/12/2026); "Gerar financeiro" da ordem recebida sem nota, com as parcelas e o rateio herdados e o título único
   recusado também ao gravar (ESP-25, regra 5 e aceites 3 e 4); a lista de títulos da ordem; a permissão
   `request-purchases_financial` e o mapa de perfis da PF7-29 (UT-05).
 - [ ] **Front:** a tabela de itens da Ordem cabe a 1366 px sem rolagem lateral (já passava antes da F7b).
@@ -1300,6 +1376,8 @@ recarregar entre os passos de um mesmo roteiro)**
 
 ### Pendências de decisão
 
+- **Divergência de preço (29/12/2026):** no oficial é decidida na nota de entrada, como aqui com a flag fiscal. Sem a flag,
+  o diálogo antigo ainda manda a Ordem para a alçada: manter esse caminho ou retirar?
 - **Solicitação × Ordem (26/11):** em que etapa a Solicitação gera as ordens (depois da cotação? da aprovação?); o
   que acontece com a situação da Solicitação quando tudo está em ordem; de onde vêm entrega e pagamento da Ordem
   gerada (na demonstração, a 1ª ordem herda os da Solicitação) e se podem ser editados depois.
@@ -1377,6 +1455,7 @@ recarregar entre os passos de um mesmo roteiro)**
 | 03/12/2026 | (commit da rodada final fiscal) | Conferido no navegador: com `VITE_FISCAL_PROTOTYPE=false` a Ordem não mostra "Gerar financeiro"; a tabela de itens que transborda em 1366 px ficou aberta no "A fazer" |
 | 04/12/2026 | (commit das presunções) | Com `FISCAL_PROTOTYPE`, a nota de entrada nunca vai à alçada e "Recusar o item" sai (presunções 9 e 10, detalhe em `nota-de-entrada-por-conferencia.md`); PR-5 e PR-6 ficam só para o diálogo sem a flag |
 | 08/12/2026 | (branch `cotacao-por-proposta`) | Decisões do dono: uma Ordem por proposta aprovada (~~vencedor por item~~), com frete, condição e prazo cotados; nova rodada de cotação como filho na etapa Cotação; perfil Simples com uma Ordem por fornecedor padrão; aviso "Esta solicitação gerou N ordens de compra" na Ordem; "melhor de cada item" do mapa riscado (sugestão por propostas); `SidePanel` com tamanho `xl`; exemplos 0025 e 0026 |
+| 29/12/2026 | (a commitar) | Ordem igual à do front oficial: total a pagar com IBS e CBS, forma e edição de parcelas, editar entrega, cancelar saldo por linha, CT-e e saldo por documento, "Mais ações", safra, duas ordens na avulsa mista, filtro lateral e paginação; nomes novos; riscadas a troca da Operação da linha, a previsão só leitura e a condição com parcelas automáticas |
 
 ## Anexo: Mapa de impacto no backend (Tipos de serviço e Serviços)
 

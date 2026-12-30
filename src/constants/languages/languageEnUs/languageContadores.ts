@@ -109,6 +109,32 @@ export const languageContadores: ModuleContadores = {
             'We could not look up the zip code right now. Fill in the address manually if needed.',
         },
       },
+      documentLookup: {
+        personFound: {
+          title: 'Person already registered',
+          description: "The registered person's data was filled in; review it before saving.",
+        },
+        cnpjInvalid: {
+          title: 'Invalid CNPJ',
+          description: 'The CNPJ entered is not valid. Check the digits or fill in the data manually.',
+        },
+        cnpjNotFound: {
+          title: 'CNPJ not found',
+          description: 'The tax authority returned no data for this CNPJ. Fill in the data manually.',
+        },
+        unavailable: {
+          title: 'CNPJ lookup unavailable',
+          description: 'The tax authority could not be queried right now. Fill in the data manually.',
+        },
+        rateLimited: {
+          title: 'Too many lookups in a row',
+          description: 'Wait a few moments before looking up another CNPJ.',
+        },
+        networkError: {
+          title: 'Failed to look up the document',
+          description: 'The data could not be fetched right now. Fill in the data manually.',
+        },
+      },
       validation: {
         razaoSocialRequired: 'Legal name is required',
         razaoSocialMaxLength: 'Legal name must be at most 80 characters',

@@ -35,7 +35,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { cteTipoMedidaOptions } from '@/constants/Fiscal/cte/options/cte-tipo-medida-options';
 import { cteUnidadeMedidaOptions } from '@/constants/Fiscal/cte/options/cte-unidade-medida-options';
 
-import type { CteForm } from '@/@types/v2/Fiscal/cte';
+import type { CteForm, CteMedidaFieldValue } from '@/@types/v2/Fiscal/cte';
 
 export interface MedidasFieldArrayProps {
   control: Control<CteForm>;
@@ -44,6 +44,11 @@ export interface MedidasFieldArrayProps {
   remove: UseFieldArrayRemove;
   errors: FieldErrors<CteForm>;
   disabled?: boolean;
+}
+
+/** Linha em branco: a do "Adicionar" e a primeira do CT-e novo (o grupo é obrigatório). */
+export function emptyCteMedida(): CteMedidaFieldValue {
+  return { codUnidade: null, tipoMedida: null, quantidadeCarga: null };
 }
 
 export function MedidasFieldArray({
@@ -62,7 +67,7 @@ export function MedidasFieldArray({
   const arrayError = (errors.medidas as any)?.message as string | undefined;
 
   function handleAdd() {
-    append({ codUnidade: null, tipoMedida: null, quantidadeCarga: null });
+    append(emptyCteMedida());
   }
 
   return (

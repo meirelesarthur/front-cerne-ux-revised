@@ -76,10 +76,126 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
   returns: {
     ariaLabel: 'Devoluciones de esta factura',
     empty: 'Ninguna devolución de esta factura.',
-    columns: { number: 'NF-e', date: 'Fecha', operation: 'Operación', total: 'Total', status: 'Situación' },
-    statuses: { processing: 'Enviando', authorized: 'Autorizada', rejected: 'Rechazada', cancelled: 'Cancelada' },
+    columns: {
+      number: 'NF-e',
+      date: 'Fecha',
+      operation: 'Operación',
+      total: 'Total',
+      status: 'Situación',
+      actions: 'Acciones',
+    },
+    statuses: {
+      draft: 'En digitación',
+      processing: 'Enviando',
+      authorized: 'Autorizada',
+      rejected: 'Rechazada',
+      cancelled: 'Cancelada',
+    },
     numberPending: 'En envío',
+    open: 'Abrir',
+    openAria: 'Abrir la devolución {document}',
     cancel: 'Cancelar devolución',
+    cancelAria: 'Cancelar la devolución {document}',
+  },
+  draft: {
+    title: 'Devolución en digitación',
+    description: 'La factura ya reserva el saldo.Verifique y emita, o ajuste las cantidades.',
+    authorized: 'Devolución autorizada: {document}.',
+    cancelled: 'Devolución cancelada: {document}. El saldo volvió a la factura de origen.',
+  },
+  effects: {
+    title: 'Stock y título',
+    hint: 'Lo que la autorización de esta devolución hizo en el stock y en el título de la factura de origen.',
+    preview: {
+      line: 'Al autorizar: salida de {count} ítems del stock y rebaja de {amount} en el título {title}.',
+      none: 'Sin efecto en el stock ni en el título.',
+      credit: 'Al autorizar: crédito por devolución de {amount}.',
+      compensation: 'Al autorizar: compensación de {amount} en el título abierto.',
+    },
+    empty: 'Ningún efecto en el stock ni en el título.',
+    columns: { effect: 'Efecto', quantity: 'Cantidad', amount: 'Valor', status: 'Situación' },
+    kinds: {
+      stock_out: 'Salida de stock',
+      stock_in: 'Entrada en stock',
+      payable_compensation: 'Compensada por devolución',
+      supplier_credit: 'Crédito por devolución',
+      income_reduction: 'Rebaja en el título a cobrar',
+      credit_pending: 'Crédito a tratar',
+    },
+    returnCredit: {
+      title: 'Crédito por devolución: {amount}',
+      body: 'El valor devuelto que superó el saldo del título se convirtió en un crédito con {partner}. Úselo en la Liquidación Cruzada. Queda separado de los anticipos.',
+    },
+    compensationLine:
+      'Cuota {installment} del título {title} liquidada sin movimiento bancario, vinculada a esta devolución.',
+    applied: 'Aplicado',
+    reversed: 'Deshecho',
+    creditPending: {
+      title: 'Crédito a tratar: {amount}',
+      reason:
+        'Este valor de la devolución no rebajó el título de la factura de origen (título ya pagado, o devolución del valor entero del título). No se creó ningún título nuevo: finanzas debe tratar el crédito.',
+      nextStep:
+        'Atención: el título de la factura de origen puede seguir abierto por este valor. No pague lo que fue devuelto.',
+    },
+  },
+  complementary: {
+    action: 'Emitir complementaria',
+    title: 'Factura complementaria',
+    eyebrow: 'Complementa la NF-e {number}/{series}',
+    saveAndCheck: 'Guardar y verificar',
+    issued: 'Complementarias de esta factura',
+    issuedColumns: { number: 'NF-e', mode: 'Tipo', status: 'Situación' },
+    draftNumber: 'En digitación',
+    sameCfop: 'La complementaria usa el mismo CFOP y la misma Operación de la factura de origen.',
+    deadline:
+      'Plazo: la complementaria de reajuste de precio debe salir hasta 3 días después del reajuste. Fuera de ese plazo, el ICMS de la diferencia se paga por DUA, con recargos (RICMS-ES, art. 542).',
+    created: 'Complementaria guardada. Verifique y emita la factura.',
+    source: { recipient: 'Destinatario', operation: 'Operación', issuer: 'Emisor' },
+    modes: {
+      title: '¿Qué va a complementar?',
+      price: {
+        label: 'Precio',
+        when: 'El precio subió después de la factura (ej.: venta a fijar). Informe el nuevo precio unitario; la factura sale con la diferencia.',
+      },
+      quantity: {
+        label: 'Cantidad',
+        when: 'Salió más de lo que dice la factura (ej.: diferencia de peso). Informe solo la cantidad adicional.',
+      },
+      tax: {
+        label: 'Solo impuesto',
+        when: 'El impuesto de la factura salió menor que el debido. Informe la base y el valor del impuesto adicional, siempre juntos.',
+      },
+    },
+    columns: {
+      item: 'Ítem',
+      original: 'En la factura de origen',
+      newPrice: 'Precio nuevo',
+      extraQuantity: 'Cantidad adicional',
+      extraIcms: 'ICMS adicional',
+      extraIpi: 'IPI adicional',
+      icmsBase: 'Base del ICMS',
+      ipiBase: 'Base del IPI',
+      difference: 'Diferencia',
+    },
+    fieldAria: '{field} de {item}',
+    originalLine: '{quantity} {unit} × {price}',
+    errors: {
+      reduction:
+        'La factura complementaria solo aumenta valor. Para reducir, use la devolución o hable con el contador.',
+      ofComplementary:
+        'Esta factura ya es complementaria. Emita la complementaria a partir de la factura original.',
+      notAuthorized: 'Solo una factura autorizada puede ser complementada.',
+      cancelled: 'Una factura cancelada no puede ser complementada.',
+      nothing: 'Informe al menos un ítem con valor adicional.',
+      taxPair: 'Informe la base y el valor del impuesto juntos.',
+    },
+    cooperative: {
+      title: '¿Cooperativa acreditada en ES?',
+      body: 'El destinatario está en ES y puede ser una cooperativa acreditada. Para el productor cooperado, el RICMS-ES (art. 534-Z-Z-Z-L) dispensa la factura del productor en la remesa para depósito: la cooperativa emite la NF-e de entrada. Para la fijación del precio el RICMS-ES no tiene regla expresa; confirme con su contador antes de emitir la complementaria, para no duplicar el documento.',
+      acknowledge: 'Leí y confirmo',
+      required:
+        'Marque "Leí y confirmo" en el aviso de la cooperativa para guardar la factura complementaria.',
+    },
   },
   emptyState: 'Todos los ítems de esta factura ya fueron devueltos.',
   blocks: {
@@ -120,7 +236,7 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
       nextStep: 'Vuelva al socio de la factura de origen o pida a quien tiene el permiso.',
     },
     partnerReason: {
-      reason: 'Falta el motivo del cambio de socio.',
+      reason: 'El motivo del cambio de socio debe tener de {min} a {max} caracteres.',
       nextStep: 'Informe por qué la devolución va a otro socio.',
     },
     reasonLength: {
@@ -131,20 +247,29 @@ export const languageFiscalReturn: ModuleFiscalReturn = {
   actions: {
     back: 'Volver',
     check: 'Conferir y emitir',
+    save: 'Guardar',
     openSource: 'Abrir la factura de origen',
     cancel: 'Cancelar devolución',
   },
   cancel: {
     summaryReturn: 'Devolución NF-e {number} · {partner} · {total}',
     summaryBalance: 'El saldo de los ítems vuelve a la factura de origen.',
+    summaryStockBack: 'El stock devuelto vuelve.',
+    summaryStockOut: 'El stock que entró con esta devolución sale de nuevo.',
+    summaryIncome: 'La reducción del título a cobrar se deshace.',
+    summaryCredit: 'El crédito por tratar de esta devolución se deshace.',
+    summaryReturnCredit: 'El crédito por devolución de {amount} se cancela.',
+    summaryCompensation: 'La compensación de {amount} se deshace y la cuota vuelve a quedar abierta.',
   },
   toasts: {
+    saved: 'Devolución guardada. Verifique y emita la factura.',
     authorized: 'Devolución autorizada: NF-e {number}.',
     cancelled: 'Devolución cancelada. El saldo volvió a la factura de origen.',
   },
   errors: {
     notFound: 'Factura de origen no encontrada.',
     notAuthorized: 'Solo la devolución autorizada puede ser cancelada.',
+    notDraft: 'Solo la devolución en digitación puede ser modificada.',
     cancelPermission: 'No tiene permiso para cancelar la devolución.',
   },
 };

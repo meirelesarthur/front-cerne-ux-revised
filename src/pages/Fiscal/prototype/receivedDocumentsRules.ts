@@ -31,27 +31,31 @@ export const MANIFEST_BATCH_MAX = 20;
 
 // 04/12/2026 (decisão do dono, presunção 13): sai "Ignorar" (e a visão "Ignorados"); todo documento fica na fila até
 // ser lançado.
-export type LaunchState = 'toLaunch' | 'draft' | 'divergent' | 'awaitingApproval' | 'launched' | 'linked';
-export type ReceivedView = 'pending' | 'divergent' | 'awaitingApproval' | 'launched' | 'all';
-export const RECEIVED_VIEWS: readonly ReceivedView[] = ['pending', 'divergent', 'awaitingApproval', 'launched', 'all'];
+// 29/12/2026 (front oficial): sai "Aguardando aprovação" (a nota de entrada não vai à alçada) e entra a visão pronta
+// "Digitadas" (nota sem XML, em qualquer situação, sem contagem).
+export type LaunchState = 'toLaunch' | 'draft' | 'divergent' | 'launched' | 'linked';
+export type ReceivedView = 'pending' | 'divergent' | 'launched' | 'all' | 'manual';
+export const RECEIVED_VIEWS: readonly ReceivedView[] = ['pending', 'divergent', 'launched', 'all', 'manual'];
+/** Documentos por página da lista. */
+export const RECEIVED_PER_PAGE = 20;
 
-/** O documento está na fila "a lançar" (sai dela quando é lançado ou vai para a alçada). */
+/** O documento está na fila "a lançar" (sai dela quando é lançado). */
 export const isPendingLaunch = (state: LaunchState) => state === 'toLaunch' || state === 'draft' || state === 'divergent';
 
-/** O documento já virou entrada (sozinho ou vinculado à ordem) ou espera a alçada da ordem. */
-export const isLaunched = (state: LaunchState) => state === 'launched' || state === 'linked' || state === 'awaitingApproval';
+/** O documento já virou entrada (sozinho ou vinculado à ordem). */
+export const isLaunched = (state: LaunchState) => state === 'launched' || state === 'linked';
 
-/** Situações de cada visão da lista. */
-export function viewIncludes(view: ReceivedView, state: LaunchState): boolean {
+/** Situações de cada visão da lista ("Digitadas" olha a origem do documento, não a situação). */
+export function viewIncludes(view: ReceivedView, state: LaunchState, source: 'xml' | 'manual' = 'xml'): boolean {
   switch (view) {
     case 'pending':
       return isPendingLaunch(state);
     case 'divergent':
       return state === 'divergent';
-    case 'awaitingApproval':
-      return state === 'awaitingApproval';
+    case 'manual':
+      return source === 'manual';
     case 'launched':
-      return state === 'launched' || state === 'linked';
+      return isLaunched(state);
     default:
       return true;
   }

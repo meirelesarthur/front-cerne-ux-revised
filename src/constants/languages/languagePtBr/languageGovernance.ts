@@ -291,16 +291,28 @@ export const languageGovernance: ModuleGovernance = {
       operationTypePlaceholder: 'Escolha o tipo',
       farm: 'Fazenda',
       farmPlaceholder: 'Escolha a fazenda',
-      date: 'Data da compra',
+      date: 'Data prevista da compra',
+      dateHint: 'Hoje ou uma data futura. Use uma data futura para ver alçadas e faixas agendadas.',
+      datePastError: 'Escolha hoje ou uma data futura.',
+      unsavedTitle: 'Alterações não salvas',
+      unsavedText:
+        'A simulação usa a configuração salva: perfil {profile}, {auto}. Salve para simular com o que está na tela.',
+      kind: 'Origem',
+      kinds: { quotation: 'Cotação', standalone: 'Ordem avulsa' },
+      requester: 'Quem pede',
+      requesterPlaceholder: 'Você (usuário logado)',
+      requesterHint:
+        'O solicitante da Cotação ou quem cria a Ordem avulsa. Ele não dá a 1ª aprovação da própria compra quando outro aprovador da faixa pode começar.',
       run: 'Simular',
       resultTitle: 'Resultado',
-      empty: 'Informe o valor, o tipo de operação, a fazenda e a data.',
+      empty: 'Informe o valor, o tipo de operação e a fazenda.',
       routes: {
-        direct: 'Gera a ordem direto',
+        direct: 'Sem aprovação',
         auto: 'Aprovada automaticamente',
         approval: 'Vai para a alçada',
         noRule: 'Sem alçada para este tipo',
         noApprover: 'Sem aprovador para esta fazenda',
+        aboveLimit: 'Acima da maior alçada',
       },
       reasons: {
         direct: 'No perfil Simples, a ordem nasce sem aprovação.',
@@ -308,9 +320,13 @@ export const languageGovernance: ModuleGovernance = {
         approval:
           'Passa do limite da aprovação automática: {used} já aprovados de {limit} no prazo desde {start}.',
         noRule: 'Cadastre a alçada deste tipo de operação antes de comprar.',
-        noApprover: 'Nenhum aprovador ativo desta faixa controla a fazenda.',
+        noApprover: 'Nenhum aprovador desta faixa consegue começar a aprovação nesta fazenda.',
+        aboveLimit:
+          'O valor passa do limite do último nível da alçada deste tipo. Cadastre um nível que cubra este valor.',
       },
       rows: {
+        kind: 'Origem',
+        requester: 'Quem pede',
         route: 'Caminho',
         why: 'Por quê',
         band: 'Faixa',
@@ -321,7 +337,15 @@ export const languageGovernance: ModuleGovernance = {
         quotes: 'Mínimo de cotações',
         rulesFrom: 'Alçadas em vigor desde',
       },
-      scienceYes: 'Antes da aprovação',
+      scienceBy: 'Antes da aprovação: {names}',
+      scienceNo: 'Não acontece: quem pede não tem encarregado entre os aprovadores ativos',
+      quotesNotApply: 'Não se aplica à Ordem avulsa',
+      excludedReasons: {
+        inactive: 'Inativo',
+        other_farm: 'Não controla esta fazenda',
+        requester: 'Solicitante da compra (não aprova a própria compra)',
+      },
+      withoutChain: 'sem encarregado',
       scienceHint:
         'No perfil Completo, o encarregado de quem pediu dá ciência antes da aprovação. A ciência não conta como aprovação.',
       requiredOf: '{required} de {total}',
@@ -345,6 +369,8 @@ export const languageGovernance: ModuleGovernance = {
       readOnly: 'Só quem altera os parâmetros da empresa muda esta tela.',
       dateHint:
         'A mudança vale para as compras enviadas a partir desta data. Compra já enviada segue com a regra de quando foi enviada.',
+      restoreVersion: 'Restaurar esta versão',
+      restoreTitle: 'Restaurar a versão de {date}',
     },
   },
   notices: {

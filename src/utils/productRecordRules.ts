@@ -68,10 +68,15 @@ export interface ProductSupplierLink {
   key: string;
   supplier_uuid: string | null;
   supplier_code: string | null;
+  /** Unidade da nota do fornecedor (`uCom`, até 6 letras); opcional, como no oficial (29/12/2026). */
   unit: string | null;
   conversion: ConversionKind;
   factor: number | null;
+  /** A marca é do FORNECEDOR: fica numa linha só e vale para todas as linhas dele (29/12/2026). */
   is_default: boolean;
+  /** A Operação da última nota com este código e a última mudança da linha (só leitura; o simulador grava). */
+  last_operation?: string | null;
+  updated_at?: string | null;
 }
 
 export interface ActiveIngredient {
@@ -111,12 +116,13 @@ export interface ProductRecordData {
 export type ProductRecordTab =
   'general' | 'units' | 'stock' | 'suppliers' | 'fiscal' | 'agronomic' | 'operations' | 'history';
 
+// 29/12/2026 (front oficial): "Códigos nos fornecedores" vem depois da Fiscal. ~~Fornecedores antes da Fiscal~~.
 export const PRODUCT_RECORD_TABS: readonly ProductRecordTab[] = [
   'general',
   'units',
   'stock',
-  'suppliers',
   'fiscal',
+  'suppliers',
   'agronomic',
   'operations',
   'history',
@@ -132,6 +138,8 @@ export type ProductRecordProblem =
   | 'weights'
   | 'other_farm'
   | 'one_default'
+  | 'code_taken'
+  | 'inactive_default'
   | 'percent';
 
 export type ProductRecordProblems = Record<string, ProductRecordProblem>;
@@ -166,9 +174,9 @@ export const hasAgronomicTab = (kind: ProductAgroKind | null | undefined): boole
  * - insumo (e sem tipo ainda): todas; Agronômico só com categoria defensivo, semente ou fertilizante;
  * - uso e consumo: sem Agronômico;
  * - imobilizado: sem Agronômico e sem rastreio (a aba vira "Estoque": só o controle e os dados por fazenda);
- * - produção própria: sem Fornecedores e sem Agronômico;
- * - serviço: Geral, Fornecedores, Fiscal, Operações e Histórico; a unidade de medida vai para a Geral e a unidade
- *   tributável para a Fiscal.
+ * - produção própria: sem Códigos nos fornecedores e sem Agronômico;
+ * - serviço: Geral, Fiscal, Códigos nos fornecedores, Operações e Histórico; a unidade de medida vai para a Geral e a
+ *   unidade tributável para a Fiscal.
  * Trocar o tipo recalcula as abas; os dados de uma aba escondida não são apagados (mesma lógica da ESP-11 de não
  * apagar sozinho) e os erros dela não impedem gravar (`visibleRecordProblems`).
  */
@@ -361,20 +369,20 @@ export function productRecordProblems(data: ProductRecordData, context: ProductR
     });
   }
 
-  // Fornecedores (D-50)
+  // Códigos nos fornecedores (D-50). 29/12/2026 (front oficial): a unidade é opcional e o produto pode ficar sem
+  // fornecedor padrão; ~~unidade obrigatória e exatamente um padrão~~. Mais de um padrão continua recusado.
   const links = new Set<string>();
   data.suppliers.forEach((link, index) => {
     const at = `suppliers.${index}`;
     if (!link.supplier_uuid) problems[`${at}.supplier_uuid`] = 'required';
     if (blank(link.supplier_code)) problems[`${at}.supplier_code`] = 'required';
-    if (!link.unit) problems[`${at}.unit`] = 'required';
     if (notPositive(link.factor)) problems[`${at}.factor`] = 'positive';
     const same = `${link.supplier_uuid}|${(link.supplier_code ?? '').trim().toUpperCase()}`;
     if (link.supplier_uuid && !blank(link.supplier_code) && links.has(same))
       problems[`${at}.supplier_code`] = 'duplicate';
     links.add(same);
   });
-  if (data.suppliers.length > 0 && data.suppliers.filter((link) => link.is_default).length !== 1) {
+  if (data.suppliers.filter((link) => link.is_default).length > 1) {
     problems['suppliers.default'] = 'one_default';
   }
 
@@ -459,6 +467,19 @@ export function normalizeRecord(data: ProductRecordData, agroKind: ProductAgroKi
       gtin: packaging.gtin_mode === 'gtin' ? digits(packaging.gtin) : null,
     })),
   };
+}
+
+/** O fornecedor padrão do produto (a marca vale para todas as linhas dele); `null` = o produto não tem padrão. */
+export const defaultSupplierOf = (links: readonly ProductSupplierLink[]): string | null =>
+  links.find((link) => link.is_default)?.supplier_uuid ?? null;
+
+/** Marca o fornecedor (ou nenhum, com `null`) como padrão: a marca fica na primeira linha dele. */
+export function withDefaultSupplier(
+  links: readonly ProductSupplierLink[],
+  supplierUuid: string | null
+): ProductSupplierLink[] {
+  const at = supplierUuid ? links.findIndex((link) => link.supplier_uuid === supplierUuid) : -1;
+  return links.map((link, index) => ({ ...link, is_default: index === at }));
 }
 
 /** A embalagem do fornecedor que casa com o código do item da nota (D-50: fornecedor + código do fornecedor). */

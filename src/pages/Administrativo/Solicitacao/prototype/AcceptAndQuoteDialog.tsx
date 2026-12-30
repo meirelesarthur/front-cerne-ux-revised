@@ -16,9 +16,11 @@
 // (a escolha fica em `PrototypeOrderActions`, pela regra `acceptLayout`).
 // Decisão do dono (08/12/2026): antes de aceitar, a pergunta "Tem certeza que deseja…?" (confirmação simples do
 // kit, `ProportionalConfirmDialog`), com o código, a quantidade de fornecedores ou, no Simples, o fornecedor.
+// 29/12/2026 (front oficial): a Operação é a da Solicitação, só para leitura (~~podia ser trocada aqui~~); o prazo de
+// resposta é obrigatório; no Simples, preço por item (~~o valor da Solicitação sem conferir~~) e forma de pagamento.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Box, Flex, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,24 +28,34 @@ import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { CustomDialog } from '@/components/CustomDialog';
-import { Input } from '@/components/Form/Input';
+import { DateInput } from '@/components/DateInput';
+import { InputReadOnly } from '@/components/Form/InputReadOnly';
+import { MoneyInput } from '@/components/Form/MoneyInput';
 import { Select } from '@/components/Form/Select';
 import { ActionFooter } from '@/components/ui/ActionFooter';
 import { Checkbox } from '@/components/ui/checkbox';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
+import { SimpleTable } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
+import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
+import {
+  acceptGroupsPayload,
+  assignAll,
+  groupBySupplier,
+  initialPrices,
+  missingPriceItems,
+  pricedItems,
+  type SupplierPrices,
+} from '@/utils/supplierGroups';
+
 import { queryKey } from '@/constants/query-key';
+import { requestQuotationPaymentMethodOptions } from '@/constants/RequestQuotations/options/request-quotation-payment-method-options';
 
 import { listRequestQuotationsByPurchase } from '@/services/v2/RequestQuotations/request-quotation-service';
-
-import {
-  listOperationOptions,
-  operationQueryKey,
-} from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
 
 import { acceptAndQuote, quotationEntityQueryKey } from '../../Cotacoes/prototype/quotationEntity';
 import {
@@ -52,6 +64,7 @@ import {
 } from '../../OrdensCompra/prototype/purchaseOrderEntity';
 import { stagePath } from '../../OrdensCompra/prototype/purchaseStage';
 
+import { groupableItemsOf } from './AcceptBySupplierPanel';
 import { type PrototypePurchaseOrder, prototypeItemsOf } from './prototypeFields';
 import { useStageName } from './StageNotice';
 
@@ -63,15 +76,20 @@ interface AcceptAndQuoteDialogProps {
 
 export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDialogProps) {
   const { languageGB } = useLanguage();
-  const text = languageGB.requestPurchases.requestPurchase.form.prototype.quotationEntity;
+  const prototype = languageGB.requestPurchases.requestPurchase.form.prototype;
+  const text = prototype.quotationEntity;
+  const simpleText = prototype.quotationFlow.simple;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const stageName = useStageName();
   const simple = (data.flow_profile ?? 'padrao') === 'simples';
 
   const [providers, setProviders] = useState<string[]>([]);
-  const [operation, setOperation] = useState<string | null>(null);
-  const [deadline, setDeadline] = useState('');
+  const items = useMemo(() => groupableItemsOf(data), [data]);
+  const [prices, setPrices] = useState<SupplierPrices>({});
+  const [payment, setPayment] = useState<number | null>(null);
+  const [deadline, setDeadline] = useState<string | null>(null);
+  const operation = data.operation?.uuid ?? null;
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -79,11 +97,6 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
   const { data: options } = useQuery({
     queryKey: [...purchaseOrderEntityQueryKey.list, 'options'],
     queryFn: fetchStandaloneOrderOptions,
-    enabled: isOpen,
-  });
-  const { data: operations } = useQuery({
-    queryKey: [operationQueryKey.options, 'entrada'],
-    queryFn: () => listOperationOptions('entrada'),
     enabled: isOpen,
   });
   // Fornecedores que já estavam na aba de cotações da Solicitação vêm marcados.
@@ -103,15 +116,29 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
     setProviders(
       simple ? (already.length ? already.slice(0, 1) : standard ? [standard] : []) : already
     );
-    // 02/12/2026: a Cotação herda a Operação da Solicitação (pode trocar aqui e, depois, enquanto aberta).
-    setOperation(data.operation?.uuid ?? null);
-    setDeadline('');
+    setPrices(initialPrices(items));
+    setPayment(null);
+    setDeadline(null);
     setTried(false);
-  }, [isOpen, existing, simple, data.operation?.uuid]);
+  }, [isOpen, existing, simple]);
 
   const providerOptions = (options?.providers ?? []).map((p) => ({ label: p.name, value: p.uuid }));
-  const operationOptions = (operations ?? []).map((o) => ({ label: o.name, value: o.uuid }));
-  const error = !operation ? 'operation' : providers.length === 0 ? 'suppliers' : null;
+  const paymentOptions = requestQuotationPaymentMethodOptions.options(languageGB);
+  const errorTexts = {
+    operation: text.acceptErrors.operation,
+    suppliers: text.acceptErrors.suppliers,
+    deadline: prototype.quotationFlow.requote.errors.deadline,
+    price: simpleText.itemsWithoutPrice,
+  };
+  const error: keyof typeof errorTexts | null = !operation
+    ? 'operation'
+    : !simple && !deadline
+      ? 'deadline'
+      : providers.length === 0
+        ? 'suppliers'
+        : simple && missingPriceItems(items, prices).length > 0
+          ? 'price'
+          : null;
 
   // 1º clique: valida e pergunta. A pergunta confirmada é que aceita.
   function confirm() {
@@ -133,7 +160,17 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
       const moved = await acceptAndQuote(data.uuid, {
         provider_uuids: providers,
         operation_uuid: operation,
-        deadline: deadline || null,
+        deadline: simple ? null : deadline,
+        // Um fornecedor só: um grupo com todos os itens e o preço de cada um.
+        ...(simple
+          ? {
+              groups: acceptGroupsPayload(
+                groupBySupplier(items, assignAll(items, providers[0]), data.code ?? ''),
+                prices
+              ),
+              ...(payment !== null ? { payment_method: payment } : {}),
+            }
+          : {}),
       });
       await Promise.all([
         queryClient.invalidateQueries({
@@ -182,13 +219,14 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
         isOpen={isOpen}
         onClose={onClose}
         title={text.acceptTitle}
-        size="md"
+        size={simple ? 'form' : 'md'}
+        scrollableBody
         footer={
           <ActionFooter
             info={
               tried && error ? (
                 <Text fontSize="sm" color="fg.error">
-                  {text.acceptErrors[error]}
+                  {errorTexts[error]}
                 </Text>
               ) : null
             }
@@ -215,33 +253,73 @@ export function AcceptAndQuoteDialog({ isOpen, onClose, data }: AcceptAndQuoteDi
           {simple ? text.acceptSimple : text.acceptDescription}
         </Text>
         <Flex direction="column" gap={4}>
-          <Select
-            name="accept_operation"
+          <InputReadOnly
             label={text.operation}
-            options={operationOptions}
-            value={operationOptions.find((o) => o.value === operation) ?? null}
-            onChange={(option) => setOperation(option?.value ?? null)}
-            error={tried && error === 'operation' ? text.acceptErrors.operation : undefined}
-            isRequired
+            value={data.operation?.name ?? '—'}
+            error={tried && error === 'operation' ? errorTexts.operation : undefined}
           />
           {simple ? (
-            <Select
-              name="accept_provider"
-              label={text.finishSupplier}
-              options={providerOptions}
-              value={providerOptions.find((o) => o.value === providers[0]) ?? null}
-              onChange={(option) => setProviders(option ? [option.value] : [])}
-              error={tried && error === 'suppliers' ? text.acceptErrors.suppliers : undefined}
-              isRequired
-            />
+            <>
+              <Select
+                name="accept_provider"
+                label={text.finishSupplier}
+                options={providerOptions}
+                value={providerOptions.find((o) => o.value === providers[0]) ?? null}
+                onChange={(option) => setProviders(option ? [option.value] : [])}
+                error={tried && error === 'suppliers' ? errorTexts.suppliers : undefined}
+                isRequired
+              />
+              <Select
+                name="accept_payment"
+                label={simpleText.paymentMethod}
+                options={paymentOptions}
+                value={paymentOptions.find((o) => o.value === payment) ?? null}
+                onChange={(option) => setPayment(option?.value ?? null)}
+              />
+              <SimpleTable
+                ariaLabel={text.itemsTitle}
+                columns={[
+                  { key: 'item', header: text.item },
+                  { key: 'quantity', header: text.quantity, align: 'right' },
+                  { key: 'price', header: simpleText.unitPrice },
+                  { key: 'total', header: text.acceptGroups.total, align: 'right' },
+                ]}
+                rows={pricedItems(items, prices).map((item) => ({
+                  key: item.uuid,
+                  cells: {
+                    item: item.name,
+                    quantity: item.quantity.toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
+                    price: (
+                      <Box w="150px">
+                        <MoneyInput
+                          name={`accept_price_${item.uuid}`}
+                          aria-label={`${simpleText.unitPrice}: ${item.name}`}
+                          value={prices[item.uuid] ?? null}
+                          onValueChange={(value) =>
+                            setPrices((current) => ({ ...current, [item.uuid]: value }))
+                          }
+                          error={
+                            tried && !((prices[item.uuid] ?? 0) > 0) ? simpleText.noPrice : undefined
+                          }
+                          disabled={busy}
+                        />
+                      </Box>
+                    ),
+                    total: formatCurrencyBRL(item.amount),
+                  },
+                }))}
+              />
+            </>
           ) : (
             <>
-              <Input
-                name="accept_deadline"
+              <DateInput
                 label={text.deadline}
-                type="date"
                 value={deadline}
-                onChange={(event) => setDeadline(event.target.value)}
+                onChange={setDeadline}
+                minDate={new Date()}
+                isRequired
+                disablePortal
+                error={tried && !deadline ? errorTexts.deadline : undefined}
               />
               <Box>
                 {/* 02/12 (alta fidelidade): a explicação vai no hint do rótulo. */}

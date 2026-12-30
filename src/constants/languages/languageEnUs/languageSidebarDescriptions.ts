@@ -48,7 +48,6 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-ope': 'Formerly the operation nature: the name on purchase orders and invoices; the rule comes from the type.',
   'cad-fis-tpo': 'What each operation type does and which products it accepts.',
   'cad-fis-inf': 'Standard texts printed on invoices.',
-  'cad-fis-exc': 'Tax exceptions by product, Operation and state.',
   'cad-fis-msg': 'Invoice texts by Operation, state and product.',
   'cad-fis-ori': 'Tells whether each NF-e origin counts as domestic or imported goods.',
   'cad-ref':
@@ -258,4 +257,9 @@ export const navDescriptions: Record<string, string> = {
   'cfg-tst': 'Banners shown in the system.',
   'cfg-hlp': 'System tutorials.',
   'cfg-trm': 'Terms and conditions of use.',
+  // 29/12/2026: telas novas trazidas do front oficial.
+  'cad-fis-ibscbs': 'Defines where IBS and CBS are calculated and the company defaults.',
+  'ope-ven-par': 'Default operation for sales quotes.',
+  'adm-est-entrada': 'Posts stock entries: with invoice, without invoice or internal return to stock.',
+  'cfg-imp': 'Opens the tax setup assistant and the checklist of what is missing.',
 };

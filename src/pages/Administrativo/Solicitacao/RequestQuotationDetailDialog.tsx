@@ -92,6 +92,8 @@ import type {
   RequestQuotationPaymentRow,
 } from '@/@types/v2/RequestQuotations';
 
+import { formatSavingPercent, isReceivedQuotation } from './quotationRanking';
+
 export interface RequestQuotationDetailDialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -269,7 +271,8 @@ export function RequestQuotationDetailDialog({
   }
 
   function renderContent(data: RequestQuotationData) {
-    const netValue = data.total_value - data.discount;
+    // 29/12/2026 (front oficial): valor final da proposta = itens + frete − desconto.
+    const netValue = data.total_value + (data.freight_value ?? 0) - data.discount;
 
     return (
       <VStack gap={6} align="stretch">
@@ -314,7 +317,10 @@ export function RequestQuotationDetailDialog({
               value={formatCurrencyBRL(data.total_value)}
             />
             <InfoField label={text.tab.card.fields.netValue} value={formatCurrencyBRL(netValue)} />
-            <InfoField label={text.tab.card.fields.saving} value={`${data.saving.toFixed(2)}%`} />
+            <InfoField
+              label={text.tab.card.fields.saving}
+              value={formatSavingPercent(data.saving, isReceivedQuotation(data))}
+            />
             <InfoField
               label={text.tab.card.fields.savingResponsible}
               value={data.saving_responsible?.name ?? NO_DATA}

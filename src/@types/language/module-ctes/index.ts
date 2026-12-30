@@ -164,6 +164,17 @@ export interface ModuleCtes {
       };
     };
 
+    ibsCbsNotice: {
+      title: string;
+      company: string;
+      companyOff: string;
+      typed: string;
+      createHint: string;
+      openParameters: string;
+      noPermission: string;
+      serverErrorTitle: string;
+    };
+
     validation: {
       naturezaRequired: string;
       globalizadoRequired: string;

@@ -56,6 +56,7 @@ import {
   type SetupStep,
   SETUP_STEPS,
   setupIssuerErrors,
+  setupStateRegistration,
 } from '@/utils/fiscalSetupChecklist';
 import { addDaysYmd, certificateStatus } from '@/utils/issuerActivation';
 
@@ -82,6 +83,7 @@ import {
 } from './demoTenant';
 import { demoOperations } from './fiscalOperationsDemo';
 import {
+  demoFarmStateRegistration,
   demoInviteAccountant,
   demoIssuerAccountants,
   demoIssuerDetail,
@@ -416,6 +418,7 @@ const parseBody = (body: unknown): Record<string, any> => {
 };
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const rateOf = (value: unknown): number | null => (typeof value === 'number' ? value : null);
 const regimeOf = (value: unknown): SetupRegime | null =>
   value === 'simples' || value === 'normal' ? value : null;
 
@@ -463,7 +466,21 @@ export const fiscalSetupDemoRoutes: MockRoute[] = [
           uf: text(raw.uf) || null,
           // 07/12/2026: a tela manda a fazenda (`null` = não escolheu); chamada antiga, sem a chave, não é recusada.
           ...('farm_uuid' in raw ? { farm_uuid: text(raw.farm_uuid) || null } : {}),
+          farm_state_registration: demoFarmStateRegistration(text(raw.farm_uuid) || null),
           state_registration: text(raw.state_registration),
+          // 29/12/2026: município, endereço e PIS e COFINS (front oficial). `zip_code` na chamada = a tela nova.
+          ...('zip_code' in raw
+            ? {
+                city: text(raw.city) || null,
+                street: text(raw.street),
+                street_number: text(raw.street_number),
+                district: text(raw.district),
+                zip_code: text(raw.zip_code),
+                email: text(raw.email),
+                perc_pis_padrao: rateOf(raw.perc_pis_padrao),
+                perc_cofins_padrao: rateOf(raw.perc_cofins_padrao),
+              }
+            : {}),
         };
         const message = firstSetupIssuerMessage(input, ISSUER_TEXTS);
         if (message) {
@@ -484,7 +501,19 @@ export const fiscalSetupDemoRoutes: MockRoute[] = [
           uf: input.uf,
           city: text(raw.city) || null,
           farm_uuid: input.farm_uuid ?? null,
-          state_registration: input.state_registration,
+          state_registration: setupStateRegistration(input),
+          ...('zip_code' in raw && issuesInvoice
+            ? {
+                street: input.street,
+                street_number: input.street_number,
+                district: input.district,
+                zip_code: input.zip_code,
+                phone: text(raw.phone),
+                email: input.email,
+                perc_pis_padrao: input.perc_pis_padrao,
+                perc_cofins_padrao: input.perc_cofins_padrao,
+              }
+            : {}),
         });
         if (issuesInvoice === false)
           touch(progress, {

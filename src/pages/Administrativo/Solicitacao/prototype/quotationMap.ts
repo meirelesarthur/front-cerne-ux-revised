@@ -11,9 +11,9 @@
 //     Substituída em 08/12/2026 (decisão do dono): a aprovação é por PROPOSTA; o
 //     resumo do mapa mostra a combinação de propostas de menor custo
 //     (`@/utils/quotationProposals.ts`). `bestByItem` fica só como referência.
-// Sem estoque (27/11): o fornecedor pode marcar itens "sem estoque" ao responder.
-// Isso NÃO impede a cotação, mas fica EXPLÍCITO (`unavailable`), diferente de "não
-// cotou"; o fornecedor segue "parcial" e nunca entra como melhor total completo.
+// ~~Sem estoque (27/11, `unavailable`)~~: 29/12/2026 (front oficial) — item sem preço
+// em proposta respondida é "Não cotou"; o fornecedor segue "parcial" e nunca entra
+// como melhor total completo.
 // Rota simulada: `/request-purchases/{uuid}/prototype/quotation-map`.
 // -----------------------------------------------------------------------------
 
@@ -31,14 +31,14 @@ export interface QuotationMapSupplierInput {
   date: string | null;
   /** Preço unitário por item, na ordem de `items`; null = não cotou. */
   prices: (number | null)[];
-  /** Itens que o fornecedor marcou "sem estoque" (27/11): resposta explícita, NÃO é "não cotou". */
-  unavailable?: boolean[];
   /** Total informado quando não há preço por item. */
   total_reported: number | null;
   freight: number;
   discount: number;
   delivery_days: number | null;
   payment_condition: string | null;
+  /** 29/12/2026 (front oficial): todas as condições oferecidas; com mais de uma, escolhe-se ao finalizar. */
+  payment_conditions?: string[];
   /** 08/12/2026 (aprovação por proposta): até quando a proposta vale. */
   valid_until?: string | null;
   /** 08/12/2026: "Aceita fornecimento parcial" (o fornecedor responde ou o comprador marca). Padrão: não. */
@@ -54,8 +54,6 @@ export interface QuotationMapSupplier extends QuotationMapSupplierInput {
   subtotal: number;
   total: number;
   quotedCount: number;
-  /** Quantos itens o fornecedor marcou "sem estoque". */
-  unavailableCount: number;
   complete: boolean;
 }
 
@@ -84,7 +82,6 @@ export function buildQuotationMap(data: QuotationMapData): QuotationMap {
       subtotal: round2(subtotal),
       total: round2(subtotal + s.freight - s.discount),
       quotedCount: quoted,
-      unavailableCount: (s.unavailable ?? []).filter(Boolean).length,
       complete,
     };
   });

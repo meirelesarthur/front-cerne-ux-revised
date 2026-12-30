@@ -1,8 +1,8 @@
 // src/pages/Administrativo/OrdensCompra/purchaseOrderViews.ts
 // Visões da tela única "Ordens de compra" (decisão do dono, 24/11/2026: todas as
 // telas de solicitação convergem numa só). Cada visão é uma das listas atuais,
-// com o mesmo endpoint, a mesma permissão e as mesmas ações. Enquanto a API não
-// tem `scope` e `status[]` no `GET /request-purchases`, a visão é o escopo.
+// com o mesmo endpoint, a mesma permissão e as mesmas ações ("Para eu aprovar" tem
+// lista própria desde 29/12/2026: `ParaAprovar/PendingMyApprovalList.tsx`).
 // Mapa de impacto: docs/ux/funcionalidades/ordem-de-compra-unica-e-tipos-de-servico.md §3.
 
 import { requestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
@@ -13,39 +13,44 @@ export type PurchaseOrderViewKey =
   | 'responsabilidade'
   | 'aprovar'
   | 'cotacao'
-  | 'compra'
-  | 'recebimento'
   | 'rejeitadas'
   | 'canceladas';
 
 export interface PurchaseOrderView {
   key: PurchaseOrderViewKey;
-  /** Permissão de leitura da lista de origem (a mesma da rota antiga). */
-  permission: string;
+  /**
+   * Permissão de leitura da lista de origem (a mesma da rota antiga). Sem permissão = aparece para todos:
+   * 29/12/2026 (front oficial), "Para eu aprovar" é função, não perfil — só lista o que está na vez da pessoa.
+   */
+  permission?: string;
   /** Rota antiga da mesma lista, mantida para links do sino e do app. */
   legacyPath: string;
   /** Filtro que a visão impõe à lista de origem (ex.: situação, escopo). */
-  fixedFilter?: { status?: number; scope?: 'all' };
+  fixedFilter?: { status?: number; scope?: 'tenant' | 'mine' };
 }
 
 /**
  * Ordem das visões: "Todas" (padrão, decisão do dono 25/11) e depois o caminho
- * da ordem (pedir → aprovar → cotar → comprar → receber → encerrar).
+ * do pedido (pedir → aprovar → cotar → encerrar). ~~"Em compra" e "Recebimento"~~:
+ * 29/12/2026 (front oficial), são da Ordem de compra; as rotas antigas levam para lá.
  */
 export const PURCHASE_ORDER_VIEWS: readonly PurchaseOrderView[] = [
-  // Mesma lista de "Criadas por mim" com `scope=all` (depende da API).
+  // Todos os pedidos do contratante, em qualquer etapa.
   {
     key: 'todas',
     permission: 'request-purchases_view',
     legacyPath: '/administrativo/solicitacao',
-    fixedFilter: { scope: 'all' },
+    fixedFilter: { scope: 'tenant' },
   },
-  { key: 'minhas', permission: 'request-purchases_view', legacyPath: '/administrativo/solicitacao' },
+  {
+    key: 'minhas',
+    permission: 'request-purchases_view',
+    legacyPath: '/administrativo/solicitacao',
+    fixedFilter: { scope: 'mine' },
+  },
   { key: 'responsabilidade', permission: 'request-purchases_view', legacyPath: '/administrativo/meus-processos' },
-  { key: 'aprovar', permission: 'request-authorization_view', legacyPath: '/administrativo/autorizacao' },
+  { key: 'aprovar', legacyPath: '/administrativo/autorizacao' },
   { key: 'cotacao', permission: 'request-quotation_view', legacyPath: '/administrativo/cotacoes' },
-  { key: 'compra', permission: 'request-buy_view', legacyPath: '/administrativo/compras' },
-  { key: 'recebimento', permission: 'request-receipts_view', legacyPath: '/administrativo/recebimentos' },
   // A lista de rejeitados traz as duas situações; a visão fixa uma (25/11).
   {
     key: 'rejeitadas',
@@ -64,9 +69,12 @@ export const PURCHASE_ORDER_VIEWS: readonly PurchaseOrderView[] = [
 /** Visões antigas que ainda podem chegar pela URL (favoritos, sino). */
 const VIEW_ALIASES: Record<string, PurchaseOrderViewKey> = { encerradas: 'rejeitadas' };
 
-/** Todas as permissões que abrem a tela única (basta uma). */
+/**
+ * Permissões das visões com perfil (basta uma): decidem o item de menu. A tela em si abre para qualquer pessoa
+ * logada, porque "Para eu aprovar" não exige perfil.
+ */
 export const PURCHASE_ORDER_PERMISSIONS: string[] = Array.from(
-  new Set(PURCHASE_ORDER_VIEWS.map((view) => view.permission))
+  new Set(PURCHASE_ORDER_VIEWS.flatMap((view) => (view.permission ? [view.permission] : [])))
 );
 
 /**
@@ -75,24 +83,13 @@ export const PURCHASE_ORDER_PERMISSIONS: string[] = Array.from(
  */
 export const QUOTATION_ENTITY_PERMISSIONS: string[] = ['request-quotation_view', 'request-buy_view'];
 
-/**
- * Visões que saem da tela única com o protótipo ligado (Onda 4): "Em compra" e "Recebimento" passaram
- * a ser da Ordem de compra (tela própria).
- */
-export const PROTOTYPE_HIDDEN_VIEWS: PurchaseOrderViewKey[] = ['compra', 'recebimento'];
-
 export const PURCHASE_ORDERS_PATH = '/administrativo/ordens-de-compra';
 
-/** Parâmetro da URL que guarda a visão aberta (`?visao=compra`). */
+/** Parâmetro da URL que guarda a visão aberta (`?visao=aprovar`). */
 export const VIEW_PARAM = 'visao';
 
-export function visiblePurchaseOrderViews(
-  can: (permission: string) => boolean,
-  prototype: boolean = false
-): PurchaseOrderView[] {
-  return PURCHASE_ORDER_VIEWS.filter(
-    (view) => can(view.permission) && !(prototype && PROTOTYPE_HIDDEN_VIEWS.includes(view.key))
-  );
+export function visiblePurchaseOrderViews(can: (permission: string) => boolean): PurchaseOrderView[] {
+  return PURCHASE_ORDER_VIEWS.filter((view) => !view.permission || can(view.permission));
 }
 
 /**

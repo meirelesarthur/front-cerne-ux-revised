@@ -10,6 +10,8 @@
 // Quem só consulta não vê as ações.
 // Onda F9 (03/12/2026): o assistente de implantação fiscal usa este mesmo painel no passo 7; lá, "Emitir nota de
 // teste" volta ao passo 6 (`onIssueTest`) em vez de abrir a nota.
+// 29/12/2026 (igual ao front oficial): enquanto a numeração de produção da série padrão não começou, a ativação pede o
+// "Próximo número em produção" (sugere o da nota de teste). Voltar a homologação e ativar de novo não pergunta.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState } from 'react';
@@ -17,6 +19,7 @@ import { useEffect, useState } from 'react';
 import { Box, Flex, Stack, Text } from '@chakra-ui/react';
 
 import { Button } from '@/components/Button';
+import { MaskedInput } from '@/components/Form/MaskedInput';
 import { Textarea } from '@/components/Form/Textarea';
 import { BlockNotice } from '@/components/ui/BlockNotice';
 import { ProportionalConfirmDialog } from '@/components/ui/ProportionalConfirmDialog';
@@ -26,6 +29,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import { type ProductionBlocker, productionBlockers } from '@/utils/issuerActivation';
+import { asksProductionNumber, initialProductionNumber, productionFloor, productionNumberProblem } from '@/utils/issuerProductionNumber';
 
 import { activateIssuerProduction, backIssuerToHomologation, type IssuerDetailView } from '@/pages/Fiscal/prototype/issuerService';
 
@@ -62,12 +66,22 @@ export function IssuerActivationPanel({
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [nextNumber, setNextNumber] = useState('');
+  const [numberError, setNumberError] = useState<string | undefined>();
+
+  const defaultSeries = issuer.series.find((s) => s.is_active && s.is_default);
+  const asksNumber = asksProductionNumber(defaultSeries);
+  const floor = productionFloor(defaultSeries);
+  const N = text.activation.productionNumber;
+  const suggested = defaultSeries ? initialProductionNumber(defaultSeries, issuer.test_invoice?.number) : '';
 
   useEffect(() => {
     if (!dialog) return;
     setReason('');
     setError(undefined);
-  }, [dialog]);
+    setNextNumber(suggested);
+    setNumberError(undefined);
+  }, [dialog, suggested]);
 
   if (!issuer.issues_invoice || !canEdit) return null;
 
@@ -89,13 +103,13 @@ export function IssuerActivationPanel({
           : null;
 
   async function confirm(kind: 'activate' | 'back') {
-    if (!reason.trim()) {
-      setError(reasonRequired);
-      return;
-    }
+    const problem = kind === 'activate' && asksNumber ? productionNumberProblem(nextNumber, floor) : null;
+    if (problem) setNumberError(N.errors[problem].replace('{floor}', String(floor)));
+    if (!reason.trim()) setError(reasonRequired);
+    if (problem || !reason.trim()) return;
     setBusy(true);
     try {
-      if (kind === 'activate') await activateIssuerProduction(issuer.uuid, reason.trim());
+      if (kind === 'activate') await activateIssuerProduction(issuer.uuid, reason.trim(), asksNumber ? Number(nextNumber) : undefined);
       else await backIssuerToHomologation(issuer.uuid, reason.trim());
       await onChanged();
       toaster.success({ title: kind === 'activate' ? text.activation.doneToast : text.backToHomologation.doneToast });
@@ -124,7 +138,24 @@ export function IssuerActivationPanel({
     />
   );
 
-  const defaultSeries = issuer.series.find((s) => s.is_active && s.is_default);
+  const numberField = asksNumber && (
+    <MaskedInput
+      kind="digits"
+      name="production_next_number"
+      label={N.label}
+      tooltip={floor ? N.hint.replace('{floor}', String(floor)) : N.hintNone}
+      helperText={issuer.test_invoice ? N.suggestionHint : undefined}
+      value={nextNumber}
+      onChange={(event) => {
+        setNextNumber(event.target.value);
+        setNumberError(undefined);
+      }}
+      error={numberError}
+      isRequired
+    />
+  );
+  // Reativar: a numeração de produção continua de onde parou, não da nota de teste.
+  const nextAfterActivation = asksNumber ? nextNumber : String(floor + 1);
 
   return (
     <Box data-testid="issuer-activation">
@@ -174,13 +205,18 @@ export function IssuerActivationPanel({
         description={
           <Stack gap={4}>
             <Text>{text.activation.description}</Text>
+            {numberField}
             {reasonField}
           </Stack>
         }
         summary={[
           text.activation.summaryIssuer.replace('{name}', issuer.trade_name || issuer.name),
           ...(defaultSeries
-            ? [text.activation.summarySeries.replace('{number}', String(defaultSeries.number)).replace('{next}', String(defaultSeries.last_number + 1))]
+            ? [
+                (asksNumber ? N.summary : text.activation.summarySeries)
+                  .replace('{number}', String(defaultSeries.number))
+                  .replace('{next}', nextAfterActivation || text.detail.none),
+              ]
             : []),
           ...(issuer.certificate ? [text.activation.summaryCertificate.replace('{date}', ymdToBr(issuer.certificate.valid_until))] : []),
           text.activation.summaryValidity,

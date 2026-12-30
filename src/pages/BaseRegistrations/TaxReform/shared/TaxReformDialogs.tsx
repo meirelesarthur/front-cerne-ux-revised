@@ -4,11 +4,11 @@
 //   - `TaxReformReasonDialog`: a casca comum (o que acontece + Motivo obrigatório + recusa do servidor), sobre o
 //     `CustomDialog` e o `Textarea` do kit. Usada também pelo "Desligar" CST da classe;
 //   - `TaxReformStatusDialog`: ativar ou inativar, com motivo;
-//   - `TaxReformDiffDialog`: compara a cópia da empresa com o padrão da GB, campo a campo (dado da lei marcado);
-//   - `TaxReformAdoptDialog`: "Adotar o padrão" numa linha ou em todas as avisadas, com o antes e o depois e o motivo.
-// No oficial os três primeiros passam pelo `ChangeSaveDialog`; aqui a casca é própria porque o painel de impacto do kit
-// fala de notas e cadastros afetados (frase padrão do fiscal), e estas ações não têm contagem. O restaurar do
-// histórico não foi portado (o histórico das tabelas ficou fora desta entrega).
+//   - `TaxReformDiffDialog`: compara a cópia da empresa com o padrão da GB, campo a campo;
+//   - `TaxReformAdoptDialog`: "Adotar o padrão" numa linha ou em todas as avisadas, com o antes e o depois e o motivo;
+//   - `TaxReformRestoreDialog`: restaura uma alteração do histórico, com motivo.
+// No oficial eles passam pelo `ChangeSaveDialog`; aqui a casca é própria porque o painel de impacto do kit fala de
+// notas e cadastros afetados (frase padrão do fiscal), e estas ações não têm contagem.
 // -----------------------------------------------------------------------------
 
 import { type ReactNode, useEffect, useState } from 'react';
@@ -22,12 +22,11 @@ import { BlockNotice } from '@/components/ui/BlockNotice';
 import { SimpleTable } from '@/components/ui/SimpleTable';
 import { toaster } from '@/components/ui/toaster';
 
-import type { TaxReformRow, TaxReformStatus } from '@/@types/v2/TaxReform';
+import type { TaxReformHistoryEntry, TaxReformRow, TaxReformStatus } from '@/@types/v2/TaxReform';
 
 import { readTaxReformError } from './taxReformErrors';
 import type { TaxReformResourceConfig } from './taxReformFields';
-import { formatFieldValue } from './taxReformFormat';
-import { LawMark } from './TaxReformMarks';
+import { describeHistoryChange, formatFieldValue } from './taxReformFormat';
 import { useTaxReformDiff, useTaxReformMutations } from './useTaxReform';
 import { useTaxReformContext } from './useTaxReformContext';
 
@@ -284,10 +283,9 @@ export function TaxReformDiffDialog({
               key: item.field,
               cells: {
                 field: (
-                  <Flex align="center" gap={2} wrap="wrap" data-testid={`diff-row-${item.field}`}>
-                    <Text fontWeight="medium">{field?.label ?? item.field}</Text>
-                    {item.law && <LawMark text={text.lawMark} />}
-                  </Flex>
+                  <Text fontWeight="medium" data-testid={`diff-row-${item.field}`}>
+                    {field?.label ?? item.field}
+                  </Text>
                 ),
                 standard: formatFieldValue(field, item.standard, format),
                 mine: formatFieldValue(field, item.mine, format),
@@ -389,6 +387,50 @@ export function TaxReformAdoptDialog({
       confirmLabel={text.actions.adopt}
       onConfirm={confirm}
       testId="tax-reform-adopt"
+    />
+  );
+}
+
+// ---------------------------------------------------------------- restaurar
+export function TaxReformRestoreDialog({ isOpen, onClose, config, entry }: BaseProps & { entry: TaxReformHistoryEntry | null }) {
+  const { text, format } = useTaxReformContext();
+  const mutations = useTaxReformMutations(config.resource);
+  const problemOf = useProblemOf(config);
+  if (!entry?.uuid) return null;
+  const changeUuid = entry.uuid;
+  // Restaurar devolve o valor de ANTES da alteração: "campo: valor da alteração → valor restaurado".
+  const lines = [
+    text.history.restoreImpact,
+    ...entry.changes.map((change) => {
+      const shown = describeHistoryChange(config.fields, change, { statusLabel: text.columns.status, status: text.status }, format);
+      return text.confirm.change
+        .replace('{field}', shown.label)
+        .replace('{before}', shown.after)
+        .replace('{after}', shown.before);
+    }),
+  ];
+
+  async function confirm(reason: string) {
+    try {
+      await mutations.restore.mutateAsync({ changeUuid, reason });
+      toaster.success({ title: config.tableName, description: text.toasts.restored });
+      onClose();
+      return null;
+    } catch (error) {
+      return problemOf(error);
+    }
+  }
+
+  return (
+    <TaxReformReasonDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={text.history.restoreTitle}
+      subtitle={config.tableName}
+      lines={lines}
+      confirmLabel={text.history.restore}
+      onConfirm={confirm}
+      testId="tax-reform-restore"
     />
   );
 }

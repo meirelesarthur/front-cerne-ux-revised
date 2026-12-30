@@ -97,13 +97,17 @@ export interface ModuleFiscalSetup {
     document: string;
     regime: string;
     regimeHint: string;
-    uf: string;
+    /** 29/12/2026 (front oficial): os dados em três grupos. */
+    sections: { general: string; address: string; addressHint: string; taxes: string };
+    /** "Município (UF)": a busca traz a UF junto. */
     city: string;
     stateRegistration: string;
     stateRegistrationHint: string;
     /** Fazenda do emissor (07/12/2026): a inscrição estadual é daquela propriedade. */
     farm: string;
     farmHint: string;
+    /** Só avisa; `{ie}` = a inscrição cadastrada na fazenda. */
+    registrationDiffers: string;
     selectPlaceholder: string;
     errors: {
       name: string;
@@ -111,6 +115,14 @@ export interface ModuleFiscalSetup {
       regime: string;
       uf: string;
       farm: string;
+      city: string;
+      street: string;
+      streetNumber: string;
+      district: string;
+      zipCode: string;
+      email: string;
+      pis: string;
+      cofins: string;
     };
   };
   certificate: {
@@ -209,8 +221,12 @@ export interface ModuleFiscalSetup {
     recipientValue: string;
     item: string;
     itemValue: string;
-    /** "Série {series}" */
-    series: string;
+    /** "Nota de teste": o número e a série depois da primeira emissão (29/12/2026, front oficial). */
+    invoice: string;
+    /** "Nº {number} · série {serie}" */
+    invoiceValue: string;
+    notPrepared: string;
+    goToOperations: string;
     emit: string;
     /** "Nota de teste {number} autorizada pela SEFAZ em {date}." */
     authorized: string;

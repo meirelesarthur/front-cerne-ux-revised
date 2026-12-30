@@ -9,19 +9,23 @@
 // Moldura (`useFieldArray({ control, name: 'payments' })`, mesmo nível de
 // `items`) — mirror ESTRUTURAL de `RequestQuotationPublicPaymentRow.tsx`
 // (Público/RequestQuotation) quanto à casca (título + botão adicionar +
-// estado vazio + linhas), com o rodapé de conferência Σ`payments.total` ×
-// total do orçamento (Badge, mirror `MovementPurchaseInstallmentsSection`) —
-// indicativo, NÃO bloqueia submit (o servidor já valida essa soma,
-// `GAP-BG-04`; a UI só reduz a chance de 422).
+// estado vazio + linhas). UT-000834: cada forma é uma ALTERNATIVA que cobre
+// o total do orçamento (legado) — o Valor Total da linha é somente leitura e
+// o antigo indicador Σ`payments.total` foi removido (texto informativo no lugar).
 //
 // A COMPLEXIDADE (bloco financeiro de parcelamento, `useFieldArray` aninhado)
 // vive em `BudgetPaymentRow.tsx` — mirror `RequisitionItemRow`/`BudgetItemRow`
 // quanto ao princípio "hooks de linha vivem na linha".
+//
+// UT-001215 (VI-5, parte orçamento): a base de cada forma é o TOTAL A PAGAR (`budgetPayableBase`): o `total_payable`
+// salvo sem mudança fiscal; com mudança e a chave do ano Sim, a estimativa "total + tributos da última gravação"
+// (avisada); sem chave, o total local (2026 não muda). Na recusa 422 `budget.payments_total`, um aviso com o botão
+// "Usar R$ X nas formas de pagamento" (P4: só pelo botão; a pessoa salva de novo).
 // -----------------------------------------------------------------------------
 
 import { ElementType } from 'react';
 
-import { Badge, Box, Flex, Text } from '@chakra-ui/react';
+import { Box, Flex, Text } from '@chakra-ui/react';
 import {
   Control,
   FieldArrayWithId,
@@ -33,12 +37,20 @@ import {
 import { FiPlus } from 'react-icons/fi';
 
 import { Button } from '@/components/Button';
+import { BlockNotice } from '@/components/ui/BlockNotice';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 
 import type { LanguageDate } from '@/@types/language';
 import type { BudgetForm, BudgetPaymentForm } from '@/@types/v2/Budgets';
 
+import {
+  budgetPayableBase,
+  budgetPayableIsEstimate,
+  type BudgetPayableOverride,
+  type BudgetPayableSaved,
+  type BudgetPaymentsTotalError,
+} from './budget-payable';
 import { BudgetPaymentRow } from './BudgetPaymentRow';
 
 function roundTo2(value: number): number {
@@ -63,16 +75,26 @@ export interface BudgetPaymentsEditorProps {
   languageGB: LanguageDate;
   /** Gate de permissão do formulário PAI — opcional, default habilitado. */
   disabled?: boolean;
+  /** UT-001215: orçamento gravado (`total_payable`, `taxes_total`, `taxes_in_total`); ausente no novo. */
+  saved?: BudgetPayableSaved | null;
+  /** UT-001215: houve mudança fiscal desde a gravação (itens, frete, data, cliente, Operação). */
+  fiscalDirty?: boolean;
+  /** UT-001215: valor posto pelo botão "Usar R$ X". */
+  payableOverride?: BudgetPayableOverride | null;
+  /** UT-001215: recusa 422 `budget.payments_total` da última tentativa. */
+  totalMismatch?: BudgetPaymentsTotalError | null;
+  /** UT-001215: botão "Usar R$ X" (recebe o total local do momento). */
+  onUseExpectedTotal?: (localTotal: number) => void;
 }
 
-function emptyPaymentRow(dueDate: string): BudgetPaymentForm {
+export function emptyPaymentRow(dueDate: string, total: number): BudgetPaymentForm {
   return {
     payment_method: null,
     installments: 1,
     interval: 0,
     due_date: dueDate,
     amount: null,
-    total: 0,
+    total,
     installment_details: null,
   };
 }
@@ -85,6 +107,11 @@ export function BudgetPaymentsEditor({
   errors,
   languageGB,
   disabled = false,
+  saved = null,
+  fiscalDirty = false,
+  payableOverride = null,
+  totalMismatch = null,
+  onUseExpectedTotal,
 }: BudgetPaymentsEditorProps) {
   const text = languageGB.budgets.budget;
   const paymentText = text.form.fields.payment;
@@ -100,14 +127,14 @@ export function BudgetPaymentsEditor({
   // no Roteiro).
   const budgetDate = useWatch({ control, name: 'date' }) || null;
 
-  // Rodapé de conferência Σ`payments.total` × total do orçamento — mesmo
+  // Total do orçamento (UT-000834: valor de CADA forma) — mesmo
   // racional de duplicação de cálculo já aceito nesta feature entre
   // `BudgetItemsEditor` (Σ itens no seu próprio cabeçalho) e
   // `BudgetFooterTotals` (subtotal/total do rodapé do form), Lei 4 (não é
   // estado, é `useWatch` derivado).
   const watchedItems = useWatch({ control, name: 'items' }) ?? [];
   const freight = Number(useWatch({ control, name: 'freight' })) || 0;
-  const budgetTotal = roundTo2(
+  const localTotal = roundTo2(
     watchedItems.reduce((sum, item) => {
       const quantity = Number(item?.quantity) || 0;
       const amount = Number(item?.amount) || 0;
@@ -116,14 +143,16 @@ export function BudgetPaymentsEditor({
     }, 0) + freight
   );
 
-  const watchedPayments = useWatch({ control: genericControl, name: 'payments' }) ?? [];
-  const paymentsTotal = roundTo2(
-    watchedPayments.reduce((sum, payment) => sum + (Number(payment?.total) || 0), 0)
-  );
-  const isSumComplete = Math.abs(paymentsTotal - budgetTotal) <= 0.01;
+  // UT-001215 — cada forma cobre o TOTAL A PAGAR (com a chave do ano Não, igual ao total local).
+  const payableInput = { localTotal, saved, fiscalDirty, override: payableOverride };
+  const payableBase = budgetPayableBase(payableInput);
+  const payableIsEstimate = budgetPayableIsEstimate(payableInput);
+  const showPayableLabel = !!saved?.taxes_in_total || Math.abs(payableBase - localTotal) > 0.005;
+  const mismatchPending =
+    !!totalMismatch && Math.abs(payableBase - totalMismatch.expectedTotal) > 0.005;
 
   function handleAdd() {
-    append(emptyPaymentRow(budgetDate || ''));
+    append(emptyPaymentRow(budgetDate || '', payableBase));
   }
 
   return (
@@ -139,23 +168,45 @@ export function BudgetPaymentsEditor({
         <Text fontSize="sm" fontWeight="semibold">
           {paymentText.sectionTitle}
         </Text>
-
-        {fields.length > 0 && (
-          <Flex align="center" gap={2}>
-            <Text fontSize="sm" color="fg.muted">
-              {paymentText.sumLabel}:
-            </Text>
-            <Badge colorPalette={isSumComplete ? 'green' : 'orange'} variant="subtle">
-              {formatCurrencyBRL(paymentsTotal)} / {formatCurrencyBRL(budgetTotal)}
-            </Badge>
-            {!isSumComplete && (
-              <Text fontSize="xs" color="fg.muted">
-                ({paymentText.sumHint})
-              </Text>
-            )}
-          </Flex>
-        )}
       </Flex>
+
+      {fields.length > 0 && (
+        <Text fontSize="xs" color="fg.muted" mb={4}>
+          {paymentText.totalReadOnlyHint}
+        </Text>
+      )}
+
+      {payableIsEstimate && (
+        <Text fontSize="xs" color="fg.muted" mb={4} data-testid="budget-payments-estimate">
+          {text.form.fields.item.taxesStale}
+        </Text>
+      )}
+
+      {/* UT-001215 — recusa 422 `budget.payments_total`: o valor certo e o botão (P4, nunca automático). */}
+      {mismatchPending && totalMismatch && (
+        <Box mb={4} data-testid="budget-payments-mismatch">
+          <BlockNotice
+            mt={0}
+            title={paymentText.totalMismatchTitle}
+            reason={paymentText.totalMismatchReason.replace(
+              '{value}',
+              formatCurrencyBRL(totalMismatch.expectedTotal)
+            )}
+            nextStep={paymentText.totalMismatchNextStep}
+            action={
+              onUseExpectedTotal && !disabled
+                ? {
+                    label: paymentText.useExpectedTotal.replace(
+                      '{value}',
+                      formatCurrencyBRL(totalMismatch.expectedTotal)
+                    ),
+                    onClick: () => onUseExpectedTotal(localTotal),
+                  }
+                : undefined
+            }
+          />
+        </Box>
+      )}
 
       {arrayError && (
         <Box mb={4}>
@@ -180,6 +231,8 @@ export function BudgetPaymentsEditor({
               index={index}
               remove={remove}
               budgetDate={budgetDate}
+              budgetTotal={payableBase}
+              totalLabel={showPayableLabel ? paymentText.totalPayable : undefined}
               errors={errors}
               languageGB={languageGB}
               disabled={disabled}

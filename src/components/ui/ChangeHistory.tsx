@@ -6,6 +6,8 @@
 //
 // Composição: `EventTimeline` do kit. Estados: com entradas, vazio, carregando.
 
+import type { ReactNode } from 'react';
+
 import { Box, Flex, Skeleton, Stack, Text } from '@chakra-ui/react';
 import { format } from 'date-fns';
 
@@ -31,11 +33,24 @@ export interface ChangeHistoryProps {
    * riscado. Ex.: "Tipo relacionado incluído: 12 – Compra de insumos" (21/12/2026).
    */
   eventFields?: readonly string[];
+  /**
+   * Ação de uma gravação, embaixo dela (29/12/2026, aditivo; ex.: "Restaurar esta versão", que grava uma versão
+   * nova). `null` = sem ação nesta linha.
+   */
+  renderAction?: (entry: ChangeHistoryProps['entries'][number]) => ReactNode;
 }
 
 const ymdToBr = (ymd: string) => ymd.split('-').reverse().join('/');
 
-export function ChangeHistory({ entries, fieldLabel, formatValue, today = todayYmd(), loading, eventFields }: ChangeHistoryProps) {
+export function ChangeHistory({
+  entries,
+  fieldLabel,
+  formatValue,
+  today = todayYmd(),
+  loading,
+  eventFields,
+  renderAction,
+}: ChangeHistoryProps) {
   const { languageGB } = useLanguage();
   const text = languageGB.fiscalKit.history;
 
@@ -85,6 +100,7 @@ export function ChangeHistory({ entries, fieldLabel, formatValue, today = todayY
                 </Flex>
               )
             )}
+            {renderAction?.(entry)}
           </Stack>
         ),
         date: format(new Date(entry.at), 'dd/MM/yyyy HH:mm'),

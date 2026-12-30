@@ -7,6 +7,8 @@
 // (entra no custo quando sair, ESP-34). O título a pagar que nasce daqui é a onda F7b: esta seção só prepara.
 // 07/12/2026: a ficha da nota tem as abas Pagamento e Rateio; `part` escolhe o que a aba mostra (`payment` = o
 // resumo e as parcelas; `apportionment` = o rateio). Sem `part`, os dois juntos, como antes.
+// 29/12/2026 (front oficial): quando o documento soma IBS/CBS/IS no total, os dois totais a pagar aparecem; as parcelas
+// podem fechar qualquer um deles, com o atalho "Usar o total com IBS/CBS/IS".
 // -----------------------------------------------------------------------------
 
 import { Box, Flex, Stack, Text } from '@chakra-ui/react';
@@ -15,12 +17,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Form/Input';
 import { MoneyInput } from '@/components/Form/MoneyInput';
+import { BlockNotice } from '@/components/ui/BlockNotice';
 import { CostApportionment } from '@/components/ui/CostApportionment';
 import { HintIcon } from '@/components/ui/HintIcon';
 import { SimpleTable } from '@/components/ui/SimpleTable';
 
 import type { ApportionmentCategory, ApportionmentLine } from '@/utils/apportionmentRules';
-import type { EntryInstallment } from '@/utils/entryInvoiceFinance';
+import { type EntryInstallment, respreadInstallments } from '@/utils/entryInvoiceFinance';
 
 import { apportionmentLinesToRows, type EntryCheck } from '@/pages/Fiscal/prototype/entryInvoiceCheck';
 import {
@@ -43,6 +46,8 @@ const addDaysYmd = (ymd: string, days: number) => {
 
 export interface EntryPaymentSectionProps {
   check: EntryCheck;
+  /** Total que o documento informa (com IBS/CBS/IS, quando soma). */
+  documentTotal: number;
   draft: EntryDraft;
   farmUuid: string | null;
   editable: boolean;
@@ -53,7 +58,7 @@ export interface EntryPaymentSectionProps {
   part?: 'payment' | 'apportionment' | 'all';
 }
 
-export function EntryPaymentSection({ check, draft, farmUuid, editable, author, onChange, text, part = 'all' }: EntryPaymentSectionProps) {
+export function EntryPaymentSection({ check, documentTotal, draft, farmUuid, editable, author, onChange, text, part = 'all' }: EntryPaymentSectionProps) {
   const showPayment = part !== 'apportionment';
   const showApportionment = part !== 'payment';
   const E = text.entry;
@@ -85,6 +90,10 @@ export function EntryPaymentSection({ check, draft, farmUuid, editable, author, 
   const installments = check.installments;
   const sum = round2(installments.reduce((acc, item) => acc + (Number(item.value) || 0), 0));
   const balanced = sum === round2(value);
+  // Dois totais a pagar: sem fechar o total com os tributos (e com valor digitado), o aviso mostra os dois.
+  const rtc = check.payable_rtc;
+  const target = rtc ? rtc.with_rtc : value;
+  const rtcNotice = !!rtc && sum > 0 && Math.abs(sum - rtc.with_rtc) > 0.01;
   const setInstallments = (list: EntryInstallment[]) =>
     onChange({ installments: list.map((item, index) => ({ ...item, seq: index + 1 })) });
   // Sem data na última parcela, a nova também começa sem data (04/12/2026, presunção 18: sem vencimento inventado).
@@ -116,6 +125,32 @@ export function EntryPaymentSection({ check, draft, farmUuid, editable, author, 
           <Text fontWeight="semibold">{F.installments}</Text>
           <HintIcon label={P.inheritedHint} />
         </Flex>
+        {rtc && (
+          <Flex gap={6} wrap="wrap" align="center" mb={3} css={{ fontVariantNumeric: 'tabular-nums' }}>
+            <Flex align="center" gap={1}>
+              <Text fontWeight="medium">{`${P.payableWithRtc}: ${money(rtc.with_rtc)}`}</Text>
+              <HintIcon label={fill(P.payableWithRtcHint, { value: money(documentTotal) })} />
+            </Flex>
+            <Text color="fg.muted">{`${P.payableWithoutRtc}: ${money(rtc.without_rtc)}`}</Text>
+          </Flex>
+        )}
+        {rtc && rtcNotice && (
+          <Box mb={3}>
+            <BlockNotice
+              mt={0}
+              reason={fill(E.blocks.installments.sumRtc, {
+                sum: money(sum),
+                withRtc: money(rtc.with_rtc),
+                withoutRtc: money(rtc.without_rtc),
+              })}
+              action={
+                editable
+                  ? { label: P.useWithRtc, onClick: () => setInstallments(respreadInstallments(installments, rtc.with_rtc)) }
+                  : undefined
+              }
+            />
+          </Box>
+        )}
         {editable ? (
           <Stack gap={3}>
             {installments.map((installment, index) => (
@@ -165,7 +200,7 @@ export function EntryPaymentSection({ check, draft, farmUuid, editable, author, 
                 onClick={() =>
                   setInstallments([
                     ...installments,
-                    { seq: installments.length + 1, due_date: lastDue ? addDaysYmd(lastDue, 30) : '', value: round2(Math.max(0, value - sum)) },
+                    { seq: installments.length + 1, due_date: lastDue ? addDaysYmd(lastDue, 30) : '', value: round2(Math.max(0, target - sum)) },
                   ])
                 }
               />

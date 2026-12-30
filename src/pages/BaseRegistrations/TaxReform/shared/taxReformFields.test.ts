@@ -169,6 +169,8 @@ describe('corpo da gravação', () => {
     };
     expect(buildPayload(rates.fields, values, 'create')).toEqual({
       year: 2027,
+      // Início da vigência vazio vai nulo (= 01/01 do ano na API).
+      starts_on: null,
       cbs_rate: 10.4,
       is_rate: 0,
       ibs_state_rate: 0.05,
@@ -251,6 +253,22 @@ describe('campos alterados e marcas', () => {
     );
     expect(touchesLawField(changes, csts.fallbackLaw ?? [])).toBe(true);
     expect(touchesLawField(changes, [])).toBe(false);
+  });
+
+  it('"Início da vigência" das alíquotas: opcional, logo depois do Ano, com o efetivo e o aviso de outro ano', () => {
+    const names = rates.fields.map((field) => field.name);
+    expect(names.indexOf('starts_on')).toBe(names.indexOf('year') + 1);
+    const field = rates.fields.find((item) => item.name === 'starts_on')!;
+    expect(field).toMatchObject({ kind: 'date', label: T.rates.fields.starts_on, hint: T.rates.startsOnHint });
+    expect(field.required).toBeFalsy();
+    expect(field.emptyText!(makeRow({ uuid: 'r', year: 2027 }))).toBe('01/01/2027');
+    expect(field.warning!({ year: '2027', starts_on: '2027-03-01' })).toBeNull();
+    expect(field.warning!({ year: '2027', starts_on: '' })).toBeNull();
+    expect(field.warning!({ year: '2027', starts_on: '2028-01-01' })).toBe(T.rates.startsOnOtherYear.replace('{year}', '2027'));
+    // Só avisa: outra data não impede gravar.
+    const values = { ...buildFormValues(rates.fields, null), year: '2027', starts_on: '2028-01-01' };
+    expect(validateForm(rates.fields, values, 'create')).toEqual({});
+    expect(buildPayload(rates.fields, values, 'create')).toMatchObject({ starts_on: '2028-01-01' });
   });
 
   it('as marcas de reserva seguem o FORMATO-05 (6.6)', () => {

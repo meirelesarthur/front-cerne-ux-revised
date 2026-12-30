@@ -18,7 +18,7 @@ export default function TaxReformGroups() {
   const config = useMemo(() => buildGroupsConfig(t), [t]);
 
   return (
-    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle} hint={t.note}>
+    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle} hint={t.note} historyConfigs={[config]}>
       <TaxReformListPanel config={config} testId="tax-reform-groups" />
     </TaxReformScreenFrame>
   );

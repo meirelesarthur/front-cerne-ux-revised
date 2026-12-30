@@ -162,8 +162,21 @@ export const languageCtes: ModuleCtes = {
       },
     },
 
+    ibsCbsNotice: {
+      title: 'IBS/CBS do CT-e',
+      company: 'Calculado pelas regras da Operação e pelos parâmetros IBS/CBS da empresa.',
+      companyOff:
+        'A empresa está em "Não" para o cálculo de IBS/CBS no CT-e. Este CT-e sai sem IBS/CBS, a menos que você digite os valores.',
+      typed: 'Digitado neste CT-e. Vale no lugar do cálculo da empresa.',
+      createHint:
+        'O IBS/CBS é calculado ao salvar, pelos parâmetros IBS/CBS da empresa. Se a empresa estiver em "Não", o CT-e sai sem IBS/CBS.',
+      openParameters: 'Abrir Parâmetros IBS/CBS',
+      noPermission: 'Peça a quem tem acesso aos Parâmetros IBS/CBS para ligar o cálculo do CT-e.',
+      serverErrorTitle: 'O servidor recusou o IBS/CBS deste CT-e',
+    },
+
     validation: {
-      naturezaRequired: 'Selecione a natureza da operação.',
+      naturezaRequired: 'Selecione a operação.',
       globalizadoRequired: 'Selecione se é globalizado.',
       cstRequired: 'Selecione o CST.',
       percIcmsRequired: 'Informe o percentual de ICMS.',

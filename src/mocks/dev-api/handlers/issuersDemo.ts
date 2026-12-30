@@ -24,6 +24,13 @@
 // Onda F9 (03/12/2026): o contratante de quem entra (`demoTenant.ts`). As listas, o emissor padrão e os emissores da
 // nota mostram só os do contratante; o emissor e o contador criados pelo assistente de implantação
 // (`fiscalSetupDemo.ts`) nascem marcados com ele. O certificado continua simulado (nome e validade).
+//
+// 29/12/2026 (igual ao front oficial): contato e endereço do emitente, "Próximo número em produção" ao ativar, condição
+// IBS/CBS e o emissor padrão por fazenda (saiu da ficha do emissor):
+//   GET/PUT /prototype/issuers/:uuid/ibs-cbs-condition   (since no GET: notas autorizadas desde a data)
+//   GET     /farms/:uuid/issuer-defaults
+//   PUT     /farms/:uuid/issuer-defaults/(farm|me)       (`issuer_uuid` nulo tira o padrão)
+// O Joaquim ainda não tem a condição registrada (a ficha avisa); a Boa Vista está como optante do Simples.
 // -----------------------------------------------------------------------------
 
 import type { MockRoute } from '../index';
@@ -37,14 +44,30 @@ import type {
   IssuerAccountant,
   IssuerDetailView,
   IssuerEditable,
+  IssuerIbsCbsState,
+  IssuerFarmOption,
   IssuerRef,
   IssuerRegime,
   IssuerRow,
   IssuerSeriesView,
 } from '@/pages/Fiscal/prototype/issuerService';
+import type { FarmIssuerDefaultItem, FarmIssuerDefaultReason, FarmIssuerDefaults } from '@/pages/Fiscal/prototype/issuerFarmDefaultsService';
 import type { ChangeValue } from '@/utils/changeLogRules';
 import { todayYmd } from '@/utils/fiscalCodeRules';
 import { addDaysYmd, certificateStatus, firstProductionBlockerMessage, type IssuerActivationInput } from '@/utils/issuerActivation';
+import {
+  conditionOn,
+  IBS_CBS_START,
+  type IbsCbsConditionInput,
+  ibsCbsConditionProblems,
+  type IbsCbsConditionRow,
+  ibsCbsBasisRule,
+  inputEffectiveFrom,
+  isIbsCbsCondition,
+  nextConditionAfter,
+  requiresDeclaration,
+} from '@/utils/issuerIbsCbsCondition';
+import { asksProductionNumber, productionFloor, productionNumberProblem } from '@/utils/issuerProductionNumber';
 
 import { DEMO_CHANGE_AUTHOR, recordDemoChange, seedDemoChanges } from './changeLogDemo';
 import { demoTenantTag, inCurrentDemoTenant } from './demoTenant';
@@ -59,17 +82,14 @@ const REASON_REQUIRED = languageFiscalKit.changeLog.errors.reason;
 
 const issuerUuid = (n: number) => `0f4e0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-const FARMS: IssuerRef[] = [
-  { uuid: DEMO_FARMS.SANTA_RITA.uuid, name: DEMO_FARMS.SANTA_RITA.description },
-  { uuid: DEMO_FARMS.BOA_VISTA.uuid, name: DEMO_FARMS.BOA_VISTA.description },
+const FARMS: IssuerFarmOption[] = [
+  { uuid: DEMO_FARMS.SANTA_RITA.uuid, name: DEMO_FARMS.SANTA_RITA.description, state_registration: '290000012' },
+  { uuid: DEMO_FARMS.BOA_VISTA.uuid, name: DEMO_FARMS.BOA_VISTA.description, state_registration: '104567890' },
 ];
 
-/** Pessoas que podem ter um emissor padrão (as do login de demonstração que emitem nota). */
-const FISCAL_USER = 'demo-user-fiscal';
-const USERS: IssuerRef[] = [
-  { uuid: FISCAL_USER, name: 'Helena Prado' },
-  { uuid: 'demo-user-faturista', name: 'Caio Nunes' },
-];
+/** A inscrição estadual cadastrada na fazenda (o assistente de implantação herda dela). */
+export const demoFarmStateRegistration = (uuid: string | null): string | null =>
+  FARMS.find((farm) => farm.uuid === uuid)?.state_registration ?? null;
 
 type StoredAccountant = IssuerAccountant & { tenant?: string };
 
@@ -96,10 +116,58 @@ const series = (number: number, last_number: number, extra: Partial<IssuerSeries
 /** Onda F9: o emissor guardado leva o contratante (sem marca = Santa Rita). */
 type StoredIssuer = IssuerDetailView & { tenant?: string };
 
+/** 29/12/2026: o que o emissor novo ainda não tem (contato, endereço, SPED, consumidor final, CT-e e MDF-e). */
+type IssuerExtras = Pick<
+  IssuerEditable,
+  | 'email'
+  | 'phone'
+  | 'zip_code'
+  | 'street'
+  | 'street_number'
+  | 'district'
+  | 'cnae'
+  | 'sped_profile'
+  | 'aut_xml'
+  | 'sells_to_final_consumer'
+  | 'tax_burden_source'
+  | 'cte_series'
+  | 'cte_last_number'
+  | 'mdfe_series'
+  | 'mdfe_last_number'
+>;
+
+const EMPTY_EXTRAS: IssuerExtras = {
+  email: '',
+  phone: '',
+  zip_code: '',
+  street: '',
+  street_number: '',
+  district: '',
+  cnae: '',
+  sped_profile: null,
+  aut_xml: '',
+  sells_to_final_consumer: false,
+  tax_burden_source: null,
+  cte_series: null,
+  cte_last_number: null,
+  mdfe_series: null,
+  mdfe_last_number: null,
+};
+
 function initial(): StoredIssuer[] {
   const today = todayYmd();
   return [
     {
+      ...EMPTY_EXTRAS,
+      email: 'joaquim.lima@cerne-demo.test',
+      phone: '(63) 99900-0001',
+      zip_code: '77500-000',
+      street: 'Rodovia TO-050, km 12',
+      street_number: 'S/N',
+      district: 'Zona Rural',
+      cnae: '0115-6/00',
+      mdfe_series: 1,
+      mdfe_last_number: 18,
       uuid: issuerUuid(1),
       name: 'Joaquim Ferreira Lima',
       trade_name: 'Fazenda Santa Rita',
@@ -111,14 +179,12 @@ function initial(): StoredIssuer[] {
       environment: 'producao',
       certificate: { name: 'Certificado A1 — Joaquim Ferreira Lima', valid_until: '2027-08-31' },
       test_invoice: { number: 1, authorized_at: '2026-10-14' },
-      series: [series(1, 1248, { is_default: true }), series(2, 37)],
+      series: [series(1, 1248, { is_default: true, production_last: 1248 }), series(2, 37, { production_last: 37 })],
       state_registrations: ['290000012'],
       farm_uuids: [DEMO_FARMS.SANTA_RITA.uuid],
       accountant_uuid: 'demo-accountant-001',
       capture_time: '06:00',
       icms_relief: true,
-      default_farm_uuids: [DEMO_FARMS.SANTA_RITA.uuid],
-      default_user_uuids: [FISCAL_USER],
       is_enabled: true,
       draft_invoices: 3,
       // 21/12/2026: alíquotas padrão de PIS/COFINS (regime normal, não cumulativo).
@@ -126,6 +192,17 @@ function initial(): StoredIssuer[] {
       perc_cofins_padrao: 7.6,
     },
     {
+      ...EMPTY_EXTRAS,
+      email: 'fiscal@boavista-demo.test',
+      phone: '(64) 3600-0002',
+      zip_code: '75900-000',
+      street: 'Avenida dos Grãos',
+      street_number: '1500',
+      district: 'Setor Industrial',
+      cnae: '4622-2/00',
+      sped_profile: 'B',
+      sells_to_final_consumer: true,
+      tax_burden_source: 'ibpt',
       uuid: issuerUuid(2),
       name: 'Agropecuária Boa Vista Ltda',
       trade_name: 'Boa Vista Grãos',
@@ -143,8 +220,6 @@ function initial(): StoredIssuer[] {
       accountant_uuid: 'demo-accountant-001',
       capture_time: '07:30',
       icms_relief: false,
-      default_farm_uuids: [DEMO_FARMS.BOA_VISTA.uuid],
-      default_user_uuids: [],
       is_enabled: true,
       draft_invoices: 1,
       // Simples Nacional: a linha do Simples zera PIS/COFINS; as alíquotas ficam informadas (regime cumulativo).
@@ -154,9 +229,17 @@ function initial(): StoredIssuer[] {
     // 04/12/2026 (pedido do dono: "emissores que podem ser N na fazenda"): o segundo produtor da Santa Rita, com
     // inscrição própria. Só recebe documentos (não emite nota); a DFe Recebidas filtra por ele.
     {
+      ...EMPTY_EXTRAS,
+      email: 'pedro.lima@cerne-demo.test',
+      phone: '(63) 99900-0003',
+      zip_code: '77500-000',
+      street: 'Rodovia TO-050, km 12',
+      street_number: 'S/N',
+      district: 'Zona Rural',
+      cnae: '0151-2/01',
       uuid: issuerUuid(3),
       name: 'Pedro Ferreira Lima',
-      trade_name: '',
+      trade_name: 'Pedro Lima Pecuária',
       document: '715.264.390-34',
       uf: 'TO',
       city: 'Porto Nacional',
@@ -171,8 +254,6 @@ function initial(): StoredIssuer[] {
       accountant_uuid: 'demo-accountant-001',
       capture_time: '06:30',
       icms_relief: false,
-      default_farm_uuids: [],
-      default_user_uuids: [],
       is_enabled: true,
       draft_invoices: 0,
       // Não emite nota: sem alíquota padrão de PIS/COFINS.
@@ -186,6 +267,42 @@ let issuers: StoredIssuer[] = initial();
 let counter = issuers.length;
 let seeded = false;
 
+// ---- 29/12/2026: condição IBS/CBS e emissor padrão por fazenda ----------------------------------------------------
+
+const initialConditions = (): Map<string, IbsCbsConditionRow[]> =>
+  new Map([
+    [
+      issuerUuid(2),
+      [
+        {
+          condition: 'simples',
+          basis: 'simples_national',
+          valid_from: `${todayYmd().slice(0, 4)}-01-01`,
+          event_date: null,
+          reason: 'Optante do Simples Nacional, conforme o contador.',
+        },
+      ],
+    ],
+  ]);
+let conditions = initialConditions();
+
+/** Datas das notas autorizadas em produção (o aviso de quem muda a condição para uma data passada). */
+const initialAuthorized = (): Map<string, string[]> => {
+  const year = todayYmd().slice(0, 4);
+  return new Map([[issuerUuid(1), ['10-20', '11-05', '11-18', '12-02'].map((day) => `${year}-${day}`)]]);
+};
+let authorized = initialAuthorized();
+
+/** O emissor padrão: da fazenda (para todos) e o meu nesta fazenda. Fazenda → emissor. */
+const initialFarmDefaults = () => ({
+  farm: new Map([
+    [DEMO_FARMS.SANTA_RITA.uuid, issuerUuid(1)],
+    [DEMO_FARMS.BOA_VISTA.uuid, issuerUuid(2)],
+  ]),
+  me: new Map([[DEMO_FARMS.SANTA_RITA.uuid, issuerUuid(1)]]),
+});
+let farmDefaults = initialFarmDefaults();
+
 const clone = ({ tenant: _tenant, ...issuer }: StoredIssuer): IssuerDetailView => ({
   ...issuer,
   certificate: issuer.certificate ? { ...issuer.certificate } : null,
@@ -193,8 +310,6 @@ const clone = ({ tenant: _tenant, ...issuer }: StoredIssuer): IssuerDetailView =
   series: issuer.series.map((s) => ({ ...s })),
   state_registrations: [...issuer.state_registrations],
   farm_uuids: [...issuer.farm_uuids],
-  default_farm_uuids: [...issuer.default_farm_uuids],
-  default_user_uuids: [...issuer.default_user_uuids],
 });
 
 const find = (uuid: string) => issuers.find((i) => i.uuid === uuid);
@@ -226,6 +341,10 @@ const rateFrom = (value: unknown): number | null => {
   return Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : null;
 };
 
+const numberText = (value: number | null) => (value === null ? null : String(value));
+
+const dateBr = (ymd: string) => ymd.split('-').reverse().join('/');
+
 /** Os valores do histórico chegam legíveis (nomes e rótulos), como nos outros cadastros do protótipo. */
 function readable(issuer: IssuerEditable): Record<string, ChangeValue> {
   return {
@@ -242,9 +361,20 @@ function readable(issuer: IssuerEditable): Record<string, ChangeValue> {
     icms_relief: issuer.icms_relief ? PT.detail.yes : PT.detail.no,
     perc_pis_padrao: rateText(issuer.perc_pis_padrao),
     perc_cofins_padrao: rateText(issuer.perc_cofins_padrao),
-    default_farms: names(issuer.default_farm_uuids, FARMS),
-    default_users: names(issuer.default_user_uuids, USERS),
     is_enabled: issuer.is_enabled ? PT.status.active : PT.status.inactive,
+    email: issuer.email || null,
+    phone: issuer.phone || null,
+    address: [issuer.street, issuer.street_number, issuer.district, issuer.zip_code].filter(Boolean).join(', ') || null,
+    city: [issuer.city, issuer.uf].filter(Boolean).join(' — ') || null,
+    cnae: issuer.cnae || null,
+    sped_profile: issuer.sped_profile ? PT.detail.spedProfiles[issuer.sped_profile] : null,
+    aut_xml: issuer.aut_xml || null,
+    sells_to_final_consumer: issuer.sells_to_final_consumer ? PT.detail.yes : PT.detail.no,
+    tax_burden_source: issuer.tax_burden_source ? PT.detail.taxBurdenSources[issuer.tax_burden_source] : null,
+    cte_series: numberText(issuer.cte_series),
+    cte_last_number: numberText(issuer.cte_last_number),
+    mdfe_series: numberText(issuer.mdfe_series),
+    mdfe_last_number: numberText(issuer.mdfe_last_number),
   };
 }
 
@@ -333,16 +463,44 @@ function readEditable(raw: unknown, current: IssuerDetailView): IssuerEditable {
     ? body.series.map((s: Record<string, any>) => {
         const number = Number(s.number);
         const previous = current.series.find((p) => p.number === number);
+        const started = previous?.production_last !== undefined && previous.production_last !== null;
         return {
           number,
           last_number: Number(s.last_number),
           is_default: s.is_default === true,
           is_active: s.is_active !== false,
           in_use: previous?.in_use ?? false,
+          // Em produção, o último número da série é o último usado em produção.
+          ...(started ? { production_last: current.environment === 'producao' ? Number(s.last_number) : previous.production_last } : {}),
         };
       })
     : current.series;
+  const text = (key: keyof IssuerExtras | 'city' | 'uf') => String((key in body ? body[key] : current[key]) ?? '').trim();
+  const optionalNumber = (key: 'cte_series' | 'cte_last_number' | 'mdfe_series' | 'mdfe_last_number') => {
+    const value = key in body ? body[key] : current[key];
+    return value === null || value === undefined || value === '' ? null : Number(value);
+  };
+  const profile = text('sped_profile');
+  const finalConsumer = 'sells_to_final_consumer' in body ? body.sells_to_final_consumer === true : current.sells_to_final_consumer;
+  const source = text('tax_burden_source');
   return {
+    email: text('email'),
+    phone: text('phone'),
+    zip_code: text('zip_code'),
+    street: text('street'),
+    street_number: text('street_number'),
+    district: text('district'),
+    city: text('city') || null,
+    uf: text('uf') || null,
+    cnae: text('cnae'),
+    sped_profile: profile === 'A' || profile === 'B' || profile === 'C' ? profile : null,
+    aut_xml: text('aut_xml'),
+    sells_to_final_consumer: finalConsumer,
+    tax_burden_source: finalConsumer && (source === 'ibpt' || source === 'own') ? source : null,
+    cte_series: optionalNumber('cte_series'),
+    cte_last_number: optionalNumber('cte_last_number'),
+    mdfe_series: optionalNumber('mdfe_series'),
+    mdfe_last_number: optionalNumber('mdfe_last_number'),
     name: String(body.name ?? '').trim(),
     trade_name: String(body.trade_name ?? '').trim(),
     document: String(body.document ?? '').trim(),
@@ -354,23 +512,69 @@ function readEditable(raw: unknown, current: IssuerDetailView): IssuerEditable {
     accountant_uuid: visibleAccountants().some((a) => a.uuid === body.accountant_uuid) ? String(body.accountant_uuid) : null,
     capture_time: String(body.capture_time ?? '').trim(),
     icms_relief: body.icms_relief === true,
-    default_farm_uuids: strings(body.default_farm_uuids),
-    default_user_uuids: strings(body.default_user_uuids).filter((uuid) => USERS.some((u) => u.uuid === uuid)),
     is_enabled: body.is_enabled !== false,
-    // 21/12/2026: só com "Vai emitir nota?" = Sim; o que não vier fica como estava.
+    // 21/12/2026: só com "Emite nota?" = Sim; o que não vier fica como estava.
     perc_pis_padrao: body.issues_invoice !== true ? null : 'perc_pis_padrao' in body ? rateFrom(body.perc_pis_padrao) : current.perc_pis_padrao,
     perc_cofins_padrao:
       body.issues_invoice !== true ? null : 'perc_cofins_padrao' in body ? rateFrom(body.perc_cofins_padrao) : current.perc_cofins_padrao,
   };
 }
 
-/** Uma fazenda e uma pessoa têm um emissor padrão só: marcar aqui tira dos outros (ESP-12, regra 7). */
-function claimDefaults(owner: IssuerDetailView) {
-  visible().forEach((other) => {
-    if (other.uuid === owner.uuid) return;
-    other.default_farm_uuids = other.default_farm_uuids.filter((uuid) => !owner.default_farm_uuids.includes(uuid));
-    other.default_user_uuids = other.default_user_uuids.filter((uuid) => !owner.default_user_uuids.includes(uuid));
-  });
+/** Por que o emissor não serve de padrão nesta fazenda; `null` = serve. */
+function defaultReason(issuer: IssuerDetailView, farmUuid: string): FarmIssuerDefaultReason | null {
+  if (!issuer.is_enabled) return 'disabled';
+  if (!issuer.issues_invoice) return 'not_nfe';
+  if (!issuer.series.some((s) => s.is_active)) return 'no_series';
+  return issuer.farm_uuids.includes(farmUuid) ? null : 'not_linked';
+}
+
+function defaultItem(uuid: string | undefined, farmUuid: string): FarmIssuerDefaultItem | null {
+  const issuer = uuid ? visible().find((i) => i.uuid === uuid) : undefined;
+  if (!issuer) return null;
+  const reason = defaultReason(issuer, farmUuid);
+  return { issuer: { uuid: issuer.uuid, name: issuer.name }, eligible: !reason, reason };
+}
+
+const farmDefaultsOf = (farmUuid: string): FarmIssuerDefaults => ({
+  farm: defaultItem(farmDefaults.farm.get(farmUuid), farmUuid),
+  mine: defaultItem(farmDefaults.me.get(farmUuid), farmUuid),
+  options: visible()
+    .filter((i) => !defaultReason(i, farmUuid))
+    .map((i) => ({ uuid: i.uuid, name: i.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+});
+
+/**
+ * 29/12/2026: o emissor padrão de uma fazenda (o meu nela, depois o da fazenda, depois o primeiro que serve); `null`
+ * quando a fazenda não tem emissor de NF-e.
+ */
+export function demoFarmDefaultIssuerUuid(farmUuid: string | null | undefined): string | null {
+  if (!farmUuid) return null;
+  const { mine, farm, options } = farmDefaultsOf(farmUuid);
+  return (mine?.eligible ? mine : farm?.eligible ? farm : null)?.issuer.uuid ?? options[0]?.uuid ?? null;
+}
+
+/** Sem fazenda na conversa: o meu padrão em qualquer fazenda; sem ele, o primeiro emissor que emite nota. */
+function defaultIssuer(): IssuerDetailView | undefined {
+  const mine = [...farmDefaults.me.entries()]
+    .map(([farmUuid, uuid]) => visible().find((i) => i.uuid === uuid && !defaultReason(i, farmUuid)))
+    .find(Boolean);
+  return mine ?? visible().find((i) => i.is_enabled && i.issues_invoice);
+}
+
+function ibsCbsStateOf(uuid: string, since: string | null): IssuerIbsCbsState {
+  const today = todayYmd();
+  const rows = conditions.get(uuid) ?? [];
+  const row = conditionOn(rows, today);
+  const from = since ?? row?.valid_from ?? today;
+  return {
+    current: { source: row ? 'issuer' : 'default', condition: row?.condition ?? 'regular', row: row ? { ...row } : null },
+    scheduled: nextConditionAfter(rows, today),
+    timeline: [...rows].sort((a, b) => b.valid_from.localeCompare(a.valid_from)),
+    requires_declaration: requiresDeclaration(rows, today),
+    authorized_invoices_since: (authorized.get(uuid) ?? []).filter((date) => date >= from).length,
+    mandatory: today >= IBS_CBS_START,
+  };
 }
 
 /** Onda F5 (03/12/2026): emissor ativo que emite nota, para a Operação, as mensagens e as exceções. */
@@ -511,9 +715,7 @@ export function demoNfeIssuers(): DemoNfeIssuer[] {
 
 /** Onda F6: o emissor padrão de quem emite (o mesmo de `/prototype/issuers/default`). */
 export function demoDefaultNfeIssuerUuid(): string | null {
-  const mine = visible().find((i) => i.is_enabled && i.default_user_uuids.includes(FISCAL_USER));
-  const fallback = visible().find((i) => i.is_enabled && i.issues_invoice);
-  return (mine ?? fallback)?.uuid ?? null;
+  return defaultIssuer()?.uuid ?? null;
 }
 
 /**
@@ -526,6 +728,10 @@ export function demoTakeNextNfeNumber(uuid: string, seriesNumber: number): numbe
   if (!issuer || !target) return null;
   target.last_number += 1;
   target.in_use = true;
+  if (issuer.environment === 'producao') {
+    target.production_last = target.last_number;
+    authorized.set(uuid, [...(authorized.get(uuid) ?? []), todayYmd()]);
+  }
   return target.last_number;
 }
 
@@ -541,10 +747,12 @@ export function demoMarkNfeTestInvoice(uuid: string, number: number, authorizedA
  * com o número seguinte ao fim dela).
  */
 export function demoSkipNfeNumbers(uuid: string, seriesNumber: number, end: number): void {
-  const target = find(uuid)?.series.find((s) => s.number === seriesNumber);
+  const issuer = find(uuid);
+  const target = issuer?.series.find((s) => s.number === seriesNumber);
   if (target && end > target.last_number) {
     target.last_number = end;
     target.in_use = true;
+    if (issuer?.environment === 'producao') target.production_last = end;
   }
 }
 
@@ -559,6 +767,9 @@ export function resetIssuersDemo(): void {
   issuers = initial();
   counter = issuers.length;
   accountants = initialAccountants();
+  conditions = initialConditions();
+  authorized = initialAuthorized();
+  farmDefaults = initialFarmDefaults();
 }
 
 // ---- Onda F9 (03/12/2026): assistente de implantação fiscal (`fiscalSetupDemo.ts`) ------------------------------
@@ -582,8 +793,19 @@ export const demoIssuerVisible = (uuid: string | null | undefined): boolean => !
 /** Os contadores do contratante de quem entra. */
 export const demoIssuerAccountants = (): IssuerAccountant[] => visibleAccountants();
 
-/** O passo 1 do assistente: quem emite, "Vai emitir nota?", regime, UF, município e inscrição estadual. */
+/**
+ * O passo 1 do assistente: quem emite, "Vai emitir nota fiscal pelo Cerne?", regime, UF, município, inscrição estadual e,
+ * desde 29/12/2026, endereço, contato e alíquotas de PIS e COFINS (o que não vier fica como estava).
+ */
 export interface DemoSetupIssuerInput {
+  street?: string;
+  street_number?: string;
+  district?: string;
+  zip_code?: string;
+  phone?: string;
+  email?: string;
+  perc_pis_padrao?: number | null;
+  perc_cofins_padrao?: number | null;
   name: string;
   trade_name: string;
   document: string;
@@ -603,7 +825,18 @@ export interface DemoSetupIssuerInput {
 export function demoSaveSetupIssuer(uuid: string | null, input: DemoSetupIssuerInput): IssuerDetailView {
   const current = uuid ? find(uuid) : undefined;
   const registrations = input.issues_invoice && input.state_registration.trim() ? [input.state_registration.trim()] : [];
+  const contact = {
+    street: input.street?.trim() ?? current?.street ?? '',
+    street_number: input.street_number?.trim() ?? current?.street_number ?? '',
+    district: input.district?.trim() ?? current?.district ?? '',
+    zip_code: input.zip_code?.trim() ?? current?.zip_code ?? '',
+    phone: input.phone?.trim() ?? current?.phone ?? '',
+    email: input.email?.trim() ?? current?.email ?? '',
+    perc_pis_padrao: input.perc_pis_padrao !== undefined ? input.perc_pis_padrao : (current?.perc_pis_padrao ?? null),
+    perc_cofins_padrao: input.perc_cofins_padrao !== undefined ? input.perc_cofins_padrao : (current?.perc_cofins_padrao ?? null),
+  };
   if (current) {
+    Object.assign(current, contact);
     current.name = input.name.trim();
     current.trade_name = input.trade_name.trim();
     current.document = input.document.trim();
@@ -620,6 +853,8 @@ export function demoSaveSetupIssuer(uuid: string | null, input: DemoSetupIssuerI
   }
   counter += 1;
   const created: StoredIssuer = {
+    ...EMPTY_EXTRAS,
+    ...contact,
     uuid: issuerUuid(counter + 100),
     name: input.name.trim(),
     trade_name: input.trade_name.trim(),
@@ -637,11 +872,6 @@ export function demoSaveSetupIssuer(uuid: string | null, input: DemoSetupIssuerI
     accountant_uuid: null,
     capture_time: '06:00',
     icms_relief: false,
-    // 21/12/2026: o assistente não pergunta as alíquotas de PIS/COFINS (ficam para a ficha do emissor).
-    perc_pis_padrao: null,
-    perc_cofins_padrao: null,
-    default_farm_uuids: [],
-    default_user_uuids: [],
     is_enabled: true,
     draft_invoices: 0,
     ...demoTenantTag(),
@@ -662,7 +892,14 @@ export function demoSetSetupCertificate(
   const previous = issuer.series.find((s) => s.number === main.number);
   const others = issuer.series.filter((s) => s.number !== main.number).map((s) => ({ ...s, is_default: false }));
   issuer.series = [
-    { number: main.number, last_number: main.last_number, is_default: true, is_active: true, in_use: previous?.in_use ?? main.last_number > 0 },
+    {
+      number: main.number,
+      last_number: main.last_number,
+      is_default: true,
+      is_active: true,
+      in_use: previous?.in_use ?? main.last_number > 0,
+      ...(previous?.production_last === undefined ? {} : { production_last: previous.production_last }),
+    },
     ...others,
   ].sort((a, b) => a.number - b.number);
   return clone(issuer);
@@ -718,15 +955,13 @@ export const issuersDemoRoutes: MockRoute[] = [
   {
     method: 'get',
     pattern: /^\/prototype\/issuers\/options$/,
-    handler: () => ({ body: { farms: FARMS, users: USERS, accountants: visibleAccountants() } }),
+    handler: () => ({ body: { farms: FARMS, accountants: visibleAccountants() } }),
   },
   {
     method: 'get',
     pattern: /^\/prototype\/issuers\/default$/,
     handler: () => {
-      const mine = visible().find((i) => i.is_enabled && i.default_user_uuids.includes(FISCAL_USER));
-      const fallback = visible().find((i) => i.is_enabled && i.issues_invoice);
-      const chosen = mine ?? fallback;
+      const chosen = defaultIssuer();
       return { body: chosen ? { uuid: chosen.uuid } : null };
     },
   },
@@ -748,7 +983,6 @@ export const issuersDemoRoutes: MockRoute[] = [
       if (!issuer) return MISSING;
       const input = parseBody(body);
       const next = readEditable(input.issuer, issuer);
-      next.default_farm_uuids = next.default_farm_uuids.filter((uuid) => next.farm_uuids.includes(uuid));
       const message = firstIssuerFormMessage(next, issuer.series, FORM_TEXTS);
       if (message) {
         const errors = issuerFormErrors(next, issuer.series, FORM_TEXTS);
@@ -757,6 +991,9 @@ export const issuersDemoRoutes: MockRoute[] = [
         if (errors.document) fields.document = [errors.document];
         if (errors.regime) fields.regime = [errors.regime];
         if (errors.capture_time) fields.capture_time = [errors.capture_time];
+        Object.entries(errors.fields).forEach(([field, phrase]) => {
+          fields[field] = [phrase];
+        });
         return refuse(message, fields);
       }
       // Série com nota emitida não sai da lista (ESP-12, regra 8).
@@ -775,7 +1012,6 @@ export const issuersDemoRoutes: MockRoute[] = [
       });
       if ('error' in recorded) return refuse(recorded.error);
       Object.assign(issuer, next);
-      claimDefaults(issuer);
       return { body: clone(issuer) };
     },
   },
@@ -804,20 +1040,37 @@ export const issuersDemoRoutes: MockRoute[] = [
       if (!issuer) return MISSING;
       const blocked = firstProductionBlockerMessage(activationInput(issuer), ACTIVATION_TEXTS);
       if (blocked) return refuse(blocked);
-      const reason = String(parseBody(body).reason ?? '').trim();
+      const input = parseBody(body);
+      const reason = String(input.reason ?? '').trim();
       if (!reason) return refuse(REASON_REQUIRED, { reason: [REASON_REQUIRED] });
+      // 29/12/2026: a primeira ativação diz com que número a primeira nota em produção sai.
+      const main = issuer.series.find((s) => s.is_active && s.is_default) as IssuerSeriesView;
+      const asks = asksProductionNumber(main);
+      if (asks) {
+        const problem = productionNumberProblem(input.production_next_number, productionFloor(main));
+        if (problem) {
+          const phrase = PT.activation.productionNumber.errors[problem].replace('{floor}', String(productionFloor(main)));
+          return refuse(phrase, { production_next_number: [phrase] });
+        }
+      }
+      const next = asks ? Number(input.production_next_number) : null;
       const recorded = recordDemoChange({
         area: 'issuer',
         record_uuid: issuer.uuid,
         record_label: label(issuer),
-        before: { environment: PT.environment.homologacao },
-        after: { environment: PT.environment.producao },
-        fields: ['environment'],
+        before: { environment: PT.environment.homologacao, ...(next ? { production_next_number: null } : {}) },
+        after: { environment: PT.environment.producao, ...(next ? { production_next_number: String(next) } : {}) },
+        fields: next ? ['environment', 'production_next_number'] : ['environment'],
         reason,
         effective_from: todayYmd(),
       });
       if ('error' in recorded) return refuse(recorded.error);
       issuer.environment = 'producao';
+      if (next) main.production_last = next - 1;
+      // A numeração de teste não conta: cada série que já começou em produção volta ao último número de produção.
+      issuer.series.forEach((s) => {
+        if (s.production_last !== null && s.production_last !== undefined) s.last_number = s.production_last;
+      });
       return { body: clone(issuer) };
     },
   },
@@ -849,6 +1102,77 @@ export const issuersDemoRoutes: MockRoute[] = [
     },
   },
   {
+    method: 'get',
+    pattern: /^\/prototype\/issuers\/([0-9a-f-]{36})\/ibs-cbs-condition$/,
+    handler: ({ match, params }) => {
+      const issuer = find(match[1]);
+      return issuer ? { body: ibsCbsStateOf(issuer.uuid, params.since ? String(params.since) : null) } : MISSING;
+    },
+  },
+  {
+    method: 'put',
+    pattern: /^\/prototype\/issuers\/([0-9a-f-]{36})\/ibs-cbs-condition$/,
+    handler: ({ match, body }) => {
+      seedHistory();
+      const issuer = find(match[1]);
+      if (!issuer) return MISSING;
+      const raw = parseBody(body);
+      const input: IbsCbsConditionInput = {
+        condition: isIbsCbsCondition(raw.condition) ? raw.condition : null,
+        basis: ibsCbsBasisRule(raw.basis)?.basis ?? null,
+        event_date: raw.event_date ? String(raw.event_date) : null,
+        valid_from: raw.valid_from ? String(raw.valid_from) : null,
+        reason: String(raw.reason ?? '').trim(),
+      };
+      const rows = conditions.get(issuer.uuid) ?? [];
+      const today = todayYmd();
+      const problems = Object.entries(ibsCbsConditionProblems(input, rows, today)).map(([field, key]) => [field, PT.ibsCbs.errors[key]] as const);
+      if (problems.length) return refuse(problems[0][1], Object.fromEntries(problems.map(([field, phrase]) => [field, [phrase]])));
+      const from = inputEffectiveFrom(input) as string;
+      const condition = input.condition as IbsCbsConditionRow['condition'];
+      const before = conditionOn(rows, from);
+      const recorded = recordDemoChange({
+        area: 'issuer',
+        record_uuid: issuer.uuid,
+        record_label: label(issuer),
+        before: { ibs_cbs_condition: before ? PT.ibsCbs.conditions[before.condition] : null },
+        after: { ibs_cbs_condition: PT.ibsCbs.scheduledFrom.replace('{label}', PT.ibsCbs.conditions[condition]).replace('{date}', dateBr(from)) },
+        fields: ['ibs_cbs_condition'],
+        reason: input.reason,
+        effective_from: from < today ? today : from,
+      });
+      if ('error' in recorded) return refuse(recorded.error);
+      const eventBased = ibsCbsBasisRule(input.basis)?.event;
+      conditions.set(issuer.uuid, [
+        ...rows,
+        { condition, basis: input.basis, valid_from: from, event_date: eventBased ? input.event_date : null, reason: input.reason },
+      ]);
+      return { body: ibsCbsStateOf(issuer.uuid, null) };
+    },
+  },
+  {
+    method: 'get',
+    pattern: /^\/farms\/([\w-]+)\/issuer-defaults$/,
+    handler: ({ match }) => ({ body: farmDefaultsOf(match[1]) }),
+  },
+  {
+    method: 'put',
+    pattern: /^\/farms\/([\w-]+)\/issuer-defaults\/(farm|me)$/,
+    handler: ({ match, body }) => {
+      const [, farmUuid, scope] = match;
+      const target = farmDefaults[scope as 'farm' | 'me'];
+      const uuid = parseBody(body).issuer_uuid;
+      if (!uuid) target.delete(farmUuid);
+      else {
+        const issuer = visible().find((i) => i.uuid === uuid);
+        const reason = issuer ? defaultReason(issuer, farmUuid) : 'not_linked';
+        if (reason) return refuse(PT.farmDefaults.reasons[reason], { issuer_uuid: [PT.farmDefaults.reasons[reason]] });
+        target.set(farmUuid, String(uuid));
+      }
+      return { body: farmDefaultsOf(farmUuid) };
+    },
+  },
+  {
     // O cadastro de produção (`/cadastros-base/emissores/novo`) grava aqui, em homologação e sem certificado. Desde a
     // F9, o "Novo" da lista abre o assistente de implantação; esta rota fica para quem abre o cadastro direto.
     method: 'post',
@@ -857,6 +1181,13 @@ export const issuersDemoRoutes: MockRoute[] = [
       const input = parseBody(body);
       counter += 1;
       const created: StoredIssuer = {
+        ...EMPTY_EXTRAS,
+        email: String(input.email ?? '').trim(),
+        phone: String(input.telefone ?? '').trim(),
+        zip_code: String(input.cep ?? '').trim(),
+        street: String(input.rua ?? '').trim(),
+        street_number: String(input.numero ?? '').trim(),
+        district: String(input.bairro ?? '').trim(),
         uuid: issuerUuid(counter + 100),
         name: String(input.razao_social ?? '').trim(),
         trade_name: String(input.nome_fantasia ?? '').trim(),
@@ -881,8 +1212,6 @@ export const issuersDemoRoutes: MockRoute[] = [
         // 21/12/2026: o cadastro de produção manda `perc_pis_padrao`/`perc_cofins_padrao` (contrato oficial).
         perc_pis_padrao: input.issues_nfe === true ? rateFrom(input.perc_pis_padrao) : null,
         perc_cofins_padrao: input.issues_nfe === true ? rateFrom(input.perc_cofins_padrao) : null,
-        default_farm_uuids: [],
-        default_user_uuids: [],
         is_enabled: input.is_enabled !== false,
         draft_invoices: 0,
         ...demoTenantTag(),

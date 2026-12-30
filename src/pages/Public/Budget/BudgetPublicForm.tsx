@@ -58,7 +58,11 @@ import { answerPublicBudget } from '@/services/v2/Budgets/budget-public-service'
 
 import type { LanguageDate } from '@/@types/language';
 import type { Option } from '@/@types/option';
-import type { BudgetData, PublicBudgetAnswerPayload, PublicBudgetData } from '@/@types/v2/Budgets';
+import type {
+  PublicBudgetAnswerPayload,
+  PublicBudgetData,
+  PublicBudgetPaymentData,
+} from '@/@types/v2/Budgets';
 
 export interface BudgetPublicFormProps {
   hash: string;
@@ -69,16 +73,95 @@ export interface BudgetPublicFormProps {
   onAnsweredOrAlreadyAnswered: () => void;
 }
 
-function formatClientLabel(client: BudgetData['client']): string {
+function formatClientLabel(client: PublicBudgetData['client']): string {
   if (!client?.name) return '—';
   return client.nif ? `${client.name} - ${client.nif}` : client.name;
 }
 
+// Cada forma de pagamento é uma alternativa que cobre o orçamento inteiro: o rótulo mostra o total dele (oficial).
 function buildPaymentOptions(budget: PublicBudgetData, languageGB: LanguageDate): Option<string>[] {
   return budget.payments.map((payment) => ({
     value: payment.uuid,
-    label: `${budgetPaymentMethodOptions.getLabel(payment.payment_method, languageGB)} — ${payment.installments}x — ${formatCurrencyBRL(payment.total)}`,
+    label: `${budgetPaymentMethodOptions.getLabel(payment.payment_method, languageGB)} — ${payment.installments}x — ${formatCurrencyBRL(budget.total)}`,
   }));
+}
+
+/**
+ * Condição de parcelamento da forma escolhida (front oficial, UT-000834): resumo e as parcelas que a API devolve em
+ * `payment.schedule` (entrada primeiro, total no rodapé). Sem parcelas, só o resumo.
+ */
+function InstallmentConditionPanel({
+  payment,
+  budgetTotal,
+}: {
+  payment: PublicBudgetPaymentData;
+  budgetTotal: number;
+}) {
+  const { languageGB } = useLanguage();
+  const panelText = languageGB.budgets.budget.publicForm.paymentSelection.installmentCondition;
+  const rows = payment.schedule?.rows ?? [];
+  const scheduleTotal =
+    payment.schedule?.total ?? rows.reduce((sum, row) => sum + (Number(row.value) || 0), 0);
+
+  return (
+    <Box mt={4} data-testid="installment-condition-panel">
+      <Text fontSize="base" fontWeight="semibold" mb={3}>
+        {panelText.title}
+      </Text>
+      <SimpleGrid columns={{ base: 2, md: 4 }} gap={4} mb={rows.length > 0 ? 4 : 0}>
+        <ViewField label={panelText.summaryInterval} value={`${payment.interval} ${panelText.days}`} />
+        <ViewField
+          label={panelText.summaryDueDate}
+          value={payment.due_date ? formatDate(payment.due_date, 'dd/MM/yyyy') : '—'}
+        />
+        <ViewField label={panelText.summaryInstallments} value={String(payment.installments)} />
+        <Box data-testid="installment-summary-total">
+          <ViewField
+            label={panelText.total}
+            value={formatCurrencyBRL(rows.length > 0 ? scheduleTotal : budgetTotal)}
+          />
+        </Box>
+      </SimpleGrid>
+
+      {rows.length > 0 && (
+        <SimpleTable
+          ariaLabel={panelText.title}
+          density="compact"
+          columns={[
+            { key: 'installment', header: panelText.installment },
+            { key: 'due_date', header: panelText.dueDate },
+            { key: 'value', header: panelText.value, align: 'right' },
+          ]}
+          rows={[
+            ...rows.map((row, index) => ({
+              key: `${row.kind}-${row.number ?? index}-${index}`,
+              cells: {
+                installment: row.kind === 'entry' ? panelText.entry : String(row.number ?? index + 1),
+                due_date: row.date ? formatDate(row.date, 'dd/MM/yyyy') : '—',
+                value: formatCurrencyBRL(row.value),
+              },
+            })),
+            {
+              key: 'total',
+              cells: {
+                installment: (
+                  <Text as="span" fontSize="inherit" fontWeight="semibold">
+                    {panelText.total}
+                  </Text>
+                ),
+                due_date: '',
+                value: (
+                  <Text as="span" fontSize="inherit" fontWeight="semibold" data-testid="installment-total">
+                    {formatCurrencyBRL(scheduleTotal)}
+                  </Text>
+                ),
+              },
+            },
+          ]}
+        />
+      )}
+    </Box>
+  );
 }
 
 export function BudgetPublicForm({
@@ -97,11 +180,19 @@ export function BudgetPublicForm({
   const hasTaxes = typeof budget.taxes_total === 'number';
   const totalWithTaxes =
     budget.total_with_taxes ?? Math.round((budget.total + (budget.taxes_total ?? 0)) * 100) / 100;
+  // Chave do ano "Soma no total" (front oficial, 29/12/2026): Sim = destaque no "Total a pagar"; Não = informativo.
+  const taxesInTotal = hasTaxes && !!budget.taxes_in_total;
+  const totalPayable = typeof budget.total_payable === 'number' ? budget.total_payable : totalWithTaxes;
+  // O aviso vem da API; o texto do idioma é só a reserva.
+  const taxNotice = budget.tax_notice?.trim() ? budget.tax_notice : taxText.taxNoticeFallback;
 
   const [selectedPayment, setSelectedPayment] = useState<Option<string> | null>(null);
   const [paymentError, setPaymentError] = useState<string | undefined>(undefined);
 
   const paymentOptions = buildPaymentOptions(budget, languageGB);
+  const selectedPaymentData = selectedPayment
+    ? budget.payments.find((payment) => payment.uuid === selectedPayment.value)
+    : undefined;
 
   const answerMutation = useMutation({
     mutationFn: (payload: PublicBudgetAnswerPayload) => answerPublicBudget(hash, payload),
@@ -234,19 +325,39 @@ export function BudgetPublicForm({
         />
       </Box>
 
-      {/* ---- Totais — SEMPRE valores persistidos do servidor (sem recalcular no cliente, CV-02/03/04). Tributos
-          estimados no bloco informativo; o Total não muda (decisão "A", 19/12/2026). ---- */}
-      <Flex justify="flex-end">
+      {/* ---- Totais — SEMPRE valores persistidos do servidor (sem recalcular no cliente, CV-02/03/04). Com a chave do
+          ano Sim, o destaque é o "Total a pagar"; sem ela, os tributos ficam no bloco informativo. ---- */}
+      <Flex direction="column" align="flex-end" gap={2}>
         <TotalsSummary
           testId="public-budget-totals"
           lines={[
             { key: 'subtotal', label: footerText.subtotal, value: formatCurrencyBRL(budget.subtotal) },
             { key: 'discount', label: footerText.discount, value: formatCurrencyBRL(budget.discount) },
             { key: 'freight', label: footerText.freight, value: formatCurrencyBRL(budget.freight) },
+            ...(taxesInTotal
+              ? [
+                  { key: 'total', label: footerText.total, value: formatCurrencyBRL(budget.total) },
+                  {
+                    key: 'taxes',
+                    label: taxText.taxesTotal,
+                    value: formatCurrencyBRL(budget.taxes_total ?? 0),
+                    testId: 'public-budget-taxes-total',
+                  },
+                ]
+              : []),
           ]}
-          total={{ key: 'total', label: footerText.total, value: formatCurrencyBRL(budget.total) }}
+          total={
+            taxesInTotal
+              ? {
+                  key: 'payable',
+                  label: taxText.totalPayable,
+                  value: formatCurrencyBRL(totalPayable),
+                  testId: 'public-budget-total-payable',
+                }
+              : { key: 'total', label: footerText.total, value: formatCurrencyBRL(budget.total) }
+          }
           info={
-            hasTaxes
+            hasTaxes && !taxesInTotal
               ? {
                   testId: 'public-budget-taxes',
                   lines: [
@@ -258,16 +369,25 @@ export function BudgetPublicForm({
                     },
                     {
                       key: 'total-with-taxes',
-                      label: taxText.totalWithTaxes,
+                      label: taxText.totalWithTaxesInformative,
                       value: formatCurrencyBRL(totalWithTaxes),
                       testId: 'public-budget-total-with-taxes',
                     },
                   ],
-                  note: taxText.notIncludedHint,
                 }
               : undefined
           }
         />
+        {hasTaxes && (
+          <Text
+            fontSize="xs"
+            color="fg.muted"
+            w={{ base: '100%', md: '380px' }}
+            data-testid="public-budget-tax-notice"
+          >
+            {taxNotice}
+          </Text>
+        )}
       </Flex>
 
       {/* ---- Seção de resposta — escolha de UM pagamento já cadastrado
@@ -291,6 +411,10 @@ export function BudgetPublicForm({
           isDisabled={isSubmitting}
           noClearable
         />
+
+        {selectedPaymentData && (
+          <InstallmentConditionPanel payment={selectedPaymentData} budgetTotal={budget.total} />
+        )}
 
         <Flex justify="flex-end" gap={3} mt={6}>
           <Button

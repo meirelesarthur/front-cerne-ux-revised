@@ -4,24 +4,30 @@
 // simulada em memória (envio, espera e resposta em menos de 2 segundos), com os códigos e textos oficiais da SEFAZ
 // só no "detalhes". DANFE, XML e comprovantes são gerados na tela, sem conteúdo real.
 //
-// 07/12/2026 (decisões do dono): a exceção fiscal em vigor vale na nota e vence a regra da Operação por UF, que vence
-// o produto, que vence o grupo (`resolveTaxation` com `exceptionsFor`); o rateio da receita nasce com a categoria
-// financeira da Operação e a linha sem categoria é aviso, não impede a emissão.
+// 07/12/2026 (decisões do dono): o rateio da receita nasce com a categoria financeira da Operação e a linha sem
+// categoria é aviso, não impede a emissão. A ordem da tributação é Operação por UF, produto e grupo.
+//
+// 29/12/2026 (front oficial): a exceção fiscal não entra mais na nota (substitui a decisão de 07/12); a nota tem total
+// a receber (com IBS e CBS na regra de 2027), vínculos exigidos pela Operação, tipo de débito ou de crédito, forma de
+// pagamento, placa, pesos e guia; pode nascer de Venda, Venda de animais, Baixa ou Pesagem; e existe a nota
+// complementar (`/prototype/complements`), com as regras puras de `pages/Fiscal/Complementar/complementaryRules.ts`.
 //
 // Fonte única: o CFOP, a tributação e as mensagens vêm da Operação (`operationFiscalDemo.ts`), do produto
-// (`productFiscalDemo.ts`), das exceções (`taxExceptionsDemo.ts`) e das mensagens (`noteMessagesDemo.ts`); o
-// emissor e a série vêm de `issuersDemo.ts`. A pré-validação é a MESMA da tela (`nfeCheck` + `nfePreValidation`):
-// a transmissão recusa com a mesma frase (critério geral 11).
+// (`productFiscalDemo.ts`) e das mensagens (`noteMessagesDemo.ts`); o emissor e a série vêm de `issuersDemo.ts`. A
+// pré-validação é a MESMA da tela (`nfeCheck` + `nfePreValidation`): a transmissão recusa com a mesma frase (critério
+// geral 11).
 //
 // Clientes fictícios (CPF e CNPJ inventados, com dígito válido; e-mails `.test`), dentro e fora do estado e no
 // exterior. Notas da semente (emissor de TO, série 1, último número 1248; emissor de GO em homologação):
-//   - em digitação: soja para Goiás (6101), soja dentro do estado (5101, CST da exceção), a nota com os TRÊS ERROS
+//   - em digitação: soja para Goiás (6101), soja dentro do estado (5101), soja para o ES com saída em março de 2027
+//     (total a receber com IBS e CBS), a nota com os TRÊS ERROS
 //     PLANTADOS (milho sem NCM, inscrição estadual inválida e CFOP de dentro do estado numa venda para outro estado)
 //     e a nota de Goiás (a primeira transmissão do emissor de GO encontra a SEFAZ fora do ar; a segunda autoriza em
 //     homologação e vira a nota de teste dele);
 //   - rejeitada: 1248, milho sem NCM (código 225) — "Corrigir na origem" completa o produto no painel lateral;
 //   - autorizadas: 1247 (com título a receber e carta de correção), 1246 (remessa para armazém, sem financeiro),
-//     1236 (antiga, com um CFOP que não vale mais e continua legível; ESP-02, aceite 4); cancelada: 1245;
+//     1239 (remessa para depósito na cooperativa do ES: a complementar pede "Li e confirmo"), 1236 (antiga, com um
+//     CFOP que não vale mais e continua legível; ESP-02, aceite 4); cancelada: 1245;
 //   - inutilizada: 1240 a 1241. Uma faixa de 1244 a 1246 é recusada (1245 cancelada e 1246 autorizada).
 // O cliente "Grãos do Planalto" tem inscrição que a SEFAZ (simulada) não encontra: a nota é rejeitada (233).
 //
@@ -34,6 +40,9 @@
 //   POST /:uuid/cancel         cancelamento (motivo 15 a 255) · POST /:uuid/correction carta de correção (15 a 1.000)
 //   POST /:uuid/origin-fixed   registra na nota a correção feita na origem (produto)
 //   GET  /voids                emissores, números usados e faixas inutilizadas · POST /void-range inutiliza
+// Nota complementar (sob /prototype/complements):
+//   GET  /sources/nfe/:uuid    a NF-e de origem, com os itens, o bloqueio e os avisos
+//   POST /check                confere sem gravar · POST / grava em digitação · GET /:uuid a complementar gravada
 // -----------------------------------------------------------------------------
 
 import type { MockRoute } from '../index';
@@ -44,13 +53,30 @@ import { languageOperationFiscal } from '@/constants/languages/languagePtBr/lang
 import { languageProductFiscal } from '@/constants/languages/languagePtBr/languageProductFiscal';
 
 import {
+  complementaryBlock,
+  complementaryLineValues,
+  complementaryPath,
+  complementaryProblems,
+  complementaryTotals,
+  COOPERATIVE_ACK_REQUIRED_CODE,
+  COOPERATIVE_WARNING_CODE,
+  deadlineWarnings,
+} from '@/pages/Fiscal/Complementar/complementaryRules';
+import {
   NFE_CANCEL_MOTIVO_MAX,
   NFE_CORRECTION_MOTIVO_MAX,
   NFE_EVENT_MOTIVO_MIN,
 } from '@/pages/Fiscal/NfeEmitidas/nfe-event-limits';
-import { nfeCheck, type NfeCheckLabels, nfeIssueText } from '@/pages/Fiscal/prototype/nfeCheck';
+import { noteTypeKind } from '@/pages/Fiscal/NfeEmitidas/prototype/noteTypes';
+import {
+  nfeCheck,
+  type NfeCheckLabels,
+  nfeIssueText,
+  receivableTotal,
+} from '@/pages/Fiscal/prototype/nfeCheck';
 import type {
   NfeApportionmentRow,
+  NfeComplementInfo,
   NfeDetail,
   NfeDraft,
   NfeDraftItem,
@@ -70,8 +96,11 @@ import type {
   NfeResolvedItem,
   NfeResolvedValue,
   NfeRow,
+  NfeSourceKind,
+  NfeSourceRef,
   NfeStatus,
   NfeTaxPendency,
+  NfeTotals,
   NfeVoidContext,
   NfeVoidRange,
 } from '@/pages/Fiscal/prototype/nfeService';
@@ -85,7 +114,10 @@ import { type FiscalCodeEntry, type TaxRegime, todayYmd } from '@/utils/fiscalCo
 import {
   effectiveFiscalValue,
   type FiscalOverrides,
+  ICMS_ADJUST_FIELDS,
+  icmsAdjustApplies,
   OVERRIDABLE_FIELDS,
+  type OverridableField,
 } from '@/utils/fiscalValueOverride';
 import { addDaysYmd } from '@/utils/issuerActivation';
 import {
@@ -96,7 +128,6 @@ import {
 import { blockingIssues } from '@/utils/nfePreValidation';
 import { assembleItemMessages, type NoteMessageValues } from '@/utils/noteMessages';
 import { productFiscalCompleteness } from '@/utils/productFiscalCompleteness';
-import { exceptionsFor } from '@/utils/taxExceptionScope';
 import {
   missingTaxFields,
   resolveTaxation,
@@ -134,7 +165,19 @@ import { demoNoteMessageRules } from './noteMessagesDemo';
 import { demoAddOperationDrafts, demoNfeOperation, demoNfeOperations } from './operationFiscalDemo';
 import { demoFiscalProducts, demoSetProductDraftInvoices } from './productFiscalDemo';
 import { DEMO_FARMS } from './purchaseParametersDemo';
-import { demoTaxExceptions } from './taxExceptionsDemo';
+import { demoSaleForNote, linkDemoSaleNfe } from './salesDemo';
+
+import type {
+  ComplementaryCheckResult,
+  ComplementaryPayload,
+  ComplementaryPayloadLine,
+  ComplementarySaved,
+  ComplementarySavedLine,
+  ComplementarySource,
+  ComplementarySourceLine,
+  ComplementaryWarning,
+} from '@/@types/v2/ComplementaryNfe';
+import type { SaleNfeDraft } from '@/@types/v2/Sales';
 
 const ENTRIES: FiscalCodeEntry[] = Object.values(DEMO_FISCAL_CATALOGS).flat();
 
@@ -253,7 +296,59 @@ const RECIPIENTS: (NfeRecipientOption & { sefaz_unknown_ie?: boolean })[] = [
     state_registration: null,
     email: 'einkauf@hamburg-agrar.test',
   },
+  {
+    uuid: recipientUuid(8),
+    name: 'Cooperativa Agrária Litoral Capixaba',
+    document: '84.216.539/0001-72',
+    uf: 'ES',
+    city: 'Linhares',
+    country: 'Brasil',
+    foreign: false,
+    contributor: true,
+    state_registration: '082345671',
+    email: 'notas@litoralcapixaba.test',
+  },
+  // Clientes das vendas de demonstração (`salesFiscalDemo.ts`), para a nota da venda já abrir com o destinatário.
+  saleRecipient('demo-cli-001', 'Fazenda Boa Esperança', '41.287.330/0001-97', 'Gurupi', '290056781'),
+  saleRecipient('demo-cli-002', 'Fazenda São Judas Tadeu', '318.442.906-70', 'Formoso do Araguaia', null),
+  saleRecipient(
+    'demo-cli-003',
+    'Cooperativa Agroindustrial do Araguaia',
+    '07.915.604/0001-07',
+    'Araguaína',
+    '290056782'
+  ),
+  saleRecipient('demo-cli-004', 'Fazenda Três Irmãos', '52.160.871/0001-76', 'Peixe', '290056783'),
+  saleRecipient(
+    'demo-cli-005',
+    'Cerealista Vale do Javaés Ltda.',
+    '23.604.118/0001-24',
+    'Lagoa da Confusão',
+    '290056784'
+  ),
+  saleRecipient('demo-cli-006', 'Fazenda Rio Formoso', '609.271.354-34', 'Cristalândia', null),
 ];
+
+function saleRecipient(
+  uuid: string,
+  name: string,
+  document: string,
+  city: string,
+  stateRegistration: string | null
+): NfeRecipientOption {
+  return {
+    uuid,
+    name,
+    document,
+    uf: 'TO',
+    city,
+    country: 'Brasil',
+    foreign: false,
+    contributor: stateRegistration !== null,
+    state_registration: stateRegistration,
+    email: null,
+  };
+}
 
 export const DEMO_NFE_RECIPIENT = {
   cerealista: recipientUuid(1),
@@ -263,6 +358,7 @@ export const DEMO_NFE_RECIPIENT = {
   consumidor: recipientUuid(5),
   armazem: recipientUuid(6),
   exterior: recipientUuid(7),
+  cooperativaEs: recipientUuid(8),
 } as const;
 
 const HARVESTS = ['Safra 2025/2026', 'Safra 2026/2027'];
@@ -298,7 +394,7 @@ const SEFAZ_ISSUER_IE: Record<string, string> = { '31584279664': '13145896201' }
 
 const digitsOf = (value: string | null | undefined) => (value ?? '').replace(/\D/g, '');
 
-const UF_CODE: Record<string, string> = { TO: '17', GO: '52', MT: '51' };
+const UF_CODE: Record<string, string> = { TO: '17', GO: '52', MT: '51', ES: '32' };
 
 // ---- estado -----------------------------------------------------------------------------------------------------
 
@@ -313,6 +409,8 @@ interface StoredNfe {
   series: number | null;
   issuer_uuid: string | null;
   draft: NfeDraft;
+  /** 29/12/2026: só na nota complementar (finalidade 2). */
+  complement?: NfeComplementInfo;
   /** Congelada na autorização (ESP-09, aceite 5: alterar a mensagem não muda nota emitida). */
   frozen: NfeResolved | null;
   authorization: NfeDetail['authorization'];
@@ -420,22 +518,69 @@ const ISSUER_PIS_COFINS: Record<string, { pis: number; cofins: number }> = {
   [DEMO_NFE_ISSUER.TO]: { pis: 1.65, cofins: 7.6 },
 };
 
-/** Alíquotas do IBS/CBS no ano-teste de 2026 (CBS 0,9%, IBS estadual 0,1%, IBS municipal 0%). */
-const IBS_CBS_2026 = { cbs: 0.9, ibs_state: 0.1, ibs_municipal: 0 };
+/**
+ * Alíquotas do IBS/CBS por ano: 2026 é o ano-teste (CBS 0,9%, IBS estadual 0,1%), só informativo; na regra de 2027 a
+ * CBS vale cheia (10,4%, `general-rates.csv` do oficial) e o IBS fica em 0,05% estadual e 0,05% municipal, e os dois
+ * somam no total a receber.
+ */
+const IBS_CBS_RATES: Record<2026 | 2027, { cbs: number; ibs_state: number; ibs_municipal: number }> = {
+  2026: { cbs: 0.9, ibs_state: 0.1, ibs_municipal: 0 },
+  2027: { cbs: 10.4, ibs_state: 0.05, ibs_municipal: 0.05 },
+};
+
+type RulesYear = keyof typeof IBS_CBS_RATES;
+
+/** Início das regras de 2027, como no oficial (`Reform2027Rules::DEFAULT_EFFECTIVE_FROM`). */
+const RULES_2027_FROM = '2027-03-01';
+
+/**
+ * Regra do ano da nota: a de 2027 quando a saída é de 01/03/2027 em diante; sem data de saída, a de 2026 (presunção de
+ * 29/12/2026 em `nfe-emissao.md`: não usa o relógio, para a demonstração não mudar sozinha na virada do ano).
+ */
+const rulesYearOf = (draft: Pick<NfeDraft, 'departure_date'>): RulesYear =>
+  (draft.departure_date ?? '').slice(0, 10) >= RULES_2027_FROM ? 2027 : 2026;
+
+/** Vínculos que a Operação exige na nota (29/12/2026), pelo Tipo de operação ou pela Operação. */
+const TYPE_REQUIRES: Record<string, Partial<Record<'invoice' | 'order' | 'vehicle', boolean>>> = {
+  // Simples remessa enviada (venda futura): a nota da venda; Venda de imobilizado: o veículo.
+  'demo-ot-016': { invoice: true },
+  'demo-ot-021': { vehicle: true },
+};
+const OPERATION_REQUIRES: typeof TYPE_REQUIRES = {
+  // Venda de mercadoria para revenda: o pedido do cliente.
+  'demo-op-901': { order: true },
+};
+
+function operationRequires(op: { uuid: string; operation_type: { uuid: string } | null }) {
+  const found = {
+    ...(TYPE_REQUIRES[op.operation_type?.uuid ?? ''] ?? {}),
+    ...(OPERATION_REQUIRES[op.uuid] ?? {}),
+  };
+  return { invoice: !!found.invoice, order: !!found.order, vehicle: !!found.vehicle };
+}
+
+/** Tipo que a Operação de nota de débito (06, pagamento antecipado) ou de crédito (04, redução de valores) traz. */
+const OPERATION_NOTE_TYPE = { debit: '06', credit: '04' } as const;
 
 /** Operações com parâmetro CST × classe próprio (fonte "Parâmetro da Operação"); as demais vendas caem no CFOP. */
 const OPERATION_RULE_OPS = new Set(['demo-op-017']);
 
-/** Alíquotas de PIS/COFINS do item: as do emissor quando o CST tributa; `null` quando não tributa. */
+/**
+ * Alíquotas de PIS/COFINS do item: as do emissor quando o CST tributa; `null` quando não tributa. Pela regra de 2027
+ * vão a zero ("Reforma 2027").
+ */
 export function demoPisCofinsRates(
   issuerUuid: string | null | undefined,
-  values: Partial<Record<TaxField, TaxValue>>
+  values: Partial<Record<TaxField, TaxValue>>,
+  year: RulesYear = 2026
 ): NfeItemPisCofinsRates {
   const issuerRates = issuerUuid ? ISSUER_PIS_COFINS[issuerUuid] : undefined;
   const taxes = (cst: TaxValue | undefined, rate: number | undefined) =>
     PIS_RATE[String(cst ?? '')] !== undefined || COFINS_RATE[String(cst ?? '')] !== undefined
       ? (rate ?? null)
       : null;
+  if (year === 2027)
+    return { pis: taxes(values.pis_cst, 0), cofins: taxes(values.cofins_cst, 0), origin: 'reform_2027' };
   return {
     pis: taxes(values.pis_cst, issuerRates?.pis),
     cofins: taxes(values.cofins_cst, issuerRates?.cofins),
@@ -447,17 +592,23 @@ export function demoPisCofinsRates(
 export function demoIbsCbsOf(
   op: { uuid: string; intent_group: string } | null,
   total: number,
-  regime: TaxRegime | null
+  regime: TaxRegime | null,
+  year: RulesYear = 2026,
+  /** A regra veio da condição do emissor perante o IBS/CBS (na demonstração, o emissor de Goiás). */
+  byIssuerCondition = false
 ): NfeItemIbsCbs | null {
   if (!op) return null;
+  const rates = IBS_CBS_RATES[year];
   const mandatory = regime !== 'simples';
   // Remessa para armazém geral ou parceria: imposto suspenso (CST 550), sem valor a recolher.
   const suspended = op.intent_group === 'armazem' || op.intent_group === 'parceria';
   const source = OPERATION_RULE_OPS.has(op.uuid)
     ? 'operation_rule'
-    : op.intent_group === 'vender' || suspended
-      ? 'cfop_rule'
-      : 'tenant_default';
+    : byIssuerCondition && !suspended
+      ? 'issuer_condition'
+      : op.intent_group === 'vender' || suspended
+        ? 'cfop_rule'
+        : 'tenant_default';
   const level = source === 'operation_rule' ? 2 : source === 'cfop_rule' ? 3 : 4;
   const group = (rate: number) => ({
     effective_rate: suspended ? 0 : rate,
@@ -471,11 +622,11 @@ export function demoIbsCbsOf(
     level,
     source,
     rule_origin: source === 'operation_rule' ? 'company' : 'gb',
-    rates_year: 2026,
+    rates_year: year,
     base: round2(total),
-    cbs: group(IBS_CBS_2026.cbs),
-    ibs_state: group(IBS_CBS_2026.ibs_state),
-    ibs_municipal: group(IBS_CBS_2026.ibs_municipal),
+    cbs: group(rates.cbs),
+    ibs_state: group(rates.ibs_state),
+    ibs_municipal: group(rates.ibs_municipal),
   };
 }
 
@@ -505,18 +656,24 @@ export function demoTaxPendencies(input: {
 
 function amountsOf(
   total: number,
-  values: Partial<Record<TaxField, TaxValue>>,
+  values: Partial<Record<OverridableField, TaxValue>>,
   rates?: NfeItemPisCofinsRates
 ) {
   const cst = values.icms_cst ? String(values.icms_cst) : null;
-  const rate = Number(values.icms_rate) || 0;
-  const taxed = !!cst && ICMS_TAXED_CST.includes(cst) && rate > 0;
+  const rate = Number(String(values.icms_rate ?? '').replace(',', '.')) || 0;
+  const percent = (field: OverridableField) =>
+    Math.min(100, Math.max(0, Number(String(values[field] ?? '').replace(',', '.')) || 0));
+  // 29/12/2026: a redução diminui a base; no CST 51 com diferimento parcial, só a parte não diferida é devida.
+  const partialDeferral = cst === '51' && percent('icms_deferral') > 0 && percent('icms_deferral') < 100;
+  const taxed = !!cst && (ICMS_TAXED_CST.includes(cst) || partialDeferral) && rate > 0;
+  const base = round2(total * (1 - percent('icms_reduction') / 100));
+  const due = partialDeferral ? 1 - percent('icms_deferral') / 100 : 1;
   // 22/12/2026: com as alíquotas do item (do emissor), elas valem; sem elas, a tabela de antes.
   const pis = rates ? (rates.pis ?? 0) : (PIS_RATE[String(values.pis_cst ?? '')] ?? 0);
   const cofins = rates ? (rates.cofins ?? 0) : (COFINS_RATE[String(values.cofins_cst ?? '')] ?? 0);
   return {
-    icms_base: taxed ? round2(total) : 0,
-    icms: taxed ? round2((total * rate) / 100) : 0,
+    icms_base: taxed ? base : 0,
+    icms: taxed ? round2(((base * rate) / 100) * due) : 0,
     pis: round2((total * pis) / 100),
     cofins: round2((total * cofins) / 100),
   };
@@ -574,8 +731,10 @@ export function demoIncomeApportionment(
 export function resolveNfeDraft(
   draft: NfeDraft,
   on: string = todayYmd(),
-  current?: Pick<StoredNfe, 'number' | 'series'> | null
+  current?: Pick<StoredNfe, 'number' | 'series' | 'complement'> | null
 ): NfeResolved {
+  const year = rulesYearOf(draft);
+  const complement = current?.complement ?? null;
   const issuer = demoNfeIssuer(draft.issuer_uuid ?? demoDefaultNfeIssuerUuid());
   const defaultUuid = demoDefaultNfeIssuerUuid();
   const op = demoNfeOperation(draft.operation_uuid);
@@ -595,9 +754,11 @@ export function resolveNfeDraft(
     if (!product) return [];
     const quantity = Number(item.quantity) || 0;
     const unitPrice = Number(item.unit_price) || 0;
-    const total = round2(quantity * unitPrice);
-    // Decisão do dono, 07/12/2026 (substitui a presunção 6 de 04/12/2026): a exceção fiscal em vigor que cobre o item
-    // vence a regra da Operação para a UF do emissor, que vence o produto, que vence o grupo do produto.
+    // Na complementar, o valor da linha é o que ela acrescenta (preço: a diferença; imposto: zero em mercadoria).
+    const added = complement?.lines.find((line) => line.item_uuid === item.key) ?? null;
+    const total = added ? added.value : round2(quantity * unitPrice);
+    // 29/12/2026 (front oficial; substitui a decisão de 07/12/2026): a exceção fiscal não entra mais na nota. A regra
+    // da Operação para a UF do emissor vence o produto, que vence o grupo do produto.
     const taxValuesOf = (fiscal: typeof product.fiscal) => ({
       icms_cst: fiscal.icms_cst,
       icms_csosn: fiscal.icms_csosn,
@@ -613,26 +774,14 @@ export function resolveNfeDraft(
       // O que o produto guarda de próprio; o que ele não guarda vem do grupo (D-51), com a origem "Do grupo".
       product: taxValuesOf(product.own_fiscal ?? product.fiscal),
       group: product.own_fiscal ? taxValuesOf(product.fiscal) : null,
-      exceptions: op
-        ? exceptionsFor(
-            demoTaxExceptions(),
-            {
-              product_uuid: product.uuid,
-              product_type: product.product_type,
-              product_group_uuid: product.group_uuid ?? null,
-              operation_uuid: op.uuid,
-              uf: issuer?.uf ?? null,
-            },
-            on
-          ).map((exception) => ({ uuid: exception.uuid, name: exception.name, values: exception.values }))
-        : [],
     });
     const overrides: FiscalOverrides = item.overrides ?? {};
     const taxes: NfeResolvedValue[] = resolvedTaxes.map((tax) => {
       const effective = effectiveFiscalValue(tax.field, tax.value, overrides);
       // 22/12/2026: na NF-e de devolução, o que vem da Operação vem da Operação de devolução.
+      const base = tax.origin;
       const origin: NfeResolvedValue['resolved_origin'] =
-        op?.intent_group === 'devolucoes' && tax.origin === 'operation' ? 'return_operation' : tax.origin;
+        op?.intent_group === 'devolucoes' && base === 'operation' ? 'return_operation' : base;
       return {
         field: tax.field,
         value: effective.value,
@@ -640,11 +789,27 @@ export function resolveNfeDraft(
         origin: effective.changed ? 'changed' : origin,
         resolved_origin: origin,
         uf: tax.uf,
-        exception: tax.exception ?? null,
         changed_by: effective.override?.by ?? null,
         override: effective.override,
       };
     });
+    // 29/12/2026: redução, diferimento, desoneração e FCP vêm do produto (na demonstração, vazios) e aparecem só nos
+    // CST que os aceitam, para poderem ser ajustados no item.
+    const effectiveOf = (field: TaxField) => taxes.find((t) => t.field === field)?.value;
+    for (const field of ICMS_ADJUST_FIELDS) {
+      if (!icmsAdjustApplies(field, effectiveOf('icms_cst'), effectiveOf('icms_csosn'))) continue;
+      const effective = effectiveFiscalValue(field, null, overrides);
+      taxes.push({
+        field,
+        value: effective.value,
+        resolved: null,
+        origin: effective.changed ? 'changed' : 'product',
+        resolved_origin: 'product',
+        uf: null,
+        changed_by: effective.override?.by ?? null,
+        override: effective.override,
+      });
+    }
     const cfopEffective = effectiveFiscalValue('cfop', operationCfop, overrides);
     const cfop: NfeResolvedValue = {
       field: 'cfop',
@@ -660,7 +825,12 @@ export function resolveNfeDraft(
       Record<TaxField, TaxValue>
     >;
     const completeness = productFiscalCompleteness(product.fiscal, ENTRIES, on);
-    const pisCofinsRates = demoPisCofinsRates(issuer?.uuid, values);
+    const pisCofinsRates = demoPisCofinsRates(issuer?.uuid, values, year);
+    const amounts = amountsOf(total, values, pisCofinsRates);
+    if (added) {
+      amounts.icms_base = added.icms_base ?? 0;
+      amounts.icms = added.icms_amount ?? 0;
+    }
     return [
       {
         product,
@@ -689,9 +859,15 @@ export function resolveNfeDraft(
           messages: [] as string[],
           message_length: 0,
           message_over_limit: false as boolean,
-          amounts: amountsOf(total, values, pisCofinsRates),
+          amounts,
           pis_cofins_rates: pisCofinsRates,
-          ibs_cbs: demoIbsCbsOf(op, total, issuer?.regime ?? null),
+          ibs_cbs: demoIbsCbsOf(
+            op,
+            total,
+            issuer?.regime ?? null,
+            year,
+            issuer?.uuid === DEMO_NFE_ISSUER.GO
+          ),
           pendencies: op
             ? demoTaxPendencies({
                 issuerUuid: issuer?.uuid,
@@ -750,32 +926,62 @@ export function resolveNfeDraft(
   const sum = (pick: (i: NfeResolvedItem) => number) =>
     round2(items.reduce((acc, i) => acc + pick(i), 0));
   const productsTotal = sum((i) => i.total);
-  const totals = {
+  const ipi = round2((complement?.lines ?? []).reduce((acc, line) => acc + (line.ipi_amount ?? 0), 0));
+  const ibs = sum((i) => (i.ibs_cbs?.ibs_state?.value ?? 0) + (i.ibs_cbs?.ibs_municipal?.value ?? 0));
+  const cbs = sum((i) => i.ibs_cbs?.cbs?.value ?? 0);
+  const invoiceTotal = round2(productsTotal + ipi);
+  const totals: NfeTotals = {
     products: productsTotal,
     icms_base: sum((i) => i.amounts.icms_base),
     icms: sum((i) => i.amounts.icms),
     pis: sum((i) => i.amounts.pis),
     cofins: sum((i) => i.amounts.cofins),
-    total: productsTotal,
+    ipi,
+    ibs,
+    cbs,
+    total: invoiceTotal,
+    // 29/12/2026 (front oficial): em 2026 o IBS e a CBS só informam; pela regra de 2027 somam no que o cliente paga.
+    payable: year === 2027 ? round2(invoiceTotal + ibs + cbs) : invoiceTotal,
   };
+  const receivable = receivableTotal(totals);
 
-  const operationGenerates = op?.operation_type?.generates_financial ?? false;
-  const effect = financialEffect(operationGenerates, draft.financial?.override ?? null);
+  // A complementar só de imposto não gera financeiro; nos outros modos vale a Operação da nota de origem.
+  const operationGenerates =
+    complement?.mode === 'tax' ? false : (op?.operation_type?.generates_financial ?? false);
+  const effect = financialEffect(
+    operationGenerates,
+    draft.financial?.override ?? null,
+    !!draft.source?.financial_locked
+  );
   const installments = effect.generates
-    ? (draft.financial?.installments ?? defaultInstallments(totals.total, addDaysYmd(on, 30)))
+    ? (draft.financial?.installments ?? defaultInstallments(receivable, addDaysYmd(on, 30)))
     : [];
   // Decisão do dono, 07/12/2026 (substitui a presunção 12 de 04/12/2026): o rateio nasce com a categoria financeira
   // da Operação (ex.: "Venda de soja" → "Venda de grãos"), com a origem "Da Operação"; a Operação sem categoria deixa
   // a linha sem ela, e isso é aviso na conferência, não impede a emissão.
   const apportionment = effect.generates
     ? (draft.financial?.apportionment ??
-      demoIncomeApportionment(issuer?.farm_uuid ?? null, totals.total, op?.financial_category_uuid ?? null).map(
+      demoIncomeApportionment(issuer?.farm_uuid ?? null, receivable, op?.financial_category_uuid ?? null).map(
         (row) => (row.category ? { ...row, origin: 'operation' as const } : row)
       ))
     : [];
 
   const series = issuer?.default_series ?? null;
+  const finality = complement ? '2' : (op?.finality ?? null);
+  const noteKind = noteTypeKind(finality);
   const resolved: NfeResolved = {
+    complement,
+    links: {
+      ref_nfe: draft.ref_nfe ?? null,
+      order_number: draft.order_number ?? null,
+      vehicle_plate: draft.vehicle_plate ?? null,
+      note_type_required: noteKind !== null,
+      note_type: draft.note_type ?? null,
+      payment_type: draft.payment_type,
+      type_guide: draft.type_guide ?? null,
+      uf_guide: draft.uf_guide ?? null,
+      number_guide: draft.number_guide ?? null,
+    },
     issuer: issuer
       ? {
           uuid: issuer.uuid,
@@ -800,8 +1006,11 @@ export function resolveNfeDraft(
           uuid: op.uuid,
           name: op.name,
           is_enabled: op.is_enabled,
-          finality: op.finality,
+          finality,
           unsupported: op.unsupported,
+          // A complementar referencia a nota de origem: os vínculos da Operação já estão nela.
+          requires: complement ? { invoice: false, order: false, vehicle: false } : operationRequires(op),
+          note_type: noteKind ? OPERATION_NOTE_TYPE[noteKind] : null,
           generates_financial: operationGenerates,
           moves_stock: op.operation_type?.moves_stock ?? false,
           stock_with_third_party: op.operation_type?.stock_with_third_party ?? false,
@@ -863,6 +1072,24 @@ function readOverrides(raw: any): FiscalOverrides {
   return out;
 }
 
+const SOURCE_KINDS: NfeSourceKind[] = ['sale', 'movement_sale', 'stock_writeoff', 'module_weighing'];
+
+const readText = (value: unknown): string | null => String(value ?? '').trim() || null;
+const readNumber = (value: unknown): number | null =>
+  value === null || value === undefined || value === '' || !Number.isFinite(Number(value))
+    ? null
+    : Number(value);
+
+function readSource(raw: any): NfeSourceRef | null {
+  if (!raw?.uuid || !SOURCE_KINDS.includes(raw.kind)) return null;
+  return {
+    kind: raw.kind,
+    uuid: String(raw.uuid),
+    code: readText(raw.code),
+    financial_locked: !!raw.financial_locked,
+  };
+}
+
 function readDraft(raw: any): NfeDraft {
   const body = raw ?? {};
   const items: NfeDraftItem[] = Array.isArray(body.items)
@@ -876,6 +1103,20 @@ function readDraft(raw: any): NfeDraft {
     : [];
   const financial = body.financial ?? {};
   return {
+    // Ausente no corpo = nota gravada antes de 29/12/2026: não vira pendência de forma de pagamento.
+    ...('payment_type' in body ? { payment_type: readText(body.payment_type) } : {}),
+    vehicle_plate: readText(body.vehicle_plate),
+    gross_weight: readNumber(body.gross_weight),
+    net_weight: readNumber(body.net_weight),
+    type_guide: readText(body.type_guide),
+    uf_guide: readText(body.uf_guide),
+    number_guide: readText(body.number_guide),
+    serie_guide: readText(body.serie_guide),
+    gta: readText(body.gta),
+    ref_nfe: readText(body.ref_nfe),
+    order_number: readText(body.order_number),
+    note_type: readText(body.note_type),
+    source: readSource(body.source),
     operation_uuid: body.operation_uuid ? String(body.operation_uuid) : null,
     recipient_uuid: body.recipient_uuid ? String(body.recipient_uuid) : null,
     issuer_uuid: body.issuer_uuid ? String(body.issuer_uuid) : null,
@@ -954,6 +1195,8 @@ function detailOf(note: StoredNfe): NfeDetail {
     updated_at: note.updated_at,
     // Onda F8 (ESP-16): a nota autorizada cuja Operação tem devolução oferece "Devolver".
     returnable: noteReturnable(note),
+    // 29/12/2026 (front oficial): a nota autorizada que não é complementar oferece "Emitir complementar".
+    complementable: note.status === 'authorized' && !note.complement,
   };
 }
 
@@ -971,6 +1214,10 @@ function rowOf(note: StoredNfe): NfeRow {
     total: resolved.totals.total,
     date: (note.authorization?.authorized_at ?? note.updated_at).slice(0, 10),
     environment: resolved.issuer?.environment ?? null,
+    // A complementar abre na tela dela até ser autorizada; depois, na nota (eventos e cancelamento).
+    ...(note.complement && note.status !== 'authorized' && note.status !== 'cancelled'
+      ? { return_path:complementaryPath(note.complement.source_uuid, note.uuid) }
+      : {}),
   };
 }
 
@@ -1061,7 +1308,7 @@ function finishTransmission(note: StoredNfe) {
   note.receivable = resolved.financial.generates
     ? {
         installments: resolved.financial.installments.map((i) => ({ ...i })),
-        total: resolved.totals.total,
+        total: receivableTotal(resolved.totals),
         cancelled: false,
       }
     : null;
@@ -1080,6 +1327,8 @@ function finishTransmission(note: StoredNfe) {
   if (issuer && issuer.environment === 'homologacao')
     demoMarkNfeTestInvoice(issuer.uuid, number, at);
   if (wasDraft && note.draft.operation_uuid) demoAddOperationDrafts(note.draft.operation_uuid, -1);
+  if (note.draft.source?.kind === 'sale')
+    linkDemoSaleNfe(note.draft.source.uuid, { uuid: note.uuid, numero_nfe: String(number) });
   syncDraftCounts();
 }
 
@@ -1334,6 +1583,8 @@ function draftOf(
     issuer_uuid: null,
     harvest: 'Safra 2025/2026',
     departure_date: null,
+    // Boleto na venda; a remessa sem financeiro vai como "Sem pagamento".
+    payment_type: demoNfeOperation(input.operation_uuid)?.operation_type?.generates_financial ? '15' : '90',
     freight: 'recipient',
     // 07/12/2026: toda nota da semente leva um complemento, para a aba Mensagens nunca abrir vazia.
     complement: 'Peso conferido na balança da fazenda. Carga acompanhada do romaneio.',
@@ -1390,7 +1641,7 @@ function authorizeSeed(note: StoredNfe, number: number, at: string) {
   note.receivable = resolved.financial.generates
     ? {
         installments: resolved.financial.installments.map((i) => ({ ...i })),
-        total: resolved.totals.total,
+        total: receivableTotal(resolved.totals),
         cancelled: false,
       }
     : null;
@@ -1499,6 +1750,21 @@ function seed() {
     '2026-11-27T15:30:00.000Z'
   );
   addHistory(d5, 'created', 'Caio Nunes', {}, null, d5.created_at);
+  // 29/12/2026 (front oficial): saída em março de 2027 (as regras valem desde 01/03/2027), com IBS e CBS somados no total a receber.
+  const d6 = stored(
+    {
+      status: 'draft',
+      draft: draftOf({
+        operation_uuid: opUuid(17),
+        recipient_uuid: DEMO_NFE_RECIPIENT.cooperativaEs,
+        departure_date: '2027-03-05',
+        items: [item(SOJA, 10000, 2.2)],
+        financial: { override: null, installments: null, apportionment: null },
+      }),
+    },
+    '2026-11-26T09:10:00.000Z'
+  );
+  addHistory(d6, 'created', DEMO_CHANGE_AUTHOR.name, {}, null, d6.created_at);
 
   // Rejeitada (1248): milho sem NCM.
   const rejectedAt = '2026-12-02T11:30:00.000Z';
@@ -1633,7 +1899,22 @@ function seed() {
   );
   authorizeSeed(a4, 1236, '2025-10-20T15:41:00.000Z');
 
-  notes = [d1, d2, d3, d4, d5, r1, a1, a2, a3, a4];
+  // 29/12/2026: remessa para depósito na cooperativa do ES (a complementar pede "Li e confirmo").
+  const a5 = stored(
+    {
+      status: 'draft',
+      draft: draftOf({
+        operation_uuid: opUuid(19),
+        recipient_uuid: DEMO_NFE_RECIPIENT.cooperativaEs,
+        freight: 'issuer',
+        items: [item(SOJA, 25000, 2.05)],
+      }),
+    },
+    '2026-11-05T08:20:00.000Z'
+  );
+  authorizeSeed(a5, 1239, '2026-11-05T08:31:00.000Z');
+
+  notes = [d1, d2, d3, d4, d5, d6, r1, a1, a2, a3, a4, a5];
 
   // Inutilizada: 1240 a 1241.
   const voidAt = '2026-11-10T09:00:00.000Z';
@@ -1761,7 +2042,7 @@ const noteOperationType = (note: StoredNfe): string | null => demoNfeOperation(n
 
 /** A nota oferece "Devolver": autorizada, com Operação que tem devolução e saldo em algum item (ESP-16, regra 1). */
 function noteReturnable(note: StoredNfe): boolean {
-  if (note.status !== 'authorized') return false;
+  if (note.status !== 'authorized' || note.complement) return false;
   const type = noteOperationType(note);
   if (!type || !demoOperationTypeLinks(type).some((link) => link.kind === 'desfeito_por')) return false;
   return noteReturnItems(note).some((item) => item.quantity - item.returned > 0.0005);
@@ -1802,6 +2083,17 @@ export function demoNfeReturnSource(uuid: string) {
     operation_types: type ? [type] : [],
     issuer_uuid: note.issuer_uuid,
     items: noteReturnItems(note),
+    // 29/12/2026 (front oficial): o título a receber da nota, que a devolução abate.
+    title:
+      note.receivable && !note.receivable.cancelled
+        ? {
+            number: number !== null ? String(number) : '—',
+            installments: note.receivable.installments.map((row, index, all) => ({
+              label: `${index + 1}/${all.length}`,
+              balance: row.value,
+            })),
+          }
+        : null,
   };
 }
 
@@ -1905,7 +2197,414 @@ export function demoEmitSetupTestInvoice(input: {
   };
 }
 
+// ---- nota complementar (29/12/2026, front oficial) ------------------------------------------------------------------
+
+const COMPLEMENTS = '^\\/prototype\\/complements';
+
+/** A nota já é complementar? A finalidade dela vai para a regra pura do bloqueio. */
+const noteFinality = (note: StoredNfe) =>
+  note.complement ? '2' : (resolvedOf(note).operation?.finality ?? '1');
+
+function complementSourceLines(note: StoredNfe): ComplementarySourceLine[] {
+  const products = demoFiscalProducts();
+  return resolvedOf(note).items.map((line) => ({
+    uuid: line.key,
+    position: line.position,
+    product: { uuid: line.product_uuid, name: line.product_name, code: line.product_code || null },
+    unit:
+      (products.find((p) => p.uuid === line.product_uuid) as { unit?: string | null } | undefined)
+        ?.unit ??
+      line.fiscal.tax_unit ??
+      'UN',
+    quantity: line.quantity,
+    unit_price: line.unit_price,
+    value: line.total,
+    icms: { base: line.amounts.icms_base || null, amount: line.amounts.icms || null },
+    ipi: { base: null, amount: null },
+  }));
+}
+
+/** Aviso da cooperativa: destinatário no ES e Operação de remessa para depósito ou fixação. */
+function complementCooperativeWarnings(note: StoredNfe): ComplementaryWarning[] {
+  const { recipient, operation } = resolvedOf(note);
+  if (recipient?.uf !== 'ES' || !operation?.stock_with_third_party) return [];
+  return [
+    {
+      code: COOPERATIVE_WARNING_CODE,
+      message:
+        'O destinatário está no ES e pode ser cooperativa credenciada, que emite a nota de entrada do cooperado. Confirme com o seu contador antes de emitir a complementar.',
+      requires_acknowledgement: true,
+    },
+  ];
+}
+
+function complementSourceOf(note: StoredNfe): ComplementarySource {
+  settle(note);
+  const resolved = resolvedOf(note);
+  const block = complementaryBlock({ state: note.status, finality: noteFinality(note) });
+  return {
+    source: {
+      uuid: note.uuid,
+      number: note.authorization?.number ?? note.number,
+      series: note.authorization?.series ?? note.series,
+      chave: note.authorization?.access_key ?? null,
+      issued_at: note.authorization?.authorized_at ?? null,
+      total: resolved.totals.total,
+      finnfe: Number(noteFinality(note)),
+      state: note.status,
+    },
+    partner: { name: resolved.recipient?.name ?? null, uf: resolved.recipient?.uf ?? null },
+    issuer: resolved.issuer
+      ? {
+          uuid: resolved.issuer.uuid,
+          name: resolved.issuer.name,
+          environment: resolved.issuer.environment,
+        }
+      : null,
+    operation: resolved.operation
+      ? { uuid: resolved.operation.uuid, name: resolved.operation.name }
+      : null,
+    lines: complementSourceLines(note),
+    block,
+    complements: notes
+      .filter((candidate) => candidate.complement?.source_uuid === note.uuid)
+      .map((candidate) => {
+        settle(candidate);
+        return {
+          uuid: candidate.uuid,
+          number: candidate.number,
+          series: candidate.series,
+          mode: candidate.complement?.mode ?? null,
+          total: resolvedOf(candidate).totals.total,
+          state: candidate.status,
+        };
+      }),
+    can_complement: block === null,
+    warnings: complementCooperativeWarnings(note),
+  };
+}
+
+function readComplement(raw: Record<string, any>): ComplementaryPayload {
+  return {
+    source_uuid: String(raw.source_uuid ?? ''),
+    mode: raw.mode === 'quantity' || raw.mode === 'tax' ? raw.mode : 'price',
+    lines: (Array.isArray(raw.lines) ? raw.lines : []).map((line: any) => {
+      const row: ComplementaryPayloadLine = {
+        source_line_uuid: String(line?.source_line_uuid ?? ''),
+      };
+      for (const field of ['difference', 'quantity', 'icms_base', 'icms_amount', 'ipi_base', 'ipi_amount'] as const) {
+        const value = readNumber(line?.[field]);
+        if (value !== null) row[field] = value;
+      }
+      return row;
+    }),
+    cooperative_es_acknowledged: !!raw.cooperative_es_acknowledged,
+  };
+}
+
+function checkComplement(note: StoredNfe, payload: ComplementaryPayload): ComplementaryCheckResult {
+  const source = complementSourceOf(note);
+  const problems = source.block
+    ? [{ code: source.block.code, message: source.block.message }]
+    : complementaryProblems(payload, source.lines);
+  const values = problems.length
+    ? []
+    : payload.lines.map((row) =>
+        complementaryLineValues(
+          payload.mode,
+          row,
+          source.lines.find((line) => line.uuid === row.source_line_uuid) as ComplementarySourceLine
+        )
+      );
+  const { products, icms_base, icms, ipi } = complementaryTotals(values);
+  return {
+    mode: payload.mode,
+    totals: { products, icms_base, icms, ipi },
+    problems,
+    warnings: [
+      ...source.warnings,
+      ...deadlineWarnings(payload.mode, source.source.issued_at, todayYmd()),
+    ],
+    blocked: problems.length > 0,
+    generates_financial:
+      payload.mode !== 'tax' &&
+      (demoNfeOperation(note.draft.operation_uuid)?.operation_type?.generates_financial ?? false),
+  };
+}
+
+function savedComplementOf(note: StoredNfe): ComplementarySaved {
+  settle(note);
+  const complement = note.complement as NfeComplementInfo;
+  const resolved = resolvedOf(note);
+  return {
+    nfe_uuid: note.uuid,
+    source_uuid: complement.source_uuid,
+    number: note.number,
+    series: note.series,
+    state: note.status,
+    finnfe: 2,
+    ref_nfe: complement.source_key,
+    mode: complement.mode,
+    lines: complement.lines.map((line) => ({ ...line })),
+    totals: {
+      products: resolved.totals.products,
+      icms_base: resolved.totals.icms_base,
+      icms: resolved.totals.icms,
+      ipi: resolved.totals.ipi,
+      total: resolved.totals.total,
+    },
+    generates_financial: resolved.financial.generates,
+  };
+}
+
+const refuseComplement = (problems: ComplementaryCheckResult['problems']) => ({
+  ...refuse(problems[0].message),
+  meta: { problems },
+});
+
+const complementDemoRoutes: MockRoute[] = [
+  {
+    method: 'get',
+    pattern: new RegExp(`${COMPLEMENTS}\\/sources\\/nfe\\/${UUID}$`),
+    handler: ({ match }) => {
+      seed();
+      const note = find(match[1]);
+      return note ? { body: complementSourceOf(note) } : MISSING;
+    },
+  },
+  {
+    method: 'post',
+    pattern: new RegExp(`${COMPLEMENTS}\\/check$`),
+    handler: ({ body }) => {
+      seed();
+      const payload = readComplement(parseBody(body));
+      const note = find(payload.source_uuid);
+      return note ? { body: checkComplement(note, payload) } : MISSING;
+    },
+  },
+  {
+    method: 'post',
+    pattern: new RegExp(`${COMPLEMENTS}$`),
+    handler: ({ body }) => {
+      seed();
+      const input = parseBody(body);
+      const payload = readComplement(input);
+      const source = find(payload.source_uuid);
+      if (!source) return MISSING;
+      const check = checkComplement(source, payload);
+      if (check.problems.length) return refuseComplement(check.problems);
+      if (complementCooperativeWarnings(source).length && !payload.cooperative_es_acknowledged)
+        return refuseComplement([
+          {
+            code: COOPERATIVE_ACK_REQUIRED_CODE,
+            message:
+              'Confirme o aviso da cooperativa credenciada no ES ("Li e confirmo") antes de gravar a nota complementar.',
+          },
+        ]);
+
+      const sourceLines = complementSourceLines(source);
+      const lines: (ComplementarySavedLine & { product_uuid: string })[] = payload.lines.map((row) => {
+        const line = sourceLines.find((l) => l.uuid === row.source_line_uuid) as ComplementarySourceLine;
+        return {
+          item_uuid: nextKey(),
+          product: line.product ? { uuid: line.product.uuid, name: line.product.name } : null,
+          product_uuid: line.product?.uuid ?? '',
+          ...complementaryLineValues(payload.mode, row, line),
+        };
+      });
+      const overridesOf = (uuid: string) =>
+        source.draft.items.find((i) => i.key === uuid)?.overrides ?? {};
+      const at = new Date().toISOString();
+      const note = stored(
+        {
+          status: 'draft',
+          issuer_uuid: source.issuer_uuid,
+          draft: {
+            ...cloneDraft(source.draft),
+            issuer_uuid: source.issuer_uuid,
+            source: null,
+            ref_nfe: source.authorization?.access_key ?? null,
+            departure_date: null,
+            freight: 'none',
+            complement: '',
+            items: lines.map((line, index) => ({
+              key: line.item_uuid,
+              product_uuid: line.product_uuid,
+              quantity: line.quantity,
+              unit_price: line.unit_price,
+              overrides: overridesOf(payload.lines[index].source_line_uuid),
+            })),
+            financial: { override: null, installments: null, apportionment: null },
+          },
+          complement: {
+            source_uuid: source.uuid,
+            source_number: source.authorization?.number ?? null,
+            source_series: source.authorization?.series ?? null,
+            source_key: source.authorization?.access_key ?? null,
+            mode: payload.mode,
+            lines: lines.map(({ product_uuid: _ignored, ...line }) => line),
+          },
+        },
+        at
+      );
+      addHistory(note, 'created', authorName(input), {}, null, at);
+      notes.push(note);
+      if (note.draft.operation_uuid) demoAddOperationDrafts(note.draft.operation_uuid, 1);
+      syncDraftCounts();
+      return { status: 201, body: savedComplementOf(note) };
+    },
+  },
+  {
+    method: 'get',
+    pattern: new RegExp(`${COMPLEMENTS}\\/${UUID}$`),
+    handler: ({ match }) => {
+      seed();
+      const note = find(match[1]);
+      return note?.complement ? { body: savedComplementOf(note) } : MISSING;
+    },
+  },
+];
+
+// ---- rascunho da nota pela origem (Venda, Venda de animais, Baixa de estoque e Pesagem) ---------------------------
+
+const OPERATION_UNAVAILABLE =
+  'A Operação herdada do Pedido está inativa ou não pertence a esta empresa. Escolha a Operação da NF-e.';
+
+const BOI = productUuid(33);
+
+/** Rascunho da nota de uma Venda: mesma forma e mesmas regras da API (`BuildSaleNfeDraftAction`). */
+function saleNoteDraft({
+  view: sale,
+  advanced,
+  operations: itemOperations,
+}: NonNullable<ReturnType<typeof demoSaleForNote>>): SaleNfeDraft {
+  const available = new Set(options().operations.map((o) => o.uuid));
+  const inherited = [...new Map(itemOperations.flatMap((o) => (o ? [[o.uuid, o]] : []))).values()];
+  const refs = inherited
+    .filter((o) => available.has(o.uuid))
+    .map((o) => ({ uuid: o.uuid, code: o.code ?? '', description: o.description ?? '' }));
+  const conflict = inherited.length > 1;
+  const installments = (sale.installment_details?.installments ?? []) as {
+    date_installment: string | null;
+    value_installment: number | null;
+  }[];
+  return {
+    model: 'sales',
+    nfe_flow: 'intent',
+    sale: { uuid: sale.uuid, code: sale.code },
+    client: sale.client?.uuid ? sale.client : null,
+    total_products: sale.subtotal,
+    amount: round2(sale.subtotal - sale.discount),
+    discount: sale.discount,
+    freight: sale.freight,
+    icms: sale.icms,
+    other_values: sale.other_values,
+    block_financial: false,
+    type_payment: sale.payment_method?.value ?? null,
+    suggested_intent_group: 'vender',
+    financial_blocked: advanced,
+    financial_blocked_reason: advanced
+      ? 'Esta venda já gerou adiantamento a receber; a NF-e não gera outro financeiro.'
+      : null,
+    financial_installments: installments
+      .filter((i) => i.date_installment && i.value_installment !== null)
+      .map((i) => ({ due_date: String(i.date_installment), value: Number(i.value_installment) })),
+    operation: !conflict ? (refs[0] ?? null) : null,
+    operation_conflict: conflict,
+    operations: refs,
+    operation_warning: inherited.length === 1 && !refs.length ? OPERATION_UNAVAILABLE : null,
+    has_service_items: false,
+    items: sale.items.map((item, index) => ({
+      product: item.product ? { ...item.product, measurement: null } : null,
+      quantity: item.quantity,
+      amount: item.price,
+      total: round2(item.quantity * item.price),
+      discount: item.discount,
+      note: item.note,
+      warehouse: item.warehouse,
+      package: null,
+      area: null,
+      operation_uuid: itemOperations[index]?.uuid ?? null,
+    })),
+  };
+}
+
+const sourceDemoRoutes: MockRoute[] = [
+  {
+    method: 'get',
+    pattern: /^\/sales\/([^/]+)\/nfe-draft$/,
+    handler: ({ match }) => {
+      const sale = demoSaleForNote(match[1]);
+      return sale
+        ? { body: saleNoteDraft(sale) }
+        : { status: 404, body: null, asError: true, message: 'Venda não encontrada.' };
+    },
+  },
+  {
+    method: 'post',
+    pattern: /^\/movement-sales\/([^/]+)\/nfe-issue$/,
+    handler: ({ match }) => ({
+      body: {
+        model: 'movement_sales',
+        model_uuid: match[1],
+        client_uuid: DEMO_NFE_RECIPIENT.cerealista,
+        client: {
+          uuid: DEMO_NFE_RECIPIENT.cerealista,
+          info: 'Cerealista Horizonte Ltda - 38.471.529/0001-66',
+        },
+        type_guide: '1',
+        number_guide: '004512',
+        guide_number: '004512',
+        uf_guide: 'TO',
+        gta: '004512',
+        block_financial: false,
+        suggested_intent_group: 'vender',
+        items: [
+          { product_uuid: BOI, product_description: 'Boi gordo', quantity: 9600, amount: 10.4 },
+        ],
+        amount: 99840,
+      },
+    }),
+  },
+  {
+    method: 'get',
+    pattern: /^\/stock-writeoffs\/([^/]+)\/nfe-draft$/,
+    handler: () => ({
+      body: {
+        warehouse_uuid: 'demo-wh-001',
+        warehouse_name: 'Armazém Sede',
+        date: todayYmd(),
+        items: [
+          {
+            product_uuid: MILHO,
+            product_description: 'Milho em grãos',
+            quantity: 3000,
+            unit_value: 1.05,
+            total: 3150,
+          },
+        ],
+        total: 3150,
+      },
+    }),
+  },
+  {
+    method: 'get',
+    pattern: /^\/module-weighings\/([^/]+)\/nfe$/,
+    handler: ({ match }) => ({
+      body: {
+        module_weighing_uuid: match[1],
+        gross_weight: 45200,
+        net_weight: 30450,
+        items: [{ product_uuid: SOJA, quantity: 30450, amount: 0, warehouse_uuid: 'demo-wh-001' }],
+        block_financial: false,
+      },
+    }),
+  },
+];
+
 export const nfeDemoRoutes: MockRoute[] = [
+  ...complementDemoRoutes,
+  ...sourceDemoRoutes,
   {
     method: 'get',
     pattern: route(''),
@@ -2071,7 +2770,7 @@ export const nfeDemoRoutes: MockRoute[] = [
       seed();
       const note = find(match[1]);
       if (!note) return MISSING;
-      if (!isEditable(note)) return notEditable();
+      if (!isEditable(note) || note.complement) return notEditable();
       const input = parseBody(body);
       const draft = readDraft(input.draft);
       const before = applyDraft(note, draft);
@@ -2087,8 +2786,13 @@ export const nfeDemoRoutes: MockRoute[] = [
       seed();
       const source = find(match[1]);
       if (!source) return MISSING;
+      // A complementar nasce sempre da nota de origem.
+      if (source.complement) return notEditable();
       const input = parseBody(body);
       const draft = cloneDraft(source.draft);
+      // A cópia não é da mesma venda, baixa ou pesagem, nem referencia a mesma nota.
+      draft.source = null;
+      draft.ref_nfe = null;
       draft.items = draft.items.map((i) => ({ ...i, key: nextKey(), overrides: {} }));
       draft.financial = { override: null, installments: null, apportionment: null };
       draft.departure_date = null;
@@ -2123,7 +2827,8 @@ export const nfeDemoRoutes: MockRoute[] = [
       if (!isEditable(note)) return notEditable();
       const input = parseBody(body);
       const author = authorName(input);
-      if (input.draft) {
+      // A complementar não é editada aqui: os valores saem da nota de origem.
+      if (input.draft && !note.complement) {
         const draft = readDraft(input.draft);
         const before = applyDraft(note, draft);
         if (JSON.stringify(before) !== JSON.stringify(draft))

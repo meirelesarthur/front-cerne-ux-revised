@@ -116,6 +116,10 @@ describe('Voltar Etapa — só o responsável', () => {
     expect(canStepBack(row({ status: 2 }), ctx(edit), { excludeFirstStatus: true })).toBe(true);
     expect(canStepBack(row({ status: 1 }), ctx(edit))).toBe(true);
   });
+  it('29/12/2026 (front oficial): na etapa Ordem não volta', () => {
+    expect(canStepBack(row({ status: 6, stage: 'ordem' }), ctx(edit))).toBe(false);
+    expect(canStepBack(row({ status: 2, stage: 'cotacao' }), ctx(edit))).toBe(true);
+  });
 });
 
 describe('Cotar Pedido / Enviar Autorização (status 1 e 2, responsável, request-quotation_view)', () => {

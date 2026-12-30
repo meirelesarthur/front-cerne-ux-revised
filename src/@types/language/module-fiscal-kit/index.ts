@@ -29,6 +29,9 @@ export interface ModuleFiscalKit {
     /** 22/12/2026: a alíquota de PIS/COFINS vem do emissor; na NF-e de devolução, o CST vem da Operação de devolução. */
     issuer: string;
     return_operation: string;
+    /** 29/12/2026 (front oficial). */
+    issuer_condition: string;
+    reform_2027: string;
     /** "{origin} · {uf}" — quando o valor vem de regra por UF. */
     withUf: string;
     /** Dica da etiqueta: "{name} em {date}". */

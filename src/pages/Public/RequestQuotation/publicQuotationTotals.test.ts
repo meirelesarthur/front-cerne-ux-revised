@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   canAddPaymentRow,
   installmentAmount,
-  interestAmount,
   lineAmount,
   totalAmount,
-  totalWithInterest,
 } from './publicQuotationTotals';
 
 describe('publicQuotationTotals — cálculo igual ao legado', () => {
@@ -39,19 +37,9 @@ describe('publicQuotationTotals — cálculo igual ao legado', () => {
     expect(installmentAmount(100, 0)).toBe(0);
   });
 
-  it('juros opcional: percentual sobre o total, em 2 casas', () => {
-    expect(interestAmount(37164, 3)).toBe(1114.92);
-    expect(totalWithInterest(37164, 3)).toBe(38278.92);
-    // a parcela sai do total com juros
-    expect(installmentAmount(totalWithInterest(37164, 3), 12)).toBe(3189.91);
-  });
-
-  it('sem juros (vazio, 0 ou negativo) o total não muda', () => {
-    expect(interestAmount(100, null)).toBe(0);
-    expect(interestAmount(100, undefined)).toBe(0);
-    expect(interestAmount(100, 0)).toBe(0);
-    expect(interestAmount(100, -5)).toBe(0);
-    expect(totalWithInterest(100, null)).toBe(100);
+  // 29/12/2026: os casos de juros saíram porque o front oficial não tem juros na cotação pública.
+  it('a parcela sai do total geral', () => {
+    expect(installmentAmount(37164, 12)).toBe(3097);
   });
 
   it('adicionar condição exige a linha anterior completa', () => {
@@ -65,14 +53,6 @@ describe('publicQuotationTotals — cálculo igual ao legado', () => {
     expect(canAddPaymentRow([{ ...complete, installments: null }])).toBe(false);
     expect(canAddPaymentRow([{ ...complete, interval: null }])).toBe(false);
     expect(canAddPaymentRow([complete, { ...complete, interval: undefined }])).toBe(false);
-  });
-
-  it('juros vazio não impede adicionar outra condição', () => {
-    expect(
-      canAddPaymentRow([
-        { payment_method: { label: 'Cartão', value: 2 }, installments: 12, interval: 30 },
-      ])
-    ).toBe(true);
   });
 
   it('intervalo 0 conta como preenchido', () => {

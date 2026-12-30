@@ -7,8 +7,13 @@
 //   - mudar exige permissão e motivo; a nota guarda quem mudou e por quê (etiqueta "Alterado", C-01);
 //   - só a nota que gera financeiro cria título a receber ao ser autorizada, com as parcelas e o rateio (C-18);
 //     a que não gera é emitida sem título (aceite 4);
-//   - as parcelas fecham o total da nota (tolerância de 1 centavo, só do arredondamento).
+//   - as parcelas fecham o total a receber (`nfePayable.ts`), igual ao total da nota quando a regra do ano não soma
+//     IBS/CBS (29/12/2026, front oficial);
+//   - a nota que veio de uma origem que já gerou financeiro (Venda com adiantamento, Venda de animais) nasce sem
+//     financeiro e travada: não se muda nem com permissão (29/12/2026, front oficial).
 // -----------------------------------------------------------------------------
+
+import { overrideReasonProblem } from './fiscalValueOverride';
 
 export interface FinancialOverride {
   value: boolean;
@@ -18,23 +23,30 @@ export interface FinancialOverride {
 
 export interface FinancialEffect {
   generates: boolean;
-  /** De onde veio: a Operação, ou alterado na nota. */
-  origin: 'operation' | 'changed';
+  /** De onde veio: a Operação, alterado na nota, ou travado pela origem que já gerou financeiro. */
+  origin: 'operation' | 'changed' | 'source';
   override: FinancialOverride | null;
 }
 
-/** O que vale na nota: a Operação, a menos que alguém tenha mudado (com motivo) para o contrário. */
+/** O que vale na nota: a origem que já gerou financeiro trava em "não"; senão, a Operação ou a alteração. */
 export function financialEffect(
   operationGenerates: boolean,
-  override: FinancialOverride | null | undefined
+  override: FinancialOverride | null | undefined,
+  lockedBySource = false
 ): FinancialEffect {
+  if (lockedBySource) return { generates: false, origin: 'source', override: null };
   if (override && override.value !== operationGenerates) {
     return { generates: override.value, origin: 'changed', override };
   }
   return { generates: operationGenerates, origin: 'operation', override: null };
 }
 
-export type FinancialOverrideProblem = 'permission' | 'reason' | 'unchanged';
+export type FinancialOverrideProblem =
+  | 'permission'
+  | 'reason'
+  | 'reasonMin'
+  | 'reasonMax'
+  | 'unchanged';
 
 /** Pode mudar "Gerar financeiro" para `value`? Sem permissão, sem motivo ou sem mudança = recusa. */
 export function financialOverrideProblem(input: {
@@ -48,8 +60,7 @@ export function financialOverrideProblem(input: {
   if (input.value === input.current) return 'unchanged';
   // Voltar ao que a Operação diz não pede motivo: é desfazer a alteração.
   if (input.value === input.operationGenerates) return null;
-  if (!(input.reason ?? '').trim()) return 'reason';
-  return null;
+  return overrideReasonProblem(input.reason);
 }
 
 export interface NfeInstallment {

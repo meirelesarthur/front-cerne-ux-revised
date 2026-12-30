@@ -3,28 +3,23 @@
 // ITEM do formulário público do fornecedor (hash, RequestQuotation — esteira
 // 97-Esteiras/035, TASK-CQ-FE-10). A lista de itens é FIXA, definida pelo
 // servidor no `GET` (`PublicRequestQuotationData.items[]`): o fornecedor NUNCA
-// adiciona/remove itens — só preenche quantidade ofertada, `brand`,
-// `unitary_value` e `observation` por linha já existente. Endereçada por
-// `request_item_uuid` (nunca por posição/índice do array, fecha a fragilidade do
-// legado — roteiro API §9.1).
+// adiciona/remove itens — só preenche `brand`, `unitary_value` e `observation`
+// por linha já existente. Endereçada por `request_item_uuid` (nunca por
+// posição/índice do array, fecha a fragilidade do legado — roteiro API §9.1).
 //
-// `description` e a quantidade PEDIDA são SEMPRE somente-leitura (texto).
-// QUANTIDADE OFERTADA (27/11/2026): o fornecedor nem sempre tem o total pedido;
-// a coluna vem preenchida com a quantidade da solicitação e ele pode alterar
-// (`items.N.quantity` do formulário). O valor da linha = preço unitário (até 4
-// casas) x quantidade OFERTADA, em 2 casas — calculado na tela e nunca enviado
-// como valor (o servidor recalcula).
+// `description` e a quantidade são SEMPRE somente leitura (29/12/2026, front
+// oficial; a "quantidade ofertada" de 27/11 saiu). O valor da linha = preço
+// unitário (até 4 casas) x quantidade, em 2 casas — calculado na tela e nunca
+// enviado como valor (o servidor recalcula).
 //
-// SEM ESTOQUE (27/11/2026): o fornecedor pode marcar o item "Sem estoque" (ou
-// zerar a quantidade ofertada e sair do campo). Isso NÃO impede a cotação do
-// resto: o item segue na devolução como `available: false` (quantidade 0), com
-// preço e marca dispensados, e o comprador vê "Sem estoque" no mapa de cotações.
-// Desmarcar volta a quantidade pedida.
+// NÃO COTAR (29/12/2026, front oficial; no lugar de "Sem estoque"): o item que o
+// fornecedor não fornece vai sem marca e sem preço. Marcar limpa marca, valor e
+// total e bloqueia os campos da linha; não impede a cotação do resto. O
+// comprador vê "Não cotou" no mapa de propostas.
 //
-// REPAGINAÇÃO (só apresentação): cada item é uma LINHA de tabela com edição na
-// própria linha (`getItemTableCells`, usada por `RequestQuotationPublicItems`):
-// sem rótulo visível por campo — o cabeçalho da tabela rotula e cada campo leva
-// `aria-label`.
+// Cada item é uma LINHA de tabela com edição na própria linha
+// (`getItemTableCells`, usada por `RequestQuotationPublicItems`): sem rótulo
+// visível por campo — o cabeçalho da tabela rotula e cada campo leva `aria-label`.
 // -----------------------------------------------------------------------------
 
 import type { ReactNode } from 'react';
@@ -34,18 +29,15 @@ import { Controller, useWatch } from 'react-hook-form';
 
 import { Input } from '@/components/Form/Input';
 import { MoneyInput } from '@/components/Form/MoneyInput';
-import { NumberInput } from '@/components/Form/NumberInput';
 import { Checkbox } from '@/components/ui/checkbox';
-import { StatusTag } from '@/components/ui/StatusTag';
 
-import { useLanguage } from '@/hooks/useLanguage';
-
+import type { LanguageDate } from '@/@types/language';
 import type {
   PublicRequestQuotationItemRow as PublicItemData,
   PublicRequestQuotationForm,
 } from '@/@types/v2/RequestQuotations';
 
-import { formatCurrency, isPartialOffer } from './publicQuotationProgress';
+import { formatCurrency } from './publicQuotationProgress';
 import { lineAmount } from './publicQuotationTotals';
 
 import type { Control, FieldErrors, UseFormSetValue } from 'react-hook-form';
@@ -59,31 +51,33 @@ export interface RequestQuotationPublicItemRowProps {
   disabled: boolean;
 }
 
-type PublicFormText = ReturnType<typeof usePublicFormText>;
+type PublicFormText = LanguageDate['requestQuotations']['requestQuotation']['publicForm'];
 
-function usePublicFormText() {
-  const { languageGB } = useLanguage();
-  return languageGB.requestQuotations.requestQuotation.publicForm;
-}
-
-/** Entrega ao filho se o item está sem estoque (reativo), para desabilitar os campos da linha. */
-function Availability({
+/** Entrega ao filho se o item está marcado "Não cotar" (reativo), para bloquear os campos da linha. */
+function NotQuoted({
   control,
   index,
   children,
 }: {
   control: Control<PublicRequestQuotationForm>;
   index: number;
-  children: (unavailable: boolean) => ReactNode;
+  children: (notQuoted: boolean) => ReactNode;
 }) {
-  const available = useWatch({ control, name: `items.${index}.available` });
-  return <>{children(available === false)}</>;
+  const notQuoted = useWatch({ control, name: `items.${index}.not_quoted` });
+  return <>{children(notQuoted === true)}</>;
 }
 
-/** Valor da linha = preço unitário x quantidade OFERTADA, reativo (aria-live fica no total geral). */
-function LineAmount({ control, index }: { control: Control<PublicRequestQuotationForm>; index: number }) {
+/** Valor da linha = preço unitário x quantidade, reativo (aria-live fica no total geral). */
+function LineAmount({
+  control,
+  index,
+  quantity,
+}: {
+  control: Control<PublicRequestQuotationForm>;
+  index: number;
+  quantity: number;
+}) {
   const unit = useWatch({ control, name: `items.${index}.unitary_value` });
-  const quantity = useWatch({ control, name: `items.${index}.quantity` });
   return (
     <Text
       as="span"
@@ -92,27 +86,9 @@ function LineAmount({ control, index }: { control: Control<PublicRequestQuotatio
       color="cardTextPrimary"
       css={{ fontVariantNumeric: 'tabular-nums' }}
     >
-      {formatCurrency(lineAmount(unit, quantity ?? 0))}
+      {formatCurrency(lineAmount(unit, quantity))}
     </Text>
   );
-}
-
-/** Marca "Parcial" quando o fornecedor oferta menos do que o pedido (e tem estoque). */
-function PartialTag({
-  control,
-  index,
-  requested,
-  label,
-}: {
-  control: Control<PublicRequestQuotationForm>;
-  index: number;
-  requested: number;
-  label: string;
-}) {
-  const offered = useWatch({ control, name: `items.${index}.quantity` });
-  const available = useWatch({ control, name: `items.${index}.available` });
-  if (available === false || !isPartialOffer(offered, requested)) return null;
-  return <StatusTag size="sm" label={label} color="orange.600" />;
 }
 
 /** Campos editáveis do item (sem rótulo visível: o cabeçalho da tabela rotula). */
@@ -120,77 +96,35 @@ function renderEditableFields(
   { control, errors, setValue, index, item, disabled }: RequestQuotationPublicItemRowProps,
   text: PublicFormText
 ): {
-  quantity: ReactNode;
-  unavailable: ReactNode;
+  notQuoted: ReactNode;
   brand: ReactNode;
   unit: ReactNode;
   observation: ReactNode;
 } {
   const itemErrors = errors.items?.[index];
-  // Quantidade com 4 casas decimais, mesma máscara do valor unitário (27/11, pedido do dono).
 
-  function markUnavailable() {
-    setValue(`items.${index}.available`, false, { shouldDirty: true, shouldValidate: true });
-    setValue(`items.${index}.quantity`, 0, { shouldDirty: true });
-    setValue(`items.${index}.unitary_value`, null, { shouldDirty: true });
-  }
-
-  function markAvailable() {
-    setValue(`items.${index}.available`, true, { shouldDirty: true, shouldValidate: true });
-    setValue(`items.${index}.quantity`, item.quantity, { shouldDirty: true });
+  function toggleNotQuoted(checked: boolean) {
+    if (checked) {
+      setValue(`items.${index}.brand`, '', { shouldDirty: true });
+      setValue(`items.${index}.unitary_value`, null, { shouldDirty: true });
+      setValue(`items.${index}.amount`, 0, { shouldDirty: true });
+    }
+    setValue(`items.${index}.not_quoted`, checked, { shouldDirty: true, shouldValidate: checked });
   }
 
   return {
-    quantity: (
-      <Box>
-        <Availability control={control} index={index}>
-          {(unavailable) => (
-            <Controller
-              name={`items.${index}.quantity`}
-              control={control}
-              render={({ field }) => (
-                <NumberInput
-                  name={field.name}
-                  aria-label={`${text.fields.offeredQuantity} - ${item.description}`}
-                  value={field.value}
-                  onValueChange={(value) => field.onChange(value ?? 0)}
-                  // Zerar e sair do campo = não tenho este item (marca "sem estoque").
-                  onBlur={() => {
-                    if (!unavailable && (field.value ?? 0) === 0) markUnavailable();
-                  }}
-                  min={0}
-                  allowDot
-                  decimalPlaces={4}
-                  error={itemErrors?.quantity?.message as string | undefined}
-                  isRequired
-                  disabled={disabled || unavailable}
-                />
-              )}
-            />
-          )}
-        </Availability>
-        <Box mt="4px">
-          <PartialTag
-            control={control}
-            index={index}
-            requested={item.quantity}
-            label={text.itemsSection.partialOffer}
-          />
-        </Box>
-      </Box>
-    ),
-    unavailable: (
+    notQuoted: (
       <Controller
-        name={`items.${index}.available`}
+        name={`items.${index}.not_quoted`}
         control={control}
         render={({ field }) => (
           <Flex align="center">
             <Checkbox
-              checked={field.value === false}
+              checked={field.value === true}
               onCheckedChange={(details: { checked: boolean | 'indeterminate' }) =>
-                details.checked === true ? markUnavailable() : markAvailable()
+                toggleNotQuoted(details.checked === true)
               }
-              aria-label={`${text.fields.unavailable} - ${item.description}`}
+              aria-label={`${text.fields.notQuoted} - ${item.description}`}
               disabled={disabled}
             />
           </Flex>
@@ -198,8 +132,8 @@ function renderEditableFields(
       />
     ),
     brand: (
-      <Availability control={control} index={index}>
-        {(unavailable) => (
+      <NotQuoted control={control} index={index}>
+        {(notQuoted) => (
           <Controller
             name={`items.${index}.brand`}
             control={control}
@@ -207,21 +141,21 @@ function renderEditableFields(
               <Input
                 aria-label={`${text.fields.brand} - ${item.description}`}
                 name={field.name}
-                placeholder={unavailable ? '—' : text.placeholders.brand}
+                placeholder={notQuoted ? '—' : text.placeholders.brand}
                 value={field.value ?? ''}
                 onChange={(event) => field.onChange(event.target.value)}
                 error={itemErrors?.brand?.message as string | undefined}
-                isRequired={!unavailable}
-                disabled={disabled || unavailable}
+                isRequired={!notQuoted}
+                disabled={disabled || notQuoted}
               />
             )}
           />
         )}
-      </Availability>
+      </NotQuoted>
     ),
     unit: (
-      <Availability control={control} index={index}>
-        {(unavailable) => (
+      <NotQuoted control={control} index={index}>
+        {(notQuoted) => (
           <Controller
             name={`items.${index}.unitary_value`}
             control={control}
@@ -233,13 +167,13 @@ function renderEditableFields(
                 value={field.value}
                 onValueChange={(value) => field.onChange(value)}
                 error={itemErrors?.unitary_value?.message as string | undefined}
-                isRequired={!unavailable}
-                disabled={disabled || unavailable}
+                isRequired={!notQuoted}
+                disabled={disabled || notQuoted}
               />
             )}
           />
         )}
-      </Availability>
+      </NotQuoted>
     ),
     observation: (
       <Controller
@@ -281,16 +215,15 @@ export function getItemTableCells(
         </Text>
       </Box>
     ),
-    requested: (
+    quantity: (
       <Text as="span" fontSize="inherit" css={{ fontVariantNumeric: 'tabular-nums' }}>
         {props.item.quantity.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 })}
       </Text>
     ),
-    quantity: <Box minW="90px">{fields.quantity}</Box>,
-    unavailable: <Box>{fields.unavailable}</Box>,
     brand: <Box minW="110px">{fields.brand}</Box>,
     unit: <Box minW="115px">{fields.unit}</Box>,
-    total: <LineAmount control={props.control} index={props.index} />,
+    total: <LineAmount control={props.control} index={props.index} quantity={props.item.quantity} />,
     observation: <Box minW="130px">{fields.observation}</Box>,
+    notQuoted: <Box>{fields.notQuoted}</Box>,
   };
 }

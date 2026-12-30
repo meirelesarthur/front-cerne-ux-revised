@@ -5,6 +5,7 @@ import {
   applyOperationChange,
   effectiveFiscalValue,
   fiscalOverrideProblem,
+  icmsAdjustApplies,
   operationChangeImpact,
   restoreFiscalValue,
 } from './fiscalValueOverride';
@@ -36,6 +37,37 @@ describe('fiscalOverrideProblem', () => {
     expect(
       fiscalOverrideProblem({ ...base, field: 'cfop', resolved: '6101', value: '6102' })
     ).toBeNull();
+  });
+
+  it('o motivo tem de 15 a 255 caracteres (29/12/2026, front oficial)', () => {
+    expect(fiscalOverrideProblem({ ...base, reason: 'curto' })).toBe('reasonMin');
+    expect(fiscalOverrideProblem({ ...base, reason: 'x'.repeat(256) })).toBe('reasonMax');
+    expect(fiscalOverrideProblem({ ...base, reason: 'x'.repeat(15) })).toBeNull();
+  });
+
+  it('percentual com mais de 4 casas é recusado; motivo de desoneração fora da lista do CST também', () => {
+    expect(fiscalOverrideProblem({ ...base, field: 'icms_reduction', value: '33.33333' })).toBe(
+      'format'
+    );
+    expect(fiscalOverrideProblem({ ...base, field: 'fcp_rate', value: 101 })).toBe('rate');
+    const exemption = { ...base, field: 'icms_exemption_reason' as const, resolved: null };
+    expect(fiscalOverrideProblem({ ...exemption, value: '7', allowedValues: ['3', '9'] })).toBe(
+      'exemptionReason'
+    );
+    expect(fiscalOverrideProblem({ ...exemption, value: '3', allowedValues: ['3', '9'] })).toBeNull();
+  });
+});
+
+describe('icmsAdjustApplies', () => {
+  it('cada ajuste só nos CST que o aceitam; no CSOSN, só a redução', () => {
+    expect(icmsAdjustApplies('icms_deferral', '51')).toBe(true);
+    expect(icmsAdjustApplies('icms_deferral', '00')).toBe(false);
+    expect(icmsAdjustApplies('icms_exemption_reason', '20')).toBe(true);
+    expect(icmsAdjustApplies('fcp_rate', '00')).toBe(true);
+    expect(icmsAdjustApplies('fcp_rate', '41')).toBe(false);
+    expect(icmsAdjustApplies('icms_reduction', '41')).toBe(true);
+    expect(icmsAdjustApplies('icms_reduction', null, '102')).toBe(true);
+    expect(icmsAdjustApplies('fcp_rate', null, '102')).toBe(false);
   });
 });
 

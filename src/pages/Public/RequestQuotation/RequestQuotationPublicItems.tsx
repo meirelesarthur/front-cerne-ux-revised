@@ -2,15 +2,15 @@
 // -----------------------------------------------------------------------------
 // Itens do formulário público: SEMPRE uma TABELA com edição na própria linha
 // (kit `SimpleTable`), para o fornecedor lançar muitos produtos sem rolar de
-// cartão em cartão. Colunas: # · produto · qtde pedida (leitura) · QTDE OFERTADA
-// (editável, já vem com o total pedido) · marca · valor unitário · total da
-// linha · observação. A rolagem lateral é a do próprio `SimpleTable` (uma só).
+// cartão em cartão. Colunas (29/12/2026, front oficial): # · produto · quantidade
+// (leitura) · marca · valor unitário · total da linha · observação · NÃO COTAR.
+// A rolagem lateral é a do próprio `SimpleTable` (uma só).
 // Teclado: Enter desce para o mesmo campo da linha de baixo (`tableKeyboard`).
-// Apresentação apenas (27/11/2026).
 // -----------------------------------------------------------------------------
 
-import { Box } from '@chakra-ui/react';
+import { Alert, Box, Flex } from '@chakra-ui/react';
 
+import { HintIcon } from '@/components/ui/HintIcon';
 import { SimpleTable } from '@/components/ui/SimpleTable';
 
 import { useLanguage } from '@/hooks/useLanguage';
@@ -47,25 +47,38 @@ export function RequestQuotationPublicItems({
   const text = languageGB.requestQuotations.requestQuotation.publicForm;
 
   return (
-    <Box onKeyDown={handleEnterMovesDown}>
-      <SimpleTable
-        ariaLabel={text.itemsSection.tableLabel}
-        columns={[
-          { key: 'index', header: '#' },
-          { key: 'item', header: itemLabel },
-          { key: 'requested', header: text.fields.quantity, align: 'right' },
-          { key: 'quantity', header: text.fields.offeredQuantity },
-          { key: 'unavailable', header: text.fields.unavailable },
-          { key: 'brand', header: text.fields.brand },
-          { key: 'unit', header: text.fields.unitaryValue },
-          { key: 'total', header: text.fields.amount, align: 'right' },
-          { key: 'observation', header: text.fields.observation },
-        ]}
-        rows={items.map((item, index) => ({
-          key: item.request_item_uuid,
-          cells: getItemTableCells({ control, errors, setValue, index, item, disabled }, text),
-        }))}
-      />
-    </Box>
+    <Flex direction="column" gap={3}>
+      <Alert.Root status="info" borderRadius="md">
+        <Alert.Indicator />
+        <Alert.Title>{text.fields.priceWithoutTaxes}</Alert.Title>
+      </Alert.Root>
+      <Box onKeyDown={handleEnterMovesDown}>
+        <SimpleTable
+          ariaLabel={text.itemsSection.tableLabel}
+          columns={[
+            { key: 'index', header: '#' },
+            { key: 'item', header: itemLabel },
+            { key: 'quantity', header: text.fields.quantity, align: 'right' },
+            { key: 'brand', header: text.fields.brand },
+            { key: 'unit', header: text.fields.unitaryValue },
+            { key: 'total', header: text.fields.amount, align: 'right' },
+            { key: 'observation', header: text.fields.observation },
+            {
+              key: 'notQuoted',
+              header: (
+                <Flex as="span" display="inline-flex" align="center" gap="6px">
+                  {text.fields.notQuoted}
+                  <HintIcon label={text.fields.notQuotedHint} />
+                </Flex>
+              ),
+            },
+          ]}
+          rows={items.map((item, index) => ({
+            key: item.request_item_uuid,
+            cells: getItemTableCells({ control, errors, setValue, index, item, disabled }, text),
+          }))}
+        />
+      </Box>
+    </Flex>
   );
 }

@@ -117,6 +117,26 @@ export interface ModuleOrders {
       };
     };
 
+    /** UT-001229 (V-6 no Pedido): Operação, tributos informativos, grupo e motivo do recálculo. Os rótulos dos
+     *  tributos por item e da foto fiscal são os de `budgets.budget.form.fields` (mesmo formato). */
+    fiscal: {
+      operation: string;
+      operationHint: string;
+      operationPlaceholder: string;
+      /** Selo "Produtos"/"Serviços" (`items_group.label`). */
+      itemsGroup: string;
+      /** "Tributos (informativo)" = `taxes_total`; o total do pedido não muda. */
+      taxesInformative: string;
+      taxesInformativeHint: string;
+      /** `taxes_calculated_at` nulo: os tributos ainda não foram calculados (em vez de R$ 0,00). */
+      taxesNotCalculated: string;
+      /** 422 em `items` (pedido manual misturando produto e serviço). */
+      mixedItemsTitle: string;
+      taxReasonLabel: string;
+      taxReasonHint: string;
+      taxReasonRequired: string;
+    };
+
     /** Mirror `OrderStatus` backend — 4 chaves fechadas (1/2/3/9). */
     status: {
       emAberto: string;
@@ -306,6 +326,8 @@ export interface ModuleOrders {
         client: string;
         status: string;
       };
+      /** UT-000937 — "Responsável pela carga" (legado `trad.car_resp_carga`). */
+      chargeResponsible: string;
       item: {
         orderedQuantity: string;
         /** Rótulo do campo LEGADO (saldo do PEDIDO — `remaining_quantity`,

@@ -269,11 +269,41 @@ export function demoPayableOfDocument(documentUuid: string): PayableRef | null {
   return found ? refOf(found) : null;
 }
 
-/** Os títulos da ordem: o do "Gerar financeiro" e os das notas vinculadas a ela. */
-export function demoPayablesOfOrder(orderUuid: string): (PayableRef & { label: string })[] {
+/** O título da nota de entrada com o que falta pagar de cada parcela (29/12/2026: a devolução compensa o saldo). */
+export function demoPayableTitleOfDocument(
+  documentUuid: string
+): { number: string; installments: { label: string; balance: number }[] } | null {
+  const found = payables.find((item) => item.document?.uuid === documentUuid);
+  if (!found) return null;
+  return {
+    number: found.code,
+    installments: found.installments.map((row) => ({
+      label: `${row.seq}/${found.installments.length}`,
+      balance: row.status === 'paid' ? 0 : row.value,
+    })),
+  };
+}
+
+/**
+ * Os títulos da ordem: o do "Gerar financeiro" e os das notas vinculadas a ela. 29/12/2026 (front oficial): com as
+ * parcelas e o que falta pagar de cada uma, para a "Situação do pagamento" da Ordem.
+ */
+export function demoPayablesOfOrder(orderUuid: string): (PayableRef & {
+  label: string;
+  installments: { seq: number; due_date: string; value: number; balance: number }[];
+})[] {
   return payables
     .filter((item) => item.order?.uuid === orderUuid)
-    .map((item) => ({ ...refOf(item), label: item.document?.label ?? fill(PT.originLabels.order, { code: item.order?.code ?? '' }) }));
+    .map((item) => ({
+      ...refOf(item),
+      label: item.document?.label ?? fill(PT.originLabels.order, { code: item.order?.code ?? '' }),
+      installments: item.installments.map((row) => ({
+        seq: row.seq,
+        due_date: row.due_date,
+        value: row.value,
+        balance: row.status === 'paid' ? 0 : row.value,
+      })),
+    }));
 }
 
 /** A recusa da regra (a mesma frase da tela), sem criar nada; `null` = o título pode nascer. */

@@ -20,7 +20,10 @@ export type FiscalValueOrigin =
   // Ajustes fiscais de 18 a 21/12/2026 (front oficial): a alíquota de PIS/COFINS vem do emissor ("Do emissor") e, na
   // NF-e de devolução, o CST vem da Operação de devolução ("Da Operação de devolução").
   | 'issuer'
-  | 'return_operation';
+  | 'return_operation'
+  // 29/12/2026 (front oficial): a condição do emissor perante o IBS/CBS e as regras de 2027 (PIS/COFINS zerados).
+  | 'issuer_condition'
+  | 'reform_2027';
 
 /**
  * C-01 no rateio (C-18; onda F2, premissa PF2-1): a ESP-30, regra 5, pede a origem por linha com o Serviço, o
@@ -41,8 +44,10 @@ export type ValueOriginKind = FiscalValueOrigin | ApportionmentValueOrigin;
 
 /** Do mais geral ao mais específico (pacote, Operação, grupo, produto, exceção); depois o documento e a pessoa. */
 export const VALUE_ORIGINS: readonly FiscalValueOrigin[] = [
+  'reform_2027',
   'package',
   'issuer',
+  'issuer_condition',
   'operation',
   'return_operation',
   'group',

@@ -34,6 +34,8 @@ export interface BlockNoticeItem {
 }
 
 export interface BlockNoticeProps {
+  /** Título curto, em negrito, acima do motivo (29/12/2026, aditivo). */
+  title?: ReactNode;
   /** Por que não pode (frase curta). */
   reason?: ReactNode;
   /**
@@ -47,8 +49,8 @@ export interface BlockNoticeProps {
   action?: BlockNoticeAction;
   /** Segunda ação, depois da principal (ex.: "Dispensar" no aviso do catálogo do plano de contas, F3). */
   secondaryAction?: BlockNoticeAction;
-  /** `warn` (bloqueio, padrão) ou `ok` (o caminho segue). */
-  tone?: 'warn' | 'ok';
+  /** `warn` (bloqueio, padrão), `ok` (o caminho segue) ou `info` (só informa; 29/12/2026). */
+  tone?: 'warn' | 'ok' | 'info';
   /** Conteúdo livre no lugar de motivo + próximo passo (uso do `ParameterNotice`). */
   children?: ReactNode;
   /** Espaço acima. Padrão 4. */
@@ -90,7 +92,13 @@ function ActionLink({ action }: { action: BlockNoticeAction }) {
   );
 }
 
-export function BlockNotice({ reason, items, nextStep, action, secondaryAction, tone = 'warn', children, mt = 4 }: BlockNoticeProps) {
+const TONE_COLORS = {
+  warn: { bg: 'feedBack.warn', color: 'feedBack.warnMain' },
+  ok: { bg: 'secondary', color: 'green.700' },
+  info: { bg: 'feedBack.info', color: 'feedBack.infoMain' },
+} as const;
+
+export function BlockNotice({ title, reason, items, nextStep, action, secondaryAction, tone = 'warn', children, mt = 4 }: BlockNoticeProps) {
   const warn = tone === 'warn';
   return (
     <Box
@@ -98,8 +106,8 @@ export function BlockNotice({ reason, items, nextStep, action, secondaryAction, 
       px={4}
       py={3}
       borderRadius="lg"
-      bg={warn ? 'feedBack.warn' : 'secondary'}
-      color={warn ? 'feedBack.warnMain' : 'green.700'}
+      bg={TONE_COLORS[tone].bg}
+      color={TONE_COLORS[tone].color}
       role={warn ? 'status' : undefined}
     >
       {children !== undefined ? (
@@ -113,13 +121,18 @@ export function BlockNotice({ reason, items, nextStep, action, secondaryAction, 
       ) : (
         <Flex gap={3} direction={{ base: 'column', md: 'row' }} align={{ base: 'flex-start', md: 'center' }}>
           <Box flex="1" minW={0}>
+            {title && (
+              <Text fontSize="sm" fontWeight="semibold">
+                {title}
+              </Text>
+            )}
             {reason && (
-              <Text fontSize="sm" fontWeight="medium">
+              <Text fontSize="sm" fontWeight={title ? 'normal' : 'medium'}>
                 {reason}
               </Text>
             )}
             {items && items.length > 0 && (
-              <Stack as="ul" gap={1} mt={reason ? 2 : 0} listStyleType="none">
+              <Stack as="ul" gap={1} mt={title || reason ? 2 : 0} listStyleType="none">
                 {items.map((item) => (
                   <Flex as="li" key={item.key} gap={3} align="center" wrap="wrap">
                     <Text fontSize="sm">{item.text}</Text>

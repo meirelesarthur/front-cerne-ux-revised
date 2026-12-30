@@ -23,6 +23,8 @@ import {
   canDecideApprovalNow,
   finishDecision,
   finishPlan,
+  type FinishRoute,
+  isBlockedRoute,
   needsScience,
   nextApprovalStatus,
   normalizeBands,
@@ -34,6 +36,7 @@ import {
   scienceCountsAsApproval,
   setBandLimit,
   tiersMissingSupervisor,
+  typesWithoutRule,
   validateApprovalRules,
   validateBands,
   validateQuoteBands,
@@ -192,6 +195,10 @@ describe('alçadas de aprovação', () => {
     expect(
       validateApprovalRules([{ operation_type_uuid: 'x', tiers: [{ up_to: null, approver_uuids: ['a'], required: 0 }] }])
     ).toEqual({ rule: 0, tier: 0, code: 'required' });
+    // 29/12/2026 (front oficial): no máximo 10 aprovações.
+    expect(
+      validateApprovalRules([{ operation_type_uuid: 'x', tiers: [{ up_to: null, approver_uuids: ['a'], required: 11 }] }])
+    ).toEqual({ rule: 0, tier: 0, code: 'required' });
     // 02/12: 1 aprovador na faixa pode exigir 2 (a 2ª é do encarregado dele) — quem confere é a cadeia.
     expect(
       validateApprovalRules([{ operation_type_uuid: 'x', tiers: [{ up_to: null, approver_uuids: ['a'], required: 2 }] }])
@@ -269,6 +276,8 @@ describe('ao finalizar a cotação', () => {
       required: 2,
       approver_uuids: ['marina', 'joao'],
       excluded_uuids: [],
+      // 29/12/2026: a decisão passou a dizer o motivo de cada aprovador de fora.
+      excluded_reasons: {},
     });
     // Completo: a mesma quantidade da faixa (a ciência é etapa à parte).
     expect(finishDecision({ ...base, profile: 'completo', value: 30000 }).required).toBe(1);
@@ -301,6 +310,54 @@ describe('ao finalizar a cotação', () => {
 
   it('sem alçada para o tipo não finaliza', () => {
     expect(finishDecision({ ...base, profile: 'padrao', value: 60000, operationTypeUuid: 'frete' }).route).toBe('noRule');
+  });
+
+  it('acima do limite do último nível, a compra é bloqueada (29/12/2026, front oficial)', () => {
+    const closed: ApprovalRule[] = [{ ...rules[0], tiers: rules[0].tiers.slice(0, 2) }];
+    expect(validateApprovalRules(closed)).toBeNull();
+    const at = (value: number) => finishDecision({ ...base, rules: closed, profile: 'padrao', value }).route;
+    expect(at(50000)).toBe('approval');
+    expect(at(50000.01)).toBe('aboveLimit');
+    expect(['noRule', 'noApprover', 'aboveLimit'].every((route) => isBlockedRoute(route as FinishRoute))).toBe(true);
+    expect(['direct', 'auto', 'approval'].some((route) => isBlockedRoute(route as FinishRoute))).toBe(false);
+  });
+
+  it('diz por que cada aprovador ficou de fora', () => {
+    const decision = finishDecision({
+      ...base,
+      profile: 'padrao',
+      value: 30000,
+      farmUuid: 'boa-vista',
+      approvers: [approver('joao', ['boa-vista'], false), approver('marina', ['santa-rita'])],
+    });
+    expect(decision.excluded_reasons).toEqual({ joao: 'inactive', marina: 'other_farm' });
+  });
+
+  it('quem pede não dá a 1ª aprovação da própria compra se outro pode começar (29/12/2026, front oficial)', () => {
+    const own = finishDecision({ ...base, profile: 'padrao', value: 30000, requesterUuid: 'joao' });
+    expect(own).toMatchObject({
+      route: 'approval',
+      approver_uuids: ['marina'],
+      excluded_uuids: ['joao'],
+      excluded_reasons: { joao: 'requester' },
+    });
+    // Dupla aprovação: só o João consegue começar (a Marina não tem encarregado), então ele continua.
+    expect(finishDecision({ ...base, profile: 'padrao', value: 60000, requesterUuid: 'joao' })).toMatchObject({
+      route: 'approval',
+      approver_uuids: ['marina', 'joao'],
+      excluded_uuids: [],
+    });
+  });
+
+  it('chave da aprovação automática desligada: o valor fica guardado e tudo vai para a alçada', () => {
+    const off = finishDecision({ ...base, auto: { ...auto, enabled: false }, profile: 'padrao', value: 100 });
+    expect(off.route).toBe('approval');
+  });
+
+  it('tipos de compra sem alçada', () => {
+    const types = [{ uuid: 'insumos' }, { uuid: 'frete' }];
+    expect(typesWithoutRule(types, rules)).toEqual([{ uuid: 'frete' }]);
+    expect(typesWithoutRule(types, [{ operation_type_uuid: 'frete', tiers: [] }])).toEqual(types);
   });
 });
 

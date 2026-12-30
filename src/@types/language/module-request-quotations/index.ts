@@ -37,6 +37,12 @@ export interface ModuleRequestQuotations {
         branch: string;
         requiresFile: string;
         note: string;
+        /** 29/12/2026 (front oficial): condições da proposta na resposta manual. */
+        acceptsPartial: string;
+        acceptsPartialHint: string;
+        freight: string;
+        deliveryDays: string;
+        deliveryDaysSuffix: string;
       };
       placeholders: {
         provider: string;
@@ -53,6 +59,8 @@ export interface ModuleRequestQuotations {
       };
       validation: {
         providerRequired: string;
+        deliveryDaysInvalid: string;
+        deliveryDaysMax: string;
         requiresFileRequired: string;
       };
 
@@ -108,8 +116,9 @@ export interface ModuleRequestQuotations {
       compare: {
         /** "Enviar e-mail ({count})" — só aparece com cotação marcada. */
         sendEmailSelected: string;
-        sendForAuthorization: string;
         selectAllAriaLabel: string;
+        /** "Cotou {quoted} de {total} itens" */
+        partialItems: string;
         summary: {
           providers: string;
           answered: string;
@@ -150,7 +159,6 @@ export interface ModuleRequestQuotations {
           edit: string;
           editObservation: string;
           applySaving: string;
-          sendForAuthorization: string;
           delete: string;
         };
       };
@@ -193,13 +201,6 @@ export interface ModuleRequestQuotations {
         city: string;
         loading: string;
         loadError: string;
-      };
-      whatsAppModal: {
-        title: string;
-        column: string;
-        close: string;
-        sendTo: string;
-        supplierTag: string;
       };
       separate: {
         title: string;
@@ -531,18 +532,20 @@ export interface ModuleRequestQuotations {
         /** Observação do cotador (`note`), somente leitura. */
         quotationNote: string;
         quantity: string;
-        offeredQuantity: string;
-        unavailable: string;
         brand: string;
         unitaryValue: string;
         amount: string;
         observation: string;
         reponsible: string;
         expirationDate: string;
-        deliveryDate: string;
-        /** 08/12/2026: "Aceita fornecimento parcial" (campo da proposta) e a dica. */
+        /** 29/12/2026 (front oficial): frete, prazo em dias, fornecimento parcial e "Não cotar". */
+        freight: string;
+        deliveryDays: string;
         acceptsPartial: string;
         acceptsPartialHint: string;
+        notQuoted: string;
+        notQuotedHint: string;
+        priceWithoutTaxes: string;
         file: string;
       };
       /** Alerta quando `requires_file`. */
@@ -567,18 +570,12 @@ export interface ModuleRequestQuotations {
           paymentMethod: string;
           installments: string;
           interval: string;
-          /** "Juros (%)" — opcional (30/11/2026). */
-          interest: string;
           total: string;
           amount: string;
         };
         placeholders: {
           paymentMethod: string;
-          /** "Opcional" no campo de juros vazio. */
-          interest: string;
         };
-        /** "+ {value} de juros" — abaixo do Valor Total quando há juros. */
-        interestNote: string;
       };
       fileUpload: {
         dropzoneTitle: string;
@@ -597,9 +594,8 @@ export interface ModuleRequestQuotations {
         expirationDateInvalid: string;
         /** `after_or_equal:hoje` (Form Request real) — "mínimo hoje". */
         expirationDateMin: string;
-        deliveryDateRequired: string;
-        deliveryDateInvalid: string;
-        deliveryDateMin: string;
+        freightMin: string;
+        deliveryDaysInvalid: string;
         fileRequired: string;
         unitaryValueRequired: string;
         brandRequired: string;
@@ -677,8 +673,9 @@ export interface ModuleRequestQuotations {
         tableLabel: string;
         /** "Item {n}" — título do cartão do item no celular. */
         itemNumber: string;
-        partialOffer: string;
-        unavailableTag: string;
+      };
+      deliverySection: {
+        title: string;
       };
       paymentsExtra: {
         subtitle: string;
@@ -697,7 +694,7 @@ export interface ModuleRequestQuotations {
         totalLabel: string;
         /** "{filled} de {total} itens preenchidos". */
         itemsProgress: string;
-        unavailableCount: string;
+        notQuotedCount: string;
         missingPrice: string;
         ready: string;
         noOffer: string;
@@ -707,7 +704,7 @@ export interface ModuleRequestQuotations {
         description: string;
         totalLabel: string;
         notifiedNote: string;
-        unavailableNote: string;
+        notQuotedNote: string;
         closeHint: string;
         alreadyTitle: string;
         alreadyDescription: string;

@@ -1,211 +1,82 @@
 // src/mocks/dev-api/handlers/budgetsDemo.ts
 // -----------------------------------------------------------------------------
 // DEMONSTRAÇÃO (não portar; só `yarn dev` com os dados fictícios e o deploy de revisão) — Orçamentos de venda com a
-// Operação e o IBS/CBS estimado (ajustes fiscais de 18–21/12/2026, telas 18 a 20), no contrato do front oficial:
+// Operação e o IBS/CBS estimado, no contrato do front oficial (regras de 29/12/2026):
 //   GET    /budgets                    lista (busca por código, cliente ou produto)
 //   GET    /budgets/next-code          próximo código
-//   GET    /budgets/defaults           `{ operation: null }` — a Operação padrão da empresa foi ADIADA (21/12/2026)
-//   GET    /budgets/{uuid}             detalhe com itens, Operação efetiva de cada item e tributos
-//   POST   /budgets  · PUT /budgets/{uuid}   grava e RECALCULA os tributos (a cada gravação, como a API)
+//   GET    /budgets/defaults           Operação padrão da empresa (tela "Parâmetros comerciais"); a decisão de
+//                                      21/12/2026 (sempre sem Operação) foi substituída em 29/12/2026
+//   GET    /budgets/{uuid}             detalhe com itens, tributos, foto fiscal, pedidos gerados e conversão
+//   POST   /budgets  · PUT /budgets/{uuid}   grava, calcula os tributos e confere cada forma de pagamento com o total
 //   DELETE /budgets/{uuid}
+//   POST   /budgets/{uuid}/convert     converte em pedidos (um de produtos, outro de serviços)
+//   GET    /budgets/{uuid}/whatsapp · POST /budgets/{uuid}/email   passam a Enviado (a foto fiscal vira a versão 1)
 //   GET    /public/budgets/{hash} · PUT /public/budgets/{hash}   link do cliente (só `taxes_total` por item)
 //   GET    /fiscal-operations/options  lookup das Operações (`direction`, `is_active`, `document`, `search`)
-// O lookup lê as Operações do protótipo fiscal (`fiscalOperationsDemo.ts`: os mesmos nomes da tela de Operações) e o
-// número de cada uma sai do uuid (`demo-op-017` → 17). A venda de mercadoria (`demo-op-901`, modelo "Venda de
-// mercadoria para revenda") e a prestação de serviço (`demo-op-902`, Tipo "Prestação de serviço" com a característica
-// Serviço) são do cadastro de Operações desde o refino de 22/12/2026 (antes existiam só aqui).
-// O cálculo é de DEMONSTRAÇÃO (o real é do motor da API): ano-teste de 2026 (CBS 0,9%, IBS UF 0,1%, IBS município
-// 0%), insumo agropecuário com redução de 60% (CST 200), demais CST 000; pendências do motor como na NF-e.
+// O lookup, o cálculo de demonstração e a foto fiscal ficam em `salesFiscalDemo.ts` (comuns com Pedido e venda); aqui
+// seguem reexportados para quem já os usava.
 // -----------------------------------------------------------------------------
 
-import type { MockRoute } from '../index';
+import type { MockResult, MockRoute } from '../index';
 
-import { languageNfeEmission as PT } from '@/constants/languages/languagePtBr/languageNfeEmission';
-
-import { taxEngineWarningText } from '@/pages/Fiscal/NfeEmitidas/taxEngineWarnings';
+import { calcInstallments } from '@/utils/budgetInstallments';
 
 import type {
   BudgetClientRef,
+  BudgetConversion,
   BudgetData,
   BudgetItemData,
   BudgetItemTaxes,
-  BudgetOperationRef,
   BudgetPaymentData,
   BudgetStatus,
   PublicBudgetData,
 } from '@/@types/v2/Budgets';
-import type { OperationOption } from '@/@types/v2/Operations/operation-options';
+import type { OrderInstallmentDetails } from '@/@types/v2/Orders';
 
-import { demoOperations, demoOperationTypeByUuid } from './fiscalOperationsDemo';
+import { createDemoOrder, DEMO_SELLER, demoOrdersOfBudget } from './ordersDemo';
 import { demoProductUuid } from './productCatalogDemoData';
-import { demoFiscalProducts } from './productFiscalDemo';
+import {
+  DEMO_CLIENTS as CLIENTS,
+  DEMO_SALE_PRODUCTS as PRODUCTS,
+  decideTaxSheet,
+  demoBudgetItemTaxes,
+  demoClient,
+  demoItemGroup,
+  demoOperationErrors,
+  demoOperationReference,
+  demoPaymentSchedule,
+  demoProductDescription,
+  demoProductUnit,
+  demoTaxSheetView,
+  demoTaxTotals,
+  filterOperationOptions,
+  fiscalSignature,
+  INVALID_DATA,
+  newTaxSheet,
+  norm,
+  paginate,
+  parseBody,
+  refuseFields,
+  refuseRule,
+  round2,
+  splitDemoSchedule,
+} from './salesFiscalDemo';
+import type { DemoSaleProduct, StoredTaxSheet } from './salesFiscalDemo';
+import { demoBudgetDefaultOperation } from './tenantParametersDemo';
 
-// ---- Operações (lookup) --------------------------------------------------------------------------------------------
+export { demoBudgetItemTaxes, demoOperationCode, demoOperationOptions, filterOperationOptions } from './salesFiscalDemo';
+export type { DemoTaxInput } from './salesFiscalDemo';
 
-/** Número da Operação a partir do uuid de demonstração (`demo-op-017` → 17); criada na sessão = sem número. */
-export function demoOperationCode(uuid: string): number | null {
-  const match = /^demo-op-(\d+)$/.exec(uuid);
-  return match ? Number(match[1]) : null;
-}
-
-const norm = (value: unknown) =>
-  String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
-/** Todas as Operações do lookup (as do protótipo de Operações), ativas ou não. */
-export function demoOperationOptions(): OperationOption[] {
-  return demoOperations().map((operation): OperationOption => {
-    const type = demoOperationTypeByUuid(operation.operation_type_uuid);
-    const characteristics = (type?.characteristics ?? {}) as Partial<Record<'is_service' | 'is_freight', boolean>>;
-    return {
-      uuid: operation.uuid,
-      code: demoOperationCode(operation.uuid),
-      name: operation.name,
-      direction: operation.direction ?? null,
-      is_active: operation.is_enabled,
-      operation_type: type
-        ? {
-            uuid: type.uuid,
-            name: type.name,
-            is_service: !!characteristics.is_service,
-            is_freight: !!characteristics.is_freight,
-          }
-        : null,
-    };
-  });
-}
-
-/** Filtro do lookup, como a API: direção, ativas, documento (CT-e = Tipo de frete) e busca por número ou nome. */
-export function filterOperationOptions(params: Record<string, unknown>): OperationOption[] {
-  const search = norm(params.search).trim();
-  const isActive = params.is_active === undefined ? undefined : String(params.is_active) === 'true';
-  return demoOperationOptions()
-    .filter((o) => !params.direction || o.direction === params.direction)
-    .filter((o) => isActive === undefined || o.is_active === isActive)
-    .filter((o) => {
-      if (params.document === 'cte') return !!o.operation_type?.is_freight;
-      if (params.document === 'nfse') return !!o.operation_type?.is_service;
-      if (params.document === 'nfe_in' || params.document === 'nfe_out')
-        return !o.operation_type?.is_service && !o.operation_type?.is_freight;
-      return true;
-    })
-    .filter((o) => !search || norm(`${o.code ?? ''} ${o.name}`).includes(search))
-    .sort((a, b) => (a.code ?? 9999) - (b.code ?? 9999) || a.name.localeCompare(b.name, 'pt-BR'));
-}
-
-function operationRef(uuid: string | null | undefined): BudgetOperationRef | null {
-  if (!uuid) return null;
-  const found = demoOperationOptions().find((o) => o.uuid === uuid);
-  return found ? { uuid: found.uuid, code: found.code, description: found.name } : null;
-}
-
-function operationIsService(uuid: string | null | undefined): boolean | null {
-  const found = uuid ? demoOperationOptions().find((o) => o.uuid === uuid) : undefined;
-  return found ? !!found.operation_type?.is_service : null;
-}
-
-// ---- Cálculo de demonstração ---------------------------------------------------------------------------------------
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
-
-/** Ano-teste de 2026. */
-const RATES_2026 = { cbs: 0.9, ibs_state: 0.1, ibs_municipal: 0 };
-/** Insumo agropecuário: redução de 60% das alíquotas (demonstração). */
-const INPUT_REDUCTION = 60;
-
-/** Clientes sem a classificação do destinatário (geram a pendência do motor). */
-const CLIENTS_WITHOUT_CLASSIFICATION = new Set<string>();
-
-function productTypeOf(uuid: string): string | null {
-  return demoFiscalProducts().find((p) => p.uuid === uuid)?.product_type ?? null;
-}
-
-export interface DemoTaxInput {
-  productUuid: string;
-  total: number;
-  operationUuid: string | null;
-  clientUuid: string | null;
-}
-
-/** IBS/CBS estimado do item (demonstração do motor; o servidor real recalcula a cada gravação). */
-export function demoBudgetItemTaxes(input: DemoTaxInput): BudgetItemTaxes {
-  const empty = {
-    total: 0,
-    cst: null,
-    classification: null,
-    cbs: null,
-    ibs_state: null,
-    ibs_municipal: null,
-    deferral_percent: null,
-    regular: null,
-    selective_tax: { status: 'not_calculated', value: null },
-  };
-  if (!input.operationUuid) {
-    return { ...empty, status: 'no_operation', status_label: 'Sem Operação', pendencies: [] };
-  }
-  const isInput = productTypeOf(input.productUuid) === 'insumo';
-  const reduction = isInput ? INPUT_REDUCTION : 0;
-  const base = round2(input.total);
-  const group = (rate: number) => {
-    const effective = round2((rate * (100 - reduction)) / 100);
-    return {
-      base,
-      rate,
-      reduction,
-      effective_rate: effective,
-      value: round2((base * effective) / 100),
-      deferred_value: 0,
-    };
-  };
-  const cbs = group(RATES_2026.cbs);
-  const ibsState = group(RATES_2026.ibs_state);
-  const ibsMunicipal = group(RATES_2026.ibs_municipal);
-  const pendencies: { code: string; context: Record<string, unknown> }[] = [];
-  if (input.clientUuid && CLIENTS_WITHOUT_CLASSIFICATION.has(input.clientUuid))
-    pendencies.push({ code: 'ibs_cbs.recipient_classification_missing', context: {} });
-  if (input.productUuid === demoProductUuid(2))
-    pendencies.push({ code: 'ibs_cbs.not_calculated', context: { groups: ['presumed_credit'] } });
-  return {
-    status: 'calculated',
-    status_label: 'Calculado',
-    total: round2(cbs.value + ibsState.value + ibsMunicipal.value),
-    cst: isInput ? '200' : '000',
-    classification: isInput ? '200038' : '000001',
-    cbs,
-    ibs_state: ibsState,
-    ibs_municipal: ibsMunicipal,
-    deferral_percent: null,
-    regular: null,
-    selective_tax: { status: 'not_calculated', value: null },
-    pendencies: pendencies.map((p) => ({ ...p, field: null, message: taxEngineWarningText(p, PT) ?? p.code })),
-  };
-}
+export const BUDGET_MESSAGES = {
+  finished: 'Orçamento já finalizado.',
+  editClosed: 'Orçamento confirmado ou negado não pode ser editado.',
+  deleteClosed: 'Orçamento confirmado ou negado não pode ser excluído.',
+  payments: 'O total da forma de pagamento deve ser igual ao total do orçamento.',
+  paymentsWithTaxes: 'O total da forma de pagamento deve ser igual ao total do orçamento com IBS/CBS.',
+  taxNotice: 'Os valores de tributos são estimados e podem sofrer alterações até o fechamento do pedido.',
+} as const;
 
 // ---- Dados ---------------------------------------------------------------------------------------------------------
-
-const CLIENTS = {
-  boaEsperanca: { uuid: 'demo-cli-001', name: 'Fazenda Boa Esperança', nif: '41.287.330/0001-62' },
-  saoJudas: { uuid: 'demo-cli-002', name: 'Fazenda São Judas Tadeu', nif: '318.442.906-15' },
-  coopAraguaia: { uuid: 'demo-cli-003', name: 'Cooperativa Agroindustrial do Araguaia', nif: '07.915.604/0001-38' },
-  tresIrmaos: { uuid: 'demo-cli-004', name: 'Fazenda Três Irmãos', nif: '52.160.871/0001-09' },
-  cerealistaJavaes: { uuid: 'demo-cli-005', name: 'Cerealista Vale do Javaés Ltda.', nif: '23.604.118/0001-77' },
-  rioFormoso: { uuid: 'demo-cli-006', name: 'Fazenda Rio Formoso', nif: '609.271.354-80' },
-} satisfies Record<string, BudgetClientRef>;
-CLIENTS_WITHOUT_CLASSIFICATION.add(CLIENTS.coopAraguaia.uuid);
-
-/** Produtos do catálogo de demonstração (`productCatalogDemoData.ts`), com a unidade de venda. */
-const PRODUCTS = {
-  soja: { n: 1, unit: 'KG' },
-  milho: { n: 2, unit: 'KG' },
-  ureia: { n: 7, unit: 'KG' },
-  npk: { n: 8, unit: 'KG' },
-  calcario: { n: 14, unit: 'T' },
-  sementeSoja: { n: 18, unit: 'KG' },
-  plantadeira: { n: 34, unit: 'UN' },
-  pulverizacao: { n: 6, unit: 'HA' },
-} as const;
 
 const OP = {
   sojaTo: 'demo-op-017',
@@ -225,7 +96,6 @@ const STATUS_LABEL: Record<BudgetStatus, string> = {
 
 interface StoredItem {
   uuid: string;
-  product: keyof typeof PRODUCTS | string;
   productUuid: string;
   unit: string;
   quantity: number;
@@ -233,6 +103,9 @@ interface StoredItem {
   discount: number;
   /** Operação própria do item (`null` = a do cabeçalho). */
   operation_uuid: string | null;
+  /** Tributos da última gravação (a foto fiscal não muda sozinha). */
+  taxes: BudgetItemTaxes;
+  sheet: StoredTaxSheet | null;
 }
 
 interface StoredBudget {
@@ -249,25 +122,28 @@ interface StoredBudget {
   payments: BudgetPaymentData[];
   responsavel: string | null;
   taxes_calculated_at: string | null;
+  conversion: BudgetConversion | null;
 }
+
+type SeedItem = Omit<StoredItem, 'taxes' | 'sheet'>;
 
 const budgetUuid = (n: number) => `0b6d0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 let itemCounter = 0;
+let paymentCounter = 0;
+const newItemUuid = () => `0b6e0000-0000-4000-8000-${String((itemCounter += 1)).padStart(12, '0')}`;
+const paymentUuid = (n: number) => `0b6f0000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 function item(
-  key: keyof typeof PRODUCTS,
+  key: DemoSaleProduct,
   quantity: number,
   amount: number,
   discount = 0,
   operation_uuid: string | null = null
-): StoredItem {
-  itemCounter += 1;
-  const product = PRODUCTS[key];
+): SeedItem {
   return {
-    uuid: `0b6e0000-0000-4000-8000-${String(itemCounter).padStart(12, '0')}`,
-    product: key,
-    productUuid: demoProductUuid(product.n),
-    unit: product.unit,
+    uuid: newItemUuid(),
+    productUuid: demoProductUuid(PRODUCTS[key].n),
+    unit: PRODUCTS[key].unit,
     quantity,
     amount,
     discount,
@@ -275,9 +151,14 @@ function item(
   };
 }
 
-function payment(n: number, method: BudgetPaymentData['payment_method'], installments: number, dueDate: string): BudgetPaymentData {
+function payment(
+  n: number,
+  method: BudgetPaymentData['payment_method'],
+  installments: number,
+  dueDate: string
+): BudgetPaymentData {
   return {
-    uuid: `0b6f0000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    uuid: paymentUuid(n),
     payment_method: method,
     installments,
     interval: installments > 1 ? 30 : 0,
@@ -289,21 +170,87 @@ function payment(n: number, method: BudgetPaymentData['payment_method'], install
   };
 }
 
+const itemTotal = (line: { quantity: number; amount: number; discount: number }) =>
+  round2(round2(line.quantity * line.amount) - line.discount);
+
+function totalsOf(budget: Pick<StoredBudget, 'items' | 'freight' | 'date'>) {
+  const subtotal = round2(budget.items.reduce((sum, i) => sum + i.quantity * i.amount, 0));
+  const discount = round2(budget.items.reduce((sum, i) => sum + i.discount, 0));
+  const total = round2(subtotal + budget.freight - discount);
+  return { subtotal, discount, total, ...demoTaxTotals(budget.items.map((i) => i.taxes), total, budget.date) };
+}
+
+const itemTaxes = (
+  line: SeedItem,
+  header: { operation_uuid: string | null; client: BudgetClientRef | null; date: string }
+) =>
+  demoBudgetItemTaxes({
+    productUuid: line.productUuid,
+    total: itemTotal(line),
+    operationUuid: line.operation_uuid ?? header.operation_uuid,
+    clientUuid: header.client?.uuid ?? null,
+    date: header.date,
+  });
+
+/** Parcelas da forma de pagamento parcelada, sobre o total a pagar. */
+function withInstallments(row: BudgetPaymentData, total: number): BudgetPaymentData {
+  if (row.installments <= 1) return { ...row, total };
+  return {
+    ...row,
+    total,
+    installment_details: {
+      has_input: false,
+      input_date: null,
+      input_value: null,
+      qtd_installments: row.installments,
+      first_installment: row.due_date,
+      int_installments: row.interval,
+      fiscal_document: true,
+      installments: calcInstallments({
+        total,
+        inputValue: null,
+        qtdInstallments: row.installments,
+        firstInstallment: row.due_date,
+        intervalDays: row.interval,
+      }),
+    },
+  };
+}
+
 function seed(): StoredBudget[] {
   itemCounter = 0;
-  const base = (n: number, over: Partial<StoredBudget> & Pick<StoredBudget, 'date' | 'client' | 'items'>): StoredBudget => ({
-    uuid: budgetUuid(n),
-    code: String(n).padStart(6, '0'),
-    status: 1,
-    freight: 0,
-    note: null,
-    hash: `demo-orcamento-${String(n).padStart(3, '0')}`,
-    operation_uuid: null,
-    payments: [payment(n * 10 + 1, '15', 1, over.date)],
-    responsavel: 'Helena Prado',
-    taxes_calculated_at: `${over.date}T10:00:00.000Z`,
-    ...over,
-  });
+  paymentCounter = 1000;
+  const base = (
+    n: number,
+    over: Partial<Omit<StoredBudget, 'items'>> & Pick<StoredBudget, 'date' | 'client'> & { items: SeedItem[] }
+  ): StoredBudget => {
+    const header = { operation_uuid: over.operation_uuid ?? null, client: over.client, date: over.date };
+    const calculatedAt =
+      over.taxes_calculated_at === undefined ? `${over.date}T10:00:00.000Z` : over.taxes_calculated_at;
+    const budget: StoredBudget = {
+      uuid: budgetUuid(n),
+      code: String(n).padStart(6, '0'),
+      status: 1,
+      freight: 0,
+      note: null,
+      hash: `demo-orcamento-${String(n).padStart(3, '0')}`,
+      operation_uuid: null,
+      payments: [payment(n * 10 + 1, '15', 1, over.date)],
+      responsavel: DEMO_SELLER.name,
+      conversion: null,
+      ...over,
+      taxes_calculated_at: calculatedAt,
+      items: over.items.map((line) => ({
+        ...line,
+        taxes: itemTaxes(line, header),
+        // A foto só passa a ter versão depois do envio.
+        sheet: calculatedAt ? newTaxSheet((over.status ?? 1) >= 2 ? 1 : 0, null, calculatedAt) : null,
+      })),
+    };
+    const { total_payable } = totalsOf(budget);
+    budget.payments = budget.payments.map((row) => withInstallments(row, total_payable));
+    return budget;
+  };
   return [
     base(1, {
       date: '2026-12-02',
@@ -313,7 +260,12 @@ function seed(): StoredBudget[] {
       freight: 1850,
       items: [item('soja', 120000, 2.12, 1200)],
       note: 'Entrega no armazém do comprador em Formoso do Araguaia.',
-      payments: [payment(11, '15', 1, '2026-12-20'), payment(12, '15', 3, '2027-01-05')],
+      payments: [
+        { ...payment(11, '15', 1, '2026-12-20'), is_selected: true },
+        payment(12, '15', 3, '2027-01-05'),
+      ],
+      // Convertido pelo sistema no pedido 000001 (`ordersDemo.ts`).
+      conversion: { by: DEMO_SELLER, at: '2026-12-03T14:20:00.000Z', source: 'internal' },
     }),
     base(2, {
       date: '2026-12-05',
@@ -334,9 +286,11 @@ function seed(): StoredBudget[] {
       date: '2026-12-10',
       client: CLIENTS.tresIrmaos,
       operation_uuid: OP.mercadoria,
-      // Serviço com a Operação de serviço própria (produto de serviço só aceita Operação de serviço).
+      // Serviço com a Operação de serviço própria (produto de serviço só aceita Operação de serviço): a conversão gera
+      // dois pedidos.
       items: [item('sementeSoja', 2400, 9.8, 0), item('pulverizacao', 350, 78, 1050, OP.servico)],
       freight: 620,
+      payments: [payment(41, '17', 1, '2026-12-10'), payment(42, '15', 3, '2027-01-10')],
     }),
     base(5, {
       date: '2026-12-12',
@@ -368,51 +322,61 @@ function seed(): StoredBudget[] {
       items: [item('milho', 45000, 1.04)],
       taxes_calculated_at: null,
     }),
+    // Data já na linha de 2027 (vale desde 01/03/2027): o total a pagar segue a chave "Soma no total da NF?".
+    base(9, {
+      date: '2027-03-08',
+      client: CLIENTS.boaEsperanca,
+      operation_uuid: OP.mercadoria,
+      items: [item('ureia', 5000, 3.5), item('calcario', 60, 188)],
+      note: 'Entrega em março.',
+      payments: [payment(91, '15', 1, '2027-03-20'), payment(92, '15', 3, '2027-04-08')],
+    }),
   ];
 }
 
-let budgets: StoredBudget[] = seed();
-let nextCode = budgets.length + 1;
+let store: StoredBudget[] | null = null;
+let nextCode = 1;
+
+function all(): StoredBudget[] {
+  if (!store) {
+    store = seed();
+    nextCode = store.length + 1;
+  }
+  return store;
+}
 
 /** Volta os dados ao estado inicial (testes). */
 export function resetBudgetsDemo(): void {
-  budgets = seed();
-  nextCode = budgets.length + 1;
+  store = null;
 }
 
 // ---- Montagem das respostas ----------------------------------------------------------------------------------------
 
-function productDescription(uuid: string): string {
-  return demoFiscalProducts().find((p) => p.uuid === uuid)?.name ?? 'Produto';
-}
-
 function itemView(budget: StoredBudget, stored: StoredItem): BudgetItemData {
-  const gross = round2(stored.quantity * stored.amount);
-  const total = round2(gross - stored.discount);
   const effective = stored.operation_uuid ?? budget.operation_uuid;
   return {
     uuid: stored.uuid,
-    product: { uuid: stored.productUuid, description: productDescription(stored.productUuid), unit: stored.unit },
+    product: {
+      uuid: stored.productUuid,
+      description: demoProductDescription(stored.productUuid),
+      unit: stored.unit,
+    },
     quantity: stored.quantity,
     amount: stored.amount,
     discount: stored.discount,
-    total,
-    operation: operationRef(effective),
-    taxes: demoBudgetItemTaxes({
+    total: itemTotal(stored),
+    operation: demoOperationReference(effective),
+    taxes: stored.taxes,
+    tax_sheet: demoTaxSheetView(stored.sheet, {
       productUuid: stored.productUuid,
-      total,
       operationUuid: effective,
-      clientUuid: budget.client?.uuid ?? null,
+      date: budget.date,
     }),
   };
 }
 
 export function demoBudgetView(budget: StoredBudget): BudgetData {
-  const items = budget.items.map((stored) => itemView(budget, stored));
-  const subtotal = round2(items.reduce((sum, i) => sum + i.quantity * i.amount, 0));
-  const discount = round2(items.reduce((sum, i) => sum + (i.discount ?? 0), 0));
-  const total = round2(subtotal + budget.freight - discount);
-  const taxesTotal = round2(items.reduce((sum, i) => sum + (i.taxes?.total ?? 0), 0));
+  const totals = totalsOf(budget);
   return {
     uuid: budget.uuid,
     code: budget.code,
@@ -420,141 +384,272 @@ export function demoBudgetView(budget: StoredBudget): BudgetData {
     client: budget.client,
     status: budget.status,
     status_label: STATUS_LABEL[budget.status],
-    subtotal,
     freight: budget.freight,
-    discount,
-    total,
     note: budget.note,
     hash: budget.hash,
-    operation: operationRef(budget.operation_uuid),
-    taxes_total: taxesTotal,
-    total_with_taxes: round2(total + taxesTotal),
-    taxes_in_total: false,
+    operation: demoOperationReference(budget.operation_uuid),
+    ...totals,
+    total_with_taxes: round2(totals.total + totals.taxes_total),
+    tax_notice: BUDGET_MESSAGES.taxNotice,
     taxes_calculated_at: budget.taxes_calculated_at,
-    items,
-    payments: budget.payments.map((p) => ({ ...p, total })),
+    orders: demoOrdersOfBudget(budget.uuid),
+    conversion: budget.conversion,
+    items: budget.items.map((stored) => itemView(budget, stored)),
+    payments: budget.payments,
     responsavel: budget.responsavel,
   };
 }
 
 function publicView(budget: StoredBudget): PublicBudgetData {
-  const view = demoBudgetView(budget);
+  // Link do cliente: só o total estimado do item; sem CST, classe, Operação, foto fiscal nem dados internos.
+  const { orders: _orders, conversion: _conversion, ...view } = demoBudgetView(budget);
   return {
     ...view,
-    // Link do cliente: só o total estimado do item; sem CST, classe nem Operação (decisão "A").
     operation: null,
-    items: view.items.map(({ taxes, operation: _operation, ...rest }) => ({ ...rest, taxes_total: taxes?.total ?? 0 })),
-    payments: view.payments.map((p) => ({ ...p, schedule: { rows: [], total: view.total } })),
+    items: view.items.map(({ taxes, operation: _operation, tax_sheet: _sheet, ...rest }) => ({
+      ...rest,
+      taxes_total: taxes?.total ?? 0,
+    })),
+    payments: view.payments.map((p) => ({
+      ...p,
+      schedule: demoPaymentSchedule(p.installment_details, p.total, view.total_payable ?? view.total),
+    })),
   };
 }
 
-const parseBody = (body: unknown): Record<string, any> => {
-  if (!body) return {};
-  if (typeof body === 'string') {
-    try {
-      return JSON.parse(body);
-    } catch {
-      return {};
-    }
-  }
-  return body as Record<string, any>;
-};
-
-function paginate<T>(rows: T[], params: Record<string, any>) {
-  const perPage = Number(params.per_page) || 10;
-  const page = Number(params.page) || 1;
-  const start = (page - 1) * perPage;
-  return {
-    body: rows.slice(start, start + perPage),
-    meta: { current_page: page, last_page: Math.max(1, Math.ceil(rows.length / perPage)), per_page: perPage, total: rows.length },
-  };
-}
-
-const find = (uuid: string) => budgets.find((b) => b.uuid === uuid);
+const find = (uuid: string) => all().find((b) => b.uuid === uuid);
 const missing = { status: 404, body: null, asError: true, message: 'Orçamento não encontrado.' };
 
-/** Recusa 422 como a API: item de serviço só com Operação de serviço (e vice-versa). */
-function incompatibleItems(input: StoredBudget): Record<string, string[]> | null {
+// ---- Gravação ------------------------------------------------------------------------------------------------------
+
+const signatureOf = (budget: Pick<StoredBudget, 'client' | 'date' | 'freight' | 'operation_uuid'> & { items: SeedItem[] }) =>
+  fiscalSignature({
+    clientUuid: budget.client?.uuid ?? null,
+    date: budget.date,
+    freight: budget.freight,
+    operationUuid: budget.operation_uuid,
+    lines: budget.items.map((line) => ({
+      productUuid: line.productUuid,
+      quantity: line.quantity,
+      price: line.amount,
+      discount: line.discount,
+      operationUuid: line.operation_uuid ?? budget.operation_uuid,
+    })),
+  });
+
+/** Cada forma de pagamento é uma alternativa e fecha com o total a pagar. */
+function paymentsRefusal(budget: StoredBudget): MockResult | null {
+  const { total, taxes_total, taxes_in_total, total_payable } = totalsOf(budget);
   const errors: Record<string, string[]> = {};
-  input.items.forEach((stored, index) => {
-    const effective = stored.operation_uuid ?? input.operation_uuid;
-    const opService = operationIsService(effective);
-    if (opService === null) return;
-    const productService = productTypeOf(stored.productUuid) === 'servico';
-    if (opService !== productService)
-      errors[`items.${index}.operation_uuid`] = [
-        productService
-          ? 'Produto de serviço só aceita Operação de serviço.'
-          : 'Operação de serviço só aceita produto de serviço.',
+  budget.payments.forEach((row, index) => {
+    if (Math.abs(row.total - total_payable) > 0.0101)
+      errors[`payments.${index}.total`] = [
+        taxes_in_total ? BUDGET_MESSAGES.paymentsWithTaxes : BUDGET_MESSAGES.payments,
       ];
   });
-  return Object.keys(errors).length ? errors : null;
+  if (!Object.keys(errors).length) return null;
+  return {
+    status: 422,
+    body: null,
+    asError: true,
+    message: INVALID_DATA,
+    code: 'budget.payments_total',
+    errors,
+    errorData: { expected_total: total_payable, total, taxes_total, taxes_in_total },
+  };
 }
 
-function fromPayload(raw: Record<string, any>, current: StoredBudget | undefined): StoredBudget {
-  const headerOperation =
-    raw.operation_uuid === undefined ? (current?.operation_uuid ?? null) : (raw.operation_uuid ?? null);
-  const units = new Map(Object.values(PRODUCTS).map((p) => [demoProductUuid(p.n), p.unit]));
-  const items: StoredItem[] = (Array.isArray(raw.items) ? raw.items : []).map((row: Record<string, any>) => {
-    itemCounter += 1;
+function save(body: unknown, current?: StoredBudget): MockResult {
+  const budgets = all();
+  if (current && current.status >= 3) return refuseRule(BUDGET_MESSAGES.editClosed);
+  const raw = parseBody(body);
+  // Ausente no novo = a padrão da empresa; ausente na edição = a que está gravada; `null` tira.
+  const operation_uuid: string | null =
+    raw.operation_uuid === undefined
+      ? current
+        ? current.operation_uuid
+        : demoBudgetDefaultOperation()
+      : raw.operation_uuid || null;
+  const rows = (Array.isArray(raw.items) ? raw.items : []) as Record<string, any>[];
+  const errors = demoOperationErrors(
+    operation_uuid,
+    rows.map((row) => ({ productUuid: String(row.product_uuid ?? ''), operation_uuid: row.operation_uuid || null }))
+  );
+  if (Object.keys(errors).length) return refuseFields(errors);
+
+  const header = {
+    date: String(raw.date ?? current?.date ?? new Date().toISOString()).slice(0, 10),
+    client: demoClient(raw.client_uuid ?? current?.client?.uuid ?? null, current?.client),
+    freight: Number(raw.freight) || 0,
+    operation_uuid,
+  };
+  const existing = new Map((current?.items ?? []).map((line) => [line.uuid, line]));
+  let recreated = false;
+  const lines = rows.map((row): SeedItem => {
+    const old = existing.get(String(row.uuid ?? ''));
+    recreated = recreated || !old;
     const productUuid = String(row.product_uuid ?? '');
     return {
-      uuid: row.uuid ?? `0b6e0000-0000-4000-8000-${String(itemCounter).padStart(12, '0')}`,
-      product: productUuid,
+      uuid: old?.uuid ?? newItemUuid(),
       productUuid,
-      unit: units.get(productUuid) ?? 'UN',
+      unit: demoProductUnit(productUuid),
       quantity: Number(row.quantity) || 0,
       amount: Number(row.amount) || 0,
       discount: Number(row.discount) || 0,
-      operation_uuid: row.operation_uuid && row.operation_uuid !== headerOperation ? String(row.operation_uuid) : null,
+      operation_uuid: row.operation_uuid && row.operation_uuid !== operation_uuid ? String(row.operation_uuid) : null,
     };
   });
-  const clientUuid = raw.client_uuid ? String(raw.client_uuid) : (current?.client?.uuid ?? null);
-  const knownClient = Object.values(CLIENTS).find((c) => c.uuid === clientUuid);
-  return {
+  const decision = decideTaxSheet({
+    milestone: (current?.status ?? 1) >= 2,
+    storedVersion: Math.max(0, ...(current?.items ?? []).map((line) => line.sheet?.version ?? 0)),
+    changed: !current || signatureOf(current) !== signatureOf({ ...header, items: lines }),
+    recreated,
+    reason: raw.tax_reason,
+  });
+  const now = new Date().toISOString();
+  const next: StoredBudget = {
+    ...header,
     uuid: current?.uuid ?? budgetUuid(nextCode + 100),
     code: current?.code ?? String(nextCode).padStart(6, '0'),
-    date: raw.date ?? current?.date ?? '2026-12-22',
-    client:
-      knownClient ??
-      (clientUuid
-        ? { uuid: clientUuid, name: current?.client?.name ?? 'Cliente', nif: current?.client?.nif ?? null }
-        : null),
     status: current?.status ?? 1,
-    freight: Number(raw.freight) || 0,
     note: raw.note ?? null,
     hash: current?.hash ?? `demo-orcamento-${String(nextCode).padStart(3, '0')}`,
-    operation_uuid: headerOperation,
-    items,
-    payments: (Array.isArray(raw.payments) ? raw.payments : current?.payments ?? []).map(
-      (p: Record<string, any>, index: number): BudgetPaymentData => ({
-        uuid: p.uuid ?? `0b6f0000-0000-4000-8000-${String(nextCode * 10 + index).padStart(12, '0')}`,
+    items: lines.map((line) => {
+      const old = existing.get(line.uuid);
+      if (!decision.recalculate && old) return { ...line, taxes: old.taxes, sheet: old.sheet };
+      return { ...line, taxes: itemTaxes(line, header), sheet: newTaxSheet(decision.version, decision.reason, now) };
+    }),
+    payments: (Array.isArray(raw.payments) ? raw.payments : (current?.payments ?? [])).map(
+      (p: Record<string, any>): BudgetPaymentData => ({
+        uuid: p.uuid ?? paymentUuid((paymentCounter += 1)),
         payment_method: p.payment_method,
         installments: Number(p.installments) || 1,
         interval: Number(p.interval) || 0,
-        due_date: p.due_date ?? '2026-12-22',
+        due_date: p.due_date ?? header.date,
         amount: p.amount ?? null,
         total: Number(p.total) || 0,
         is_selected: false,
         installment_details: p.installment_details ?? null,
       })
     ),
-    responsavel: current?.responsavel ?? 'Helena Prado',
-    taxes_calculated_at: new Date().toISOString(),
+    responsavel: current?.responsavel ?? DEMO_SELLER.name,
+    taxes_calculated_at: decision.recalculate ? now : (current?.taxes_calculated_at ?? now),
+    conversion: null,
   };
-}
-
-function save(raw: unknown, current?: StoredBudget) {
-  const next = fromPayload(parseBody(raw), current);
-  const errors = incompatibleItems(next);
-  if (errors) return { status: 422, body: null, asError: true, message: 'Dados inválidos.', errors };
-  if (current) budgets = budgets.map((b) => (b.uuid === current.uuid ? next : b));
+  const refusal = paymentsRefusal(next);
+  if (refusal) return refusal;
+  if (current) store = budgets.map((b) => (b.uuid === current.uuid ? next : b));
   else {
-    budgets = [...budgets, next];
+    budgets.push(next);
     nextCode += 1;
   }
-  return { body: demoBudgetView(next) };
+  return { status: current ? 200 : 201, body: demoBudgetView(next) };
 }
+
+/** Passa a Enviado e carimba a foto fiscal com a versão 1 (WhatsApp e e-mail). */
+function markSent(budget: StoredBudget): void {
+  if (budget.status >= 2) return;
+  budget.status = 2;
+  budget.items = budget.items.map((line) => ({
+    ...line,
+    sheet: line.sheet ? { ...line.sheet, version: Math.max(1, line.sheet.version) } : null,
+  }));
+}
+
+// ---- Conversão em pedidos ------------------------------------------------------------------------------------------
+
+function convert(budget: StoredBudget, chosenUuid: string, source: 'internal' | 'link'): MockResult | null {
+  if (budget.status > 2) return refuseRule(BUDGET_MESSAGES.finished);
+  const chosen = budget.payments.find((p) => p.uuid === chosenUuid);
+  if (!chosen) return { status: 404, body: null, asError: true, message: 'Pagamento não encontrado.' };
+
+  const totals = totalsOf(budget);
+  const groups = (['produto', 'servico'] as const)
+    .map((group) => ({ group, items: budget.items.filter((line) => demoItemGroup(line.productUuid) === group) }))
+    .filter(({ items }) => items.length > 0);
+  const single = groups.length === 1;
+  const headers = groups.map(({ group, items }) => {
+    if (single) return { subtotal: totals.subtotal, freight: budget.freight, discount: totals.discount, total: totals.total, taxes: totals.taxes_total };
+    // O frete vai inteiro para os produtos.
+    const freight = group === 'produto' ? budget.freight : 0;
+    const itemsTotal = items.reduce((acc, line) => acc + itemTotal(line), 0);
+    const discount = items.reduce((acc, line) => acc + line.discount, 0);
+    return {
+      subtotal: round2(itemsTotal + discount),
+      freight,
+      discount: round2(discount),
+      total: round2(itemsTotal + freight),
+      taxes: round2(items.reduce((acc, line) => acc + line.taxes.total, 0)),
+    };
+  });
+  const { rows } = demoPaymentSchedule(chosen.installment_details, chosen.total, totals.total_payable);
+  const schedules = single
+    ? [rows]
+    : splitDemoSchedule(
+        rows,
+        headers.map((h) => round2(h.total + (totals.taxes_in_total ? h.taxes : 0)))
+      );
+
+  budget.status = 3;
+  budget.payments = budget.payments.map((p) => ({ ...p, is_selected: p.uuid === chosen.uuid }));
+  budget.conversion = {
+    by: source === 'internal' ? DEMO_SELLER : null,
+    at: new Date().toISOString(),
+    source,
+  };
+  groups.forEach(({ group, items }, index) => {
+    const effective = items.map((line) => line.operation_uuid ?? budget.operation_uuid);
+    const operation_uuid = new Set(effective).size === 1 ? effective[0] : null;
+    const { taxes: _taxes, ...header } = headers[index];
+    const details = chosen.installment_details;
+    const schedule = schedules[index];
+    const entry = schedule.find((row) => row.kind === 'entry');
+    const installment_details: OrderInstallmentDetails | null = details
+      ? {
+          has_input: details.has_input,
+          input_date: details.input_date,
+          input_value: !single && entry ? entry.value : details.input_value,
+          qtt_installments: details.qtd_installments,
+          first_installment: details.first_installment,
+          installment_interval: details.int_installments,
+          fiscal_document: details.fiscal_document,
+          installments: schedule.map((row) => ({ date_installment: row.date ?? '', value_installment: row.value })),
+        }
+      : null;
+    createDemoOrder({
+      ...header,
+      date: new Date().toISOString().slice(0, 10),
+      client: budget.client,
+      budget_uuid: budget.uuid,
+      group,
+      operation_uuid,
+      note: budget.note,
+      payment_method: chosen.payment_method,
+      installments: chosen.installments,
+      interval: chosen.interval,
+      due_date: chosen.due_date,
+      installment_details,
+      // Os tributos vêm copiados do orçamento, sem novo cálculo.
+      tax_date: budget.date,
+      taxes_calculated_at: budget.taxes_calculated_at,
+      items: items.map((line, position) => ({
+        productUuid: line.productUuid,
+        quantity: line.quantity,
+        price: line.amount,
+        discount: line.discount,
+        operation_uuid: effective[position] !== operation_uuid ? effective[position] : null,
+        taxes: line.taxes,
+        sheet: line.sheet
+          ? { ...line.sheet, version: 1, reason: null, origin: { type: 'budget', item_uuid: line.uuid } }
+          : null,
+      })),
+    });
+  });
+  return null;
+}
+
+const DETAIL = '(0b6d0000-0000-4000-8000-\\d{12})';
+const route = (suffix = '') => new RegExp(`^/budgets/${DETAIL}${suffix}$`);
 
 export const budgetsDemoRoutes: MockRoute[] = [
   {
@@ -565,20 +660,22 @@ export const budgetsDemoRoutes: MockRoute[] = [
   {
     method: 'get',
     pattern: /^\/budgets\/next-code$/,
-    handler: () => ({ body: { code: String(nextCode).padStart(6, '0') } }),
+    handler: () => {
+      all();
+      return { body: { code: String(nextCode).padStart(6, '0') } };
+    },
   },
   {
     method: 'get',
     pattern: /^\/budgets\/defaults$/,
-    // Decisão de 21/12/2026: a Operação padrão da empresa foi adiada; o orçamento novo abre sem Operação sugerida.
-    handler: () => ({ body: { operation: null } }),
+    handler: () => ({ body: { operation: demoOperationReference(demoBudgetDefaultOperation()) } }),
   },
   {
     method: 'get',
     pattern: /^\/budgets$/,
     handler: ({ params }) => {
       const search = norm(params.search).trim();
-      const rows = budgets
+      const rows = all()
         .map(demoBudgetView)
         .filter((b) => !params.client_uuid || b.client?.uuid === params.client_uuid)
         .filter((b) => !params.product_uuid || b.items.some((i) => i.product.uuid === params.product_uuid))
@@ -595,11 +692,12 @@ export const budgetsDemoRoutes: MockRoute[] = [
   {
     method: 'post',
     pattern: /^\/budgets$/,
+    usesSynthetic: true,
     handler: ({ body }) => save(body),
   },
   {
     method: 'get',
-    pattern: /^\/budgets\/(0b6d0000-0000-4000-8000-\d{12})$/,
+    pattern: route(),
     handler: ({ match }) => {
       const budget = find(match[1]);
       return budget ? { body: demoBudgetView(budget) } : missing;
@@ -607,7 +705,8 @@ export const budgetsDemoRoutes: MockRoute[] = [
   },
   {
     method: 'put',
-    pattern: /^\/budgets\/(0b6d0000-0000-4000-8000-\d{12})$/,
+    pattern: route(),
+    usesSynthetic: true,
     handler: ({ match, body }) => {
       const budget = find(match[1]);
       return budget ? save(body, budget) : missing;
@@ -615,18 +714,63 @@ export const budgetsDemoRoutes: MockRoute[] = [
   },
   {
     method: 'delete',
-    pattern: /^\/budgets\/(0b6d0000-0000-4000-8000-\d{12})$/,
+    pattern: route(),
     handler: ({ match }) => {
-      if (!find(match[1])) return missing;
-      budgets = budgets.filter((b) => b.uuid !== match[1]);
+      const budget = find(match[1]);
+      if (!budget) return missing;
+      if (budget.status >= 3) return refuseRule(BUDGET_MESSAGES.deleteClosed);
+      store = all().filter((b) => b.uuid !== match[1]);
       return { status: 204 };
+    },
+  },
+  {
+    method: 'post',
+    pattern: route('/convert'),
+    handler: ({ match, body }) => {
+      const budget = find(match[1]);
+      if (!budget) return missing;
+      return convert(budget, String(parseBody(body).payment_uuid ?? ''), 'internal') ?? { body: demoBudgetView(budget) };
+    },
+  },
+  {
+    method: 'get',
+    pattern: route('/whatsapp'),
+    handler: ({ match }) => {
+      const budget = find(match[1]);
+      if (!budget) return missing;
+      markSent(budget);
+      const text = [
+        '*Orçamento*',
+        '',
+        `Código: ${budget.code}`,
+        '',
+        'Cliente:',
+        budget.client?.name ?? '',
+        '',
+        'Atenciosamente:',
+        budget.responsavel ?? '',
+        '',
+        'Link do formulário:',
+        `/orcamento-aprovacao/${budget.hash}`,
+      ].join('\n');
+      return { body: { url: `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}` } };
+    },
+  },
+  {
+    method: 'post',
+    pattern: route('/email'),
+    handler: ({ match }) => {
+      const budget = find(match[1]);
+      if (!budget) return missing;
+      markSent(budget);
+      return { body: null };
     },
   },
   {
     method: 'get',
     pattern: /^\/public\/budgets\/(demo-orcamento-\d{3})$/,
     handler: ({ match }) => {
-      const budget = budgets.find((b) => b.hash === match[1]);
+      const budget = all().find((b) => b.hash === match[1]);
       return budget ? { body: publicView(budget) } : missing;
     },
   },
@@ -634,13 +778,13 @@ export const budgetsDemoRoutes: MockRoute[] = [
     method: 'put',
     pattern: /^\/public\/budgets\/(demo-orcamento-\d{3})$/,
     handler: ({ match, body }) => {
-      const budget = budgets.find((b) => b.hash === match[1]);
+      const budget = all().find((b) => b.hash === match[1]);
       if (!budget) return missing;
-      if (budget.status > 2)
-        return { status: 422, body: null, asError: true, message: 'Este orçamento já foi respondido.' };
+      if (budget.status > 2) return refuseRule(BUDGET_MESSAGES.finished);
       const raw = parseBody(body);
-      budget.status = raw.answer ? 3 : 9;
-      budget.payments = budget.payments.map((p) => ({ ...p, is_selected: !!raw.answer && p.uuid === raw.payment_uuid }));
+      // O "sim" do cliente converte em pedidos, como o botão interno.
+      if (raw.answer) return convert(budget, String(raw.payment_uuid ?? ''), 'link') ?? { body: null };
+      budget.status = 9;
       return { body: null };
     },
   },

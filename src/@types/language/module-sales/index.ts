@@ -108,6 +108,16 @@ export interface ModuleSales {
       emptyItems: string;
       nfeLabel: string;
       originOrderLabel: string;
+      /** UT-001232 (P3-V): total a receber e tributos estimados da venda. */
+      payable: {
+        totalPayable: string;
+        totalPayableHint: string;
+        taxes: string;
+        taxesInformative: string;
+        taxesInformativeHint: string;
+        taxesPartial: string;
+        taxesPartialHint: string;
+      };
       dates: {
         createdAt: string;
         updatedAt: string;
@@ -240,7 +250,17 @@ export interface ModuleSales {
     /** Adiantamento (`Income` polimórfico + rateio, SALE-FE-COM-07/08,
      *  `SaleAdvanceIncome.tsx`/`SaleAdvanceIncomeAllocation.tsx`, mirror
      *  `movementSales.movementSale.financial`). */
+    /** UT-001231/UT-001232 (V-8): avisos do rascunho da NF-e vindo da venda (na nota nova). */
+    nfeDraft: {
+      suggestedOperation: string;
+      operationConflict: string;
+      operationConflictHint: string;
+      useOperation: string;
+      serviceItems: string;
+    };
     advanceIncome: {
+      /** UT-001232 (P3-V): `{payable}`, `{total}`, `{taxes}`. */
+      payableHint: string;
       menuLabel: string;
       pageTitle: string;
       backButton: string;
@@ -294,12 +314,20 @@ export interface ModuleSales {
         emptyRows: string;
         sumLabel: string;
         sumHint: string;
+        /** UT-000835 — soma do rateio ACIMA do valor do título. */
+        sumExceeds: string;
       };
       validation: {
         valueRequired: string;
         categoryRequired: string;
         centerRequired: string;
         sumMismatch: string;
+        /** UT-000835 — soma do rateio acima do título. */
+        sumExceeds: string;
+        /** UT-000835 — Dedutível obrigatório. */
+        fiscalDocumentRequired: string;
+        /** UT-000835 — toast de submit barrado por validação. */
+        invalidFields: string;
         numberType: string;
         /** `FM006` — validações do título (SALE-FE-COM-07). */
         numberRequired: string;

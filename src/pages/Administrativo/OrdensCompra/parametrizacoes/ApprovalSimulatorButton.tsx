@@ -20,7 +20,8 @@ import { useLanguage } from '@/hooks/useLanguage';
 
 import { ApprovalSimulatorSection } from './ApprovalSimulatorSection';
 
-export function ApprovalSimulatorButton() {
+/** `unsavedNotice` = a tela tem alteração não salva (a simulação usa o que está gravado; 29/12/2026). */
+export function ApprovalSimulatorButton({ unsavedNotice }: { unsavedNotice?: string }) {
   const { languageGB } = useLanguage();
   const S = languageGB.governance.purchase.simulator;
   const [open, setOpen] = useState(false);
@@ -39,7 +40,7 @@ export function ApprovalSimulatorButton() {
           </Flex>
         }
       >
-        {open && <ApprovalSimulatorSection />}
+        {open && <ApprovalSimulatorSection unsavedNotice={unsavedNotice} />}
       </SidePanel>
     </>
   );

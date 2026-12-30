@@ -13,7 +13,9 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     productAll: 'All products',
     harvest: 'Harvest',
     harvestAll: 'All harvests',
+    clear: 'Clear filters',
   },
+  pagination: { previous: 'Previous', next: 'Next', page: 'Page {page} of {pages}' },
   summary: {
     toReceive: 'Still to receive {balance}',
     openCount: '1 open invoice',
@@ -34,6 +36,7 @@ export const languageFutureDelivery: ModuleFutureDelivery = {
     shipments: 'Linked shipments',
     shipmentsEmpty: 'No shipments received.',
     shipmentLine: '{document} · {date} · {quantity} {unit} of {product}',
+    shipmentReversed: 'reversed on {date}',
     closedInfo: 'Closed on {date} by {name}. Reason: {reason}',
     concludedInfo: 'Concluded on {date}: the whole balance was received.',
   },

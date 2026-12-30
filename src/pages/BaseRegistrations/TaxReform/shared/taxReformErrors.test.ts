@@ -19,7 +19,7 @@ import { TAX_REFORM_WARNING_CODES, warningKey, warningText } from './taxReformWa
 import { buildClassesConfig } from '../classes/classesConfig';
 import { buildCreditsConfig } from '../credits/creditsConfig';
 import { buildCstsConfig } from '../csts/cstsConfig';
-import { buildStateRatesConfig } from '../rates/ratesConfig';
+import { buildRatesConfig, buildStateRatesConfig } from '../rates/ratesConfig';
 import { buildRulesConfig } from '../rules/rulesConfig';
 
 const C = languagePtBr.BR.taxReform.common;
@@ -61,6 +61,17 @@ describe('recusa da gravação', () => {
       C.errors
     );
     expect(problem.fields).toEqual({ uf: C.errors.duplicateKey });
+  });
+
+  it('chave repetida com o campo apontado pela API (início da vigência das alíquotas) fica só nesse campo', () => {
+    const rates = buildRatesConfig(languagePtBr.BR.taxReform.rates).fields;
+    const message = 'Já existe nesta empresa a linha de 2027 começando em 01/03/2027. Escolha outra data de início.';
+    const problem = readTaxReformError(
+      axiosError(422, { code: TAX_REFORM_ERROR_CODES.DUPLICATE_KEY, errors: { fields: { starts_on: [message] } } }),
+      rates,
+      C.errors
+    );
+    expect(problem.fields).toEqual({ starts_on: message });
   });
 
   it('Id repetido do CST: cai no campo Id, com o texto do idioma ou o da API', () => {
@@ -188,6 +199,15 @@ describe('texto dos avisos', () => {
         C.warnings
       )
     ).toContain('ncm, group');
+    // Com os nomes do idioma, a pessoa não lê o código da lista.
+    expect(
+      warningText(
+        { code: TAX_REFORM_WARNING_CODES.PAIR_HAS_LISTS, message: 'x', lists: ['ncm', 'group'] },
+        C.warnings,
+        undefined,
+        languagePtBr.BR.taxReform.choice.reach.lists
+      )
+    ).toContain('NCM, grupo');
     expect(
       warningText(
         { code: TAX_REFORM_WARNING_CODES.YEAR_FALLBACK, message: 'x', year: 2027 },

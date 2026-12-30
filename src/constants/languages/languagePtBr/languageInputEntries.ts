@@ -5,6 +5,53 @@
 import { ModuleInputEntries } from '@/@types/language/module-input-entries';
 
 export const languageInputEntries: ModuleInputEntries = {
+  stockEntry: {
+    title: 'Entrada de estoque',
+    newAction: 'Nova entrada',
+    newTitle: 'Nova entrada de estoque',
+    question: 'Que entrada você vai lançar?',
+    types: {
+      with_invoice: {
+        label: 'Com nota',
+        when: 'Chegou mercadoria com nota fiscal do fornecedor. Você confere a nota item a item.',
+      },
+      without_invoice: {
+        label: 'Sem nota',
+        when: 'Chegou insumo sem nota fiscal. Você informa produtos, quantidades e valores.',
+      },
+      internal_return: {
+        label: 'Devolução interna ao estoque',
+        when: 'Material que saiu por requisição e voltou ao estoque, sem nota e sem fornecedor.',
+      },
+    },
+    supplierReturnHint:
+      'Devolver uma compra ao fornecedor não é entrada de estoque: abra a nota de entrada e use "Devolver".',
+    noneCreatable: 'Você não tem permissão para lançar entradas de estoque.',
+    searchPlaceholder: 'Buscar por número, fornecedor ou solicitante',
+    filters: {
+      type: 'Tipo',
+      all: 'Todos',
+      dateFrom: 'Data inicial',
+      dateTo: 'Data final',
+    },
+    columns: {
+      type: 'Tipo',
+      date: 'Data',
+      number: 'Número',
+      party: 'Fornecedor ou solicitante',
+      total: 'Total',
+    },
+    pagination: {
+      previous: 'Página anterior',
+      next: 'Próxima página',
+      page: 'Página {page} de {total}',
+    },
+    empty: 'Nenhuma entrada de estoque no período.',
+    emptyFiltered: 'Nenhuma entrada encontrada com estes filtros.',
+    loadError: 'Não foi possível carregar as entradas.',
+    retry: 'Tentar novamente',
+    noViewable: 'Você não tem permissão para ver entradas de estoque.',
+  },
   inputEntry: {
     singularLabel: 'Entrada de Insumo',
     pluralLabel: 'Entradas de Insumos',

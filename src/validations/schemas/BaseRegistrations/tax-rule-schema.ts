@@ -33,8 +33,22 @@ import * as yup from 'yup';
 
 import type { LanguageDate } from '@/@types/language';
 
+/** Códigos de tamanho fixo (29/12/2026, igual ao front oficial): incompleto, a SEFAZ recusa a nota. */
+export const CEST_LENGTH = 7;
+export const C_CLASS_TRIB_LENGTH = 6;
+export const CST_IS_LENGTH = 3;
+/** Limite da API para o código de benefício fiscal. */
+export const CBENEF_MAX_LENGTH = 191;
+
 export const taxRuleSchema = (languageGB: LanguageDate) => {
   const messages = languageGB.taxRules.taxRule.form.validation;
+  /** Opcional; preenchido, tem de ter exatamente N dígitos. */
+  const exactDigits = (length: number, message: string) =>
+    yup
+      .string()
+      .nullable()
+      .notRequired()
+      .test('exact-digits', message, (value) => !value || (value.length === length && /^\d+$/.test(value)));
 
   return yup.object({
     // -- Identificação --
@@ -83,10 +97,10 @@ export const taxRuleSchema = (languageGB: LanguageDate) => {
       .max(999.99, messages.percentageRange)
       .required(messages.requiredField),
     origem: yup.string().required(messages.requiredField),
-    cest: yup.string().nullable().notRequired().max(10, messages.maxLength10),
+    cest: exactDigits(CEST_LENGTH, messages.cestDigits),
     modality_bc: yup.number().typeError(messages.requiredField).required(messages.requiredField),
     cenq_ipi: yup.string().required(messages.requiredField),
-    cbenef: yup.string().nullable().notRequired().max(255, messages.maxLength255),
+    cbenef: yup.string().nullable().notRequired().max(CBENEF_MAX_LENGTH, messages.maxLength191),
 
     // -- C1 (D-101-19) -- nullable; faixa 0-100 (4 casas). O dominio de `mot_des_icms` por
     //    CST e a regra de CST 51/FCP sao tratados na tela e validados pela API (422).
@@ -108,7 +122,7 @@ export const taxRuleSchema = (languageGB: LanguageDate) => {
 
     // -- Reforma Tributária — IBS/CBS/IS + ZFM/Doação (18 campos, TASK-FE-113,
     //    TODOS nullable/notRequired — contrato de API §10) --
-    c_class_trib: yup.string().nullable().notRequired(),
+    c_class_trib: exactDigits(C_CLASS_TRIB_LENGTH, messages.cClassTribDigits),
     cst_ibs_cbs: yup.string().nullable().notRequired(),
     perc_ibs_uf: yup
       .number()
@@ -164,7 +178,7 @@ export const taxRuleSchema = (languageGB: LanguageDate) => {
       .min(0, messages.nonNegative)
       .nullable()
       .notRequired(),
-    cst_is: yup.string().nullable().notRequired(),
+    cst_is: exactDigits(CST_IS_LENGTH, messages.cstIsDigits),
     perc_is: yup
       .number()
       .typeError(messages.nonNegative)

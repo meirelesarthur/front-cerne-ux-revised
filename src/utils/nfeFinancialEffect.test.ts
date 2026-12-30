@@ -39,6 +39,12 @@ describe('financialEffect', () => {
   it('alteração igual à Operação não conta como alterada', () => {
     expect(financialEffect(true, { value: true, reason: 'x', by: null }).origin).toBe('operation');
   });
+
+  it('origem que já gerou financeiro trava em "não", mesmo com alteração (29/12/2026, front oficial)', () => {
+    expect(
+      financialEffect(true, { value: true, reason: 'Pedido do contador.', by: null }, true)
+    ).toEqual({ generates: false, origin: 'source', override: null });
+  });
 });
 
 describe('financialOverrideProblem', () => {
@@ -56,6 +62,7 @@ describe('financialOverrideProblem', () => {
 
   it('mudar para o contrário da Operação pede motivo', () => {
     expect(financialOverrideProblem({ ...base, reason: '  ' })).toBe('reason');
+    expect(financialOverrideProblem({ ...base, reason: 'recebida' })).toBe('reasonMin');
     expect(financialOverrideProblem(base)).toBeNull();
   });
 

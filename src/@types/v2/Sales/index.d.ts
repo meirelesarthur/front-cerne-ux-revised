@@ -115,6 +115,13 @@ export interface SaleOrderRef {
   code: string;
 }
 
+/** UT-001231/UT-001232 (V-8): Operação herdada do Pedido (`BudgetItemResource::operationPayload`). */
+export interface SaleOperationRef {
+  uuid: string;
+  code: number | string;
+  description: string;
+}
+
 /** Linha de item — leitura (`SaleItemResource`, contrato-api §0, reusado). */
 export interface SaleItemData {
   uuid: string;
@@ -175,6 +182,19 @@ export interface SaleDetail {
   items: SaleItemData[];
   created_at: string;
   updated_at: string;
+  // UT-001232 (P3-V, aditivos de `SaleDetailResource`).
+  /** Soma do IBS/CBS/IS estimado dos itens pela data da venda; nulo = ainda não calculado. */
+  taxes_total?: number | null;
+  /** Itens sem cálculo de IBS/CBS (sem Operação, sem emitente...). */
+  taxes_pending_items?: number;
+  /** Total a receber previsto (chave Sim: total + tributos; senão igual a `total`). */
+  total_payable?: number;
+  /** A chave "Soma no total" do ano de `dt_sale` é Sim. */
+  taxes_in_total?: boolean;
+  /** Chave Sim com item sem cálculo: o total a receber é parcial (aviso). */
+  taxes_partial?: boolean;
+  /** UT-001231 (V-8): Operação herdada do Pedido; nula na venda avulsa/antiga. */
+  operation?: SaleOperationRef | null;
 }
 
 // ============================================
@@ -332,6 +352,8 @@ export interface SaleNfeDraftItem {
   warehouse: { uuid: string; name: string } | null;
   package: null;
   area: null;
+  /** UT-001231 (V-8): Operação efetiva do item (nula quando ambígua ou indisponível). */
+  operation_uuid?: string | null;
 }
 
 export interface SaleNfeDraftInstallment {
@@ -362,6 +384,26 @@ export interface SaleNfeDraft {
   fiscal_document?: boolean;
   installments?: SaleNfeDraftInstallment[];
   first_installment?: string | null;
+  // UT-001101 (T4, aditivo — contrato real da API): chave `fiscal.source_nfe_flow` (a tela é decidida SÓ por ela),
+  // grupo de intenção sugerido (só abre o grupo), parcelas no formato da nota e trava do financeiro (adiantamento).
+  nfe_flow?: 'intent' | 'legacy';
+  suggested_intent_group?: string | null;
+  financial_installments?: { due_date: string; value: number }[];
+  financial_blocked?: boolean;
+  financial_blocked_reason?: string | null;
+  // UT-001232 (P3-V) e UT-001231 (V-8), aditivos de `BuildSaleNfeDraftAction`.
+  /** Total a receber previsto da venda (= total quando a chave do ano não soma). As parcelas já vêm reescaladas. */
+  total_payable?: number;
+  /** Operação sugerida (herdada do Pedido); só sugere, a pessoa escolhe. */
+  operation?: SaleOperationRef | null;
+  /** Itens vieram do Pedido com Operações diferentes. */
+  operation_conflict?: boolean;
+  /** Operações ativas candidatas (uma, ou as do conflito). */
+  operations?: SaleOperationRef[];
+  /** Frase pronta da API (Operação herdada inativa ou de outra empresa). */
+  operation_warning?: string | null;
+  /** A venda tem item de serviço (não vai na NF-e de produtos). */
+  has_service_items?: boolean;
 }
 
 // ============================================
@@ -377,6 +419,10 @@ export interface SaleAdvanceIncomeDraft {
     uuid: string;
     code: string;
     total: number;
+    /** UT-001232 (P3-V, P2): total a receber previsto (= total quando a chave não soma); só sugere o valor. */
+    total_payable?: number;
+    /** UT-001232 (P3-V): tributos estimados; nulo = não calculado. */
+    taxes_total?: number | null;
     client: SaleClientRef | null;
   };
 }

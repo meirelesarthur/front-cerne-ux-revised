@@ -1,14 +1,16 @@
 // src/pages/Administrativo/OrdensCompra/index.tsx
 // -----------------------------------------------------------------------------
-// Tela única "Ordens de compra" (decisão do dono, 24/11/2026). As 7 listas de
-// Suprimentos (Ordens de compra, Meus Processos, Autorização, Cotações, Compras,
-// Recebimentos e Rejeitados) viram VISÕES de uma tela só, em abas.
+// Tela única "Solicitações de compra" (decisão do dono, 24/11/2026). As listas de
+// Suprimentos (Solicitações, Meus Processos, Para eu aprovar, Cotações e
+// Rejeitados) viram VISÕES de uma tela só. 29/12/2026 (front oficial): ~~Compras,
+// Recebimentos e a lista da Autorização~~ saíram; as rotas antigas redirecionam
+// (`LegacyRedirects.tsx`).
 //
 // - Cada visão é a lista atual, embutida sem mudança (`EmbeddedListProvider`):
 //   mesmo endpoint, mesma permissão, mesmas colunas, filtros e ações por linha.
 //   Só o card e o título da lista somem; o título é o desta tela.
 // - Só aparecem as visões que a pessoa pode ver (`purchaseOrderViews.ts`).
-// - A visão aberta fica na URL (`?visao=compra`); os demais parâmetros (ex.:
+// - A visão aberta fica na URL (`?visao=aprovar`); os demais parâmetros (ex.:
 //   `?search=` vindo do sino) seguem para a lista embutida.
 // - As rotas antigas continuam vivas (links do sino, favoritos, app).
 // - 25/11: as visões viraram um SELETOR único (`ViewSelect`: ícone + nome +
@@ -54,8 +56,6 @@ const VIEW_ICONS: Record<PurchaseOrderViewKey, IconName> = {
   responsabilidade: 'user-check',
   aprovar: 'shield-check',
   cotacao: 'currency',
-  compra: 'cart',
-  recebimento: 'package-check',
   rejeitadas: 'error',
   canceladas: 'close',
 };
@@ -64,10 +64,8 @@ const VIEW_COMPONENTS: Record<PurchaseOrderViewKey, LazyExoticComponent<Componen
   todas: lazy(() => import('@/pages/Administrativo/Solicitacao')),
   minhas: lazy(() => import('@/pages/Administrativo/Solicitacao')),
   responsabilidade: lazy(() => import('@/pages/Administrativo/MeusProcessos')),
-  aprovar: lazy(() => import('@/pages/Administrativo/Autorizacao')),
+  aprovar: lazy(() => import('./ParaAprovar/PendingMyApprovalList')),
   cotacao: lazy(() => import('@/pages/Administrativo/Cotacoes')),
-  compra: lazy(() => import('@/pages/Administrativo/Compras')),
-  recebimento: lazy(() => import('@/pages/Administrativo/Recebimentos')),
   rejeitadas: lazy(() => import('@/pages/Administrativo/Rejeitados')),
   canceladas: lazy(() => import('@/pages/Administrativo/Rejeitados')),
 };
@@ -79,9 +77,7 @@ export default function OrdensCompraHub() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  // Onda 4 (01/12/2026): com o protótipo, "Em compra" e "Recebimento" saem (são da Ordem de compra);
-  // os contadores seguem as visões visíveis.
-  const visible = useMemo(() => visiblePurchaseOrderViews(can, PURCHASE_ORDER_PROTOTYPE), [can]);
+  const visible = useMemo(() => visiblePurchaseOrderViews(can), [can]);
   const active = resolvePurchaseOrderView(searchParams.get(VIEW_PARAM), visible);
 
   const counts = usePurchaseOrderViewCounts(visible);
@@ -128,18 +124,13 @@ export default function OrdensCompraHub() {
               ) : undefined
             }
             fixedFilter={activeView?.fixedFilter}
-            // Clique na linha abre a ordem (decisão do dono, 25/11): em "Para eu
-            // aprovar", a tela de autorização; nas demais, a visualização.
-            // PROTÓTIPO (02/12/2026, objeto único): o pedido que já andou ("Criadas por mim" traz
-            // qualquer etapa) abre direto na tela da etapa atual (mesmo uuid).
+            // Clique na linha abre o pedido (decisão do dono, 25/11). 02/12/2026 (objeto único): o pedido
+            // que já andou ("Todas" e "Criadas por mim" trazem qualquer etapa) abre direto na tela da etapa
+            // atual (mesmo uuid). "Para eu aprovar" abre por conta própria (a linha traz a etapa).
             onRowOpen={(row) => {
               if (!row.uuid) return;
               const stage = PURCHASE_ORDER_PROTOTYPE ? (row as { stage?: PurchaseStage }).stage : undefined;
-              navigate(
-                active === 'aprovar'
-                  ? `/administrativo/autorizacao/${row.uuid}`
-                  : stagePath(stage ?? 'solicitacao', row.uuid)
-              );
+              navigate(stagePath(stage ?? 'solicitacao', row.uuid));
             }}
           >
             <Suspense

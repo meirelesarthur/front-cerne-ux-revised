@@ -36,6 +36,7 @@ import api from '@/services/api';
 import type { PaginationQueryParams } from '@/@types/pagination';
 import type { Response, ResponsePagination } from '@/@types/response-api';
 import type {
+  BudgetConvertPayload,
   BudgetData,
   BudgetDefaults,
   BudgetListItem,
@@ -98,8 +99,8 @@ async function getNextBudgetCode(): Promise<Response<{ code: string }>> {
 }
 
 // GET /budgets/defaults — decisão "A" do dono (19/12/2026), como no front oficial: Operação padrão do orçamento
-// (parâmetro da empresa), para pré-preencher o cabeçalho no novo. Permissão `budgets_create`. Desde 21/12/2026 o
-// parâmetro foi adiado: a resposta vem com `operation: null`.
+// (parâmetro da empresa, tela "Parâmetros comerciais"), para pré-preencher o cabeçalho no novo. Permissão
+// `budgets_create`.
 async function getBudgetDefaults(): Promise<Response<BudgetDefaults>> {
   const { data } = await api.V2.get<Response<BudgetDefaults>>('/budgets/defaults');
   return data;
@@ -156,7 +157,23 @@ async function sendBudgetEmail(budgetUuid: string): Promise<Response<null>> {
   return data;
 }
 
+// POST /budgets/{uuid}/convert — UT-001229 (V-5, D15): converte o orçamento em pedido(s) pela forma de pagamento
+// escolhida (permissão `budgets_convert`). Itens de produto e de serviço viram pedidos separados. Devolve o detalhe
+// atualizado, com `orders[]` e `conversion`. 422 "Orçamento já finalizado." quando já passou de Enviado; 404 quando a
+// forma não é do orçamento.
+async function convertBudget(
+  budgetUuid: string,
+  payload: BudgetConvertPayload
+): Promise<Response<BudgetData>> {
+  const { data } = await api.V2.post<Response<BudgetData>>(
+    `/budgets/${budgetUuid}/convert`,
+    payload
+  );
+  return data;
+}
+
 export {
+  convertBudget,
   createBudget,
   deleteBudget,
   getBudget,

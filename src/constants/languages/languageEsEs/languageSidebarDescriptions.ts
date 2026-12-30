@@ -49,7 +49,6 @@ export const navDescriptions: Record<string, string> = {
   'cad-fis-ope': 'La antigua naturaleza de operación: el nombre en la orden de compra y en las facturas; la regla viene del tipo.',
   'cad-fis-tpo': 'Qué hace cada tipo de operación y qué productos acepta.',
   'cad-fis-inf': 'Textos estándar impresos en facturas.',
-  'cad-fis-exc': 'Excepciones de tributación por producto, Operación y estado.',
   'cad-fis-msg': 'Textos de la factura por Operación, estado y producto.',
   'cad-fis-ori': 'Indica si cada origen de la NF-e cuenta como mercadería nacional o importada.',
   'cad-ref':
@@ -259,4 +258,9 @@ export const navDescriptions: Record<string, string> = {
   'cfg-tst': 'Cabeceras mostradas en el sistema.',
   'cfg-hlp': 'Tutoriales de uso del sistema.',
   'cfg-trm': 'Términos y condiciones de uso.',
+  // 29/12/2026: telas novas trazidas do front oficial.
+  'cad-fis-ibscbs': 'Define dónde se calculan el IBS y la CBS y los valores predeterminados de la empresa.',
+  'ope-ven-par': 'Operación predeterminada del presupuesto de venta.',
+  'adm-est-entrada': 'Registra entradas de stock: con factura, sin factura o devolución interna al stock.',
+  'cfg-imp': 'Abre el asistente de implantación fiscal y la lista de lo que falta.',
 };

@@ -13,6 +13,8 @@ import {
   productByDescription,
   suggestItemOperation,
   suggestOrder,
+  withDocumentItems,
+  withManualItems,
   withOrder,
   withProduct,
 } from './entryInvoiceCheck';
@@ -160,7 +162,6 @@ const detailOf = (items: EntryDocItem[], overrides: Partial<EntryDocumentDetail>
   },
   launch: 'toLaunch',
   launch_record: null,
-  band_rejected_at: null,
   memory: [
     { supplier_code: 'ADJ-5', product: { uuid: 'p-adj', name: 'Adjuvante Fixa+ 5 L' }, operation_uuid: 'op-compra' },
   ],
@@ -335,6 +336,123 @@ describe('entryInvoiceCheck — conferência', () => {
     const draft = initialEntryDraft(detail, OPTIONS);
     const result = check(detail, { ...draft, items: draft.items.map((row) => ({ ...row, warehouse_uuid: null })) });
     expect(result.problems).toEqual([{ code: 'warehouse', count: 1, keys: ['i1'] }]);
+  });
+});
+
+// ---- 29/12/2026 (front oficial): bem, IBS/CBS no total e itens da nota digitada ---------------------------------
+
+describe('entryInvoiceCheck — item de patrimônio', () => {
+  const ASSET_OPTIONS: EntryOptions = {
+    ...OPTIONS,
+    operations: OPTIONS.operations.map((operation) => ({ ...operation, accepted_product_types: ['imobilizado'] })),
+    products: [
+      ...OPTIONS.products,
+      { uuid: 'p-pulv', name: 'Pulverizador de barras 2.000 L com controlador', product_type: 'imobilizado', warehouse: false, warehouse_kind: null },
+    ],
+    asset_families: [{ uuid: 'af-1', name: 'Pulverizadores' }],
+  };
+  const detail = detailOf([item({ supplier_code: 'PULV', quantity: 2, unit_price: 100, total: 200 })], {
+    orders: [],
+    suggested_order_uuid: null,
+    memory: [
+      {
+        supplier_code: 'PULV',
+        product: { uuid: 'p-pulv', name: 'Pulverizador de barras 2.000 L com controlador' },
+        operation_uuid: 'op-compra',
+      },
+    ],
+  });
+  const run = (options: EntryOptions, draft = initialEntryDraft(detail, options)) =>
+    entryCheck({ document: detail.document, launched: false, draft, orders: [], options, shares: {} });
+
+  it('pede a família do bem; a descrição vai até 40 caracteres e nasce um bem por unidade', () => {
+    const result = run(ASSET_OPTIONS);
+    expect(result.items[0].destination).toBe('asset');
+    expect(result.items[0].asset).toMatchObject({ family_uuid: null, suggested: false, units: 2 });
+    expect(result.items[0].asset?.description).toHaveLength(40);
+    const problem = result.problems.find((candidate) => candidate.code === 'assetFamily');
+    expect(entryProblemText(problem as NonNullable<typeof problem>, TEXTS).reason).toBe(
+      'Falta a família do bem de 1 item de patrimônio.'
+    );
+  });
+
+  it('a última família usada para o produto vem sugerida e desbloqueia', () => {
+    const known: EntryOptions = {
+      ...ASSET_OPTIONS,
+      products: ASSET_OPTIONS.products.map((product) => ({ ...product, last_asset_family_uuid: 'af-1' })),
+    };
+    const result = run(known);
+    expect(result.items[0].asset).toMatchObject({ family_uuid: 'af-1', suggested: true });
+    expect(result.problems.map((problem) => problem.code)).not.toContain('assetFamily');
+  });
+});
+
+describe('entryInvoiceCheck — IBS e CBS no total do documento', () => {
+  const rtcDetail = () => {
+    const detail = detailOf([item({ extra_taxes: { ibs_uf: 0.8, cbs: 7.2 } })], { orders: [], suggested_order_uuid: null });
+    detail.document.rtc_in_total = true;
+    detail.document.value = 808;
+    detail.document.duplicates = [{ seq: 1, due_date: '2027-01-15', value: 808 }];
+    return detail;
+  };
+
+  it('mostra os dois totais e as parcelas fecham o total com os tributos', () => {
+    const result = check(rtcDetail());
+    expect(result.payable_rtc).toEqual({ with_rtc: 808, without_rtc: 800 });
+    expect(result.value).toBe(808);
+    expect(result.blocked).toBe(false);
+  });
+
+  it('aceita o total sem os tributos; outro valor é recusado com os dois na frase', () => {
+    const detail = rtcDetail();
+    const draft = withWarehouse(initialEntryDraft(detail, OPTIONS));
+    const without = check(detail, { ...draft, installments: [{ seq: 1, due_date: '2027-01-15', value: 800 }] });
+    expect(without).toMatchObject({ blocked: false, value: 800 });
+    const other = check(detail, { ...draft, installments: [{ seq: 1, due_date: '2027-01-15', value: 790 }] });
+    const problem = other.problems.find((candidate) => candidate.code === 'installments');
+    expect(entryProblemText(problem as NonNullable<typeof problem>, TEXTS).reason).toBe(
+      'As parcelas somam R$ 790.00. O total a pagar é R$ 808.00 com IBS/CBS/IS ou R$ 800.00 sem eles.'
+    );
+  });
+});
+
+describe('entryInvoiceCheck — itens da nota digitada', () => {
+  const manualDetail = () => {
+    const detail = detailOf([item({})], { orders: [], suggested_order_uuid: null });
+    detail.document.source = 'manual';
+    return detail;
+  };
+  const edit = { description: 'Adjuvante corrigido', unit: 'L', quantity: 5, unit_price: 90, discount: 50 };
+
+  it('a correção muda o documento digitado (com o desconto) e nunca o do XML', () => {
+    const detail = manualDetail();
+    const changed = withManualItems(detail.document, { i1: edit });
+    expect(changed.items[0]).toMatchObject({ description: 'Adjuvante corrigido', unit: 'L', quantity: 5, total: 400 });
+    expect(changed.value).toBe(400);
+    const xml = detailOf([item({})]).document;
+    expect(withManualItems(xml, { i1: edit })).toBe(xml);
+    const draft = { ...withWarehouse(initialEntryDraft(detail, OPTIONS)), manual_items: { i1: edit } };
+    expect(check(detail, draft).value).toBe(400);
+  });
+
+  it('incluir e remover item mantém o que já foi escolhido e refaz as parcelas', () => {
+    const detail = manualDetail();
+    const draft = {
+      ...withWarehouse(initialEntryDraft(detail, OPTIONS)),
+      installments: [{ seq: 1, due_date: '2027-01-15', value: 800 }],
+      manual_items: { i1: edit },
+    };
+    const added = { ...detail, document: { ...detail.document, items: [...detail.document.items, item({ key: 'i2', supplier_code: 'ITEM2' })] } };
+    const next = withDocumentItems(draft, added, OPTIONS);
+    expect(next.items.map((row) => [row.key, row.warehouse_uuid])).toEqual([
+      ['i1', 'wh-1'],
+      ['i2', null],
+    ]);
+    expect(next.installments).toBeNull();
+    const removed = { ...added, document: { ...added.document, items: added.document.items.slice(1) } };
+    const after = withDocumentItems(next, removed, OPTIONS);
+    expect(after.items.map((row) => row.key)).toEqual(['i2']);
+    expect(after.manual_items).toEqual({});
   });
 });
 

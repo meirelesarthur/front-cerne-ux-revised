@@ -145,6 +145,23 @@ describe('o que a ordem já sabe ("Gerar financeiro", ESP-25 regra 5)', () => {
     expect(base).toEqual({ value: 500, stock: 500, installments: [{ seq: 1, due_date: '2027-01-02', value: 500 }], apportionment: [] });
   });
 
+  it('frete, seguro, outras despesas e IBS/CBS do recebido entram no valor, na parte de estoque e no rateio', () => {
+    const base = orderPayableBase(
+      {
+        items: [
+          { received_quantity: 10, unit_price: 50, cost_mode: 'warehouse' },
+          { received_quantity: 1, unit_price: 500, cost_mode: 'service', apportionment: [{ category: MAO, cost_center: CAFE, percent: 100 }] },
+        ],
+        installments: [],
+        extras: 100.01,
+      },
+      '2027-01-02'
+    );
+    expect(base.value).toBe(1100.01);
+    expect(base.installments).toEqual([{ seq: 1, due_date: '2027-01-02', value: 1100.01 }]);
+    expect(base.stock + base.apportionment.reduce((sum, line) => sum + line.value, 0)).toBeCloseTo(1100.01, 2);
+  });
+
   it('a ação da ordem: gerar, ver o título ou nada', () => {
     expect(orderFinancialAction({ status: 8, invoices: 0, value: 9600, payable: null })).toBe('generate');
     expect(orderFinancialAction({ status: 9, invoices: 0, value: 9600, payable: null })).toBe('generate');

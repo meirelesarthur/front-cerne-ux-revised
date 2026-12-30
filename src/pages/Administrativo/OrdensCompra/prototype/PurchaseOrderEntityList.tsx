@@ -10,13 +10,16 @@
 // filho por fornecedor é "0022-2"). A coluna "Origem" diz de onde veio: "Da
 // cotação", "Divisão de 0022" (link para o pai) ou "Avulsa". ~~Coluna "Cotação"
 // com o código COT-xxxx~~.
+// 29/12/2026 (front oficial): filtro lateral (`FilterSidePurchaseOrders`), dez
+// ordens por página e "Total" = o total a pagar (~~só os itens~~: com frete,
+// despesas e IBS/CBS, sem o saldo cancelado).
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
 
 import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { ContainerGrid } from '@/components/ContainerGrid';
@@ -31,16 +34,22 @@ import { useLanguage } from '@/hooks/useLanguage';
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import formatDate from '@/utils/formatDate';
 
+import { fillTemplate } from '@/pages/CadastrosBase/OperacoesFiscais/productFilterText';
+
 import { CodeLink } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
 
+import { FilterSidePurchaseOrders } from './FilterSidePurchaseOrders';
 import {
+  countPurchaseOrderFilters,
   countPurchaseOrderViews,
   fetchPurchaseOrders,
   filterPurchaseOrders,
+  paginateOrders,
   PURCHASE_ORDER_NEW_PATH,
   purchaseOrderEntityPath,
   purchaseOrderEntityQueryKey,
   type PurchaseOrderEntityView,
+  type PurchaseOrderListFilter,
   type PurchaseOrderOrigin,
   purchaseOrderOriginOf,
   purchaseOrderStatusColor,
@@ -52,10 +61,20 @@ const AWAITING_OR_REJECTED: number[] = [STANDALONE_ORDER_STATUS.awaitingApproval
 
 export default function PurchaseOrderEntityList() {
   const { languageGB } = useLanguage();
-  const text = languageGB.requestPurchases.requestPurchase.form.prototype.purchaseOrder;
-  const [view, setView] = useState<PurchaseOrderEntityView>('abertas');
+  const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
+  const text = proto.purchaseOrder;
+  const flow = proto.orderFlow;
+  const list = flow.orderList;
+  // 29/12/2026: os links antigos chegam com `?visao=` e `?search=` (`LegacyRedirects`).
+  const [searchParams] = useSearchParams();
+  const [view, setView] = useState<PurchaseOrderEntityView>(
+    () => (['abertas', 'aprovacao', 'recebidas', 'todas'] as const).find((key) => key === searchParams.get('visao')) ?? 'abertas'
+  );
   const [origin, setOrigin] = useState<PurchaseOrderOrigin>('todas');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
+  const [filter, setFilter] = useState<PurchaseOrderListFilter>({});
+  const [isFilterOpen, setFilterOpen] = useState(false);
+  const [page, setPage] = useState(1);
   const navigate = useNavigate();
 
   const { data = [], isLoading } = useQuery({
@@ -63,23 +82,44 @@ export default function PurchaseOrderEntityList() {
     queryFn: fetchPurchaseOrders,
   });
 
-  const counts = countPurchaseOrderViews(data);
-  const visible = useMemo(() => filterPurchaseOrders(data, { view, origin, search }), [data, view, origin, search]);
+  // A contagem de cada visão já considera a origem, a busca e o filtro.
+  const matching = useMemo(
+    () => filterPurchaseOrders(data, { view: 'todas', origin, search, filter }),
+    [data, origin, search, filter]
+  );
+  const counts = countPurchaseOrderViews(matching);
+  const visible = useMemo(() => filterPurchaseOrders(matching, { view, origin: 'todas', search: '' }), [matching, view]);
+  const current = paginateOrders(visible, page);
+  const filtersApplied = countPurchaseOrderFilters(filter);
+  const viewLabels: Record<PurchaseOrderEntityView, string> = {
+    abertas: list.views.abertas,
+    aprovacao: list.views.em_aprovacao,
+    recebidas: list.views.recebidas,
+    todas: list.views.todas,
+  };
+
+  /** Mudou o recorte: volta à primeira página. */
+  const fromFirstPage =
+    <T,>(change: (value: T) => void) =>
+    (value: T) => {
+      change(value);
+      setPage(1);
+    };
 
   const columns: SimpleTableColumn[] = [
-    { key: 'status', header: text.status },
-    { key: 'code', header: text.code },
-    { key: 'provider', header: text.provider },
+    { key: 'status', header: list.columns.situation },
+    { key: 'code', header: list.columns.code },
+    { key: 'provider', header: list.columns.supplier },
     // 01/12/2026 (Onda 2): a Operação no lugar da categoria.
-    { key: 'operation', header: text.operation },
+    { key: 'operation', header: list.columns.operation },
     // Onda 4 (01/12/2026): a origem é a Cotação (ou "Avulsa"), não mais a Solicitação. 02/12/2026: "Origem"
     // (o código da Cotação é o mesmo da Ordem); o filho por fornecedor mostra o pai.
-    { key: 'origin', header: text.originTab },
-    { key: 'farm', header: text.farm },
-    { key: 'forecast', header: text.forecast },
+    { key: 'origin', header: list.columns.origin },
+    { key: 'farm', header: list.columns.farm },
+    { key: 'forecast', header: list.columns.forecast },
     // Onda 5 (02/12/2026): quantas linhas ainda têm saldo (o relatório de Ordens com saldo é backend).
-    { key: 'balance', header: text.balanceColumn },
-    { key: 'total', header: text.total, align: 'right' },
+    { key: 'balance', header: list.columns.balance },
+    { key: 'total', header: list.columns.total, align: 'right' },
   ];
 
   const originCell = (order: (typeof visible)[number]) => {
@@ -96,12 +136,12 @@ export default function PurchaseOrderEntityList() {
     }
     return (
       <Text as="span" color={kind === 'avulsa' ? 'fg.muted' : undefined} whiteSpace="nowrap">
-        {kind === 'avulsa' ? text.standalone : text.origins.cotacao}
+        {kind === 'avulsa' ? text.standalone : list.origins.cotacao}
       </Text>
     );
   };
 
-  const rows: SimpleTableRow[] = visible.map((order) => ({
+  const rows: SimpleTableRow[] = current.rows.map((order) => ({
     key: order.uuid,
     cells: {
       status: <StatusTag size="sm" label={order.status_label} color={purchaseOrderStatusColor(order.status)} />,
@@ -123,48 +163,50 @@ export default function PurchaseOrderEntityList() {
         </Text>
       ) : order.pending_lines ? (
         <Text as="span" fontWeight="medium" color="orange.600">
-          {text.withBalance.replace('{count}', String(order.pending_lines))}
+          {fillTemplate(list.withBalance, { n: String(order.pending_lines) })}
         </Text>
       ) : (
         <Text as="span" color="fg.muted">
-          {text.noBalance}
+          {list.noBalance}
         </Text>
       ),
-      total: <Text fontWeight="semibold">{formatCurrencyBRL(order.total)}</Text>,
+      total: <Text fontWeight="semibold">{formatCurrencyBRL(order.order_total ?? order.total)}</Text>,
     },
   }));
 
   return (
     <ContainerGrid>
       <Flex mb={2} justify="space-between" align="flex-start" gap={4} wrap="wrap">
-        <PageHeader title={text.listTitle} description={text.listSubtitle} count={visible.length} />
+        <PageHeader title={list.title} description={list.subtitle} count={visible.length} />
         {/* 26/11: Ordem avulsa, que começa sozinha (sem Solicitação). */}
-        <Button title={text.newButton} type="button" onClick={() => navigate(PURCHASE_ORDER_NEW_PATH)} />
+        <Button title={list.newOrder} type="button" onClick={() => navigate(PURCHASE_ORDER_NEW_PATH)} />
       </Flex>
       <ListToolbar
         search={search}
-        onSearch={setSearch}
+        onSearch={fromFirstPage(setSearch)}
         searchPlaceholder={text.searchPlaceholder}
+        onOpenFilter={() => setFilterOpen(true)}
+        filtersApplied={filtersApplied}
         quickFilters={
           <>
             <ViewSelect
               options={(['abertas', 'aprovacao', 'recebidas', 'todas'] as PurchaseOrderEntityView[]).map((key) => ({
                 key,
-                label: text.views[key],
+                label: viewLabels[key],
                 count: counts[key],
               }))}
               value={view}
-              onChange={setView}
-              ariaLabel={text.viewsAriaLabel}
+              onChange={fromFirstPage(setView)}
+              ariaLabel={list.viewsAriaLabel}
             />
             <ViewSelect
               options={(['todas', 'cotacao', 'avulsa'] as PurchaseOrderOrigin[]).map((key) => ({
                 key,
-                label: text.origins[key],
+                label: list.origins[key],
               }))}
               value={origin}
-              onChange={setOrigin}
-              ariaLabel={text.originAriaLabel}
+              onChange={fromFirstPage(setOrigin)}
+              ariaLabel={list.originAriaLabel}
             />
           </>
         }
@@ -175,18 +217,52 @@ export default function PurchaseOrderEntityList() {
             <Spinner />
           </Flex>
         ) : rows.length ? (
-          <SimpleTable
-            columns={columns}
-            rows={rows}
-            ariaLabel={text.listTitle}
-            onRowClick={(uuid) => navigate(purchaseOrderEntityPath(uuid))}
-          />
+          <>
+            <SimpleTable
+              columns={columns}
+              rows={rows}
+              ariaLabel={list.title}
+              onRowClick={(uuid) => navigate(purchaseOrderEntityPath(uuid))}
+            />
+            {current.pages > 1 && (
+              <Flex mt={4} gap={3} justify="flex-end" align="center">
+                <Text fontSize="sm" color="fg.muted" aria-live="polite">
+                  {fillTemplate(flow.common.pageOf, { page: String(current.page), total: String(current.pages) })}
+                </Text>
+                <Button
+                  title={flow.common.previousPage}
+                  action="previous"
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  disabled={current.page === 1}
+                  onClick={() => setPage(current.page - 1)}
+                />
+                <Button
+                  title={flow.common.nextPage}
+                  action="next"
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  disabled={current.page === current.pages}
+                  onClick={() => setPage(current.page + 1)}
+                />
+              </Flex>
+            )}
+          </>
         ) : (
           <Text color="fg.muted" py={6} textAlign="center">
-            {text.empty}
+            {filtersApplied || search.trim() || origin !== 'todas' ? list.emptyFiltered : list.empty}
           </Text>
         )}
       </Box>
+      <FilterSidePurchaseOrders
+        isOpen={isFilterOpen}
+        onClose={() => setFilterOpen(false)}
+        orders={data}
+        filter={filter}
+        onApply={fromFirstPage(setFilter)}
+      />
     </ContainerGrid>
   );
 }

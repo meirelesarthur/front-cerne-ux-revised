@@ -14,7 +14,7 @@
 // ficaram, a fonte é uma só):
 //   - Solicitação: `/request-purchases*` (listas da tela única, detalhe, aba de
 //     cotações, mapa, envio, "Aceitar e cotar"); as listas trazem só a etapa
-//     Solicitação, menos "Criadas por mim", que traz o solicitante em qualquer etapa;
+//     Solicitação, menos "Todas" e "Criadas por mim", que trazem qualquer etapa;
 //   - Cotação: `/prototype/quotations*` (só a etapa Cotação na lista);
 //   - Ordem: `/prototype/purchase-orders*` (só a etapa Ordem na lista).
 // Regras puras das etapas em `OrdensCompra/prototype/purchaseStage.ts` (com teste).
@@ -50,8 +50,27 @@ import {
   sameApportionment,
 } from '@/pages/Administrativo/OrdensCompra/prototype/costApportionment';
 import {
+  allocateCte,
+  cteAboveBalance,
+  freightBalanceOf,
+  splitInstallments,
+  splitStandaloneLines,
+} from '@/pages/Administrativo/OrdensCompra/prototype/orderGroups';
+import {
+  type InstallmentRow,
+  installmentsProblem,
+  installmentsProblemText,
+  scaleInstallments,
+} from '@/pages/Administrativo/OrdensCompra/prototype/orderInstallments';
+import { harvestsForDate } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseHarvest';
+import type { OrderTaxLine, PurchaseOrderCte } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderEntity';
+import {
+  cancelBalanceProblem,
   financialTotal,
+  lineBalance,
   lineIsFinancial,
+  orderReceivedExtras,
+  orderTotals,
   pendingLines,
   receiptState,
 } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderLines';
@@ -64,16 +83,18 @@ import {
 } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseOrderReceiving';
 import {
   childCode,
+  nextChildSeq,
   nextStage,
   type PurchaseStage,
   splitOrdersBySupplier,
 } from '@/pages/Administrativo/OrdensCompra/prototype/purchaseStage';
 import {
   nextStandaloneOrderStatus,
+  repeatedItemPosition,
   STANDALONE_ORDER_STATUS,
 } from '@/pages/Administrativo/OrdensCompra/prototype/standaloneOrder';
 
-import { supervisorsOf } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/approvers';
+import { hasSupervisorChain, supervisorsOf } from '@/pages/Administrativo/OrdensCompra/parametrizacoes/approvers';
 import {
   acknowledgeRound,
   approvalProgress,
@@ -81,6 +102,7 @@ import {
   bandRange,
   canAcknowledge,
   canDecideApprovalNow,
+  type FinishDecision,
   type FinishDecisionInput,
   finishDecision,
   finishPlan,
@@ -91,26 +113,43 @@ import {
 
 import type { PurchaseOrderFlowProfile } from '@/pages/Administrativo/Solicitacao/prototype/purchaseOrderSteps';
 import { legacyTypeOfOperationKind } from '@/pages/Administrativo/Solicitacao/prototype/requestItemKind';
+import { canFinishRequest } from '@/pages/Administrativo/Solicitacao/requestPurchaseViewRules';
 
+import { proposalBrief } from '@/utils/quotationBrief';
+import { itemOperationLock, topOperationAfter } from '@/utils/quotationItemOperation';
 import {
-  nextRoundSeq,
+  pendingProposals,
+  pendingReason,
+  validateClosePending,
+  validateRequote,
+} from '@/utils/quotationPending';
+import {
   type Proposal,
   suggestLowestCost,
   validateProposalOrders,
 } from '@/utils/quotationProposals';
+import {
+  MANUAL_DELIVERY_DAYS_MAX,
+  paymentConditionText,
+  quotationResponseProblem,
+} from '@/utils/quotationResponse';
 
+import type { PendingMyApprovalRow } from '@/@types/v2/RequestPurchases';
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { languageFiscalOperations } from '@/constants/languages/languagePtBr/languageFiscalOperations';
 import { acceptsProductType, type FiscalProductType } from '@/pages/CadastrosBase/OperacoesFiscais/operationRules';
 import { productNotAcceptedText } from '@/pages/CadastrosBase/OperacoesFiscais/productFilterText';
 import { languageRequestPurchases } from '@/constants/languages/languagePtBr/languageRequestPurchases';
-import {
-  lineOperationProblem,
-  lineOperationProblemText,
-} from '@/pages/Administrativo/OrdensCompra/prototype/lineOperation';
+import { languageRequestQuotations } from '@/constants/languages/languagePtBr/languageRequestQuotations';
 import type { ApportionmentOrigin as CommonApportionmentOrigin } from '@/utils/apportionmentRules';
-import { approvedInWindowOn, type AutoApprovedRow, simulateApproval } from '@/utils/approvalSimulator';
+import {
+  type ApprovalSimulationKind,
+  approvedInWindowOn,
+  type AutoApprovedRow,
+  simulateApproval,
+} from '@/utils/approvalSimulator';
 import { todayYmd } from '@/utils/fiscalCodeRules';
+import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import { defaultPayableDue, orderPayableBase } from '@/utils/payableFromPurchase';
 
 import {
@@ -135,6 +174,15 @@ import {
 } from './managementStructureDemo';
 // Onda F7b da fila fiscal (03/12/2026): o título a pagar do "Gerar financeiro" e os títulos da Ordem.
 import { demoCreatePayable, demoPayablesOfOrder } from './payablesDemo';
+// 29/12/2026 (front oficial): safras, CT-e, impostos estimados e forma de pagamento da Ordem.
+import {
+  DEMO_PURCHASE_HARVESTS,
+  demoHarvestRef,
+  demoLineGroup,
+  demoOrderTaxLines,
+  paymentMethodOfText,
+  searchDemoCtes,
+} from './purchaseOrderFlowDemo';
 import {
   DEMO_FARMS,
   DEMO_PEOPLE,
@@ -256,12 +304,12 @@ const STATUS_LABEL: Record<number, string> = {
   2: 'Cotação em Andamento',
   3: 'Aguardando Aprovação',
   4: 'Aguardando Ciência',
-  5: 'Pedido Não Aprovado',
+  5: 'Não aprovado',
   6: 'Aguardando a Compra',
   7: 'Compra Efetuada',
   8: 'Compra Recebida',
-  9: 'Pedido Finalizado',
-  10: 'Pedido Cancelado',
+  9: 'Finalizado',
+  10: 'Cancelado',
   11: 'Analisar Processo',
 };
 
@@ -316,11 +364,19 @@ interface DemoItem {
   cancelled?: boolean;
   /** 02/12/2026: rateio ajustado na aprovação da Cotação (segue para a linha da Ordem). */
   apportionment?: DemoApportionment;
+  /** 29/12/2026 (front oficial): Operação só deste item; sem ela, a do pedido ("Mesma da solicitação"). */
+  operation_uuid?: string | null;
+  /** 29/12/2026 (front oficial): observação do item da Solicitação. */
+  observation?: string;
+  /** 29/12/2026 (front oficial): item pendente encerrado sem compra, com a justificativa. */
+  closed?: { justification: string; by: Person; at: string };
 }
 
 interface DemoPayment {
   condition: string;
-  installments: { seq: number; due_date: string; value: number; status: 'open' | 'paid' }[];
+  /** 29/12/2026 (front oficial): forma do cadastro; sem ela, sai do texto da condição (`paymentMethodOfText`). */
+  payment_method?: number | null;
+  installments: { seq: number; due_date: string; value: number; status: 'open' | 'paid'; payment_method?: number | null }[];
   expenses: { freight: number; insurance: number; other: number };
 }
 
@@ -353,11 +409,12 @@ interface DemoConference {
   at: string;
   by: Person;
   note?: string;
-  items: { index: number; quantity: number; concluded: boolean }[];
+  items: { index: number; quantity: number; concluded: boolean; balanceBefore?: number }[];
 }
 
 interface DemoDelivery {
-  freight_type: 'CIF' | 'FOB';
+  /** 29/12/2026: `null` = tipo de frete não combinado ("Editar entrega" não o altera). */
+  freight_type: 'CIF' | 'FOB' | null;
   place: string;
   carrier?: string;
   needs_unloading: boolean;
@@ -381,11 +438,11 @@ interface DemoQuotation {
   date?: string;
   /** Mapa de cotações (27/11): preço unitário por item, na ordem dos itens; null = não cotou. */
   prices?: (number | null)[];
-  /** Itens que o fornecedor marcou "sem estoque" ao responder (27/11); não é o mesmo que "não cotou". */
-  unavailable?: boolean[];
   freight?: number;
   deliveryDays?: number;
   payment?: string;
+  /** 29/12/2026 (front oficial): todas as condições oferecidas, quando há mais de uma (escolhida ao finalizar). */
+  payments?: string[];
   /**
    * Decisão do dono (08/12/2026): "Aceita fornecimento parcial" é campo da PROPOSTA — o fornecedor responde no
    * link público ou o comprador marca. Padrão: não. Só de proposta que aceita um item em conflito pode sair.
@@ -393,6 +450,9 @@ interface DemoQuotation {
   acceptsPartial?: boolean;
   /** 08/12/2026: validade da proposta (até quando o fornecedor segura o preço). */
   validUntil?: string;
+  /** 29/12/2026: observação e "Exigir informações técnicas" gravadas na resposta manual. */
+  note?: string | null;
+  requiresFile?: boolean;
 }
 
 interface DemoApproval {
@@ -425,9 +485,9 @@ interface DemoAward {
   freight?: number;
   discount?: number;
   payment?: string;
+  /** 29/12/2026 (perfil Simples): a forma de pagamento escolhida; nas demais, sai do texto da condição. */
+  paymentMethod?: number | null;
   deliveryDays?: number;
-  /** 08/12/2026 (perfil Simples): Operação da Ordem, quando a da Solicitação não aceita algum item dela. */
-  operation_uuid?: string | null;
 }
 
 /** Onda 6: rodada de aprovação — a alçada (tipo + faixa), quem pode aprovar, quantos e as Ordens que esperam. */
@@ -487,6 +547,12 @@ interface DemoQuoteStage {
    * proposta aprovada do pai cobriu (`parent` aponta o pai).
    */
   roundOf?: number;
+  /** 29/12/2026 (front oficial): os itens do pai (índices) que vieram para esta rodada. */
+  roundItems?: number[];
+  /** 29/12/2026: a rodada de aprovação é de "Seguir com fornecedor" (o pedido já é Ordem e não muda). */
+  follow?: boolean;
+  /** 29/12/2026: propostas recusadas pela alçada (motivo do item pendente). */
+  refusals?: { provider: ProviderKey; by: string; at: string; note?: string | null }[];
 }
 
 interface DemoPurchaseOrderItem {
@@ -517,6 +583,17 @@ interface DemoOrderStage {
   received?: Record<number, number>;
   /** Índices dos itens cancelados. */
   cancelled?: number[];
+  /** 29/12/2026 (front oficial): quantidade cancelada do saldo, por índice do item. */
+  cancelledQty?: Record<number, number>;
+  /** 29/12/2026: a primeira previsão, guardada quando a atual muda. */
+  originalForecast?: string;
+  harvest_uuid?: string | null;
+  /** 29/12/2026: impostos estimados por índice do item; ausente = ainda não calculados. */
+  taxes?: { at: string; lines: OrderTaxLine[] };
+  /** 29/12/2026: CT-e que baixaram as linhas de frete. */
+  ctes?: PurchaseOrderCte[];
+  /** 29/12/2026: `null` = ninguém assumiu a compra; ausente = o responsável do objeto. */
+  responsible?: Person | null;
   invoices?: DemoInvoice[];
   delivery?: DemoDelivery;
   payment?: DemoPayment;
@@ -587,8 +664,8 @@ interface DemoPurchase {
   delivery?: DemoDelivery;
   /** Aprovações do fluxo antigo (aprovação antes da cotação), só nos dados antigos da etapa Solicitação. */
   approvals?: DemoApproval[];
-  /** Situação antes de cancelar/encerrar (para "Reabrir"). */
-  previousStatus?: number;
+  /** 29/12/2026 (front oficial): safra da Solicitação; ausente = a de demonstração, `null` = sem safra. */
+  harvest_uuid?: string | null;
   quote?: DemoQuoteStage;
   order?: DemoOrderStage;
 }
@@ -740,14 +817,24 @@ registerDemoProductDefaults(
 const centerOfFarm = (uuid: string | null | undefined, farmUuid: string) =>
   FISCAL_PROTOTYPE ? demoManagementCenterOfFarm(uuid, farmUuid) : demoCostCenterOfFarm(uuid, farmUuid);
 
-export function demoPurchaseProducts(): { uuid: string; name: string; product_type: FiscalProductType }[] {
+export function demoPurchaseProducts(): {
+  uuid: string;
+  name: string;
+  product_type: FiscalProductType;
+  default_provider?: { uuid: string; name: string } | null;
+}[] {
   return demoCatalogProducts()
     .filter((p) => p.is_enabled && !!p.product_type)
-    .map((p) => ({
-      uuid: p.uuid,
-      name: ALIAS_BY_UUID.get(p.uuid) ?? p.description,
-      product_type: p.product_type as FiscalProductType,
-    }))
+    .map((p) => {
+      // 29/12/2026 (front oficial): o fornecedor padrão, para a Cotação direta do perfil Simples.
+      const supplier = p.default_supplier ? demoSupplier(p.default_supplier.supplier_uuid) : null;
+      return {
+        uuid: p.uuid,
+        name: ALIAS_BY_UUID.get(p.uuid) ?? p.description,
+        product_type: p.product_type as FiscalProductType,
+        default_provider: supplier?.data.is_enabled ? { uuid: supplier.uuid, name: supplier.data.name } : null,
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
@@ -1568,7 +1655,7 @@ const PURCHASES: DemoPurchase[] = [
     quotations: [
       {
         provider: 'sementesbrasil', status: 3, total: 43387.5, discount: 300, date: '2026-11-24T09:30:00',
-        prices: [880, 17.5, 150, null, null], unavailable: [false, false, false, true, true],
+        prices: [880, 17.5, 150, null, null],
         freight: 0, deliveryDays: 5, payment: '30 dias',
       },
       {
@@ -1584,7 +1671,7 @@ const PURCHASES: DemoPurchase[] = [
       },
       {
         provider: 'campoforte', status: 3, total: 39300, discount: 0, date: '2026-11-25T08:40:00',
-        prices: [null, null, null, 3020, 51], unavailable: [true, true, true, false, false],
+        prices: [null, null, null, 3020, 51],
         freight: 380, deliveryDays: 6, payment: '45 dias',
       },
       // 27/11: cotação ainda pendente — o link público de exemplo é /orcamento/demo-22-4.
@@ -1622,11 +1709,13 @@ const PURCHASES: DemoPurchase[] = [
     quotations: [
       {
         provider: 'postoestrada', status: 3, total: 9108, discount: 0, date: '2026-11-27T10:15:00',
-        prices: [489, 405, null], unavailable: [false, false, true], freight: 0, deliveryDays: 3, payment: '28 dias',
+        prices: [489, 405, null], freight: 0, deliveryDays: 3, payment: '28 dias',
       },
       {
         provider: 'tratormaq', status: 3, total: 11304, discount: 150, date: '2026-11-27T15:40:00',
-        prices: [505, 398, 515], freight: 120, deliveryDays: 5, payment: '30 dias',
+        prices: [505, 398, 515], freight: 120, deliveryDays: 5, payment: '30 dias (Boleto)',
+        // 29/12/2026 (front oficial): duas condições — o comprador escolhe uma ao finalizar.
+        payments: ['30 dias (Boleto)', 'À vista (Pix)'],
         // 08/12/2026: a TratorMaq aceita fornecimento parcial (os óleos podem ficar com o Posto).
         acceptsPartial: true, validUntil: '2026-12-11',
       },
@@ -1818,6 +1907,52 @@ const PURCHASES: DemoPurchase[] = [
       ],
     },
   },
+  // 29/12/2026 (front oficial): adubo (NF-e) com LINHA DE FRETE (CT-e) na mesma Ordem, já com IBS e CBS estimados e
+  // sem responsável: roteiro do saldo por tipo de documento, do "Vincular CT-e" e do "Assumir compra".
+  {
+    n: 28,
+    code: '0028',
+    stage: 'ordem',
+    born: 'ordem',
+    stages: [{ stage: 'ordem', at: '2026-12-02T08:00:00', user: CARLOS }],
+    operation_uuid: DEMO_OPERATION.fertilizantes,
+    type: 'P',
+    priority: 1,
+    date: '2026-12-02',
+    description: 'NPK 20-05-20 com frete até a fazenda',
+    justification: 'Ordem avulsa: adubação da segunda safra.',
+    user: CARLOS,
+    responsible: CARLOS,
+    farm: SANTA_RITA,
+    duration: '',
+    items: [
+      { description: 'NPK 20-05-20', quantity: 12, amount: 33600, product: 'NPK 20-05-20' },
+      { description: 'Frete de insumos (por tonelada)', quantity: 12, amount: 1500, product: 'Frete de insumos (por tonelada)' },
+    ],
+    movements: [{ status: 6, user: CARLOS, at: '2026-12-02T08:00:00', elapsed: '', justify: 'Ordem avulsa, sem solicitação nem cotação.' }],
+    profile: 'padrao',
+    buyer: CARLOS,
+    order: {
+      provider: 'campoforte',
+      date: '2026-12-02',
+      status: 6,
+      forecast: '2027-01-15',
+      harvest_uuid: 'demo-harvest-2627',
+      responsible: null,
+      delivery: { freight_type: 'FOB', place: 'Fazenda Santa Rita — barracão de adubo', carrier: 'Transportes Rio Grande', needs_unloading: true },
+      payment: { condition: '30/60 dias', payment_method: 1, installments: installments([17550, 17550], '2027-01-04', 30), expenses: NO_EXPENSES },
+      items: [
+        { description: 'NPK 20-05-20', product: 'NPK 20-05-20', quantity: 12, unitPrice: 2800 },
+        {
+          description: 'Frete de insumos (por tonelada)',
+          product: 'Frete de insumos (por tonelada)',
+          quantity: 12,
+          unitPrice: 125,
+          operation_uuid: DEMO_OPERATION.freteInsumos,
+        },
+      ],
+    },
+  },
   // Leva 2 (02/12/2026): linha SEM armazém (diesel consumido direto: custo na compra, com rateio) e linha
   // de ARMAZÉM (óleo do estoque da oficina: custo na saída do estoque) na mesma Ordem.
   {
@@ -1909,7 +2044,8 @@ const PURCHASES: DemoPurchase[] = [
         operation_type: demoOperationTypeOf(DEMO_OPERATION.manutencaoTerceiros),
         band: { from: null, to: null },
         required: 1,
-        approver_uuids: [ANA.uuid],
+        // 29/12/2026: o usuário da demonstração também aprova, para "Para eu aprovar" abrir com um pedido.
+        approver_uuids: [ANA.uuid, ME.uuid],
         excluded_uuids: [],
         decisions: [],
         orders: [
@@ -1941,7 +2077,8 @@ function nextNumber() {
 
 /** Situação do objeto na etapa Cotação (Em análise sai das respostas). */
 const quotationStatus = (o: DemoPurchase): QuotationEntityStatus =>
-  quotationStatusOf(o.quote?.stored ?? 'aberta', answeredOf(o));
+  // 29/12/2026: com proposta de itens pendentes em decisão, o pedido já é Ordem: a Cotação segue "Finalizada".
+  quotationStatusOf(o.quote?.follow ? 'finalizada' : (o.quote?.stored ?? 'aberta'), answeredOf(o));
 
 /** Ordem do objeto (etapa Ordem) — pai e filhos usam as mesmas regras. */
 type OrderedPurchase = DemoPurchase & { order: DemoOrderStage };
@@ -1949,7 +2086,14 @@ const hasOrder = (o: DemoPurchase): o is OrderedPurchase => o.stage === 'ordem' 
 
 const poStatus = (o: OrderedPurchase) => o.order.status;
 const poReceived = (o: OrderedPurchase, index: number) => o.order.received?.[index] ?? 0;
-const poCancelled = (o: OrderedPurchase, index: number) => (o.order.cancelled ?? []).includes(index);
+/** 29/12/2026: quanto do saldo da linha foi cancelado (a linha cancelada inteira cancela tudo o que faltava). */
+const poCancelledQuantity = (o: OrderedPurchase, index: number) =>
+  (o.order.cancelled ?? []).includes(index)
+    ? Math.max(0, o.order.items[index].quantity - poReceived(o, index))
+    : (o.order.cancelledQty?.[index] ?? 0);
+const poCancelled = (o: OrderedPurchase, index: number) =>
+  (o.order.cancelled ?? []).includes(index) ||
+  (poCancelledQuantity(o, index) > 0 && poReceived(o, index) + poCancelledQuantity(o, index) >= o.order.items[index].quantity - 0.00005);
 
 /** Onda 5 (02/12): Operação da linha (a dela ou a do objeto). */
 const poItemOperation = (o: OrderedPurchase, item: DemoPurchaseOrderItem) => item.operation_uuid ?? o.operation_uuid ?? null;
@@ -1961,7 +2105,9 @@ const poLines = (o: OrderedPurchase) =>
     unit_price: item.unitPrice,
     received_quantity: poReceived(o, index),
     cancelled: poCancelled(o, index),
+    cancelled_quantity: poCancelledQuantity(o, index),
     generates_financial: demoOperationGeneratesFinancial(poItemOperation(o, item)),
+    tax_value: o.order.taxes?.lines[index]?.total ?? null,
   }));
 
 /** Onda 5: aberta com algo recebido e saldo em alguma linha ⇒ "Parcialmente recebida". */
@@ -2006,6 +2152,12 @@ function setOperation(o: DemoPurchase, operationUuid: string | null | undefined)
 
 // ---- Etapa Solicitação: lista e detalhe no formato de `/request-purchases` ------------------------
 
+/** Operação com o "Produto ou serviço" do Tipo dela (29/12/2026): decide o formato do item na tela. */
+const operationWithKind = (uuid: string | null | undefined) => {
+  const ref = demoOperationRef(uuid);
+  return ref ? { ...ref, item_kind: demoOperationItemKind(uuid) } : null;
+};
+
 function listItem(o: DemoPurchase) {
   const winner = o.order?.provider;
   return {
@@ -2042,7 +2194,9 @@ function listItem(o: DemoPurchase) {
     // 02/12/2026 (objeto único): a etapa, a etapa em que nasceu e a Operação (o "tipo" da Solicitação).
     stage: o.stage,
     born: o.born,
-    operation: demoOperationRef(o.operation_uuid),
+    operation: operationWithKind(o.operation_uuid),
+    // 29/12/2026 (front oficial): "Aceitar e cotar" direto na linha da lista.
+    can_accept_and_quote: o.stage === 'solicitacao' && !!o.operation_uuid && [1, 2, 11].includes(apiStatusOf(o)),
   };
 }
 
@@ -2069,7 +2223,7 @@ function detail(o: DemoPurchase) {
     authorization_date: o.authorizationDate ?? null,
     authorizer: o.authorizer ?? null,
     second_request_authorizer: o.authorizer ?? null,
-    harvest: { uuid: 'demo-harvest-2627', description: 'Safra 26/27' },
+    harvest: demoHarvestRef(o.harvest_uuid === undefined ? 'demo-harvest-2627' : o.harvest_uuid),
     items: o.items.map((item, index) => ({
       uuid: itemUuidOf(o.n, index),
       // 08/12/2026 (catálogo único): o produto do item é o do CADASTRO (uuid e descrição da ficha) — editar o
@@ -2077,7 +2231,9 @@ function detail(o: DemoPurchase) {
       product: itemProductRef(item.product),
       description: item.description,
       brand: null,
-      observation: null,
+      observation: item.observation ?? null,
+      // 29/12/2026 (front oficial): a Operação só deste item (`null` = a mesma da solicitação).
+      operation: operationWithKind(item.operation_uuid),
       status: status >= 8 ? 'E' : 'P',
       status_label: status >= 8 ? 'Entregue' : 'Pendente',
       quantity: item.quantity,
@@ -2138,30 +2294,36 @@ function detail(o: DemoPurchase) {
   };
 }
 
+/** Valor final da proposta (29/12/2026, front oficial): itens + frete − desconto. */
+const quotationNetOf = (q: DemoQuotation) => round2(q.total + (q.freight ?? 0) - (q.discount ?? 0));
+
 function quotationsOf(o: DemoPurchase) {
   // Saving: economia do valor final sobre a cotação recebida mais cara (%).
-  const nets = (o.quotations ?? [])
-    .filter((q) => q.status === 3)
-    .map((q) => q.total - (q.discount ?? 0));
+  // 29/12/2026 (front oficial): o valor final é itens + frete − desconto.
+  const nets = (o.quotations ?? []).filter((q) => q.status === 3).map(quotationNetOf);
   const highest = nets.length ? Math.max(...nets) : 0;
   return (o.quotations ?? []).map((q, index) => {
     const provider = PROVIDERS[q.provider];
     const received = q.status === 3;
-    const net = q.total - (q.discount ?? 0);
+    const net = quotationNetOf(q);
     const saving = received && highest > 0 ? Math.round(((highest - net) / highest) * 10000) / 100 : 0;
     return {
       uuid: `${uuidOf(o.n)}-q${index}`,
       hash: `demo-${o.n}-${index}`,
       quotation_date: received ? q.date ?? null : null,
-      expiration_date: null,
+      expiration_date: received ? q.validUntil ?? null : null,
+      // 29/12/2026 (front oficial): quantos itens cotou, frete, prazo e fornecimento parcial da proposta.
+      quoted_items_count: received && q.prices ? q.prices.filter((price) => price !== null).length : null,
+      freight_value: q.freight ?? null,
+      delivery_days: q.deliveryDays ?? null,
+      accepts_partial: q.acceptsPartial ?? false,
       total_value: received ? q.total : 0,
       discount: received ? q.discount ?? 0 : 0,
       saving,
-      unavailable_items_count: (q.unavailable ?? []).filter(Boolean).length,
       status: q.status,
       status_label: q.status === 3 ? 'Recebida' : q.status === 2 ? 'Enviada' : 'Aguardando',
-      requires_file: false,
-      note: null,
+      requires_file: q.requiresFile ?? false,
+      note: q.note ?? null,
       reponsible: provider.name,
       observation: null,
       request_purchase: { uuid: uuidOf(o.n), code: o.code },
@@ -2211,7 +2373,11 @@ function applyFilters(rows: DemoPurchase[], params: Record<string, any>) {
     .filter(
       (o) =>
         !search ||
-        `${o.code} ${o.description} ${o.justification} ${demoOperationRef(o.operation_uuid)?.name ?? ''}`
+        // 29/12/2026 (front oficial): a lista de Solicitações procura só pelo código (`search_by=code`).
+        (params.search_by === 'code'
+          ? o.code
+          : `${o.code} ${o.description} ${o.justification} ${demoOperationRef(o.operation_uuid)?.name ?? ''}`
+        )
           .toLowerCase()
           .includes(search)
     )
@@ -2295,36 +2461,72 @@ function readRequestForm(body: unknown) {
         // Sem produto cadastrado no simulador: o nome do item vai como "produto" (a aba de cotações não
         // pede o cadastro do produto antes de cotar), como na Cotação direta.
         // 08/12/2026 (catálogo único): com o produto escolhido na tela, vale o do cadastro (`product_uuid`).
-        return { description, quantity, amount: Number(row.amount) || 0, product: purchaseNameOfProduct(row.product_uuid) ?? description };
+        // 29/12/2026 (front oficial): a Operação do item (vazia = a da solicitação) e a observação dele.
+        return {
+          description,
+          quantity,
+          amount: Number(row.amount) || 0,
+          product: purchaseNameOfProduct(row.product_uuid) ?? description,
+          ...(row.operation_uuid ? { operation_uuid: row.operation_uuid } : {}),
+          ...(row.observation?.trim() ? { observation: row.observation.trim() } : {}),
+        };
       }),
+    /** Uuid do item já gravado e se a linha trouxe produto do cadastro, na mesma ordem de `items`. */
+    rows: items.filter(Boolean).map((row) => ({ item_uuid: row.item_uuid || null, has_product: !!row.product_uuid })),
   };
 }
 
-function solicitationAction(action: string, run: (o: DemoPurchase, body: Record<string, any>) => void): MockRoute {
+/**
+ * 29/12/2026 (front oficial): as recusas da Solicitação, com as frases da tela — produto obrigatório na Operação de
+ * produto, produto que o Tipo da Operação não aceita e safra que não está ativa na data. `null` = pode gravar.
+ */
+function requestRefusal(
+  form: ReturnType<typeof readRequestForm>,
+  operationUuid: string | null | undefined,
+  date: string
+): MockResult | null {
+  const validation = languageRequestPurchases.requestPurchase.form.validation;
+  if (!demoOperationRef(operationUuid)) {
+    return { ...refuse(validation.operationRequired), errors: { operation_uuid: [validation.operationRequired] } };
+  }
+  const operationOf = (item: DemoItem) => item.operation_uuid ?? operationUuid ?? null;
+  const missing = form.items.findIndex(
+    (item, index) => demoOperationItemKind(operationOf(item)) === 'produto' && !form.rows[index].has_product
+  );
+  if (missing >= 0) {
+    return {
+      ...refuse(validation.itemProductRequired),
+      errors: { [`items.${missing}.product_uuid`]: [validation.itemProductRequired] },
+    };
+  }
+  const notAccepted = productNotAcceptedMessage(
+    form.items.map((item) => ({ description: item.product ?? item.description, operation_uuid: operationOf(item) }))
+  );
+  if (notAccepted) return refuse(notAccepted);
+  const harvestUuid = form.fields.harvest_uuid;
+  if (harvestUuid && !harvestsForDate(DEMO_PURCHASE_HARVESTS, date).some((harvest) => harvest.uuid === harvestUuid)) {
+    return refuse(REFUSALS.harvestOutOfPeriod);
+  }
+  return null;
+}
+
+/** `run` pode recusar devolvendo a frase (29/12/2026). */
+function solicitationAction(action: string, run: (o: DemoPurchase, body: Record<string, any>) => string | void): MockRoute {
   return {
     method: 'post',
     pattern: new RegExp(`^/request-purchases/([0-9a-f-]{36})/prototype/${action}$`),
     handler: ({ match, body }) => {
       const o = byUuid(match[1]);
       if (!o) return { status: 404, body: null };
-      run(o, parseBody(body));
+      const refused = run(o, parseBody(body));
+      if (refused) return { status: 422, body: null, asError: true, message: refused };
       return { body: detail(o) };
     },
   };
 }
 
 const solicitationActions: MockRoute[] = [
-  // Reabrir (Solicitação encerrada ou cancelada): volta à situação anterior.
-  solicitationAction('reopen', (o, body) => {
-    if (o.stage !== 'solicitacao') return;
-    o.requestStatus = o.previousStatus ?? 1;
-    o.previousStatus = undefined;
-    o.cancelledAt = undefined;
-    o.items.forEach((item) => {
-      item.cancelled = false;
-    });
-    o.movements.push({ status: o.requestStatus, user: ME, at: new Date().toISOString(), elapsed: '', justify: `Reaberta: ${body.justify ?? ''}` });
-  }),
+  // ~~Reabrir (Solicitação encerrada ou cancelada)~~ — 29/12/2026 (front oficial): a ação saiu.
   // "Adicionar fornecedor" na aba de cotações (Onda 5, 02/12): grava nos dados de demonstração. O
   // fornecedor entra "Aguardando"; repetido é ignorado. `{ provider_uuid }`.
   solicitationAction('add-provider', (o, body) => {
@@ -2332,19 +2534,9 @@ const solicitationActions: MockRoute[] = [
     if (!key || (o.quotations ?? []).some((q) => q.provider === key)) return;
     o.quotations = [...(o.quotations ?? []), invitedQuotation(key)];
   }),
-  // 08/12/2026: "Aceita fornecimento parcial" marcado pelo COMPRADOR na proposta (o fornecedor também responde
-  // no link público): `{ quotation_uuid, accepts_partial }`. Só enquanto a Cotação não foi enviada à aprovação.
-  solicitationAction('quotation-partial', (o, body) => {
-    const q = (o.quotations ?? []).find((_r, index) => `${uuidOf(o.n)}-q${index}` === body.quotation_uuid);
-    if (!q || o.stage === 'ordem' || (o.quote && o.quote.stored !== 'aberta')) return;
-    q.acceptsPartial = body.accepts_partial === true;
-  }),
-  // 02/12/2026: a Operação da Solicitação (o "tipo" dela) — grava a Operação e o tipo legado derivado.
-  // Só enquanto o objeto está na etapa Solicitação e ainda em "Solicitação" (1).
-  solicitationAction('operation', (o, body) => {
-    if (o.stage !== 'solicitacao' || (o.requestStatus ?? 1) !== 1) return;
-    setOperation(o, body.operation_uuid);
-  }),
+  // ~~"Aceita fornecimento parcial" marcado pelo comprador ao finalizar (`quotation-partial`, 08/12)~~ — 29/12/2026
+  // (front oficial): só leitura ao finalizar; vem do link público ou da resposta manual (`quotation-response`).
+  // ~~A Operação numa chamada à parte (`/prototype/operation`)~~ — 29/12/2026: ela vai na criação, com o resto.
   // "Aceitar e cotar" (02/12/2026, objeto único): o MESMO objeto muda de etapa — Solicitação → Cotação
   // (`nextStage`), com o mesmo código. ~~Nascia a Cotação COT-xxxx e a Solicitação terminava "Convertida
   // em cotação" (Onda 4)~~. A Cotação herda a Operação da Solicitação (o diálogo pode trocar). As
@@ -2354,18 +2546,25 @@ const solicitationActions: MockRoute[] = [
   solicitationAction('accept-and-quote', (o, body) => {
     if (nextStage(o.stage, 'acceptAndQuote') !== 'cotacao') return;
     const simple = (o.profile ?? 'padrao') === 'simples';
-    // 08/12/2026 (perfil Simples): os itens vêm AGRUPADOS POR FORNECEDOR — `groups: [{ provider_uuid,
-    // operation_uuid?, item_uuids }]`; cada grupo vira uma Ordem. Todo item precisa estar em um grupo (e só em
-    // um), e a Operação de cada Ordem (a do grupo ou a da Solicitação) precisa aceitar os produtos dela.
-    const groups = simple && Array.isArray(body.groups) ? readAcceptGroups(o, body.groups, body.operation_uuid ?? o.operation_uuid) : null;
-    if (simple && Array.isArray(body.groups) && !groups) return;
-    const chosen = groups
+    // 08/12/2026 (perfil Simples): os itens vêm AGRUPADOS POR FORNECEDOR; cada grupo vira uma Ordem. Todo item
+    // precisa estar em um grupo (e só em um). 29/12/2026 (front oficial): `groups: [{ provider_uuid, items:
+    // [{ item_uuid, unit_price }] }]` e `payment_method` (opcional) — preço por item, maior que zero, e a Operação
+    // é a da Solicitação (~~Operação por Ordem~~), que precisa aceitar os produtos. Nos outros perfis, o prazo de
+    // resposta passou a ser obrigatório.
+    if (!demoOperationRef(body.operation_uuid ?? o.operation_uuid)) return ENTITY_TEXTS.acceptErrors.operation;
+    const read = simple
+      ? readAcceptGroups(o, Array.isArray(body.groups) ? body.groups : [], body.operation_uuid ?? o.operation_uuid)
+      : null;
+    if (typeof read === 'string') return read;
+    const groups = read;
+    const invited = groups
       ? groups.map((group) => group.provider)
       : ((Array.isArray(body.provider_uuids) ? body.provider_uuids : [])
           .map((uuid: string) => providerKeyOf(uuid))
           .filter(Boolean) as ProviderKey[]);
-    if (chosen.length === 0) return;
-    const invited = simple && !groups ? chosen.slice(0, 1) : chosen;
+    if (!simple && !body.deadline) return QUOTATION_TEXTS.requote.errors.deadline;
+    if (!simple && String(body.deadline) < todayYmd()) return QUOTATION_TEXTS.requote.errors.deadlinePast;
+    if (invited.length === 0) return ENTITY_TEXTS.acceptErrors.suppliers;
     // Mantém a ordem das respostas que já existem (o link `demo-22-4` continua valendo) e junta as novas.
     const kept = (o.quotations ?? []).filter((q) => invited.includes(q.provider));
     const added = invited
@@ -2375,14 +2574,13 @@ const solicitationActions: MockRoute[] = [
     if (simple) {
       // Cotação automática: cada fornecedor "responde" os itens do grupo dele ao preço do pedido.
       o.quotations.forEach((q) => {
-        const indexes = groups ? groups.find((group) => group.provider === q.provider)?.indexes ?? [] : o.items.map((_, i) => i);
+        const priced = groups?.find((group) => group.provider === q.provider)?.prices;
         q.status = 3;
         q.date = new Date().toISOString();
-        q.prices = o.items.map((item, index) =>
-          indexes.includes(index) ? (item.quantity ? item.amount / item.quantity : item.amount) : null
-        );
-        q.total = round2(indexes.reduce((sum, index) => sum + o.items[index].amount, 0));
+        q.prices = o.items.map((_, index) => priced?.get(index) ?? null);
+        q.total = round2(o.items.reduce((sum, item, index) => sum + (item.quantity ?? 0) * (q.prices?.[index] ?? 0), 0));
         q.discount = 0;
+        q.freight = undefined;
       });
     }
     const now = new Date().toISOString();
@@ -2405,7 +2603,7 @@ const solicitationActions: MockRoute[] = [
         o,
         o.quotations.map((q) => ({
           provider: q.provider,
-          operation_uuid: groups?.find((group) => group.provider === q.provider)?.operation_uuid ?? null,
+          ...simplePaymentOf(body.payment_method),
           items: o.items
             .map((item, index) => ({ index, quantity: item.quantity ?? 0, unitPrice: q.prices?.[index] ?? null }))
             .filter((row): row is { index: number; quantity: number; unitPrice: number } => row.quantity > 0 && row.unitPrice !== null),
@@ -2417,41 +2615,51 @@ const solicitationActions: MockRoute[] = [
 ];
 
 /**
- * 08/12/2026 (perfil Simples): lê os grupos do "Aceitar e cotar" — fornecedor, Operação (opcional) e itens.
- * `null` quando algum item ficou de fora, entrou em dois grupos, o fornecedor não existe ou a Operação da Ordem
- * não aceita algum produto dela (a tela confere antes; o simulador não grava).
+ * 08/12/2026 (perfil Simples): lê os grupos do "Aceitar e gerar ordens" — fornecedor e itens. 29/12/2026 (front
+ * oficial): com o preço de cada item (maior que zero). Devolve a frase da recusa quando algum item ficou de fora,
+ * entrou em dois grupos, o fornecedor não existe, falta preço ou a Operação não aceita algum produto.
  */
 function readAcceptGroups(
   o: DemoPurchase,
-  input: { provider_uuid?: string; operation_uuid?: string | null; item_uuids?: string[] }[],
-  requestOperationUuid: string | null
-): { provider: ProviderKey; operation_uuid: string | null; indexes: number[] }[] | null {
-  const merged = new Map<ProviderKey, { provider: ProviderKey; operation_uuid: string | null; indexes: number[] }>();
+  input: { provider_uuid?: string; items?: { item_uuid: string; unit_price: number }[] }[],
+  operationUuid: string | null
+): { provider: ProviderKey; prices: Map<number, number> }[] | string {
+  const pendingText = (count: number) => ENTITY_TEXTS.acceptGroups.pending.replace('{count}', String(count));
+  const merged = new Map<ProviderKey, { provider: ProviderKey; prices: Map<number, number> }>();
   const seen = new Set<number>();
   for (const group of input) {
     const provider = providerKeyOf(group.provider_uuid);
-    if (!provider) return null;
-    const entry = merged.get(provider) ?? { provider, operation_uuid: group.operation_uuid ?? null, indexes: [] };
-    for (const itemUuid of group.item_uuids ?? []) {
-      const index = o.items.findIndex((_, i) => itemUuidOf(o.n, i) === itemUuid);
-      if (index < 0 || seen.has(index)) return null;
+    if (!provider) return ENTITY_TEXTS.acceptErrors.suppliers;
+    const entry = merged.get(provider) ?? { provider, prices: new Map<number, number>() };
+    for (const row of group.items ?? []) {
+      const index = o.items.findIndex((_, i) => itemUuidOf(o.n, i) === row.item_uuid);
+      if (index < 0 || seen.has(index)) return pendingText(1);
+      if (!(Number(row.unit_price) > 0)) return QUOTATION_TEXTS.simple.itemsWithoutPrice;
       seen.add(index);
-      entry.indexes.push(index);
+      entry.prices.set(index, Number(row.unit_price));
     }
-    if (entry.indexes.length > 0) merged.set(provider, entry);
+    if (entry.prices.size > 0) merged.set(provider, entry);
   }
   const wanted = o.items.filter((item) => !item.cancelled && (item.quantity ?? 0) > 0).length;
-  if (merged.size === 0 || seen.size < wanted) return null;
-  const groups = [...merged.values()];
-  const refused = groups.some((group) =>
-    productNotAcceptedMessage(
-      group.indexes.map((index) => ({
-        description: o.items[index].product ?? o.items[index].description,
-        operation_uuid: group.operation_uuid ?? requestOperationUuid,
-      }))
-    )
+  if (merged.size === 0 || seen.size < wanted) return pendingText(wanted - seen.size);
+  const refused = productNotAcceptedMessage(
+    [...seen].map((index) => ({
+      description: o.items[index].product ?? o.items[index].description,
+      operation_uuid: o.items[index].operation_uuid ?? operationUuid,
+    }))
   );
-  return refused ? null : groups;
+  return refused ?? [...merged.values()];
+}
+
+/** 29/12/2026: textos da Cotação — a recusa do simulador é a frase da tela. */
+const ENTITY_TEXTS = languageRequestPurchases.requestPurchase.form.prototype.quotationEntity;
+const QUOTATION_TEXTS = languageRequestPurchases.requestPurchase.form.prototype.quotationFlow;
+
+/** Forma de pagamento escolhida no perfil Simples (opcional): à vista, no dia da Ordem. */
+function simplePaymentOf(method: unknown): Pick<DemoAward, 'payment' | 'paymentMethod'> {
+  if (method === null || method === undefined || method === '') return {};
+  const value = Number(method);
+  return { payment: paymentConditionText({ payment_method: value, installments: 1, interval: 0 }), paymentMethod: value };
 }
 
 // ---- Etapa Cotação → Ordem: finalizar e dividir por fornecedor -------------------------------------
@@ -2472,7 +2680,8 @@ function orderItemsOf(o: DemoPurchase, award: DemoAward): DemoPurchaseOrderItem[
       unitPrice: row.unitPrice,
       requestItemUuid: itemUuidOf(o.n, row.index),
       apportionment: item.apportionment,
-      ...(FISCAL_PROTOTYPE ? { operation_uuid: award.operation_uuid ?? o.operation_uuid } : {}),
+      // 29/12/2026 (front oficial): a Operação corrigida no item vale para a linha da Ordem.
+      ...(FISCAL_PROTOTYPE || item.operation_uuid ? { operation_uuid: item.operation_uuid ?? o.operation_uuid } : {}),
     };
   });
 }
@@ -2499,13 +2708,15 @@ function orderTermsOf(award: DemoAward, now: string): Pick<DemoOrderStage, 'fore
   const discount = award.discount ?? 0;
   const forecast = award.deliveryDays !== undefined ? addDays(now, award.deliveryDays) : undefined;
   if (!award.payment && !freight && !discount) return { forecast };
-  const days = (award.payment?.match(/\d+/g) ?? ['30']).map(Number);
+  // 29/12/2026: "À vista" vence no dia da Ordem.
+  const days = /à vista/i.test(award.payment ?? '') ? [0] : (award.payment?.match(/\d+/g) ?? ['30']).map(Number);
   const total = awardTotalOf(award);
   const share = Math.floor((total / days.length) * 100) / 100;
   return {
     forecast,
     payment: {
       condition: award.payment ?? '',
+      payment_method: award.paymentMethod ?? paymentMethodOfText(award.payment),
       installments: days.map((day, index) => ({
         seq: index + 1,
         due_date: addDays(now, day),
@@ -2566,9 +2777,17 @@ function childOf(parent: DemoPurchase, award: DemoAward, seq: number, user: Pers
 /**
  * NOVA RODADA de cotação (decisão do dono de 08/12/2026): os itens que nenhuma proposta aprovada cobriu viram um
  * objeto-filho na etapa Cotação, com vínculo com o pai e o número seguinte ao das Ordens filhas ("0025-4").
- * Premissa: os mesmos fornecedores convidados entram "Aguardando" e a Operação, o comprador e o perfil são os do pai.
+ * A Operação, o comprador e o perfil são os do pai. ~~Nascia sozinha ao finalizar, com os mesmos fornecedores~~ —
+ * 29/12/2026 (front oficial): a pessoa abre a rodada e escolhe os itens, o prazo e os fornecedores convidados.
  */
-function nextRoundOf(parent: DemoPurchase, indexes: number[], seq: number, user: Person, now: string): DemoPurchase {
+function nextRoundOf(
+  parent: DemoPurchase,
+  indexes: number[],
+  invite: { deadline: string; providers: ProviderKey[] },
+  user: Person,
+  now: string
+): DemoPurchase {
+  const seq = nextChildSeq(parent.code, PURCHASES.map((p) => p.code));
   return {
     n: parent.n * 100 + seq,
     code: childCode(parent.code, seq),
@@ -2588,7 +2807,13 @@ function nextRoundOf(parent: DemoPurchase, indexes: number[], seq: number, user:
     duration: '',
     items: indexes.map((index) => {
       const item = parent.items[index];
-      return { description: item.description, product: item.product, quantity: item.quantity, amount: item.amount };
+      return {
+        description: item.description,
+        product: item.product,
+        quantity: item.quantity,
+        amount: item.amount,
+        operation_uuid: item.operation_uuid,
+      };
     }),
     movements: [
       {
@@ -2599,11 +2824,18 @@ function nextRoundOf(parent: DemoPurchase, indexes: number[], seq: number, user:
         justify: `Nova rodada de cotação da ${parent.code}: ${indexes.length} item(ns) sem cobertura.`,
       },
     ],
-    quotations: (parent.quotations ?? []).map((q) => invitedQuotation(q.provider)),
+    quotations: invite.providers.map(invitedQuotation),
     profile: parent.profile,
     buyer: parent.buyer ?? parent.quote?.buyer,
     delivery: parent.delivery,
-    quote: { stored: 'aberta', date: now.slice(0, 10), buyer: parent.quote?.buyer ?? user, roundOf: parent.n },
+    quote: {
+      stored: 'aberta',
+      date: now.slice(0, 10),
+      deadline: invite.deadline,
+      buyer: parent.quote?.buyer ?? user,
+      roundOf: parent.n,
+      roundItems: indexes,
+    },
   };
 }
 
@@ -2620,27 +2852,17 @@ function finishQuotation(o: DemoPurchase, awards: DemoAward[], user: Person) {
   const { main, children } = splitOrdersBySupplier(priced);
   if (!main) return;
   const now = new Date().toISOString();
-  // Os filhos nascem antes de o pai trocar de Operação (perfil Simples com Operação por Ordem).
-  const born = children.map(({ order, seq }) => {
-    const child = childOf(o, order, seq, user, now);
-    if (order.operation_uuid) setOperation(child, order.operation_uuid);
-    return child;
-  });
-  // 08/12/2026: o que nenhuma proposta aprovada cobriu vai para uma NOVA RODADA de cotação (filho na etapa
-  // Cotação); as Ordens das propostas aprovadas não esperam por ela.
-  const covered = new Set(priced.flatMap((award) => award.items.map((row) => row.index)));
-  const pending = o.items
-    .map((item, index) => ({ item, index }))
-    .filter(({ item, index }) => !covered.has(index) && !item.cancelled && (item.quantity ?? 0) > 0)
-    .map(({ index }) => index);
-  const round = pending.length > 0 ? nextRoundOf(o, pending, nextRoundSeq(priced.length), user, now) : null;
+  // 29/12/2026: a nova rodada aberta antes de finalizar já pode ter usado o "-2"; segue do próximo livre.
+  const firstSeq = nextChildSeq(o.code, PURCHASES.map((p) => p.code));
+  const born = children.map(({ order }, index) => childOf(o, order, firstSeq + index, user, now));
+  // ~~08/12/2026: o que nenhuma proposta aprovada cobriu ia sozinho para uma nova rodada~~ — 29/12/2026 (front
+  // oficial): fica PENDENTE, e o comprador escolhe (seguir com fornecedor, nova rodada ou encerrar).
   o.quote.stored = 'finalizada';
   o.quote.finishedAt = now;
   o.quote.approval = undefined;
   o.quote.science = undefined;
   o.stage = 'ordem';
   o.stages.push({ stage: 'ordem', at: now, user });
-  if (main.operation_uuid) setOperation(o, main.operation_uuid);
   o.order = {
     provider: main.provider,
     date: now.slice(0, 10),
@@ -2649,12 +2871,14 @@ function finishQuotation(o: DemoPurchase, awards: DemoAward[], user: Person) {
     delivery: o.delivery,
     ...orderTermsOf(main, now),
   };
+  // 29/12/2026 (front oficial): a Ordem nasce com o IBS e a CBS estimados, e as parcelas fecham com o total a pagar.
+  [o, ...born].forEach((order) => estimateOrderTaxes(order, now));
   const codes = [`${o.code} (${PROVIDERS[main.provider].name})`];
   born.forEach((child) => {
     PURCHASES.push(child);
     codes.push(`${child.code} (${PROVIDERS[child.order!.provider].name})`);
   });
-  if (round) PURCHASES.push(round);
+  const pending = uncoveredIndexes(o).length;
   o.movements.push({
     status: 6,
     user,
@@ -2662,7 +2886,125 @@ function finishQuotation(o: DemoPurchase, awards: DemoAward[], user: Person) {
     elapsed: '',
     justify:
       `Cotação finalizada: seguiu para a etapa Ordem de compra — ${codes.join(', ')}.` +
-      (round ? ` Nova rodada de cotação ${round.code} com ${pending.length} item(ns) sem cobertura.` : ''),
+      (pending ? ` Ficaram ${pending} item(ns) sem cobertura.` : ''),
+  });
+}
+
+/**
+ * "Seguir com fornecedor já cotado" (29/12/2026, front oficial): cada proposta aprovada vira uma Ordem filha com o
+ * próximo número livre; a Ordem atual não muda.
+ */
+function followQuotation(o: DemoPurchase, awards: DemoAward[], user: Person, auto = false) {
+  if (!o.quote) return;
+  const now = new Date().toISOString();
+  const firstSeq = nextChildSeq(o.code, PURCHASES.map((p) => p.code));
+  const ranked = awards
+    .filter((award) => award.items.length > 0)
+    .map((award) => ({ award, total: awardTotalOf(award) }))
+    .sort((a, b) => b.total - a.total);
+  const born = ranked.map(({ award, total }, index) => {
+    const child = childOf(o, award, firstSeq + index, user, now);
+    estimateOrderTaxes(child, now);
+    if (auto && child.order) child.order.autoApproved = { value: total, at: now };
+    PURCHASES.push(child);
+    return child;
+  });
+  o.quote.stored = 'finalizada';
+  o.quote.follow = undefined;
+  o.quote.approval = undefined;
+  o.quote.science = undefined;
+  o.movements.push({
+    status: 6,
+    user,
+    at: now,
+    elapsed: '',
+    justify: `Itens pendentes: gerou ${born.map((child) => `${child.code} (${PROVIDERS[child.order!.provider].name})`).join(', ')}.`,
+  });
+}
+
+// ---- Itens pendentes (29/12/2026, front oficial) ---------------------------------------------------
+// Regras em `@/utils/quotationPending.ts`: item sem ordem, sem nova rodada aberta e não encerrado.
+
+/** As novas rodadas de cotação do pedido que valem (a cancelada devolve os itens). */
+const liveRoundsOf = (o: DemoPurchase) =>
+  childrenOf(o).filter((child) => child.quote?.roundOf === o.n && child.quote.stored !== 'cancelada');
+
+/** A nova rodada em que o item está. */
+const roundOfItem = (o: DemoPurchase, index: number) => liveRoundsOf(o).find((child) => child.quote?.roundItems?.includes(index));
+
+/** Itens que já têm destino: em ordem, em nova rodada, encerrados, cancelados ou em aprovação do "Seguir". */
+function heldIndexes(o: DemoPurchase): Set<number> {
+  const held = new Set<number>();
+  o.items.forEach((item, index) => {
+    if (item.cancelled || item.closed || !(item.quantity ?? 0) || roundOfItem(o, index)) held.add(index);
+  });
+  if (o.stage === 'ordem') {
+    const ordered = new Set(ordersOfQuotation(o).flatMap((po) => po.order.items.map((item) => item.requestItemUuid)));
+    o.items.forEach((_, index) => {
+      if (ordered.has(itemUuidOf(o.n, index))) held.add(index);
+    });
+    if (o.quote?.follow) o.quote.approval?.orders.forEach((award) => award.items.forEach((row) => held.add(row.index)));
+  }
+  return held;
+}
+
+/**
+ * Itens sem fornecedor. Na etapa Ordem, os que nenhuma ordem levou; na Cotação já respondida, os que ninguém
+ * cotou (resposta só com o total não diz o item: não conta).
+ */
+function uncoveredIndexes(o: DemoPurchase): number[] {
+  if (!o.quote) return [];
+  const held = heldIndexes(o);
+  const free = o.items.map((_, index) => index).filter((index) => !held.has(index));
+  if (o.stage === 'ordem') return free;
+  const received = (o.quotations ?? []).filter((q) => q.status === 3);
+  if (o.stage !== 'cotacao' || o.quote.stored !== 'aberta' || received.length === 0 || received.some((q) => !q.prices)) return [];
+  return free.filter((index) => received.every((q) => (q.prices?.[index] ?? null) === null));
+}
+
+/** A Ordem ainda está em compra (nem cancelada, nem recusada, nem finalizada)? */
+const isActiveOrder = (o: DemoPurchase) => hasOrder(o) && ![5, 9, 10].includes(poStatus(o));
+
+/** Ações dos itens pendentes: nova rodada (Cotação aberta ou Ordem ativa); seguir e encerrar, só na Ordem sem pai. */
+function pendingActions(o: DemoPurchase) {
+  const some = uncoveredIndexes(o).length > 0;
+  const onOrder = isActiveOrder(o);
+  return {
+    requote: some && (o.stage === 'cotacao' || onOrder),
+    close_pending_items: some && onOrder && !o.parent,
+    follow_quoted_supplier: some && onOrder && !o.parent && !o.quote?.follow,
+  };
+}
+
+/** Os itens pendentes como a tela lê: motivo, fornecedor e quem já cotou (com a última recusa). */
+function uncoveredItems(o: DemoPurchase) {
+  const proposals = proposalsOf(o, true);
+  const quotations = o.quotations ?? [];
+  const refusalOf = (provider: ProviderKey) => [...(o.quote?.refusals ?? [])].reverse().find((row) => row.provider === provider);
+  const uuidAt = (index: number) => `${uuidOf(o.n)}-q${index}`;
+  const refused = quotations.flatMap((q, index) => (refusalOf(q.provider) ? [uuidAt(index)] : []));
+  return uncoveredIndexes(o).map((index) => {
+    const item = o.items[index];
+    const uuid = itemUuidOf(o.n, index);
+    const { reason, proposalUuid } = pendingReason(uuid, proposals, refused);
+    return {
+      request_item_uuid: uuid,
+      product: item.product ?? null,
+      description: item.description,
+      quantity: item.quantity ?? 0,
+      reason,
+      provider: proposals.find((p) => p.uuid === proposalUuid)?.supplier ?? null,
+      quotes: proposals
+        .filter((p) => p.items.some((row) => row.itemUuid === uuid))
+        .map((p) => {
+          const refusal = refusalOf(quotations[quotations.findIndex((_, i) => uuidAt(i) === p.uuid)].provider);
+          return {
+            quotation_uuid: p.uuid,
+            provider: p.supplier,
+            rejection: refusal ? { user: personRef(refusal.by), at: refusal.at, note: refusal.note ?? null } : null,
+          };
+        }),
+    };
   });
 }
 
@@ -2673,6 +3015,9 @@ function finishQuotation(o: DemoPurchase, awards: DemoAward[], user: Person) {
 // `OrdensCompra/parametrizacoes/purchaseParameters.ts`; parâmetros em
 // `purchaseParametersDemo.ts`.
 // ---------------------------------------------------------------------------
+
+/** Condições de pagamento oferecidas pelo fornecedor (29/12/2026, front oficial: pode haver mais de uma). */
+const paymentConditionsOf = (q: DemoQuotation): string[] => q.payments ?? (q.payment ? [q.payment] : []);
 
 /** Dados do mapa de cotações do objeto (o mesmo da rota `quotation-map`). */
 function quotationMapData(o: DemoPurchase) {
@@ -2689,12 +3034,13 @@ function quotationMapData(o: DemoPurchase) {
       received: q.status === 3,
       date: q.date ?? null,
       prices: q.prices ?? o.items.map(() => null),
-      unavailable: q.unavailable ?? o.items.map(() => false),
       total_reported: q.status === 3 ? q.total : null,
       freight: q.freight ?? 0,
       discount: q.discount ?? 0,
       delivery_days: q.deliveryDays ?? null,
       payment_condition: q.payment ?? null,
+      // 29/12/2026 (front oficial): as condições oferecidas; com mais de uma, o comprador escolhe ao finalizar.
+      payment_conditions: paymentConditionsOf(q),
       // 08/12/2026 (aprovação por proposta): validade e "Aceita fornecimento parcial" (padrão: não).
       valid_until: q.validUntil ?? null,
       accepts_partial: q.acceptsPartial ?? false,
@@ -2702,8 +3048,12 @@ function quotationMapData(o: DemoPurchase) {
   };
 }
 
-/** 08/12/2026: as PROPOSTAS do objeto (respostas recebidas com preço por item), como as regras puras leem. */
-function proposalsOf(o: DemoPurchase): Proposal[] {
+/**
+ * 08/12/2026: as PROPOSTAS do objeto (respostas recebidas com preço por item), como as regras puras leem.
+ * 29/12/2026: sem os itens que foram para uma nova rodada ou foram encerrados; `all` traz tudo o que foi cotado.
+ */
+function proposalsOf(o: DemoPurchase, all = false): Proposal[] {
+  const gone = (index: number) => !all && (!!o.items[index].closed || !!roundOfItem(o, index));
   return (o.quotations ?? []).flatMap((q, index) => {
     if (q.status !== 3) return [];
     return [
@@ -2715,7 +3065,7 @@ function proposalsOf(o: DemoPurchase): Proposal[] {
         discount: q.discount ?? 0,
         items: o.items.flatMap((item, i) => {
           const price = q.prices?.[i];
-          return price === null || price === undefined || !(item.quantity ?? 0)
+          return price === null || price === undefined || !(item.quantity ?? 0) || gone(i)
             ? []
             : [{ itemUuid: itemUuidOf(o.n, i), quantity: item.quantity ?? 0, unitPrice: price }];
         }),
@@ -2737,7 +3087,7 @@ function quotationValue(o: DemoPurchase): number {
       proposalsOf(o)
     )?.total ?? 0;
   if (total > 0) return total;
-  const received = (o.quotations ?? []).filter((r) => r.status === 3).map((r) => r.total - (r.discount ?? 0));
+  const received = (o.quotations ?? []).filter((r) => r.status === 3).map(quotationNetOf);
   return received.length ? Math.min(...received) : 0;
 }
 
@@ -2785,10 +3135,19 @@ function decisionInput(o: DemoPurchase, value: number): FinishDecisionInput {
     // 02/12: o aprovador só vale nas fazendas que controla.
     farmUuid: o.farm.uuid,
     approvers: purchaseParameters.approvers(),
+    // 29/12/2026 (front oficial): quem pede não aprova a própria compra na 1ª aprovação.
+    requesterUuid: requesterOf(o).uuid,
   };
 }
 
 const personRef = (uuid: string) => ({ uuid, name: personName(uuid) });
+
+/** Aprovadores da faixa que ficaram de fora, com o motivo (29/12/2026, front oficial). */
+const excludedRefs = (decision: FinishDecision) =>
+  decision.excluded_uuids.map((uuid) => ({ ...personRef(uuid), reason: decision.excluded_reasons[uuid] }));
+
+/** A recusa acima do teto da alçada (29/12/2026, front oficial), igual à da tela. */
+const ABOVE_LIMIT_MESSAGE = 'Valor acima da maior alçada cadastrada para este tipo de operação.';
 
 /** O que a Cotação mostra das parametrizações: a faixa de cotação, a alçada que vai aprovar e a ciência. */
 function quotationParameters(o: DemoPurchase) {
@@ -2814,7 +3173,7 @@ function quotationParameters(o: DemoPurchase) {
       band: rule && decision.tierIndex >= 0 ? bandRange(rule.tiers, decision.tierIndex) : null,
       required: decision.required,
       approvers: decision.approver_uuids.map(personRef),
-      excluded: decision.excluded_uuids.map(personRef),
+      excluded: excludedRefs(decision),
     },
     science: {
       required: needsScience(profile, supervisors),
@@ -2862,7 +3221,7 @@ function quotationApproval(quote: DemoQuoteStage) {
  */
 function quotationCostLines(o: DemoPurchase) {
   const round = o.quote?.approval;
-  if (!round || o.stage !== 'cotacao') return [];
+  if (!round || !isQuoteDeciding(o)) return [];
   const totals = new Map<number, number>();
   round.orders.forEach((award) =>
     award.items.forEach((row) => totals.set(row.index, (totals.get(row.index) ?? 0) + row.quantity * row.unitPrice))
@@ -2871,12 +3230,13 @@ function quotationCostLines(o: DemoPurchase) {
     .sort((a, b) => a[0] - b[0])
     .map(([index, total]) => {
       const item = o.items[index];
-      const mode = itemCostMode(o.operation_uuid, item.product);
-      const view = itemApportionment(mode, o.operation_uuid, item.product, o.farm.uuid, item.apportionment);
+      const operationUuid = item.operation_uuid ?? o.operation_uuid;
+      const mode = itemCostMode(operationUuid, item.product);
+      const view = itemApportionment(mode, operationUuid, item.product, o.farm.uuid, item.apportionment);
       return {
         uuid: itemUuidOf(o.n, index),
         name: item.product ?? item.description,
-        operation: demoOperationRef(o.operation_uuid),
+        operation: demoOperationRef(operationUuid),
         total: round2(total),
         cost_mode: mode,
         apportionment: view.rows,
@@ -2891,7 +3251,17 @@ function moveTo(o: DemoPurchase, next: ReturnType<typeof nextApprovalStatus>, us
   if (!next || !quote) return;
   const round = quote.approval;
   if (next === 'finalizada') {
-    if (round) finishQuotation(o, round.orders, user);
+    // 29/12/2026: "Seguir com fornecedor" gera Ordens filhas; a Ordem atual não muda.
+    if (round) (quote.follow ? followQuotation : finishQuotation)(o, round.orders, user);
+    return;
+  }
+  if (next === 'aberta' && quote.follow) {
+    // Recusada ou devolvida: os itens voltam a pendentes.
+    quote.approval = undefined;
+    quote.science = undefined;
+    quote.follow = undefined;
+    quote.stored = 'finalizada';
+    o.movements.push({ status: 6, user, at: new Date().toISOString(), elapsed: '', justify: 'Proposta de itens pendentes não aprovada: os itens seguem pendentes.' });
     return;
   }
   if (next === 'aberta') {
@@ -2904,7 +3274,10 @@ function moveTo(o: DemoPurchase, next: ReturnType<typeof nextApprovalStatus>, us
   quote.stored = next;
 }
 
-/** "Aprovar como" / "Recusar como": registra; com o número necessário, vira Ordem; recusa volta à análise. */
+/** Há decisão de alçada em curso: na etapa Cotação ou, nos itens pendentes, com o pedido já em Ordem (29/12/2026). */
+const isQuoteDeciding = (o: DemoPurchase) => o.stage === 'cotacao' || !!o.quote?.follow;
+
+/** "Aprovar" / "Recusar": registra; com o número necessário, vira Ordem; recusa volta à análise. */
 function decideApproval(o: DemoPurchase, userUuid: string, decision: 'approved' | 'rejected', note?: string) {
   const quote = o.quote;
   const round = quote?.approval;
@@ -2912,7 +3285,7 @@ function decideApproval(o: DemoPurchase, userUuid: string, decision: 'approved' 
   // vez (`approvalTurn`): a 1ª é de um aprovador liberado da faixa; na dupla aprovação, a 2ª é do
   // encarregado de quem aprovou primeiro (fora de ordem, recusa).
   if (
-    o.stage !== 'cotacao' ||
+    !isQuoteDeciding(o) ||
     !quote ||
     quote.stored !== 'aguardando_aprovacao' ||
     !round ||
@@ -2924,6 +3297,13 @@ function decideApproval(o: DemoPurchase, userUuid: string, decision: 'approved' 
   round.decisions.push(entry);
   quote.approvalLog = [...(quote.approvalLog ?? []), entry];
   const progress = approvalProgress(round.decisions, round.required);
+  // 29/12/2026: a proposta recusada fica registrada (motivo do item pendente).
+  if (progress.rejected) {
+    quote.refusals = [
+      ...(quote.refusals ?? []),
+      ...round.orders.map((award) => ({ provider: award.provider, by: userUuid, at: entry.at, note: entry.note })),
+    ];
+  }
   moveTo(
     o,
     nextApprovalStatus(quote.stored, progress.rejected ? { type: 'reject' } : { type: 'approve', complete: progress.complete }),
@@ -2942,7 +3322,7 @@ function decideScience(o: DemoPurchase, userUuid: string, action: 'acknowledge' 
   const science = quote?.science;
   const round = quote?.approval;
   if (
-    o.stage !== 'cotacao' ||
+    !isQuoteDeciding(o) ||
     !quote ||
     quote.stored !== 'aguardando_ciencia' ||
     !science ||
@@ -2970,10 +3350,13 @@ function decideScience(o: DemoPurchase, userUuid: string, action: 'acknowledge' 
 }
 
 /** Aplica o perfil novo ao que está pendente (Cotações abertas ou em análise), premissa P6-2. */
-function applyProfileToPending(profile: PurchaseOrderFlowProfile) {
-  PURCHASES.filter((o) => o.stage === 'cotacao' && o.quote?.stored === 'aberta').forEach((o) => {
+function applyProfileToPending(profile: PurchaseOrderFlowProfile): number {
+  // 29/12/2026: devolve quantas mudaram, para o aviso do Fluxo de compra.
+  const pending = PURCHASES.filter((o) => o.stage === 'cotacao' && o.quote?.stored === 'aberta');
+  pending.forEach((o) => {
     o.profile = profile;
   });
+  return pending.length;
 }
 
 // ---- Etapa Ordem: lista e detalhe -----------------------------------------------------------------
@@ -3003,6 +3386,8 @@ function purchaseOrderSummary(o: OrderedPurchase) {
     items_count: o.order.items.length,
     // Onda 5: total FINANCEIRO (a bonificação fica fora).
     total: financialTotal(lines),
+    // 29/12/2026 (front oficial): o total a pagar, com despesas e IBS/CBS, sem o saldo cancelado.
+    order_total: poTotals(o).payable,
     pending_lines: [6, 7].includes(status) ? pendingLines(lines) : 0,
   };
 }
@@ -3067,6 +3452,39 @@ export function demoSupplierPurchases(supplierUuid: string) {
 const poItemUuid = (o: OrderedPurchase, index: number) => `${uuidOf(o.n)}-it${index}`;
 const poItemName = (item: DemoPurchaseOrderItem) => item.product ?? item.description;
 
+/** 29/12/2026 (front oficial): os totais da Ordem — o total a pagar é o que as parcelas somam. */
+const poTotals = (o: OrderedPurchase) => orderTotals(poLines(o), o.order.payment?.expenses);
+
+/** O total a pagar mudou: as parcelas em aberto acompanham na mesma proporção, com os mesmos vencimentos. */
+function fitInstallments(o: OrderedPurchase) {
+  const payment = o.order.payment;
+  if (!payment) return;
+  const paid = payment.installments.filter((row) => row.status === 'paid');
+  const open = payment.installments.filter((row) => row.status !== 'paid');
+  const rest = round2(poTotals(o).payable - paid.reduce((sum, row) => sum + row.value, 0));
+  o.order.payment = { ...payment, installments: [...paid, ...scaleInstallments(open, rest)] };
+}
+
+/** IBS e CBS estimados das linhas (a quantidade pedida), pelo cálculo de demonstração. */
+const orderTaxLines = (o: OrderedPurchase): OrderTaxLine[] =>
+  demoOrderTaxLines(
+    o.order.items.map((item, index) => ({
+      item_uuid: poItemUuid(o, index),
+      name: poItemName(item),
+      product_uuid: purchaseProduct(item.product ?? item.description)?.uuid ?? null,
+      operation_uuid: poItemOperation(o, item),
+      total: round2(item.quantity * item.unitPrice),
+      bonus: !demoOperationGeneratesFinancial(poItemOperation(o, item)),
+    }))
+  );
+
+/** Calcula (ou recalcula) a estimativa e ajusta as parcelas ao novo total a pagar. */
+function estimateOrderTaxes(o: DemoPurchase, at: string) {
+  if (!hasOrder(o)) return;
+  o.order.taxes = { at, lines: orderTaxLines(o) };
+  fitInstallments(o);
+}
+
 /** 02/12/2026 (leva 2): onde nasce o custo de cada linha da Ordem. */
 const poCostMode = (o: OrderedPurchase, item: DemoPurchaseOrderItem) => itemCostMode(poItemOperation(o, item), item.product);
 
@@ -3079,11 +3497,33 @@ function poReceivingLines(o: OrderedPurchase): (ReceivingLine & { cost_mode: Lin
     quantity: item.quantity,
     received_quantity: poReceived(o, index),
     cancelled: poCancelled(o, index),
+    cancelled_quantity: poCancelledQuantity(o, index),
     unit_price: item.unitPrice,
     generates_financial: demoOperationGeneratesFinancial(poItemOperation(o, item)),
     cost_mode: poCostMode(o, item),
   }));
 }
+
+/** 29/12/2026: as linhas com o tipo (produto, serviço, frete), para o saldo por documento e o CT-e. */
+const poGroupedLines = (o: OrderedPurchase) =>
+  poReceivingLines(o).map((line) => ({ ...line, group: demoLineGroup(line.operation_uuid) }));
+
+/** Quem cuida da compra: o da Ordem, quando mudou, ou o do objeto. */
+const poResponsible = (o: OrderedPurchase): Person | null => (o.order.responsible === undefined ? o.responsible : o.order.responsible);
+
+/** Pagamento como a tela lê: a forma do cadastro (da condição escrita, nas ordens antigas), também por parcela. */
+function paymentView(payment: DemoPayment | undefined) {
+  if (!payment) return null;
+  const method = payment.payment_method !== undefined ? payment.payment_method : paymentMethodOfText(payment.condition);
+  return {
+    ...payment,
+    payment_method: method,
+    installments: payment.installments.map((row) => ({ ...row, payment_method: row.payment_method ?? method })),
+  };
+}
+
+// 29/12/2026: a Ordem 0028 (adubo com linha de frete) já nasce com a estimativa; as outras têm "Calcular estimativa".
+estimateOrderTaxes(PURCHASES.find((o) => o.n === 28) as DemoPurchase, '2026-12-02T08:00:00');
 
 /** Nota como a tela lê (com os itens vinculados: linha, quantidade e preço da nota). */
 const invoiceView = (o: OrderedPurchase, nf: DemoInvoice) => ({
@@ -3110,8 +3550,18 @@ function purchaseOrderDetail(o: OrderedPurchase) {
   // solicitação gerou N ordens" com o link de cada uma. Só quando são duas ou mais.
   const head = parentOf(o) ?? o;
   const family = [head, ...childrenOf(head)].filter(hasOrder);
+  const totals = poTotals(o);
   return {
     ...purchaseOrderSummary(o),
+    // 29/12/2026 (front oficial): safra, responsável, previsão original, impostos estimados, saldo cancelado e CT-e.
+    harvest: demoHarvestRef(o.order.harvest_uuid),
+    responsible: poResponsible(o),
+    original_forecast: o.order.originalForecast ?? null,
+    taxes: o.order.taxes ?? null,
+    canceled_total: totals.canceled,
+    payable_taxes: totals.taxes,
+    bonus_total: totals.bonus,
+    ctes: o.order.ctes ?? [],
     sibling_orders:
       family.length > 1
         ? {
@@ -3139,7 +3589,7 @@ function purchaseOrderDetail(o: OrderedPurchase) {
     rejection_note: o.order.rejectionNote ?? null,
     provider_contact: { email: PROVIDERS[o.order.provider].email, phone: PROVIDERS[o.order.provider].cellphone },
     delivery: delivery ? { ...delivery, carrier: delivery.carrier ?? null, note: delivery.note ?? null } : null,
-    payment: o.order.payment ?? null,
+    payment: paymentView(o.order.payment),
     invoices: (o.order.invoices ?? []).map((nf) => invoiceView(o, nf)),
     // Leva 2 (02/12/2026): a nota que espera a alçada por divergência de preço.
     pending_invoice: pending
@@ -3167,6 +3617,7 @@ function purchaseOrderDetail(o: OrderedPurchase) {
         name: poItemName(o.order.items[row.index]),
         quantity: row.quantity,
         concluded: row.concluded,
+        balance_before: row.balanceBefore ?? null,
       })),
     })),
     items: o.order.items.map((item, index) => {
@@ -3182,6 +3633,8 @@ function purchaseOrderDetail(o: OrderedPurchase) {
         total: round2(item.quantity * item.unitPrice),
         received_quantity: poReceived(o, index),
         cancelled: poCancelled(o, index),
+        cancelled_quantity: poCancelledQuantity(o, index),
+        group: demoLineGroup(poItemOperation(o, item)),
         request_item_uuid: item.requestItemUuid ?? null,
         // Onda 5 (02/12): Operação da linha e se ela gera financeiro (bonificação não gera).
         operation: demoOperationRef(poItemOperation(o, item)),
@@ -3206,7 +3659,11 @@ function receiveOnOrder(o: OrderedPurchase, receive: Record<string, number>) {
   Object.entries(receive).forEach(([itemUuid, quantity]) => {
     const index = poItemIndex(o, itemUuid);
     if (index < 0 || !(quantity > 0)) return;
-    received[index] = Math.min(o.order.items[index].quantity, (received[index] ?? 0) + quantity);
+    // 29/12/2026: nunca passa do pedido menos o saldo já cancelado.
+    received[index] = Math.min(
+      o.order.items[index].quantity - (o.order.cancelledQty?.[index] ?? 0),
+      (received[index] ?? 0) + quantity
+    );
   });
   o.order.received = received;
   if (poStatus(o) === 6 && Object.values(receive).some((quantity) => quantity > 0)) o.order.status = 7;
@@ -3242,7 +3699,7 @@ const INVOICE_BLOCK_MESSAGE: Record<InvoiceBlockReason, string> = {
 
 /** Sem saldo (tudo recebido ou cancelado) e algo recebido ⇒ Compra Recebida (8). */
 function settlePurchaseOrder(o: OrderedPurchase) {
-  const open = o.order.items.some((item, index) => !poCancelled(o, index) && poReceived(o, index) < item.quantity);
+  const open = poLines(o).some((line) => lineBalance(line) > 0);
   if (!open) o.order.status = o.order.items.some((_, index) => poReceived(o, index) > 0) ? 8 : 10;
 }
 
@@ -3252,8 +3709,16 @@ function settlePurchaseOrder(o: OrderedPurchase) {
 // pelo encarregado de quem aprovou (`canDecideApprovalNow`). Sem ciência (a avulsa não tem cotação).
 // Situação: `nextStandaloneOrderStatus` (3 aguardando aprovação → 6 ativa, ou 5 recusada).
 
-/** Entrada da decisão da avulsa: o perfil do Fluxo de compra (um por contratante) e a soma do prazo. */
-function standaloneDecisionInput(value: number, operationUuid: string | null | undefined, farmUuid: string): FinishDecisionInput {
+/**
+ * Entrada da decisão da avulsa: o perfil do Fluxo de compra (um por contratante), a soma do prazo e quem cria a
+ * ordem (29/12/2026: não aprova a própria compra na 1ª aprovação).
+ */
+function standaloneDecisionInput(
+  value: number,
+  operationUuid: string | null | undefined,
+  farmUuid: string,
+  requesterUuid: string = ME.uuid
+): FinishDecisionInput {
   const flow = purchaseParameters.flow();
   return {
     profile: flow.profile,
@@ -3264,6 +3729,7 @@ function standaloneDecisionInput(value: number, operationUuid: string | null | u
     operationTypeUuid: demoOperationTypeOf(operationUuid)?.uuid,
     farmUuid,
     approvers: purchaseParameters.approvers(),
+    requesterUuid,
   };
 }
 
@@ -3287,7 +3753,7 @@ function standalonePreview(value: number, operationUuid: string | null | undefin
     band: standaloneBand(operationUuid, decision.tierIndex),
     required: decision.required,
     approvers: decision.approver_uuids.map(personRef),
-    excluded: decision.excluded_uuids.map(personRef),
+    excluded: excludedRefs(decision),
   };
 }
 
@@ -3299,9 +3765,19 @@ function standalonePreview(value: number, operationUuid: string | null | undefin
  * (`simulateApproval` chama `finishDecision`, como a Cotação e a avulsa). A ciência aparece à parte e não
  * conta como aprovação.
  */
-function approvalSimulation(value: number, operationTypeUuid: string, farmUuid: string, on: string) {
+function approvalSimulation(
+  value: number,
+  operationTypeUuid: string,
+  farmUuid: string,
+  on: string,
+  kind: ApprovalSimulationKind = 'quotation',
+  requesterUuid: string = ME.uuid
+) {
   const flow = purchaseParameters.flow();
+  const registry = purchaseParameters.approvers();
   const simulation = simulateApproval({
+    kind,
+    requesterUuid,
     value,
     on,
     operationTypeUuid,
@@ -3315,6 +3791,8 @@ function approvalSimulation(value: number, operationTypeUuid: string, farmUuid: 
   });
   const { decision } = simulation;
   return {
+    kind,
+    requester: personRef(requesterUuid),
     route: decision.route,
     value,
     on,
@@ -3322,10 +3800,15 @@ function approvalSimulation(value: number, operationTypeUuid: string, farmUuid: 
     auto: { ...flow.auto_approval, used: simulation.window.used, start: simulation.window.start },
     band: simulation.band,
     required: decision.required,
-    approvers: decision.approver_uuids.map(personRef),
-    excluded: decision.excluded_uuids.map(personRef),
+    // 29/12/2026: na dupla aprovação, quem não tem encarregado acima não começa ("sem encarregado").
+    approvers: decision.approver_uuids.map((uuid) => ({
+      ...personRef(uuid),
+      has_chain: hasSupervisorChain(registry, uuid, decision.required - 1),
+    })),
+    excluded: excludedRefs(decision),
     quotes_required: simulation.quotesRequired,
     science: simulation.science,
+    science_by: simulation.scienceBy.map(personRef),
     science_counts_as_approval: simulation.scienceCountsAsApproval,
     rules_from: simulation.rulesFrom,
   };
@@ -3353,7 +3836,8 @@ export function demoPurchasesAwaitingApproval(): DemoAwaitingApproval[] {
   };
   return PURCHASES.flatMap((o): DemoAwaitingApproval[] => {
     const quoteRound = o.quote?.approval;
-    if (o.stage === 'cotacao' && o.quote?.stored === 'aguardando_aprovacao' && quoteRound) {
+    // 29/12/2026: também a proposta de itens pendentes ("Seguir com fornecedor"), com o pedido já em Ordem.
+    if (isQuoteDeciding(o) && o.quote?.stored === 'aguardando_aprovacao' && quoteRound) {
       return [
         {
           uuid: uuidOf(o.n),
@@ -3381,6 +3865,17 @@ export function demoPurchasesAwaitingApproval(): DemoAwaitingApproval[] {
       ];
     }
     return [];
+  });
+}
+
+/** A pessoa é aprovadora de uma compra que espera aprovação agora? (29/12/2026: não pode ser excluída.) */
+function isDecidingNow(userUuid: string): boolean {
+  return PURCHASES.some((o) => {
+    const quoteRound =
+      isQuoteDeciding(o) && o.quote?.stored === 'aguardando_aprovacao' ? o.quote.approval : undefined;
+    const orderRound =
+      hasOrder(o) && poStatus(o) === STANDALONE_ORDER_STATUS.awaitingApproval ? o.order.approval : undefined;
+    return [quoteRound, orderRound].some((round) => round?.approver_uuids.includes(userUuid));
   });
 }
 
@@ -3471,6 +3966,7 @@ function sendInvoiceToApproval(
     auto: { ...flow.auto_approval, value: 0 },
   });
   if (decision.route !== 'approval') {
+    if (decision.route === 'aboveLimit') return ABOVE_LIMIT_MESSAGE;
     return decision.route === 'noRule'
       ? 'Divergência de preço sem alçada para o tipo de operação da ordem: cadastre a alçada ou peça a nota com o preço combinado.'
       : `Divergência de preço sem aprovador da alçada na ${o.farm.description}: ajuste a alçada ou peça a nota com o preço combinado.`;
@@ -3529,6 +4025,8 @@ export interface DemoEntryOrderLine extends ReceivingLine {
   description: string;
   cost_mode: LineCostMode;
   operation: { uuid: string; name: string } | null;
+  /** 29/12/2026: imposto previsto na Ordem para a quantidade pedida; `null` = sem cálculo. */
+  taxes: OrderTaxLine | null;
   /** Rateio da linha (o ajustado na aprovação ou o que nasce dos padrões); vazio no item de armazém. */
   apportionment: { category: { uuid: string; name: string } | null; cost_center: { uuid: string; name: string } | null; percent: number }[];
 }
@@ -3571,6 +4069,8 @@ function entryOrderOf(o: OrderedPurchase): DemoEntryOrder {
         index,
         description: item.description,
         operation: demoOperationRef(line.operation_uuid),
+        // 29/12/2026: o imposto previsto da linha (a nota de entrada compara com o que veio).
+        taxes: o.order.taxes?.lines[index] ?? null,
         apportionment: cost.rows.map((row) => ({
           category: row.category ? { uuid: row.category.uuid, name: row.category.name } : null,
           cost_center: row.cost_center ? { uuid: row.cost_center.uuid, name: row.cost_center.name } : null,
@@ -3709,17 +4209,153 @@ export function demoEntryLinkState(
   return null;
 }
 
-function orderAction(action: string, run: (o: OrderedPurchase, body: Record<string, any>) => void): MockRoute {
+/** Ação da Ordem: devolve o detalhe; `run` que devolve um texto recusa com ele (422, `refuse`, mais abaixo). */
+function orderAction(action: string, run: (o: OrderedPurchase, body: Record<string, any>) => string | void): MockRoute {
   return {
     method: 'post',
     pattern: new RegExp(`^/prototype/purchase-orders/([^/]+)/${action}$`),
     handler: ({ match, body }) => {
       const o = byUuid(match[1]);
       if (!o || !hasOrder(o)) return { status: 404, body: null };
-      run(o, parseBody(body));
-      return { body: purchaseOrderDetail(o) };
+      const refused = run(o, parseBody(body));
+      return refused ? refuse(refused) : { body: purchaseOrderDetail(o) };
     },
   };
+}
+
+// ---- 29/12/2026 (front oficial): regras da Ordem com a MESMA frase da tela -------------------------------------
+
+const FLOW_TEXTS = languageRequestPurchases.requestPurchase.form.prototype.orderFlow;
+const REFUSALS = FLOW_TEXTS.refusals;
+const isReceiving = (o: OrderedPurchase) => [6, 7].includes(poStatus(o));
+/** CT-e que já baixaram alguma ordem (não aparecem de novo). */
+const usedCtes = () => new Set(PURCHASES.filter(hasOrder).flatMap((o) => (o.order.ctes ?? []).map((cte) => cte.uuid)));
+const orderMovement = (o: OrderedPurchase, justify: string) =>
+  o.movements.push({ status: poStatus(o), user: ME, at: new Date().toISOString(), elapsed: '', justify });
+
+/** Parcelas do envio: a parcela sem forma leva a do topo. */
+const readInstallments = (rows: unknown, method: number | null): InstallmentRow[] =>
+  (Array.isArray(rows) ? rows : []).map((row: Record<string, unknown>) => ({
+    due_date: row.due_date ? String(row.due_date).slice(0, 10) : null,
+    value: Number(row.value) || null,
+    payment_method: row.payment_method === null || row.payment_method === undefined ? method : Number(row.payment_method),
+  }));
+
+/** O que impede gravar as parcelas, na frase da tela; `null` quando fecham com o total a pagar. */
+function installmentsRefusal(rows: InstallmentRow[], total: number, orderDate: string): string | null {
+  const problem = installmentsProblem(rows, total, orderDate);
+  return problem ? installmentsProblemText(problem, REFUSALS, formatCurrencyBRL) : null;
+}
+
+const NO_LINE = { quantity: 0, received_quantity: 0, cancelled: false };
+
+const storedInstallments = (rows: InstallmentRow[]): DemoPayment['installments'] =>
+  rows.map((row, index) => ({
+    seq: index + 1,
+    due_date: row.due_date as string,
+    value: row.value as number,
+    status: 'open' as const,
+    payment_method: row.payment_method ?? null,
+  }));
+
+const METHOD_TEXTS = languageRequestQuotations.requestQuotation.paymentMethodOptions;
+const paymentMethodLabel = (method: number | null) =>
+  method === null
+    ? ''
+    : ([METHOD_TEXTS.aVista, METHOD_TEXTS.boleto, METHOD_TEXTS.cartao, METHOD_TEXTS.pix, METHOD_TEXTS.cheque][method] ?? '');
+
+const readExpenses = (raw: Record<string, unknown> | undefined) => ({
+  freight: Number(raw?.freight) || 0,
+  insurance: Number(raw?.insurance) || 0,
+  other: Number(raw?.other) || 0,
+});
+
+/** Itens da avulsa como a Ordem guarda (Onda 5: cada item com a sua Operação). */
+const readStandaloneItems = (items: unknown, operationUuid: string | null): DemoPurchaseOrderItem[] =>
+  (Array.isArray(items) ? items : []).map(
+    (item: { description: string; quantity: number; unit_price: number; operation_uuid?: string | null }) => ({
+      description: String(item.description),
+      // Leva 2 (02/12/2026): a descrição com o nome exato de um produto de demonstração vira o produto
+      // (armazém ou não); senão, vale o "movimenta estoque" do Tipo da operação (premissa).
+      product: catalogProduct(String(item.description)),
+      quantity: Number(item.quantity),
+      unitPrice: Number(item.unit_price) || 0,
+      operation_uuid: item.operation_uuid && item.operation_uuid !== operationUuid ? item.operation_uuid : null,
+    })
+  );
+
+/** IBS/CBS, total a pagar e as ordens que a avulsa gera (a prévia da tela e a criação usam a mesma conta). */
+function standaloneEstimate(items: DemoPurchaseOrderItem[], operationUuid: string | null, expenses: DemoPayment['expenses']) {
+  const operationOf = (item: DemoPurchaseOrderItem) => item.operation_uuid ?? operationUuid;
+  const taxes = demoOrderTaxLines(
+    items.map((item, index) => ({
+      item_uuid: String(index),
+      name: poItemName(item),
+      product_uuid: purchaseProduct(item.product ?? item.description)?.uuid ?? null,
+      operation_uuid: operationOf(item),
+      total: round2(item.quantity * item.unitPrice),
+      bonus: !demoOperationGeneratesFinancial(operationOf(item)),
+    }))
+  );
+  const lines = items.map((item, index) => ({
+    quantity: item.quantity,
+    unit_price: item.unitPrice,
+    received_quantity: 0,
+    cancelled: false,
+    generates_financial: demoOperationGeneratesFinancial(operationOf(item)),
+    tax_value: taxes[index].total,
+  }));
+  const totals = orderTotals(lines, expenses);
+  const orders = splitStandaloneLines(items.map((item) => demoLineGroup(operationOf(item)))).map((part, position) => ({
+    group: part.group,
+    item_indexes: part.indexes,
+    // As despesas do cabeçalho ficam na primeira ordem (a de produto).
+    payable: orderTotals(part.indexes.map((index) => lines[index]), position === 0 ? expenses : null).payable,
+  }));
+  return { taxes, totals, orders };
+}
+
+/**
+ * Avulsa com produto e serviço: `o` fica com os produtos (e o frete e as despesas) e nasce a "-2" com os serviços.
+ * A Operação da ordem fica na do tipo dela; a outra leva a da primeira linha. Cada parcela é repartida na proporção
+ * do total a pagar. A alçada é a da compra inteira: as duas levam a mesma rodada, cada uma com as suas decisões.
+ */
+function splitStandaloneOrder(o: OrderedPurchase, parts: { item_indexes: number[]; payable: number }[], now: string) {
+  const items = o.order.items.map((item) => ({ ...item, operation_uuid: poItemOperation(o, item) }));
+  const requested = o.items;
+  const headOperation = o.operation_uuid ?? null;
+  const headPart = demoLineGroup(headOperation) === 'service' ? 1 : 0;
+  const installmentsOf = o.order.payment ? splitInstallments(o.order.payment.installments, parts[0].payable) : null;
+  const orders = parts.map((part, position): OrderedPurchase => {
+    const own = part.item_indexes.map((index) => items[index]);
+    const operation = position === headPart ? headOperation : (own[0].operation_uuid ?? headOperation);
+    const target: OrderedPurchase =
+      position === 0
+        ? o
+        : { ...o, n: o.n * 100 + 2, code: childCode(o.code, 2), parent: o.n, stages: [...o.stages], movements: [...o.movements], order: { ...o.order } };
+    const payment = o.order.payment;
+    return Object.assign(target, {
+      operation_uuid: operation,
+      type: legacyTypeOfOperationKind(demoOperationItemKind(operation)) ?? 'P',
+      description: own.length > 1 ? `${own[0].description} e mais ${own.length - 1} item(ns)` : own[0].description,
+      items: part.item_indexes.map((index) => requested[index]),
+      order: {
+        ...target.order,
+        items: own.map((item) => ({ ...item, operation_uuid: item.operation_uuid === operation ? null : item.operation_uuid })),
+        payment:
+          payment && installmentsOf
+            ? { ...payment, installments: installmentsOf[position], expenses: position === 0 ? payment.expenses : NO_EXPENSES }
+            : undefined,
+        approval: o.order.approval ? { ...o.order.approval, decisions: [] } : undefined,
+      },
+    });
+  });
+  orders.slice(1).forEach((child) => PURCHASES.push(child));
+  orders.forEach((order) => {
+    // A soma do prazo da aprovação automática conta cada ordem uma vez.
+    if (order.order.autoApproved) order.order.autoApproved = { value: financialTotal(poLines(order)), at: now };
+    estimateOrderTaxes(order, now);
+  });
 }
 
 const FARMS = [SANTA_RITA, BOA_VISTA];
@@ -3733,10 +4369,29 @@ const purchaseOrderRoutes: MockRoute[] = [
       body: {
         providers: activeProviders().map((p) => ({ uuid: p.uuid, name: p.name })),
         farms: FARMS,
-        // Leva 2 (02/12/2026): quem pode ser o "Conferido por" da conferência física.
         people: Object.values(DEMO_PEOPLE),
+        // 29/12/2026 (front oficial): safras cadastradas (o campo mostra as ativas na data da compra).
+        harvests: DEMO_PURCHASE_HARVESTS,
       },
     }),
+  },
+  // 29/12/2026: prévia dos impostos, do total a pagar e das ordens que a avulsa gera, com a conta da criação.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/purchase-orders\/standalone-preview$/,
+    handler: ({ body }) => {
+      const input = parseBody(body);
+      const operationUuid = input.operation_uuid ? String(input.operation_uuid) : null;
+      const estimate = standaloneEstimate(readStandaloneItems(input.items, operationUuid), operationUuid, readExpenses(input.expenses));
+      return {
+        body: {
+          taxes: { at: new Date().toISOString(), lines: estimate.taxes },
+          payable_taxes: estimate.totals.taxes,
+          order_total: estimate.totals.payable,
+          orders: estimate.orders,
+        },
+      };
+    },
   },
   // 02/12/2026: prévia do caminho da avulsa (antes do detalhe `/{uuid}`, que também casaria o nome):
   // `?value=&operation_uuid=&farm_uuid=` → direto, aprovação automática, alçada ou bloqueada.
@@ -3762,7 +4417,22 @@ const purchaseOrderRoutes: MockRoute[] = [
             if (!farm || !params.operation_type_uuid) {
               return { status: 422, body: null, asError: true, message: 'Dados incompletos.' };
             }
-            return { body: approvalSimulation(Number(params.value) || 0, String(params.operation_type_uuid), farm.uuid, on) };
+            // 29/12/2026 (front oficial): só hoje ou adiante; origem e quem pede (padrão: Cotação e o usuário logado).
+            if (on < todayYmd()) {
+              return { status: 422, body: null, asError: true, message: 'Escolha hoje ou uma data futura.' };
+            }
+            const kind = params.kind === 'standalone' ? 'standalone' : 'quotation';
+            const requester = Object.values(DEMO_PEOPLE).find((p) => p.uuid === params.requester_uuid) ?? ME;
+            return {
+              body: approvalSimulation(
+                Number(params.value) || 0,
+                String(params.operation_type_uuid),
+                farm.uuid,
+                on,
+                kind,
+                requester.uuid
+              ),
+            };
           },
         } satisfies MockRoute,
       ]
@@ -3781,25 +4451,36 @@ const purchaseOrderRoutes: MockRoute[] = [
       if (!provider || !farm) return { status: 422, body: null };
       const operationUuid: string | null = input.operation_uuid ?? null;
       // Onda 5 (02/12): cada item com a sua Operação (a bonificação vai em outra linha).
-      const items: DemoPurchaseOrderItem[] = (input.items ?? []).map(
-        (item: { description: string; quantity: number; unit_price: number; operation_uuid?: string | null }) => ({
-          description: String(item.description),
-          // Leva 2 (02/12/2026): a descrição com o nome exato de um produto de demonstração vira o produto
-          // (armazém ou não); senão, vale o "movimenta estoque" do Tipo da operação (premissa).
-          product: catalogProduct(String(item.description)),
-          quantity: Number(item.quantity),
-          unitPrice: Number(item.unit_price) || 0,
-          operation_uuid: item.operation_uuid && item.operation_uuid !== operationUuid ? item.operation_uuid : null,
-        })
-      );
+      const items = readStandaloneItems(input.items, operationUuid);
+      if (items.length === 0) return refuse(FLOW_TEXTS.standalone.itemsRequired);
       // Onda F1 da fila fiscal: produto fora dos tipos aceitos pela Operação da linha é recusado (mesma
       // mensagem da tela).
       const refused = productNotAcceptedMessage(
         items.map((item) => ({ description: item.description, operation_uuid: item.operation_uuid ?? operationUuid }))
       );
       if (refused) return { status: 422, body: null, asError: true, message: refused };
-      const n = nextNumber();
+      // 29/12/2026 (front oficial): produto repetido com a mesma Operação, safra fora da data e parcelas que não
+      // fecham com o total a pagar (itens, despesas e IBS/CBS) são recusados com a frase da tela.
       const now = new Date().toISOString();
+      const repeated = repeatedItemPosition(
+        items.map((item) => ({ description: item.description, operation_uuid: item.operation_uuid ?? operationUuid }))
+      );
+      if (repeated) return refuse(REFUSALS.duplicateItem.replace('{n}', String(repeated)));
+      const harvestUuid = input.harvest_uuid ? String(input.harvest_uuid) : null;
+      if (harvestUuid && !harvestsForDate(DEMO_PURCHASE_HARVESTS, now).some((harvest) => harvest.uuid === harvestUuid)) {
+        return refuse(REFUSALS.harvestOutOfPeriod);
+      }
+      const expenses = readExpenses(input.payment?.expenses);
+      const method = input.payment?.payment_method ?? null;
+      const estimate = standaloneEstimate(items, operationUuid, expenses);
+      const rows = readInstallments(input.payment?.installments, method);
+      const wrong = installmentsRefusal(rows, estimate.totals.payable, now);
+      if (wrong) return refuse(wrong);
+      const payment: DemoPayment | undefined =
+        rows.length > 0 || expenses.freight || expenses.insurance || expenses.other
+          ? { condition: paymentMethodLabel(method), payment_method: method, installments: storedInstallments(rows), expenses }
+          : undefined;
+      const n = nextNumber();
       const o: OrderedPurchase = {
         n,
         code: pad4(n),
@@ -3833,14 +4514,15 @@ const purchaseOrderRoutes: MockRoute[] = [
           // Entrega e pagamento combinados com o fornecedor (opcionais no formulário).
           delivery: input.delivery
             ? {
-                freight_type: input.delivery.freight_type,
+                freight_type: input.delivery.freight_type ?? null,
                 place: String(input.delivery.place),
                 carrier: input.delivery.carrier ?? undefined,
                 needs_unloading: !!input.delivery.needs_unloading,
                 note: input.delivery.note ?? undefined,
               }
             : undefined,
-          payment: input.payment ?? undefined,
+          payment,
+          harvest_uuid: harvestUuid,
           items,
         },
       };
@@ -3855,7 +4537,9 @@ const purchaseOrderRoutes: MockRoute[] = [
           body: null,
           asError: true,
           message:
-            decision.route === 'noRule'
+            decision.route === 'aboveLimit'
+              ? ABOVE_LIMIT_MESSAGE
+              : decision.route === 'noRule'
               ? `Sem alçada de aprovação para o tipo de operação ${type?.name ?? 'da ordem'}.`
               : `Sem aprovadores da alçada na ${farm.description}: nenhum aprovador da faixa controla a fazenda (na dupla aprovação, com encarregado ativo).`,
         };
@@ -3886,6 +4570,9 @@ const purchaseOrderRoutes: MockRoute[] = [
             : 'Ordem avulsa, sem solicitação nem cotação.',
       });
       PURCHASES.push(o);
+      // 29/12/2026: produto e serviço juntos viram duas ordens (a de serviço com o código "-2").
+      if (estimate.orders.length > 1) splitStandaloneOrder(o, estimate.orders, now);
+      else estimateOrderTaxes(o, now);
       return { status: 201, body: purchaseOrderDetail(o) };
     },
   },
@@ -3913,8 +4600,76 @@ const purchaseOrderRoutes: MockRoute[] = [
       },
     })
   ),
-  orderAction('forecast', (o, body) => {
-    o.order.forecast = String(body.date ?? '') || undefined;
+  // 29/12/2026 (front oficial), "Editar entrega": previsão, destino, transportadora, descarga e observação. O tipo de
+  // frete foi combinado antes e não muda. A primeira previsão fica guardada ("Previsão original").
+  // ~~"forecast" (só a data)~~.
+  orderAction('delivery', (o, body) => {
+    if (!isReceiving(o)) return REFUSALS.deliveryStage;
+    const forecast = String(body.delivery_forecast ?? '').slice(0, 10) || undefined;
+    if (forecast !== o.order.forecast) {
+      o.order.originalForecast = o.order.originalForecast ?? o.order.forecast;
+      o.order.forecast = forecast;
+      if (forecast === o.order.originalForecast) o.order.originalForecast = undefined;
+    }
+    const text = (value: unknown, max: number) => String(value ?? '').trim().slice(0, max);
+    o.order.delivery = {
+      freight_type: (o.order.delivery ?? o.delivery)?.freight_type ?? null,
+      place: text(body.place, 255),
+      carrier: text(body.carrier, 255) || undefined,
+      needs_unloading: !!body.needs_unloading,
+      note: text(body.note, 2000) || undefined,
+    };
+    orderMovement(o, 'Entrega da ordem atualizada.');
+  }),
+  // "Editar parcelas": só aguardando a compra; a soma fecha com o total a pagar.
+  orderAction('installments', (o, body) => {
+    if (poStatus(o) !== 6) return REFUSALS.installmentsStage;
+    const current = o.order.payment;
+    const method = paymentView(current)?.payment_method ?? null;
+    const rows = readInstallments(body.installments, method);
+    const wrong = installmentsRefusal(rows, poTotals(o).payable, o.order.date);
+    if (wrong) return wrong;
+    o.order.payment = { ...(current ?? { condition: '', payment_method: null, expenses: NO_EXPENSES }), installments: storedInstallments(rows) };
+    orderMovement(o, 'Parcelas da ordem alteradas.');
+  }),
+  // "Calcular estimativa"/"Recalcular": em aprovação ou aguardando a compra; as parcelas acompanham o novo total.
+  orderAction('tax-estimates', (o) => {
+    if (![3, 6].includes(poStatus(o))) return REFUSALS.taxesStage;
+    estimateOrderTaxes(o, new Date().toISOString());
+  }),
+  // "Vincular CT-e": o valor baixa as linhas de frete, na proporção do saldo; acima do saldo, só com o aceite.
+  {
+    method: 'get',
+    pattern: /^\/prototype\/purchase-orders\/([^/]+)\/ctes$/,
+    handler: ({ match, params }) => {
+      const o = byUuid(match[1]);
+      if (!o || !hasOrder(o)) return { status: 404, body: null };
+      return { body: searchDemoCtes(String(params.search ?? ''), usedCtes()) };
+    },
+  },
+  orderAction('link-cte', (o, body) => {
+    if (!isReceiving(o)) return REFUSALS.cteStage;
+    const lines = poGroupedLines(o);
+    const balance = freightBalanceOf(lines);
+    if (balance <= 0) return REFUSALS.cteNoBalance;
+    const cte = searchDemoCtes('', usedCtes()).find((row) => row.uuid === body.cte_uuid);
+    if (!cte) return REFUSALS.cteUsed;
+    if (cteAboveBalance(cte.value, balance) && !body.accept) return REFUSALS.cteAccept;
+    o.order.ctes = [
+      ...(o.order.ctes ?? []),
+      {
+        uuid: cte.uuid,
+        number: cte.number,
+        series: cte.series,
+        carrier: cte.carrier,
+        issued_at: cte.issued_at,
+        value: cte.value,
+        linked_value: Math.min(cte.value, balance),
+        linked_at: new Date().toISOString(),
+      },
+    ];
+    receiveOnOrder(o, allocateCte(cte.value, lines));
+    orderMovement(o, `CT-e ${cte.number} vinculado: linhas de frete baixadas.`);
   }),
   // ~~"receipt" (Registrar recebimento: NF + quantidades, baixava o saldo)~~ — decisões do dono de 02/12/2026
   // (leva 2): o saldo só baixa pela NOTA VINCULADA e a chegada física virou a CONFERÊNCIA.
@@ -3997,18 +4752,16 @@ const purchaseOrderRoutes: MockRoute[] = [
       return { body: purchaseOrderDetail(o) };
     },
   },
-  // "Conferência física": `{ checked_by_uuid, checked_at, note, items: [{ item_uuid, quantity, concludes }] }`.
-  // Registra a chegada SEM mexer no saldo; premissa: a linha de serviço marcada "concluir" (serviço sem nota)
-  // baixa o saldo dela.
+  // "Conferência física": `{ note, items: [{ item_uuid, quantity, concludes }] }`. Registra a chegada SEM mexer no
+  // saldo; premissa: a linha de serviço marcada "Dar baixa sem nota" baixa o saldo dela. 29/12/2026 (front
+  // oficial): quem conferiu e a hora são do sistema. ~~`checked_by_uuid` e `checked_at` no envio~~.
   {
     method: 'post',
     pattern: /^\/prototype\/purchase-orders\/([^/]+)\/conference$/,
     handler: ({ match, body }) => {
       const o = byUuid(match[1]);
       if (!o || !hasOrder(o)) return { status: 404, body: null };
-      if (![6, 7].includes(poStatus(o))) {
-        return { status: 422, body: null, asError: true, message: 'A ordem não está aguardando entrega.' };
-      }
+      if (!isReceiving(o)) return refuse(REFUSALS.physicalStage);
       const input = parseBody(body);
       const lines = poReceivingLines(o);
       const items = (Array.isArray(input.items) ? input.items : []).map((item: Record<string, unknown>) => ({
@@ -4016,20 +4769,21 @@ const purchaseOrderRoutes: MockRoute[] = [
         quantity: Number(item.quantity) || 0,
         concludes: !!item.concludes,
       }));
-      const checkedBy = input.checked_by_uuid ? String(input.checked_by_uuid) : null;
-      const checkedAt = String(input.checked_at ?? '');
-      const error = validateConference({ checked_by_uuid: checkedBy, checked_at: checkedAt, items }, lines);
+      const checkedAt = new Date().toISOString();
+      const error = validateConference({ items }, lines);
       if (error) {
-        const message = {
-          person: 'Escolha quem conferiu.',
-          date: 'Informe a data da conferência.',
-          items: 'Informe a quantidade de ao menos um item.',
-          overBalance: 'O serviço concluído não pode passar do saldo da linha.',
-        }[error];
-        return { status: 422, body: null, asError: true, message };
+        const texts = FLOW_TEXTS.physicalConference;
+        const balances = lines.filter((line) => items.some((item: (typeof items)[number]) => item.item_uuid === line.uuid && item.concludes && item.quantity > lineBalance(line)));
+        return refuse(
+          {
+            items: texts.nothingSelected,
+            concludeEmpty: texts.concludeEmpty,
+            overBalance: texts.concludeExceeds.replace('{balance}', balances[0] ? lineBalance(balances[0]).toLocaleString('pt-BR') : ''),
+          }[error]
+        );
       }
       const receive = conferenceReceipt(lines, items);
-      const by = personRef(checkedBy as string);
+      const by = ME;
       o.order.conferences = [
         ...(o.order.conferences ?? []),
         {
@@ -4043,6 +4797,7 @@ const purchaseOrderRoutes: MockRoute[] = [
               index: poItemIndex(o, item.item_uuid),
               quantity: item.quantity,
               concluded: !!receive[item.item_uuid],
+              balanceBefore: lineBalance(lines.find((line) => line.uuid === item.item_uuid) ?? NO_LINE),
             }))
             .filter((row: { index: number }) => row.index >= 0),
         },
@@ -4120,7 +4875,14 @@ const purchaseOrderRoutes: MockRoute[] = [
       if (!FISCAL_PROTOTYPE || !o || !hasOrder(o)) return { status: 404, body: null };
       const input = parseBody(body);
       const view = purchaseOrderDetail(o);
-      const base = orderPayableBase({ items: view.items, installments: o.order.payment?.installments ?? [] }, defaultPayableDue(todayYmd()));
+      const base = orderPayableBase(
+        {
+          items: view.items,
+          installments: o.order.payment?.installments ?? [],
+          extras: orderReceivedExtras(poLines(o), o.order.payment?.expenses),
+        },
+        defaultPayableDue(todayYmd())
+      );
       const installmentsIn = Array.isArray(input.installments)
         ? input.installments.map((row: Record<string, unknown>, index: number) => ({
             seq: index + 1,
@@ -4166,55 +4928,37 @@ const purchaseOrderRoutes: MockRoute[] = [
       return { body: result.payable };
     },
   },
-  // Onda F7b (03/12/2026): Operação por linha também na Ordem gerada pela Cotação (ESP-23, regra 2), como na avulsa.
-  // `{ item_uuid, operation_uuid }` (`null` = a da Ordem). Mesma regra e mesma frase da tela (`lineOperation.ts`); o
-  // produto tem de ser aceito pelo Tipo da nova Operação. O rateio da linha renasce dos padrões, salvo o ajustado.
-  {
-    method: 'post',
-    pattern: /^\/prototype\/purchase-orders\/([^/]+)\/line-operation$/,
-    handler: ({ match, body }) => {
-      const o = byUuid(match[1]);
-      if (!FISCAL_PROTOTYPE || !o || !hasOrder(o)) return { status: 404, body: null };
-      const input = parseBody(body);
-      const index = poItemIndex(o, String(input.item_uuid ?? ''));
-      if (index < 0) return { status: 404, body: null };
-      const item = o.order.items[index];
-      const nextUuid = input.operation_uuid ? String(input.operation_uuid) : null;
-      const nextOperation = nextUuid ?? o.operation_uuid ?? null;
-      if (nextUuid && !demoOperationRef(nextUuid)) return { status: 422, body: null, asError: true, message: 'Operação não encontrada.' };
-      const texts = languageRequestPurchases.requestPurchase.form.prototype.purchaseOrder;
-      const problem = lineOperationProblem(
-        {
-          status: poStatus(o),
-          line: {
-            received_quantity: poReceived(o, index),
-            cancelled: poCancelled(o, index),
-            generates_financial: demoOperationGeneratesFinancial(poItemOperation(o, item)),
-          },
-        },
-        { generates_financial: demoOperationGeneratesFinancial(nextOperation) }
-      );
-      if (problem) return { status: 422, body: null, asError: true, message: lineOperationProblemText(problem, texts) };
-      const notAccepted = productNotAcceptedMessage([{ description: poItemName(item), operation_uuid: nextOperation }]);
-      if (notAccepted) return { status: 422, body: null, asError: true, message: notAccepted };
-      item.operation_uuid = nextUuid;
-      o.movements.push({
-        status: poStatus(o),
-        user: ME,
-        at: entryNow(),
-        elapsed: '',
-        justify: `Operação da linha ${index + 1} alterada para ${demoOperationRef(nextOperation)?.name ?? '—'}.`,
-      });
-      return { body: purchaseOrderDetail(o) };
-    },
-  },
-  // Cancelar saldo: o que falta deixa de ser esperado.
+  // ~~Operação da linha trocada na Ordem ("line-operation", Onda F7b, 03/12/2026)~~: 29/12/2026 (front oficial), na
+  // Ordem a Operação da linha é só leitura.
+  // Cancelar saldo POR LINHA (29/12/2026, front oficial): `{ lines: [{ item_uuid, quantity }], justification }`. O que
+  // foi cancelado sai do saldo e do total a pagar, e as parcelas acompanham. ~~O saldo inteiro da Ordem~~.
   orderAction('cancel-balance', (o, body) => {
-    o.order.cancelled = o.order.items
-      .map((item, index) => (poReceived(o, index) < item.quantity ? index : -1))
-      .filter((index) => index >= 0);
+    if (!isReceiving(o)) return REFUSALS.cancelStage;
+    const lines = (Array.isArray(body.lines) ? body.lines : []).map((line: Record<string, unknown>) => ({
+      item_uuid: String(line.item_uuid ?? ''),
+      quantity: Number(line.quantity) || 0,
+    }));
+    const justification = String(body.justification ?? '').trim().slice(0, 600);
+    const problem = cancelBalanceProblem(poReceivingLines(o), { lines, justification });
+    if (problem) {
+      return {
+        nothing: FLOW_TEXTS.cancelBalance.nothingSelected,
+        line: REFUSALS.lineNotFound,
+        above: REFUSALS.cancelAboveBalance,
+        justification: REFUSALS.cancelJustification,
+      }[problem];
+    }
+    const cancelled = { ...(o.order.cancelledQty ?? {}) };
+    lines
+      .filter((line: { quantity: number }) => line.quantity > 0)
+      .forEach((line: { item_uuid: string; quantity: number }) => {
+        const index = poItemIndex(o, line.item_uuid);
+        cancelled[index] = (cancelled[index] ?? 0) + line.quantity;
+      });
+    o.order.cancelledQty = cancelled;
+    fitInstallments(o);
     settlePurchaseOrder(o);
-    o.movements.push({ status: o.order.status, user: ME, at: new Date().toISOString(), elapsed: '', justify: `Saldo cancelado: ${body.justify ?? ''}` });
+    orderMovement(o, `Saldo cancelado: ${justification}`);
   }),
   {
     method: 'get',
@@ -4236,6 +4980,95 @@ const purchaseOrderRoutes: MockRoute[] = [
   },
 ];
 
+// ---- "Mais ações" da Ordem (29/12/2026, front oficial) ---------------------------------------------------------
+// As mesmas rotas da API que a tela oficial usa; só respondem para o objeto na etapa Ordem.
+
+const orderOnly = (
+  method: MockRoute['method'],
+  action: string,
+  run: (o: OrderedPurchase, body: Record<string, any>) => ReturnType<MockRoute['handler']>
+): MockRoute => ({
+  method,
+  pattern: new RegExp(`^/request-purchases/([0-9a-f-]{36})/${action}$`),
+  handler: ({ match, body }) => {
+    const o = byUuid(match[1]);
+    return o && hasOrder(o) ? run(o, parseBody(body)) : { status: 404, body: null };
+  },
+});
+
+const orderMoreActionRoutes: MockRoute[] = [
+  orderOnly('get', 'transfer-options', (o) => ({
+    body: Object.values(DEMO_PEOPLE).filter((person) => person.uuid !== poResponsible(o)?.uuid),
+  })),
+  orderOnly('post', 'transfer', (o, body) => {
+    if (poStatus(o) === STANDALONE_ORDER_STATUS.awaitingApproval) return refuse(FLOW_TEXTS.orderDetail.transferInApproval);
+    const person = Object.values(DEMO_PEOPLE).find((row) => row.uuid === body.responsible_uuid);
+    const justify = String(body.justify ?? '').trim();
+    if (!person || !justify) return refuse('Este campo deve ser preenchido.');
+    o.order.responsible = { uuid: person.uuid, name: person.name };
+    orderMovement(o, `Transferência: ${justify}`);
+    return { body: detail(o) };
+  }),
+  orderOnly('post', 'receive', (o) => {
+    if (poResponsible(o)) return refuse('Esta solicitação foi recebida por outro responsável');
+    o.order.responsible = ME;
+    return { body: detail(o) };
+  }),
+  orderOnly('put', 'inform-status', (o, body) => {
+    const status = Number(body.status);
+    const justify = String(body.justify ?? '').trim();
+    if (![7, 10].includes(status) || !justify) return refuse('Este campo deve ser preenchido.');
+    if (!isReceiving(o)) return refuse(REFUSALS.cancelStage);
+    o.order.status = status;
+    o.dueDate = body.financial_due_date ? String(body.financial_due_date) : undefined;
+    orderMovement(o, justify);
+    return { body: detail(o) };
+  }),
+  orderOnly('get', 'order-pdf', (o) => ({ body: orderPdfOf(o) })),
+  orderOnly('post', 'send-order-email', (o) => {
+    orderMovement(o, `Ordem enviada por e-mail para ${PROVIDERS[o.order.provider].email}.`);
+    return { status: 202, body: null };
+  }),
+];
+
+/** PDF simples da Ordem (código, fornecedor e total), montado na hora: abre no navegador sem servidor. */
+function orderPdfOf(o: OrderedPurchase) {
+  const plain = (text: string) =>
+    text
+      .normalize('NFD')
+      .replace(/[^\x20-\x7e]/g, '')
+      .replace(/[\\()]/g, ' ');
+  const lines = [
+    `Ordem de compra ${o.code}`,
+    `Fornecedor: ${PROVIDERS[o.order.provider].name}`,
+    `Fazenda: ${o.farm.description}`,
+    ...o.order.items.map((item) => `${item.quantity} x ${poItemName(item)}: R$ ${round2(item.quantity * item.unitPrice).toFixed(2)}`),
+    `Total a pagar: R$ ${poTotals(o).payable.toFixed(2)}`,
+  ];
+  const stream = `BT /F1 12 Tf 50 790 Td 18 TL ${lines.map((line) => `(${plain(line)}) Tj T*`).join(' ')} ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((object, index) => {
+    const at = pdf.length;
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((at) => `${String(at).padStart(10, '0')} 00000 n \n`).join('')}`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const url =
+    typeof URL.createObjectURL === 'function'
+      ? URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }))
+      : `data:application/pdf;base64,${btoa(pdf)}`;
+  return { path: `ordem-${o.code}.pdf`, url };
+}
+
 // ---- Etapa Cotação: lista e detalhe ---------------------------------------------------------------
 
 /** As Ordens que a Cotação gerou: o próprio objeto (já na etapa Ordem) e os filhos por fornecedor. */
@@ -4245,8 +5078,14 @@ const ordersOfQuotation = (o: DemoPurchase): OrderedPurchase[] =>
 function quotationSummary(o: DemoPurchase) {
   const quote = o.quote!;
   const received = (o.quotations ?? []).filter((r) => r.status === 3);
+  // 29/12/2026 (front oficial): valor final (itens + frete − desconto) e quantos itens ela cobre (`null` = só o total).
   const lowest = received
-    .map((r) => ({ value: r.total - (r.discount ?? 0), provider: PROVIDERS[r.provider].name }))
+    .map((r) => ({
+      value: quotationNetOf(r),
+      provider: PROVIDERS[r.provider].name,
+      covered: r.prices ? r.prices.filter((price) => price !== null).length : null,
+      total: o.items.filter((item) => !item.cancelled).length,
+    }))
     .sort((a, b) => a.value - b.value)[0];
   const roundParent = quote.roundOf ? byN(quote.roundOf) : undefined;
   return {
@@ -4269,7 +5108,25 @@ function quotationSummary(o: DemoPurchase) {
     lowest: lowest ?? null,
     orders_count: ordersOfQuotation(o).length,
     flow_profile: profileOf(o),
+    // 29/12/2026 (front oficial): avisos da lista (itens sem fornecedor e propostas deles em aprovação) e quem decide
+    // agora ("Para eu aprovar").
+    uncovered_items_count: uncoveredIndexes(o).length,
+    open_approval_rounds_count: o.quote?.follow ? o.quote.approval?.orders.length ?? 0 : 0,
+    deciders: decidersOf(o),
+    // O que a linha da lista oferece para os itens pendentes.
+    can: pendingActions(o),
   };
+}
+
+/** Quem pode decidir a Cotação agora: os encarregados na ciência ou os aprovadores na vez. */
+function decidersOf(o: DemoPurchase): string[] {
+  const quote = o.quote;
+  if (!quote || !isQuoteDeciding(o)) return [];
+  if (quote.stored === 'aguardando_ciencia') return quote.science?.supervisor_uuids ?? [];
+  const round = quote.approval;
+  if (quote.stored !== 'aguardando_aprovacao' || !round) return [];
+  const approvers = purchaseParameters.approvers();
+  return approvers.map((a) => a.user_uuid).filter((uuid) => canDecideApprovalNow(round, approvers, uuid));
 }
 
 /**
@@ -4280,8 +5137,16 @@ function awardedOf(o: DemoPurchase) {
   const round = o.quote?.approval;
   if (!round) return [];
   const cents = (value: number) => Math.round(value * 100) / 100;
+  const proposals = proposalsOf(o, true);
   return round.orders.map((award) => {
     const provider = PROVIDERS[award.provider];
+    const response = o.quotations?.findIndex((q) => q.provider === award.provider) ?? -1;
+    // 29/12/2026 (front oficial): comparação com o melhor preço e com o fornecedor mais barato dos mesmos itens.
+    const brief = proposalBrief(
+      `${uuidOf(o.n)}-q${response}`,
+      award.items.map((row) => itemUuidOf(o.n, row.index)),
+      proposals
+    );
     const items = award.items.map((row) => {
       const item = o.items[row.index];
       return {
@@ -4291,6 +5156,7 @@ function awardedOf(o: DemoPurchase) {
         quantity: row.quantity,
         unit_price: row.unitPrice,
         total: cents(row.quantity * row.unitPrice),
+        over_best: brief.overBest[itemUuidOf(o.n, row.index)] ?? null,
       };
     });
     const itemsTotal = cents(items.reduce((sum, row) => sum + row.total, 0));
@@ -4305,7 +5171,9 @@ function awardedOf(o: DemoPurchase) {
       total: cents(itemsTotal + freight - discount),
       payment: award.payment ?? null,
       delivery_days: award.deliveryDays ?? null,
-      accepts_partial: demoSupplier(provider.uuid)?.data.commercial.accepts_partial ?? false,
+      // 29/12/2026: o que o fornecedor respondeu nesta proposta (~~o padrão da ficha dele~~).
+      accepts_partial: o.quotations?.[response]?.acceptsPartial ?? false,
+      comparison: brief.comparison,
     };
   });
 }
@@ -4313,23 +5181,42 @@ function awardedOf(o: DemoPurchase) {
 function quotationDetail(o: DemoPurchase) {
   const quote = o.quote!;
   const open = o.stage === 'cotacao' && quote.stored === 'aberta';
+  const actions = pendingActions(o);
+  const following = quote.follow ? quote.approval?.orders ?? [] : [];
   return {
     ...quotationSummary(o),
+    // 29/12/2026 (front oficial): itens pendentes e as saídas de cada um.
+    uncovered: uncoveredItems(o),
+    can: actions,
+    // A situação da proposta dos itens pendentes ("Seguir com fornecedor"); `null` sem proposta em decisão.
+    follow_status: quote.follow ? quote.stored : null,
     finished_at: quote.finishedAt ?? null,
     cancelled_at: quote.cancelledAt ?? null,
     cancel_note: quote.cancelNote ?? null,
     // Onda 6 (02/12): faixa de cotação, alçada e a rodada de aprovação (só enquanto pode finalizar).
-    parameters: open ? quotationParameters(o) : undefined,
+    // 29/12/2026: também para "Seguir com fornecedor" (a proposta dos itens pendentes passa pela mesma alçada).
+    parameters: open || actions.follow_quoted_supplier ? quotationParameters(o) : undefined,
     ...quotationApproval(quote),
     // Leva 2 (02/12/2026): as linhas escolhidas com o rateio (só enquanto há rodada).
     cost_lines: quotationCostLines(o),
     awarded: awardedOf(o),
-    items: o.items.map((item, index) => ({
-      uuid: itemUuidOf(o.n, index),
-      product: item.product ?? null,
-      description: item.description,
-      quantity: item.quantity ?? 0,
-    })),
+    items: o.items.map((item, index) => {
+      const round = roundOfItem(o, index);
+      const award = following.find((row) => row.items.some((line) => line.index === index));
+      return {
+        uuid: itemUuidOf(o.n, index),
+        product: item.product ?? null,
+        description: item.description,
+        quantity: item.quantity ?? 0,
+        // 29/12/2026 (front oficial): a operação do item ("Corrigir operação"; `null` = a da cotação), se já tem preço
+        // e o destino do que não está em ordem.
+        operation: demoOperationRef(item.operation_uuid),
+        priced: isPricedItem(o, index),
+        round: round ? { uuid: uuidOf(round.n), code: round.code } : null,
+        closed: item.closed ? { reason: item.closed.justification, by: item.closed.by, at: item.closed.at } : null,
+        in_approval: award ? PROVIDERS[award.provider].name : null,
+      };
+    }),
     orders: ordersOfQuotation(o).map((po) => {
       const summary = purchaseOrderSummary(po);
       return {
@@ -4350,6 +5237,166 @@ function quotationDetail(o: DemoPurchase) {
       .map((child) => ({ uuid: uuidOf(child.n), code: child.code, stage: child.stage, items_count: child.items.length })),
     stage_history: stageHistoryOf(o),
   };
+}
+
+/** Algum fornecedor já informou o preço do item? */
+const isPricedItem = (o: DemoPurchase, index: number) =>
+  (o.quotations ?? []).some((q) => q.status === 3 && (q.prices?.[index] ?? null) !== null);
+
+const refuse = (message: string): MockResult => ({ status: 422, body: null, asError: true, message });
+
+type FinishOrderInput = {
+  quotation_uuid: string;
+  payment_condition?: string | null;
+  items?: { item_uuid: string; quantity: number; unit_price: number }[];
+};
+
+/**
+ * As propostas aprovadas pelo comprador, com as conferências, a alçada e o que acontece depois: Ordens direto, ou a
+ * rodada de ciência e aprovação. Serve ao "Finalizar" e ao "Seguir com fornecedor" (29/12/2026), que no segundo vale
+ * só para os itens pendentes. Devolve a recusa ou `null`.
+ */
+function submitAwards(o: DemoPurchase, orders: FinishOrderInput[], follow: boolean): MockResult | null {
+  const quote = o.quote!;
+  const itemIndex = (itemUuid: string) => o.items.findIndex((_, index) => itemUuidOf(o.n, index) === itemUuid);
+  const pendingUuids = follow ? uncoveredIndexes(o).map((index) => itemUuidOf(o.n, index)) : [];
+  // Os itens pendentes levam o frete e o desconto na proporção; quem não aceita parcial e já teve item em ordem fica fora.
+  const proposals: Proposal[] = follow
+    ? pendingProposals(proposalsOf(o, true), pendingUuids).filter((p) => !p.blocked)
+    : proposalsOf(o);
+  const awards: DemoAward[] = [];
+  for (const order of orders) {
+    const index = (o.quotations ?? []).findIndex((_r, i) => `${uuidOf(o.n)}-q${i}` === order.quotation_uuid);
+    const response = o.quotations?.[index];
+    const proposal = proposals.find((p) => p.uuid === order.quotation_uuid);
+    if (!response || (follow && !proposal)) continue;
+    const items = (order.items ?? [])
+      .map((row) => ({ index: itemIndex(row.item_uuid), quantity: Number(row.quantity), unitPrice: Number(row.unit_price) }))
+      .filter((row) => row.index >= 0 && row.quantity > 0);
+    if (items.length === 0) continue;
+    // 29/12/2026 (front oficial): com mais de uma condição oferecida, o comprador escolhe.
+    const conditions = paymentConditionsOf(response);
+    if (conditions.length > 1 && !conditions.includes(order.payment_condition ?? '')) {
+      return refuse(QUOTATION_TEXTS.finish.paymentRequired.replace('{provider}', PROVIDERS[response.provider].name));
+    }
+    // 08/12/2026 (aprovação por proposta): a Ordem leva as condições cotadas pelo fornecedor.
+    awards.push({
+      provider: response.provider,
+      freight: (follow ? proposal?.freight : response.freight) ?? 0,
+      discount: (follow ? proposal?.discount : response.discount) ?? 0,
+      payment: conditions.length > 1 ? order.payment_condition ?? undefined : response.payment,
+      deliveryDays: response.deliveryDays,
+      items,
+    });
+  }
+  if (awards.length === 0) return refuse('Aprove ao menos uma proposta.');
+  // 08/12/2026: a unidade de aprovação é a PROPOSTA — nenhum item em duas Ordens, e a proposta que não aceita
+  // fornecimento parcial vai com todos os itens que cotou (`validateProposalOrders`).
+  const orderError = validateProposalOrders(
+    proposals,
+    orders.map((order) => ({
+      proposalUuid: order.quotation_uuid,
+      itemUuids: (order.items ?? []).map((row) => row.item_uuid),
+    }))
+  );
+  if (orderError) {
+    return refuse(
+      {
+        duplicateItem: 'Há item em mais de uma proposta aprovada: escolha de qual proposta ele sai.',
+        partialNotAccepted: 'Uma proposta que não aceita fornecimento parcial precisa ir com todos os itens cotados.',
+        notQuoted: 'Há item que a proposta aprovada não cotou.',
+      }[orderError]
+    );
+  }
+  // Regra vigente (02/12): o valor que vale é o TOTAL DAS ESCOLHAS — ele define a faixa de cotação (mínimo de
+  // cotações), a alçada e a aprovação automática. 08/12/2026: com o frete e o desconto cotados.
+  const value = round2(awards.reduce((sum, award) => sum + awardTotalOf(award), 0));
+  const supervisors = supervisorUuidsOf(o);
+  const plan = finishPlan({
+    ...decisionInput(o, value),
+    quoteBands: purchaseParameters.quoteBands(),
+    answered: answeredOf(o),
+    supervisorUuids: supervisors,
+  });
+  // Onda 6 (02/12): sem o mínimo de cotações respondidas da faixa, a compra não avança.
+  if (plan.path === 'quotes') {
+    return refuse(`Faltam ${plan.quote.missing} cotação(ões) respondida(s) para a faixa do total escolhido.`);
+  }
+  const { decision, science } = plan;
+  const type = demoOperationTypeOf(o.operation_uuid);
+  if (decision.route === 'noRule') {
+    return refuse(`Sem alçada de aprovação para o tipo de operação ${type?.name ?? 'da cotação'}.`);
+  }
+  // 29/12/2026 (front oficial): o valor passa do teto do último nível da alçada.
+  if (decision.route === 'aboveLimit') return refuse(ABOVE_LIMIT_MESSAGE);
+  // 02/12: a faixa tem alçada, mas nenhum aprovador dela que controla a fazenda pode começar.
+  if (decision.route === 'noApprover') {
+    return refuse(
+      `Sem aprovadores da alçada na ${o.farm.description}: nenhum aprovador da faixa controla a fazenda (na dupla aprovação, com encarregado ativo).`
+    );
+  }
+  if (decision.route === 'approval') {
+    const rule = purchaseParameters.approvalRules().find((r) => r.operation_type_uuid === type?.uuid);
+    const now = new Date().toISOString();
+    // 02/12 (fusão com Autorizadores): no Completo, com encarregado do solicitante, a ciência vem antes.
+    quote.approval = {
+      requested_at: now,
+      value,
+      operation_type: type,
+      band: rule ? bandRange(rule.tiers, decision.tierIndex) : { from: null, to: null },
+      required: decision.required,
+      approver_uuids: decision.approver_uuids,
+      excluded_uuids: decision.excluded_uuids,
+      decisions: [],
+      orders: awards,
+    };
+    quote.science = science
+      ? { requested_at: now, requester_uuid: requesterOf(o).uuid, supervisor_uuids: supervisors }
+      : undefined;
+    if (follow) quote.follow = true;
+    else quote.scienceSkipped = profileOf(o) === 'completo' && !science;
+    const what = follow ? 'Proposta de itens pendentes' : 'Finalizada';
+    o.movements.push({
+      status: science ? 4 : 3,
+      user: ME,
+      at: now,
+      elapsed: '',
+      justify: science
+        ? `${what} acima da aprovação automática: aguardando a ciência do encarregado do solicitante.`
+        : `${what} acima da aprovação automática: aguardando a alçada (${decision.required} aprovação(ões)).`,
+    });
+    // Aberta ou Em análise (conferido antes): vai para a ciência ou direto para a aprovação.
+    moveTo(o, nextApprovalStatus('aberta', { type: 'finish', route: decision.route, science }), ME);
+    return null;
+  }
+  if (follow) {
+    followQuotation(o, awards, ME, decision.route === 'auto');
+    return null;
+  }
+  if (decision.route === 'auto') quote.autoApproved = { value, at: new Date().toISOString() };
+  finishQuotation(o, awards, ME);
+  return null;
+}
+
+/** Grava o que o comprador digitou na cotação do fornecedor; devolve a recusa, com a frase da tela. */
+function applyManualResponse(q: DemoQuotation, input: Record<string, any>): MockResult | null {
+  const { form, publicForm } = languageRequestQuotations.requestQuotation;
+  const numberOrUndefined = (value: unknown) =>
+    value === null || value === undefined || value === '' ? undefined : Number(value);
+  const freight = numberOrUndefined(input.freight_value);
+  const deliveryDays = numberOrUndefined(input.delivery_days);
+  const problem = quotationResponseProblem(
+    { freight, deliveryDays },
+    { ...form.validation, freightMin: publicForm.validation.freightMin },
+    MANUAL_DELIVERY_DAYS_MAX
+  );
+  if (problem) return { ...refuse(problem.message), errors: { [problem.field]: [problem.message] } };
+  q.freight = freight;
+  q.deliveryDays = deliveryDays;
+  if (input.accepts_partial !== undefined) q.acceptsPartial = !!input.accepts_partial;
+  q.requiresFile = !!input.requires_file;
+  q.note = String(input.note ?? '').trim() || null;
+  return null;
 }
 
 /** O objeto passou pela Cotação (tem os dados dela)? */
@@ -4379,23 +5426,130 @@ const quotationEntityRoutes: MockRoute[] = [
       return { body: quotationDetail(o) };
     },
   },
-  // 02/12/2026: a Cotação herda a Operação da Solicitação e pode trocar enquanto Aberta (ou Em análise:
-  // por baixo, as duas são "aberta"; premissa). `{ operation_uuid }`.
+  // ~~02/12/2026: a operação da Cotação trocava no cabeçalho~~ — 29/12/2026 (front oficial): "Corrigir operação" é por
+  // ITEM, com a cotação aberta: `{ operation_uuid | null }` (`null` = a da solicitação).
   {
     method: 'post',
-    pattern: /^\/prototype\/quotations\/([^/]+)\/operation$/,
+    pattern: /^\/prototype\/quotations\/([^/]+)\/items\/([^/]+)\/operation$/,
     handler: ({ match, body }) => {
       const o = quotationByUuid(match[1]);
-      if (!o || !o.quote) return { status: 404, body: null };
-      const operationUuid = parseBody(body).operation_uuid;
-      if (o.stage !== 'cotacao' || o.quote.stored !== 'aberta' || !demoOperationRef(operationUuid)) {
-        return { status: 422, body: null, asError: true, message: 'A operação só muda com a cotação aberta.' };
+      const index = o ? o.items.findIndex((_, i) => itemUuidOf(o.n, i) === match[2]) : -1;
+      if (!o || !o.quote || index < 0) return { status: 404, body: null };
+      const texts = QUOTATION_TEXTS.detail.editItemOperation;
+      const next = parseBody(body).operation_uuid ?? null;
+      const item = o.items[index];
+      if (o.stage !== 'cotacao' || o.quote.stored !== 'aberta' || item.closed || (next && !demoOperationRef(next))) {
+        return refuse(texts.closed);
       }
-      setOperation(o, operationUuid);
+      const traits = (uuid: string | null) => ({
+        item_kind: demoOperationItemKind(uuid),
+        generates_financial: demoOperationGeneratesFinancial(uuid),
+      });
+      const lock = itemOperationLock(
+        isPricedItem(o, index),
+        traits(item.operation_uuid ?? o.operation_uuid),
+        traits(next ?? o.operation_uuid)
+      );
+      if (lock) return refuse(lock === 'priced' ? texts.pricedLock : texts.bonusLock);
+      const refused = productNotAcceptedMessage([
+        { description: item.product ?? item.description, operation_uuid: next ?? o.operation_uuid },
+      ]);
+      if (refused) return refuse(refused);
+      item.operation_uuid = next && next !== o.operation_uuid ? next : null;
+      const top = topOperationAfter(o.operation_uuid, o.items.map((row) => row.operation_uuid));
+      if (top) {
+        setOperation(o, top);
+        o.items.forEach((row) => {
+          row.operation_uuid = null;
+        });
+      }
       return { body: quotationDetail(o) };
     },
   },
-  // Finalizar e gerar ordens: `{ orders: [{ quotation_uuid, items: [{ item_uuid, quantity, unit_price }] }] }`.
+  // 29/12/2026 (front oficial): "Nova rodada de cotação" com os itens sem cobertura — `{ item_uuids, deadline,
+  // provider_uuids }`. Nasce outra Cotação, ligada a esta; o que já está em ordem não espera.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/quotations\/([^/]+)\/requote$/,
+    handler: ({ match, body }) => {
+      const o = quotationByUuid(match[1]);
+      if (!o || !o.quote) return { status: 404, body: null };
+      if (!pendingActions(o).requote) return refuse(QUOTATION_TEXTS.requote.nothing);
+      const input = parseBody(body);
+      const itemUuids: string[] = Array.isArray(input.item_uuids) ? input.item_uuids : [];
+      const providers = (Array.isArray(input.provider_uuids) ? input.provider_uuids : [])
+        .map((uuid: string) => providerKeyOf(uuid))
+        .filter(Boolean) as ProviderKey[];
+      const pending = uncoveredIndexes(o);
+      const now = new Date().toISOString();
+      const error = validateRequote({
+        itemUuids,
+        pendingUuids: pending.map((index) => itemUuidOf(o.n, index)),
+        deadline: input.deadline,
+        providerUuids: providers,
+        today: todayYmd(),
+      });
+      if (error) return refuse(QUOTATION_TEXTS.requote.errors[error]);
+      const indexes = pending.filter((index) => itemUuids.includes(itemUuidOf(o.n, index)));
+      const round = nextRoundOf(o, indexes, { deadline: String(input.deadline), providers: [...new Set(providers)] }, ME, now);
+      PURCHASES.push(round);
+      o.movements.push({
+        status: 6,
+        user: ME,
+        at: now,
+        elapsed: '',
+        justify: `Nova rodada de cotação ${round.code} com ${indexes.length} item(ns) sem cobertura.`,
+      });
+      return { status: 201, body: quotationDetail(round) };
+    },
+  },
+  // "Seguir com fornecedor" (29/12/2026): `{ orders }`, como o finalizar, só com os itens pendentes.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/quotations\/([^/]+)\/follow$/,
+    handler: ({ match, body }) => {
+      const o = quotationByUuid(match[1]);
+      if (!o || !o.quote) return { status: 404, body: null };
+      if (o.quote.follow) return refuse(QUOTATION_TEXTS.pendingItems.awaitingDecision);
+      if (!pendingActions(o).follow_quoted_supplier) return refuse(QUOTATION_TEXTS.pendingItems.nothing);
+      const { orders } = parseBody(body);
+      return submitAwards(o, Array.isArray(orders) ? orders : [], true) ?? { body: quotationDetail(o) };
+    },
+  },
+  // "Encerrar pendentes" (29/12/2026): sem compra, com a justificativa — `{ item_uuids, justification }`.
+  {
+    method: 'post',
+    pattern: /^\/prototype\/quotations\/([^/]+)\/close-pending-items$/,
+    handler: ({ match, body }) => {
+      const o = quotationByUuid(match[1]);
+      if (!o || !o.quote) return { status: 404, body: null };
+      if (!pendingActions(o).close_pending_items) return refuse(QUOTATION_TEXTS.pendingItems.nothing);
+      const input = parseBody(body);
+      const itemUuids: string[] = Array.isArray(input.item_uuids) ? input.item_uuids : [];
+      const justification = String(input.justification ?? '').trim();
+      const pending = uncoveredIndexes(o);
+      const error = validateClosePending({
+        itemUuids,
+        pendingUuids: pending.map((index) => itemUuidOf(o.n, index)),
+        justification,
+      });
+      if (error) return refuse(QUOTATION_TEXTS.pendingItems.closeDialog.errors[error]);
+      const now = new Date().toISOString();
+      const closed = pending.filter((index) => itemUuids.includes(itemUuidOf(o.n, index)));
+      closed.forEach((index) => {
+        o.items[index].closed = { justification, by: ME, at: now };
+      });
+      o.movements.push({
+        status: 6,
+        user: ME,
+        at: now,
+        elapsed: '',
+        justify: `${closed.length} item(ns) pendente(s) encerrado(s) sem compra: ${justification}`,
+      });
+      return { body: quotationDetail(o) };
+    },
+  },
+  // Finalizar e gerar ordens: `{ orders: [{ quotation_uuid, payment_condition?, items: [{ item_uuid, quantity, unit_price }] }] }`.
   {
     method: 'post',
     pattern: /^\/prototype\/quotations\/([^/]+)\/finish$/,
@@ -4405,125 +5559,8 @@ const quotationEntityRoutes: MockRoute[] = [
       if (o.stage !== 'cotacao' || !['aberta', 'em_analise'].includes(quotationStatus(o))) {
         return { status: 422, body: null, asError: true, message: 'Cotação já encerrada.' };
       }
-      const itemIndex = (itemUuid: string) => o.items.findIndex((_, index) => itemUuidOf(o.n, index) === itemUuid);
-      const input = parseBody(body);
-      const awards = (Array.isArray(input.orders) ? input.orders : [])
-        .map((order: { quotation_uuid: string; items: { item_uuid: string; quantity: number; unit_price: number }[] }) => {
-          const index = (o.quotations ?? []).findIndex((_r, i) => `${uuidOf(o.n)}-q${i}` === order.quotation_uuid);
-          const response = o.quotations?.[index];
-          if (!response) return null;
-          // 08/12/2026 (aprovação por proposta): a Ordem leva as condições cotadas pelo fornecedor.
-          return {
-            provider: response.provider,
-            freight: response.freight ?? 0,
-            discount: response.discount ?? 0,
-            payment: response.payment,
-            deliveryDays: response.deliveryDays,
-            items: (order.items ?? [])
-              .map((row) => ({ index: itemIndex(row.item_uuid), quantity: Number(row.quantity), unitPrice: Number(row.unit_price) }))
-              .filter((row) => row.index >= 0 && row.quantity > 0),
-          };
-        })
-        .filter(Boolean) as DemoAward[];
-      if (!awards.some((award) => award.items.length > 0)) {
-        return { status: 422, body: null, asError: true, message: 'Aprove ao menos uma proposta.' };
-      }
-      // 08/12/2026: a unidade de aprovação é a PROPOSTA — nenhum item em duas Ordens, e a proposta que não
-      // aceita fornecimento parcial vai com todos os itens que cotou (`validateProposalOrders`).
-      const orderError = validateProposalOrders(
-        proposalsOf(o),
-        (Array.isArray(input.orders) ? input.orders : []).map((order: { quotation_uuid: string; items?: { item_uuid: string }[] }) => ({
-          proposalUuid: order.quotation_uuid,
-          itemUuids: (order.items ?? []).map((row) => row.item_uuid),
-        }))
-      );
-      if (orderError) {
-        return {
-          status: 422,
-          body: null,
-          asError: true,
-          message: {
-            duplicateItem: 'Há item em mais de uma proposta aprovada: escolha de qual proposta ele sai.',
-            partialNotAccepted: 'Uma proposta que não aceita fornecimento parcial precisa ir com todos os itens cotados.',
-            notQuoted: 'Há item que a proposta aprovada não cotou.',
-          }[orderError],
-        };
-      }
-      // Regra vigente (02/12): o valor que vale é o TOTAL DAS ESCOLHAS — ele define a faixa de cotação
-      // (mínimo de cotações), a alçada e a aprovação automática. 08/12/2026: o total das propostas aprovadas,
-      // com o frete e o desconto cotados.
-      const value = round2(awards.reduce((sum, award) => sum + awardTotalOf(award), 0));
-      const supervisors = supervisorUuidsOf(o);
-      const plan = finishPlan({
-        ...decisionInput(o, value),
-        quoteBands: purchaseParameters.quoteBands(),
-        answered: answeredOf(o),
-        supervisorUuids: supervisors,
-      });
-      // Onda 6 (02/12): sem o mínimo de cotações respondidas da faixa, a compra não avança.
-      if (plan.path === 'quotes') {
-        return {
-          status: 422,
-          body: null,
-          asError: true,
-          message: `Faltam ${plan.quote.missing} cotação(ões) respondida(s) para a faixa do total escolhido.`,
-        };
-      }
-      const { decision, science } = plan;
-      if (decision.route === 'noRule') {
-        const type = demoOperationTypeOf(o.operation_uuid);
-        return {
-          status: 422,
-          body: null,
-          asError: true,
-          message: `Sem alçada de aprovação para o tipo de operação ${type?.name ?? 'da cotação'}.`,
-        };
-      }
-      // 02/12: a faixa tem alçada, mas nenhum aprovador dela que controla a fazenda pode começar.
-      if (decision.route === 'noApprover') {
-        return {
-          status: 422,
-          body: null,
-          asError: true,
-          message: `Sem aprovadores da alçada na ${o.farm.description}: nenhum aprovador da faixa controla a fazenda (na dupla aprovação, com encarregado ativo).`,
-        };
-      }
-      if (decision.route === 'approval') {
-        const type = demoOperationTypeOf(o.operation_uuid);
-        const rule = purchaseParameters.approvalRules().find((r) => r.operation_type_uuid === type?.uuid);
-        const now = new Date().toISOString();
-        // 02/12 (fusão com Autorizadores): no Completo, com encarregado do solicitante, a ciência vem antes.
-        o.quote.approval = {
-          requested_at: now,
-          value,
-          operation_type: type,
-          band: rule ? bandRange(rule.tiers, decision.tierIndex) : { from: null, to: null },
-          required: decision.required,
-          approver_uuids: decision.approver_uuids,
-          excluded_uuids: decision.excluded_uuids,
-          decisions: [],
-          orders: awards,
-        };
-        o.quote.science = science
-          ? { requested_at: now, requester_uuid: requesterOf(o).uuid, supervisor_uuids: supervisors }
-          : undefined;
-        o.quote.scienceSkipped = profileOf(o) === 'completo' && !science;
-        o.movements.push({
-          status: science ? 4 : 3,
-          user: ME,
-          at: now,
-          elapsed: '',
-          justify: science
-            ? 'Finalizada acima da aprovação automática: aguardando a ciência do encarregado do solicitante.'
-            : `Finalizada acima da aprovação automática: aguardando a alçada (${decision.required} aprovação(ões)).`,
-        });
-        // Aberta ou Em análise (conferido acima): vai para a ciência ou direto para a aprovação.
-        moveTo(o, nextApprovalStatus('aberta', { type: 'finish', route: decision.route, science }), ME);
-        return { body: quotationDetail(o) };
-      }
-      if (decision.route === 'auto') o.quote.autoApproved = { value, at: new Date().toISOString() };
-      finishQuotation(o, awards, ME);
-      return { body: quotationDetail(o) };
+      const { orders } = parseBody(body);
+      return submitAwards(o, Array.isArray(orders) ? orders : [], false) ?? { body: quotationDetail(o) };
     },
   },
   // Onda 6 (02/12): aprovar ou recusar a Cotação que aguarda a alçada: `{ approver_uuid, note? }`.
@@ -4559,7 +5596,7 @@ const quotationEntityRoutes: MockRoute[] = [
       const round = o.quote.approval;
       const approvers = purchaseParameters.approvers();
       const inTurn =
-        o.stage === 'cotacao' &&
+        isQuoteDeciding(o) &&
         o.quote.stored === 'aguardando_aprovacao' &&
         !!round &&
         canDecideApprovalNow(round, approvers, approverUuid);
@@ -4575,10 +5612,11 @@ const quotationEntityRoutes: MockRoute[] = [
           const index = o.items.findIndex((_, i) => itemUuidOf(o.n, i) === itemUuid);
           if (index < 0 || !chosen.has(index)) return null;
           const item = o.items[index];
-          const mode = itemCostMode(o.operation_uuid, item.product);
+          const operationUuid = item.operation_uuid ?? o.operation_uuid;
+          const mode = itemCostMode(operationUuid, item.product);
           return {
             mode,
-            current: itemApportionment(mode, o.operation_uuid, item.product, o.farm.uuid, item.apportionment).rows,
+            current: itemApportionment(mode, operationUuid, item.product, o.farm.uuid, item.apportionment).rows,
             set: (value) => {
               item.apportionment = value;
             },
@@ -4618,25 +5656,40 @@ const quotationEntityRoutes: MockRoute[] = [
     })
   ),
   // Nova cotação (direta, sem Solicitação): o objeto NASCE na etapa Cotação, com o código da sequência
-  // comum. `{ description, farm_uuid, operation_uuid, deadline, provider_uuids, items: [{ description, quantity }] }`.
+  // comum. `{ description, operation_uuid, deadline, provider_uuids, items: [{ description, quantity }] }`.
+  // 29/12/2026 (front oficial): ~~campo Fazenda~~, vale a fazenda ativa (cabeçalho `X-Farm-Id`); descrição e prazo são
+  // obrigatórios. No perfil Simples não há convidados nem prazo: cada item traz fornecedor e preço, a forma de
+  // pagamento é opcional, e as Ordens nascem na hora (o item sem fornecedor fica pendente).
   {
     method: 'post',
     pattern: /^\/prototype\/quotations$/,
-    handler: ({ body }) => {
+    handler: ({ body, header }) => {
       const input = parseBody(body);
-      const farm = FARMS.find((f) => f.uuid === input.farm_uuid);
-      const providers = (Array.isArray(input.provider_uuids) ? input.provider_uuids : [])
-        .map((uuid: string) => providerKeyOf(uuid))
-        .filter(Boolean) as ProviderKey[];
-      const items = (Array.isArray(input.items) ? input.items : [])
-        .map((item: { description?: string; quantity?: number }) => ({
+      const farm = FARMS.find((f) => f.uuid === header('X-Farm-Id')) ?? SANTA_RITA;
+      const profile = purchaseParameters.flow().profile;
+      const simple = profile === 'simples';
+      const items: { description: string; quantity: number; provider?: ProviderKey; unitPrice: number }[] = (
+        Array.isArray(input.items) ? input.items : []
+      )
+        .map((item: { description?: string; quantity?: number; provider_uuid?: string | null; unit_price?: number | null }) => ({
           description: String(item.description ?? '').trim(),
           quantity: Number(item.quantity) || 0,
+          provider: simple ? providerKeyOf(item.provider_uuid) : undefined,
+          unitPrice: Number(item.unit_price) || 0,
         }))
         .filter((item: { description: string; quantity: number }) => item.description && item.quantity > 0);
-      if (!farm || !demoOperationRef(input.operation_uuid) || providers.length === 0 || items.length === 0) {
-        return { status: 422, body: null, asError: true, message: 'Dados incompletos.' };
-      }
+      const providers = simple
+        ? [...new Set(items.flatMap((item) => (item.provider ? [item.provider] : [])))]
+        : ((Array.isArray(input.provider_uuids) ? input.provider_uuids : [])
+            .map((uuid: string) => providerKeyOf(uuid))
+            .filter(Boolean) as ProviderKey[]);
+      const required = QUOTATION_TEXTS.common.requiredField;
+      if (!String(input.description ?? '').trim()) return { ...refuse(required), errors: { description: [required] } };
+      if (!demoOperationRef(input.operation_uuid)) return refuse(ENTITY_TEXTS.newErrors.operation);
+      if (!simple && !input.deadline) return { ...refuse(required), errors: { deadline: [required] } };
+      if (!simple && providers.length === 0) return refuse(ENTITY_TEXTS.newErrors.suppliers);
+      if (items.length === 0) return refuse(ENTITY_TEXTS.newErrors.items);
+      if (items.some((item) => item.provider && item.unitPrice <= 0)) return refuse(QUOTATION_TEXTS.simple.itemsWithoutPrice);
       // Onda F1 da fila fiscal: a Operação da Cotação vale para todos os itens.
       const refused = productNotAcceptedMessage(
         items.map((item: { description: string }) => ({ description: item.description, operation_uuid: input.operation_uuid ?? null }))
@@ -4654,7 +5707,7 @@ const quotationEntityRoutes: MockRoute[] = [
         type: 'P',
         priority: 1,
         date: now.slice(0, 10),
-        description: String(input.description ?? '').trim() || `Cotação ${pad4(n)}`,
+        description: String(input.description).trim(),
         justification: 'Cotação direta, sem solicitação.',
         user: ME,
         responsible: ME,
@@ -4662,21 +5715,46 @@ const quotationEntityRoutes: MockRoute[] = [
         duration: '',
         // Sem preço de referência: quem dá o preço é o fornecedor. O nome do item vai como "produto"
         // para a aba de cotações não pedir o cadastro do produto antes de cotar.
-        items: items.map((item: { description: string; quantity: number }) => ({
+        items: items.map((item) => ({
           description: item.description,
           product: item.description,
           quantity: item.quantity,
-          amount: 0,
+          amount: round2(item.quantity * item.unitPrice),
         })),
         movements: [{ status: 2, user: ME, at: now, elapsed: '', justify: 'Cotação direta, sem solicitação.' }],
-        quotations: providers.map(invitedQuotation),
+        quotations: providers.map((provider) =>
+          simple
+            ? {
+                ...invitedQuotation(provider),
+                status: 3,
+                date: now,
+                prices: items.map((item) => (item.provider === provider ? item.unitPrice : null)),
+                total: round2(
+                  items.reduce((sum, item) => sum + (item.provider === provider ? item.quantity * item.unitPrice : 0), 0)
+                ),
+              }
+            : invitedQuotation(provider)
+        ),
         // Onda 6 (02/12): a Cotação direta nasce no perfil do Fluxo de compra.
-        profile: purchaseParameters.flow().profile,
+        profile,
         buyer: ME,
         quote: { stored: 'aberta', date: now.slice(0, 10), deadline: input.deadline || undefined, buyer: ME },
       };
       setOperation(o, String(input.operation_uuid));
       PURCHASES.push(o);
+      if (simple && providers.length > 0) {
+        finishQuotation(
+          o,
+          providers.map((provider) => ({
+            provider,
+            ...simplePaymentOf(input.payment_method),
+            items: items.flatMap((item, index) =>
+              item.provider === provider ? [{ index, quantity: item.quantity, unitPrice: item.unitPrice }] : []
+            ),
+          })),
+          ME
+        );
+      }
       return { status: 201, body: quotationDetail(o) };
     },
   },
@@ -4693,7 +5771,8 @@ const quotationEntityRoutes: MockRoute[] = [
     method: 'get',
     pattern: /^\/prototype\/quotations$/,
     handler: () => ({
-      body: PURCHASES.filter((o) => o.stage === 'cotacao' && o.quote)
+      // 29/12/2026 (front oficial): e as que já são Ordem com item sem fornecedor, ou com a proposta dele em aprovação.
+      body: PURCHASES.filter((o) => o.quote && (o.stage === 'cotacao' || uncoveredIndexes(o).length > 0 || o.quote.follow))
         .sort((a, b) => b.n - a.n)
         .map(quotationSummary),
     }),
@@ -4833,9 +5912,9 @@ const quotationSendRoutes: MockRoute[] = [
 
 // ---- Solicitação: criar, editar e próximo código (02/12/2026, objeto único) ------------------------
 // A Nova solicitação passa a gravar nos dados de demonstração (antes caía no mock sintético e não
-// aparecia nas listas): o objeto NASCE na etapa Solicitação, com o código da sequência comum. A
-// Operação vai logo depois, por `/request-purchases/{uuid}/prototype/operation` (o serviço de produção
-// não manda `operation_uuid`). O formulário não tem fazenda: na demonstração, a Santa Rita (premissa).
+// aparecia nas listas): o objeto NASCE na etapa Solicitação, com o código da sequência comum, a
+// Operação, a safra e a Operação de cada item (29/12/2026, front oficial). O formulário não tem
+// fazenda: na demonstração, a Santa Rita (premissa).
 
 const requestPurchaseWriteRoutes: MockRoute[] = [
   {
@@ -4847,9 +5926,12 @@ const requestPurchaseWriteRoutes: MockRoute[] = [
     method: 'post',
     pattern: /^\/request-purchases$/,
     handler: ({ body }) => {
-      const { fields, items } = readRequestForm(body);
+      const form = readRequestForm(body);
+      const { fields, items } = form;
       const n = nextNumber();
       const now = new Date().toISOString();
+      const refused = requestRefusal(form, fields.operation_uuid, fields.request_date || now);
+      if (refused) return refused;
       const o: DemoPurchase = {
         n,
         code: pad4(n),
@@ -4871,6 +5953,7 @@ const requestPurchaseWriteRoutes: MockRoute[] = [
         items,
         movements: [{ status: 1, user: ME, at: now, elapsed: '' }],
         profile: purchaseParameters.flow().profile,
+        harvest_uuid: fields.harvest_uuid || null,
       };
       setOperation(o, fields.operation_uuid);
       PURCHASES.push(o);
@@ -4887,15 +5970,136 @@ const requestPurchaseWriteRoutes: MockRoute[] = [
       if (o.stage !== 'solicitacao' || (o.requestStatus ?? 1) !== 1) {
         return { status: 422, body: null, asError: true, message: 'A solicitação só muda na etapa Solicitação.' };
       }
-      const { fields, items } = readRequestForm(body);
+      const form = readRequestForm(body);
+      const { fields, items } = form;
+      // A Operação da solicitação não muda depois de criada; o pedido antigo sem Operação abre só para leitura.
+      const refused = requestRefusal(form, o.operation_uuid, fields.request_date || o.date);
+      if (refused) return refused;
+      const previous = o.items;
+      o.date = fields.request_date || o.date;
       o.description = fields.description ?? o.description;
       o.justification = fields.justification ?? o.justification;
       o.observation = fields.observation || undefined;
-      if (items.length) o.items = items;
+      o.harvest_uuid = fields.harvest_uuid || null;
+      // O valor não é digitado na Solicitação: o item que já existia mantém o que tinha.
+      if (items.length) {
+        o.items = items.map((item, index) => {
+          const before = previous.findIndex((_, i) => itemUuidOf(o.n, i) === form.rows[index].item_uuid);
+          return before >= 0 ? { ...item, amount: previous[before].amount } : item;
+        });
+      }
       return { body: detail(o) };
     },
   },
+  // 29/12/2026 (front oficial): "Finalizar" (Mais ações) — mesma regra da tela (`canFinishRequest`) e as frases da API.
+  {
+    method: 'post',
+    pattern: /^\/request-purchases\/([0-9a-f-]{36})\/finish$/,
+    handler: ({ match }) => {
+      const o = byUuid(match[1]);
+      if (!o) return { status: 404, body: null };
+      if (!hasOrder(o) || !canFinishRequest({ stage: o.stage, status: apiStatusOf(o) })) {
+        const stage = languageRequestPurchases.requestPurchase.form.prototype.stage.names[o.stage];
+        return refuse(
+          o.stage === 'cotacao' && [2, 11].includes(apiStatusOf(o))
+            ? 'Nenhuma proposta aprovada: envie as propostas para aprovação ("Finalizar e gerar ordens") antes de finalizar.'
+            : `Só é possível finalizar uma Cotação em andamento com proposta aprovada ou uma Ordem com a compra efetuada. Este pedido está em ${stage} (${apiStatusLabel(o)}).`
+        );
+      }
+      o.order.status = 9;
+      o.movements.push({ status: 9, user: ME, at: new Date().toISOString(), elapsed: '' });
+      return { body: detail(o) };
+    },
+  },
+  {
+    method: 'delete',
+    pattern: /^\/request-purchases\/([0-9a-f-]{36})$/,
+    handler: ({ match }) => {
+      const o = byUuid(match[1]);
+      if (!o) return { status: 404, body: null };
+      if (o.stage !== 'solicitacao' || (o.requestStatus ?? 1) !== 1) {
+        return refuse('A solicitação só pode ser excluída enquanto estiver no status "Solicitação".');
+      }
+      PURCHASES.splice(PURCHASES.indexOf(o), 1);
+      return { status: 204, body: null };
+    },
+  },
 ];
+
+/**
+ * 29/12/2026 (front oficial): "Para eu aprovar" — só o que está na vez do usuário logado (ciência ou aprovação), uma
+ * linha por proposta em decisão (o mesmo pedido pode aparecer mais de uma vez); a Ordem avulsa entra sem proposta.
+ */
+function pendingMyApprovalRows(): PendingMyApprovalRow[] {
+  const mine = new Set(
+    demoPurchasesAwaitingApproval()
+      .filter((row) => row.turn_uuids.includes(ME.uuid))
+      .map((row) => row.uuid)
+  );
+  const baseOf = (o: DemoPurchase) => ({
+    uuid: uuidOf(o.n),
+    code: o.code,
+    description: o.description,
+    stage: o.stage,
+    operation: demoOperationRef(o.operation_uuid),
+    farm: o.farm,
+    request_date: o.date,
+    status: apiStatusOf(o),
+    status_label: apiStatusLabel(o),
+    duration_label: o.duration || null,
+    requester: o.user,
+    responsible: o.responsible,
+  });
+  return [...PURCHASES].sort(newestFirst).flatMap((o): PendingMyApprovalRow[] => {
+    const quote = o.quote;
+    const inScience = quote?.stored === 'aguardando_ciencia';
+    if (quote?.approval && isQuoteDeciding(o) && (inScience ? decidersOf(o).includes(ME.uuid) : mine.has(uuidOf(o.n)))) {
+      const { band, required, requested_at } = quote.approval;
+      return awardedOf(o).map((proposal, index) => ({
+        ...baseOf(o),
+        round_uuid: `${uuidOf(o.n)}-r${index}`,
+        kind: 'quotation',
+        phase: inScience ? 'science' : 'approval',
+        value: proposal.total,
+        tier: { from: band.from, to: band.to, required },
+        waiting_since: requested_at,
+        proposal: { uuid: `${uuidOf(o.n)}-p${index}`, provider: proposal.provider },
+      }));
+    }
+    if (hasOrder(o) && o.order.approval && mine.has(uuidOf(o.n))) {
+      const { band, required, requested_at, value } = o.order.approval;
+      return [
+        {
+          ...baseOf(o),
+          round_uuid: `${uuidOf(o.n)}-r0`,
+          kind: 'standalone',
+          phase: 'approval',
+          value,
+          tier: { from: band.from, to: band.to, required },
+          waiting_since: requested_at,
+          proposal: null,
+        },
+      ];
+    }
+    return [];
+  });
+}
+
+const pendingMyApprovalRoute: MockRoute = {
+  method: 'get',
+  pattern: /^\/request-purchases\/pending-my-approval$/,
+  handler: ({ params }) => {
+    const search = String(params.search ?? '').trim().toLowerCase();
+    const rows = pendingMyApprovalRows()
+      .filter(
+        (row) =>
+          !search || `${row.code} ${row.description} ${row.proposal?.provider?.name ?? ''}`.toLowerCase().includes(search)
+      )
+      .filter((row) => !params.operation_uuid || row.operation?.uuid === params.operation_uuid)
+      .filter((row) => !params.kind || row.kind === params.kind);
+    return paginate(rows, params);
+  },
+};
 
 export const purchaseOrderDemoRoutes: MockRoute[] = [
   // Onda F1 da fila fiscal: o catálogo da busca de itens (Ordem, Cotação), com o tipo de produto fiscal. Desde
@@ -4910,23 +6114,28 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
       ]
     : []),
   ...purchaseOrderRoutes,
+  // 29/12/2026: "Mais ações" da Ordem (transferir, assumir, informar status, PDF e e-mail).
+  ...orderMoreActionRoutes,
   // Cotação (Onda 4, 01/12; desde 02/12, a etapa Cotação do objeto único).
   ...quotationEntityRoutes,
   // Parametrizações de compra (Onda 6, 02/12): fluxo, faixas de cotação e alçadas.
   // F10 (03/12/2026): o impacto ao salvar as alçadas (compras aguardando aprovação seguem com a alçada antiga).
-  ...purchaseParametersRoutes(applyProfileToPending, () => demoPurchasesAwaitingApproval().length),
+  ...purchaseParametersRoutes(applyProfileToPending, () => demoPurchasesAwaitingApproval().length, isDecidingNow),
   ...solicitationActions,
   ...requestPurchaseWriteRoutes,
-  // Listas específicas antes do detalhe `/{uuid}`. Só a etapa Solicitação (02/12/2026), menos "Criadas
-  // por mim" (`/request-purchases` sem `scope=all`): o solicitante vê os seus objetos em qualquer etapa.
+  // Listas específicas antes do detalhe `/{uuid}`. Só a etapa Solicitação (02/12/2026), menos `/request-purchases`:
+  // 29/12/2026 (front oficial), "Todas" (`scope=tenant`) e "Criadas por mim" (`scope=mine`) trazem o pedido em
+  // qualquer etapa; a lista antiga pede só a etapa (`stage=solicitacao`).
+  pendingMyApprovalRoute,
   listRoute(/^\/request-purchases\/my-processes$/, (o) => o.responsible.uuid === ME.uuid && ![9, 10].includes(apiStatusOf(o))),
   listRoute(/^\/request-purchases\/rejected$/, (o) => [5, 10].includes(apiStatusOf(o))),
   listRoute(/^\/request-purchases\/in-quotation$/, (o) => [1, 2].includes(apiStatusOf(o))),
   listRoute(/^\/request-purchases\/in-purchase$/, (o) => [6, 7].includes(apiStatusOf(o))),
   listRoute(
     /^\/request-purchases$/,
-    (o, params) => params.scope === 'all' || o.user.uuid === ME.uuid,
-    (params) => params.scope !== 'all'
+    (o, params) =>
+      (params.scope === 'tenant' || o.user.uuid === ME.uuid) && (!params.stage || o.stage === params.stage),
+    () => true
   ),
   listRoute(/^\/request-authorizations$/, (o) => [3, 4].includes(apiStatusOf(o))),
   listRoute(/^\/request-receipts$/, (o) => [7, 8].includes(apiStatusOf(o))),
@@ -4936,6 +6145,52 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
     handler: ({ match }) => {
       const o = byUuid(match[1]);
       return o ? { body: quotationsOf(o) } : { status: 404, body: null };
+    },
+  },
+  // 29/12/2026 (front oficial): a resposta que o COMPRADOR digita — incluir o fornecedor ou editar a cotação dele, com
+  // frete, prazo de entrega (até 365 dias) e "Aceita fornecimento parcial".
+  {
+    method: 'post',
+    pattern: /^\/request-quotations$/,
+    handler: ({ body }) => {
+      const input = parseBody(body);
+      const o = byUuid(String(input.request_purchase_uuid ?? ''));
+      if (!o) return { status: 404, body: null };
+      const messages = languageRequestQuotations.requestQuotation.form.validation;
+      const provider = providerKeyOf(input.provider_uuid);
+      if (!provider || (o.quotations ?? []).some((q) => q.provider === provider)) {
+        return { ...refuse(messages.providerRequired), errors: { provider_uuid: [messages.providerRequired] } };
+      }
+      const quotation = invitedQuotation(provider);
+      const refused = applyManualResponse(quotation, input);
+      if (refused) return refused;
+      o.quotations = [...(o.quotations ?? []), quotation];
+      return { status: 201, body: quotationsOf(o).at(-1) };
+    },
+  },
+  {
+    method: 'get',
+    pattern: /^\/request-quotations\/([0-9a-f-]{36})-q(\d+)$/,
+    handler: ({ match }) => {
+      const o = byUuid(match[1]);
+      const row = o ? quotationsOf(o)[Number(match[2])] : undefined;
+      return row ? { body: row } : { status: 404, body: null };
+    },
+  },
+  {
+    method: 'put',
+    pattern: /^\/request-quotations\/([0-9a-f-]{36})-q(\d+)$/,
+    handler: ({ match, body }) => {
+      const o = byUuid(match[1]);
+      const quotation = o?.quotations?.[Number(match[2])];
+      if (!o || !quotation) return { status: 404, body: null };
+      const input = parseBody(body);
+      const refused = applyManualResponse(quotation, input);
+      if (refused) return refused;
+      // Com a cotação recebida o fornecedor fica travado (contrato antigo, P09).
+      const provider = providerKeyOf(input.provider_uuid);
+      if (provider && quotation.status !== 3 && !o.quotations?.some((q) => q.provider === provider)) quotation.provider = provider;
+      return { body: quotationsOf(o)[Number(match[2])] };
     },
   },
   // Envio ao fornecedor (Onda 3, 01/12): e-mail para vários contatos e registro do WhatsApp.
@@ -4992,6 +6247,9 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
           provider: { name: PROVIDERS[q.provider].name },
           // 08/12/2026: "Aceita fornecimento parcial" — o fornecedor responde aqui (padrão: não).
           accepts_partial: q.acceptsPartial ?? false,
+          // 29/12/2026 (front oficial): frete e prazo em dias já informados.
+          freight_value: q.freight ?? null,
+          delivery_days: q.deliveryDays ?? null,
           items: o.items.map((item, index) => ({
             request_item_uuid: itemUuidOf(o.n, index),
             // Na Cotação direta o produto é o próprio nome do item: não repete.
@@ -5013,39 +6271,51 @@ export const purchaseOrderDemoRoutes: MockRoute[] = [
       if (!o || !q) return { status: 404, body: null };
       if (!hasPublicAccess(Number(match[1]), Number(match[2]), header)) return PASSWORD_REQUIRED;
       // O envio é multipart: lê os preços `items[i][unitary_value]` quando vierem num FormData.
+      // 29/12/2026 (front oficial): valor 0 = item não cotado; a quantidade é a do pedido (não vem no envio) e o
+      // prazo de entrega vem em dias. ~~Sem estoque, quantidade ofertada, juros e previsão em data (27/11)~~.
       const prices: (number | null)[] = o.items.map(() => null);
-      const quantities: number[] = o.items.map((item) => item.quantity ?? 0);
-      const unavailable: boolean[] = o.items.map(() => false);
-      let deliveryDate: string | null = null;
+      const payments: { payment_method: number; installments: number; interval: number }[] = [];
+      let freight = 0;
+      let deliveryDays: number | undefined;
+      let acceptsPartial = q.acceptsPartial ?? false;
+      let validUntil = q.validUntil;
       if (typeof FormData !== 'undefined' && body instanceof FormData) {
         body.forEach((value, key) => {
-          const field = /^items\[(\d+)\]\[(unitary_value|quantity|available)\]$/.exec(key);
-          if (field) {
-            const i = Number(field[1]);
-            if (field[2] === 'unitary_value') prices[i] = Number(value) || null;
-            if (field[2] === 'quantity') quantities[i] = Number(value) || 0;
-            // Sem estoque vem EXPLÍCITO (`available = 0`): não é o mesmo que não cotar.
-            if (field[2] === 'available') unavailable[i] = value === '0';
+          const field = /^items\[(\d+)\]\[unitary_value\]$/.exec(key);
+          if (field && Number(field[1]) < prices.length) prices[Number(field[1])] = Number(value) || null;
+          const payment = /^payments\[(\d+)\]\[(payment_method|installments|interval)\]$/.exec(key);
+          if (payment) {
+            const i = Number(payment[1]);
+            payments[i] = payments[i] ?? { payment_method: 0, installments: 1, interval: 0 };
+            payments[i][payment[2] as 'payment_method' | 'installments' | 'interval'] = Number(value) || 0;
           }
-          if (key === 'delivery_date') deliveryDate = String(value);
+          if (key === 'freight_value') freight = Number(value) || 0;
+          if (key === 'delivery_days' && value !== '') deliveryDays = Number(value);
           // 08/12/2026: "Aceita fornecimento parcial" respondido pelo fornecedor (`1` = sim).
-          if (key === 'accepts_partial') q.acceptsPartial = value === '1' || value === 'true';
-          if (key === 'expiration_date' && value) q.validUntil = String(value).slice(0, 10);
+          if (key === 'accepts_partial') acceptsPartial = value === '1' || value === 'true';
+          if (key === 'expiration_date' && value) validUntil = String(value).slice(0, 10);
         });
       }
-      // Item sem estoque não tem preço; o total usa a quantidade OFERTADA.
-      unavailable.forEach((is, i) => {
-        if (is) prices[i] = null;
-      });
+      const refused = quotationResponseProblem(
+        {
+          freight,
+          deliveryDays,
+          total: o.items.reduce((sum, item, i) => sum + (item.quantity ?? 0) * (prices[i] ?? 0), 0),
+        },
+        languageRequestQuotations.requestQuotation.publicForm.validation
+      );
+      if (refused) return { status: 422, body: null, asError: true, message: refused.message, errors: { [refused.field]: [refused.message] } };
+      const conditions = [...new Set(payments.filter(Boolean).map(paymentConditionText))];
       q.status = 3;
       q.date = new Date().toISOString();
       q.prices = prices;
-      q.unavailable = unavailable;
-      q.total = o.items.reduce((sum, _item, i) => sum + quantities[i] * (prices[i] ?? 0), 0);
-      if (deliveryDate) {
-        const days = Math.round((new Date(`${deliveryDate}T00:00:00`).getTime() - Date.now()) / 86400000);
-        q.deliveryDays = Math.max(0, days);
-      }
+      q.freight = round2(freight);
+      q.deliveryDays = deliveryDays;
+      q.acceptsPartial = acceptsPartial;
+      q.validUntil = validUntil;
+      q.payment = conditions[0];
+      q.payments = conditions.length > 1 ? conditions : undefined;
+      q.total = round2(o.items.reduce((sum, item, i) => sum + round2((item.quantity ?? 0) * (prices[i] ?? 0)), 0));
       return { body: null };
     },
   },

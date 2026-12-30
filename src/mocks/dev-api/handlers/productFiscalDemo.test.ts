@@ -13,7 +13,13 @@ import type { ProductRecordData } from '@/utils/productRecordRules';
 
 import type { MockRequest, MockResult } from '../index';
 import { demoChangesOf } from './changeLogDemo';
-import { demoProductBySupplierCode, productFiscalDemoRoutes, resetProductFiscalDemo } from './productFiscalDemo';
+import { DEMO_OPERATION, demoOperationRef } from './fiscalOperationsDemo';
+import {
+  demoLearnSupplierCode,
+  demoProductBySupplierCode,
+  productFiscalDemoRoutes,
+  resetProductFiscalDemo,
+} from './productFiscalDemo';
 
 function call(method: MockRequest['method'], path: string, body: unknown = null, params: Record<string, unknown> = {}): MockResult {
   const route = productFiscalDemoRoutes.find((r) => r.method === method && r.pattern.test(path));
@@ -107,6 +113,55 @@ describe('ficha com abas (07/12/2026)', () => {
     expect(created.status).toBe(201);
     const uuid = (created.body as ProductRecordDetail).uuid;
     expect(demoProductBySupplierCode('demo-prov-agronutri', 'novo-1')?.uuid).toBe(uuid);
+  });
+
+  // 29/12/2026: aba "Códigos nos fornecedores" com as regras do front e da API oficiais.
+  it('código já ligado a outro produto do fornecedor é recusado; a unidade é opcional e o padrão pode sair', () => {
+    const uuid = byCode('000510').uuid;
+    const taken = saveRecord(uuid, (data) => ({
+      ...data,
+      suppliers: [...data.suppliers, { ...data.suppliers[0], key: 'novo', supplier_code: ' an-npk200520 ', is_default: false }],
+    }));
+    expect(taken).toMatchObject({ status: 422, message: RECORD.problems.code_taken });
+    const saved = saveRecord(uuid, (data) => ({
+      ...data,
+      suppliers: data.suppliers.map((s) => ({ ...s, unit: null, is_default: false })),
+    }));
+    expect(saved.status).toBeUndefined();
+    expect(recordOf(uuid).data.suppliers.every((s) => s.unit === null && !s.is_default)).toBe(true);
+  });
+
+  it('a linha igual mantém a data e a Operação dela; a mudada ganha a data de agora', () => {
+    const uuid = byCode('000510').uuid;
+    const before = recordOf(uuid).data.suppliers;
+    expect(before[0].last_operation).toBeTruthy();
+    saveRecord(uuid, (data) => ({ ...data, suppliers: data.suppliers.map((s, i) => (i === 1 ? { ...s, factor: 25 } : s)) }));
+    const after = recordOf(uuid).data.suppliers;
+    expect(after[0]).toEqual(before[0]);
+    expect(after[1].updated_at).not.toBe(before[1].updated_at);
+  });
+
+  it('a nota confirmada ensina o código ao produto sem mexer no padrão, e o tira do produto de antes', () => {
+    const [milho, herbicida] = [byCode('000102').uuid, byCode('000510').uuid];
+    const learn = (product_uuid: string, at: string) =>
+      demoLearnSupplierCode({
+        product_uuid,
+        supplier_uuid: 'demo-prov-agronutri',
+        supplier_code: 'XML-77',
+        unit: 'SC',
+        operation_uuid: DEMO_OPERATION.sementes,
+        at,
+      });
+    learn(milho, '2026-12-29T10:00:00');
+    expect(recordOf(milho).data.suppliers.at(-1)).toMatchObject({
+      supplier_code: 'XML-77',
+      factor: 1,
+      is_default: false,
+      last_operation: demoOperationRef(DEMO_OPERATION.sementes)?.name,
+    });
+    learn(herbicida, '2026-12-29T11:00:00');
+    expect(recordOf(milho).data.suppliers.some((s) => s.supplier_code === 'XML-77')).toBe(false);
+    expect(demoProductBySupplierCode('demo-prov-agronutri', 'xml-77')?.uuid).toBe(herbicida);
   });
 });
 

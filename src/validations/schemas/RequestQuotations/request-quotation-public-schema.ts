@@ -18,16 +18,17 @@
 //   expiration_date   required|date|after_or_equal:hoje
 //   items.*.unitary_value  required|numeric (legado: obrigatório, sem mínimo;
 //                          o total geral > 0 é validado no submit — T-081-FE-03)
-//   items.*.brand          required|string (dispensado com o item sem estoque, `available=false`)
+//   items.*.brand          required|string (dispensado no item não cotado, `not_quoted`)
 //   items.*.observation    nullable|string|max:60
 //   payments.*.payment_method  required, enum (0..4, mirror
 //                              `requestQuotationPaymentMethod`)
 //   payments.*.installments   required|integer|min:1
 //   payments.*.interval       required|integer|min:0
-//   payments.*.interest       nullable|numeric|min:0|max:100 — juros OPCIONAL em %
-//                               sobre o total (30/11/2026; campo novo, API a fazer)
-//   payments.*.total           numeric — SOMENTE LEITURA, total geral + juros
+//   payments.*.total           numeric — SOMENTE LEITURA, igual ao total geral
 //                               (legado `tt_value`); `amount` = total/parcelas
+//   freight_value      nullable|numeric|min:0
+//   delivery_days      nullable|integer|min:0|max:32767
+//   accepts_partial    boolean
 //   file               requiredIf(requires_file)|file|mimes:pdf|max:20240KB
 //
 // `items.*.request_item_uuid`/`description`/`quantity` NÃO entram neste
@@ -79,23 +80,16 @@ export const requestQuotationPublicSchema = (languageGB: LanguageDate, requiresF
         return !Number.isNaN(parsed.getTime()) && parsed.getTime() >= today.getTime();
       }),
 
-    // 27/11/2026 — PREVISÃO DE ENTREGA da cotação (uma só: o fornecedor é um só):
-    // string ISO 'yyyy-MM-dd', obrigatória, não anterior a hoje (preview client-side;
-    // o servidor é a autoridade — campo novo, API a fazer, ver doc).
-    delivery_date: yup
-      .string()
-      .trim()
+    // 29/12/2026 (front oficial): frete, prazo de entrega em dias inteiros e fornecimento
+    // parcial, todos opcionais, no lugar da previsão de entrega em data.
+    freight_value: yup.number().nullable().min(0, messages.freightMin),
+    delivery_days: yup
+      .number()
       .nullable()
-      .required(messages.deliveryDateRequired)
-      .matches(/^\d{4}-\d{2}-\d{2}$/, {
-        message: messages.deliveryDateInvalid,
-        excludeEmptyString: true,
-      })
-      .test('delivery-date-min-today', messages.deliveryDateMin, (value) => {
-        if (!value) return true;
-        const parsed = new Date(`${value}T00:00:00`);
-        return !Number.isNaN(parsed.getTime()) && parsed.getTime() >= today.getTime();
-      }),
+      .integer(messages.deliveryDaysInvalid)
+      .min(0, messages.deliveryDaysInvalid)
+      .max(32767, messages.deliveryDaysInvalid),
+    accepts_partial: yup.boolean().default(false),
 
     // `Rule::requiredIf(quotationRequiresFile())` (Form Request real) —
     // `requiresFile` é resolvido pelo CHAMADOR a partir de
@@ -117,20 +111,20 @@ export const requestQuotationPublicSchema = (languageGB: LanguageDate, requiresF
       yup.object({
         request_item_uuid: yup.string().required(),
         description: yup.string().nullable(),
-        // 27/11/2026: `false` = o fornecedor marcou o item "sem estoque" (ou zerou a
-        // quantidade). Isso NÃO impede a cotação: só dispensa preço e marca desse item.
-        available: yup.boolean().default(true),
+        // 29/12/2026 (front oficial): item "Não cotar" vai com valor 0 e sem marca; não
+        // impede a cotação do resto.
+        not_quoted: yup.boolean().default(false),
         quantity: yup.number().required(),
         // Legado: obrigatório (HTML), sem mínimo; o que se exige é total geral > 0
         // ("O valor deve ser maior que zero", validado no submit do formulário).
-        // Item sem estoque: preço e marca deixam de ser obrigatórios.
+        // Item não cotado: preço e marca deixam de ser obrigatórios.
         unitary_value: yup
           .number()
           .transform((value, original) => (original === '' || original === null ? undefined : value))
           .typeError(messages.unitaryValueRequired)
           .nullable()
-          .when('available', {
-            is: (available: boolean) => available === false,
+          .when('not_quoted', {
+            is: true,
             then: (schema) => schema.notRequired(),
             otherwise: (schema) => schema.required(messages.unitaryValueRequired),
           }),
@@ -138,8 +132,8 @@ export const requestQuotationPublicSchema = (languageGB: LanguageDate, requiresF
           .string()
           .trim()
           .nullable()
-          .when('available', {
-            is: (available: boolean) => available === false,
+          .when('not_quoted', {
+            is: true,
             then: (schema) => schema.notRequired(),
             otherwise: (schema) => schema.required(messages.brandRequired),
           }),
@@ -157,9 +151,7 @@ export const requestQuotationPublicSchema = (languageGB: LanguageDate, requiresF
             .required(messages.installmentsRequired)
             .min(1, messages.installmentsMin),
           interval: v.number().required(messages.intervalRequired).min(0, messages.intervalMin),
-          // Juros é OPCIONAL (vazio = sem juros); o campo já limita a 0–100%.
-          interest: yup.number().nullable().min(0).max(100),
-          // `total` e `amount` são DERIVADOS (total geral + juros e total/parcelas) e somente leitura.
+          // `total` e `amount` são DERIVADOS (total geral e total/parcelas) e somente leitura.
           total: yup.number().nullable(),
           amount: yup.number().nullable(),
         })

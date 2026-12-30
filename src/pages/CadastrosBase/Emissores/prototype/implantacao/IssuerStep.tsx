@@ -3,8 +3,10 @@
 // PROTÓTIPO FISCAL (onda F9, 03/12/2026; não portar enquanto a API não existir) — passo 1 do assistente de
 // implantação fiscal (ESP-14, regras 2 e 3; T-02): quem emite, "Vai emitir nota fiscal pelo Cerne?" (com "Não vou
 // emitir nota agora", que encerra a implantação deste emissor), nome, CPF ou CNPJ com dígito, regime, UF, município e
-// inscrição estadual e, desde 07/12/2026 (decisão do dono), a fazenda daquela inscrição. Contratante sem emissor já começa com os dados do titular. A conferência é a regra pura
-// `setupIssuerErrors` (a mesma do simulador).
+// inscrição estadual e, desde 07/12/2026 (decisão do dono), a fazenda daquela inscrição. Contratante sem emissor já
+// começa com os dados do titular. A conferência é a regra pura `setupIssuerErrors` (a mesma do simulador).
+// 29/12/2026 (igual ao front oficial): três grupos (dados, endereço, PIS e COFINS); o município vem da busca, com a UF; a
+// inscrição vazia recebe a da fazenda e a diferente só avisa; o aviso do Simples não bloqueia.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useMemo, useState } from 'react';
@@ -20,14 +22,13 @@ import { FormSection } from '@/components/FormSection';
 import { StepHeader } from '@/components/ui/StepHeader';
 import { ToggleCard } from '@/components/ui/ToggleCard';
 
-import { ufOptions } from '@/constants/BaseRegistrations/options/uf-options';
-
 import { useLanguage } from '@/hooks/useLanguage';
 
 import {
   type SetupIssuerErrors,
   setupIssuerErrors,
   type SetupRegime,
+  setupRegistrationDiffers,
 } from '@/utils/fiscalSetupChecklist';
 
 import {
@@ -37,6 +38,8 @@ import {
 import { setupIssuerTexts } from '@/pages/Fiscal/prototype/fiscalSetupTexts';
 import { getIssuerOptions, issuerQueryKey } from '@/pages/Fiscal/prototype/issuerService';
 
+import { IssuerCityField, IssuerContactFields } from '../IssuerContactFields';
+import { IssuerPisCofinsFields } from '../IssuerPisCofinsFields';
 import { apiRefusal, type SetupStepProps } from './setupShared';
 
 type Option = { value: string; label: string };
@@ -60,9 +63,17 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
         issues_invoice: view.not_issuing ? false : issuer.issues_invoice,
         regime: issuer.regime,
         uf: issuer.uf,
-        city: issuer.city ?? '',
+        city: issuer.city,
         farm_uuid: issuer.farm_uuids[0] ?? null,
         state_registration: issuer.state_registrations[0] ?? '',
+        street: issuer.street,
+        street_number: issuer.street_number,
+        district: issuer.district,
+        zip_code: issuer.zip_code,
+        phone: issuer.phone,
+        email: issuer.email,
+        perc_pis_padrao: issuer.perc_pis_padrao ?? null,
+        perc_cofins_padrao: issuer.perc_cofins_padrao ?? null,
       };
     }
     const holder = view.holder;
@@ -73,9 +84,17 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
       issues_invoice: null,
       regime: null,
       uf: holder?.uf ?? null,
-      city: holder?.city ?? '',
+      city: holder?.city ?? null,
       farm_uuid: null,
       state_registration: '',
+      street: '',
+      street_number: '',
+      district: '',
+      zip_code: '',
+      phone: '',
+      email: '',
+      perc_pis_padrao: null,
+      perc_cofins_padrao: null,
     };
   });
   const [errors, setErrors] = useState<SetupIssuerErrors>({});
@@ -96,9 +115,18 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
-  const farmOptions: Option[] = (optionsQuery.data?.farms ?? []).map((farm) => ({ value: farm.uuid, label: farm.name }));
+  const farms = optionsQuery.data?.farms ?? [];
+  const farmOptions: Option[] = farms.map((farm) => ({ value: farm.uuid, label: farm.name }));
+  const farmRegistration = farms.find((farm) => farm.uuid === draft.farm_uuid)?.state_registration ?? null;
+  const registration = { state_registration: draft.state_registration, farm_state_registration: farmRegistration };
 
-  const regimeOptions: Option[] =(['normal', 'simples'] as SetupRegime[]).map((r) => ({
+  /** A inscrição vazia recebe a da fazenda; a digitada fica (só avisa se for diferente). */
+  function changeFarm(uuid: string | null) {
+    const inherited = farms.find((farm) => farm.uuid === uuid)?.state_registration;
+    change({ farm_uuid: uuid, ...(inherited && !draft.state_registration.trim() ? { state_registration: inherited } : {}) });
+  }
+
+  const regimeOptions: Option[] = (['normal', 'simples'] as SetupRegime[]).map((r) => ({
     value: r,
     label: languageGB.fiscalIssuers.regime[r],
   }));
@@ -107,7 +135,7 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
     bind({
       nextLabel: draft.issues_invoice === false ? text.actions.finish : undefined,
       submit: async () => {
-        const found = setupIssuerErrors(draft, texts);
+        const found = setupIssuerErrors({ ...draft, farm_state_registration: farmRegistration }, texts);
         if (Object.keys(found).length) {
           setErrors(found);
           return null;
@@ -124,7 +152,7 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
         }
       },
     });
-  }, [bind, draft, texts, text, view.key]);
+  }, [bind, draft, farmRegistration, texts, text, view.key]);
 
   const issues = draft.issues_invoice === true;
 
@@ -160,7 +188,7 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
         </Grid>
       </Field>
 
-      <FormSection title={languageGB.fiscalIssuers.detail.sections.general} columns={2}>
+      <FormSection title={T.sections.general} columns={2}>
         <Input
           name="name"
           label={T.name}
@@ -202,36 +230,13 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
             isRequired
           />
         )}
-        <Select
-          name="uf"
-          label={T.uf}
-          placeholder={T.selectPlaceholder}
-          options={ufOptions}
-          value={ufOptions.find((o) => o.value === draft.uf) ?? null}
-          onChange={(option) => change({ uf: (option as Option | null)?.value ?? null })}
-          error={errors.uf}
-          noClearable
-          isRequired={issues}
-        />
-        <Input
-          name="city"
-          label={T.city}
-          value={draft.city}
-          onChange={(e) => change({ city: e.target.value })}
-        />
-        {/* 07/12/2026 (decisão do dono): a fazenda junto da inscrição — no produtor a IE é da propriedade. */}
         {issues && (
-          <Select
-            name="farm_uuid"
-            label={T.farm}
-            tooltip={T.farmHint}
-            placeholder={T.selectPlaceholder}
-            options={farmOptions}
-            loading={optionsQuery.isLoading}
-            value={farmOptions.find((o) => o.value === draft.farm_uuid) ?? null}
-            onChange={(option) => change({ farm_uuid: (option as Option | null)?.value ?? null })}
-            error={errors.farm_uuid}
-            noClearable
+          <IssuerCityField
+            label={T.city}
+            city={draft.city}
+            uf={draft.uf}
+            onChange={change}
+            error={errors.city ?? errors.uf}
             isRequired
           />
         )}
@@ -243,11 +248,44 @@ export function IssuerStep({ view, bind }: SetupStepProps) {
             tooltip={T.stateRegistrationHint}
             value={draft.state_registration}
             onChange={(event) => change({ state_registration: event.target.value })}
+            helperText={
+              setupRegistrationDiffers(registration)
+                ? T.registrationDiffers.replace('{ie}', farmRegistration ?? '')
+                : undefined
+            }
             error={errors.state_registration}
+            isRequired={!farmRegistration}
+          />
+        )}
+        {/* 07/12/2026 (decisão do dono): a fazenda junto da inscrição — no produtor a IE é da propriedade. */}
+        {issues && (
+          <Select
+            name="farm_uuid"
+            label={T.farm}
+            tooltip={T.farmHint}
+            placeholder={T.selectPlaceholder}
+            options={farmOptions}
+            loading={optionsQuery.isLoading}
+            value={farmOptions.find((o) => o.value === draft.farm_uuid) ?? null}
+            onChange={(option) => changeFarm((option as Option | null)?.value ?? null)}
+            error={errors.farm_uuid}
+            noClearable
             isRequired
           />
         )}
       </FormSection>
+
+      {issues && (
+        <FormSection title={T.sections.address} hint={T.sections.addressHint} columns={2}>
+          <IssuerContactFields value={draft} onChange={change} errors={errors} addressRequired hideCity />
+        </FormSection>
+      )}
+
+      {issues && (
+        <FormSection title={T.sections.taxes}>
+          <IssuerPisCofinsFields regime={draft.regime} value={draft} onChange={change} errors={errors} isRequired />
+        </FormSection>
+      )}
     </Stack>
   );
 }

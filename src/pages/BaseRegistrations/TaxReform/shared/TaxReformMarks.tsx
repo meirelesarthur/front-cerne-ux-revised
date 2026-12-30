@@ -2,8 +2,8 @@
 // -----------------------------------------------------------------------------
 // Tabelas da reforma (porte do front oficial, ajustes fiscais 18-21/12/2026) — as marcas pequenas, compostas com o
 // kit: origem da linha (Padrão, Alterada por você, Criada por você, O padrão mudou) pelo `Badge`; situação (Inativo,
-// Ativo, Editando) pela `StatusTag`; "Dado da lei" pelo `Badge`; "Ainda não usado pelo Cerne" como nota discreta. O
-// texto sempre diz o estado; a cor só reforça.
+// Ativo, Editando) pela `StatusTag`; "Ainda não usado pelo Cerne" como nota discreta. O texto sempre diz o estado; a
+// cor só reforça. O selo "Dado da lei" saiu em 29/12/2026, como no front oficial.
 // -----------------------------------------------------------------------------
 
 import { Text } from '@chakra-ui/react';
@@ -41,9 +41,4 @@ export function UnusedNote({ text }: { text: string }) {
       {text}
     </Text>
   );
-}
-
-/** Marca "Dado da lei" ao lado do rótulo (a alteração pede aviso e motivo). */
-export function LawMark({ text }: { text: string }) {
-  return <Badge label={text} variant="warning" />;
 }

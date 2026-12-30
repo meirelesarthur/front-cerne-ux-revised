@@ -67,7 +67,15 @@ import { Box, Flex, Icon, Text, useDisclosure } from '@chakra-ui/react';
 import { createColumnHelper } from '@tanstack/react-table';
 import { format } from 'date-fns';
 import { FaWhatsapp } from 'react-icons/fa';
-import { FiEdit, FiEye, FiFileText, FiLink, FiMail, FiTrash2 } from 'react-icons/fi';
+import {
+  FiEdit,
+  FiEye,
+  FiFileText,
+  FiLink,
+  FiMail,
+  FiShoppingCart,
+  FiTrash2,
+} from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { Actions } from '@/components/Action';
@@ -83,7 +91,7 @@ import { StatusTag } from '@/components/ui/StatusTag';
 
 import { TableProvider } from '@/contexts/TableContext';
 
-import { useBudgetActions } from '@/hooks/useBudgetActions';
+import { canConvertBudget, useBudgetActions } from '@/hooks/useBudgetActions';
 import { useCustomGridQuery } from '@/hooks/useCustomGridQuery';
 import { useGridSettings } from '@/hooks/useGridSettings';
 import { useGridStorageScope } from '@/hooks/useGridStorageScope';
@@ -106,6 +114,7 @@ import type { ListBudgetsParams } from '@/services/v2/Budgets/budget-service';
 
 import type { BudgetFilterForm, BudgetListItem } from '@/@types/v2/Budgets';
 
+import { BudgetConvertDialog } from './BudgetConvertDialog';
 import { FilterSideBudget } from './FilterSideBudget';
 
 // Mirror `App\Enums\BudgetStatus` (backend, backed `int`) — limite ATÉ O
@@ -151,6 +160,7 @@ export default function BudgetsList() {
   const canView = can('budgets_view');
   const canEdit = can('budgets_edit');
   const canDelete = can('budgets_delete');
+  const canConvert = can('budgets_convert');
 
   const defaultQueryOptions = useMemo(
     () => ({
@@ -234,6 +244,9 @@ export default function BudgetsList() {
   // duplicação (DoD da Tarefa). `onWhatsappOpened` preserva o refetch da
   // listagem já existente (status pode ter sido promovido 1→2 no servidor). ----
   const {
+    convertingBudgetUuid,
+    openConvertToOrders,
+    closeConvertToOrders,
     downloadingReportUuid,
     openingWhatsappUuid,
     copyingLinkUuid,
@@ -387,6 +400,15 @@ export default function BudgetsList() {
                     {text.list.actions.copyLink}
                   </Actions.Item>
                 )}
+                {/* UT-001229 (V-5, P8): `budgets_convert` e status Aguardando envio ou Enviado. */}
+                {canConvert && canConvertBudget(row.original.status) && (
+                  <Actions.Item
+                    icon={<Icon as={FiShoppingCart} />}
+                    onClick={() => openConvertToOrders(row.original.uuid)}
+                  >
+                    {text.list.actions.convert}
+                  </Actions.Item>
+                )}
                 {canDelete && isEditable && (
                   <Actions.Item
                     icon={<Icon as={FiTrash2} />}
@@ -416,6 +438,8 @@ export default function BudgetsList() {
       canView,
       canEdit,
       canDelete,
+      canConvert,
+      openConvertToOrders,
       languageGB.defaltStrings.actions,
       downloadingReportUuid,
       openingWhatsappUuid,
@@ -526,6 +550,12 @@ export default function BudgetsList() {
         isLoading={isDeleting}
         itemName={toDelete?.code}
         tone="danger"
+      />
+
+      <BudgetConvertDialog
+        isOpen={!!convertingBudgetUuid}
+        onClose={closeConvertToOrders}
+        budgetUuid={convertingBudgetUuid}
       />
     </ContainerGrid>
   );

@@ -113,6 +113,15 @@ export interface ModuleContadores {
         cityNotResolved: { title: string; description: string };
         networkError: { title: string; description: string };
       };
+      /** Avisos do preenchimento pelo CPF/CNPJ (29/12/2026, como no oficial). */
+      documentLookup: {
+        personFound: { title: string; description: string };
+        cnpjInvalid: { title: string; description: string };
+        cnpjNotFound: { title: string; description: string };
+        unavailable: { title: string; description: string };
+        rateLimited: { title: string; description: string };
+        networkError: { title: string; description: string };
+      };
       validation: {
         razaoSocialRequired: string;
         razaoSocialMaxLength: string;

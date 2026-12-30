@@ -25,25 +25,19 @@
 // `index.tsx`): Ver (sempre que `request-quotation_view`) · Editar — rótulo
 // vira "Editar Observação" quando `status===3` (CL-039) — só com
 // `request-quotation_edit` · Aplicar Saving (só `status===3`,
-// `request-quotation_edit`) · Enviar para Autorização (Dimensão B — sem slug
-// de permissão próprio ainda, DEC-006 do roteiro de API §4: mapeamento fica
-// para quando a leva de autorizadores for aberta; default de engenharia
-// nesta Tarefa reaproveita `request-quotation_edit`, registrado aqui, não
-// escolhido em silêncio) · Excluir (`request-quotation_delete`, Padrão 6 —
-// `DeleteConfirmDialog`, mirror `SolicitacaoList`).
+// `request-quotation_edit`) · Excluir (`request-quotation_delete`, Padrão 6 —
+// `DeleteConfirmDialog`, mirror `SolicitacaoList`). 29/12/2026 (front oficial):
+// ~~"Enviar para Autorização"~~ saiu desta aba; a cotação segue por "Finalizar e
+// gerar ordens" no detalhe da Cotação.
 //
-// Excluir, Criar, Editar, Ver, Aplicar Saving E Enviar para Autorização são
-// as ações de linha TOTALMENTE FUNCIONAIS nesta Tarefa (`deleteRequestQuotation`
-// desde TASK-CQ-FE-01; Criar/Editar via `RequestQuotationFormDialog.tsx`,
-// TASK-CQ-FE-04 — disclosure única compartilhada, `editingQuotation===null` =
-// CRIAR; Ver via `RequestQuotationDetailDialog.tsx`, TASK-CQ-FE-05 —
-// disclosure própria, busca os dados completos sozinha por uuid; Aplicar
-// Saving via `RequestQuotationSavingDialog.tsx`, TASK-CQ-FE-06 — disclosure
-// própria, só acionável com `status===3`, mesma condição já aplicada no menu
-// de ações; Enviar para Autorização via `RequestQuotationAuthorizerDialog.tsx`,
-// TASK-CQ-FE-07/Dimensão B — disclosure própria, opera sobre a
-// `RequestPurchase` PAI, não sobre a cotação individual que originou o
-// clique, ver cabeçalho daquele arquivo).
+// Excluir, Criar, Editar, Ver e Aplicar Saving são as ações de linha
+// (`deleteRequestQuotation` desde TASK-CQ-FE-01; Criar/Editar via
+// `RequestQuotationFormDialog.tsx`, TASK-CQ-FE-04 — disclosure única
+// compartilhada, `editingQuotation===null` = CRIAR; Ver via
+// `RequestQuotationDetailDialog.tsx`, TASK-CQ-FE-05 — disclosure própria, busca
+// os dados completos sozinha por uuid; Aplicar Saving via
+// `RequestQuotationSavingDialog.tsx`, TASK-CQ-FE-06 — disclosure própria, só
+// acionável com `status===3`).
 //
 // Cabeçalho da aba: "Adicionar Fornecedor" (AM-01) — visível só quando
 // `requestPurchaseStatus` está em [`solicitacao`, `cotacaoEmAndamento`] E
@@ -55,17 +49,10 @@
 // o Modal chama `onSent` (`handleEmailBatchSent` abaixo), que limpa
 // `selectedUuids` — a seleção não sobrevive a um envio já enfileirado.
 //
-// Botão WhatsApp (AM-06, composição client-side, TASK-CQ-FE-09) — ícone
-// próprio por card (mirror `.btn-whatsapp` do legado, `quotation.blade.php`),
-// FORA do menu `Actions` (o legado também o mantém como botão avulso, não
-// dentro do dropdown de ações). Handler monta o link 100% client-side via
-// `buildRequestQuotationWhatsAppLink` (`src/utils/requestQuotationWhatsApp.ts`)
-// a partir de dados JÁ carregados (`quotation.provider/user` desta grade +
-// `requestPurchase{Code,Description,FarmDescription}` recebidos como props
-// da tela-pai, `CreateOrUpdateSolicitacao.tsx` → `requestPurchaseData`) —
-// SEM nenhuma chamada extra. Erro tipado (`missing-provider`/`missing-phone`)
-// vira toast i18n, nunca um link `wa.me` quebrado (divergência de robustez
-// consciente, comportamento final idêntico ao legado nos casos válidos).
+// Botão "Enviar" (AM-06), FORA do menu `Actions`: abre `QuotationSendDialog`
+// (WhatsApp ou e-mail por contato, com o histórico). O link do WhatsApp é montado
+// no navegador por `buildRequestQuotationWhatsAppLink` a partir dos dados já
+// carregados (cotação + `requestPurchase{Code,Description,FarmDescription}`).
 //
 // -- Execução 081, T-081-FE-08 (paridade com o legado, contrato LEGADO 05) --
 //   - P20/P21: solicitação P ou U com item sem produto esconde a grade de
@@ -75,18 +62,13 @@
 //   - "Mapa de Cotações" (`QuotationsMapButton`, xlsx) no cabeçalho;
 //   - coluna "Responsável" = criador da cotação (o responsável do saving sai da
 //     grade, P27);
-//   - WhatsApp abre o modal "Enviar mensagens" com o fornecedor e cada vendedor
-//     (`RequestQuotationWhatsAppModal`, P43);
-//   - "Enviar para Autorização" segue a regra da API (responsável + status 1/2 +
-//     `request-quotation_view`, `canSendToAuthorization`), não mais
-//     `request-quotation_edit` (P29);
 //   - tipo, itens e responsável vêm do detalhe da solicitação, pela MESMA chave
 //     de cache da tela (uma única requisição).
 //
 // -- Onda 3 (reunião de Suprimentos, 01/12/2026) --
-//   - com `PURCHASE_ORDER_PROTOTYPE`, o botão WhatsApp da linha vira "Enviar"
-//     (`prototype/QuotationSendDialog`: WhatsApp ou e-mail por contato e histórico);
-//     sem o protótipo, o WhatsApp de antes continua;
+//   - o botão WhatsApp da linha virou "Enviar" (`prototype/QuotationSendDialog`).
+//     29/12/2026 (front oficial): ~~sem o protótipo, o WhatsApp de antes continua~~ —
+//     o modal antigo só de WhatsApp (`RequestQuotationWhatsAppModal`) foi removido;
 //   - o botão "Copiar link público da cotação" saiu (trocado pelo envio por e-mail).
 //
 // -- Onda 5 (02/12/2026, sobra da Onda 4) --
@@ -109,21 +91,17 @@ import {
   useDisclosure,
 } from '@chakra-ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FaWhatsapp } from 'react-icons/fa';
 import { FiDollarSign, FiEdit, FiEye, FiTrash2, FiUsers } from 'react-icons/fi';
 
 import { Actions } from '@/components/Action';
 import { Button } from '@/components/Button';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
-import { IconButtonTable } from '@/components/IconButtonTable';
 import { QuotationsMapButton } from '@/components/Suprimentos/QuotationsMapButton';
 import { PURCHASE_ORDER_PROTOTYPE } from '@/config/v2/purchaseOrderPrototype';
 
 import { AddQuotationProviderDialog } from './prototype/AddQuotationProviderDialog';
 import { QuotationMapDialog } from './prototype/QuotationMapDialog';
 import { QuotationSendDialog } from './prototype/QuotationSendDialog';
-import { canSendToAuthorization } from '@/components/Suprimentos/supplyActionRules';
-import { useSupplyActionContext } from '@/components/Suprimentos/useSupplyActionContext';
 import { Badge as UiBadge } from '@/components/ui/Badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
@@ -149,15 +127,12 @@ import type { RequestPurchaseData } from '@/@types/v2/RequestPurchases';
 import type { RequestQuotationData } from '@/@types/v2/RequestQuotations';
 
 import { canAddQuotation, canEditStageItems, hasItemsWithoutProduct } from './quotationGuards';
-import { rankQuotations, summarizeQuotations } from './quotationRanking';
-import { RequestQuotationAuthorizerDialog } from './RequestQuotationAuthorizerDialog';
+import { formatSavingPercent, rankQuotations, summarizeQuotations } from './quotationRanking';
 import { RequestQuotationDetailDialog } from './RequestQuotationDetailDialog';
 import { RequestQuotationEmailBatchModal } from './RequestQuotationEmailBatchModal';
 import { RequestQuotationFormDialog } from './RequestQuotationFormDialog';
 import { RequestQuotationItemsPanel } from './RequestQuotationItemsPanel';
 import { RequestQuotationSavingDialog } from './RequestQuotationSavingDialog';
-
-import { RequestQuotationWhatsAppModal } from './RequestQuotationWhatsAppModal';
 
 export interface RequestQuotationTabProps {
   requestPurchaseUuid: string;
@@ -180,11 +155,6 @@ export interface RequestQuotationTabProps {
    *  "#Fazenda {farm}#" da mensagem de WhatsApp (EV-081). */
   requestPurchaseFarmDescription: string | null;
   /**
-   * PROTÓTIPO (Onda 4, 01/12/2026): na tela da Cotação o próximo passo é "Finalizar e gerar
-   * ordens", não "Enviar para autorização" (que age sobre a Solicitação). `true` esconde o botão.
-   */
-  hideSendToAuthorization?: boolean;
-  /**
    * 08/12/2026 (dono): a cotação já foi finalizada e está na ciência ou na aprovação — o quadro de itens sem produto
    * não trava mais a grade (não há o que editar; o valor aprovado aparece em "O que está sendo aprovado").
    */
@@ -203,7 +173,6 @@ export function RequestQuotationTab({
   requestPurchaseCode,
   requestPurchaseDescription,
   requestPurchaseFarmDescription,
-  hideSendToAuthorization = false,
   itemsLocked = false,
 }: RequestQuotationTabProps) {
   const { languageGB } = useLanguage();
@@ -243,13 +212,6 @@ export function RequestQuotationTab({
   const purchase = purchaseQuery.data;
   const isBlockedByItems = !itemsLocked && hasItemsWithoutProduct(purchase?.type, purchase?.items);
   const canEditItems = canEditStageItems(isBlockedByItems, purchaseStatus, can);
-  const supplyContext = useSupplyActionContext();
-  const canSendAuthorization = purchase && !hideSendToAuthorization
-    ? canSendToAuthorization(
-        { status: purchase.status, type: purchase.type, responsible: purchase.responsible },
-        supplyContext
-      )
-    : false;
   const isEmpty = !isPending && items.length === 0;
 
   // ---- Seleção em lote (IG-09 — habilita "Enviar E-mail em Lote") --------
@@ -359,16 +321,6 @@ export function RequestQuotationTab({
     setApplyingSavingQuotation(null);
   }
 
-  // ---- Dialog "Enviar para Autorização" (TASK-CQ-FE-07, Dimensão B) —
-  // disclosure própria; opera sobre a `RequestPurchase` PAI (`requestPurchaseUuid`
-  // já disponível na aba inteira), não sobre a cotação individual que
-  // originou o clique — ver cabeçalho de `RequestQuotationAuthorizerDialog.tsx`. --
-  const authorizerDisclosure = useDisclosure();
-
-  function handleSendForAuthorization() {
-    authorizerDisclosure.onOpen();
-  }
-
   // ---- Modal "Enviar E-mail em Lote" (TASK-CQ-FE-08, Dimensão B) —
   // disclosure própria; recebe as cotações SELECIONADAS (subconjunto de
   // `items` filtrado por `selectedUuids`, nunca vazio quando aberto — o
@@ -384,30 +336,10 @@ export function RequestQuotationTab({
     setSelectedUuids([]);
   }
 
-  // ---- Modal "Enviar mensagens" (WhatsApp, P43) — fornecedor + vendedores. ----
-  const whatsAppDisclosure = useDisclosure();
-  const [whatsAppQuotation, setWhatsAppQuotation] = useState<RequestQuotationData | null>(null);
+  // ---- "Enviar" por fornecedor (Onda 3, 01/12/2026) — WhatsApp ou e-mail por
+  // contato e histórico (`prototype/QuotationSendDialog`). O "Copiar link" saiu
+  // (reunião de 01/12: trocado pelo envio por e-mail). ----
   const whatsAppText = languageGB.requestQuotations.requestQuotation.whatsApp;
-
-  function handleWhatsAppClick(quotation: RequestQuotationData) {
-    if (!quotation.provider) {
-      // Legado: swal "Os dados do fornecedor não foram encontrados."
-      toaster.error({ title: whatsAppText.providerMissingError });
-      return;
-    }
-    setWhatsAppQuotation(quotation);
-    whatsAppDisclosure.onOpen();
-  }
-
-  function handleCloseWhatsApp() {
-    whatsAppDisclosure.onClose();
-    setWhatsAppQuotation(null);
-  }
-
-  // ---- PROTÓTIPO (Onda 3, 01/12/2026): "Enviar" por fornecedor — WhatsApp ou
-  // e-mail por contato e histórico (`prototype/QuotationSendDialog`). Substitui o
-  // botão WhatsApp com o protótipo ligado; sem ele, o WhatsApp de antes continua.
-  // O "Copiar link" saiu (reunião de 01/12: trocado pelo envio por e-mail). ----
   const sendText = languageGB.requestQuotations.requestQuotation.send;
   const [sendQuotation, setSendQuotation] = useState<RequestQuotationData | null>(null);
 
@@ -446,8 +378,13 @@ export function RequestQuotationTab({
     setSelectedUuids(allSelected ? [] : items.map((quotation) => quotation.uuid));
   }
 
-  // Com cotação recebida, o próximo passo é a autorização: ela vira a ação principal.
-  const authorizationIsPrimary = canSendAuthorization && summary.received > 0;
+  // 29/12/2026 (front oficial): "Cotou x de y itens" quando a resposta não cobre o pedido.
+  const activeItemsCount = (purchase?.items ?? []).length;
+  const partialOf = (quotation: RequestQuotationData): string | null => {
+    const quoted = quotation.quoted_items_count;
+    if (quoted === undefined || quoted === null || activeItemsCount === 0 || quoted >= activeItemsCount) return null;
+    return compare.partialItems.replace('{quoted}', String(quoted)).replace('{total}', String(activeItemsCount));
+  };
 
   const columns: SimpleTableColumn[] = [
     {
@@ -489,13 +426,6 @@ export function RequestQuotationTab({
               {quotation.provider?.name ?? '—'}
             </Text>
             {isBest && <UiBadge label={compare.bestTag} variant="success" />}
-            {(quotation.unavailable_items_count ?? 0) > 0 && (
-              <StatusTag
-                size="sm"
-                label={languageGB.requestPurchases.requestPurchase.form.prototype.quotationMap.unavailableCount.replace('{n}', String(quotation.unavailable_items_count))}
-                color="semanticNeutral.500"
-              />
-            )}
           </HStack>
           <Text fontSize="sm" color="fg.muted" lineClamp="1">
             {compare.quotedOn.replace(
@@ -524,42 +454,37 @@ export function RequestQuotationTab({
         </Text>
       ),
       net: (
-        <Text
-          fontVariantNumeric="tabular-nums"
-          fontWeight="semibold"
-          color={isBest ? 'green.700' : 'strongText'}
-        >
-          {moneyOrDash(netValue)}
-        </Text>
+        <VStack gap={0} align="flex-end">
+          <Text
+            fontVariantNumeric="tabular-nums"
+            fontWeight="semibold"
+            color={isBest ? 'green.700' : 'strongText'}
+          >
+            {moneyOrDash(netValue)}
+          </Text>
+          {isReceived && partialOf(quotation) && (
+            <Text fontSize="sm" color="orange.600" whiteSpace="nowrap">
+              {partialOf(quotation)}
+            </Text>
+          )}
+        </VStack>
       ),
       saving: (
         <Text fontVariantNumeric="tabular-nums" color="fg.muted">
-          {isReceived ? `${quotation.saving.toFixed(2)}%` : '—'}
+          {formatSavingPercent(quotation.saving, isReceived)}
         </Text>
       ),
       actions: (
         <HStack gap={1} justify="flex-end">
-          {PURCHASE_ORDER_PROTOTYPE ? (
-            <Button
-              title={sendText.buttonLabel}
-              tooltip={sendText.buttonTooltip}
-              aria-label={`${sendText.buttonTooltip}: ${quotation.provider?.name ?? ''}`}
-              variant="outline"
-              size="xs"
-              type="button"
-              onClick={() => handleSendClick(quotation)}
-            />
-          ) : (
-            <IconButtonTable
-              aria-label={whatsAppText.buttonLabel}
-              mensegerTooltip={whatsAppText.buttonLabel}
-              variant="ghost"
-              colorPalette="green"
-              onClick={() => handleWhatsAppClick(quotation)}
-            >
-              <Icon as={FaWhatsapp} />
-            </IconButtonTable>
-          )}
+          <Button
+            title={sendText.buttonLabel}
+            tooltip={sendText.buttonTooltip}
+            aria-label={`${sendText.buttonTooltip}: ${quotation.provider?.name ?? ''}`}
+            variant="outline"
+            size="xs"
+            type="button"
+            onClick={() => handleSendClick(quotation)}
+          />
           {(canView || canEdit || canDelete) && (
             <Actions size="sm">
               {canView && (
@@ -648,19 +573,9 @@ export function RequestQuotationTab({
           {canAddProvider && (
             <Button
               title={text.addProviderButton}
-              variant={authorizationIsPrimary ? 'outline' : undefined}
               size="sm"
               type="button"
               onClick={handleAddProvider}
-            />
-          )}
-          {canSendAuthorization && (
-            <Button
-              title={compare.sendForAuthorization}
-              variant={authorizationIsPrimary ? undefined : 'outline'}
-              size="sm"
-              type="button"
-              onClick={handleSendForAuthorization}
             />
           )}
         </HStack>
@@ -751,18 +666,16 @@ export function RequestQuotationTab({
         />
       )}
 
-      {PURCHASE_ORDER_PROTOTYPE && (
-        <QuotationSendDialog
-          isOpen={sendQuotation !== null}
-          onClose={() => setSendQuotation(null)}
-          quotation={sendQuotation}
-          purchase={{
-            code: requestPurchaseCode,
-            description: requestPurchaseDescription,
-            farmDescription: requestPurchaseFarmDescription,
-          }}
-        />
-      )}
+      <QuotationSendDialog
+        isOpen={sendQuotation !== null}
+        onClose={() => setSendQuotation(null)}
+        quotation={sendQuotation}
+        purchase={{
+          code: requestPurchaseCode,
+          description: requestPurchaseDescription,
+          farmDescription: requestPurchaseFarmDescription,
+        }}
+      />
 
       <DeleteConfirmDialog
         isOpen={deleteDisclosure.open}
@@ -804,23 +717,6 @@ export function RequestQuotationTab({
         onClose={handleCloseSavingDialog}
         requestPurchaseUuid={requestPurchaseUuid}
         quotation={applyingSavingQuotation}
-      />
-
-      <RequestQuotationAuthorizerDialog
-        isOpen={authorizerDisclosure.open}
-        onClose={authorizerDisclosure.onClose}
-        requestPurchaseUuid={requestPurchaseUuid}
-      />
-
-      <RequestQuotationWhatsAppModal
-        isOpen={whatsAppDisclosure.open}
-        onClose={handleCloseWhatsApp}
-        quotation={whatsAppQuotation}
-        purchase={{
-          code: requestPurchaseCode,
-          description: requestPurchaseDescription,
-          farmDescription: requestPurchaseFarmDescription,
-        }}
       />
 
       <RequestQuotationEmailBatchModal

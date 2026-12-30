@@ -3,7 +3,52 @@
 // domínio PRÓPRIO (mirror `module-invoices`), esteira 037. Conteúdo em
 // `src/constants/languages/{idioma}/languageInputEntries.ts`.
 
+/** Textos de um dos 3 tipos de entrada de estoque. */
+export interface StockEntryTypeText {
+  label: string;
+  /** Frase de "quando usar" mostrada no cartão da escolha do tipo. */
+  when: string;
+}
+
 export interface ModuleInputEntries {
+  /** Entrada de estoque única (D-13, ESP-21 alt. A, entrega 2 da leva fiscal 1). */
+  stockEntry: {
+    title: string;
+    newAction: string;
+    newTitle: string;
+    question: string;
+    types: {
+      with_invoice: StockEntryTypeText;
+      without_invoice: StockEntryTypeText;
+      internal_return: StockEntryTypeText;
+    };
+    supplierReturnHint: string;
+    noneCreatable: string;
+    searchPlaceholder: string;
+    filters: {
+      type: string;
+      all: string;
+      dateFrom: string;
+      dateTo: string;
+    };
+    columns: {
+      type: string;
+      date: string;
+      number: string;
+      party: string;
+      total: string;
+    };
+    pagination: {
+      previous: string;
+      next: string;
+      page: string;
+    };
+    empty: string;
+    emptyFiltered: string;
+    loadError: string;
+    retry: string;
+    noViewable: string;
+  };
   inputEntry: {
     singularLabel: string;
     pluralLabel: string;

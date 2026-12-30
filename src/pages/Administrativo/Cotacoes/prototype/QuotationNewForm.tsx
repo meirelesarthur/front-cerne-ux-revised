@@ -1,7 +1,7 @@
 // src/pages/Administrativo/Cotacoes/prototype/QuotationNewForm.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (reunião de Suprimentos de 01/12/2026, Onda 4) — "Nova cotação"
-// DIRETA, sem Solicitação (fluxo 2 da reunião): descrição, fazenda, Operação
+// DIRETA, sem Solicitação (fluxo 2 da reunião): descrição, ~~fazenda~~, Operação
 // (obrigatória: as ativas de entrada, a mesma da Onda 2), prazo de resposta, os
 // itens (descrição e quantidade inteira; o preço é o fornecedor quem dá) e os
 // fornecedores convidados. Regra em `quotationEntityRules.ts` (com teste). Ao
@@ -9,6 +9,9 @@
 // Rota `/administrativo/ordens-de-compra/cotacoes/nova`.
 // Onda F1 da fila fiscal (02/12/2026, `FISCAL_PROTOTYPE`): o item é buscado no catálogo e só traz os produtos
 // que o Tipo da Operação da cotação aceita (`OperationProductField`, com a mensagem de bloqueio C-16).
+// 29/12/2026 (front oficial): vale a fazenda ativa (sem campo); descrição e prazo obrigatórios. No perfil Simples não
+// há prazo nem convidados: cada item leva o fornecedor (começa no padrão do produto) e o preço, com a forma de
+// pagamento opcional, e ao salvar o pedido já vira Ordem.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
@@ -18,7 +21,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
+import { DateInput } from '@/components/DateInput';
 import { Input } from '@/components/Form/Input';
+import { MoneyInput } from '@/components/Form/MoneyInput';
 import { NumberInput } from '@/components/Form/NumberInput';
 import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
@@ -32,20 +37,25 @@ import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 import { useLanguage } from '@/hooks/useLanguage';
 
 import { columnsForm } from '@/constants/coluns-form';
+import { requestQuotationPaymentMethodOptions } from '@/constants/RequestQuotations/options/request-quotation-payment-method-options';
 
 import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
-import { fiscalCatalogQueryKey, listPurchaseProducts } from '@/pages/Fiscal/prototype/fiscalCatalogService';
+import {
+  fiscalCatalogQueryKey,
+  listPurchaseProducts,
+  type PurchaseProduct,
+} from '@/pages/Fiscal/prototype/fiscalCatalogService';
 
 import { RequestTabHeader } from '../../Solicitacao/RequestTabParts';
+import {
+  fetchFlowParameters,
+  purchaseParametersQueryKey,
+} from '../../OrdensCompra/parametrizacoes/purchaseParametersService';
 import { notAcceptedProduct, OperationProductField } from '../../OrdensCompra/prototype/OperationProductField';
 import { fetchStandaloneOrderOptions, purchaseOrderEntityQueryKey } from '../../OrdensCompra/prototype/purchaseOrderEntity';
+import { stagePath } from '../../OrdensCompra/prototype/purchaseStage';
 
-import {
-  createDirectQuotation,
-  QUOTATION_ENTITY_PATH,
-  quotationEntityPath,
-  quotationEntityQueryKey,
-} from './quotationEntity';
+import { createDirectQuotation, QUOTATION_ENTITY_PATH, quotationEntityQueryKey } from './quotationEntity';
 import {
   buildDirectQuotationPayload,
   type DirectQuotationForm,
@@ -53,39 +63,61 @@ import {
 } from './quotationEntityRules';
 
 let itemSeq = 0;
-const newItem = () => ({ key: `item-${(itemSeq += 1)}`, description: '', quantity: null });
+const newItem = () => ({
+  key: `item-${(itemSeq += 1)}`,
+  description: '',
+  quantity: null,
+  provider_uuid: null,
+  unit_price: null,
+});
 
 const emptyForm = (): DirectQuotationForm => ({
   description: '',
-  farm_uuid: null,
   operation_uuid: null,
   deadline: '',
   provider_uuids: [],
+  payment_method: null,
   items: [newItem()],
 });
 
+/** O catálogo de compra traz o fornecedor padrão da ficha do produto. */
+const defaultProviderOf = (products: PurchaseProduct[], name: string): string | null => {
+  const product = products.find((p) => p.name === name) as
+    | (PurchaseProduct & { default_provider?: { uuid: string } | null })
+    | undefined;
+  return product?.default_provider?.uuid ?? null;
+};
+
 export default function QuotationNewForm() {
   const { languageGB } = useLanguage();
-  const text = languageGB.requestPurchases.requestPurchase.form.prototype.quotationEntity;
+  const prototype = languageGB.requestPurchases.requestPurchase.form.prototype;
+  const text = prototype.quotationEntity;
+  const { common, simple: simpleText } = prototype.quotationFlow;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<DirectQuotationForm>(emptyForm);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // Fornecedores e fazendas: as mesmas opções da Ordem avulsa.
+  // Fornecedores: as mesmas opções da Ordem avulsa.
   const { data: options } = useQuery({
     queryKey: [...purchaseOrderEntityQueryKey.list, 'options'],
     queryFn: fetchStandaloneOrderOptions,
   });
+  const { data: flowParameters } = useQuery({
+    queryKey: purchaseParametersQueryKey.flow,
+    queryFn: fetchFlowParameters,
+  });
+  const isSimple = flowParameters?.profile === 'simples';
   const { data: operations } = useQuery({
     queryKey: [operationQueryKey.options, 'entrada'],
     queryFn: () => listOperationOptions('entrada'),
   });
 
-  const farmOptions = (options?.farms ?? []).map((f) => ({ label: f.description, value: f.uuid }));
   const operationOptions = (operations ?? []).map((o) => ({ label: o.name, value: o.uuid }));
   const providers = options?.providers ?? [];
+  const providerOptions = providers.map((p) => ({ label: p.name, value: p.uuid }));
+  const paymentOptions = requestQuotationPaymentMethodOptions.options(languageGB);
 
   // Onda F1 da fila fiscal: catálogo de produtos filtrado pelo tipo aceito pela Operação da cotação.
   const { data: products, isLoading: productsLoading } = useQuery({
@@ -97,7 +129,7 @@ export default function QuotationNewForm() {
   const productRefused =
     FISCAL_PROTOTYPE && form.items.some((item) => !!notAcceptedProduct(products ?? [], operation, item.description));
 
-  const error = validateDirectQuotation(form);
+  const error = validateDirectQuotation(form, isSimple);
   const set = (patch: Partial<DirectQuotationForm>) => setForm((current) => ({ ...current, ...patch }));
   const setItem = (key: string, patch: Partial<DirectQuotationForm['items'][number]>) =>
     setForm((current) => ({
@@ -117,16 +149,22 @@ export default function QuotationNewForm() {
     if (error || productRefused) return;
     setBusy(true);
     try {
-      const created = await createDirectQuotation(buildDirectQuotationPayload(form));
-      await queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list });
+      const created = await createDirectQuotation(buildDirectQuotationPayload(form, isSimple));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list }),
+        queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list }),
+      ]);
       toaster.success({ title: text.created.replace('{code}', created.code) });
-      navigate(quotationEntityPath(created.uuid));
+      // No perfil Simples o pedido já anda para a Ordem.
+      navigate(stagePath(created.stage, created.uuid));
     } finally {
       setBusy(false);
     }
   }
 
-  const fieldError = (field: 'farm' | 'operation') => (tried && error === field ? text.newErrors[field] : undefined);
+  // Item com fornecedor escolhido precisa de preço (perfil Simples).
+  const priceMissing = (item: DirectQuotationForm['items'][number]) =>
+    isSimple && tried && !!item.provider_uuid && !((item.unit_price ?? 0) > 0);
 
   return (
     <FormContainer
@@ -135,9 +173,9 @@ export default function QuotationNewForm() {
       footer={
         <ActionFooter
           info={
-            tried && (error === 'suppliers' || error === 'items') ? (
+            tried && (error === 'suppliers' || error === 'items' || error === 'price') ? (
               <Text fontSize="sm" color="fg.error">
-                {text.newErrors[error]}
+                {error === 'price' ? simpleText.itemsWithoutPrice : text.newErrors[error]}
               </Text>
             ) : null
           }
@@ -161,14 +199,7 @@ export default function QuotationNewForm() {
           placeholder={text.descriptionPlaceholder}
           value={form.description}
           onChange={(event) => set({ description: event.target.value })}
-        />
-        <Select
-          name="quotation_farm"
-          label={text.farm}
-          options={farmOptions}
-          value={farmOptions.find((o) => o.value === form.farm_uuid) ?? null}
-          onChange={(option) => set({ farm_uuid: option?.value ?? null })}
-          error={fieldError('farm')}
+          error={tried && !form.description.trim() ? common.requiredField : undefined}
           isRequired
         />
         <Select
@@ -177,16 +208,27 @@ export default function QuotationNewForm() {
           options={operationOptions}
           value={operationOptions.find((o) => o.value === form.operation_uuid) ?? null}
           onChange={(option) => set({ operation_uuid: option?.value ?? null })}
-          error={fieldError('operation')}
+          error={tried && !form.operation_uuid ? text.newErrors.operation : undefined}
           isRequired
         />
-        <Input
-          name="quotation_deadline"
-          label={text.deadline}
-          type="date"
-          value={form.deadline}
-          onChange={(event) => set({ deadline: event.target.value })}
-        />
+        {isSimple ? (
+          <Select
+            name="quotation_payment_method"
+            label={simpleText.paymentMethod}
+            options={paymentOptions}
+            value={paymentOptions.find((o) => o.value === form.payment_method) ?? null}
+            onChange={(option) => set({ payment_method: option?.value ?? null })}
+          />
+        ) : (
+          <DateInput
+            label={text.deadline}
+            value={form.deadline || null}
+            onChange={(deadline) => set({ deadline: deadline ?? '' })}
+            minDate={new Date()}
+            error={tried && !form.deadline ? common.requiredField : undefined}
+            isRequired
+          />
+        )}
       </SimpleGrid>
 
       <Box mt={8}>
@@ -207,7 +249,12 @@ export default function QuotationNewForm() {
                     name={`quotation_item_${item.key}`}
                     label={text.item}
                     value={item.description}
-                    onChange={(productName) => setItem(item.key, { description: productName })}
+                    onChange={(productName) =>
+                      setItem(item.key, {
+                        description: productName,
+                        ...(isSimple ? { provider_uuid: defaultProviderOf(products ?? [], productName) } : {}),
+                      })
+                    }
                     operation={operation}
                     products={products ?? []}
                     loading={productsLoading}
@@ -229,33 +276,54 @@ export default function QuotationNewForm() {
                   onValueChange={(q) => setItem(item.key, { quantity: q })}
                   min={0}
                 />
+                {isSimple && (
+                  <>
+                    <Select
+                      name={`quotation_provider_${item.key}`}
+                      label={text.acceptGroups.supplier}
+                      options={providerOptions}
+                      value={providerOptions.find((o) => o.value === item.provider_uuid) ?? null}
+                      onChange={(option) => setItem(item.key, { provider_uuid: option?.value ?? null })}
+                    />
+                    <MoneyInput
+                      name={`quotation_price_${item.key}`}
+                      label={simpleText.unitPrice}
+                      value={item.unit_price}
+                      onValueChange={(unit_price) => setItem(item.key, { unit_price })}
+                      error={priceMissing(item) ? simpleText.noPrice : undefined}
+                      isRequired={!!item.provider_uuid}
+                    />
+                  </>
+                )}
               </SimpleGrid>
             );
           }}
         />
       </Box>
 
-      <Box mt={8}>
-        <RequestTabHeader title={text.suppliers} count={form.provider_uuids.length} hint={text.suppliersHint} />
-        <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap={3}>
-          {providers.map((provider) => (
-            <Checkbox
-              key={provider.uuid}
-              checked={form.provider_uuids.includes(provider.uuid)}
-              onCheckedChange={() => toggleProvider(provider.uuid)}
-            >
-              {provider.name}
-            </Checkbox>
-          ))}
-        </SimpleGrid>
-        {tried && error === 'suppliers' && (
-          <Flex mt={2}>
-            <Text fontSize="sm" color="fg.error">
-              {text.newErrors.suppliers}
-            </Text>
-          </Flex>
-        )}
-      </Box>
+      {!isSimple && (
+        <Box mt={8}>
+          <RequestTabHeader title={text.suppliers} count={form.provider_uuids.length} hint={text.suppliersHint} />
+          <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} gap={3}>
+            {providers.map((provider) => (
+              <Checkbox
+                key={provider.uuid}
+                checked={form.provider_uuids.includes(provider.uuid)}
+                onCheckedChange={() => toggleProvider(provider.uuid)}
+              >
+                {provider.name}
+              </Checkbox>
+            ))}
+          </SimpleGrid>
+          {tried && error === 'suppliers' && (
+            <Flex mt={2}>
+              <Text fontSize="sm" color="fg.error">
+                {text.newErrors.suppliers}
+              </Text>
+            </Flex>
+          )}
+        </Box>
+      )}
     </FormContainer>
   );
 }

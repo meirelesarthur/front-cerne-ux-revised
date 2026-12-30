@@ -29,8 +29,8 @@ export const languageOrders: ModuleOrders = {
           print: 'Print',
           generateSale: 'Generate Sale',
           generateSaleTooltip: 'Available only for open or in-progress orders.',
-          editDisabledTooltip: 'Only open or in-progress orders can be edited.',
-          deleteDisabledTooltip: 'Only open or in-progress orders can be deleted.',
+          editDisabledTooltip: 'Only open orders can be edited.',
+          deleteDisabledTooltip: 'Only open orders can be deleted.',
         },
       },
       emptyState: {
@@ -89,6 +89,23 @@ export const languageOrders: ModuleOrders = {
       },
     },
 
+    fiscal: {
+      operation: 'Operation',
+      operationHint:
+        'Outbound Operation used to calculate IBS/CBS. It applies to every item without its own Operation.',
+      operationPlaceholder: 'Choose the Operation',
+      itemsGroup: 'Group',
+      taxesInformative: 'Taxes (for information only)',
+      taxesInformativeHint:
+        'Estimated IBS/CBS of the items. They are not part of the order total or the installments.',
+      taxesNotCalculated: 'Not calculated',
+      mixedItemsTitle: 'Product and service items cannot be in the same order',
+      taxReasonLabel: 'Reason for the tax change',
+      taxReasonHint:
+        'The order has already been created: taxes are only recalculated with a reason, which is kept in the history.',
+      taxReasonRequired: 'Enter the reason for the tax change.',
+    },
+
     status: {
       emAberto: 'Open',
       emProcessamento: 'Processing',
@@ -134,7 +151,7 @@ export const languageOrders: ModuleOrders = {
           sectionTitle: 'Order Items',
           product: 'Product',
           productPlaceholder: 'Search product',
-          um: 'Unit',
+          um: 'Meas. Unit',
           quantity: 'Quantity',
           price: 'Price',
           discount: 'Discount',
@@ -223,6 +240,7 @@ export const languageOrders: ModuleOrders = {
         client: 'Client',
         status: 'Status',
       },
+      chargeResponsible: 'Load responsible',
       item: {
         orderedQuantity: 'Ordered Qty.',
         remainingQuantity: 'Available Balance',

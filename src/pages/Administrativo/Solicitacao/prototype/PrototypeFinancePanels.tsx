@@ -1,19 +1,25 @@
 // src/pages/Administrativo/Solicitacao/prototype/PrototypeFinancePanels.tsx
 // -----------------------------------------------------------------------------
-// PROTÓTIPO (lote 4 — F4) — abas "Pagamento" (condição, parcelas, despesas e a
-// conferência parcelas × total, regra `paymentCheck`) e "Notas fiscais" (NFs
-// de entrada ligadas à ordem, com a soma ao lado do total). `payment` e
-// `invoices[]` ainda não existem na API (vêm dos dados de demonstração;
-// ~~o "Registrar recebimento" acrescenta NFs~~ — desde as decisões do dono de
-// 02/12/2026, o "Vincular nota" da Ordem, com os itens vinculados de cada nota).
+// PROTÓTIPO (lote 4 — F4) — abas da ORDEM de compra (fornecedor único, 26/11):
+// "Entrega", "Pagamento" (forma, despesas, parcelas e a conferência parcelas ×
+// total a pagar) e "Notas fiscais" (NFs de entrada ligadas à ordem, com os itens
+// vinculados de cada uma e a soma ao lado do total dos itens). ~~O "Registrar
+// recebimento" acrescenta NFs~~ — desde as decisões do dono de 02/12/2026, o
+// "Vincular nota" da Ordem.
+// 29/12/2026 (front oficial): "Editar entrega" e "Editar parcelas" no cabeçalho
+// de cada parte (com ou sem dados); a forma de pagamento é do cadastro e cada
+// parcela tem a sua; as parcelas conferem com o TOTAL A PAGAR (~~itens +
+// despesas~~); "Outras despesas" negativa aparece como "Desconto"; a situação de
+// pagamento sai da tabela de parcelas (é do título: `OrderPaymentStatus`).
 // -----------------------------------------------------------------------------
 
 import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react';
 
+import { Button } from '@/components/Button';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
-import { Icon } from '@/components/ui/Icon';
+import { Badge } from '@/components/ui/Badge';
+import { HintIcon } from '@/components/ui/HintIcon';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
-import { StatusTag } from '@/components/ui/StatusTag';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
@@ -21,36 +27,53 @@ import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import formatDate from '@/utils/formatDate';
 
 import { columnsForm } from '@/constants/coluns-form';
+import { requestQuotationPaymentMethodOptions } from '@/constants/RequestQuotations/options/request-quotation-payment-method-options';
 
+import { installmentsDiff, sumInstallments } from '../../OrdensCompra/prototype/orderInstallments';
 import { RequestTabEmpty, RequestTabHeader } from '../RequestTabParts';
 
-import {
-  paymentCheck,
-  type PurchaseOrderDelivery,
-  type PurchaseOrderInvoice,
-  type PurchaseOrderPayment,
-} from './prototypeFields';
+import type { PurchaseOrderDelivery, PurchaseOrderInvoice, PurchaseOrderPayment } from './prototypeFields';
 
-// 26/11: entrega, pagamento e NFs são da ORDEM de compra (fornecedor único);
-// os painéis recebem os dados soltos e o total dos itens da ordem.
-
-export function PrototypeDeliveryPanel({ delivery }: { delivery: PurchaseOrderDelivery | null | undefined }) {
+function usePanelTexts() {
   const { languageGB } = useLanguage();
-  const text = languageGB.requestPurchases.requestPurchase.form.prototype.delivery;
+  const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
+  return { languageGB, proto, flow: proto.orderFlow };
+}
+
+export function PrototypeDeliveryPanel({
+  delivery,
+  onEdit,
+}: {
+  delivery: (Omit<PurchaseOrderDelivery, 'freight_type'> & { freight_type: 'CIF' | 'FOB' | null }) | null | undefined;
+  /** "Editar entrega"; ausente = a pessoa ou a situação da Ordem não permite. */
+  onEdit?: () => void;
+}) {
+  const { proto, flow } = usePanelTexts();
+  const text = flow.standalone.delivery;
+  // Só com algum dado combinado; senão, o quadro vazio no lugar dos campos com "—".
+  const filled =
+    !!delivery && !!(delivery.freight_type || delivery.place || delivery.carrier || delivery.needs_unloading || delivery.note);
   return (
     <Box pt={4}>
-      <RequestTabHeader title={text.tab} />
-      {!delivery ? (
-        <RequestTabEmpty>{text.empty}</RequestTabEmpty>
+      <RequestTabHeader title={text.title}>
+        {onEdit && (
+          <Button title={flow.orderDetail.actions.editDelivery} action="edit" variant="outline" size="sm" type="button" onClick={onEdit} />
+        )}
+      </RequestTabHeader>
+      {!filled ? (
+        <RequestTabEmpty>{flow.orderDetail.tabEmpty.delivery}</RequestTabEmpty>
       ) : (
         <>
           <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
-            <InputReadOnly label={text.freightType} value={delivery.freight_type === 'CIF' ? text.cif : text.fob} />
+            <InputReadOnly
+              label={text.freightType}
+              value={delivery.freight_type ? (delivery.freight_type === 'CIF' ? text.cif : text.fob) : '—'}
+            />
             <InputReadOnly label={text.carrier} value={delivery.carrier || '—'} />
-            <InputReadOnly label={text.unloading} value={delivery.needs_unloading ? text.yes : text.no} />
+            <InputReadOnly label={text.unloading} value={delivery.needs_unloading ? proto.delivery.yes : proto.delivery.no} />
           </SimpleGrid>
           <SimpleGrid columns={columnsForm.twoColumns} columnGap={5} rowGap={6} mt={6}>
-            <InputReadOnly label={text.place} value={delivery.place} />
+            <InputReadOnly label={text.place} value={delivery.place || '—'} />
             <InputReadOnly label={text.note} value={delivery.note || '—'} />
           </SimpleGrid>
         </>
@@ -61,96 +84,112 @@ export function PrototypeDeliveryPanel({ delivery }: { delivery: PurchaseOrderDe
 
 export function PrototypePaymentPanel({
   payment,
-  itemsTotal,
+  payableTotal,
+  adjustedToCanceled,
+  onEditInstallments,
 }: {
   payment: PurchaseOrderPayment | null | undefined;
-  itemsTotal: number;
+  /** Total a pagar da Ordem: o que as parcelas somam. */
+  payableTotal: number;
+  /** Valor do saldo cancelado a que as parcelas foram ajustadas; ausente = nada cancelado. */
+  adjustedToCanceled?: number;
+  /** "Editar parcelas"; ausente = a pessoa ou a situação da Ordem não permite. */
+  onEditInstallments?: () => void;
 }) {
-  const { languageGB } = useLanguage();
-  const text = languageGB.requestPurchases.requestPurchase.form.prototype.payment;
+  const { languageGB, flow } = usePanelTexts();
+  const text = flow.orderDetail;
+  const installments = payment?.installments ?? [];
+  const other = payment?.expenses.other ?? 0;
+  const money = (value: number | undefined) => (value ? formatCurrencyBRL(value) : '—');
+  // Ordem antiga guarda a condição em texto; a nova, a forma do cadastro.
+  const methodLabel = (value: number | null | undefined) =>
+    requestQuotationPaymentMethodOptions.options(languageGB).find((option) => option.value === value)?.label;
+  const orderMethod = methodLabel(payment?.payment_method) ?? (payment?.condition || '—');
 
-  if (!payment) {
-    return (
-      <Box pt={4}>
-        <RequestTabHeader title={text.tab} />
-        <RequestTabEmpty>{text.empty}</RequestTabEmpty>
-      </Box>
-    );
-  }
-
-  const check = paymentCheck(itemsTotal, payment);
   const columns: SimpleTableColumn[] = [
-    { key: 'seq', header: text.seq },
-    { key: 'due', header: text.dueDate },
-    { key: 'value', header: text.value, align: 'right' },
-    { key: 'status', header: text.status },
+    { key: 'number', header: flow.installments.number },
+    { key: 'due', header: flow.installments.dueDate },
+    { key: 'method', header: flow.installments.paymentMethod },
+    { key: 'value', header: flow.installments.value, align: 'right' },
   ];
-  const rows: SimpleTableRow[] = payment.installments.map((p) => ({
-    key: String(p.seq),
+  const rows: SimpleTableRow[] = installments.map((row) => ({
+    key: String(row.seq),
     cells: {
-      seq: `${p.seq}/${payment.installments.length}`,
-      due: formatDate(p.due_date),
-      value: <Text fontWeight="semibold">{formatCurrencyBRL(p.value)}</Text>,
-      status: (
-        <StatusTag
-          size="sm"
-          label={p.status === 'paid' ? text.paid : text.open}
-          color={p.status === 'paid' ? 'green.600' : 'semanticNeutral.400'}
-        />
-      ),
+      number: row.seq,
+      due: formatDate(row.due_date),
+      method: methodLabel(row.payment_method) ?? orderMethod,
+      value: <Text fontWeight="semibold">{formatCurrencyBRL(row.value)}</Text>,
     },
   }));
-  rows.push({ key: 'total', kind: 'total', cells: { seq: text.scheduled, value: formatCurrencyBRL(check.scheduled) } });
+  const gap = installmentsDiff(installments, payableTotal);
 
   return (
     <Box pt={4}>
-      <RequestTabHeader title={text.tab} />
-      <SimpleGrid columns={columnsForm.default} columnGap={5} rowGap={6} mb={6}>
-        <InputReadOnly label={text.condition} value={payment.condition} />
-        <InputReadOnly label={text.freight} value={formatCurrencyBRL(payment.expenses.freight)} />
-        <InputReadOnly label={text.insurance} value={formatCurrencyBRL(payment.expenses.insurance)} />
-        <InputReadOnly label={text.other} value={formatCurrencyBRL(payment.expenses.other)} />
-      </SimpleGrid>
-
-      <RequestTabHeader title={text.installments} count={payment.installments.length} />
-      <SimpleTable columns={columns} rows={rows} ariaLabel={text.installments} />
-
-      <PaymentCheckBanner check={check} />
+      {payment && (
+        <SimpleGrid columns={columnsForm.default} columnGap={5} rowGap={6} mb={6}>
+          <InputReadOnly label={text.fields.paymentMethod} value={orderMethod} />
+          <InputReadOnly label={text.fields.freight} value={money(payment.expenses.freight)} />
+          <InputReadOnly label={text.fields.insurance} value={money(payment.expenses.insurance)} />
+          <InputReadOnly label={text.fields.other} value={other > 0 ? formatCurrencyBRL(other) : '—'} />
+          {other < 0 && <InputReadOnly label={text.fields.discount} value={`− ${formatCurrencyBRL(Math.abs(other))}`} />}
+        </SimpleGrid>
+      )}
+      <RequestTabHeader title={flow.installments.title} count={installments.length}>
+        {onEditInstallments && (
+          <Button title={text.actions.editInstallments} action="edit" variant="outline" size="sm" type="button" onClick={onEditInstallments} />
+        )}
+      </RequestTabHeader>
+      {rows.length === 0 ? (
+        <RequestTabEmpty>{payment ? flow.installments.empty : text.tabEmpty.payment}</RequestTabEmpty>
+      ) : (
+        <>
+          <SimpleTable columns={columns} rows={rows} ariaLabel={flow.installments.title} />
+          {!!adjustedToCanceled && (
+            <Text fontSize="sm" color="fg.muted" mt={2}>
+              {text.fields.installmentsAdjusted.replace('{value}', formatCurrencyBRL(adjustedToCanceled))}
+            </Text>
+          )}
+          <Flex justify="flex-end" mt={4}>
+            <Flex
+              align="center"
+              gap={6}
+              wrap="wrap"
+              px={4}
+              py={3}
+              borderWidth="1px"
+              borderColor="semanticNeutral.200"
+              borderRadius="lg"
+              role="status"
+              data-testid="order-installments-check"
+            >
+              <Box>
+                <Text fontSize="sm" color="fg.muted">
+                  {text.fields.installmentsCheck}
+                </Text>
+                <Text fontWeight="semibold" color="strongText">
+                  {formatCurrencyBRL(sumInstallments(installments))}
+                </Text>
+              </Box>
+              <Box>
+                <Flex align="center" gap={1}>
+                  <Text fontSize="sm" color="fg.muted">
+                    {text.fields.orderTotal}
+                  </Text>
+                  <HintIcon label={text.fields.orderTotalHint} />
+                </Flex>
+                <Text fontWeight="semibold" color="strongText">
+                  {formatCurrencyBRL(payableTotal)}
+                </Text>
+              </Box>
+              <Badge
+                label={gap === 0 ? flow.installments.matches : flow.installments.diff.replace('{value}', formatCurrencyBRL(gap))}
+                variant={gap === 0 ? 'success' : 'warning'}
+              />
+            </Flex>
+          </Flex>
+        </>
+      )}
     </Box>
-  );
-}
-
-/**
- * Conferência "soma das parcelas × (itens + despesas)" (`paymentCheck`). Fonte única: aba Pagamento da
- * Ordem e tabela de parcelas da Ordem avulsa (Onda 5, 02/12/2026).
- */
-export function PaymentCheckBanner({ check }: { check: ReturnType<typeof paymentCheck> }) {
-  const { languageGB } = useLanguage();
-  const text = languageGB.requestPurchases.requestPurchase.form.prototype.payment;
-  const ok = check.diff === 0;
-  return (
-    <Flex
-      mt={4}
-      px={4}
-      py={3}
-      gap={3}
-      align="center"
-      wrap="wrap"
-      borderRadius="lg"
-      bg={ok ? 'secondary' : 'feedBack.error'}
-      color={ok ? 'green.700' : 'feedBack.errorMain'}
-      role="status"
-    >
-      <Icon name={ok ? 'check-circle' : 'warning'} size="sm" />
-      <Text fontWeight="semibold">
-        {ok
-          ? text.matches
-          : (check.diff > 0 ? text.missing : text.over).replace('{value}', formatCurrencyBRL(Math.abs(check.diff)))}
-      </Text>
-      <Text fontSize="sm" color="fg.muted" ml="auto">
-        {`${text.itemsTotal} ${formatCurrencyBRL(check.expected - check.expenses)} + ${text.expenses.toLowerCase()} ${formatCurrencyBRL(check.expenses)} = ${formatCurrencyBRL(check.expected)}`}
-      </Text>
-    </Flex>
   );
 }
 
@@ -161,8 +200,8 @@ export function PrototypeInvoicesPanel({
   invoices: PurchaseOrderInvoice[] | undefined;
   itemsTotal: number;
 }) {
-  const { languageGB } = useLanguage();
-  const text = languageGB.requestPurchases.requestPurchase.form.prototype.invoices;
+  const { proto, flow } = usePanelTexts();
+  const text = proto.invoices;
 
   // 02/12/2026 ("Vincular nota"): a coluna dos itens vinculados só aparece quando alguma nota os tem.
   const withItems = invoices.some((nf) => nf.items?.length);
@@ -198,16 +237,22 @@ export function PrototypeInvoicesPanel({
   }));
   if (invoices.length) {
     rows.push({ key: 'total', kind: 'total', cells: { issuer: text.total, value: formatCurrencyBRL(total) } });
-    rows.push({ key: 'order', cells: { issuer: <Text color="fg.muted">{text.orderTotal}</Text>, value: <Text color="fg.muted">{formatCurrencyBRL(itemsTotal)}</Text> } });
+    rows.push({
+      key: 'order',
+      cells: {
+        issuer: <Text color="fg.muted">{flow.orderDetail.fields.financialTotal}</Text>,
+        value: <Text color="fg.muted">{formatCurrencyBRL(itemsTotal)}</Text>,
+      },
+    });
   }
 
   return (
     <Box pt={4}>
-      <RequestTabHeader title={text.tab} count={invoices.length} />
+      <RequestTabHeader title={flow.orderDetail.tabs.invoices} count={invoices.length} hint={flow.orderDetail.invoicesFiscalHint} />
       {invoices.length ? (
-        <SimpleTable columns={columns} rows={rows} ariaLabel={text.tab} />
+        <SimpleTable columns={columns} rows={rows} ariaLabel={flow.orderDetail.tabs.invoices} />
       ) : (
-        <RequestTabEmpty>{text.empty}</RequestTabEmpty>
+        <RequestTabEmpty>{flow.orderDetail.invoicesEmpty}</RequestTabEmpty>
       )}
     </Box>
   );

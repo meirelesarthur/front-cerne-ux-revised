@@ -16,7 +16,9 @@ import type { AutoApprovalRule } from '../../Solicitacao/prototype/autoApprovalW
 import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import { PURCHASE_ORDERS_PATH } from '../purchaseOrderViews';
 
-import type { Approver } from './approvers';
+import type { ApprovalSimulationKind } from '@/utils/approvalSimulator';
+
+import type { Approver, ExcludedApproverReason } from './approvers';
 import { type ApprovalRule, bandStart, type FinishRoute, type QuoteBand } from './purchaseParameters';
 
 /** Telas do grupo "Parametrizações" (menu Suprimentos). */
@@ -43,6 +45,11 @@ export interface FlowParameters {
   auto_approval: AutoApprovalRule;
 }
 
+/** Resposta do salvar: quantas cotações abertas ou em análise passaram ao perfil novo (29/12/2026). */
+export interface SavedFlowParameters extends FlowParameters {
+  pending_moved?: number;
+}
+
 /** Pessoas (usuários) e fazendas que a ficha do Aprovador oferece. */
 export interface ApproverOptions {
   people: { uuid: string; name: string }[];
@@ -58,8 +65,8 @@ export async function fetchFlowParameters(): Promise<FlowParameters> {
   return data.data;
 }
 
-export async function saveFlowParameters(payload: FlowParameters): Promise<FlowParameters> {
-  const { data } = await api.V2.put<{ data: FlowParameters }>(`${BASE}/flow`, payload);
+export async function saveFlowParameters(payload: FlowParameters): Promise<SavedFlowParameters> {
+  const { data } = await api.V2.put<{ data: SavedFlowParameters }>(`${BASE}/flow`, payload);
   return data.data;
 }
 
@@ -117,6 +124,8 @@ export async function fetchParametersSchedule(): Promise<PurchaseParametersSched
 
 /** F10: a resposta do simulador (a mesma decisão do envio da Cotação e da Ordem avulsa). */
 export interface ApprovalSimulationView {
+  kind: ApprovalSimulationKind;
+  requester: { uuid: string; name: string };
   route: FinishRoute;
   value: number;
   on: string;
@@ -124,10 +133,14 @@ export interface ApprovalSimulationView {
   auto: AutoApprovalRule & { used: number; start: string };
   band: { from: number | null; to: number | null } | null;
   required: number;
-  approvers: { uuid: string; name: string }[];
-  excluded: { uuid: string; name: string }[];
-  quotes_required: number;
+  /** `has_chain` = falso: não consegue começar a rodada (falta encarregado acima dele). */
+  approvers: { uuid: string; name: string; has_chain: boolean }[];
+  excluded: { uuid: string; name: string; reason?: ExcludedApproverReason }[];
+  /** `null` = não se aplica à Ordem avulsa. */
+  quotes_required: number | null;
   science: boolean;
+  /** Quem dá a ciência. */
+  science_by: { uuid: string; name: string }[];
   science_counts_as_approval: boolean;
   rules_from: string | null;
 }
@@ -136,8 +149,11 @@ export interface ApprovalSimulationQuery {
   value: number;
   operation_type_uuid: string;
   farm_uuid: string;
-  /** AAAA-MM-DD. */
+  /** AAAA-MM-DD (hoje ou futura). */
   date: string;
+  kind: ApprovalSimulationKind;
+  /** Vazio = o usuário logado. */
+  requester_uuid?: string;
 }
 
 export async function simulateApprovalRoute(query: ApprovalSimulationQuery): Promise<ApprovalSimulationView> {

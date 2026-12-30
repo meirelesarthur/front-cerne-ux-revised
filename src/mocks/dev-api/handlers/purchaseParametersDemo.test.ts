@@ -159,7 +159,8 @@ describe('simulador de aprovação (ESP-24, regra 6)', () => {
         const pick = (r: Record<string, unknown>) => ({
           route: r.route,
           required: r.required,
-          approvers: r.approvers,
+          // 29/12/2026: o simulador passou a dizer também se cada um tem encarregado (`has_chain`); a pessoa é a mesma.
+          approvers: (r.approvers as { uuid: string; name: string }[]).map(({ uuid, name }) => ({ uuid, name })),
           excluded: r.excluded,
         });
         expect(pick(simulation), `${value} na fazenda ${farm}`).toEqual(pick(preview));
@@ -181,5 +182,75 @@ describe('simulador de aprovação (ESP-24, regra 6)', () => {
     expect(
       call('get', '/prototype/purchase-orders/approval-simulation', null, { value: 1000 })
     ).toMatchObject({ status: 422 });
+  });
+
+  // ---- 29/12/2026 (front oficial): Origem, Quem pede, data de hoje em diante e motivo de quem ficou de fora.
+  const simulateWith = (params: Record<string, unknown>) =>
+    call('get', '/prototype/purchase-orders/approval-simulation', null, {
+      value: 80000,
+      operation_type_uuid: operations.demoOperationTypeOf(operations.DEMO_OPERATION.defensivos)?.uuid,
+      farm_uuid: parameters.DEMO_FARMS.SANTA_RITA.uuid,
+      ...params,
+    });
+
+  it('recusa data passada, como a tela', () => {
+    expect(simulateWith({ date: plusDays(-1) })).toMatchObject({ status: 422 });
+    expect(simulateWith({ date: todayYmd() }).asError).toBeFalsy();
+  });
+
+  it('diz a origem, quem pede, por que cada um ficou de fora e, na avulsa, sem mínimo de cotações', () => {
+    const { CARLOS } = parameters.DEMO_PEOPLE;
+    const quotation = simulateWith({ requester_uuid: CARLOS.uuid }).body as Record<string, unknown>;
+    expect(quotation).toMatchObject({ kind: 'quotation', requester: { uuid: CARLOS.uuid, name: CARLOS.name } });
+    expect(quotation.quotes_required).toBe(3);
+    expect(
+      Object.fromEntries((quotation.excluded as { uuid: string; reason: string }[]).map((p) => [p.uuid, p.reason]))
+    ).toEqual({
+      [parameters.DEMO_PEOPLE.BEATRIZ.uuid]: 'other_farm',
+      [CARLOS.uuid]: 'requester',
+    });
+    expect(simulateWith({ kind: 'standalone' }).body).toMatchObject({ kind: 'standalone', quotes_required: null });
+  });
+});
+
+describe('Fluxo de compra e Aprovadores (29/12/2026, front oficial)', () => {
+  const flowPath = '/prototype/purchase-parameters/flow';
+
+  it('ligar a aprovação automática exige valor; desligar guarda o que estava', () => {
+    const { auto_approval: auto } = parameters.purchaseParameters.flow();
+    const refused = call('put', flowPath, { profile: 'padrao', auto_approval: { ...auto, enabled: true, value: 0 } });
+    expect(refused).toMatchObject({ status: 422, asError: true });
+    call('put', flowPath, { profile: 'padrao', auto_approval: { ...auto, enabled: false } });
+    expect(parameters.purchaseParameters.flow().auto_approval).toEqual({ ...auto, enabled: false });
+  });
+
+  it('trocar o perfil diz quantas cotações passaram ao novo; salvar sem trocar, nenhuma', () => {
+    const { auto_approval: auto } = parameters.purchaseParameters.flow();
+    const same = call('put', flowPath, { profile: 'padrao', auto_approval: auto }).body as { pending_moved?: number };
+    expect(same.pending_moved ?? 0).toBe(0);
+    const changed = call('put', flowPath, { profile: 'completo', auto_approval: auto }).body as { pending_moved?: number };
+    expect(changed.pending_moved).toBeGreaterThan(0);
+  });
+
+  it('o limite do último nível fica gravado e bloqueia a compra acima dele', () => {
+    const rules = parameters.purchaseParameters.approvalRules().map((rule, index) =>
+      index === 0 ? { ...rule, tiers: rule.tiers.slice(0, 2) } : rule
+    );
+    expect(call('put', '/prototype/purchase-parameters/approval-rules', { rules }).asError).toBeFalsy();
+    expect(parameters.purchaseParameters.approvalRules()[0].tiers.at(-1)?.up_to).toBe(50000);
+    const preview = call('get', '/prototype/purchase-orders/approval-preview', null, {
+      value: 80000,
+      operation_uuid: operations.DEMO_OPERATION.defensivos,
+      farm_uuid: parameters.DEMO_FARMS.SANTA_RITA.uuid,
+    }).body as { route: string };
+    expect(preview.route).toBe('aboveLimit');
+  });
+
+  it('aprovador em alçada não se exclui; fora dela, sim', () => {
+    const { JOAO, RAFAEL } = parameters.DEMO_PEOPLE;
+    const refused = call('delete', `/prototype/purchase-parameters/approvers/${JOAO.uuid}`);
+    expect(refused).toMatchObject({ asError: true, message: parameters.APPROVER_IN_USE });
+    expect(call('delete', `/prototype/purchase-parameters/approvers/${RAFAEL.uuid}`).asError).toBeFalsy();
+    expect(parameters.purchaseParameters.approvers().some((a) => a.user_uuid === RAFAEL.uuid)).toBe(false);
   });
 });

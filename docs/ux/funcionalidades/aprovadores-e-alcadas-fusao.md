@@ -1,6 +1,6 @@
 # Aprovadores e alçadas — fusão do cadastro de Autorizadores com as Parametrizações de compra
 
-Atualizado em 08/12/2026 · Status: decidido (02/12) · aplicado no protótipo (02/12; não portar) + a fazer na API
+Atualizado em 29/12/2026 · Status: decidido (02/12) · aplicado no protótipo (02/12; não portar) + a fazer na API
 
 Relacionados: [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alçadas da Onda 6, já no protótipo),
 [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano),
@@ -11,6 +11,17 @@ Relacionados: [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md) (Alç
 > migrations**, sem o dump (regra do dono para esta frente). Nada foi alterado na API nem no front oficial.
 
 ## Regras vigentes
+
+### Igual ao front oficial (29/12/2026)
+
+- **Lista de Aprovadores:** Pessoa, Fazendas, Ordenador de despesas e Situação, com **Abrir** e **Excluir** na linha
+  (excluir pede confirmação; quem está em alguma alçada não sai). ~~Colunas "Encarregado de" e "Onde aprova" na lista~~:
+  Substituída em 29/12/2026 (front oficial); as duas informações ficam na ficha.
+- **O último nível da alçada pode ter teto;** acima dele a compra é bloqueada. Detalhe em
+  [parametrizacoes-de-compra.md](parametrizacoes-de-compra.md).
+- **"Para eu aprovar" é função, não perfil:** aparece para qualquer pessoa e só lista o que está na vez dela (ciência ou
+  aprovação), uma linha por proposta. A tela antiga de Autorização redireciona para lá. Detalhe em
+  [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md).
 
 ### Decisões do dono (02/12/2026)
 
@@ -185,9 +196,9 @@ Protótipo (02/12/2026; só com `PURCHASE_ORDER_PROTOTYPE` e os dados de demonst
 
 ### Aprovadores (lista e ficha)
 
-- **Lista** (`PageHeader`, `ListToolbar`, `SimpleTable`, `StatusTag`): pessoa, fazendas, encarregado de (quantas
-  pessoas e os nomes), onde aprova ("4 faixa(s) · Compra de insumos, Compra para consumo"), ordenador de despesas e
-  situação. Busca por pessoa ou fazenda; clique na linha abre a ficha; "Novo aprovador".
+- **Lista** (`PageHeader`, `ListToolbar`, `SimpleTable`, `StatusTag`; `parametrizacoes/ApproversList.tsx`): pessoa,
+  fazendas, ~~encarregado de (quantas pessoas e os nomes), onde aprova ("4 faixa(s) · Compra de insumos, Compra para
+  consumo")~~ (saíram em 29/12/2026), ordenador de despesas e situação; Abrir e Excluir na linha (29/12/2026). Busca por pessoa ou fazenda; clique na linha abre a ficha; "Novo aprovador".
 - **Ficha** (`FormContainer`, `ToggleRow`, `Select`, `SettingsPanel` e `SelectionList` — novo no kit em 08/12/2026,
   `src/components/ui/SelectionList.tsx`; ~~`CheckboxListField`~~): pessoa (não muda depois de
   criada; um aprovador por pessoa), ativo, ordenador de despesas, **fazendas que controla** (ao menos uma) e **"É
@@ -279,7 +290,8 @@ Recarregue a página antes (os dados de demonstração voltam ao inicial).
 
 1. **Menu antigo:** Cadastros Base › Pessoas não tem mais Autorizadores; abrir `/cadastros-base/autorizadores` leva a
    Compras › Parametrizações › Aprovadores (o item fica antes de Alçadas de aprovação).
-2. **Lista:** 7 aprovadores; João com "2 pessoa(s) — Rodrigo Albuquerque, Ana Paula Ribeiro" e "4 faixa(s)"; Rafael
+2. **Lista:** 7 aprovadores; ~~João com "2 pessoa(s) — Rodrigo Albuquerque, Ana Paula Ribeiro" e "4 faixa(s)"~~
+   (29/12/2026: só na ficha); Excluir na linha recusa quem está numa alçada; Rafael
    Inativo; busca "boa vista" filtra pela fazenda.
 3. **Ficha do João:** fazendas Santa Rita e Boa Vista; "É encarregado de" Rodrigo e Ana; "Encarregado(s) desta pessoa:
    Marina Duarte"; "Onde aprova" com as 4 faixas. Desmarcar a Ana mostra "Ao salvar, Ana Paula Ribeiro fica sem
@@ -351,3 +363,4 @@ aprova, dupla aprovação pelo encarregado, valor pelo total escolhido.
 | 02/12/2026 | (commit do objeto único) | Roteiro da 0022 com o objeto único (a Cotação é a 0022; finalizada, vira a Ordem 0022 e os filhos 0022-2 e 0022-3); ~~COT-0005~~. Detalhe em [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) |
 | 02/12/2026 | (commit da varredura de textos) | Textos explicativos retirados da tela (alta fidelidade); explicações viraram hint |
 | 08/12/2026 | (este commit) | Ficha do Aprovador: fazendas e "É encarregado de" em dois painéis lado a lado (`SettingsPanel` + `SelectionList`, novo no kit) |
+| 29/12/2026 | (a commitar) | Igual ao front oficial: lista de Aprovadores com Pessoa, Fazendas, Ordenador e Situação, e Excluir na linha; teto no último nível da alçada; "Para eu aprovar" sem exigir perfil |

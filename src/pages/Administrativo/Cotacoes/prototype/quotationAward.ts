@@ -40,6 +40,23 @@ export function proposalsFromMap(map: QuotationMap): Proposal[] {
     }));
 }
 
+/**
+ * 29/12/2026 (front oficial): as condições de pagamento a escolher, por proposta marcada — só quem ofereceu MAIS DE
+ * UMA (com uma só, vale ela, sem pergunta).
+ */
+export function paymentChoices(map: QuotationMap, proposalUuids: string[]): Record<string, string[]> {
+  return Object.fromEntries(
+    map.suppliers
+      .filter((supplier) => proposalUuids.includes(supplier.uuid) && (supplier.payment_conditions ?? []).length > 1)
+      .map((supplier) => [supplier.uuid, supplier.payment_conditions ?? []])
+  );
+}
+
+/** As propostas marcadas que ainda esperam a escolha da condição (ou têm uma que o fornecedor não ofereceu). */
+export function paymentsMissing(choices: Record<string, string[]>, chosen: Record<string, string>): string[] {
+  return Object.keys(choices).filter((uuid) => !choices[uuid].includes(chosen[uuid] ?? ''));
+}
+
 /** Os itens do mapa, na ordem do pedido (o que as regras de cobertura percorrem). */
 export function mapItemUuids(map: QuotationMap): string[] {
   return map.items.map((item) => item.uuid);

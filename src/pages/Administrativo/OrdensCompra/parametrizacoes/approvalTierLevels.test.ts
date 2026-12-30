@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  closedTopLimit,
   EMPTY_TIER_DRAFT,
   editTier,
-  ignoredTopLimit,
+  openTopFrom,
   removeTier,
   sortTiers,
   tierIssues,
@@ -13,7 +14,7 @@ import {
   validateTierDraft,
 } from './approvalTierLevels';
 import type { Approver } from './approvers';
-import { type ApprovalTier, approvalTierFor, normalizeBands, tiersMissingSupervisor } from './purchaseParameters';
+import { type ApprovalTier, approvalTierFor, tiersMissingSupervisor } from './purchaseParameters';
 
 const tiers: ApprovalTier[] = [
   { up_to: 10000, approver_uuids: ['joao'], required: 1 },
@@ -34,6 +35,9 @@ describe('linha de cadastro do nível', () => {
     expect(validateTierDraft({ up_to: 100, approver_uuids: [], required: 1 })).toBe('approvers');
     expect(validateTierDraft({ up_to: 100, approver_uuids: ['a'], required: 0 })).toBe('required');
     expect(validateTierDraft({ up_to: 100, approver_uuids: ['a'], required: null })).toBe('required');
+    // 29/12/2026 (front oficial): no máximo 10.
+    expect(validateTierDraft({ up_to: 100, approver_uuids: ['a'], required: 10 })).toBeNull();
+    expect(validateTierDraft({ up_to: 100, approver_uuids: ['a'], required: 11 })).toBe('required');
   });
 });
 
@@ -78,7 +82,8 @@ describe('adicionar nível', () => {
     expect(limits(tiers)).toEqual([10000, 50000, null]);
   });
 
-  it('sem nível sem limite, o de cima continua aberto e o "até" dele é avisado', () => {
+  // 29/12/2026: a regra mudou (front oficial). Antes o nível de cima ficava aberto e o "até" dele era ignorado.
+  it('sem nível sem limite, o "até" do último é o teto: acima dele não há nível', () => {
     const list = upsertTier(upsertTier([], { up_to: 10000, approver_uuids: ['a'], required: 1 }).tiers, {
       up_to: 50000,
       approver_uuids: ['b'],
@@ -86,18 +91,20 @@ describe('adicionar nível', () => {
     }).tiers;
     expect(tierRanges(list)).toEqual([
       { from: null, to: 10000 },
-      { from: 10000, to: null },
+      { from: 10000, to: 50000 },
     ]);
-    expect(ignoredTopLimit(list)).toBe(50000);
-    // A decisão ao finalizar segue igual: acima de 50.000 cai no nível de cima.
-    expect(approvalTierFor([{ operation_type_uuid: 'x', tiers: list }], 'x', 90000)?.tierIndex).toBe(1);
-    // Um nível sem limite fecha o de cima no valor digitado.
-    const closed = upsertTier(list, { up_to: null, approver_uuids: ['c'], required: 1 }).tiers;
-    expect(tierRanges(closed)[1]).toEqual({ from: 10000, to: 50000 });
-    expect(ignoredTopLimit(closed)).toBeNull();
-    expect(ignoredTopLimit([])).toBeNull();
-    // Gravado normalizado, como o servidor.
-    expect(limits(normalizeBands(list))).toEqual([10000, null]);
+    expect(closedTopLimit(list)).toBe(50000);
+    expect(openTopFrom(list)).toBeNull();
+    const rules = [{ operation_type_uuid: 'x', tiers: list }];
+    expect(approvalTierFor(rules, 'x', 50000)?.tierIndex).toBe(1);
+    expect(approvalTierFor(rules, 'x', 50000.01)).toBeNull();
+    // Com um nível sem limite não há teto: a tela lembra de onde ele começa.
+    const open = upsertTier(list, { up_to: null, approver_uuids: ['c'], required: 1 }).tiers;
+    expect(tierRanges(open)[2]).toEqual({ from: 50000, to: null });
+    expect(closedTopLimit(open)).toBeNull();
+    expect(openTopFrom(open)).toBe(50000);
+    expect(closedTopLimit([])).toBeNull();
+    expect(openTopFrom([{ up_to: null }])).toBeNull();
   });
 });
 

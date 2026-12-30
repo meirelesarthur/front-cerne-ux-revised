@@ -1176,6 +1176,8 @@ export interface ModuleBaseRegistrations {
       pageSubtitle: string;
       deletedToast: string;
       table: { uf: string; versao: string; itemsCount: string };
+      /** Vigência e situação da tabela (lista e detalhe; 29/12/2026, como no oficial). */
+      validity: { label: string; status: string; ok: string; expiring: string; expired: string; missing: string };
       actions: { view: string; delete: string };
       emptyState: { titleEmpty: string; descriptionEmpty: string; cta: string };
     };
@@ -2173,10 +2175,24 @@ export interface ModuleBaseRegistrations {
       title: string;
       subtitle: string;
       sections: { fiscais: string };
-      fields: { calcIcmsDesonerado: string };
+      fields: {
+        calcIcmsDesonerado: string;
+        /** Parâmetros comerciais (29/12/2026): Operação padrão do orçamento. */
+        budgetDefaultOperation: string;
+        budgetDefaultOperationHelper: string;
+        budgetDefaultOperationPlaceholder: string;
+      };
       booleanOptions: { yes: string; no: string };
       validation: { calcIcmsDesoneradoRequired: string };
       noFarmSelected: { title: string; description: string };
+      savedToast: string;
+    };
+    /** Página "Parâmetros comerciais" (Operacional › Vendas). */
+    commercial: {
+      title: string;
+      subtitle: string;
+      sections: { budget: string };
+      noFarmDescription: string;
       savedToast: string;
     };
   };

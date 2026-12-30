@@ -111,6 +111,7 @@ export const FIELD_LIMITS = {
   },
   BudgetRequest: {
     note: 200,
+    tax_reason: 500,
   },
   BullSeedSeasonRequest: {
     code: 191,
@@ -608,6 +609,9 @@ export const FIELD_LIMITS = {
   },
   OpeningBalanceRequest: {
     provider_lot: 15,
+  },
+  OrderRequest: {
+    tax_reason: 500,
   },
   PackageRequest: {
     description: 191,

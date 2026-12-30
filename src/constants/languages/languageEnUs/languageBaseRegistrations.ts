@@ -1093,6 +1093,7 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       pageSubtitle: 'Manage the tax incidence tables by state.',
       deletedToast: 'IBPT table removed successfully',
       table: { uf: 'State', versao: 'Version', itemsCount: 'No. Records' },
+      validity: { label: 'Validity', status: 'Status', ok: 'Valid', expiring: 'Expiring soon', expired: 'Expired', missing: 'No table' },
       actions: { view: 'View', delete: 'Delete' },
       emptyState: {
         titleEmpty: 'No IBPT table registered.',
@@ -2210,6 +2211,10 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
       },
       fields: {
         calcIcmsDesonerado: 'ICMS tax-exempt calculation and deduction',
+        budgetDefaultOperation: 'Default Operation for quotes',
+        budgetDefaultOperationHelper:
+          'Pre-filled on every new sales quote and used to estimate IBS/CBS. Active outbound Operations only. Left blank, the quote has no Operation until someone picks one.',
+        budgetDefaultOperationPlaceholder: 'No default Operation',
       },
       booleanOptions: {
         yes: 'Yes',
@@ -2224,6 +2229,14 @@ export const languageBaseRegistrations: ModuleBaseRegistrations = {
           'Settings are shared across all farms of the tenant, but access requires an active farm to be selected.',
       },
       savedToast: 'Settings updated successfully.',
+    },
+    commercial: {
+      title: 'Commercial settings',
+      subtitle: "Defaults used in this company's sales documents.",
+      sections: { budget: 'Quote' },
+      noFarmDescription:
+        "Commercial settings apply to all of the company's farms, but access requires an active farm to be selected.",
+      savedToast: 'Commercial settings updated successfully.',
     },
   },
   typeTitle: {

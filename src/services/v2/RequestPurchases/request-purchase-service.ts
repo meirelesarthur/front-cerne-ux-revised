@@ -89,6 +89,8 @@ import type { Response, ResponsePagination } from '@/@types/response-api';
 import type {
   InformRequestPurchaseStatusPayload,
   OrderPdfResult,
+  PendingMyApprovalFilter,
+  PendingMyApprovalRow,
   RequestAttachmentPayload,
   RequestItemPayload,
   RequestPurchaseAuthorizerOption,
@@ -107,13 +109,9 @@ import type {
   WhatsappLinkResult,
 } from '@/@types/v2/RequestPurchases';
 
-export interface ListRequestPurchasesParams
-  extends PaginationQueryParams, RequestPurchaseFilterRequest {
-  /** Visão "Todas" da tela única (25/11): pede todas as ordens que a pessoa
-   *  pode ver, não só as dela. Depende da API aceitar `scope=all` no `index()`
-   *  (hoje restrito ao `user_id`); sem isso, a API ignora e devolve as dela. */
-  scope?: 'all';
-}
+// 29/12/2026 (front oficial): `scope` (`tenant` = visão "Todas", ~~`all`~~; `mine` = "Criadas por mim"), `stage` e
+// `search_by` vêm de `RequestPurchaseFilterRequest`.
+export interface ListRequestPurchasesParams extends PaginationQueryParams, RequestPurchaseFilterRequest {}
 
 async function listRequestPurchases(
   params: ListRequestPurchasesParams
@@ -122,7 +120,9 @@ async function listRequestPurchases(
     page: params.page,
     per_page: params.per_page,
     scope: params.scope || undefined,
+    stage: params.stage || undefined,
     search: params.search || undefined,
+    search_by: params.search ? params.search_by : undefined,
     type: params.type || undefined,
     // PROTÓTIPO (02/12/2026): filtro pela Operação — proposta para a API; sem ela, é ignorado.
     operation_uuid: params.operation_uuid || undefined,
@@ -186,6 +186,8 @@ function buildRequestPurchaseFormData(payload: RequestPurchasePayload): FormData
   const fd = new FormData();
 
   fd.append('type', payload.type);
+  // 29/12/2026 (front oficial): a Operação é o tipo da Solicitação; o `type` acima sai dela.
+  if (payload.operation_uuid) fd.append('operation_uuid', payload.operation_uuid);
 
   fd.append('request_date', payload.request_date);
   fd.append('justification', payload.justification);
@@ -195,28 +197,21 @@ function buildRequestPurchaseFormData(payload: RequestPurchasePayload): FormData
     fd.append('priority', String(payload.priority));
   }
   if (payload.authorizer_uuid) fd.append('authorizer_uuid', payload.authorizer_uuid);
-  // UT-000743 — `harvest_uuid`/`parent_uuid`/`nfe` NUNCA vão ao wire (nem
-  // `null`, nem vazio): omissão = a API preserva o dado (API-743-UPDATE-PRESERVE).
+  // UT-000743 — `parent_uuid`/`nfe` NUNCA vão ao wire (nem `null`, nem vazio): omissão = a API preserva
+  // o dado (API-743-UPDATE-PRESERVE). A safra vai sempre (29/12/2026, front oficial): vazia tira a gravada.
+  if (payload.harvest_uuid !== undefined) fd.append('harvest_uuid', payload.harvest_uuid ?? '');
   if (payload.observation) fd.append('observation', payload.observation);
 
   payload.items.forEach((item: RequestItemPayload, index: number) => {
     if (item.item_uuid) fd.append(`items[${index}][item_uuid]`, item.item_uuid);
     if (item.product_uuid) fd.append(`items[${index}][product_uuid]`, item.product_uuid);
+    // Vazia = a mesma da solicitação.
+    if (item.operation_uuid !== undefined) {
+      fd.append(`items[${index}][operation_uuid]`, item.operation_uuid ?? '');
+    }
     if (item.description) fd.append(`items[${index}][description]`, item.description);
     if (item.quantity !== null && item.quantity !== undefined) {
       fd.append(`items[${index}][quantity]`, String(item.quantity));
-    }
-    if (item.amount !== null && item.amount !== undefined) {
-      fd.append(`items[${index}][amount]`, String(item.amount));
-    }
-    if (item.name) fd.append(`items[${index}][name]`, item.name);
-    if (item.nif) fd.append(`items[${index}][nif]`, item.nif);
-    if (item.phone) fd.append(`items[${index}][phone]`, item.phone);
-    if (item.service_description) {
-      fd.append(`items[${index}][service_description]`, item.service_description);
-    }
-    if (item.daily_quantity !== null && item.daily_quantity !== undefined) {
-      fd.append(`items[${index}][daily_quantity]`, String(item.daily_quantity));
     }
     if (item.brand) fd.append(`items[${index}][brand]`, item.brand);
     if (item.observation) fd.append(`items[${index}][observation]`, item.observation);
@@ -364,6 +359,35 @@ async function listMyProcesses(
     }
   );
 
+  return {
+    success: data.success,
+    message: data.message,
+    data: {
+      items: data.data,
+      pagination: {
+        total: data.meta?.total ?? data.data.length,
+        count: data.data.length,
+        per_page: data.meta?.per_page ?? params.per_page ?? data.data.length,
+        current_page: data.meta?.current_page ?? params.page ?? 1,
+        total_pages: data.meta?.last_page ?? 1,
+      },
+    },
+  };
+}
+
+// 29/12/2026 (front oficial) — "Para eu aprovar": só o que está na vez da pessoa (ciência ou aprovação).
+async function listPendingMyApproval(
+  params: PaginationQueryParams & PendingMyApprovalFilter
+): Promise<ResponsePagination<PendingMyApprovalRow[]>> {
+  const { data } = await api.V2.get<
+    Omit<RequestPurchasesListEnvelope, 'data'> & { data: PendingMyApprovalRow[] }
+  >('/request-purchases/pending-my-approval', {
+    page: params.page,
+    per_page: params.per_page,
+    search: params.search || undefined,
+    operation_uuid: params.operation_uuid || undefined,
+    kind: params.kind || undefined,
+  });
   return {
     success: data.success,
     message: data.message,
@@ -690,6 +714,7 @@ export {
   listAuthorizerOptions,
   listInPurchase,
   listMyProcesses,
+  listPendingMyApproval,
   listRejectedRequestPurchases,
   listRequestPurchases,
   listRequestPurchasesInQuotation,

@@ -29,8 +29,8 @@ export const languageOrders: ModuleOrders = {
           print: 'Imprimir',
           generateSale: 'Gerar Venda',
           generateSaleTooltip: 'Disponível apenas para pedidos em aberto ou em processamento.',
-          editDisabledTooltip: 'Só é possível editar pedidos em aberto ou em processamento.',
-          deleteDisabledTooltip: 'Só é possível excluir pedidos em aberto ou em processamento.',
+          editDisabledTooltip: 'Só é possível editar pedidos em aberto.',
+          deleteDisabledTooltip: 'Só é possível excluir pedidos em aberto.',
         },
       },
       emptyState: {
@@ -89,6 +89,23 @@ export const languageOrders: ModuleOrders = {
       },
     },
 
+    fiscal: {
+      operation: 'Operação',
+      operationHint:
+        'Operação de saída usada no cálculo do IBS/CBS. Vale para todos os itens que não tiverem Operação própria.',
+      operationPlaceholder: 'Escolha a Operação',
+      itemsGroup: 'Grupo',
+      taxesInformative: 'Tributos (informativo)',
+      taxesInformativeHint:
+        'IBS/CBS estimados dos itens. Não entram no total do pedido nem nas parcelas.',
+      taxesNotCalculated: 'Não calculado',
+      mixedItemsTitle: 'Itens de produto e de serviço não podem ficar no mesmo pedido',
+      taxReasonLabel: 'Motivo da alteração dos tributos',
+      taxReasonHint:
+        'O pedido já foi criado: os tributos só são recalculados com o motivo, que fica no histórico.',
+      taxReasonRequired: 'Informe o motivo da alteração dos tributos.',
+    },
+
     status: {
       emAberto: 'Em Aberto',
       emProcessamento: 'Em Processamento',
@@ -134,7 +151,7 @@ export const languageOrders: ModuleOrders = {
           sectionTitle: 'Itens do Pedido',
           product: 'Produto',
           productPlaceholder: 'Buscar produto',
-          um: 'UM',
+          um: 'Un. Medida',
           quantity: 'Quantidade',
           price: 'Preço',
           discount: 'Desconto',
@@ -223,6 +240,7 @@ export const languageOrders: ModuleOrders = {
         client: 'Cliente',
         status: 'Status',
       },
+      chargeResponsible: 'Responsável pela carga',
       item: {
         orderedQuantity: 'Qtd. Pedida',
         remainingQuantity: 'Saldo Disponível',

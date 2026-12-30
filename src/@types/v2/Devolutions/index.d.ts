@@ -105,7 +105,28 @@ export interface DevolutionListItem {
 // `status`/`cost_center` (divergência #5).
 // ============================================
 
+/** Requisição de origem no detalhe (29/12/2026, front oficial): sem `label`; `uuid` = a LINHA da requisição. */
+export interface DevolutionOriginRequisitionRef {
+  uuid: string;
+  code: string;
+  date?: string | null;
+  cost_center?: { uuid: string; description: string } | null;
+}
+
+/** Item de `GET /devolutions/requisition-options?product_uuid=`: linha de requisição com saldo a devolver. */
+export interface DevolutionRequisitionOption {
+  uuid: string;
+  code: string;
+  date: string | null;
+  cost_center: { uuid: string; description: string } | null;
+  quantity: number;
+  returned: number;
+  available: number;
+}
+
 export interface DevolutionDetail {
+  /** Ausente ou `null` = sem origem. */
+  origin_requisition?: DevolutionOriginRequisitionRef | null;
   uuid: string;
   status: DevolutionStatusRef;
   code: string;
@@ -194,6 +215,10 @@ export interface DevolutionItemForm {
   /** CLIENT-ONLY — filtra a busca de estoque desta linha, NUNCA no payload. */
   warehouse_id: Option | null;
   cost_center_id: Option | null;
+  /** Só da tela: o produto do estoque escolhido, que a API exige para listar as requisições de origem da linha. */
+  product_uuid?: string | null;
+  /** Requisição de origem da linha (opcional); `value` = `uuid` da linha da requisição. */
+  origin_requisition?: Option | null;
 }
 
 /**
@@ -231,6 +256,8 @@ export interface DevolutionUpdateForm {
    * `dirtyFields.stock_id` é `true` (usuário selecionou algo).
    */
   stock_id: Option | null;
+  /** Requisição de origem (opcional), hidratada do detalhe. */
+  origin_requisition?: Option | null;
 }
 
 // ============================================
@@ -244,6 +271,8 @@ export interface DevolutionItemPayload {
   quantity: number;
   amount: number;
   cost_center_uuid: string;
+  /** Linha da requisição de origem, POR ITEM; só vai se escolhida. */
+  origin_requisition_uuid?: string;
 }
 
 /**
@@ -268,6 +297,8 @@ export interface UpdateDevolutionPayload {
   requester?: string;
   quantity?: number;
   amount?: number;
+  /** Ausente preserva o vínculo; `null` desfaz. */
+  origin_requisition_uuid?: string | null;
 }
 
 // ============================================

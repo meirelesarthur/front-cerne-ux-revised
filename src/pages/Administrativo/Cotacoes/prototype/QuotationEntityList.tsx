@@ -5,59 +5,124 @@
 // de compra — só os pedidos na etapa Cotação, com o código deles (o mesmo da
 // Solicitação); ao finalizar, o pedido anda para a Ordem e sai daqui. Visões Em
 // andamento / Canceladas / Todas (~~Finalizadas~~), origem (da Solicitação ou
-// direta) e busca. Colunas: situação, código (abre o detalhe), descrição,
-// origem ("Da solicitação" ou "Direta", em texto), operação, convidados,
-// respondidas, menor valor e prazo de resposta. Botão "Nova cotação" (sem
-// Solicitação, fluxo 2 da reunião). Rota `/administrativo/ordens-de-compra/cotacoes`
-// (menu `adm-sup-cota`). Mesmo desenho da lista das Ordens.
+// direta) e busca. Botão "Nova cotação" (sem Solicitação, fluxo 2 da reunião).
+// Rota `/administrativo/ordens-de-compra/cotacoes` (menu `adm-sup-cota`). Mesmo
+// desenho da lista das Ordens.
+// 29/12/2026 (front oficial): visão "Para eu aprovar"; coluna Comprador no lugar
+// de ~~Convidados~~ ("Respondidas" já diz "X de Y"); "cobre X de Y itens" na menor
+// proposta; aviso de item pendente e de proposta em aprovação na Situação; filtro
+// lateral e ações na linha. O pedido que já é Ordem aparece enquanto tiver item
+// pendente.
 // -----------------------------------------------------------------------------
 
 import { useMemo, useState } from 'react';
 
 import { Box, Flex, Spinner, Text } from '@chakra-ui/react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
+import { Actions } from '@/components/Action';
 import { Button } from '@/components/Button';
 import { ContainerGrid } from '@/components/ContainerGrid';
+import { Icon } from '@/components/ui/Icon';
 import { ListToolbar } from '@/components/ui/ListToolbar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { ViewSelect } from '@/components/ui/ViewSelect';
 
+import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import formatDate from '@/utils/formatDate';
 
+import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
 import { CodeLink } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
 
-import { fetchQuotations, QUOTATION_NEW_PATH, quotationEntityPath, quotationEntityQueryKey } from './quotationEntity';
+import { ClosePendingItemsDialog } from './ClosePendingItemsDialog';
+import { FilterSideQuotations } from './FilterSideQuotations';
 import {
+  cancelQuotation,
+  fetchQuotation,
+  fetchQuotations,
+  QUOTATION_NEW_PATH,
+  quotationEntityPath,
+  quotationEntityQueryKey,
+  type QuotationEntitySummary,
+} from './quotationEntity';
+import {
+  countQuotationFilters,
   countQuotationViews,
   filterQuotations,
   QUOTATION_LIST_VIEWS,
+  type QuotationListFilters,
   type QuotationListOrigin,
   type QuotationListView,
+  type QuotationRowAction,
+  quotationRowActions,
   quotationStatusColor,
 } from './quotationEntityRules';
 
+/** Avisos do pedido que já é Ordem: itens sem fornecedor e propostas deles em aprovação. */
+function PendingNotices({ quotation }: { quotation: QuotationEntitySummary }) {
+  const { languageGB } = useLanguage();
+  const text = languageGB.requestPurchases.requestPurchase.form.prototype.quotationFlow.list;
+  if (quotation.status !== 'finalizada') return null;
+  const pending = quotation.uncovered_items_count ?? 0;
+  const awaiting = quotation.open_approval_rounds_count ?? 0;
+  return (
+    <>
+      {pending > 0 && (
+        <Text fontSize="sm" color="fg.muted" whiteSpace="nowrap" title={text.pendingTitle}>
+          {pending === 1 ? text.pendingOne : text.pendingMany.replace('{count}', String(pending))}
+        </Text>
+      )}
+      {awaiting > 0 && (
+        <Text fontSize="sm" color="fg.muted" whiteSpace="nowrap" title={text.awaitingTitle}>
+          {awaiting === 1 ? text.awaitingOne : text.awaitingMany.replace('{count}', String(awaiting))}
+        </Text>
+      )}
+    </>
+  );
+}
+
+/** "Encerrar pendentes" pela linha: o diálogo precisa dos itens, que só o detalhe traz. */
+function ClosePendingFromList({ uuid, onClose }: { uuid: string; onClose: () => void }) {
+  const { data } = useQuery({
+    queryKey: quotationEntityQueryKey.detail(uuid),
+    queryFn: () => fetchQuotation(uuid),
+  });
+  return data ? <ClosePendingItemsDialog isOpen onClose={onClose} quotation={data} /> : null;
+}
+
 export default function QuotationEntityList() {
   const { languageGB } = useLanguage();
-  const text = languageGB.requestPurchases.requestPurchase.form.prototype.quotationEntity;
+  const { user } = useAuth();
+  const prototype = languageGB.requestPurchases.requestPurchase.form.prototype;
+  const text = prototype.quotationEntity;
+  const flow = prototype.quotationFlow;
   const [view, setView] = useState<QuotationListView>('andamento');
   const [origin, setOrigin] = useState<QuotationListOrigin>('todas');
   const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<QuotationListFilters>({});
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [closing, setClosing] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const { data = [], isLoading } = useQuery({
     queryKey: quotationEntityQueryKey.list,
     queryFn: fetchQuotations,
   });
 
-  const counts = countQuotationViews(data);
-  const visible = useMemo(() => filterQuotations(data, { view, origin, search }), [data, view, origin, search]);
+  const userUuid = user?.uuid;
+  const counts = countQuotationViews(data, userUuid);
+  const visible = useMemo(
+    () => filterQuotations(data, { view, origin, search, userUuid, filters }),
+    [data, view, origin, search, userUuid, filters]
+  );
 
   const columns: SimpleTableColumn[] = [
     { key: 'status', header: text.columns.status },
@@ -65,17 +130,44 @@ export default function QuotationEntityList() {
     { key: 'description', header: text.columns.description },
     { key: 'origin', header: text.columns.origin },
     { key: 'operation', header: text.columns.operation },
-    { key: 'invited', header: text.columns.invited, align: 'right' },
     { key: 'answered', header: text.columns.answered, align: 'right' },
     { key: 'lowest', header: text.columns.lowest, align: 'right' },
     { key: 'deadline', header: text.columns.deadline },
+    { key: 'buyer', header: text.columns.buyer },
+    { key: 'actions', header: '', align: 'right', stickyEnd: true },
   ];
+
+  const actionItems: Record<
+    QuotationRowAction,
+    { label: string; icon: 'view' | 'finish' | 'refresh' | 'cancel-balance' | 'cancel'; run: (uuid: string) => void }
+  > = {
+    view: {
+      label: languageGB.requestPurchases.requestPurchase.list.table.actions.view,
+      icon: 'view',
+      run: (uuid) => navigate(quotationEntityPath(uuid)),
+    },
+    finish: {
+      label: text.finishButton,
+      icon: 'finish',
+      run: (uuid) => navigate(`${quotationEntityPath(uuid)}?aba=mapa`),
+    },
+    requote: {
+      label: flow.pendingItems.requote,
+      icon: 'refresh',
+      run: (uuid) => navigate(`${quotationEntityPath(uuid)}?acao=nova-rodada`),
+    },
+    closePending: { label: flow.pendingItems.close, icon: 'cancel-balance', run: setClosing },
+    cancel: { label: text.cancelButton, icon: 'cancel', run: setCancelling },
+  };
 
   const rows: SimpleTableRow[] = visible.map((quotation) => ({
     key: quotation.uuid,
     cells: {
       status: (
-        <StatusTag size="sm" label={text.statuses[quotation.status]} color={quotationStatusColor(quotation.status)} />
+        <Flex direction="column" align="flex-start" gap={1}>
+          <StatusTag size="sm" label={text.statuses[quotation.status]} color={quotationStatusColor(quotation.status)} />
+          <PendingNotices quotation={quotation} />
+        </Flex>
       ),
       // o código não quebra de linha (o do pedido: o mesmo da Solicitação e, depois, da Ordem)
       code: (
@@ -104,7 +196,6 @@ export default function QuotationEntityList() {
           {quotation.operation?.name ?? '—'}
         </Text>
       ),
-      invited: quotation.invited,
       answered: text.answeredOf
         .replace('{answered}', String(quotation.answered))
         .replace('{invited}', String(quotation.invited)),
@@ -116,6 +207,14 @@ export default function QuotationEntityList() {
           <Text fontSize="sm" color="fg.muted" lineClamp="1">
             {quotation.lowest.provider}
           </Text>
+          {typeof quotation.lowest.covered === 'number' &&
+            quotation.lowest.covered < (quotation.lowest.total ?? 0) && (
+              <Text fontSize="sm" color="fg.muted" whiteSpace="nowrap">
+                {flow.list.coversItems
+                  .replace('{covered}', String(quotation.lowest.covered))
+                  .replace('{total}', String(quotation.lowest.total))}
+              </Text>
+            )}
         </Box>
       ) : (
         <Text as="span" color="fg.muted">
@@ -123,6 +222,21 @@ export default function QuotationEntityList() {
         </Text>
       ),
       deadline: quotation.deadline ? formatDate(quotation.deadline) : text.noDeadline,
+      buyer: quotation.buyer?.name ?? '—',
+      actions: (
+        <Actions size="sm">
+          {quotationRowActions(quotation).map((action) => (
+            <Actions.Item
+              key={action}
+              icon={<Icon name={actionItems[action].icon} />}
+              onClick={() => actionItems[action].run(quotation.uuid)}
+              tone={action === 'cancel' ? 'danger' : undefined}
+            >
+              {actionItems[action].label}
+            </Actions.Item>
+          ))}
+        </Actions>
+      ),
     },
   }));
 
@@ -137,6 +251,8 @@ export default function QuotationEntityList() {
         search={search}
         onSearch={setSearch}
         searchPlaceholder={text.searchPlaceholder}
+        onOpenFilter={() => setFilterOpen(true)}
+        filtersApplied={countQuotationFilters(filters)}
         quickFilters={
           <>
             <ViewSelect
@@ -179,6 +295,25 @@ export default function QuotationEntityList() {
           </Text>
         )}
       </Box>
+      <FilterSideQuotations
+        isOpen={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        quotations={data}
+        filters={filters}
+        onApply={setFilters}
+      />
+      {closing && <ClosePendingFromList uuid={closing} onClose={() => setClosing(null)} />}
+      <PrototypeJustifyDialog
+        isOpen={!!cancelling}
+        onClose={() => setCancelling(null)}
+        title={text.cancelTitle}
+        description={text.cancelDescription}
+        onConfirm={async (justify) => {
+          if (!cancelling) return;
+          await cancelQuotation(cancelling, justify);
+          await queryClient.invalidateQueries({ queryKey: quotationEntityQueryKey.list });
+        }}
+      />
     </ContainerGrid>
   );
 }

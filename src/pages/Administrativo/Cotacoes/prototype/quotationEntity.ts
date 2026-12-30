@@ -14,10 +14,12 @@
 
 import api from '@/services/api';
 
+import type { PendingReason } from '@/utils/quotationPending';
+
 import type { AutoApprovalRule } from '../../Solicitacao/prototype/autoApprovalWindow';
 import type { GeneratedOrder } from '../../Solicitacao/prototype/generateOrders';
 import type { PurchaseOrderFlowProfile } from '../../Solicitacao/prototype/purchaseOrderSteps';
-import type { FinishRoute } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
+import type { ExcludedPersonRef, FinishRoute } from '../../OrdensCompra/parametrizacoes/purchaseParameters';
 import type { CostLineView } from '../../OrdensCompra/prototype/costApportionment';
 import type { PurchaseStage, StageEntry } from '../../OrdensCompra/prototype/purchaseStage';
 import { PURCHASE_ORDERS_PATH } from '../../OrdensCompra/purchaseOrderViews';
@@ -64,10 +66,19 @@ export interface QuotationEntitySummary extends QuotationListRow {
   /** Fornecedores convidados e quantos responderam. */
   invited: number;
   answered: number;
-  /** Menor valor final entre as respostas (com o fornecedor). */
-  lowest: { value: number; provider: string } | null;
+  /**
+   * Menor valor final entre as respostas (itens + frete − desconto), com o fornecedor e, desde 29/12/2026, quantos
+   * itens ele cobre (`null` = respondeu só o total).
+   */
+  lowest: { value: number; provider: string; covered?: number | null; total?: number } | null;
   orders_count: number;
   flow_profile: PurchaseOrderFlowProfile;
+  /** 29/12/2026: itens sem fornecedor, propostas deles em aprovação e quem pode decidir agora. */
+  uncovered_items_count?: number;
+  open_approval_rounds_count?: number;
+  deciders?: string[];
+  /** 29/12/2026: o que dá para fazer agora com os itens pendentes. */
+  can?: { requote: boolean; close_pending_items: boolean; follow_quoted_supplier: boolean };
 }
 
 export interface QuotationEntityItem {
@@ -75,6 +86,29 @@ export interface QuotationEntityItem {
   product: string | null;
   description: string;
   quantity: number;
+  /** 29/12/2026: operação própria do item ("Corrigir operação"); `null` = a mesma da cotação. */
+  operation?: { uuid: string; name: string } | null;
+  /** Algum fornecedor já informou o preço (trava parte da troca de operação). */
+  priced?: boolean;
+  /** Destino do item que não está em ordem: nova rodada, encerrado sem compra ou em aprovação ("Seguir"). */
+  round?: { uuid: string; code: string } | null;
+  closed?: { reason: string; by: { uuid: string; name: string }; at: string } | null;
+  in_approval?: string | null;
+}
+
+/** 29/12/2026 (front oficial): item sem fornecedor, com o motivo e quem já cotou. */
+export interface QuotationUncoveredItem {
+  request_item_uuid: string;
+  product: string | null;
+  description: string;
+  quantity: number;
+  reason: PendingReason;
+  provider: string | null;
+  quotes: {
+    quotation_uuid: string;
+    provider: string;
+    rejection: { user: { uuid: string; name: string }; at: string; note: string | null } | null;
+  }[];
 }
 
 /**
@@ -126,7 +160,21 @@ export interface QuotationEntity extends QuotationEntitySummary {
    * há rodada (ciência ou aprovação); vazio nas demais situações.
    */
   awarded?: QuotationAward[];
+  /** 29/12/2026: os itens sem fornecedor (o que dá para fazer com eles está em `can`). */
+  uncovered?: QuotationUncoveredItem[];
+  /**
+   * Situação da proposta dos itens pendentes ("Seguir com fornecedor"), com o pedido já em Ordem. `null` = sem
+   * proposta em decisão.
+   */
+  follow_status?: QuotationEntityStatus | null;
 }
+
+/**
+ * Situação da DECISÃO em curso: a da Cotação ou, com o pedido já em Ordem, a da proposta dos itens pendentes. Os
+ * painéis de ciência e de aprovação servem às duas.
+ */
+export const decisionStatusOf = (quotation: Pick<QuotationEntity, 'status' | 'follow_status'>): QuotationEntityStatus =>
+  quotation.follow_status ?? quotation.status;
 
 /** Uma proposta escolhida ao finalizar (vira uma Ordem quando a alçada aprova). */
 export interface QuotationAward {
@@ -138,7 +186,11 @@ export interface QuotationAward {
     quantity: number;
     unit_price: number;
     total: number;
+    /** 29/12/2026: quanto o item passa do melhor preço cotado (0 = é o melhor). */
+    over_best?: number | null;
   }[];
+  /** 29/12/2026: diferença para o fornecedor mais barato com os mesmos itens (negativo = esta é mais barata). */
+  comparison?: { supplier: string; difference: number } | null;
   items_total: number;
   freight: number;
   discount: number;
@@ -164,8 +216,8 @@ export interface QuotationParameters {
     required: number;
     /** Aprovadores da faixa que valem na fazenda da Cotação (ativos e que controlam a fazenda). */
     approvers: PersonRef[];
-    /** 02/12/2026: aprovadores da faixa que não valem aqui (outra fazenda ou inativos). */
-    excluded: PersonRef[];
+    /** 02/12/2026: aprovadores da faixa que não valem aqui (outra fazenda, inativos ou quem pediu), com o motivo. */
+    excluded: ExcludedPersonRef[];
   };
   /**
    * 02/12/2026: ciência do encarregado — o solicitante (na Cotação direta, quem a criou), os encarregados
@@ -229,12 +281,14 @@ export async function fetchQuotation(uuid: string): Promise<QuotationEntity> {
 }
 
 export interface DirectQuotationPayload {
+  // ~~`farm_uuid`~~ 29/12/2026 (front oficial): vale a fazenda ativa (cabeçalho `X-Farm-Id`).
   description: string;
-  farm_uuid: string;
   operation_uuid: string;
   deadline: string | null;
   provider_uuids: string[];
-  items: { description: string; quantity: number }[];
+  /** Perfil Simples: forma de pagamento (opcional), e cada item com fornecedor e preço. */
+  payment_method?: number;
+  items: { description: string; quantity: number; provider_uuid?: string | null; unit_price?: number | null }[];
 }
 
 /** Cotação direta (sem Solicitação, fluxo 2 da reunião). */
@@ -247,35 +301,60 @@ export async function createDirectQuotation(
 
 /**
  * "Finalizar e gerar ordens": ~~uma Ordem por fornecedor escolhido em cada item~~ desde 08/12/2026, uma Ordem
- * por PROPOSTA aprovada, com os itens, o preço, o frete e a condição cotados. O que nenhuma proposta aprovada
- * cobre vai para uma nova rodada de cotação (o servidor cria).
+ * por PROPOSTA aprovada, com os itens, o preço, o frete e a condição cotados. ~~O que nenhuma proposta aprovada
+ * cobre ia sozinho para uma nova rodada~~: desde 29/12/2026 fica pendente e o comprador escolhe a saída.
+ * `payments`: a condição escolhida de cada proposta que ofereceu mais de uma.
  */
 export async function finishQuotation(
   uuid: string,
-  orders: AwardOrder[]
+  orders: AwardOrder[],
+  payments: Record<string, string> = {}
 ): Promise<QuotationEntity> {
   const { data } = await api.V2.post<{ data: QuotationEntity }>(
     `/prototype/quotations/${uuid}/finish`,
-    {
-      orders: orders.map((order) => ({ quotation_uuid: order.proposalUuid, items: order.items })),
-    }
+    { orders: orders.map((order) => orderPayload(order, payments)) }
   );
   return data.data;
 }
 
-/**
- * 08/12/2026: "Aceita fornecimento parcial" é campo da proposta — o fornecedor responde no link público ou o
- * comprador marca aqui. Só de proposta que aceita um item em conflito pode sair.
- */
-export async function setProposalAcceptsPartial(
+const orderPayload = (order: AwardOrder, payments: Record<string, string>) => ({
+  quotation_uuid: order.proposalUuid,
+  items: order.items,
+  ...(payments[order.proposalUuid] ? { payment_condition: payments[order.proposalUuid] } : {}),
+});
+
+/** 29/12/2026 (front oficial): "Seguir com fornecedor" — propostas já cotadas para os itens pendentes. */
+export async function followSupplier(
   uuid: string,
-  quotationUuid: string,
-  acceptsPartial: boolean
-): Promise<void> {
-  await api.V2.post(`/request-purchases/${uuid}/prototype/quotation-partial`, {
-    quotation_uuid: quotationUuid,
-    accepts_partial: acceptsPartial,
-  });
+  orders: AwardOrder[],
+  payments: Record<string, string> = {}
+): Promise<QuotationEntity> {
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(
+    `/prototype/quotations/${uuid}/follow`,
+    { orders: orders.map((order) => orderPayload(order, payments)) }
+  );
+  return data.data;
+}
+
+/** 29/12/2026: "Nova rodada de cotação" com os itens sem cobertura. Devolve a Cotação nova. */
+export async function requoteItems(
+  uuid: string,
+  payload: { item_uuids: string[]; deadline: string; provider_uuids: string[] }
+): Promise<QuotationEntity> {
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(`/prototype/quotations/${uuid}/requote`, payload);
+  return data.data;
+}
+
+/** 29/12/2026: "Encerrar pendentes" — sem compra, com a justificativa. */
+export async function closePendingItems(
+  uuid: string,
+  payload: { item_uuids: string[]; justification: string }
+): Promise<QuotationEntity> {
+  const { data } = await api.V2.post<{ data: QuotationEntity }>(
+    `/prototype/quotations/${uuid}/close-pending-items`,
+    payload
+  );
+  return data.data;
 }
 
 /** "Cancelar cotação" (Onda 5, sobra da Onda 4): a Cotação fica Cancelada e deixa de receber respostas. */
@@ -329,18 +408,17 @@ export async function decideQuotationScience(
 }
 
 /**
- * 02/12/2026: a Cotação herda a Operação da Solicitação e pode trocar enquanto Aberta (ou Em análise —
- * por baixo, as duas são "aberta"; premissa). O tipo legado acompanha a Operação nova.
+ * ~~02/12/2026: a operação da Cotação trocava no cabeçalho~~ — 29/12/2026 (front oficial): "Corrigir operação" é por
+ * item, com a cotação aberta (`null` = a mesma da solicitação). Quando todos ficam com a mesma, ela vai para o topo.
  */
-export async function changeQuotationOperation(
+export async function changeQuotationItemOperation(
   uuid: string,
-  operationUuid: string
+  itemUuid: string,
+  operationUuid: string | null
 ): Promise<QuotationEntity> {
   const { data } = await api.V2.post<{ data: QuotationEntity }>(
-    `/prototype/quotations/${uuid}/operation`,
-    {
-      operation_uuid: operationUuid,
-    }
+    `/prototype/quotations/${uuid}/items/${itemUuid}/operation`,
+    { operation_uuid: operationUuid }
   );
   return data.data;
 }
@@ -350,10 +428,12 @@ export interface AcceptAndQuotePayload {
   operation_uuid: string;
   deadline: string | null;
   /**
-   * 08/12/2026 (perfil Simples): os itens agrupados por fornecedor — cada grupo vira uma Ordem. A Operação do
-   * grupo só vai quando a da Solicitação não aceita algum item dele.
+   * 08/12/2026 (perfil Simples): os itens agrupados por fornecedor — cada grupo vira uma Ordem. 29/12/2026 (front
+   * oficial): com o preço de cada item; ~~a Operação por Ordem~~ saiu (vale a da Solicitação).
    */
-  groups?: { provider_uuid: string; operation_uuid?: string | null; item_uuids: string[] }[];
+  groups?: { provider_uuid: string; items: { item_uuid: string; unit_price: number }[] }[];
+  /** 29/12/2026 (perfil Simples): forma de pagamento, opcional. */
+  payment_method?: number;
 }
 
 /**

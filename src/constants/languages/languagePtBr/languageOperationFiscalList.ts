@@ -6,7 +6,7 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
   pageSubtitle: 'O que cada documento representa, na venda e na compra.',
   actions: {
     useTemplates: 'Usar modelos',
-    newOperation: 'Nova operação',
+    newOperation: 'Nova Operação',
     retry: 'Tentar novamente',
   },
   quick: {
@@ -17,8 +17,8 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
   },
   filter: {
     title: 'Filtrar Operações',
-    direction: 'Direção',
-    directionAll: 'Todas as direções',
+    direction: 'Entrada/Saída',
+    directionAll: 'Entradas e saídas',
     group: 'Grupo',
     groupAll: 'Todos os grupos',
     status: 'Situação',
@@ -26,7 +26,7 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
   },
   table: {
     operation: 'Operação',
-    direction: 'Direção',
+    direction: 'Entrada/Saída',
     cfop: 'CFOP',
     usage: 'Uso em 90 dias',
     usageHint: 'Notas emitidas ou lançadas com esta Operação nos últimos 90 dias.',
@@ -86,14 +86,5 @@ export const languageOperationFiscalList: ModuleOperationFiscalList = {
     createdNone: 'Nenhuma Operação nova: as do Padrão Cerne já existiam.',
     selectAll: 'Marcar todos',
     clearAll: 'Desmarcar todos',
-  },
-  create: {
-    templateHint: 'O modelo define o tipo, a direção, o CFOP e a tributação de partida. Depois você ajusta na Operação.',
-    similarReason: 'Já existe Operação ativa com o mesmo tipo, direção e CFOP: {names}.',
-    similarReasonMany: 'Já existem {count} Operações ativas com o mesmo tipo, direção e CFOP: {names}.',
-    similarNextStep: 'Reutilize a existente em vez de criar outra.',
-    similarNextStepMany: 'Reutilize uma delas em vez de criar outra.',
-    openSimilar: 'Abrir {name}',
-    createdToast: 'Operação criada.',
   },
 };

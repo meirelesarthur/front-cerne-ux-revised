@@ -51,7 +51,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
   },
   environment: { producao: 'Production', homologacao: 'Testing' },
   regime: { normal: 'Standard regime', simples: 'Simples Nacional' },
-  finality: { '1': 'Normal', '2': 'Complementary', '3': 'Adjustment', '4': 'Return' },
+  finality: { '1': 'Normal', '2': 'Complementary', '3': 'Adjustment', '4': 'Return', '5': 'Credit note', '6': 'Debit note' },
   page: {
     newTitle: 'New NF-e',
     title: 'NF-e {number}',
@@ -75,9 +75,9 @@ export const languageNfeEmission: ModuleNfeEmission = {
     itemMessages: 'Messages per item',
     issuer: 'Issuer',
     items: 'Products',
-    messages: 'Invoice messages',
+    messages: 'Additional information',
     financial: 'Financial',
-    transport: 'Transport',
+    transport: 'Payment and freight',
     note: 'Authorized invoice',
   },
   fields: {
@@ -94,6 +94,8 @@ export const languageNfeEmission: ModuleNfeEmission = {
     harvest: 'Harvest',
     harvestPlaceholder: 'Select the harvest',
     departureDate: 'Departure date',
+    paymentType: 'Payment method',
+    paymentTypePlaceholder: 'Select the payment method',
     freight: 'Freight',
     issuer: 'Issuer',
     issuerRegistration: 'Issuer state registration',
@@ -134,7 +136,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
       'Free text that goes with the messages, in the additional information of the invoice.',
     financial:
       'Follows the Operation. When it creates a receivable, authorizing the invoice creates it with these installments and this allocation.',
-    installments: 'Installments must add up to the invoice total.',
+    installments: 'Installments must add up to the amount receivable.',
     accessKey: 'The 44 digits that identify the invoice at SEFAZ.',
     icmsRelief: 'Issuer option, valid for all its invoices.',
   },
@@ -175,6 +177,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
     notAllowedNext: 'Choose another Operation or another product.',
     notIssuing: '{product} does not go out with an invoice.',
     rate: '{rate}%',
+    taxNames: { icms: 'ICMS', pis: 'PIS', cofins: 'COFINS' },
     messagesEmpty: 'No message for this item.',
     messagesCount: '{length} of {limit} characters',
   },
@@ -187,6 +190,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
     icmsReliefNo: 'Not calculated',
     noPermission: 'Ask the tax manager to change tax values.',
     empty: '—',
+    zeroedByReform: 'Zeroed by the 2027 rules',
   },
   override: {
     title: 'Change {field}',
@@ -198,10 +202,16 @@ export const languageNfeEmission: ModuleNfeEmission = {
     errors: {
       permission: 'Ask the tax manager to change tax values.',
       reason: 'Enter the reason for the change.',
+      reasonMin: 'Write at least {min} characters.',
+      reasonMax: 'Use at most {max} characters.',
       value: 'Enter the new value.',
+      format: 'Use up to 4 digits, with up to 4 decimal places.',
+      exemptionReason: "Choose a reason from the item's CST list.",
       unchanged: 'The value is the same as today.',
       rate: 'Enter a rate between 0% and 100%.',
     },
+    exemptionReasonPlaceholder: 'Choose the reason',
+    exemptionReasonNone: "The item's CST {cst} does not accept an ICMS relief reason.",
   },
   financial: {
     yes: 'Yes',
@@ -282,10 +292,20 @@ export const languageNfeEmission: ModuleNfeEmission = {
       'Item {position} ({product}): CFOP {cfop} is not for {scope}. The Operation uses {expected}.',
     message_over_limit:
       'Item {position} ({product}): messages add up to {length} characters, over the 500 limit.',
-    installments_sum: 'Installments add up to {sum}, and the invoice is {total}.',
+    installments_sum: 'Installments add up to {sum}, and the amount receivable is {total}.',
     installment_due: 'Installment {position}: enter the due date.',
     apportionment: 'Allocation: {problem}',
     apportionment_category: 'Allocation without a financial category. {problem}',
+    invoice_link_missing:
+      'Operation "{operation}" requires a linked invoice and the note cannot be issued without it. Link the invoice by entering the source invoice key.',
+    order_link_missing:
+      'Operation "{operation}" requires a linked order and the note cannot be issued without it. Link the order by entering the order number.',
+    vehicle_link_missing:
+      'Operation "{operation}" requires a linked vehicle and the note cannot be issued without it. Link the vehicle by entering the plate in the transport tab.',
+    note_type_missing: 'Choose the debit or credit note type.',
+    payment_missing: 'Choose the payment method.',
+    guide_uf_missing: 'Enter the guide state (UF).',
+    guide_number_missing: 'Enter the guide number.',
   },
   unsupported: {
     substitution: 'tax substitution',
@@ -298,9 +318,9 @@ export const languageNfeEmission: ModuleNfeEmission = {
     summary: 'Check before transmitting',
     products: 'Products',
     icmsBase: 'ICMS base',
-    icms: 'ICMS',
-    pis: 'PIS',
-    cofins: 'COFINS',
+    icms: 'ICMS amount',
+    pis: 'PIS amount',
+    cofins: 'COFINS amount',
     total: 'Invoice total',
     taxesHint:
       'Amounts calculated from each item\'s taxation, with the source in "See tax details".',
@@ -313,7 +333,9 @@ export const languageNfeEmission: ModuleNfeEmission = {
     createdToast: 'Invoice created',
     duplicatedToast: 'Invoice duplicated. Check it and issue.',
     reference: 'Source invoice',
-    ipi: 'IPI',
+    ipi: 'IPI amount',
+    ibs: 'IBS amount',
+    cbs: 'CBS amount',
   },
   rejection: {
     title: 'SEFAZ rejected the invoice',
@@ -403,7 +425,7 @@ export const languageNfeEmission: ModuleNfeEmission = {
     summaryNotice: 'The numbers in the range cannot be used in any invoice.',
     summaryIrreversible: 'Voiding cannot be undone.',
     confirm: 'Void',
-    next: 'Continue',
+    next: 'Check',
     done: 'Numbers voided',
     listTitle: 'Voided numbers',
     listEmpty: 'No voided numbers.',
@@ -537,6 +559,73 @@ export const languageNfeEmission: ModuleNfeEmission = {
   },
   /** Selo da Operação gravada na nota que hoje está inativa (continua na lista). */
   operationInactive: 'Inactive',
+  // 29/12/2026: textos do front oficial.
+  payable: {
+    amount: 'Amount receivable',
+    amountHint: 'Includes IBS/CBS/IS according to the rule for the issue year.',
+    noteTotal: 'Invoice total',
+    total: 'Amount receivable (with IBS/CBS/IS)',
+    hint: 'The rule for the issue year adds IBS/CBS/IS to the amount receivable. Installments must add up to this amount.',
+    redistribute: 'Redistribute installments',
+  },
+  icmsFields: {
+    icms_reduction: 'ICMS base reduction (%)',
+    icms_deferral: 'ICMS deferral (%)',
+    icms_exemption_reason: 'ICMS relief reason',
+    fcp_rate: 'FCP (%)',
+  },
+  noteLinks: {
+    title: 'Invoice links',
+    hint: 'The Operation may require the source invoice, the order or the vehicle. Without the required link, the invoice cannot be issued.',
+    refNfe: 'Source invoice key',
+    orderNumber: 'Order number',
+    vehicle: 'Vehicle plate',
+  },
+  noteTypes: {
+    title: 'Debit or credit note',
+    hint: 'The type comes from the Operation and can be changed on this invoice.',
+    typeDebt: 'Debit note type',
+    typeCredit: 'Credit note type',
+  },
+  transportGuide: {
+    title: 'Transport and guide',
+    hint: 'Weights and transit guide that go with the invoice. Fill in what applies; nothing here is required except a complete guide.',
+    grossWeight: 'Gross weight',
+    netWeight: 'Net weight',
+    typeGuide: 'Guide type',
+    ufGuide: 'Guide state (UF)',
+    numberGuide: 'Guide number',
+    serieGuide: 'Guide series',
+    gta: 'GTA',
+  },
+  source: {
+    noteFrom: 'Invoice from {origin}',
+    labels: {
+      sale: 'Sale no. {code}',
+      movement_sale: 'Animal sale no. {code}',
+      stock_writeoff: 'Stock write-off no. {code}',
+      module_weighing: 'Weighing no. {code}',
+    },
+    labelsNoCode: {
+      sale: 'Sale',
+      movement_sale: 'Animal sale',
+      stock_writeoff: 'Stock write-off',
+      module_weighing: 'Weighing',
+    },
+    hint: 'Customer, products and quantities came from the source. Choose the Operation and review before issuing.',
+    openOrigin: 'View the source',
+    suggestedGroup: 'Suggestion for this source: {group}.',
+    financialLocked: {
+      sale: 'This sale already generated an advance receivable; the invoice does not generate another financial entry.',
+      movement_sale:
+        'This sale already generated Accounts Receivable; the invoice does not generate another financial entry.',
+      stock_writeoff:
+        'The source already generated financial entries; the invoice does not generate another.',
+      module_weighing:
+        'The source already generated financial entries; the invoice does not generate another.',
+    },
+    lockedByOrigin: 'Locked by the source.',
+  },
   errors: {
     notFound: 'Invoice not found.',
     fixBefore: 'Resolve the issues before issuing.',

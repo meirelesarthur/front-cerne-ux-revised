@@ -470,6 +470,13 @@ export interface MovementSaleNfeHandoffPayload {
   /** Total da guia — NÃO consumido diretamente (ver nota de topo, o total
    *  do form de NFe é sempre derivado dos itens). */
   amount: number;
+  // 29/12/2026 (front oficial): dados que a nota nova aproveita, quando a API manda.
+  client?: { uuid: string; info: string } | null;
+  client_uuid?: string | null;
+  number_guide?: string | null;
+  gta?: string | null;
+  financial_blocked?: boolean | null;
+  suggested_intent_group?: string | null;
 }
 
 // ============================================

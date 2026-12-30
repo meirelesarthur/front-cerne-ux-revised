@@ -5,6 +5,53 @@
 import { ModuleInputEntries } from '@/@types/language/module-input-entries';
 
 export const languageInputEntries: ModuleInputEntries = {
+  stockEntry: {
+    title: 'Entrada de stock',
+    newAction: 'Nueva entrada',
+    newTitle: 'Nueva entrada de stock',
+    question: '¿Qué entrada va a registrar?',
+    types: {
+      with_invoice: {
+        label: 'Con factura',
+        when: 'Llegó mercadería con la factura del proveedor. Usted revisa la factura ítem por ítem.',
+      },
+      without_invoice: {
+        label: 'Sin factura',
+        when: 'Llegó un insumo sin factura. Usted informa productos, cantidades y valores.',
+      },
+      internal_return: {
+        label: 'Devolución interna al stock',
+        when: 'Material que salió por requisición y volvió al stock, sin factura y sin proveedor.',
+      },
+    },
+    supplierReturnHint:
+      'Devolver una compra al proveedor no es una entrada de stock: abra la factura de entrada y use "Devolver".',
+    noneCreatable: 'Usted no tiene permiso para registrar entradas de stock.',
+    searchPlaceholder: 'Buscar por número, proveedor o solicitante',
+    filters: {
+      type: 'Tipo',
+      all: 'Todos',
+      dateFrom: 'Fecha inicial',
+      dateTo: 'Fecha final',
+    },
+    columns: {
+      type: 'Tipo',
+      date: 'Fecha',
+      number: 'Número',
+      party: 'Proveedor o solicitante',
+      total: 'Total',
+    },
+    pagination: {
+      previous: 'Página anterior',
+      next: 'Página siguiente',
+      page: 'Página {page} de {total}',
+    },
+    empty: 'Ninguna entrada de stock en el período.',
+    emptyFiltered: 'Ninguna entrada encontrada con estos filtros.',
+    loadError: 'No fue posible cargar las entradas.',
+    retry: 'Intentar de nuevo',
+    noViewable: 'Usted no tiene permiso para ver entradas de stock.',
+  },
   inputEntry: {
     singularLabel: 'Entrada de Insumo',
     pluralLabel: 'Entradas de Insumos',

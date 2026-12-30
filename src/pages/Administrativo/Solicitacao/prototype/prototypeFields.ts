@@ -8,7 +8,7 @@
 
 import { requestPurchaseStatus } from '@/constants/RequestPurchases/request-purchase-status';
 
-import type { RequestItemRow, RequestPurchaseData } from '@/@types/v2/RequestPurchases';
+import type { RequestItemRow, RequestOperationRef, RequestPurchaseData } from '@/@types/v2/RequestPurchases';
 
 import type { PurchaseStage, StageEntry } from '../../OrdensCompra/prototype/purchaseStage';
 
@@ -40,11 +40,15 @@ export interface PurchaseOrderInstallment {
   due_date: string;
   value: number;
   status: 'open' | 'paid';
+  /** 29/12/2026 (front oficial): forma desta parcela; sem ela, a da Ordem. */
+  payment_method?: number | null;
 }
 
 /** Condição de pagamento, parcelas e despesas da ordem (F4). */
 export interface PurchaseOrderPayment {
   condition: string;
+  /** 29/12/2026 (front oficial): forma de pagamento do cadastro (à vista, boleto, cartão, pix, cheque). */
+  payment_method?: number | null;
   installments: PurchaseOrderInstallment[];
   expenses: { freight: number; insurance: number; other: number };
 }
@@ -99,7 +103,7 @@ export interface PurchaseOrderPrototypeFields {
     science_skipped?: boolean;
   } | null;
   /** Decisão do dono (02/12/2026): a Operação é o "tipo" da Solicitação (o tipo legado sai dela). */
-  operation?: { uuid: string; name: string } | null;
+  operation?: RequestOperationRef | null;
 }
 
 /** Campos de protótipo no item. */

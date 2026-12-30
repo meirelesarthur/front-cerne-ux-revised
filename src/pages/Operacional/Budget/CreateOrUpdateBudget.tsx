@@ -31,13 +31,13 @@
 //     tributos vêm da última gravação).
 // Ajustes de tela de 18/12/2026: cabeçalho em cima e abas "Itens" e "Pagamentos"; Frete com largura própria (não
 // ocupa a linha toda).
-// Neste front (ux-revised, 22/12/2026): portado do front oficial com o kit (tabela de itens `SimpleTable` como a de
-// Compras, detalhe dos tributos com `ViewField`/`SimpleTable`/`PendencyList`). Decisão de 21/12/2026: a Operação
-// padrão da empresa foi ADIADA — o orçamento novo abre SEM Operação sugerida (`GET /budgets/defaults` devolve
-// `operation: null`; o código continua lendo o contrato, para quando o parâmetro existir).
+// Neste front (ux-revised, 22/12/2026): portado do front oficial com o kit (`SimpleTable`, `TotalsSummary`).
+// 29/12/2026 (front oficial): a Operação padrão da empresa volta a preencher o orçamento novo (tela "Parâmetros
+// comerciais"); as formas de pagamento cobrem o TOTAL A PAGAR (`budget-payable.ts`), com a recusa 422 e o botão
+// "Usar R$ X"; mudança fiscal em orçamento já enviado pede o motivo (`TaxReasonField`).
 // -----------------------------------------------------------------------------
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Box, Flex, SimpleGrid, Skeleton, Tabs, Text, VStack } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
@@ -54,8 +54,14 @@ import { MoneyInput } from '@/components/Form/MoneyInput';
 import { SelectAsyncPaginate } from '@/components/Form/SelectAsyncPaginate';
 import { Textarea } from '@/components/Form/Textarea';
 import { FormContainer } from '@/components/Layout/FormContainer';
+import {
+  applyTaxReasonError,
+  salesFiscalDirty,
+  taxReasonRequired,
+} from '@/components/Sales/sales-fiscal';
+import { SalesOperationSelect } from '@/components/Sales/SalesOperationSelect';
+import { TaxReasonField } from '@/components/Sales/TaxReasonField';
 import { toaster } from '@/components/ui/toaster';
-import { TotalsSummary } from '@/components/ui/TotalsSummary';
 
 import { useAuth } from '@/hooks/useAuth';
 import { useCustomFormQueryById } from '@/hooks/useCustomFormQueryById';
@@ -65,7 +71,6 @@ import { useRequest } from '@/hooks/useRequest';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 
 import { checkLoadingStatus } from '@/utils/checkLoadingStatus';
-import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import { todayLocalIso } from '@/utils/localDate';
 import { regex } from '@/utils/regex-id';
 
@@ -101,9 +106,15 @@ import {
   itemOperationFromApi,
   itemOperationPayload,
 } from './budget-operation';
+import {
+  type BudgetPayableOverride,
+  type BudgetPaymentsTotalError,
+  budgetYear,
+  readBudgetPaymentsTotalError,
+} from './budget-payable';
 import { BudgetItemsEditor, createEmptyBudgetItem } from './BudgetItemsEditor';
-import { BudgetOperationSelect } from './BudgetOperationSelect';
-import { BudgetPaymentsEditor } from './BudgetPaymentsEditor';
+import { BudgetPaymentsEditor, emptyPaymentRow } from './BudgetPaymentsEditor';
+import { BudgetTotals } from './BudgetTotals';
 
 import type { BudgetItemsFieldValues } from './BudgetItemsEditor';
 import type { BudgetPaymentsFieldValues } from './BudgetPaymentsEditor';
@@ -177,18 +188,30 @@ export default function CreateOrUpdateBudget() {
     }
   }, [uuid, navigate]);
 
+  // DEC-534 (P7): o schema lê `$taxReasonRequired` deste objeto (mutável, atualizado a cada render) para exigir o
+  // motivo só com mudança fiscal depois do envio.
+  const validationContext = useRef({ taxReasonRequired: false });
+
+  // UT-001215 — recusa 422 `budget.payments_total` da última tentativa e o valor posto pelo botão "Usar R$ X".
+  const [totalMismatch, setTotalMismatch] = useState<BudgetPaymentsTotalError | null>(null);
+  const [payableOverride, setPayableOverride] = useState<BudgetPayableOverride | null>(null);
+  // Aba controlada: a recusa das formas de pagamento abre "Pagamentos".
+  const [activeTab, setActiveTab] = useState<string>('items');
+
   const {
     control,
     register,
     handleSubmit,
     reset,
     setError,
+    clearErrors,
     setValue,
     getValues,
     formState: { errors, dirtyFields, isSubmitting },
   } = useForm<BudgetForm>({
     mode: 'onChange',
     resolver: budgetSchemaResolver(languageGB),
+    context: validationContext.current,
     reValidateMode: 'onChange',
     defaultValues: {
       code: '',
@@ -197,6 +220,7 @@ export default function CreateOrUpdateBudget() {
       operation: null,
       freight: 0,
       note: null,
+      tax_reason: null,
       // AJUSTE #3 (homologação do dono) — modo CREATE já nasce com 1 linha
       // de item vazia (mesma shape do botão "Adicionar Item +",
       // `createEmptyBudgetItem` de `BudgetItemsEditor.tsx` — sem duplicar a
@@ -205,9 +229,10 @@ export default function CreateOrUpdateBudget() {
       // `fillBudgetForm` (`resetForce` na carga inicial), então o item
       // vazio aqui nunca sobrevive à edição.
       items: isEditing ? [] : [createEmptyBudgetItem()],
-      // Pagamentos como neste front antes dos ajustes fiscais (a UT-000834 do oficial, de parcelamento, não faz
-      // parte destes ajustes).
-      payments: [],
+      // Mesma regra para Pagamentos (`.min(1)`): criação já nasce com 1 forma
+      // em branco. O `total` da linha é ressincronizado pelo `BudgetPaymentRow`
+      // com o total do orçamento (UT-000834), então o `0` inicial não fica stale.
+      payments: isEditing ? [] : [emptyPaymentRow(todayIso(), 0)],
     },
   });
 
@@ -230,6 +255,7 @@ export default function CreateOrUpdateBudget() {
         operation: headerOperation,
         freight: data.freight,
         note: data.note,
+        tax_reason: null,
         items: data.items.map((item) => ({
           uuid: item.uuid,
           product: { label: item.product.description, value: item.product.uuid },
@@ -246,6 +272,7 @@ export default function CreateOrUpdateBudget() {
           operation: itemOperationFromApi(item.operation, headerOperation?.value),
           product_is_service: null,
           taxes: item.taxes ?? null,
+          tax_sheet: item.tax_sheet ?? null,
         })),
         // Hidratado sem UI própria nesta Tarefa (ver docblock, GAP-BG-FE-09)
         // — reenviado intacto no submit para não apagar pagamentos reais
@@ -306,6 +333,20 @@ export default function CreateOrUpdateBudget() {
   // — `checkLoadingStatus([budgetQuery as any])` é o idioma já usado nesta
   // base para contornar essa divergência de tipo sem alterar o hook.
   const isLoadingBudgetQuery = isEditing && checkLoadingStatus([budgetQuery as any]);
+
+  // Leva 2 — orçamento gravado (ausente no novo), mudança fiscal desde a gravação e o motivo do recálculo.
+  const savedBudget: BudgetData | undefined = isEditing ? budgetQuery.data : undefined;
+  const fiscalDirty = isEditing && salesFiscalDirty(dirtyFields as Record<string, unknown>);
+  const needsTaxReason =
+    isEditing && taxReasonRequired({ kind: 'budget', status: savedBudget?.status }, fiscalDirty);
+  validationContext.current.taxReasonRequired = needsTaxReason;
+
+  // UT-001215 — botão "Usar R$ X": vale enquanto o total local for o da recusa; a pessoa salva de novo.
+  function handleUseExpectedTotal(localTotal: number) {
+    if (!totalMismatch) return;
+    setPayableOverride({ value: totalMismatch.expectedTotal, localTotal });
+    clearErrors('payments');
+  }
   const codeValue = isEditing ? (budgetQuery.data?.code ?? '—') : (nextCodeQuery.data ?? '—');
   const codeLoading = isEditing ? isLoadingBudgetQuery : nextCodeQuery.isLoading;
 
@@ -333,6 +374,8 @@ export default function CreateOrUpdateBudget() {
       ...(headerUuid ? { operation_uuid: headerUuid } : isEditing ? { operation_uuid: null } : {}),
       freight: Number(data.freight) || 0,
       note: data.note || null,
+      // DEC-534 (P7): só com mudança fiscal depois do envio; sem ela o campo não vai.
+      ...(needsTaxReason ? { tax_reason: (data.tax_reason ?? '').trim() } : {}),
       items: data.items.map((item): BudgetItemPayload => ({
         uuid: item.uuid,
         product_uuid: item.product!.value,
@@ -357,16 +400,30 @@ export default function CreateOrUpdateBudget() {
     };
 
     try {
-      if (isEditing && uuid) {
-        return await updateBudget(uuid, payload);
-      }
-      return await createBudget(payload);
+      const response =
+        isEditing && uuid ? await updateBudget(uuid, payload) : await createBudget(payload);
+      setTotalMismatch(null);
+      setPayableOverride(null);
+      return response;
     } catch (error) {
       // 422 de Operação (cabeçalho ou item, inclusive a de compatibilidade serviço ↔ produto) aparece no campo; o
       // toast de erro do `useRequest` continua.
       applyBudgetOperationErrors(error, (field, fieldError) =>
         setError(field as keyof BudgetForm, fieldError)
       );
+      // UT-001215 — formas de pagamento fora do total a pagar: erro em `payments.N.total`, aviso com o botão e a aba
+      // "Pagamentos" aberta.
+      const mismatch = readBudgetPaymentsTotalError(error);
+      if (mismatch) {
+        setTotalMismatch(mismatch);
+        setPayableOverride(null);
+        Object.entries(mismatch.fieldErrors).forEach(([field, message]) =>
+          setError(field as `payments.${number}.total`, { type: 'server', message })
+        );
+        setActiveTab('payments');
+      }
+      // DEC-534 — a API pode recusar a falta do motivo (`REASON_REQUIRED`): a frase vai para o campo.
+      applyTaxReasonError(error, (message) => setError('tax_reason', { type: 'server', message }));
       throw error;
     }
   }
@@ -520,7 +577,7 @@ export default function CreateOrUpdateBudget() {
                   name="operation"
                   control={control}
                   render={({ field, fieldState: { error } }) => (
-                    <BudgetOperationSelect
+                    <SalesOperationSelect
                       name={field.name}
                       label={header.operation}
                       ariaLabel={header.operation}
@@ -549,7 +606,13 @@ export default function CreateOrUpdateBudget() {
 
             {/* Ajuste de 18/12/2026: cabeçalho em cima e ABAS "Itens" e "Pagamentos" (mesmo `Tabs.Root` de Compras). */}
             {/* Neste front, as abas seguem o visual da Ordem de compra (variante `outline`). */}
-            <Tabs.Root defaultValue="items" variant="outline" mt={6} data-testid="budget-tabs">
+            <Tabs.Root
+              value={activeTab}
+              onValueChange={(details: { value: string }) => setActiveTab(details.value)}
+              variant="outline"
+              mt={6}
+              data-testid="budget-tabs"
+            >
               <Tabs.List>
                 <Tabs.Trigger value="items" data-testid="budget-tab-items">
                   {text.form.fields.tabs.items}
@@ -575,7 +638,7 @@ export default function CreateOrUpdateBudget() {
                     `freight` é o ÚNICO campo editável. Ajuste de 18/12: Frete com largura própria. Decisão "A": total
                     dos tributos e total com tributos AO LADO do Total, que não os inclui. */}
                 {/* Refino de 22/12/2026: Frete (o único editável) à esquerda e o resumo dos totais à direita
-                    (`TotalsSummary`), com o Total em destaque e os tributos num bloco só informativo. */}
+                    (`BudgetTotals`): em destaque, o Total ou, com a chave do ano Sim, o Total a pagar. */}
                 <Flex mt={6} gap={6} align="flex-start" justify="space-between" wrap="wrap">
                   <Box w={{ base: '100%', sm: '200px' }} data-testid="budget-freight">
                     <Controller
@@ -595,8 +658,10 @@ export default function CreateOrUpdateBudget() {
                   </Box>
                   <BudgetFooterTotals
                     control={control}
-                    footerText={footerText}
-                    taxesTotal={isEditing ? budgetQuery.data?.taxes_total : undefined}
+                    saved={savedBudget}
+                    fiscalDirty={fiscalDirty}
+                    staleText={text.form.fields.item.taxesStale}
+                    emptyText={footerText.taxesOnSave}
                   />
                 </Flex>
               </Tabs.Content>
@@ -617,9 +682,28 @@ export default function CreateOrUpdateBudget() {
                   errors={errors}
                   languageGB={languageGB}
                   disabled={!canSave}
+                  saved={savedBudget ?? null}
+                  fiscalDirty={fiscalDirty}
+                  payableOverride={payableOverride}
+                  totalMismatch={totalMismatch}
+                  onUseExpectedTotal={handleUseExpectedTotal}
                 />
               </Tabs.Content>
             </Tabs.Root>
+
+            {/* UT-001228 (DEC-534, P7): orçamento já enviado com mudança fiscal — motivo obrigatório, fora das abas
+                para ficar visível nas duas. */}
+            {needsTaxReason && (
+              <TaxReasonField
+                {...register('tax_reason')}
+                label={text.form.taxReason.label}
+                hint={text.form.taxReason.hint}
+                maxLength={FIELD_LIMITS.BudgetRequest.tax_reason}
+                error={errors.tax_reason?.message}
+                disabled={!canSave}
+                testId="budget-tax-reason"
+              />
+            )}
           </Form>
         )}
       </FormContainer>
@@ -646,23 +730,18 @@ export default function CreateOrUpdateBudget() {
 // do resto do form (evita re-render do formulário inteiro a cada tecla).
 interface BudgetFooterTotalsProps {
   control: Control<BudgetForm>;
-  footerText: {
-    subtotal: string;
-    freight: string;
-    discount: string;
-    total: string;
-    taxesTotal: string;
-    totalWithTaxes: string;
-    taxesHint: string;
-    taxesOnSave: string;
-  };
-  /** Total dos tributos da ÚLTIMA gravação (`taxes_total`); ausente = orçamento novo ("Calculado ao salvar"). */
-  taxesTotal?: number;
+  /** Orçamento gravado (tributos, total a pagar e a chave do ano); ausente = novo ("Calculado ao salvar"). */
+  saved?: BudgetData;
+  /** Houve mudança fiscal desde a gravação: o total a pagar é estimativa. */
+  fiscalDirty: boolean;
+  /** Aviso "valores da última gravação". */
+  staleText: string;
+  emptyText: string;
 }
 
 /**
- * Totais do rodapé (preview client-side do que o servidor recalcula). Decisão "A" (19/12/2026): o Total NÃO inclui os
- * tributos; "Total dos tributos" e "Total com tributos" ficam ao lado, só informativos.
+ * Totais do rodapé (preview client-side do que o servidor recalcula). O Total NÃO inclui os tributos; com a chave do
+ * ano Sim, "Total com tributos" é a estimativa do Total a pagar.
  * @param {object[]} items - itens do formulário (quantidade, valor e desconto).
  * @param {number} freightValue - valor do frete.
  * @param {number|undefined} taxesTotal - total dos tributos da última gravação; ausente = orçamento novo.
@@ -693,40 +772,36 @@ export function budgetFooterTotals(
   };
 }
 
-function BudgetFooterTotals({ control, footerText, taxesTotal }: BudgetFooterTotalsProps) {
+function BudgetFooterTotals({
+  control,
+  saved,
+  fiscalDirty,
+  staleText,
+  emptyText,
+}: BudgetFooterTotalsProps) {
   const items = useWatch({ control, name: 'items' }) ?? [];
   const freightValue = Number(useWatch({ control, name: 'freight' })) || 0;
-  const totals = budgetFooterTotals(items, freightValue, taxesTotal);
+  const date = useWatch({ control, name: 'date' });
+  const totals = budgetFooterTotals(items, freightValue, saved?.taxes_total);
+  // Sem mudança fiscal vale o total a pagar gravado; com mudança, a estimativa "total + tributos salvos".
+  const payable =
+    !fiscalDirty && typeof saved?.total_payable === 'number' ? saved.total_payable : totals.totalWithTaxes;
 
-  // Refino de 22/12/2026: `TotalsSummary` do kit — parcelas, Total em destaque e o bloco informativo dos tributos com
-  // a nota do oficial (visível, como no oficial; sem repetir a mesma frase em dica).
   return (
-    <TotalsSummary
+    <BudgetTotals
       testId="budget-footer"
-      lines={[
-        { key: 'subtotal', label: footerText.subtotal, value: formatCurrencyBRL(totals.subtotal) },
-        { key: 'discount', label: footerText.discount, value: formatCurrencyBRL(totals.discount) },
-        { key: 'freight', label: footerText.freight, value: formatCurrencyBRL(totals.freight) },
-      ]}
-      total={{ key: 'total', label: footerText.total, value: formatCurrencyBRL(totals.total) }}
-      info={{
-        lines: [
-          {
-            key: 'taxes',
-            label: footerText.taxesTotal,
-            value: totals.taxes === null ? footerText.taxesOnSave : formatCurrencyBRL(totals.taxes),
-          },
-          {
-            key: 'total-with-taxes',
-            label: footerText.totalWithTaxes,
-            value:
-              totals.totalWithTaxes === null
-                ? footerText.taxesOnSave
-                : formatCurrencyBRL(totals.totalWithTaxes),
-          },
-        ],
-        note: footerText.taxesHint,
-      }}
+      subtotal={totals.subtotal}
+      discount={totals.discount}
+      freight={totals.freight}
+      total={totals.total}
+      taxes={totals.taxes}
+      totalWithTaxes={totals.totalWithTaxes}
+      payable={payable}
+      taxesInTotal={!!saved?.taxes_in_total}
+      year={budgetYear(date)}
+      pendingItems={saved?.taxes_partial ? (saved.taxes_pending_items ?? 0) : 0}
+      staleText={fiscalDirty ? staleText : undefined}
+      emptyText={emptyText}
     />
   );
 }

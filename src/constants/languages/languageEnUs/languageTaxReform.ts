@@ -28,7 +28,6 @@ export const languageTaxReform: ModuleTaxReformBase = {
     no: 'No',
     noValue: '—',
     notUsed: 'Not used by Cerne yet',
-    lawMark: 'Law data',
     footnote:
       'Each company edits its own copy. What you change applies only to this company; the GB default and other companies do not change.',
     copy: {
@@ -235,6 +234,7 @@ export const languageTaxReform: ModuleTaxReformBase = {
     },
     fields: {
       year: 'Year',
+      starts_on: 'Effective from',
       cbs_rate: '(%) CBS',
       is_rate: '(%) IS',
       ibs_state_rate: '(%) IBS State',
@@ -251,6 +251,9 @@ export const languageTaxReform: ModuleTaxReformBase = {
       city: 'City',
     },
     filters: { year: 'Year', uf: 'State', ibge: 'IBGE code' },
+    startsOnHint: 'Empty = from January 1st of the year. In 2027 the default starts on 03/01/2027.',
+    startsOnOtherYear: 'The date is in a different year from the row ({year}).',
+    startsOnDefault: '01/01/{year}',
     yearProtected:
       'The year row cannot be deleted or deactivated, only changed: without it calculation falls back to the GB default and the invoice warns.',
     onlyRecord:

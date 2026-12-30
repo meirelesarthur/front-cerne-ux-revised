@@ -5,6 +5,53 @@
 import { ModuleInputEntries } from '@/@types/language/module-input-entries';
 
 export const languageInputEntries: ModuleInputEntries = {
+  stockEntry: {
+    title: 'Stock entry',
+    newAction: 'New entry',
+    newTitle: 'New stock entry',
+    question: 'Which entry are you going to post?',
+    types: {
+      with_invoice: {
+        label: 'With invoice',
+        when: 'Goods arrived with the supplier invoice. You check the invoice item by item.',
+      },
+      without_invoice: {
+        label: 'Without invoice',
+        when: 'Supplies arrived without an invoice. You enter products, quantities and values.',
+      },
+      internal_return: {
+        label: 'Internal return to stock',
+        when: 'Material that left by requisition and came back to stock, with no invoice and no supplier.',
+      },
+    },
+    supplierReturnHint:
+      'Returning a purchase to the supplier is not a stock entry: open the entry invoice and use "Return".',
+    noneCreatable: 'You do not have permission to post stock entries.',
+    searchPlaceholder: 'Search by number, supplier or requester',
+    filters: {
+      type: 'Type',
+      all: 'All',
+      dateFrom: 'Start date',
+      dateTo: 'End date',
+    },
+    columns: {
+      type: 'Type',
+      date: 'Date',
+      number: 'Number',
+      party: 'Supplier or requester',
+      total: 'Total',
+    },
+    pagination: {
+      previous: 'Previous page',
+      next: 'Next page',
+      page: 'Page {page} of {total}',
+    },
+    empty: 'No stock entries in the period.',
+    emptyFiltered: 'No entries found with these filters.',
+    loadError: 'Could not load the entries.',
+    retry: 'Try again',
+    noViewable: 'You do not have permission to view stock entries.',
+  },
   inputEntry: {
     singularLabel: 'Input Entry',
     pluralLabel: 'Input Entries',

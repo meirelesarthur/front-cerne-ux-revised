@@ -176,9 +176,8 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   'cad-fis-sin': { permission: 'issue-dfe-sync-time_view' },
   'cad-fis-nfse': { permission: 'nfse_view' },
   'cad-fis-reg': { permission: 'tax-rules_view' },
-  // Protótipo fiscal (onda F5, 03/12/2026; não portar): Regras Fiscais como camada de exceção e "Mensagens da nota"
-  // (antes Informações Complementares) mantêm as permissões das telas que substituem.
-  'cad-fis-exc': { permission: 'tax-rules_view' },
+  // Protótipo fiscal (onda F5, 03/12/2026; não portar): "Mensagens da nota"
+  // (antes Informações Complementares) mantém a permissão da tela que substitui.
   'cad-fis-msg': { permission: 'additional-info_view' },
   // Ajustes fiscais 18-21/12/2026 (porte do front oficial): Origem da mercadoria na família das regras fiscais; as oito
   // Tabelas da reforma com `tax-reform_view` (`TaxReform/shared/taxReformRoutes.ts`).
@@ -321,7 +320,8 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
     ? { anyOf: PURCHASE_ORDER_PERMISSIONS }
     : { permission: 'request-purchases_view' },
   // Protótipo "Fluxo da ordem de compra" (só com dados de demonstração).
-  'adm-sup-oc': { anyOf: PURCHASE_ORDER_PERMISSIONS },
+  // 29/12/2026 (front oficial): quem só tem `request-buy_view` (a antiga Compras) também vê as Ordens.
+  'adm-sup-oc': { anyOf: [...new Set([...PURCHASE_ORDER_PERMISSIONS, 'request-buy_view'])] },
   // Protótipo (Onda 4, 01/12/2026): Cotações, com as permissões de cotação e compra que já existem.
   'adm-sup-cota': { anyOf: QUOTATION_ENTITY_PERMISSIONS },
   'adm-sup-flx': { anyOf: PURCHASE_ORDER_PERMISSIONS },
@@ -347,6 +347,10 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   'adm-sup-com': { permission: 'request-buy_view' },
   'adm-sup-rec': { permission: 'request-receipts_view' },
   'adm-est-dfe': { permission: 'invoices_view' },
+  'adm-est-entrada': { anyOf: ['invoices_view', 'input_entries_view', 'devolution_view'] },
+  'ope-ven-par': { permission: 'tenant-parameters_edit' },
+  'cad-fis-ibscbs': { permission: 'tax-rules_view' },
+  'cfg-imp': { permission: 'issue_view' },
   'adm-est-dfe2': { permission: 'dfe_view' },
   // Protótipo fiscal (onda F8; não portar): o saldo de entrega futura lê as notas de entrada.
   'adm-est-ent': { permission: 'invoices_view' },
@@ -985,7 +989,10 @@ export const navigationPermissions: Record<string, NavPermissionRule> = {
   'fro-tra': { permission: 'equipment-transfer_view' },
   'fis-nfe-emi': { permission: 'nfe_view' },
   'fis-nfe-xml': { permission: 'xml_view' },
-  'fis-nfe-dfe': { permission: 'dfe_fiscal_view' },
+  // 30/12/2026 (front oficial, `fis-doc-rec`): a lista única traz NF-e e NFS-e; com o protótipo, vale qualquer das três.
+  'fis-nfe-dfe': FISCAL_PROTOTYPE
+    ? { anyOf: ['dfe_view', 'dfe_fiscal_view', 'nfse_view'] }
+    : { permission: 'dfe_fiscal_view' },
   'fis-cte-lis': { permission: 'cte_view' },
   'fis-cte-nov': { permission: 'cte_create' },
   'fis-cte-man': { permission: 'cte_manifest' },

@@ -39,11 +39,21 @@ import {
   SERVICE_TYPES_ROUTE,
   SERVICES_ROUTE,
 } from '@/pages/CadastrosBase/TiposServico/serviceTypeRoutes';
+import { COMPLEMENTARY_ROUTE } from '@/pages/Fiscal/Complementar/complementaryRules';
 import { ENTRY_RETURN_ROUTE, SALE_RETURN_ROUTE } from '@/pages/Fiscal/prototype/returnRules';
 import { SERVICE_ORDERS_ENABLED } from '@/config/v2/serviceOrdersFeature';
 import {
+  AuthorizationDetailRedirect,
+  OrderDetailRedirect,
+  ORDERS_LIST_PATH,
+  RECEIPT_REDIRECT_SEARCH,
+  RECEIPTS_LIST_REDIRECT,
+  RedirectPreservingSearch,
+} from '@/pages/Administrativo/OrdensCompra/LegacyRedirects';
+import {
   PURCHASE_ORDER_PERMISSIONS,
   PURCHASE_ORDERS_PATH,
+  purchaseOrderViewPath,
   QUOTATION_ENTITY_PERMISSIONS,
 } from '@/pages/Administrativo/OrdensCompra/purchaseOrderViews';
 import { ROUTES } from '@/constants/routes';
@@ -1342,6 +1352,7 @@ const EntryInvoicePrototypePage = lazy(() => import('@/pages/Invoices/prototype/
 // Protótipo fiscal (onda F8, 03/12/2026; não portar): devolução a partir do documento (T-14, ESP-16), sem item de
 // menu, e o saldo de entrega futura (T-27, ESP-20) em Administrativo › Estoque, atrás de `FISCAL_PROTOTYPE`.
 const ReturnFromDocumentPrototypePage = lazy(() => import('@/pages/Fiscal/Devolucao/prototype/ReturnFromDocumentPage'));
+const ComplementaryFromNfePrototypePage = lazy(() => import('@/pages/Fiscal/Complementar/ComplementaryFromNfePage'));
 const FutureDeliveryPrototypePage = lazy(() => import('@/pages/Fiscal/EntregaFutura/prototype/FutureDeliveryPage'));
 /** O mesmo `FUTURE_DELIVERY_ROUTE` de `futureDeliveryService.ts` (aqui sem importar o cliente HTTP). */
 const FUTURE_DELIVERY_ROUTE = '/administrativo/entrega-futura';
@@ -1360,7 +1371,6 @@ const CHANGE_HISTORY_ROUTE = '/administrativo/historico-de-alteracoes';
 // `Warehouses`/`Planos`), NÃO sub-pasta de CadastrosBase/BaseRegistrations —
 // só a ROTA fica sob `/fiscal/*` (mesmo racional de `ArmazemList` abaixo,
 // sub-rota real declarada ANTES do catch-all do próprio módulo). ----
-const InvoicesList = lazy(() => import('@/pages/Invoices'));
 const CreateOrUpdateInvoice = lazy(() => import('@/pages/Invoices/CreateOrUpdateInvoice'));
 const InvoiceDetalhe = lazy(() => import('@/pages/Invoices/InvoiceDetalhe'));
 
@@ -1499,6 +1509,8 @@ const CreateOrUpdateBudget = lazy(() => import('@/pages/Operacional/Budget/Creat
 // ---- Privado: Operacional — Vendas — Orçamentos, visualização (Budget,
 // F-018, TASK-BG-FE-05). Somente-leitura, mirror `InvoiceDetalhe`. ----
 const BudgetDetalhe = lazy(() => import('@/pages/Operacional/Budget/BudgetDetalhe'));
+// ---- Privado: Operacional — Vendas — Parâmetros comerciais (29/12/2026). ----
+const CommercialParameters = lazy(() => import('@/pages/Operacional/CommercialParameters'));
 
 // ---- Privado: Operacional — Vendas — Pedidos (Order, F-051,
 // 97-Esteiras/043, PED-FE-02). URL `/operacional/pedidos`. Item de menu
@@ -2421,6 +2433,11 @@ const NoteMessageDetail = lazy(() => import('@/pages/BaseRegistrations/Additiona
 // Ajustes fiscais 18-21/12/2026 (porte do front oficial; só com o protótipo fiscal): Origem da mercadoria e as oito
 // Tabelas da reforma (caminhos de `TaxReform/shared/taxReformRoutes.ts`).
 const GoodsOrigins = lazy(() => import('@/pages/BaseRegistrations/GoodsOrigins'));
+// Parâmetros de cálculo IBS/CBS da empresa (29/12/2026, front oficial).
+const IbsCbsDefaults = lazy(() => import('@/pages/BaseRegistrations/IbsCbsDefaults'));
+// Entrada de estoque: lista única e escolha do tipo (29/12/2026, front oficial).
+const EntradaEstoqueList = lazy(() => import('@/pages/Administrativo/EntradaEstoque'));
+const EntradaEstoqueNova = lazy(() => import('@/pages/Administrativo/EntradaEstoque/EntradaEstoqueNova'));
 const TAX_REFORM_PAGES = [
   { path: '/cadastros-base/tabelas-da-reforma/grupos-fiscais', page: lazy(() => import('@/pages/BaseRegistrations/TaxReform/groups')) },
   { path: '/cadastros-base/tabelas-da-reforma/aliquotas', page: lazy(() => import('@/pages/BaseRegistrations/TaxReform/rates')) },
@@ -2675,10 +2692,6 @@ const RegrasFiscaisList = lazy(() => import('@/pages/BaseRegistrations/TaxRules'
 const CreateOrUpdateRegraFiscal = lazy(
   () => import('@/pages/BaseRegistrations/TaxRules/CreateOrUpdateTaxRules')
 );
-// Protótipo fiscal (onda F5, 03/12/2026; não portar): Regras Fiscais como camada de exceção (T-07 alternativa A,
-// ESP-10; D-03), no mesmo lugar e com o mesmo nome.
-const TaxExceptionsList = lazy(() => import('@/pages/BaseRegistrations/TaxRules/prototype/TaxExceptionsList'));
-const TaxExceptionDetail = lazy(() => import('@/pages/BaseRegistrations/TaxRules/prototype/TaxExceptionDetail'));
 
 // ---- Privado: Cadastros Base — Natureza de Operação (NatureOperation) ----
 // LISTAGEM real (TASK-NO-FE-01, paginação real via ApiResponse::paginated),
@@ -3154,12 +3167,8 @@ const CotacoesList = lazy(() => import('@/pages/Administrativo/Cotacoes'));
 const CreateOrUpdateSolicitacao = lazy(
   () => import('@/pages/Administrativo/Solicitacao/CreateOrUpdateSolicitacao')
 );
-// Hub tenant-wide "Compras" (fila `in-purchase`, `status IN (6,7,10)`,
-// TASK-CPS-FE-02, esteira 036) — mesma entidade RequestPurchase, fonte/
-// queryKey/storageKey próprias (ver cabeçalho do arquivo). Item de menu
-// (`adm-sup-com`) e permissão (`request-buy_view`, igual ao legado e à API —
-// T-081-API-03; supera o GAP-UX-CPS-01, execução 081, T-081-FE-02).
-const ComprasList = lazy(() => import('@/pages/Administrativo/Compras'));
+// 29/12/2026 (front oficial): ~~Compras, Autorização e Recebimentos~~ não têm mais tela própria; as rotas
+// redirecionam (`OrdensCompra/LegacyRedirects.tsx`).
 // Tela única "Ordens de compra" (decisão do dono 24/11/2026): as listas de
 // Suprimentos em abas. Ver `pages/Administrativo/OrdensCompra`.
 const OrdensCompraHub = lazy(() => import('@/pages/Administrativo/OrdensCompra'));
@@ -3191,45 +3200,6 @@ const APPROVERS_PATH = `${PURCHASE_ORDERS_PATH}/parametros/aprovadores`;
 const QuotationEntityList = lazy(() => import('@/pages/Administrativo/Cotacoes/prototype/QuotationEntityList'));
 const QuotationNewForm = lazy(() => import('@/pages/Administrativo/Cotacoes/prototype/QuotationNewForm'));
 const QuotationEntityDetail = lazy(() => import('@/pages/Administrativo/Cotacoes/prototype/QuotationEntityDetail'));
-// Hub tenant-wide "Autorização" (TASK-AUTH-FE-02, esteira 038) — reusa a
-// MESMA entidade RequestPurchase, `GET /request-authorizations`, filtro de
-// negócio `status IN (3,4,11)` (BR-01), fonte/queryKey/storageKey próprias
-// (ver cabeçalho do arquivo). Item de menu (`adm-sup-aut`) e permissão
-// (`request-authorization_view`) JÁ EXISTEM (navigationTree.ts:452,
-// navigationPermissions.ts:236) — esta Tarefa só conecta a rota real.
-const AutorizacaoList = lazy(() => import('@/pages/Administrativo/Autorizacao'));
-// Tela de detalhe única "Autorizar Solicitação" (TASK-AUTH-FE-03, esteira
-// 038) — container que decide o ramo (1º nível, ciência/2º nível em
-// TASK-AUTH-FE-04, ou fallback readonly) via `authorization_context`, fonte
-// única de verdade server-side. Mesma permissão de leitura da listagem
-// (`request-authorization_view`) — mutações são gateadas no backend por
-// `request-authorization_edit`, o front só some/desabilita os botões.
-const AutorizarSolicitacao = lazy(
-  () => import('@/pages/Administrativo/Autorizacao/AutorizarSolicitacao')
-);
-
-// ---- Privado: Administrativo — Suprimentos — Recebimentos (RequestReceipt,
-// TASK-RCB-FE-00..04, esteira 040) ----
-// Hub tenant-wide de edit-flows sobre a MESMA entidade RequestPurchase
-// (mirror `/administrativo/compras`/`/administrativo/autorizacao` acima) —
-// listagem + 3 telas de escrita (Confirmar Recebimento / Gerar Financeiro /
-// Finalizar Pedido), consumindo `/api/v1/request-receipts*`. Sem
-// create/destroy — é um hub de ação de linha (Voltar Etapa/Receber/
-// Transferir/Visualizar/SLA são boundary reuse de `request-purchases/*`,
-// construídos na própria listagem). Permissões `request-receipts_view`/
-// `request-receipts_edit`/`request-purchases_financial` JÁ EXISTEM no
-// `PermissionTree` (slugs legados preservados, ver arquitetura-api-
-// recebimentos.md §2/CLM-49) — esta Tarefa só conecta as rotas reais.
-const RecebimentosList = lazy(() => import('@/pages/Administrativo/Recebimentos'));
-const ConfirmarRecebimentoPage = lazy(
-  () => import('@/pages/Administrativo/Recebimentos/ConfirmarRecebimentoPage')
-);
-const GerarFinanceiroPage = lazy(
-  () => import('@/pages/Administrativo/Recebimentos/GerarFinanceiroPage')
-);
-const FinalizarPedidoPage = lazy(
-  () => import('@/pages/Administrativo/Recebimentos/FinalizarPedidoPage')
-);
 
 // ---- Privado: Administrativo — Estoque — Saldo de Estoque (Stock, TASK-STK-FE-01) ----
 // Listagem+filtro real (TASK-STK-FE-01), 100% leitura (sem create/update/
@@ -3399,7 +3369,6 @@ const RequisitionDetalhe = lazy(
 // vencer o RoutePlaceholder, mirror ESTRUTURAL do bloco Requisição/Saída
 // acima. Item de menu (`adm-est-dev`) e permissões de navegação
 // (`devolution_*`, SINGULAR) JÁ EXISTIAM (`navigationPermissions.ts:253`).
-const DevolucaoList = lazy(() => import('@/pages/Administrativo/Devolucao'));
 const CreateDevolucao = lazy(() => import('@/pages/Administrativo/Devolucao/CreateDevolucao'));
 const UpdateDevolucao = lazy(() => import('@/pages/Administrativo/Devolucao/UpdateDevolucao'));
 
@@ -3411,7 +3380,6 @@ const UpdateDevolucao = lazy(() => import('@/pages/Administrativo/Devolucao/Upda
 // bloco Devolução/Entrada acima. Item de menu (`adm-est-eis`) e permissão
 // de navegação (`input_entries_view`) são NOVOS (GAP de menu achado no
 // roteiro — `adm-est-dfe` é o módulo Invoice/NFe, feature diferente).
-const EntradaInsumosList = lazy(() => import('@/pages/Administrativo/EntradaInsumos'));
 const CreateOrUpdateEntradaInsumos = lazy(
   () => import('@/pages/Administrativo/EntradaInsumos/CreateOrUpdateEntradaInsumos')
 );
@@ -3770,6 +3738,16 @@ const NOTE_MESSAGES_ROUTE = '/cadastros-base/mensagens-da-nota';
 function RedirectIssuerCertificate() {
   const { issuerUuid } = useParams();
   return <Navigate to={`/cadastros-base/emissores/${issuerUuid}`} replace />;
+}
+
+const STOCK_ENTRY_ROUTE = '/administrativo/entrada-estoque';
+
+/** Lista antiga de um tipo de entrada: abre a lista única já filtrada, preservando a query (filtros vindos de links). */
+function RedirectStockEntryList({ tipo }: { tipo: string }) {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set('tipo', tipo);
+  return <Navigate to={`${STOCK_ENTRY_ROUTE}?${params.toString()}`} replace />;
 }
 
 export function AppRoutes() {
@@ -5235,6 +5213,12 @@ export function AppRoutes() {
             element={<RequirePermission permission="tax-rules_view">{lazyRoute(GoodsOrigins)}</RequirePermission>}
           />
         )}
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path="/cadastros-base/ibs-cbs-padrao"
+            element={<RequirePermission permission="tax-rules_view">{lazyRoute(IbsCbsDefaults)}</RequirePermission>}
+          />
+        )}
         {FISCAL_PROTOTYPE &&
           TAX_REFORM_PAGES.map(({ path, page }) => (
             <Route
@@ -5817,9 +5801,9 @@ export function AppRoutes() {
         {PURCHASE_ORDER_PROTOTYPE &&
           [
             // Protótipo fiscal (onda F5, 03/12/2026): com a flag fiscal, a lista por intenção e o detalhe completo
-            // (leitura com "Editar"); a criação continua no formulário, que nasce do modelo.
+            // (leitura com "Editar"); desde 29/12/2026 a criação é a mesma ficha em branco, como no front oficial.
             { path: FISCAL_OPERATIONS_ROUTE, page: FISCAL_PROTOTYPE ? OperacoesIntentList : OperacoesFiscaisList },
-            { path: `${FISCAL_OPERATIONS_ROUTE}/novo`, page: CreateOrUpdateOperacaoFiscal },
+            { path: `${FISCAL_OPERATIONS_ROUTE}/novo`, page: FISCAL_PROTOTYPE ? OperacaoPrototypeDetail : CreateOrUpdateOperacaoFiscal },
             { path: `${FISCAL_OPERATIONS_ROUTE}/:uuid`, page: FISCAL_PROTOTYPE ? OperacaoPrototypeDetail : CreateOrUpdateOperacaoFiscal },
           ].map(({ path, page }) => (
             <Route
@@ -6132,35 +6116,43 @@ export function AppRoutes() {
             ANTES do catch-all /cadastros-base/* para vencerem o
             RoutePlaceholder (TASK-FE-114). Item de menu JÁ EXISTIA
             (cad-fis-reg, grupo Fiscais) — esta Tarefa só liga a rota real,
-            mesmo racional de PaymentTerm/DeathLoss/TenantParameter. `/novo`
-            vem ANTES de `/:taxRuleId` para não ser capturado como uuid. As 3
+            mesmo racional de PaymentTerm/DeathLoss/TenantParameter. As 3
             gated por `tax-rules_view` (entrada na tela); `create`/`edit`
-            gateiam os botões internos, não rotas separadas. */}
-        {/* Protótipo fiscal (onda F5, 03/12/2026; não portar): com a flag, as mesmas rotas abrem a camada de
-            exceção (T-07 alternativa A, ESP-10; D-03). */}
+            gateiam os botões internos, não rotas separadas.
+            29/12/2026 (igual ao front oficial): as Exceções fiscais saíram; a rota base é a lista das Regras
+            fiscais, criar e editar ficam em `/modelos/*`, e `/modelos` e qualquer endereço antigo (`/novo`,
+            `/<uuid>`) voltam para a lista. */}
         <Route
           path="/cadastros-base/regras-fiscais"
           element={
             <RequirePermission permission="tax-rules_view">
-              {lazyRoute(FISCAL_PROTOTYPE ? TaxExceptionsList : RegrasFiscaisList)}
+              {lazyRoute(RegrasFiscaisList)}
             </RequirePermission>
           }
         />
         <Route
-          path="/cadastros-base/regras-fiscais/novo"
+          path="/cadastros-base/regras-fiscais/modelos"
+          element={<Navigate to="/cadastros-base/regras-fiscais" replace />}
+        />
+        <Route
+          path="/cadastros-base/regras-fiscais/modelos/novo"
           element={
             <RequirePermission permission="tax-rules_view">
-              {lazyRoute(FISCAL_PROTOTYPE ? TaxExceptionDetail : CreateOrUpdateRegraFiscal)}
+              {lazyRoute(CreateOrUpdateRegraFiscal)}
             </RequirePermission>
           }
         />
         <Route
-          path="/cadastros-base/regras-fiscais/:taxRuleId"
+          path="/cadastros-base/regras-fiscais/modelos/:taxRuleId"
           element={
             <RequirePermission permission="tax-rules_view">
-              {lazyRoute(FISCAL_PROTOTYPE ? TaxExceptionDetail : CreateOrUpdateRegraFiscal)}
+              {lazyRoute(CreateOrUpdateRegraFiscal)}
             </RequirePermission>
           }
+        />
+        <Route
+          path="/cadastros-base/regras-fiscais/*"
+          element={<Navigate to="/cadastros-base/regras-fiscais" replace />}
         />
 
         {/* Cadastros Base — Natureza de Operação (NatureOperation): LISTAGEM
@@ -6757,14 +6749,25 @@ export function AppRoutes() {
             ação da listagem, gate `invoices_delete` já aplicado em
             `InvoiceActionsMenu.tsx`. `/novo` ANTES de `/:invoiceId` para não
             ser capturado como uuid. */}
+        {/* Entrada de estoque (29/12/2026, front oficial): lista única dos três tipos e a escolha do tipo ao lançar. As
+            listas antigas redirecionam para ela, já filtradas; lançar e abrir não mudam de caminho. */}
         <Route
-          path="/administrativo/doc-fiscal"
+          path={STOCK_ENTRY_ROUTE}
           element={
-            <RequirePermission permission="invoices_view">
-              {lazyRoute(InvoicesList)}
+            <RequirePermission anyOf={['invoices_view', 'input_entries_view', 'devolution_view']}>
+              {lazyRoute(EntradaEstoqueList)}
             </RequirePermission>
           }
         />
+        <Route
+          path={`${STOCK_ENTRY_ROUTE}/novo`}
+          element={
+            <RequirePermission anyOf={['invoices_create', 'input_entries_create', 'devolution_create']}>
+              {lazyRoute(EntradaEstoqueNova)}
+            </RequirePermission>
+          }
+        />
+        <Route path="/administrativo/doc-fiscal" element={<RedirectStockEntryList tipo="com-nota" />} />
         {/* Protótipo fiscal (onda F7a, 03/12/2026; não portar): com `FISCAL_PROTOTYPE`, a nota de entrada por
             conferência (T-13). Quem só consulta (`invoices_view`) abre o documento em leitura; a tela decide o que
             pode editar. */}
@@ -7048,17 +7051,9 @@ export function AppRoutes() {
             `useParams<{ requestPurchaseId }>()` em
             `CreateOrUpdateSolicitacao.tsx` (confirmado por leitura
             do componente). */}
-        {/* Tela única "Ordens de compra" — basta uma das permissões de leitura
-            das visões; cada aba só aparece para quem tem a sua. As rotas das
-            listas abaixo continuam vivas (sino, favoritos, links externos). */}
-        <Route
-          path={PURCHASE_ORDERS_PATH}
-          element={
-            <RequirePermission anyOf={PURCHASE_ORDER_PERMISSIONS}>
-              {lazyRoute(OrdensCompraHub)}
-            </RequirePermission>
-          }
-        />
+        {/* Tela única "Solicitações de compra": cada visão só aparece para quem tem a sua permissão. Sem guarda de
+            perfil na rota (29/12/2026, front oficial): "Para eu aprovar" é função, não perfil. */}
+        <Route path={PURCHASE_ORDERS_PATH} element={lazyRoute(OrdensCompraHub)} />
         {/* Protótipo (apresentação, só com dados de demonstração): fluxo da OC. */}
         {PURCHASE_ORDER_PROTOTYPE && (
           <Route
@@ -7143,11 +7138,8 @@ export function AppRoutes() {
         {PURCHASE_ORDER_PROTOTYPE && (
           <Route
             path={`${PURCHASE_ORDERS_PATH}/cotacoes/:uuid`}
-            element={
-              <RequirePermission anyOf={QUOTATION_ENTITY_PERMISSIONS}>
-                {lazyRoute(QuotationEntityDetail)}
-              </RequirePermission>
-            }
+            // Sem guarda de perfil (29/12/2026, front oficial): quem aprova abre o pedido por "Para eu aprovar".
+            element={lazyRoute(QuotationEntityDetail)}
           />
         )}
         {/* Protótipo (26/11): Ordem de compra como entidade própria, uma por fornecedor. */}
@@ -7155,7 +7147,7 @@ export function AppRoutes() {
           <Route
             path={`${PURCHASE_ORDERS_PATH}/ordens`}
             element={
-              <RequirePermission anyOf={PURCHASE_ORDER_PERMISSIONS}>
+              <RequirePermission permission="request-buy_view">
                 {lazyRoute(PurchaseOrderEntityList)}
               </RequirePermission>
             }
@@ -7165,7 +7157,7 @@ export function AppRoutes() {
           <Route
             path={`${PURCHASE_ORDERS_PATH}/ordens/nova`}
             element={
-              <RequirePermission anyOf={PURCHASE_ORDER_PERMISSIONS}>
+              <RequirePermission permission="request-buy_edit">
                 {lazyRoute(PurchaseOrderStandaloneForm)}
               </RequirePermission>
             }
@@ -7174,19 +7166,21 @@ export function AppRoutes() {
         {PURCHASE_ORDER_PROTOTYPE && (
           <Route
             path={`${PURCHASE_ORDERS_PATH}/ordens/:uuid`}
-            element={
-              <RequirePermission anyOf={PURCHASE_ORDER_PERMISSIONS}>
-                {lazyRoute(PurchaseOrderEntityDetail)}
-              </RequirePermission>
-            }
+            // Sem guarda de perfil, como a Cotação acima.
+            element={lazyRoute(PurchaseOrderEntityDetail)}
           />
         )}
         <Route
           path="/administrativo/solicitacao"
           element={
-            <RequirePermission permission="request-purchases_view">
-              {lazyRoute(SolicitacaoList)}
-            </RequirePermission>
+            // 30/12/2026 (front oficial): a lista antiga leva à lista única de Solicitações, mantendo a busca da URL.
+            PURCHASE_ORDER_PROTOTYPE ? (
+              <RedirectPreservingSearch to={PURCHASE_ORDERS_PATH} />
+            ) : (
+              <RequirePermission permission="request-purchases_view">
+                {lazyRoute(SolicitacaoList)}
+              </RequirePermission>
+            )
           }
         />
         <Route
@@ -7269,96 +7263,30 @@ export function AppRoutes() {
           }
         />
 
-        {/* Administrativo — Suprimentos — Compras (hub tenant-wide de
-            RequestPurchase, fila `in-purchase`, TASK-CPS-FE-02): 1 rota REAL,
-            declarada ANTES do catch-all /administrativo/* para vencer o
-            RoutePlaceholder, mesmo padrão do bloco `/administrativo/cotacoes`
-            acima. Item de menu (`adm-sup-com`) já existia
-            (navigationTree.ts:453); a permissão volta a ser `request-buy_view`,
-            igual ao legado e ao que a API passou a exigir (T-081-API-03), o
-            que supera a decisão GAP-UX-CPS-01 (execução 081, T-081-FE-02). NÃO é uma
-            tela nova de RequestPurchase, é a 3ª visão tenant-wide da MESMA
-            entidade (mirror `/administrativo/cotacoes`). */}
-        <Route
-          path="/administrativo/compras"
-          element={
-            <RequirePermission permission="request-buy_view">
-              {lazyRoute(ComprasList)}
-            </RequirePermission>
-          }
-        />
-
-        {/* Administrativo — Suprimentos — Autorização (hub tenant-wide de
-            RequestPurchase, TASK-AUTH-FE-02, esteira 038): 1 rota REAL,
-            declarada ANTES do catch-all /administrativo/* para vencer o
-            RoutePlaceholder, mesmo padrão do bloco `/administrativo/compras`
-            acima. Item de menu (`adm-sup-aut`) e permissão
-            (`request-authorization_view`) JÁ EXISTEM (navigationTree.ts:452,
-            navigationPermissions.ts:236) — nenhuma alteração neles. NÃO é uma
-            tela nova de RequestPurchase, é a 4ª visão tenant-wide da MESMA
-            entidade (mirror `/administrativo/cotacoes`/`/administrativo/compras`). */}
+        {/* 29/12/2026 (front oficial): Compras, Autorização e Recebimentos saíram como tela própria. As rotas
+            continuam (sino, favoritos, links externos) e redirecionam: Compras e Recebimentos para as Ordens
+            de compra; Autorização para "Para eu aprovar" ou para o pedido, na etapa em que ele está. */}
+        <Route path="/administrativo/compras" element={<RedirectPreservingSearch to={ORDERS_LIST_PATH} />} />
         <Route
           path="/administrativo/autorizacao"
-          element={
-            <RequirePermission permission="request-authorization_view">
-              {lazyRoute(AutorizacaoList)}
-            </RequirePermission>
-          }
+          element={<RedirectPreservingSearch to={purchaseOrderViewPath('aprovar')} />}
         />
-
-        {/* Tela de detalhe única "Autorizar Solicitação" (TASK-AUTH-FE-03,
-            esteira 038) — declarada ANTES do catch-all /administrativo/*,
-            mesmo padrão do bloco acima. Guarda de leitura idêntica à
-            listagem (`request-authorization_view`); mutações (aprovar/
-            reprovar/transferir) são gateadas no backend por
-            `request-authorization_edit` — o front só some/desabilita os
-            botões (`usePermissions().can(...)`, dentro do container). */}
-        <Route
-          path="/administrativo/autorizacao/:uuid"
-          element={
-            <RequirePermission permission="request-authorization_view">
-              {lazyRoute(AutorizarSolicitacao)}
-            </RequirePermission>
-          }
-        />
-
-        {/* Administrativo — Suprimentos — Recebimentos (hub tenant-wide de
-            RequestPurchase, TASK-RCB-FE-01, esteira 040): 4 rotas REAIS,
-            declaradas ANTES do catch-all /administrativo/* para vencerem o
-            RoutePlaceholder, mesmo padrão dos blocos `/administrativo/
-            compras`/`/administrativo/autorizacao` acima. NÃO é uma tela nova
-            de RequestPurchase, é a 5ª visão tenant-wide da MESMA entidade. */}
+        <Route path="/administrativo/autorizacao/:uuid" element={<AuthorizationDetailRedirect />} />
         <Route
           path="/administrativo/recebimentos"
-          element={
-            <RequirePermission permission="request-receipts_view">
-              {lazyRoute(RecebimentosList)}
-            </RequirePermission>
-          }
+          element={<RedirectPreservingSearch to={RECEIPTS_LIST_REDIRECT} />}
         />
         <Route
           path="/administrativo/recebimentos/:uuid/confirmar"
-          element={
-            <RequirePermission permission="request-receipts_edit">
-              {lazyRoute(ConfirmarRecebimentoPage)}
-            </RequirePermission>
-          }
+          element={<OrderDetailRedirect search={RECEIPT_REDIRECT_SEARCH.confirmar} />}
         />
         <Route
           path="/administrativo/recebimentos/:uuid/financeiro"
-          element={
-            <RequirePermission permission="request-purchases_financial">
-              {lazyRoute(GerarFinanceiroPage)}
-            </RequirePermission>
-          }
+          element={<OrderDetailRedirect search={RECEIPT_REDIRECT_SEARCH.financeiro} />}
         />
         <Route
           path="/administrativo/recebimentos/:uuid/finalizar"
-          element={
-            <RequirePermission permission="request-purchases_financial">
-              {lazyRoute(FinalizarPedidoPage)}
-            </RequirePermission>
-          }
+          element={<OrderDetailRedirect search={RECEIPT_REDIRECT_SEARCH.finalizar} />}
         />
 
         {/* Administrativo — Estoque — Saldo de Estoque (Stock, TASK-STK-FE-01):
@@ -7717,14 +7645,7 @@ export function AppRoutes() {
             (`adm-est-dev`) e permissões (`devolution_*`, SINGULAR) JÁ
             EXISTIAM. `/novo` vem ANTES de `/:uuid` para não ser capturado
             como GUID, mesma disciplina de todos os blocos de Estoque. */}
-        <Route
-          path="/administrativo/devolucao"
-          element={
-            <RequirePermission permission="devolution_view">
-              {lazyRoute(DevolucaoList)}
-            </RequirePermission>
-          }
-        />
+        <Route path="/administrativo/devolucao" element={<RedirectStockEntryList tipo="devolucao-interna" />} />
         <Route
           path="/administrativo/devolucao/novo"
           element={
@@ -7753,14 +7674,7 @@ export function AppRoutes() {
             (`input_entries_view`) são NOVOS nesta esteira. `/novo` vem
             ANTES de `/:uuid` para não ser capturado como GUID, mesma
             disciplina de todos os blocos de Estoque. */}
-        <Route
-          path="/administrativo/entrada-insumos"
-          element={
-            <RequirePermission permission="input_entries_view">
-              {lazyRoute(EntradaInsumosList)}
-            </RequirePermission>
-          }
-        />
+        <Route path="/administrativo/entrada-insumos" element={<RedirectStockEntryList tipo="sem-nota" />} />
         <Route
           path="/administrativo/entrada-insumos/novo"
           element={
@@ -8660,6 +8574,17 @@ export function AppRoutes() {
             element={
               <RequirePermission permission="nfe_view">
                 {lazyRoute(ReturnFromDocumentPrototypePage)}
+              </RequirePermission>
+            }
+          />
+        )}
+        {/* Protótipo fiscal (29/12/2026, front oficial; não portar): nota complementar a partir da NF-e emitida. */}
+        {FISCAL_PROTOTYPE && (
+          <Route
+            path={COMPLEMENTARY_ROUTE}
+            element={
+              <RequirePermission permission="nfe_view">
+                {lazyRoute(ComplementaryFromNfePrototypePage)}
               </RequirePermission>
             }
           />
@@ -12800,6 +12725,15 @@ export function AppRoutes() {
           element={
             <RequirePermission permission="budgets_view">
               {lazyRoute(BudgetDetalhe)}
+            </RequirePermission>
+          }
+        />
+        {/* Operacional — Vendas — Parâmetros comerciais (29/12/2026, front oficial UT-001227). */}
+        <Route
+          path="/operacional/parametros-comerciais"
+          element={
+            <RequirePermission permission="tenant-parameters_edit">
+              {lazyRoute(CommercialParameters)}
             </RequirePermission>
           }
         />

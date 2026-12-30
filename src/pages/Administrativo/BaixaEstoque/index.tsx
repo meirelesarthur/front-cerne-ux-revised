@@ -157,7 +157,7 @@ export default function BaixaEstoqueList() {
       return;
     }
     navigate('/fiscal/nfe-emitidas/novo', {
-      state: { stockWriteoffUuidForNfe: item.uuid },
+      state: { stockWriteoffUuidForNfe: item.uuid, sourceCode: item.code },
     });
   }
 

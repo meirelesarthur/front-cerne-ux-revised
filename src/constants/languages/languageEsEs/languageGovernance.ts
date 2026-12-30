@@ -296,16 +296,28 @@ export const languageGovernance: ModuleGovernance = {
       operationTypePlaceholder: 'Elija el tipo',
       farm: 'Hacienda',
       farmPlaceholder: 'Elija la hacienda',
-      date: 'Fecha de la compra',
+      date: 'Fecha prevista de la compra',
+      dateHint: 'Hoy o una fecha futura. Use una fecha futura para ver niveles y rangos programados.',
+      datePastError: 'Elija hoy o una fecha futura.',
+      unsavedTitle: 'Cambios sin guardar',
+      unsavedText:
+        'La simulación usa la configuración guardada: perfil {profile}, {auto}. Guarde para simular con lo que está en pantalla.',
+      kind: 'Origen',
+      kinds: { quotation: 'Cotización', standalone: 'Orden independiente' },
+      requester: 'Quién pide',
+      requesterPlaceholder: 'Usted (usuario conectado)',
+      requesterHint:
+        'El solicitante de la Cotización o quien crea la Orden independiente. No da la 1ª aprobación de su propia compra cuando otro aprobador del rango puede empezar.',
       run: 'Simular',
       resultTitle: 'Resultado',
-      empty: 'Informe el valor, el tipo de operación, la hacienda y la fecha.',
+      empty: 'Informe el valor, el tipo de operación y la hacienda.',
       routes: {
-        direct: 'Genera la orden directo',
+        direct: 'Sin aprobación',
         auto: 'Aprobada automáticamente',
         approval: 'Va al nivel de aprobación',
         noRule: 'Sin nivel para este tipo',
         noApprover: 'Sin aprobador para esta hacienda',
+        aboveLimit: 'Por encima del mayor nivel',
       },
       reasons: {
         direct: 'En el perfil Simple, la orden nace sin aprobación.',
@@ -313,9 +325,13 @@ export const languageGovernance: ModuleGovernance = {
         approval:
           'Supera el límite de la aprobación automática: {used} ya aprobados de {limit} en el plazo desde {start}.',
         noRule: 'Registre el nivel de este tipo de operación antes de comprar.',
-        noApprover: 'Ningún aprobador activo de este rango controla la hacienda.',
+        noApprover: 'Ningún aprobador de este rango puede iniciar la aprobación en esta hacienda.',
+        aboveLimit:
+          'El valor supera el límite del último tramo del nivel de este tipo. Registre un tramo que lo cubra.',
       },
       rows: {
+        kind: 'Origen',
+        requester: 'Quién pide',
         route: 'Camino',
         why: 'Por qué',
         band: 'Rango',
@@ -326,7 +342,15 @@ export const languageGovernance: ModuleGovernance = {
         quotes: 'Mínimo de cotizaciones',
         rulesFrom: 'Niveles vigentes desde',
       },
-      scienceYes: 'Antes de la aprobación',
+      scienceBy: 'Antes de la aprobación: {names}',
+      scienceNo: 'No ocurre: quien pide no tiene encargado entre los aprobadores activos',
+      quotesNotApply: 'No se aplica a la Orden independiente',
+      excludedReasons: {
+        inactive: 'Inactivo',
+        other_farm: 'No controla esta hacienda',
+        requester: 'Solicitante de la compra (no aprueba su propia compra)',
+      },
+      withoutChain: 'sin encargado',
       scienceHint:
         'En el perfil Completo, el encargado de quien pidió da conocimiento antes de la aprobación. El conocimiento no cuenta como aprobación.',
       requiredOf: '{required} de {total}',
@@ -351,6 +375,8 @@ export const languageGovernance: ModuleGovernance = {
       readOnly: 'Solo quien cambia los parámetros de la empresa puede cambiar esta pantalla.',
       dateHint:
         'El cambio vale para las compras enviadas a partir de esta fecha. La compra ya enviada sigue con la regla de cuando fue enviada.',
+      restoreVersion: 'Restaurar esta versión',
+      restoreTitle: 'Restaurar la versión del {date}',
     },
   },
   notices: {

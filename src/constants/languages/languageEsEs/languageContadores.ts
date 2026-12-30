@@ -109,6 +109,32 @@ export const languageContadores: ModuleContadores = {
             'No fue posible consultar el código postal ahora. Complete la dirección manualmente si es necesario.',
         },
       },
+      documentLookup: {
+        personFound: {
+          title: 'Persona ya registrada',
+          description: 'Se completaron los datos de la persona registrada; revíselos antes de guardar.',
+        },
+        cnpjInvalid: {
+          title: 'CNPJ inválido',
+          description: 'El CNPJ ingresado no es válido. Revise los dígitos o complete los datos manualmente.',
+        },
+        cnpjNotFound: {
+          title: 'CNPJ no encontrado',
+          description: 'La autoridad fiscal no devolvió datos para este CNPJ. Complete los datos manualmente.',
+        },
+        unavailable: {
+          title: 'Consulta de CNPJ no disponible',
+          description: 'No fue posible consultar a la autoridad fiscal ahora. Complete los datos manualmente.',
+        },
+        rateLimited: {
+          title: 'Demasiadas consultas seguidas',
+          description: 'Espere unos instantes antes de consultar otro CNPJ.',
+        },
+        networkError: {
+          title: 'Error al consultar el documento',
+          description: 'No fue posible obtener los datos ahora. Complete los datos manualmente.',
+        },
+      },
       validation: {
         razaoSocialRequired: 'La razón social es obligatoria',
         razaoSocialMaxLength: 'La razón social debe tener como máximo 80 caracteres',

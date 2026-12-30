@@ -30,7 +30,7 @@ import { IconButtonTable } from '@/components/IconButtonTable';
 
 import { useLanguage } from '@/hooks/useLanguage';
 
-import type { CteForm } from '@/@types/v2/Fiscal/cte';
+import type { CteComponenteFieldValue, CteForm } from '@/@types/v2/Fiscal/cte';
 
 export interface ComponentesFieldArrayProps {
   control: Control<CteForm>;
@@ -39,6 +39,11 @@ export interface ComponentesFieldArrayProps {
   remove: UseFieldArrayRemove;
   errors: FieldErrors<CteForm>;
   disabled?: boolean;
+}
+
+/** Linha em branco: a do "Adicionar" e a primeira do CT-e novo (o grupo é obrigatório). */
+export function emptyCteComponente(): CteComponenteFieldValue {
+  return { nome: '', valor: null };
 }
 
 export function ComponentesFieldArray({
@@ -55,7 +60,7 @@ export function ComponentesFieldArray({
   const arrayError = (errors.componentes as any)?.message as string | undefined;
 
   function handleAdd() {
-    append({ nome: '', valor: null });
+    append(emptyCteComponente());
   }
 
   return (

@@ -70,14 +70,13 @@ export function InputReadOnly({
         >
           <Box
             fontSize={fontSize}
-            // Truncamento SÓ entra quando `fontSize` é passado (uso pontual
-            // deste ajuste) — nenhum outro consumidor do `InputReadOnly`
-            // passa essa prop hoje, logo o comportamento deles (sem overflow
-            // handling, igual antes) permanece intacto.
-            overflow={fontSize ? 'hidden' : undefined}
-            textOverflow={fontSize ? 'ellipsis' : undefined}
-            whiteSpace={fontSize ? 'nowrap' : undefined}
-            title={fontSize ? value : undefined}
+            // Valor maior que o campo (altura fixa de uma linha): reticências, com o texto inteiro na dica. Sem isso o
+            // nome longo quebrava em duas linhas e saía cortado (30/12/2026).
+            minW={0}
+            overflow="hidden"
+            textOverflow="ellipsis"
+            whiteSpace="nowrap"
+            title={value || undefined}
           >
             {value}
           </Box>

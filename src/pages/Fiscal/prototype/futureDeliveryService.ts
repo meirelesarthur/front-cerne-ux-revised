@@ -39,6 +39,8 @@ export interface FutureDeliveryShipment {
   at: string;
   by: string;
   lines: { item_key: string; product: string; unit: string; quantity: number }[];
+  /** Estornada (29/12/2026, front oficial): fica no histórico, riscada, e não conta no recebido. `null` = vale. */
+  reversed_at: string | null;
 }
 
 /** A nota de entrega futura com o saldo de cada item e as remessas. */

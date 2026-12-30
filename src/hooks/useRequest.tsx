@@ -40,6 +40,11 @@ interface RequesteProps<TData = any> {
     data: TData | undefined
   ) => { type: 'warning' | 'info' | 'success'; description: string } | undefined;
   actionSuccess: (data: TData) => void;
+  /**
+   * Opcional/aditivo (29/12/2026, como no front oficial): `true` = a tela já mostra este erro (ex.: recusa 422 no
+   * próprio campo), então o toast de erro não abre. Sem a prop, todo erro vira toast como antes.
+   */
+  isHandledError?: (error: unknown) => boolean;
 }
 
 export function useRequest<TData = any>({
@@ -53,6 +58,7 @@ export function useRequest<TData = any>({
   queryKey2,
   queryKey3,
   queryKey4,
+  isHandledError,
 }: RequesteProps<TData>) {
   const client = useQueryClient();
   const { languageGB } = useLanguage();
@@ -112,6 +118,11 @@ export function useRequest<TData = any>({
       // e redireciona ao login; sem toast, para não vazar "401 — Unauthenticated."
       // por 1 frame antes do redirect.
       if (isAxiosError(error) && error.response?.status === 401) {
+        return;
+      }
+
+      // A tela já mostra este erro (aditivo; sem a prop, segue o toast).
+      if (isHandledError?.(error)) {
         return;
       }
 

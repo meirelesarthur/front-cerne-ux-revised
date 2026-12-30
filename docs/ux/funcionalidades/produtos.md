@@ -1,6 +1,6 @@
 # Produtos (catálogo)
 
-Atualizado em 22/12/2026 · Status: feito (formulário em etapas, sem a flag) + protótipo (não portar: ficha com
+Atualizado em 29/12/2026 · Status: feito (formulário em etapas, sem a flag) + protótipo (não portar: ficha com
 cabeçalho com abas, lista com a completude, tipo e tributação padrão no Grupo de produto e os grupos-padrão, atrás
 de `FISCAL_PROTOTYPE`)
 
@@ -14,6 +14,19 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
 
 ## Regras vigentes
 
+- **29/12/2026 — aba "Códigos nos fornecedores", como o front oficial** (com a flag; substitui a aba "Fornecedores"):
+  - Fica **depois da Fiscal**. Uma linha por código que o fornecedor usa para o produto: Fornecedor (com o documento),
+    Código, Unidade, Fator, Última Operação e Atualizado.
+  - A **nota de entrada confirmada ensina** o código, a Operação e a data; a nota seguinte acha o produto por ele.
+  - **Fornecedor padrão é opcional e no máximo um.** O resumo diz quem é, ou que não há. Um interruptor na linha marca e
+    retira; fornecedor desativado não pode ser marcado. O padrão continua agrupando os itens no "Aceitar e cotar".
+  - Um código de um fornecedor pertence a **um produto só**: se já é de outro, a gravação recusa. A unidade é opcional e o
+    fator é direto (acabou o "multiplicar ou dividir" nesta aba).
+  - Excluir pede confirmação; se é o último código do fornecedor padrão, avisa que ele deixa de ser o padrão.
+  - As mudanças valem ao **Salvar** a ficha (no oficial, cada linha grava na hora). Duplicar o produto não copia os
+    códigos.
+- **29/12/2026 — nomes do ICMS:** "Situação do ICMS (CST)" e "Situação do ICMS (CSOSN)", como no oficial (~~"(regime
+  normal)"~~ e ~~"(Simples Nacional)"~~).
 - **22/12/2026 — ajustes fiscais de 18 a 21/12/2026 (decisão do dono de 21/12, como o front oficial):**
   - **Sem alíquota de PIS/COFINS no produto nem no grupo:** a alíquota vem do emissor ("Alíquota padrão de PIS/COFINS",
     ver [emissores.md](emissores.md)). A ficha do protótipo nunca teve esses campos; na etapa Fiscal sem a flag
@@ -40,8 +53,9 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
   ("Pronto para nota", "Falta para emitir · N" ~~"Faltam N informações"~~ — substituída em 07/12/2026 pelos dois
   estados da completude, ver [kit-fiscal.md](kit-fiscal.md) —, "Não sai com nota") e última alteração. Ações: no detalhe, Editar,
   Duplicar e Desativar (ou Ativar); na edição e na criação, Cancelar e Salvar.
-- Abas: **Geral · Unidades e embalagens · Estoque e rastreio · Fornecedores · Fiscal · Agronômico · Operações ·
-  Histórico**. A aba Agronômico só aparece para produto de defensivo, semente ou fertilizante (pela categoria).
+- Abas: **Geral · Unidades e embalagens · Estoque e rastreio · Fiscal · Códigos nos fornecedores · Agronômico ·
+  Operações · Histórico** (~~"Fornecedores", antes da Fiscal~~: substituída em 29/12/2026, front oficial; onde o texto
+  abaixo diz aba "Fornecedores", leia "Códigos nos fornecedores"). A aba Agronômico só aparece para produto de defensivo, semente ou fertilizante (pela categoria).
 - **Abas conforme o tipo (pedido do dono, 07/12/2026: "nem extenso nem em etapas; cabeçalho fixo e abas conforme cada
   tipo"; premissa PR-12):** o tipo de produto fiscal que vale (o do grupo ou a exceção do produto) decide as abas:
   insumo (e produto ainda sem tipo) → todas; uso e consumo → sem Agronômico; imobilizado → sem Agronômico e sem
@@ -109,7 +123,8 @@ aceitos), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (onda F4), [.
   e o simulador ignoram as marcações de rastreio, mesmo gravadas; o dado fica guardado (não é apagado) e volta a valer
   se o tipo mudar (`effectiveTracking`).
 - **Fornecedores (D-50, 07/12/2026):** vínculos fornecedor → código do produto no fornecedor, embalagem do
-  fornecedor, conversão e fator; sem código repetido no mesmo fornecedor; com vínculos, exatamente um padrão.
+  fornecedor, ~~conversão~~ e fator; sem código repetido no mesmo fornecedor; ~~com vínculos, exatamente um padrão~~
+  (substituídas em 29/12/2026, front oficial: fator direto e no máximo um padrão, ver o alto desta seção).
   **08/12/2026:** o fornecedor padrão é o que agrupa os itens no "Aceitar e cotar" do perfil Simples (uma Ordem por
   fornecedor; ver [cotacao-de-compra.md](cotacao-de-compra.md)). ~~No protótipo a compra ainda usa um espelho desse
   vínculo nos produtos de demonstração dela (premissa PP-7 de lá).~~ **Substituída em 08/12/2026 (dono):** a compra lê
@@ -233,18 +248,30 @@ As premissas PF4-7 a PF4-17 são dos Emissores ([emissores.md](emissores.md)).
 | PR-1 | O detalhe é a mesma ficha com os campos desabilitados; a aba Fiscal do detalhe mostra a classificação em leitura (código com descrição e a origem de cada valor) | `ProdutoFicha.tsx`, `ProductRecordSections.tsx`, `ProductFiscalSummary.tsx` |
 | PR-2 | O contador de erros das abas aparece depois da primeira tentativa de salvar (não enquanto a pessoa ainda preenche) | `ProdutoFicha.tsx` (`submitted`) |
 | PR-3 | O centro de custo padrão é por fazenda (o centro de custo pertence a uma fazenda), junto com o mínimo e o armazém; a categoria financeira padrão é da empresa | `productRecordRules.ts` (`ProductFarmStock`), `ProductRecordSections.tsx` |
-| PR-4 | Duplicar copia a ficha inteira menos o código, com "(cópia)" na descrição; as embalagens nascem com "Sem GTIN" (o GTIN é de um produto só) | `ProdutoFicha.tsx` (`duplicateOf`) |
+| PR-4 | Duplicar copia a ficha inteira menos o código e, desde 29/12/2026, os códigos nos fornecedores, com "(cópia)" na descrição; as embalagens nascem com "Sem GTIN" (o GTIN é de um produto só) | `ProdutoFicha.tsx` (`duplicateOf`) |
 | PR-5 | A aba Agronômico aparece pela categoria (Defensivos → defensivo; Sementes → semente; Fertilizantes e corretivos → fertilizante). Defensivo exige princípio ativo, registro MAPA e classe toxicológica; semente exige cultivar; fertilizante usa os princípios ativos como garantias (N, P₂O₅, K₂O) | `productRecordRules.ts`, `productCatalogDemoData.ts` (`DEMO_CATEGORIES`) |
 | PR-6 | A unidade tributável é editada na aba Unidades (não na Fiscal), com a origem do grupo; o erro dela conta na aba Unidades. Exceção desde 07/12/2026: serviço não tem a aba Unidades, e a unidade tributável fica na Fiscal (PR-12) | `ProductRecordSections.tsx` (`UnitsSection`), `productRecordRules.ts` (`problemTab`) |
 | PR-7 | Trocar o grupo na edição conta como mudança da classificação (muda o que vale): pede motivo e vigência | `ProdutoFicha.tsx` (`save`) |
-| PR-8 | Fornecedores: com vínculos, exatamente um padrão (marcar um desmarca os outros; remover o padrão passa o padrão ao primeiro que sobrou); o código não se repete no mesmo fornecedor (sem diferença de maiúsculas) | `productRecordRules.ts`, `ProductRecordSections.tsx` |
+| PR-8 | ~~Fornecedores: com vínculos, exatamente um padrão (remover o padrão passa o padrão ao primeiro que sobrou)~~ Substituída em 29/12/2026 (front oficial): no máximo um padrão, que pode não existir (marcar um desmarca o outro). O código não se repete no mesmo fornecedor (sem diferença de maiúsculas) nem em outro produto | `productRecordRules.ts`, `ProductSupplierCodesSection.tsx` |
 | PR-9 | A tributação padrão do grupo cobre origem, unidade tributável, situações do ICMS, alíquota do ICMS, PIS, COFINS e IPI; benefício fiscal e reforma tributária ficam só no produto. O impacto da troca conta os produtos com algum campo vindo do grupo | `productFiscalCompleteness.ts` (`GROUP_TAXATION_FIELDS`), `productFiscalDemo.ts` (`demoGroupProductUsage`) |
 | PR-10 | **Pede decisão do especialista.** As situações e a origem padrão de cada grupo-padrão e os NCM novos dos produtos de exemplo são de demonstração | `productGroupsDemoStore.ts`, `fiscalCatalogsDemo.ts` |
 | PR-11 | Desativar pede confirmação simples (o produto some da compra, da nota e do estoque e pode voltar); ativar é direto | `ProdutoFicha.tsx` |
-| PR-12 | Abas por tipo de produto fiscal que vale: insumo (e sem tipo) → todas; uso e consumo → sem Agronômico; imobilizado → sem Agronômico e sem rastreio (aba "Estoque"); produção própria → sem Fornecedores e sem Agronômico; serviço → Geral, Fornecedores, Fiscal, Operações e Histórico (unidade de medida na Geral, unidade tributável na Fiscal). Aba escondida não apaga dados nem bloqueia por erro; ao voltar o tipo, os dados reaparecem como estavam | `productRecordRules.ts` (`productRecordLayout`, `visibleRecordProblems`), `ProductRecordForm.tsx`, `productFiscalDemo.ts` (`checkRecord`) |
+| PR-12 | Abas por tipo de produto fiscal que vale: insumo (e sem tipo) → todas; uso e consumo → sem Agronômico; imobilizado → sem Agronômico e sem rastreio (aba "Estoque"); produção própria → sem Fornecedores e sem Agronômico; serviço → Geral, Fiscal, Fornecedores ("Códigos nos fornecedores" desde 29/12/2026), Operações e Histórico (unidade de medida na Geral, unidade tributável na Fiscal). Aba escondida não apaga dados nem bloqueia por erro; ao voltar o tipo, os dados reaparecem como estavam | `productRecordRules.ts` (`productRecordLayout`, `visibleRecordProblems`), `ProductRecordForm.tsx`, `productFiscalDemo.ts` (`checkRecord`) |
 | PR-13 | Recomendação aceita pelo dono em 07/12/2026: imobilizado não pede lote, validade nem fabricação (nem germinação e pureza); com o tipo que vale imobilizado, a nota de entrada e o simulador ignoram as marcações gravadas, sem apagá-las (voltam a valer se o tipo mudar) | `productRecordRules.ts` (`effectiveTracking`), `productFiscalDemo.ts` (`toProductData`, `has_lot`) |
 
 ## O que mudou
+
+**Códigos nos fornecedores, 29/12/2026 (não portar: o oficial já tem).**
+
+- **Tela:** `prototype/ProductSupplierCodesSection.tsx` (nova, sobre a `EntryTable` do kit, com `Badge`, `HintIcon` e
+  `DeleteConfirmDialog`), com teste; sai a seção antiga de `ProductRecordSections.tsx`.
+- **Regra pura:** `src/utils/productRecordRules.ts` (ordem das abas, no máximo um padrão, unidade opcional,
+  `defaultSupplierOf`, `withDefaultSupplier`).
+- **Simulador:** `productFiscalDemo.ts` recusa código de outro produto e fornecedor desativado como padrão, e guarda a
+  última Operação e a data; `receivedDocumentsDemo.ts` lê esses códigos e grava os da nota confirmada
+  (`demoLearnSupplierCode`).
+- **Textos:** `productRecord.suppliers`, `tabs.suppliers` e `problems`; situações do ICMS em `languageProductFiscal.ts`;
+  nos 3 idiomas e no tipo.
 
 **Onde fica:** rotas `/cadastros-base/produtos` (lista) · `/cadastros-base/produtos/novo` · `/cadastros-base/produtos/:uuid` · código `src/pages/CadastrosBase/Produtos/Catalogo/` · referência DS `cerne/src/pages/cadastros/produtos/ProdutoForm.tsx` (wizard de 3 etapas com `FormSection`).
 
@@ -461,7 +488,7 @@ C. Editar › Unidades: ~~trocar o GTIN da primeira embalagem por `7891000315508
    no contador e a frase "GTIN inválido: confira os dígitos."~~ (substituído em 08/12/2026 pelo passo P) — lápis da
    primeira embalagem, GTIN `7891000315508` e "Salvar alteração": a frase "GTIN inválido: confira os dígitos." aparece
    no campo e a linha não muda; com `7891000315507`, a tabela atualiza e Salvar grava.
-D. Editar a Ureia (000501) › Fiscal: "Situação do ICMS (regime normal)" com "Do produto" e "Usar o do grupo"; o botão
+D. Editar a Ureia (000501) › Fiscal: "Situação do ICMS (CST)" com "Do produto" e "Usar o do grupo"; o botão
    volta a "Isenta · Do grupo". Salvar: pede o motivo (classificação mudada).
 E. Estrutura › Grupos de produto › Insumos agrícolas: "Tributação padrão"; trocar a situação do ICMS e salvar: o
    diálogo mostra "N produtos seguem a tributação do grupo" e recusa sem motivo; com motivo, o histórico do NPK
@@ -565,6 +592,13 @@ P. (08/12/2026, embalagens em tabela e Fiscal compacta) Produtos → "Soja em gr
    "Já existe uma linha igual.". A linha de campos não tem "Embalagem ativa"; o interruptor da linha T passa para
    "Inativa" sem abrir a edição e sem mudar a altura da linha; no detalhe a situação é etiqueta.
 
+Q. (29/12/2026, códigos nos fornecedores) Produtos → 000510 → aba "Códigos nos fornecedores", depois da Fiscal: as
+   colunas, o selo "Padrão" e o resumo do padrão. Editar: retirar o padrão e salvar grava sem padrão; excluir o último
+   código do padrão avisa; pôr um código que já é de outro produto e salvar recusa na linha. Confirmar uma nota de
+   entrada e abrir o produto: o código aparece com a última Operação e a data. Testes: `npx vitest run
+   src/utils/productRecordRules.test.ts src/mocks/dev-api/handlers/productFiscalDemo.test.ts
+   src/pages/CadastrosBase/Produtos/Catalogo/prototype/ProductSupplierCodesSection.test.tsx`.
+
 Automáticos (08/12/2026): `npx tsc --noEmit -p .` sem erros; pelo guarda, `npx vitest run src/pages/CadastrosBase/Produtos
 src/utils/productRecordRules.test.ts src/mocks/dev-api/handlers/productCatalogDemoTabs.test.ts
 src/components/ui/fiscalKitPieces.test.tsx` (5 arquivos, 61 testes), todos passando. Passo P conferido no navegador em
@@ -611,11 +645,11 @@ testes das abas por tipo.
 - [ ] **Front (protótipo):** `CreateProductFromXmlModal` segue na nota de produção (`InvoiceItemsTab`, sem a flag);
   com a flag ele não é mais usado pela nota de entrada.
 - [ ] **Front (protótipo):** teste de tela do modal `ProductRecordModal` e da troca de abas por tipo na ficha.
-- [ ] **Front (protótipo):** nota de entrada casar o item primeiro por fornecedor + código do fornecedor (D-50). O
-  simulador já entrega `demoProductBySupplierCode` (e as regras, `supplierLinkFor`), mas a nota de entrada usa o
-  catálogo de produtos da Ordem de compra (`purchaseOrdersDemo.ts`, outros uuids e nomes) e a memória por fornecedor;
-  ligar os dois catálogos é mudança maior e ficou de fora. Os vínculos de exemplo já usam os mesmos fornecedores e
-  alguns códigos da memória (`DS10-A`, `LUB-15W40-20`, `AN-NPK200520`, `CA-INS-LAG-1L`, `FRT-TON`).
+- [x] **Front (protótipo, 29/12/2026):** nota de entrada casar o item por fornecedor + código do fornecedor (D-50), pelos
+  códigos da ficha e pela memória das notas; a nota confirmada grava o código na ficha.
+- [ ] **Front (protótipo):** excluir o código na ficha não apaga a memória das notas no simulador: a nota seguinte ainda
+  sugere o produto.
+- [ ] **Front (navegador):** conferir o roteiro Q.
 - [x] **Front (protótipo):** remover `prototype/ProdutoFormPrototype.tsx` (removido em 07/12/2026).
 - [x] **Front (protótipo):** levar a ficha ao modal "Criar produto" a partir do XML (feito em 07/12/2026,
   `ProductRecordModal`).
@@ -640,7 +674,8 @@ testes das abas por tipo.
   que o seguem pede motivo e grava o histórico de cada produto.
 - [ ] **Front (protótipo):** conferir no navegador a troca do grupo na Identificação (PG-4) e a classificação pela NF-e.
 
-**Pendências de decisão:** PF4-2, PF4-3 e PR-10 (especialista); PF4-1, PF4-5, PF4-6, PF4-18 a PF4-20, PG-1 a PG-4 e
+**Pendências de decisão:** os códigos nos fornecedores gravam com a ficha (hoje) ou linha a linha, como no oficial
+(produto, 29/12/2026); PF4-2, PF4-3 e PR-10 (especialista); PF4-1, PF4-5, PF4-6, PF4-18 a PF4-20, PG-1 a PG-4 e
 PR-1 a PR-9, PR-11 a PR-13 (produto, revisáveis); Q-16 (unidade fiscal por UF) segue fora. Grupo que mistura usos (ex.: combustível que é insumo numa fazenda
 e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos.
 
@@ -663,3 +698,4 @@ e uso e consumo em outra) usa a exceção no produto ou se divide em dois grupos
 | 22/12/2026 | (pacote P2, branch `feat/ajustes-fiscais-1812`) | Ajustes fiscais de 18–21/12/2026: sem alíquota de PIS/COFINS na etapa Fiscal sem a flag (`ProdutoFiscalTab.tsx`); Tributação padrão do Grupo em abas Regime normal e Simples Nacional (`CreateOrUpdateProductGroups.tsx`) |
 | 22/12/2026 | (refino R1, a commitar) | Grupo de produto: situações de PIS, COFINS e IPI (comuns aos dois regimes) antes das abas, em 2 colunas; `SelectCombobox` (kit) com folga à direita para o "x" e a seta, e reticências no texto longo; subtítulo do `FormContainer` com até 2 linhas |
 | 22/12/2026 | (varredura de interface, a commitar) | Etapa Fiscal (`prototype/ProductFiscalStep.tsx`): a seção da reforma perde o selo "Ainda não obrigatório para você"; fica a dica do título. |
+| 29/12/2026 | (a commitar) | Como no front oficial: aba "Códigos nos fornecedores" depois da Fiscal (última Operação, data, padrão opcional, código de um produto só, exclusão com aviso), alimentada pela nota de entrada; nomes "Situação do ICMS (CST)" e "(CSOSN)"; roteiro Q |

@@ -13,7 +13,9 @@
 //   - A origem precisa estar lançada e não cancelada; sem saldo em nenhum item, nada a devolver (ESP-16, regra 1).
 //   - Só as Operações cujo tipo desfaz o tipo da origem (ESP-03, aceite 4); a lista já vem filtrada, e a recusa
 //     cobre a Operação que não desfaz.
-//   - Parceiro é o da origem; trocar exige a permissão própria e o motivo (ESP-16, regra 4).
+//   - Parceiro é o da origem; trocar exige a permissão própria e o motivo (ESP-16, regra 4), de 15 a 255 caracteres
+//     (29/12/2026, front oficial).
+//   - A devolução em digitação já reserva o saldo (29/12/2026, front oficial).
 //   - O motivo da devolução é opcional (decisão do dono, 04/12/2026, presunção 19; substitui PF8-4): até 255
 //     caracteres e vai para a nota quando preenchido.
 // -----------------------------------------------------------------------------
@@ -27,6 +29,8 @@ export const RETURN_TAX_FIELDS: ReturnTaxField[] = ['icms', 'ipi', 'pis', 'cofin
 export const RETURN_QUANTITY_DECIMALS = 3;
 /** Tamanho máximo do motivo da devolução e do motivo da troca de parceiro. */
 export const RETURN_REASON_MAX = 255;
+/** Tamanho mínimo do motivo da troca de parceiro. */
+export const RETURN_PARTNER_REASON_MIN = 15;
 
 export const ZERO_TAXES: ReturnTaxes = { icms: 0, ipi: 0, pis: 0, cofins: 0 };
 
@@ -224,7 +228,10 @@ export function returnCheck(input: ReturnCheckInput): ReturnCheck {
   if (!input.operation) problems.push({ code: 'noOperation' });
   else if (!input.operation.undoes) problems.push({ code: 'operation', operation: input.operation.name });
   if (input.partner.changed && !input.partner.allowed) problems.push({ code: 'partnerPermission' });
-  else if (input.partner.changed && !input.partner.reason.trim()) problems.push({ code: 'partnerReason' });
+  else if (input.partner.changed) {
+    const { length } = input.partner.reason.trim();
+    if (length < RETURN_PARTNER_REASON_MIN || length > RETURN_REASON_MAX) problems.push({ code: 'partnerReason' });
+  }
   // Presunção 19 (04/12/2026): o motivo é opcional; só o tamanho é conferido.
   if (input.reason.trim().length > RETURN_REASON_MAX) problems.push({ code: 'reasonLength' });
 
@@ -273,6 +280,11 @@ export function returnProblemText(
       return { reason: fill(texts.invalid.reason, { item: problem.item }), nextStep: texts.invalid.nextStep };
     case 'operation':
       return { reason: fill(texts.operation.reason, { operation: problem.operation }), nextStep: texts.operation.nextStep };
+    case 'partnerReason':
+      return {
+        reason: fill(texts.partnerReason.reason, { min: RETURN_PARTNER_REASON_MIN, max: RETURN_REASON_MAX }),
+        nextStep: texts.partnerReason.nextStep,
+      };
     case 'reasonLength':
       return { reason: fill(texts.reasonLength.reason, { max: RETURN_REASON_MAX }), nextStep: texts.reasonLength.nextStep };
     default:

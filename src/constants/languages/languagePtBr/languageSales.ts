@@ -94,6 +94,18 @@ export const languageSales: ModuleSales = {
       emptyItems: 'Nenhum item cadastrado.',
       nfeLabel: 'NFe',
       originOrderLabel: 'Origem: Pedido',
+      // UT-001232 (P3-V): total a receber e tributos estimados.
+      payable: {
+        totalPayable: 'Total a receber (com IBS/CBS/IS)',
+        totalPayableHint:
+          'A regra do ano da venda soma IBS/CBS/IS ao total a receber. A NF-e e as parcelas fecham com este valor.',
+        taxes: 'Tributos (estimativa)',
+        taxesInformative: 'Tributos (informativo)',
+        taxesInformativeHint: 'A regra do ano da venda não soma IBS/CBS/IS ao total a receber.',
+        taxesPartial: 'Total a receber parcial',
+        taxesPartialHint:
+          'Há itens sem cálculo de IBS/CBS (sem Operação ou sem emitente). O total a receber pode mudar.',
+      },
       dates: {
         createdAt: 'Criado em',
         updatedAt: 'Atualizado em',
@@ -140,7 +152,7 @@ export const languageSales: ModuleSales = {
           product: 'Produto',
           productPlaceholder: 'Buscar produto',
           qtdStock: 'Estoque',
-          um: 'UM',
+          um: 'Un. Medida',
           quantity: 'Qtd.',
           price: 'Vl. Unit.',
           discount: 'Desconto',
@@ -201,7 +213,17 @@ export const languageSales: ModuleSales = {
       successToast: 'NFe vinculada com sucesso.',
     },
 
+    // UT-001231/UT-001232 (V-8): avisos do rascunho da NF-e vindo da venda.
+    nfeDraft: {
+      suggestedOperation: 'Operação sugerida pelo Pedido: {operation}. Você pode trocar.',
+      operationConflict:
+        'Os itens vieram do Pedido com Operações diferentes. Escolha a Operação da nota.',
+      operationConflictHint: 'Operações do Pedido:',
+      useOperation: 'Usar esta',
+      serviceItems: 'A venda tem itens de serviço: eles não vão na NF-e de produtos.',
+    },
     advanceIncome: {
+      payableHint: 'Total a receber previsto: {payable} (venda {total} + tributos {taxes})',
       menuLabel: 'Gerar Adiantamento',
       pageTitle: 'Adiantamento da Venda',
       backButton: 'Voltar',
@@ -220,7 +242,7 @@ export const languageSales: ModuleSales = {
         installmentsFixedValue: '1/1',
         amount: 'Valor',
         dtEmission: 'Emissão',
-        fiscalDocument: 'Documento Fiscal',
+        fiscalDocument: 'Dedutível',
         note: 'Observação',
         discount: 'Desconto',
         penalty: 'Multa',
@@ -248,12 +270,16 @@ export const languageSales: ModuleSales = {
         emptyRows: 'Nenhuma linha de rateio cadastrada.',
         sumLabel: 'Soma do rateio',
         sumHint: 'A soma deve ser igual ao valor do título.',
+        sumExceeds: 'A soma do rateio ultrapassa o valor do título.',
       },
       validation: {
         valueRequired: 'Informe o valor.',
         categoryRequired: 'Selecione a categoria.',
         centerRequired: 'Selecione o centro de custo.',
         sumMismatch: 'A soma do rateio deve ser igual ao valor do título.',
+        sumExceeds: 'A soma do rateio ultrapassa o valor do título.',
+        fiscalDocumentRequired: 'Informe se o título é dedutível.',
+        invalidFields: 'Revise os campos destacados e tente novamente.',
         numberType: 'Informe um número válido.',
         numberRequired: 'Informe o número do título.',
         numberMax: 'O número deve ter no máximo 14 caracteres.',

@@ -29,7 +29,11 @@ export default function TaxReformRates() {
   );
 
   return (
-    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle}>
+    <TaxReformScreenFrame
+      title={t.title}
+      subtitle={t.subtitle}
+      historyConfigs={[configs.rates, configs.transitions, configs.states, configs.cities]}
+    >
       <Stack gap={8}>
         <TaxReformListPanel
           config={configs.rates}

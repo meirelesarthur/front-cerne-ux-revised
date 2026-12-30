@@ -1,6 +1,6 @@
 # Cotação de compra (tela própria)
 
-Atualizado em 08/12/2026 (aprovação por proposta, nova rodada de cotação e "Aceitar e cotar" por fornecedor no perfil Simples; premissas confirmadas e fornecedor padrão lido da ficha do produto) · Status: protótipo (não portar) + proposta para a API
+Atualizado em 29/12/2026 (igualada ao front oficial: itens pendentes com escolha da pessoa, condição de pagamento por proposta, operação por item, resposta manual completa, lista com ações na linha) · Status: protótipo (não portar) + proposta para a API
 
 Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-12.md) (plano; esta é a Onda 4),
 [ordem-de-compra-unica-e-tipos-de-servico.md](ordem-de-compra-unica-e-tipos-de-servico.md) (Solicitação e Ordem),
@@ -13,6 +13,34 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ## Regras vigentes
 
+- **29/12/2026 (front oficial) — Item sem fornecedor fica pendente e a pessoa decide.** Ao finalizar, o que nenhuma
+  proposta aprovada cobre **não vai mais sozinho para uma nova rodada**: fica no bloco "Itens pendentes" da cotação, com
+  três saídas:
+  - **Seguir com fornecedor:** aprova, para os itens que faltam, uma proposta já recebida; passa pela mesma faixa,
+    aprovação automática e alçada do "Finalizar"; uma decisão por vez;
+  - **Nova rodada:** escolhe itens, prazo (obrigatório, de hoje em diante) e fornecedores; nasce a cotação-filha ligada
+    a esta. Também vale antes de finalizar, para o item que nenhum fornecedor cotou;
+  - **Encerrar pendentes:** exige justificativa; o item sai dos pendentes e fica marcado com o motivo.
+- **29/12/2026 (front oficial) — Condição de pagamento escolhida por proposta:** quando a proposta marcada oferece mais
+  de uma condição, a pessoa escolhe qual vale; sem a escolha, não finaliza. A Ordem nasce com a escolhida.
+- **29/12/2026 (front oficial) — "Aceita fornecimento parcial" é só leitura no Finalizar.** Quem responde é o
+  fornecedor, no link público, ou o comprador na resposta manual.
+- **29/12/2026 (front oficial) — Operação por item:** cada item pode ter Operação própria enquanto a cotação está
+  Aberta ou Em análise. Quando todos os itens ficam com a mesma, ela vira a da cotação. Item que já tem preço não muda de
+  produto para serviço (nem o contrário).
+- **29/12/2026 (front oficial) — Quem aprova é a pessoa logada.** Dar ciência, devolver, aprovar e recusar aparecem só
+  para quem está na vez; os demais veem de quem é a vez. A aprovação mostra a comparação com a proposta mais barata.
+- **29/12/2026 (front oficial) — Cotação direta:** sem o campo Fazenda (vale a fazenda ativa); **descrição e prazo de
+  resposta são obrigatórios**. No perfil Simples não há convidados: cada item leva fornecedor e preço, com a forma de
+  pagamento, e a Ordem nasce ao salvar.
+- **29/12/2026 (front oficial) — "Aceitar e cotar":** a Operação é só leitura (vem da Solicitação) e o prazo é
+  obrigatório. No perfil Simples, cada item leva **preço** e a compra leva **forma de pagamento**; não se mostra código de
+  ordem prevista nem se escolhe Operação por Ordem.
+- **29/12/2026 (front oficial) — Resposta manual do comprador:** ganhou Frete, Prazo de entrega em dias (até 365) e
+  Aceita fornecimento parcial (padrão da ficha do fornecedor).
+- **29/12/2026 — Diferenças assumidas em relação ao oficial:** a alçada continua pelo **total das propostas marcadas** (no
+  oficial é por proposta); as decisões ficam no painel de aprovação, sem aba "Histórico" própria; na cotação direta do
+  perfil Simples, o item sem fornecedor fica pendente na Ordem (no oficial, a cotação continua aberta).
 - **08/12/2026 (dono) — Filtros rápidos na linha da busca.** Nas listas de Cotações e de Ordens de compra, os
   seletores de visão e de origem ficam na mesma linha da busca, logo depois dela (prop `quickFilters` do
   `ListToolbar`), e não mais numa linha própria acima.
@@ -29,10 +57,12 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   fornecimento parcial**. Se duas propostas cotaram o mesmo item e nenhuma aceita, **não dá para aprovar as duas
   juntas**: ao marcar a segunda, a tela diz por quê e não marca.
 - **08/12/2026 (dono) — "Aceita fornecimento parcial" é campo da proposta:** o fornecedor responde no link público ou o
-  comprador marca na própria tela de finalizar. Padrão: **não**.
-- **08/12/2026 (dono) — Item sem cobertura vai para uma nova rodada:** o que nenhuma proposta aprovada cobre fica
-  pendente e vira uma **nova rodada de cotação** só com o que sobrou — um pedido-filho na etapa Cotação, com vínculo
-  com o pai ("0025-4"). As Ordens das propostas aprovadas **não esperam** por ela.
+  comprador marca ~~na própria tela de finalizar~~ na resposta manual (Substituída em 29/12/2026 (front oficial)).
+  Padrão: **não**, ou o da ficha do fornecedor.
+- ~~**08/12/2026 (dono) — Item sem cobertura vai para uma nova rodada:** o que nenhuma proposta aprovada cobre fica
+  pendente e vira uma nova rodada de cotação só com o que sobrou.~~ **Substituída em 29/12/2026 (front oficial):** a
+  pessoa escolhe entre seguir com fornecedor, nova rodada ou encerrar (topo desta lista). Continua valendo: a nova
+  rodada é um pedido-filho na etapa Cotação, com vínculo com o pai, e as Ordens **não esperam** por ela.
 - **08/12/2026 (dono) — Sugestão do sistema:** "Usar a sugestão de menor custo" marca a combinação de propostas inteiras
   de menor custo total (itens + frete − desconto) que cobre o maior número de itens. É ponto de partida: a pessoa
   pode trocar.
@@ -40,11 +70,11 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   mantém o código; as outras viram filhas "-2", "-3"…). Mínimo de cotações, ciência e alçada continuam como estão,
   agora sobre o total das propostas aprovadas.
 - **08/12/2026 (dono) — Perfil Simples, "Aceitar e cotar" por fornecedor:** o sistema agrupa os itens pelo **fornecedor
-  padrão de cada produto** e mostra só os grupos (ordem prevista, fornecedor, nº de itens, total) e o grupo "Sem
+  padrão de cada produto** e mostra só os grupos (~~ordem prevista,~~ fornecedor, nº de itens, total) e o grupo "Sem
   fornecedor definido". Cada grupo abre com busca, seleção múltipla e "Mover para outro fornecedor"; o grupo sem
   fornecedor tem "Atribuir todos a um fornecedor"; há o atalho "Mesmo fornecedor para todos". "Aceitar e gerar N
-  ordens" só libera sem item pendente. A Operação é **uma** para a Solicitação; se ela não aceita algum item, a tela
-  pede a Operação de cada Ordem. Com um fornecedor e poucos itens continua o diálogo pequeno; a partir de 8 itens ou
+  ordens" só libera sem item pendente. A Operação é **uma** para a Solicitação; ~~se ela não aceita algum item, a tela
+  pede a Operação de cada Ordem~~ (Substituída em 29/12/2026 (front oficial): só leitura no aceite). Com um fornecedor e poucos itens continua o diálogo pequeno; a partir de 8 itens ou
   de 2 grupos abre o painel lateral largo. Depois de aceitar, abre a Ordem principal com o aviso "Esta solicitação
   gerou N ordens de compra" e o link de cada uma.
 - **08/12/2026 (dono) — "Aceitar e cotar" com duplo check e pergunta antes de aceitar:** o ícone do botão passa a ser
@@ -80,13 +110,15 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
     Ordens. Quando não dá para cobrir tudo, ela não deixa de sugerir.
   - **Conflito com uma única saída (era PP-3):** quando só uma proposta pode ficar com o item (a outra aceita parcial e
     ela não), a tela já mostra a escolha feita, sem pedir nada.
-  - **Nova rodada (era PP-4):** nasce **junto com as Ordens** (direto, ou depois da ciência e da aprovação), com os
-    **mesmos fornecedores convidados** em "Aguardando", a mesma Operação, comprador e perfil, e recebe o número
-    seguinte ao das Ordens filhas. A rodada pode gerar outra rodada.
+  - **Nova rodada (era PP-4):** ~~nasce **junto com as Ordens**, com os **mesmos fornecedores convidados**~~
+    (Substituída em 29/12/2026 (front oficial): nasce quando a pessoa pede, com itens, prazo e fornecedores
+    escolhidos), com a mesma Operação, comprador e perfil, e recebe o número seguinte ao das filhas. A rodada pode
+    gerar outra rodada.
   - **Desconto (era PP-5):** a Ordem leva da proposta a previsão de entrega (prazo cotado), a condição de pagamento
     com as parcelas (ex.: "30/60/90 dias") e o frete; o desconto da proposta entra **negativo em "Outras despesas"**.
-  - **Perfil Simples (era PP-8):** as Ordens saem **ao preço da Solicitação** (não há cotação de verdade) e nascem
-    direto, **sem alçada**.
+  - **Perfil Simples (era PP-8):** as Ordens saem ~~**ao preço da Solicitação**~~ **ao preço informado por item no
+    aceite**, que já vem com o da Solicitação (Substituída em 29/12/2026 (front oficial)), e nascem direto, **sem
+    alçada**.
 - **08/12/2026 (dono) — O fornecedor padrão vem do cadastro de verdade:** o agrupamento do perfil Simples, o diálogo
   pequeno e qualquer sugestão de fornecedor leem o **vínculo produto ↔ fornecedor da ficha do produto** (D-50:
   fornecedor padrão, código do produto no fornecedor, embalagem e fator), na hora. Editar o fornecedor padrão na ficha
@@ -101,7 +133,8 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - **Premissas revisáveis de 08/12/2026** (ainda assumidas):
   - **PP-6** — Proposta que perde todos os itens num conflito não gera Ordem. O frete e o desconto da proposta não
     mudam quando um item sai dela.
-  - **PP-9** — O comprador pode marcar "Aceita fornecimento parcial" enquanto a Cotação está Aberta ou Em análise.
+  - ~~**PP-9** — O comprador pode marcar "Aceita fornecimento parcial" enquanto a Cotação está Aberta ou Em
+    análise.~~ Substituída em 29/12/2026 (front oficial): só leitura no Finalizar.
 - **02/12/2026 — Onda F1 da fila fiscal (só com `FISCAL_PROTOTYPE`):** na Nova cotação, o item é buscado no catálogo e
   só traz os produtos cujo tipo o Tipo da Operação da cotação aceita (ESP-08, aceite 11), com a mensagem de bloqueio
   (C-16) e o atalho para a ficha do tipo; produto recusado não grava, e o simulador recusa com a mesma frase. Detalhe em
@@ -131,7 +164,8 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   já andou mostra o aviso "Este pedido agora está em <etapa>" com o link; a Cotação de um pedido que já é Ordem também.
 - **01/12 — A Operação é obrigatória na Cotação** (a mesma Operação dos documentos fiscais, Onda 2) e vai para as
   Ordens. **02/12/2026:** a Operação é o "tipo" da Solicitação e da Cotação — a Cotação **herda** a da Solicitação e
-  pode **trocar enquanto Aberta** (premissa: também Em análise, que por baixo é "aberta").
+  pode **trocar enquanto Aberta** (premissa: também Em análise, que por baixo é "aberta"). ~~A troca é da cotação
+  inteira.~~ Substituída em 29/12/2026 (front oficial): a troca é por item.
 - **01/12 — Situação:** Aberta (aguardando as respostas), Em análise (ao menos um fornecedor respondeu), **Aguardando
   ciência** (02/12, perfil Completo: o encarregado do solicitante dá ciência antes da alçada), **Aguardando
   aprovação** (Onda 6: finalizada acima da aprovação automática, espera a alçada), Finalizada (gerou as Ordens) e
@@ -179,6 +213,37 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
   confirmada — a Ciência é do encarregado do solicitante e é a etapa de verdade entre Cotação e Aprovação.)
 
 ## O que mudou
+
+### Igualada ao front oficial (protótipo, não portar, 29/12/2026)
+
+- **Lista** (`Cotacoes/prototype/QuotationEntityList.tsx`, `FilterSideQuotations.tsx`): visão "Para eu aprovar"; coluna
+  Comprador; "Respondidas" em "X de Y" (~~coluna Convidados~~); na "Menor proposta", "cobre X de Y itens"; na Situação,
+  o aviso de itens pendentes ou de proposta em aprovação; filtro lateral (fazenda, operação, comprador e período); e
+  ações na linha: Visualizar, Finalizar e gerar ordens, Nova rodada, Encerrar pendentes e Cancelar. A cotação que já virou
+  Ordem **volta à lista** enquanto tiver item pendente.
+- **Itens pendentes** (`PendingItemsBlock.tsx`, `RequoteDialog.tsx`, `ClosePendingItemsDialog.tsx`; "Seguir com
+  fornecedor" reaproveita `FinishQuotationDialog.tsx`): bloco no detalhe com o motivo de cada item (nenhum fornecedor
+  cotou, proposta não enviada ou recusada) e as três saídas. Rotas simuladas: `/requote`, `/follow` e
+  `/close-pending-items` em `/prototype/quotations/{uuid}`.
+- **Finalizar** (`FinishQuotationDialog.tsx`): "Aceita fornecimento parcial" em leitura, condição de pagamento por
+  proposta e o plano "Ordens que serão geradas" com total, caminho e quem aprova.
+- **Operação por item** (`EditItemOperationDialog.tsx`, regra em `src/utils/quotationItemOperation.ts`): "Corrigir
+  operação" na aba Itens; ~~seletor de Operação da cotação inteira~~.
+- **Aprovação** (`QuotationApprovalPanel.tsx`, `OrdensCompra/parametrizacoes/ApprovalRoundPanel.tsx`,
+  `src/utils/quotationBrief.ts`): ação da pessoa logada (~~"Aprovar como <pessoa>"~~) e, por proposta, quanto está acima
+  do melhor preço e a comparação com o fornecedor mais barato; "Histórico de decisões".
+- **Nova cotação** (`QuotationNewForm.tsx`) e **"Aceitar e cotar"** (`Solicitacao/prototype/AcceptAndQuoteDialog.tsx`,
+  `AcceptBySupplierPanel.tsx`, `src/utils/supplierGroups.ts`): ver as regras de 29/12/2026. No painel do perfil Simples,
+  o rodapé diz o que falta ("sem fornecedor", "sem preço") e abre o grupo.
+- **Resposta manual** (`Solicitacao/RequestQuotationFormDialog.tsx`, esquema `request-quotation-schema.ts`): Frete, Prazo
+  de entrega (dias) e Aceita fornecimento parcial.
+- **Saíram:** "Enviar para autorização" (aba e fila antiga, `quotationQueueActions.ts`), o modal antigo de WhatsApp
+  (`RequestQuotationWhatsAppModal.tsx`, excluído), o código "Ordem prevista" e a Operação por Ordem no aceite.
+- **Nomes novos:** "Menor proposta" (~~Menor valor~~), "Mapa de propostas" (~~Propostas recebidas~~), "Melhor preço",
+  "Não cotou", "Subtotal dos itens", "Validade da proposta", "Todas as origens", "Economia" (~~Saving~~), "Desconto
+  negociado", "Responsável pelo desconto", "Responderam". Textos em `languageQuotationFlow.ts`,
+  `languageRequestPurchases.ts` e `languageRequestQuotations.ts` (3 idiomas + tipos).
+- **Simulador** (`src/mocks/dev-api/handlers/purchaseOrdersDemo.ts`): as mesmas recusas, com a mesma frase da tela.
 
 ### Fornecedor padrão da ficha, cadastros únicos e texto da estimativa (protótipo, não portar, 08/12/2026)
 
@@ -547,6 +612,27 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
     estão cobertos por teste (`suppliersDemo.test.ts`) e pela leitura do texto, não conferidos no navegador.
 28. Testes: `npx vitest run src/mocks/dev-api/handlers/suppliersDemo.test.ts`.
 
+**29/12/2026 (front oficial).** Os passos 29 a 35 valem sobre os anteriores: onde um roteiro acima fala em "Aprovar
+como", campo Fazenda na Nova cotação, seletor de Operação da cotação, Operação por Ordem, código de ordem prevista ou nova
+rodada automática, vale o que está aqui. Cobertos por teste automático; **não conferidos no navegador**.
+
+29. **Itens pendentes:** Cotação **0025** → "Finalizar e gerar ordens" → "Usar a sugestão de menor custo" → a tela avisa
+    dos 2 itens sem cobertura. Depois de aprovada, eles ficam em "Itens pendentes" e a 0025 continua na lista com "2 itens
+    pendentes"; nenhuma rodada nasce sozinha.
+30. **Nova rodada:** nesse bloco (ou na linha da lista), escolher itens, prazo e fornecedores → "Criar nova rodada". Sem
+    prazo, com prazo passado, sem item ou sem fornecedor, a tela recusa.
+31. **Encerrar pendentes:** sem justificativa, recusa; com ela, o item mostra o motivo e a Ordem não muda.
+32. **Operação por item:** Cotação **0023** → aba Itens → "Corrigir operação". Item já cotado não troca de produto para
+    serviço.
+33. **Nova cotação:** vazia, acusa descrição, Operação e prazo; não há campo Fazenda. Com o perfil Simples (Fluxo de
+    compra), pede forma de pagamento e, por item, fornecedor e preço; ao salvar, abre a Ordem.
+34. **Perfil Simples:** Solicitação **0026** → "Aceitar e cotar": preço por item, forma de pagamento e "Falta: 1 sem
+    fornecedor" no rodapé; o botão só libera sem falta.
+35. **Resposta manual:** aba de cotações → adicionar ou editar uma resposta: Frete, Prazo de entrega (até 365 dias) e
+    Aceita fornecimento parcial.
+36. Testes: `npx vitest run src/mocks/dev-api/handlers/quotationsDemo.test.ts src/pages/Administrativo/Cotacoes
+    src/utils/quotation src/utils/supplierGroups.test.ts src/validations/schemas/RequestQuotations`.
+
 ## A fazer
 
 - [x] **Front (protótipo, 08/12/2026):** aprovação por proposta (cobertura, conflito e fornecimento parcial, sugestão de
@@ -567,7 +653,11 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 - [ ] **Front (protótipo):** os exemplos de compra ainda chamam 12 produtos por um nome curto próprio (ex.: "Diesel
       S10" para "Óleo diesel S10"), pela tabela de correspondência; armazém, categoria e centro do rateio desses
       produtos também seguem na tabela da compra. Passar a usar a descrição e os padrões da ficha.
-- [ ] **Front:** escolher os fornecedores da nova rodada (hoje, os mesmos convidados).
+- [x] **Front (protótipo, 29/12/2026):** escolher itens, prazo e fornecedores da nova rodada.
+- [x] **Front (protótipo, 29/12/2026):** igualar a Cotação ao front oficial (seção "Igualada ao front oficial").
+- [ ] **Front:** conferir no navegador os passos 29 a 35.
+- [ ] **Front:** `Solicitacao/RequestQuotationAuthorizerDialog.tsx` ("Enviar para autorização") só é usado pelo formulário
+      da Solicitação; excluir quando ele deixar de usar.
 
 - [ ] **Backend:** ~~entidade Cotação~~ — 02/12/2026 (objeto único): a etapa Cotação do mesmo registro (situação,
       origem, fazenda, comprador, Operação herdada e trocável, prazo, itens, fornecedores convidados e respostas por
@@ -595,6 +685,10 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 
 ### Pendências de decisão
 
+- 29/12/2026: alçada pelo total das propostas marcadas (hoje, decisão do dono de 08/12) ou por proposta, como no front
+  oficial.
+- 29/12/2026: na cotação direta do perfil Simples, o item sem fornecedor fica pendente na Ordem (hoje) ou mantém a
+  cotação aberta, como no front oficial.
 - ~~Se "Convertida em cotação" é uma situação nova da Solicitação na API (no protótipo é a 9 com rótulo próprio).~~
   Sem objeto desde 02/12/2026 (objeto único): o pedido muda de etapa; a API precisa da etapa explícita.
 - ~~A leitura de "dupla ciência depois da cotação" (Ciência do gestor + Aprovação) e se ela pede dois aprovadores
@@ -631,3 +725,4 @@ Relacionados: [suprimentos-ondas-reuniao-01-12.md](suprimentos-ondas-reuniao-01-
 | 08/12/2026 | (branch `checkout`) | Decisão do dono: quadro de itens em tabela com edição na linha (`RequestQuotationItemsPanel.tsx`, textos `missingProduct` e `missingCount`); "O que está sendo aprovado" na ciência e na aprovação (`QuotationAwardedSection`, campo `awarded` da Cotação no simulador, não portar o simulador); a aba não trava pelos itens depois de finalizada (`RequestQuotationTab` com `itemsLocked`) |
 | 08/12/2026 | (branch `checkout`) | Decisão do dono: "Propostas recebidas" enquanto se cota (`QuotationProposalsOverview.tsx`, só leitura, mesmo cálculo do modal; preço por item com o menor marcado; sem "menor total"); textos `proposals.overview*` nos 3 idiomas |
 | 22/12/2026 | (revisão visual das capturas, a commitar) | Aviso de solicitações negadas (`components/Suprimentos/DeniedRequestsModal.tsx`): cada linha é o próprio link da solicitação, sem repetir "Clique aqui para ver", e a lista rola dentro do diálogo. Abrir ou não o diálogo nas listas avulsas segue como estava (decisão de produto). |
+| 29/12/2026 | (migração do front oficial, a commitar) | Cotação igualada ao front oficial: itens pendentes com três saídas (~~nova rodada automática~~), condição de pagamento por proposta, "Aceita parcial" em leitura no Finalizar, operação por item, aprovação da pessoa logada com comparação, lista com ações e filtro lateral, cotação direta sem Fazenda, perfil Simples com preço e forma de pagamento, resposta manual com frete e prazo; saem "Enviar para autorização" e o modal antigo de WhatsApp; nomes novos |

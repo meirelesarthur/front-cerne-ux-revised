@@ -20,6 +20,9 @@
 //      conferiu, quando, observação e as quantidades) SEM mexer no saldo.
 //      Premissa: para SERVIÇO sem nota, é o único jeito de concluir a linha — a
 //      quantidade conferida, marcada "concluir", baixa o saldo daquela linha.
+//      29/12/2026 (front oficial): quem conferiu e a hora são do SISTEMA (quem está
+//      logado, agora); ~~"Conferido por" e a data informados na tela~~. O serviço
+//      sem nota é "Dar baixa sem nota": exige a quantidade, até o saldo.
 // "Parcialmente recebida" continua (`receiptState`), agora movida pela nota.
 //
 // Regras puras (sem React), testadas; usadas pelas telas e pelos dados de
@@ -27,7 +30,7 @@
 // -----------------------------------------------------------------------------
 
 import { type LineCostMode } from './costApportionment';
-import { lineBalance, lineIsFinancial } from './purchaseOrderLines';
+import { cancelledQuantity, lineBalance, lineIsFinancial } from './purchaseOrderLines';
 
 /** Premissa (02/12/2026): tolerância de preço da nota sobre o preço da ordem, em % ("Vincular nota" sem a flag fiscal). */
 export const PRICE_TOLERANCE_PERCENT = 2;
@@ -48,6 +51,8 @@ export interface ReceivingLine {
   quantity: number;
   received_quantity: number;
   cancelled: boolean;
+  /** 29/12/2026: quanto do saldo foi cancelado (cancelamento por linha). */
+  cancelled_quantity?: number;
   unit_price: number;
   /** Bonificação não gera financeiro (o preço é só informativo). */
   generates_financial?: boolean;
@@ -200,14 +205,20 @@ export function matchInvoice(input: MatchInvoiceInput): InvoiceMatch {
   };
 }
 
-/** Recebido de cada linha depois de baixar `receive` (nunca passa da quantidade pedida). */
-export function applyReceipt<T extends Pick<ReceivingLine, 'uuid' | 'quantity' | 'received_quantity'>>(
+/** Recebido de cada linha depois de baixar `receive` (nunca passa do pedido menos o cancelado). */
+export function applyReceipt<T extends Pick<ReceivingLine, 'uuid' | 'quantity' | 'received_quantity' | 'cancelled_quantity'>>(
   lines: T[],
   receive: Record<string, number>
 ): T[] {
   return lines.map((line) =>
     receive[line.uuid]
-      ? { ...line, received_quantity: Math.min(line.quantity, line.received_quantity + receive[line.uuid]) }
+      ? {
+          ...line,
+          received_quantity: Math.min(
+            line.quantity - (line.cancelled_quantity ?? 0),
+            line.received_quantity + receive[line.uuid]
+          ),
+        }
       : line
   );
 }
@@ -226,30 +237,51 @@ export interface ConferenceItemInput {
   concludes?: boolean;
 }
 
-export interface ConferenceInput {
-  checked_by_uuid: string | null;
-  checked_at: string;
-  items: ConferenceItemInput[];
+type ConferenceLine = Pick<ReceivingLine, 'uuid' | 'quantity' | 'received_quantity' | 'cancelled' | 'cancelled_quantity'> & {
+  cost_mode: LineCostMode;
+};
+
+/** Linhas que podem ser conferidas: as que ainda têm quantidade não cancelada. */
+export function conferenceLines<T extends Omit<ConferenceLine, 'cost_mode'>>(lines: T[]): T[] {
+  return lines.filter((line) => line.quantity - cancelledQuantity(line) > 0);
 }
 
-export type ConferenceError = 'person' | 'date' | 'items' | 'overBalance';
+/** "Dar baixa sem nota": só na linha de serviço com saldo. */
+export function canConcludeLine(line: ConferenceLine): boolean {
+  return conferenceCanConclude(line.cost_mode) && lineBalance(line) > 0;
+}
+
+/** Conferido − saldo (positivo = passou do saldo); `null` sem quantidade ou sem saldo em aberto. */
+export function conferenceDifference(quantity: number | null | undefined, balance: number): number | null {
+  const checked = Number(quantity) || 0;
+  return checked > 0 && balance > 0 ? Math.round((checked - balance) * 10000) / 10000 : null;
+}
+
+/** O que impede a baixa sem nota: sem quantidade ou acima do saldo. */
+export function concludeIssue(
+  line: ConferenceLine,
+  concludes: boolean | undefined,
+  quantity: number | null | undefined
+): 'empty' | 'exceeds' | null {
+  if (!concludes || !canConcludeLine(line)) return null;
+  if ((Number(quantity) || 0) <= 0) return 'empty';
+  return (conferenceDifference(quantity, lineBalance(line)) ?? 0) > 0 ? 'exceeds' : null;
+}
+
+export type ConferenceError = 'items' | 'concludeEmpty' | 'overBalance';
 
 /**
- * Conferência válida: quem conferiu, a data e ao menos uma quantidade. A linha de serviço marcada
- * "concluir" não pode passar do saldo dela.
+ * Conferência válida: ao menos uma quantidade conferida; a linha com "Dar baixa sem nota" precisa da quantidade,
+ * até o saldo dela.
  */
-export function validateConference(
-  input: ConferenceInput,
-  lines: (Pick<ReceivingLine, 'uuid' | 'quantity' | 'received_quantity' | 'cancelled'> & { cost_mode: LineCostMode })[]
-): ConferenceError | null {
-  if (!input.checked_by_uuid) return 'person';
-  if (!input.checked_at) return 'date';
-  if (!input.items.some((item) => (Number(item.quantity) || 0) > 0)) return 'items';
-  const over = input.items.some((item) => {
+export function validateConference(input: { items: ConferenceItemInput[] }, lines: ConferenceLine[]): ConferenceError | null {
+  const issues = input.items.map((item) => {
     const line = lines.find((l) => l.uuid === item.item_uuid);
-    return !!line && !!item.concludes && conferenceCanConclude(line.cost_mode) && (Number(item.quantity) || 0) > lineBalance(line);
+    return line ? concludeIssue(line, item.concludes, item.quantity) : null;
   });
-  return over ? 'overBalance' : null;
+  if (issues.includes('empty')) return 'concludeEmpty';
+  if (!input.items.some((item) => (Number(item.quantity) || 0) > 0)) return 'items';
+  return issues.includes('exceeds') ? 'overBalance' : null;
 }
 
 /**
@@ -257,7 +289,7 @@ export function validateConference(
  * Produto nunca baixa pela conferência — quem baixa é a nota vinculada.
  */
 export function conferenceReceipt(
-  lines: (Pick<ReceivingLine, 'uuid' | 'quantity' | 'received_quantity' | 'cancelled'> & { cost_mode: LineCostMode })[],
+  lines: ConferenceLine[],
   items: ConferenceItemInput[]
 ): Record<string, number> {
   const receive: Record<string, number> = {};

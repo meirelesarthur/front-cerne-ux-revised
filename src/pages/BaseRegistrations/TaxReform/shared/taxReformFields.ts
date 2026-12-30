@@ -91,6 +91,10 @@ export interface TaxReformField {
   wide?: boolean;
   /** Valor inicial ao CRIAR (o padrão do banco: percentual `0,000`, "% red. dif." `100,000`). */
   defaultValue?: string | boolean;
+  /** Texto da lista quando o valor está vazio (o efetivo, mostrado apagado); `null` = o traço de sempre. */
+  emptyText?: (row: TaxReformRow) => string | null;
+  /** Aviso sob o campo do formulário; só avisa, não impede seguir. */
+  warning?: (values: TaxReformFormValues) => string | null;
 }
 
 export interface TaxReformResourceConfig {

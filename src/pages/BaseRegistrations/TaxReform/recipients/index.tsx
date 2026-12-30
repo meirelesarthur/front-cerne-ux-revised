@@ -22,7 +22,7 @@ export default function TaxReformRecipients() {
   const config = useMemo(() => buildRecipientsConfig(t), [t]);
 
   return (
-    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle} hint={t.protectedNote}>
+    <TaxReformScreenFrame title={t.title} subtitle={t.subtitle} hint={t.protectedNote} historyConfigs={[config]}>
       <TaxReformListPanel config={config} isProtectedRow={hideRecipientStatusToggle} testId="tax-reform-recipients" />
     </TaxReformScreenFrame>
   );

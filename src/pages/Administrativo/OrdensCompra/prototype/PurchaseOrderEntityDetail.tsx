@@ -1,23 +1,21 @@
 // src/pages/Administrativo/OrdensCompra/prototype/PurchaseOrderEntityDetail.tsx
 // -----------------------------------------------------------------------------
 // PROTÓTIPO (26/11/2026) — detalhe da ORDEM DE COMPRA: fornecedor único (com
-// contato), situação, fazenda, data, PREVISÃO DE ENTREGA da ordem (uma só,
-// só leitura), a ORIGEM — desde a Onda 4 (01/12/2026), a Cotação (link) ou
-// "Avulsa"; ~~a Solicitação de origem~~ — e as etapas do perfil no topo.
+// contato), situação, fazenda, data, PREVISÃO DE ENTREGA da ordem (uma só), a
+// ORIGEM — desde a Onda 4 (01/12/2026), a Cotação (link) ou "Avulsa"; ~~a
+// Solicitação de origem~~ — e as etapas do perfil no topo.
 // Abas que são da Ordem (saíram da Solicitação): Itens (com Recebido e Saldo),
-// Entrega, Pagamento e Notas fiscais. Ações no rodapé: "Registrar recebimento"
-// (NF + quantidades) e "Cancelar saldo". Rota `/administrativo/ordens-de-compra/ordens/:uuid`.
+// Entrega, Pagamento e Notas fiscais. Rota `/administrativo/ordens-de-compra/ordens/:uuid`.
 // Onda 5 (reunião de 01/12/2026, feita em 02/12):
-//   - a origem saiu do topo e virou a aba "Origem", a última (depois de Notas
-//     fiscais): a Cotação (link, código, data e comprador) ou "Avulsa";
+//   - a origem saiu do topo e virou a aba "Origem", depois de Notas fiscais: a
+//     Cotação (link, código, data e comprador) ou "Avulsa";
 //   - cada linha mostra a sua Operação; a de bonificação tem a etiqueta
 //     "Bonificação", valor só informativo e fica fora do total financeiro;
 //   - o recebimento é por linha (compra e bonificação separadas); com saldo em
 //     qualquer linha a Ordem segue "Parcialmente recebida".
 // Decisão do dono (02/12/2026): a avulsa acima da aprovação automática nasce
 // "Aguardando aprovação" — o painel comum da alçada (`ApprovalRoundPanel`, o mesmo
-// da Cotação) com a vez de cada um e o histórico; sem "Registrar recebimento"
-// até aprovar. Recusada, mostra o motivo.
+// da Cotação) com a vez de cada um. Recusada, mostra o motivo.
 // Decisão do dono (02/12/2026, objeto único): a Ordem é a etapa Ordem do pedido
 // — o mesmo código da Solicitação e da Cotação. A aba "Origem" mostra o passo
 // anterior: a etapa Cotação do mesmo pedido (data e comprador, com link para a
@@ -29,28 +27,33 @@
 //     o RATEIO do custo (só item sem armazém e serviço; `CostApportionmentSection`);
 //   - na aprovação, o ordenador de despesas na vez ajusta o rateio
 //     (`CostApportionmentDialog`); os demais veem em leitura;
-//   - ~~"Registrar recebimento"~~ vira "VINCULAR NOTA" (`LinkInvoiceDialog`, o
-//     único que baixa o saldo; divergência de preço vai para a alçada) e
-//     "CONFERÊNCIA FÍSICA" (`PhysicalConferenceDialog`, registra a chegada sem
-//     mexer no saldo; a lista fica na aba Entrega).
+//   - ~~"Registrar recebimento"~~ vira "VINCULAR NOTA" (o único que baixa o saldo
+//     do produto) e "CONFERÊNCIA FÍSICA" (`PhysicalConferenceDialog`, registra a
+//     chegada; a lista fica na aba Entrega).
 // Onda F7b da fila fiscal (03/12/2026; protótipo fiscal, só com `FISCAL_PROTOTYPE`):
 //   - "Gerar financeiro" na ordem recebida sem nota (ESP-25, regra 5; `GenerateFinancialDialog`); gerado, o botão
-//     vira "Ver título"; a aba Pagamento lista os títulos a pagar da ordem (os das notas e o do "Gerar financeiro");
-//   - Operação por linha também na Ordem gerada pela Cotação (ESP-23, regra 2; `lineOperation.ts`), como na avulsa;
+//     vira "Ver título"; a aba Pagamento mostra os títulos a pagar da ordem;
+//   - ~~Operação por linha editável na Ordem gerada pela Cotação (ESP-23, regra 2)~~: 29/12/2026, só leitura;
 //   - quem só consulta (Contador) vê a ordem em leitura: as ações pedem `request-purchases_edit` (cancelar saldo,
-//     conferência física, Operação da linha), `request-purchases_edit` ou `invoices_create` (Vincular nota; o
-//     Faturista opera a nota) e `request-purchases_financial` (Gerar financeiro). Premissa PF7-29.
+//     conferência física, editar entrega e parcelas, CT-e), `request-purchases_edit` ou `invoices_create` (Vincular
+//     nota; o Faturista opera a nota) e `request-purchases_financial` (Gerar financeiro). Premissa PF7-29.
+// 29/12/2026 (front oficial):
+//   - topo com Total dos itens, Saldo cancelado, IBS e CBS e "Total a pagar"; a coluna "Valor com IBS/CBS" e os
+//     impostos estimados (`OrderTaxesSection`); a Safra e a "Previsão original";
+//   - "Editar entrega", "Editar parcelas" (a forma é de cada parcela) e "Cancelar saldo" por linha;
+//   - selo de serviço e de frete, saldo por documento e "Vincular CT-e";
+//   - situação das parcelas do título na aba Pagamento; "Histórico (n)" na última aba (~~em cima das abas~~);
+//   - "Mais ações": transferir, assumir, informar status, PDF e envio ao fornecedor.
 // -----------------------------------------------------------------------------
 
 import { useState } from 'react';
 
-import { Box, Flex, SimpleGrid, Spinner, Stack, Tabs, Text } from '@chakra-ui/react';
+import { Box, Flex, SimpleGrid, Spinner, Tabs, Text } from '@chakra-ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { Button } from '@/components/Button';
 import { InputReadOnly } from '@/components/Form/InputReadOnly';
-import { Select } from '@/components/Form/Select';
 import { FormContainer } from '@/components/Layout/FormContainer';
 import { Badge } from '@/components/ui/Badge';
 import { SimpleTable, type SimpleTableColumn, type SimpleTableRow } from '@/components/ui/SimpleTable';
@@ -62,7 +65,6 @@ import { usePermissions } from '@/hooks/usePermissions';
 
 import { FISCAL_PROTOTYPE } from '@/config/v2/fiscalPrototype';
 
-import { extractApiErrorMessage } from '@/utils/extractApiErrorMessage';
 import { todayYmd } from '@/utils/fiscalCodeRules';
 import formatCurrencyBRL from '@/utils/formatCurrencyBRL';
 import formatDate from '@/utils/formatDate';
@@ -70,7 +72,7 @@ import { defaultPayableDue, orderFinancialAction, orderPayableBase } from '@/uti
 
 import { columnsForm } from '@/constants/coluns-form';
 
-import { listOperationOptions, operationQueryKey } from '@/pages/CadastrosBase/OperacoesFiscais/operationService';
+import { fillTemplate } from '@/pages/CadastrosBase/OperacoesFiscais/productFilterText';
 import { payablePath } from '@/pages/Financeiro/ContasAPagar/prototype/payablesService';
 import { entryInvoicePath } from '@/pages/Fiscal/prototype/receivedDocumentsRules';
 
@@ -79,7 +81,6 @@ import {
   PrototypeInvoicesPanel,
   PrototypePaymentPanel,
 } from '../../Solicitacao/prototype/PrototypeFinancePanels';
-import { PrototypeJustifyDialog } from '../../Solicitacao/prototype/PrototypeOrderActions';
 import { CodeLink, ProcessStepsBar } from '../../Solicitacao/prototype/PurchaseOrderProcessBar';
 import { orderSteps } from '../../Solicitacao/prototype/purchaseOrderSteps';
 import { quotationEntityPath } from '../../Cotacoes/prototype/quotationEntity';
@@ -92,14 +93,16 @@ import { costInPurchase } from './costApportionment';
 import { CostApportionmentDialog, CostApportionmentSection, CostModeNote } from './CostApportionmentPanel';
 import { apportionmentPayload, saveApportionment } from './costApportionmentService';
 import { GenerateFinancialDialog } from './GenerateFinancialDialog';
-import { lineOperationEditable, lineOperationOptions, lineOperationProblem, lineOperationProblemText } from './lineOperation';
 import { LinkInvoiceDialog } from './LinkInvoiceDialog';
+import { CancelBalanceDialog, EditDeliveryDialog, EditInstallmentsDialog, LinkCteDialog } from './OrderActionDialogs';
+import { LineGroupTag, LinkedCtesSection, OrderGroupBalance, OrderHistoryPanel, OrderPaymentStatus } from './OrderDetailParts';
+import { freightBalanceOf } from './orderGroups';
+import { OrderMoreActions } from './OrderMoreActions';
+import { OrderTaxesSection } from './OrderTaxes';
 import { PhysicalConferenceDialog, PhysicalConferencesSection } from './PhysicalConferenceDialog';
 import {
-  cancelPurchaseOrderBalance,
   decidePurchaseOrderApproval,
   fetchPurchaseOrder,
-  setPurchaseOrderLineOperation,
   PURCHASE_ORDER_ENTITY_PATH,
   type PurchaseOrderEntity,
   purchaseOrderCostLines,
@@ -107,26 +110,33 @@ import {
   purchaseOrderEntityQueryKey,
   purchaseOrderHasBalance,
   purchaseOrderItemBalance,
+  purchaseOrderItemCancelled,
   purchaseOrderStatusColor,
 } from './purchaseOrderEntity';
-import { lineIsFinancial, nonFinancialTotal } from './purchaseOrderLines';
+import { lineIsFinancial, nonFinancialTotal, orderReceivedExtras } from './purchaseOrderLines';
 import { STANDALONE_ORDER_STATUS } from './standaloneOrder';
 
-const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+const qty = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 
-type OrderTab = 'items' | 'delivery' | 'payment' | 'invoices' | 'origin';
+const ORDER_TABS = ['items', 'delivery', 'payment', 'invoices', 'origin', 'history'] as const;
+type OrderTab = (typeof ORDER_TABS)[number];
+type OrderDialogKey = 'invoice' | 'conference' | 'cancelBalance' | 'financial' | 'delivery' | 'installments' | 'cte';
 
 export default function PurchaseOrderEntityDetail() {
   const { languageGB } = useLanguage();
   const proto = languageGB.requestPurchases.requestPurchase.form.prototype;
   const statusBar = languageGB.requestPurchases.requestPurchase.form.statusBar;
   const text = proto.purchaseOrder;
+  const flow = proto.orderFlow;
+  const detail = flow.orderDetail;
   const bandTemplates = { ...proto.parameters, any: proto.parameters.anyValue };
   const { uuid = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<OrderTab>('items');
-  const [dialog, setDialog] = useState<'invoice' | 'conference' | 'cancelBalance' | 'financial' | null>(null);
+  // 29/12/2026: os links antigos de Recebimentos chegam com `?tab=` e `?acao=financeiro` (`LegacyRedirects`).
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<OrderTab>(() => ORDER_TABS.find((key) => key === searchParams.get('tab')) ?? 'items');
+  const [dialog, setDialog] = useState<OrderDialogKey | null>(() => (searchParams.get('acao') === 'financeiro' ? 'financial' : null));
   // Leva 2 (02/12/2026): o ordenador de despesas na vez que está ajustando o rateio.
   const [adjustingAs, setAdjustingAs] = useState<PersonRef | null>(null);
   const { can } = usePermissions();
@@ -134,7 +144,6 @@ export default function PurchaseOrderEntityDetail() {
   const canEdit = !FISCAL_PROTOTYPE || can('request-purchases_edit');
   const canLinkInvoice = !FISCAL_PROTOTYPE || can('request-purchases_edit') || can('invoices_create');
   const canFinancial = FISCAL_PROTOTYPE && can('request-purchases_financial');
-  const [savingLine, setSavingLine] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: purchaseOrderEntityQueryKey.detail(uuid),
@@ -142,23 +151,9 @@ export default function PurchaseOrderEntityDetail() {
     enabled: !!uuid,
   });
 
-  // F7b: Operação por linha na Ordem gerada pela Cotação (a avulsa já escolhe na criação).
-  const lineOperationOn =
-    FISCAL_PROTOTYPE && canEdit && !!data && (!!data.quotation || !!data.parent) && data.items.some((item) =>
-      lineOperationEditable({
-        status: data.status,
-        line: { received_quantity: item.received_quantity, cancelled: item.cancelled, generates_financial: item.generates_financial ?? true },
-      })
-    );
-  const { data: operations = [] } = useQuery({
-    queryKey: [operationQueryKey.options, 'entrada'],
-    queryFn: () => listOperationOptions('entrada'),
-    enabled: lineOperationOn,
-    refetchOnWindowFocus: false,
-  });
-
   // A lista e o detalhe compartilham o prefixo da chave: um invalidate atualiza os dois.
   const refresh = () => queryClient.invalidateQueries({ queryKey: purchaseOrderEntityQueryKey.list });
+  const closeDialog = () => setDialog(null);
 
   // 02/12/2026: depois de uma decisão na alçada — completa, a Ordem fica ativa (aguardando a compra). Leva 2:
   // na divergência de preço da nota, completa = a nota vinculada (o saldo baixa).
@@ -187,12 +182,29 @@ export default function PurchaseOrderEntityDetail() {
   }
 
   const canReceive = purchaseOrderHasBalance(data);
+  // 29/12/2026: quando cada ação vale (a mesma regra do simulador).
+  const receiving = [6, 7].includes(data.status);
+  const canEditDelivery = canEdit && receiving;
+  const canEditInstallments = canEdit && data.status === STANDALONE_ORDER_STATUS.active && (data.order_total ?? data.total) > 0;
+  const canLinkCte = canEdit && receiving && freightBalanceOf(data.items) > 0;
+  const canRecalculate = canEdit && [STANDALONE_ORDER_STATUS.awaitingApproval, STANDALONE_ORDER_STATUS.active].some((s) => s === data.status);
 
   // F7b: o financeiro da ordem sem nota (o recebido, as parcelas e o rateio herdados) e o título que já existe.
   const payables = FISCAL_PROTOTYPE ? (data.payables ?? []) : [];
   const orderPayable = payables.find((item) => item.origin === 'order') ?? null;
+  const taxOf = (itemUuid: string) => data.taxes?.lines.find((line) => line.item_uuid === itemUuid)?.total ?? null;
   const payableBase = FISCAL_PROTOTYPE
-    ? orderPayableBase({ items: data.items, installments: data.payment?.installments ?? [] }, defaultPayableDue(todayYmd()))
+    ? orderPayableBase(
+        {
+          items: data.items,
+          installments: data.payment?.installments ?? [],
+          extras: orderReceivedExtras(
+            data.items.map((item) => ({ ...item, tax_value: taxOf(item.uuid) })),
+            data.payment?.expenses
+          ),
+        },
+        defaultPayableDue(todayYmd())
+      )
     : null;
   const financialAction = payableBase
     ? orderFinancialAction({
@@ -203,55 +215,36 @@ export default function PurchaseOrderEntityDetail() {
       })
     : null;
 
-  async function changeLineOperation(itemUuid: string, operationUuid: string | null) {
-    if (!data) return;
-    const item = data.items.find((line) => line.uuid === itemUuid);
-    if (!item) return;
-    const current = item.operation?.uuid ?? data.operation?.uuid ?? null;
-    if ((operationUuid ?? data.operation?.uuid ?? null) === current) return;
-    const next = operations.find((option) => option.uuid === (operationUuid ?? data.operation?.uuid));
-    const problem = lineOperationProblem(
-      {
-        status: data.status,
-        line: { received_quantity: item.received_quantity, cancelled: item.cancelled, generates_financial: item.generates_financial ?? true },
-      },
-      { generates_financial: next?.generates_financial ?? true }
-    );
-    if (problem) {
-      toaster.error({ title: text.itemOperation, description: lineOperationProblemText(problem, text) });
-      return;
-    }
-    setSavingLine(itemUuid);
-    try {
-      await setPurchaseOrderLineOperation(data.uuid, itemUuid, operationUuid);
-      await refresh();
-      toaster.success({ title: text.lineOperationSaved });
-    } catch (error) {
-      toaster.error({ title: text.itemOperation, description: extractApiErrorMessage(error) });
-    } finally {
-      setSavingLine(null);
-    }
-  }
   // Leva 2 (02/12/2026): linhas com o rateio (só item sem armazém e serviço têm divisões).
   const costLines = purchaseOrderCostLines(data);
   const hasCostLines = costLines.some((line) => costInPurchase(line.cost_mode));
   const invoiceRound = data.approval?.reason === 'invoice';
   const pending = data.pending_invoice ?? null;
+  const log = data.approval_log ?? [];
+  const payableTotal = data.order_total ?? data.total;
+  const canceledTotal = data.canceled_total ?? 0;
+  const payableTaxes = data.payable_taxes ?? 0;
+  const bonusTotal = nonFinancialTotal(data.items);
 
   const columns: SimpleTableColumn[] = [
-    { key: 'index', header: '#' },
-    { key: 'product', header: text.item },
-    // Onda 5: a Operação é da linha (padrão = a da Ordem).
-    { key: 'operation', header: text.itemOperation },
-    { key: 'quantity', header: text.quantity, align: 'right' },
-    { key: 'unit', header: text.unitPrice, align: 'right' },
-    { key: 'total', header: text.total, align: 'right' },
-    { key: 'received', header: proto.items.received, align: 'right' },
-    { key: 'balance', header: proto.items.balance, align: 'right' },
+    { key: 'index', header: detail.lines.number },
+    { key: 'product', header: detail.lines.item },
+    // Onda 5: a Operação é da linha (padrão = a da Ordem). 29/12/2026: só leitura.
+    { key: 'operation', header: detail.lines.operation },
+    { key: 'quantity', header: detail.lines.quantity, align: 'right' },
+    { key: 'unit', header: detail.lines.unitPrice, align: 'right' },
+    { key: 'total', header: detail.lines.total, align: 'right' },
+    // 29/12/2026: só com a estimativa calculada.
+    ...(data.taxes ? [{ key: 'withTaxes', header: detail.lines.itemValue, align: 'right' as const }] : []),
+    { key: 'received', header: detail.lines.received, align: 'right' },
+    { key: 'canceled', header: detail.lines.canceled, align: 'right' },
+    { key: 'balance', header: detail.lines.balance, align: 'right' },
   ];
   const rows: SimpleTableRow[] = data.items.map((item, index) => {
     const balance = purchaseOrderItemBalance(item);
+    const canceled = purchaseOrderItemCancelled(item);
     const bonus = !lineIsFinancial(item);
+    const tax = taxOf(item.uuid);
     return {
       key: item.uuid,
       cells: {
@@ -266,39 +259,15 @@ export default function PurchaseOrderEntityDetail() {
             )}
             {/* Leva 2 (02/12/2026): onde nasce o custo — armazém (na saída do estoque) ou na compra. */}
             <CostModeNote mode={item.cost_mode} />
+            {/* 29/12/2026: serviço (NFS-e) e frete (CT-e). */}
+            <LineGroupTag group={item.group} />
           </Box>
         ),
         operation: (
           <Flex direction="column" align="flex-start" gap={1} minW="160px">
-            {lineOperationOn &&
-            lineOperationEditable({
-              status: data.status,
-              line: { received_quantity: item.received_quantity, cancelled: item.cancelled, generates_financial: !bonus },
-            }) ? (
-              // F7b: a Operação da linha na Ordem da Cotação (só a mesma classe "gera financeiro", PF7-26).
-              <Box w="full" minW={40} role="group" aria-label={text.lineOperationAria.replace('{item}', String(index + 1))}>
-                <Select
-                  name={`line_operation_${item.uuid}`}
-                  placeholder={text.itemOperationSame}
-                  options={lineOperationOptions(operations, !bonus).map((option) => ({ label: option.name, value: option.uuid }))}
-                  value={
-                    item.operation
-                      ? { label: item.operation.name, value: item.operation.uuid }
-                      : data.operation
-                        ? { label: data.operation.name, value: data.operation.uuid }
-                        : null
-                  }
-                  onChange={(option) => void changeLineOperation(item.uuid, option?.value ?? null)}
-                  isDisabled={savingLine !== null}
-                  loading={savingLine === item.uuid}
-                  noClearable
-                />
-              </Box>
-            ) : (
-              <Text fontSize="sm">{item.operation?.name ?? data.operation?.name ?? '—'}</Text>
-            )}
+            <Text fontSize="sm">{item.operation?.name ?? data.operation?.name ?? '—'}</Text>
             {/* Onda 6 (ajuste da Onda 5): variante própria do kit, não a cor da situação 7. */}
-            {bonus && <Badge label={text.bonusTag} variant="info" />}
+            {bonus && <Badge label={detail.lines.bonus} variant="info" />}
           </Flex>
         ),
         quantity: qty(item.quantity),
@@ -309,11 +278,12 @@ export default function PurchaseOrderEntityDetail() {
         ) : (
           <Text fontWeight="semibold">{formatCurrencyBRL(item.total)}</Text>
         ),
+        withTaxes: (
+          <Text color={bonus ? 'fg.muted' : undefined}>{tax === null ? '—' : formatCurrencyBRL(item.total + tax)}</Text>
+        ),
         received: qty(item.received_quantity),
-        // Limpeza de 02/12 (menos etiquetas): "Cancelado" em texto, no lugar do número do saldo.
-        balance: item.cancelled ? (
-          <Text color="fg.muted">{proto.actions.cancelled}</Text>
-        ) : (
+        canceled: canceled > 0 ? qty(canceled) : '—',
+        balance: (
           <Text fontWeight="semibold" color={balance > 0 ? 'orange.600' : 'green.700'}>
             {qty(balance)}
           </Text>
@@ -321,39 +291,47 @@ export default function PurchaseOrderEntityDetail() {
       },
     };
   });
-  const bonusTotal = nonFinancialTotal(data.items);
-  rows.push({ key: 'total', kind: 'total', cells: { product: text.financialTotal, total: formatCurrencyBRL(data.total) } });
+  rows.push({
+    key: 'total',
+    kind: 'total',
+    cells: { product: detail.fields.financialTotal, total: formatCurrencyBRL(data.total) },
+  });
   if (bonusTotal > 0) {
     rows.push({
       key: 'bonus',
       cells: {
-        product: <Text color="fg.muted">{text.bonusTotal}</Text>,
+        product: <Text color="fg.muted">{detail.fields.bonusTotal}</Text>,
         total: <Text color="fg.muted">{formatCurrencyBRL(bonusTotal)}</Text>,
       },
     });
   }
 
-  // Onda 5: "Origem" é a última aba, depois de Notas fiscais.
+  // Onda 5: "Origem" depois de Notas fiscais. 29/12/2026: "Histórico (n)" é a última, só com decisões.
   const tabs: { key: OrderTab; label: string }[] = [
-    { key: 'items', label: text.itemsTitle },
-    { key: 'delivery', label: proto.delivery.tab },
-    { key: 'payment', label: proto.payment.tab },
-    { key: 'invoices', label: proto.invoices.tab },
-    { key: 'origin', label: text.originTab },
+    { key: 'items', label: detail.tabs.items },
+    { key: 'delivery', label: detail.tabs.delivery },
+    { key: 'payment', label: detail.tabs.payment },
+    { key: 'invoices', label: detail.tabs.invoices },
+    { key: 'origin', label: detail.tabs.origin },
+    ...(log.length > 0 ? [{ key: 'history' as const, label: `${flow.common.historyTab} (${log.length})` }] : []),
   ];
+
+  const forecast = data.delivery_forecast ? formatDate(data.delivery_forecast) : text.forecastPending;
+  const changedForecast = !!data.original_forecast && data.original_forecast !== data.delivery_forecast;
 
   return (
     <FormContainer
-      title={`${text.detailTitle} ${data.code}`}
-      subtitle={text.detailSubtitle}
+      title={fillTemplate(detail.title, { code: data.code })}
+      subtitle={detail.subtitle}
       headerActions={<StatusTag label={data.status_label} color={purchaseOrderStatusColor(data.status)} />}
       footer={
-        // Padrão único de rodapé (decisão do dono, 08/12/2026): todos juntos à direita, em ordem de
-        // importância — Cancelar saldo (perigo) · Voltar · Conferência física · Vincular nota (principal).
+        // Padrão único de rodapé (decisão do dono, 08/12/2026): todos juntos à direita, em ordem de importância.
+        // 29/12/2026: Mais ações · Cancelar saldo · Voltar · Conferência física · Vincular CT-e · financeiro · Vincular nota.
         <>
+          <OrderMoreActions order={data} canEdit={canEdit} onDone={refresh} />
           {canReceive && canEdit && (
             <Button
-              title={proto.actions.cancelBalance}
+              title={detail.actions.cancelBalance}
               action="cancel-balance"
               variant="outline_danger"
               type="button"
@@ -361,21 +339,28 @@ export default function PurchaseOrderEntityDetail() {
             />
           )}
           <Button title={text.back} action="back" variant="secondary" type="button" onClick={() => navigate(PURCHASE_ORDER_ENTITY_PATH)} />
-          {/* Leva 2 (02/12/2026): ~~"Registrar recebimento"~~ — a conferência física (chegada, sem mexer no
-              saldo) e "Vincular nota" (o único que baixa o saldo). */}
           {canReceive && canEdit && (
             <Button
-              title={proto.conference.button}
+              title={detail.actions.physicalCheck}
               action="physical-check"
               variant="outline"
               type="button"
               onClick={() => setDialog('conference')}
             />
           )}
+          {canLinkCte && (
+            <Button
+              title={flow.serviceInPurchase.cte.action}
+              iconName="truck"
+              variant="outline"
+              type="button"
+              onClick={() => setDialog('cte')}
+            />
+          )}
           {/* Onda F7b (03/12/2026): "Gerar financeiro" na ordem recebida sem nota; gerado, "Ver título". */}
           {financialAction === 'view' && orderPayable && (
             <Button
-              title={languageGB.payables.generate.viewAction}
+              title={detail.actions.viewPayable}
               action="view"
               variant="outline"
               type="button"
@@ -384,18 +369,18 @@ export default function PurchaseOrderEntityDetail() {
           )}
           {financialAction === 'generate' && canFinancial && (
             <Button
-              title={languageGB.payables.generate.action}
+              title={detail.actions.generateFinancial}
               action="generate-financial"
               type="button"
               onClick={() => setDialog('financial')}
             />
           )}
           {/* Onda F7a (03/12/2026; protótipo fiscal): com `FISCAL_PROTOTYPE`, "Vincular nota" abre a nota de entrada
-              por conferência já com esta ordem (um motor só; D-26: só a nota casada baixa o saldo). Sem a flag, o
-              diálogo de antes. */}
+              por conferência já com esta ordem (um motor só; D-26: só a nota casada baixa o saldo) e a divergência
+              de preço é decidida lá. Sem a flag, o diálogo de antes. */}
           {canReceive && canLinkInvoice && (
             <Button
-              title={proto.invoiceLink.button}
+              title={detail.actions.linkInvoice}
               action="link-invoice"
               type="button"
               onClick={() => (FISCAL_PROTOTYPE ? navigate(entryInvoicePath({ order: data.uuid })) : setDialog('invoice'))}
@@ -406,10 +391,10 @@ export default function PurchaseOrderEntityDetail() {
     >
       {/* Onda 4: etapas do perfil também na Ordem (a última, "Ordem de compra", é a dela). A avulsa
           não passou por pedido nem cotação: sem a faixa. 02/12/2026: o filho por fornecedor tem a do pai. */}
-      {(data.quotation || data.parent) && (
+      {(data.quotation || (data.parent && data.sibling_orders?.born !== 'ordem')) && (
         <ProcessStepsBar steps={orderSteps(data.status, data.flow_profile ?? 'padrao')} ariaLabel={statusBar.stepsAriaLabel} />
       )}
-      {/* 08/12/2026: o mesmo pedido gerou mais de uma Ordem (uma por fornecedor) — aviso com o link de cada uma. */}
+      {/* 08/12/2026: o mesmo pedido gerou mais de uma Ordem — aviso com o link de cada uma. */}
       {data.sibling_orders && (
         <Flex
           mb={6}
@@ -425,15 +410,14 @@ export default function PurchaseOrderEntityDetail() {
           role="status"
         >
           <Text fontWeight="semibold" color="strongText">
-            {(data.sibling_orders.born === 'solicitacao'
-              ? proto.quotationEntity.generatedOrders.fromRequest
-              : proto.quotationEntity.generatedOrders.fromQuotation
-            ).replace('{count}', String(data.sibling_orders.orders.length))}
+            {data.sibling_orders.born === 'cotacao'
+              ? proto.quotationEntity.generatedOrders.fromQuotation.replace('{count}', String(data.sibling_orders.orders.length))
+              : fillTemplate(detail.fields.siblingOrders, { n: String(data.sibling_orders.orders.length) })}
           </Text>
           {data.sibling_orders.orders.map((order) =>
             order.uuid === data.uuid ? (
               <Text key={order.uuid} color="fg.muted">
-                {`${order.code} · ${order.provider} (${proto.quotationEntity.generatedOrders.current})`}
+                {`${order.code} · ${order.provider} (${detail.fields.siblingOrdersCurrent})`}
               </Text>
             ) : (
               <Flex key={order.uuid} gap={1} align="baseline">
@@ -445,29 +429,51 @@ export default function PurchaseOrderEntityDetail() {
         </Flex>
       )}
 
-      <RequestTabHeader title={text.generalTitle} />
+      <RequestTabHeader title={detail.sections.data} />
       <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
-        <InputReadOnly label={text.provider} value={data.provider.name} />
-        <InputReadOnly label={text.contact} value={data.provider_contact.phone} />
-        <InputReadOnly label={text.farm} value={data.farm.description} />
-        <InputReadOnly label={text.date} value={formatDate(data.date)} />
-        {/* 27/11: previsão só para leitura (o dono tirou "Alterar previsão"). */}
+        <InputReadOnly label={detail.fields.supplier} value={data.provider.name} />
+        <InputReadOnly label={detail.fields.phone} value={data.provider_contact.phone || flow.common.noSupplierContact} />
+        <InputReadOnly label={detail.fields.farm} value={data.farm.description} />
+        <InputReadOnly label={detail.fields.date} value={formatDate(data.date)} />
+        {/* 29/12/2026: muda em "Editar entrega"; a primeira previsão continua à vista. */}
         <InputReadOnly
-          label={text.forecast}
-          value={data.delivery_forecast ? formatDate(data.delivery_forecast) : text.forecastPending}
+          label={detail.fields.forecast}
+          value={forecast}
           tooltip={text.forecastHint}
+          helperText={changedForecast ? `${detail.fields.originalForecast}: ${formatDate(data.original_forecast as string)}` : undefined}
         />
-        <InputReadOnly label={text.financialTotal} value={formatCurrencyBRL(data.total)} />
         {/* 01/12/2026 (Onda 2): a Operação no lugar da categoria. */}
-        <InputReadOnly label={text.operation} value={data.operation?.name ?? '—'} />
+        <InputReadOnly label={detail.fields.operation} value={data.operation?.name ?? '—'} />
+        <InputReadOnly label={flow.harvest.label} value={data.harvest?.description ?? '—'} />
+        <InputReadOnly
+          label={detail.fields.financialTotal}
+          value={formatCurrencyBRL(data.total)}
+          tooltip={detail.fields.financialTotalHint}
+        />
+        {canceledTotal > 0 && (
+          <InputReadOnly
+            label={detail.fields.canceledTotal}
+            value={`− ${formatCurrencyBRL(canceledTotal)}`}
+            tooltip={detail.fields.canceledTotalHint}
+          />
+        )}
+        {payableTaxes > 0 && (
+          <InputReadOnly
+            label={detail.fields.payableTaxes}
+            value={`+ ${formatCurrencyBRL(payableTaxes)}`}
+            tooltip={detail.fields.payableTaxesHint}
+          />
+        )}
+        <InputReadOnly label={detail.fields.orderTotal} value={formatCurrencyBRL(payableTotal)} tooltip={detail.fields.orderTotalHint} />
+        {bonusTotal > 0 && <InputReadOnly label={detail.fields.bonusTotal} value={formatCurrencyBRL(bonusTotal)} />}
         {/* 02/12/2026: avulsa recusada na alçada — o motivo. */}
         {data.status === STANDALONE_ORDER_STATUS.rejected && data.rejection_note && (
-          <InputReadOnly label={text.rejectionNote} value={data.rejection_note} />
+          <InputReadOnly label={detail.fields.rejection} value={data.rejection_note} />
         )}
       </SimpleGrid>
 
-      {/* Decisão do dono (02/12/2026): avulsa acima da aprovação automática — a rodada da alçada (painel
-          comum com a Cotação) e o histórico de aprovações. */}
+      {/* Decisão do dono (02/12/2026): avulsa acima da aprovação automática — a rodada da alçada (painel comum
+          com a Cotação). 29/12/2026: o histórico das decisões foi para a aba "Histórico (n)". */}
       <ApprovalRoundPanel
         round={data.status === STANDALONE_ORDER_STATUS.awaitingApproval ? data.approval ?? null : null}
         summary={
@@ -492,8 +498,8 @@ export default function PurchaseOrderEntityDetail() {
                 .replace('{value}', formatCurrencyBRL(data.approval.value))
             : undefined
         }
-        log={data.approval_log ?? []}
-        logTitle={text.approvalLogTitle}
+        log={[]}
+        logTitle={flow.common.historyTitle}
         farm={data.farm}
         rejectTitle={invoiceRound ? proto.invoiceLink.rejectTitle : text.rejectTitle}
         rejectDescription={invoiceRound ? proto.invoiceLink.rejectDescription : text.rejectDescription}
@@ -522,44 +528,36 @@ export default function PurchaseOrderEntityDetail() {
           {/* @ts-ignore */}
           <Tabs.Content value="items">
             <Box pt={4}>
-              <SimpleTable columns={columns} rows={rows} ariaLabel={text.itemsTitle} />
+              <SimpleTable columns={columns} rows={rows} ariaLabel={detail.tabs.items} />
+              <OrderGroupBalance items={data.items} />
+              <Box mt={5}>
+                <OrderTaxesSection order={data} canRecalculate={canRecalculate} onDone={refresh} />
+              </Box>
               {/* Leva 2 (02/12/2026): rateio do custo (só item sem armazém e serviço), em leitura. */}
               <CostApportionmentSection lines={costLines} />
             </Box>
           </Tabs.Content>
           {/* @ts-ignore */}
           <Tabs.Content value="delivery">
-            <PrototypeDeliveryPanel delivery={data.delivery} />
+            <PrototypeDeliveryPanel delivery={data.delivery} onEdit={canEditDelivery ? () => setDialog('delivery') : undefined} />
             {/* Leva 2 (02/12/2026): a chegada física (não mexe no saldo). */}
             <PhysicalConferencesSection conferences={data.conferences} />
           </Tabs.Content>
           {/* @ts-ignore */}
           <Tabs.Content value="payment">
-            <PrototypePaymentPanel payment={data.payment} itemsTotal={data.total} />
-            {/* F7b: os títulos a pagar da ordem (um só por documento), ligados a Contas a pagar. */}
-            {payables.length > 0 && (
-              <Box pt={6}>
-                <RequestTabHeader
-                  title={languageGB.payables.links.orderPayablesTitle}
-                  count={payables.length}
-                  hint={languageGB.payables.links.orderPayablesHint}
-                />
-                <Stack gap={2}>
-                  {payables.map((item) => (
-                    <Flex key={item.uuid} gap={2} align="baseline" wrap="wrap">
-                      <CodeLink to={payablePath(item.uuid)}>{item.code}</CodeLink>
-                      <Text fontSize="sm" color="fg.muted">
-                        {`${languageGB.payables.originKinds[item.origin]} · ${item.label}`}
-                      </Text>
-                    </Flex>
-                  ))}
-                </Stack>
-              </Box>
-            )}
+            <PrototypePaymentPanel
+              payment={data.payment}
+              payableTotal={payableTotal}
+              adjustedToCanceled={canceledTotal}
+              onEditInstallments={canEditInstallments ? () => setDialog('installments') : undefined}
+            />
+            {/* F7b: os títulos a pagar da ordem (um só por documento). 29/12/2026: com a situação de cada parcela. */}
+            <OrderPaymentStatus payables={payables} />
           </Tabs.Content>
           {/* @ts-ignore */}
           <Tabs.Content value="invoices">
             <PrototypeInvoicesPanel invoices={data.invoices} itemsTotal={data.total} />
+            <LinkedCtesSection ctes={data.ctes} />
           </Tabs.Content>
           {/* @ts-ignore */}
           <Tabs.Content value="origin">
@@ -571,21 +569,13 @@ export default function PurchaseOrderEntityDetail() {
               <RequestTabHeader title={text.originTitle} />
               {data.parent ? (
                 <>
-                  <Text mb={5}>
-                    {(() => {
-                      const [before, after = ''] = text.originSplit.split('{code}');
-                      return (
-                        <>
-                          {before}
-                          <CodeLink to={purchaseOrderEntityPath(data.parent.uuid)}>{data.parent.code}</CodeLink>
-                          {after}
-                        </>
-                      );
-                    })()}
-                  </Text>
+                  <Flex gap={2} align="baseline" wrap="wrap" mb={5}>
+                    <Text>{detail.fields.parent}</Text>
+                    <CodeLink to={purchaseOrderEntityPath(data.parent.uuid)}>{data.parent.code}</CodeLink>
+                  </Flex>
                   <SimpleGrid columns={columnsForm.threeColumns} columnGap={5} rowGap={6}>
-                    <InputReadOnly label={text.originParent} value={data.parent.code} />
-                    <InputReadOnly label={text.date} value={formatDate(data.date)} />
+                    <InputReadOnly label={detail.fields.parent} value={data.parent.code} />
+                    <InputReadOnly label={detail.fields.date} value={formatDate(data.date)} />
                   </SimpleGrid>
                 </>
               ) : data.quotation ? (
@@ -608,13 +598,19 @@ export default function PurchaseOrderEntityDetail() {
               )}
             </Box>
           </Tabs.Content>
+          {log.length > 0 && (
+            // @ts-ignore
+            <Tabs.Content value="history">
+              <OrderHistoryPanel log={log} />
+            </Tabs.Content>
+          )}
         </Tabs.Root>
       </Box>
 
       {/* Leva 2 (02/12/2026): ~~`PrototypeReceiptDialog` ("Registrar recebimento")~~. */}
       <LinkInvoiceDialog
         isOpen={dialog === 'invoice'}
-        onClose={() => setDialog(null)}
+        onClose={closeDialog}
         order={data}
         onDone={async (result) => {
           await refresh();
@@ -624,11 +620,23 @@ export default function PurchaseOrderEntityDetail() {
       />
       <PhysicalConferenceDialog
         isOpen={dialog === 'conference'}
-        onClose={() => setDialog(null)}
+        onClose={closeDialog}
         order={data}
         onDone={async () => {
           await refresh();
           setTab('delivery');
+        }}
+      />
+      <CancelBalanceDialog isOpen={dialog === 'cancelBalance'} onClose={closeDialog} order={data} onDone={refresh} />
+      <EditDeliveryDialog isOpen={dialog === 'delivery'} onClose={closeDialog} order={data} onDone={refresh} />
+      <EditInstallmentsDialog isOpen={dialog === 'installments'} onClose={closeDialog} order={data} onDone={refresh} />
+      <LinkCteDialog
+        isOpen={dialog === 'cte'}
+        onClose={closeDialog}
+        order={data}
+        onDone={async () => {
+          await refresh();
+          setTab('invoices');
         }}
       />
       <CostApportionmentDialog
@@ -648,7 +656,7 @@ export default function PurchaseOrderEntityDetail() {
       {payableBase && financialAction === 'generate' && canFinancial && (
         <GenerateFinancialDialog
           isOpen={dialog === 'financial'}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           order={data}
           base={payableBase}
           onDone={async () => {
@@ -657,16 +665,6 @@ export default function PurchaseOrderEntityDetail() {
           }}
         />
       )}
-      <PrototypeJustifyDialog
-        isOpen={dialog === 'cancelBalance'}
-        onClose={() => setDialog(null)}
-        title={proto.actions.cancelBalanceTitle}
-        description={proto.actions.cancelBalanceDescription}
-        onConfirm={async (justify) => {
-          await cancelPurchaseOrderBalance(uuid, justify);
-          await refresh();
-        }}
-      />
     </FormContainer>
   );
 }

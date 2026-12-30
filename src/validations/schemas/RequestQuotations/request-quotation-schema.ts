@@ -50,6 +50,8 @@ import * as yup from 'yup';
 
 import fieldValidationSchema from '@/validations/field-validation-schema';
 
+import { MANUAL_DELIVERY_DAYS_MAX } from '@/utils/quotationResponse';
+
 import type { LanguageDate } from '@/@types/language';
 import type { Option } from '@/@types/option';
 
@@ -73,6 +75,19 @@ export const requestQuotationSchema = (languageGB: LanguageDate) => {
     // FIELD-04 — `note`, opcional, textarea, sem limite server-side (ver
     // nota no cabeçalho do arquivo).
     note: yup.string().trim().nullable(),
+
+    // 29/12/2026 (front oficial): atributos da proposta, opcionais. Prazo em dias inteiros, de 0 a 365.
+    accepts_partial: yup.boolean(),
+    freight_value: yup
+      .number()
+      .nullable()
+      .min(0, languageGB.requestQuotations.requestQuotation.publicForm.validation.freightMin),
+    delivery_days: yup
+      .number()
+      .nullable()
+      .integer(messages.deliveryDaysInvalid)
+      .min(0, messages.deliveryDaysInvalid)
+      .max(MANUAL_DELIVERY_DAYS_MAX, messages.deliveryDaysMax),
   });
 };
 

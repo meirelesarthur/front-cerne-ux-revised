@@ -1,6 +1,6 @@
 # Entrega futura e simples remessa
 
-Atualizado em 07/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + regra pura (portável)
+Atualizado em 29/12/2026 · Status: protótipo (não portar; atrás de `FISCAL_PROTOTYPE`) + regra pura (portável)
 
 Relacionados: [nota-de-entrada-por-conferencia.md](nota-de-entrada-por-conferencia.md) (a entrega futura e a remessa
 são lançadas na conferência da F7), [documentos-recebidos.md](documentos-recebidos.md) (de onde as notas são lançadas),
@@ -13,6 +13,15 @@ futura e de remessa), [fiscal-fila-de-producao.md](fiscal-fila-de-producao.md) (
 > premissa Q-06; fluxo F-12. O texto deles não é repetido aqui.
 
 ## Regras vigentes
+
+**Como no front oficial (29/12/2026).**
+
+- A tela continua (o oficial também tem, em Administrativo › Estoque, logo depois de "DFe Recebidas").
+- **10 notas por página**, com "Anterior", "Próxima" e "Página 1 de 2"; até 10 notas, nada disso aparece. Trocar a
+  situação, um filtro ou a busca volta à primeira página. A contagem do título é a de todas as páginas.
+- **Remessa estornada** fica no histórico da nota, riscada, seguida de "(estornada em 06/08/2026)", e não conta no
+  recebido.
+- **"Limpar filtros"** aparece quando há fornecedor, produto ou safra escolhidos.
 
 **Protótipo, onda F8 (03/12/2026; ESP-20).** Sem a flag, o item de menu e a rota não existem e a nota de entrada é a da
 F7 sem entrega futura.
@@ -97,6 +106,15 @@ sem decisão nova. As premissas PF8-1 a PF8-4, PF8-8, PF8-11, PF8-12 e PF8-14 (d
 | PF8-13 | Revisável | A remessa casa com a entrega futura pelo fornecedor e pelo nome do produto; havendo mais de uma com saldo, a mais antiga é a proposta | `utils/futureDeliveryBalance.ts` (`deliveriesFor`, `proposeFutureDelivery`) |
 
 ## O que mudou
+
+**Front oficial, 29/12/2026 (não portar: o oficial já tem).**
+
+- **Tela:** `FutureDeliveryPage.tsx` com a paginação (`PER_PAGE`, sobre o que a busca deixou), "Limpar filtros" e a
+  remessa estornada riscada; teste novo `FutureDeliveryPage.test.tsx`.
+- **Serviço e simulador:** `reversed_at` em `FutureDeliveryShipment` (`futureDeliveryService.ts`);
+  `demoSeedReversedShipment` em `futureDeliveryDemo.ts`, chamada pela semente de `receivedDocumentsDemo.ts`: a NF-e
+  30090 tem a remessa NF-e 30117 (15 t) estornada, com o recebido em zero.
+- **Textos:** `futureDelivery.pagination`, `filters.clear` e `card.shipmentReversed`, nos 3 idiomas e no tipo.
 
 **Decisões de 07/12/2026 (não portar a tela e o simulador; a regra pura é portável).**
 
@@ -194,6 +212,10 @@ flag). A entrega futura e a remessa são lançadas em Doc. Fiscal / Entrada (`/a
 10. (07/12/2026) Safra do insumo: coberta pelos testes (regra pura e recusa do simulador); na tela da nota de entrada
     ainda não aparece (ver "A fazer").
 
+11. (29/12/2026) Na NF-e 30090, "Remessas vinculadas" mostra a NF-e 30117 riscada, com "(estornada em 06/08/2026)", e o
+    recebido segue 0. A paginação só aparece com mais de 10 notas (a semente tem 2 abertas): coberta pelo teste
+    `src/pages/Fiscal/EntregaFutura/prototype/FutureDeliveryPage.test.tsx`.
+
 Testes: `npx vitest run src/utils/futureDeliveryBalance.test.ts src/mocks/dev-api/handlers/futureDeliveryDemo.test.ts
 src/pages/Fiscal/prototype/entryInvoiceCheck.test.ts src/mocks/dev-api/handlers/receivedDocumentsDemo.test.ts
 src/mocks/dev-api/handlers/operationFiscalDemo.test.ts` e `npx tsc --noEmit -p .`, verificados em 03/12/2026. Em
@@ -224,12 +246,14 @@ foram conferidos no navegador (o passo 9 supõe que o contratante novo não tem 
   marca o campo "Safra" como obrigatório, mostra o erro nele e avisa ao confirmar, com a mesma frase
   (`futureDelivery.blocks.harvestRequired`). Teste em `futureDeliveryDemo.test.ts` (a entrega futura de milho híbrido
   sem safra é recusada; com a safra, lança).
-- [ ] **Front (navegador):** conferir os passos 8 e 9.
+- [x] **Front (29/12/2026):** paginação, "Limpar filtros" e remessa estornada riscada, como no oficial.
+- [ ] **Front (navegador):** conferir os passos 8, 9 e 11.
 - [ ] **Backend:** safra da nota de entrega futura (escolhida; obrigatória quando há item de insumo, decisão de 07/12/2026) gravada com o saldo; saldo a receber por item na API, vínculo remessa × entrega futura, baixa e conclusão, recusa acima do
   saldo também ao gravar, encerramento com motivo e histórico, painel por fornecedor com filtros.
 - [ ] **Especialista fiscal e financeiro:** PF8-5 e PF8-10 (Q-06); entrega futura na venda e barter ficam fora.
 
-**Pendências de decisão:** PF8-9 (dono; PF8-7 decidida em 04/12/2026, presunção 16; PF8-6 e a safra decididas em
+**Pendências de decisão:** o vazio guiado com "Lançar nota de entrega futura" (decisão do dono, 07/12/2026) e a busca
+não existem no oficial: ficaram até o dono decidir (29/12/2026); PF8-9 (dono; PF8-7 decidida em 04/12/2026, presunção 16; PF8-6 e a safra decididas em
 07/12/2026: sem ordem permitido, safra obrigatória no insumo); PF8-5 (especialista fiscal, Q-06: o CFOP que sugere a
 Operação não vira regra sem ele); PF8-10 (financeiro, Q-06); D-14 (lugar do item no menu, junto da Central de
 configurações; não implementado); barter como compra com entrega futura + venda para entrega futura, na fase 2, e
@@ -245,3 +269,4 @@ PF8-16 são revisáveis.
 | 04/12/2026 | (commit do termo fornecedor) | Decisão do dono: "revenda" vira "fornecedor" no filtro, no painel "Saldo por fornecedor" e nas mensagens (encerrar saldo, remessa sem entrega futura, remessa acima do saldo), nos 3 idiomas (`languageFutureDelivery.ts`), e nos comentários, mocks e testes; "Revenda de insumos" (tipo de fornecedor) e "revenda" no sentido de mercadoria para revender ficam |
 | 04/12/2026 | (commit das presunções) | Presunção 16: safra escolhida na nota de entrega futura (campo "Safra", como na NF-e), sem o cálculo de julho a junho (`harvestOf` removido; PF8-7 decidida); o filtro usa a safra escolhida; passo 5 |
 | 07/12/2026 | (a commitar) | Decisões do dono de 07/12/2026: lista no padrão (`ListToolbar` com busca, "Filtros" e o seletor de situação) e estado vazio guiado (`GuidedEmptyState`); safra obrigatória na entrega futura de insumo (regra pura `futureDeliveryHarvestProblem` e recusa do simulador `demoFutureDeliveryHarvestRefusal`, com testes; falta ligar na nota de entrada); PF8-6 decidida (sem ordem permitido); premissas PF8-15 e PF8-16; textos novos nos 3 idiomas; pendências do especialista, D-14 e barter listadas |
+| 29/12/2026 | (a commitar) | Como no front oficial: 10 notas por página, "Limpar filtros" e remessa estornada riscada com a data; semente da 30090 com a remessa 30117 estornada; passo 11 |
